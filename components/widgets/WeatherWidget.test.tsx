@@ -23,7 +23,7 @@ const forecast: CardForecast = {
   current: { temperature: 50, humidity: 62, code: 3, isDay: true, feelsLike: 41 },
   hourly: Array.from({ length: 24 }, (_, i) => ({ time: new Date(Date.parse("2026-12-22T09:00Z") + i * 3_600_000).toISOString().slice(0, 16), temperature: 49 + i, code: 61, precipProbability: i < 2 ? 0 : i * 5 - 5, isDay: true })),
   // From a Tuesday.
-  daily: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-${22 + i}`, code: 0, max: 59 + i, min: 32 + i })),
+  daily: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-${22 + i}`, code: 0, max: 59 + i, min: 32 + i, precipProbabilityMax: i === 1 ? 40 : 0 })),
 };
 const mount = (p: Partial<Parameters<typeof WeatherWidget>[0]> = {}) => render(<WeatherWidget initial={forecast} initialNow={NOW} show="now" hours={6} days={5} {...p} />);
 const rows = (name: string) => within(screen.getByRole("list", { name })).getAllByRole("listitem");
@@ -76,7 +76,10 @@ describe("WeatherWidget", () => {
 
   it("has as many days as asked, from today, and the hours only where it's wide", () => {
     mount({ show: "days", days: 3 });
-    expect(rows("Days from today").map((d) => d.textContent)).toEqual(["Today☀️ClearHigh 59°Low 32°", "Wed☀️ClearHigh 60°Low 33°", "Thu☀️ClearHigh 61°Low 34°"]);
+    expect(rows("Days from today").map((d) => d.textContent)).toEqual(["Today☀️ClearHigh 59°Low 32°", "Wed40% chance of rain or snow☀️ClearHigh 60°Low 33°", "Thu☀️ClearHigh 61°Low 34°"]);
+    // Today's high and low are said once (#1252), and beside the hours where
+    // the days have no room.
+    expect(screen.getByRole("link").textContent).not.toContain("High");
     expect(rows("Next hours")).toHaveLength(6);
     expect(box("Next hours")).toMatch(/(^| )hidden @min-\[42rem\]:block/);
   });
@@ -85,13 +88,12 @@ describe("WeatherWidget", () => {
   it("starts from this hour and today by the place's clock, on a board left open too", () => {
     mount({ show: "days", days: 3 });
     const link = () => screen.getByRole("link").textContent;
-    expect(link()).toContain("High 59° · Low 32°");
+    expect(link()).toContain("50°F");
     act(() => {
       vi.setSystemTime(Date.parse("2026-12-23T06:05:00Z"));
       vi.runOnlyPendingTimers();
     });
-    expect(rows("Days from today").map((d) => d.textContent)).toEqual(["Today☀️ClearHigh 60°Low 33°", "Thu☀️ClearHigh 61°Low 34°", "Fri☀️ClearHigh 62°Low 35°"]);
-    expect(link()).toContain("High 60° · Low 33°");
+    expect(rows("Days from today").map((d) => d.textContent)).toEqual(["Today40% chance of rain or snow☀️ClearHigh 60°Low 33°", "Thu☀️ClearHigh 61°Low 34°", "Fri☀️ClearHigh 62°Low 35°"]);
     expect(rows("Next hours")[0].textContent).toMatch(/^1 AM/);
   });
 
@@ -111,8 +113,20 @@ describe("WeatherWidget", () => {
     prefs.units = "metric";
     mount({ show: "days", days: 3 });
     expect(screen.getByRole("link").textContent).toContain("10°C");
-    expect(screen.getByRole("link").textContent).toContain("High 15° · Low 0°");
     expect(rows("Days from today")[0].textContent).toContain("High 15°Low 0°");
+  });
+
+  it("asks once for the cards of one place, and again half a minute on", async () => {
+    const fetched = vi.fn(async () => new Response("", { status: 503 }));
+    vi.stubGlobal("fetch", fetched);
+    const signal = () => new AbortController().signal;
+    mount();
+    const load = poll.load!;
+    await act(async () => void (await Promise.all([load(signal()), load(signal())])));
+    expect(fetched).toHaveBeenCalledTimes(1);
+    // A failure isn't kept for the next to ask.
+    await act(() => load(signal()));
+    expect(fetched).toHaveBeenCalledTimes(2);
   });
 
   it("says it's loading, then that it couldn't, and keeps its link", async () => {

@@ -75,12 +75,36 @@ const ambientIn: Convert<AmbientForecast> = (f, from, to) =>
         current: currentIn(f.current, from, to),
         daily: f.daily.map((d) => ({ ...d, max: temperatureIn(d.max, from, to), min: temperatureIn(d.min, from, to) })),
       };
+// The forecast, asked for once between the cards that show one place: a
+// board with several asked for each, every ten minutes (#1252). An answer is
+// shared for half a minute, or until everyone waiting for it has gone, and a
+// failure with nobody but those who waited.
+const SHARED_MS = 30_000;
+type Asked = { at: number; answer: Promise<Forecast | null>; waiting: Set<AbortSignal>; stop: AbortController };
+const asked = new Map<string, Asked>();
+const readForecast: Read<Forecast> = (latitude, longitude, units, signal) => {
+  const key = `${latitude},${longitude},${units}`;
+  let one = asked.get(key);
+  if (!one || one.stop.signal.aborted || Date.now() - one.at > SHARED_MS) {
+    const stop = new AbortController();
+    const made: Asked = { at: Date.now(), answer: fetchForecast(latitude, longitude, units, stop.signal), waiting: new Set(), stop };
+    asked.set(key, made);
+    void made.answer.then((f) => {
+      if (!f && asked.get(key) === made) asked.delete(key);
+    });
+    one = made;
+  }
+  const { waiting, stop, answer } = one;
+  waiting.add(signal);
+  signal.addEventListener("abort", () => waiting.delete(signal) && waiting.size === 0 && stop.abort(), { once: true });
+  return answer;
+};
 const readAmbient: Read<AmbientForecast> = async (...at) => {
-  const f = await fetchForecast(...at);
+  const f = await readForecast(...at);
   return f && { current: f.current, daily: f.daily };
 };
 const readCard: Read<CardForecast> = async (...at) => {
-  const f = await fetchForecast(...at);
+  const f = await readForecast(...at);
   return f && cardForecast(f);
 };
 
@@ -102,7 +126,7 @@ export function useLiveForecast(initial: AmbientForecast | null, enabled: boolea
 // it's in, since the wind and the rain have theirs too.
 const asRead: Convert<Forecast> = (f) => f;
 export function usePageForecast(initial: Forecast | null) {
-  const { shown: forecast, from: readIn, failed, location } = useLive(initial, true, fetchForecast, asRead, true);
+  const { shown: forecast, from: readIn, failed, location } = useLive(initial, true, readForecast, asRead, true);
   return { forecast, readIn, failed, location };
 }
 

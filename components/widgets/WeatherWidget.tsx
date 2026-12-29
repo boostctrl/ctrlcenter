@@ -22,9 +22,10 @@ import {
 import type { InstanceOf } from "@/lib/schema";
 
 // A weather card (#1226): the weather now, with today's high and low, and
-// under it the next hours or the days from today, as it's set. All of it is
+// under it the next hours or the days from today, as it's set: the days have
+// today's high and low then (#1252). All of it is
 // the forecast the /weather page shows, which the card opens. Each weather
-// card refetches it on its own ten-minute cycle.
+// card refetches it every ten minutes, those for one place together.
 //
 // It's laid out by the card's own width. From 42rem, where a calendar's card
 // goes wide too, it has the hours and the days, whichever is chosen: six hours beside the days, and both beside the
@@ -87,7 +88,7 @@ export default function WeatherWidget({
               {forecast ? (
                 <span className="relative block">
                   {!own && <span className="absolute inset-0 flex items-center text-sm text-ink-50">Loading the weather…</span>}
-                  <Now {...forecast.current} today={forecast.daily[0]} unit={unitSymbol(units)} beside={Boolean(ahead) && six} className={unseen} />
+                  <Now {...forecast.current} today={show === "days" ? undefined : forecast.daily[0]} daysWide={Boolean(ahead)} unit={unitSymbol(units)} beside={Boolean(ahead) && six} className={unseen} />
                 </span>
               ) : (
                 <span className="flex min-h-11 items-center text-sm text-ink-50">{failed || read ? "Couldn't load the weather." : "Loading the weather…"}</span>
@@ -132,7 +133,7 @@ const HOUR_COLS: Record<6 | 12, string> = {
   12: "grid-cols-2 @min-[8rem]:grid-cols-3 @min-[14.5rem]:grid-cols-6 @min-[34rem]:grid-cols-12",
 };
 
-function Now({ temperature, humidity, code, isDay, feelsLike, today, unit, beside, className }: CardForecast["current"] & { today?: CardDay; unit: string; beside: boolean; className: string }) {
+function Now({ temperature, humidity, code, isDay, feelsLike, today, daysWide, unit, beside, className }: CardForecast["current"] & { today?: CardDay; daysWide: boolean; unit: string; beside: boolean; className: string }) {
   return (
     <span className={`flex flex-col gap-x-2 gap-y-2 @min-[16rem]:flex-row @min-[16rem]:items-center @min-[16rem]:justify-between ${className}`}>
       {/* Closer on a card just wide enough, for 104°F beside its high and low. */}
@@ -155,7 +156,7 @@ function Now({ temperature, humidity, code, isDay, feelsLike, today, unit, besid
         }`}
       >
         {today && (
-          <span>
+          <span className={daysWide ? "@min-[42rem]:hidden" : ""}>
             High {Math.round(today.max)}° · Low {Math.round(today.min)}°
           </span>
         )}
@@ -195,24 +196,35 @@ function Hour({ time, temperature, code, isDay, precipProbability }: HourPoint) 
         // Each size under a variant, with the theme's text size written in
         // (#824): a bare `text-[11px]` is restated in app/globals.css over
         // any variant's.
-        <span className="flex items-center gap-0.5 tabular-nums text-ink-55 @max-[17rem]:gap-px @max-[17rem]:text-[length:calc(10px*var(--text-grow))] @min-[17rem]:text-[length:calc(11px*var(--text-grow))]">
-          <svg className="size-[9px] flex-none fill-sky-600 @max-[17rem]:size-[7px]" viewBox="0 0 24 24" aria-hidden>
-            <path d="M12 2s7.5 8.6 7.5 13a7.5 7.5 0 0 1-15 0C4.5 10.6 12 2 12 2z" />
-          </svg>
-          {precipProbability}%<span className="sr-only"> chance of rain or snow</span>
-        </span>
+        <Rain chance={precipProbability} className="@max-[17rem]:gap-px @max-[17rem]:text-[length:calc(10px*var(--text-grow))] @min-[17rem]:text-[length:calc(11px*var(--text-grow))]" drop="@max-[17rem]:size-[7px]" />
       )}
     </li>
   );
 }
 
+function Rain({ chance, className, drop = "" }: { chance: number; className: string; drop?: string }) {
+  return (
+    <span className={`flex items-center gap-0.5 tabular-nums text-ink-55 ${className}`}>
+      <svg className={`size-[9px] flex-none fill-sky-600 ${drop}`} viewBox="0 0 24 24" aria-hidden>
+        <path d="M12 2s7.5 8.6 7.5 13a7.5 7.5 0 0 1-15 0C4.5 10.6 12 2 12 2z" />
+      </svg>
+      {chance}%<span className="sr-only"> chance of rain or snow</span>
+    </span>
+  );
+}
+
 // A line of its own on a narrow card, else a column: seven need more room.
-function Day({ date, code, max, min, today, tight }: CardDay & { today: boolean; tight: boolean }) {
+function Day({ date, code, max, min, precipProbabilityMax: rain, today, tight }: CardDay & { today: boolean; tight: boolean }) {
   const column = tight ? "@min-[16.5rem]:flex-col @min-[16.5rem]:gap-1 @min-[16.5rem]:text-center" : "@min-[14.5rem]:flex-col @min-[14.5rem]:gap-1 @min-[14.5rem]:text-center";
   return (
     <li className={`flex flex-wrap items-center gap-x-2 @min-[8rem]:flex-nowrap ${column}`}>
-      <span className={`w-full text-xs whitespace-nowrap @min-[8rem]:w-auto ${tight ? "grow @min-[16.5rem]:grow-0" : "grow @min-[14.5rem]:grow-0"} ${today ? "text-ink-90" : "text-ink-60"}`}>
-        {today ? "Today" : formatInZone(new Date(`${date}T12:00:00Z`), "UTC", { weekday: "short" })}
+      {/* The day and its rain: the one over the other in a line, so the line
+          is no wider, and at the column's head and foot in a column. */}
+      <span className={`flex w-full grow items-center justify-between gap-x-2 @min-[8rem]:w-auto @min-[8rem]:flex-col @min-[8rem]:items-start ${tight ? "@min-[16.5rem]:contents" : "@min-[14.5rem]:contents"}`}>
+        <span className={`text-xs whitespace-nowrap ${today ? "text-ink-90" : "text-ink-60"}`}>
+          {today ? "Today" : formatInZone(new Date(`${date}T12:00:00Z`), "UTC", { weekday: "short" })}
+        </span>
+        {rain > 0 && <Rain chance={rain} className={`text-[length:calc(11px*var(--text-grow))] ${tight ? "@min-[16.5rem]:order-last" : "@min-[14.5rem]:order-last"}`} />}
       </span>
       <span className="wx-icon text-xl leading-7" aria-hidden>
         {weatherCodeToIcon(code)}

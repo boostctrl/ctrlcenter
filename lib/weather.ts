@@ -144,7 +144,7 @@ export type Forecast = {
 // What a weather card is sent of the forecast (#1226), and no more, since
 // it's all in the page. The whole day of hours, not only the twelve a card
 // can show: the first are past by the time an older reading is read.
-export type CardDay = Pick<DayPoint, "date" | "code" | "max" | "min">;
+export type CardDay = Pick<DayPoint, "date" | "code" | "max" | "min" | "precipProbabilityMax">;
 export type CardForecast = Pick<Forecast, "hourly" | "utcOffsetSeconds"> & {
   // No humidity or feels-like once it's an hour's forecast (cardForecastAt).
   current: Omit<CurrentWeather, "humidity"> & Pick<CurrentDetail, "feelsLike"> & { humidity: number | null };
@@ -156,7 +156,7 @@ export function cardForecast({ current, hourly, daily, utcOffsetSeconds }: Forec
   return {
     current: { temperature, humidity, code, isDay, feelsLike },
     hourly,
-    daily: daily.map(({ date, code, max, min }) => ({ date, code, max, min })),
+    daily: daily.map(({ date, code, max, min, precipProbabilityMax }) => ({ date, code, max, min, precipProbabilityMax })),
     utcOffsetSeconds,
   };
 }

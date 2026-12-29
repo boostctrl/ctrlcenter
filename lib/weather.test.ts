@@ -181,7 +181,7 @@ describe("cardForecast", () => {
     expect(card.current).toEqual({ temperature: 50, humidity: 60, code: 3, isDay: true, feelsLike: 41 });
     expect(card.hourly).toHaveLength(24);
     expect(card.daily).toHaveLength(7);
-    expect(card.daily[0]).toEqual({ date: "2026-11-14", code: 3, max: 59, min: 41 });
+    expect(card.daily[0]).toEqual({ date: "2026-11-14", code: 3, max: 59, min: 41, precipProbabilityMax: 10 });
   });
 
   it("is told whole in the other units", () => {
@@ -229,7 +229,7 @@ describe("cardForecastAt", () => {
   const f: CardForecast = {
     current: { temperature: 50, humidity: 62, code: 3, isDay: true, feelsLike: 41 },
     hourly: [9, 10, 11, 12].map((h) => ({ time: `2026-12-22T${String(h).padStart(2, "0")}:00`, temperature: 40 + h, code: 61, precipProbability: 5, isDay: false })),
-    daily: [{ date: "2026-12-22", code: 0, max: 59, min: 32 }],
+    daily: [{ date: "2026-12-22", code: 0, max: 59, min: 32, precipProbabilityMax: 0 }],
     utcOffsetSeconds: 0,
   };
   const now = (iso: string) => cardForecastAt(f, Date.parse(iso))?.current;
