@@ -4061,11 +4061,10 @@ async function sizedCells(ctx) {
     if (!apps.sized || !apps.tiles) throw new Error(`the apps cell has no tile box: ${JSON.stringify(apps)}`);
     // The box reaches into the heading's bottom margin (so its top is the
     // heading's bottom edge), half a column gap past each side, and the row
-    // gap (--cell-bleed) below the cell. A frosted design, which can't fade a
-    // cut-off row there, ends it at the cell's own foot, but for a focus
-    // ring's 6px (#1319).
+    // gap (--cell-bleed) below the cell, where a frosted design's tiles have
+    // each faded themselves out (#1319, #1256).
     const t = apps.tiles;
-    const expected = { top: apps.headingBottom, left: apps.left - 16, right: apps.right + 16, bottom: apps.bottom + (t.frosted ? 6 : parseInt(apps.bleed, 10)) };
+    const expected = { top: apps.headingBottom, left: apps.left - 16, right: apps.right + 16, bottom: apps.bottom + parseInt(apps.bleed, 10) };
     for (const [side, want] of Object.entries(expected))
       if (Math.abs(t[side] - want) > 1) throw new Error(`the tile box's ${side} is ${t[side]}, not ${want} (cell ${apps[side]}, bleed ${apps.bleed})`);
     // The fade is a mask, and a mask costs the frosted designs their blur, so

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { renderToString } from "react-dom/server";
 import { act, render } from "@testing-library/react";
 import TilesBox from "./TilesBox";
 
@@ -29,9 +30,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function sized(el: HTMLElement, scrollHeight: number, clientHeight: number) {
-  Object.defineProperty(el, "scrollHeight", { configurable: true, value: scrollHeight });
-  Object.defineProperty(el, "clientHeight", { configurable: true, value: clientHeight });
+// Rows this tall, in a box with this much room.
+function sized(box: HTMLElement, rows: number, room: number) {
+  Object.defineProperty(box.firstElementChild, "offsetHeight", { configurable: true, value: rows });
+  Object.defineProperty(box, "clientHeight", { configurable: true, value: room });
 }
 
 describe("TilesBox", () => {
@@ -54,6 +56,26 @@ describe("TilesBox", () => {
     sized(box, 180, 180);
     act(() => resize[0]());
     expect(box.hasAttribute("data-overflow")).toBe(false);
+  });
+
+  // #1256: a box that scrolls cut the shadows of tiles that all fit in it.
+  // Its padding is their room, and no row's.
+  it("says once it has measured that all its rows fit", () => {
+    const { container } = render(
+      <TilesBox>
+        <div>tiles</div>
+      </TilesBox>
+    );
+    const box = container.firstElementChild as HTMLElement;
+    expect(renderToString(<TilesBox>tiles</TilesBox>)).not.toContain("data-fits");
+    expect(box.hasAttribute("data-fits")).toBe(true);
+    box.style.padding = "20px 16px 32px";
+    sized(box, 190, 232);
+    act(() => resize[0]());
+    expect([box.hasAttribute("data-fits"), box.hasAttribute("data-overflow")]).toEqual([false, true]);
+    sized(box, 180, 232);
+    act(() => resize[0]());
+    expect([box.hasAttribute("data-fits"), box.hasAttribute("data-overflow")]).toEqual([true, false]);
   });
 
   // #493: at an explicit height the box keeps its size while a search

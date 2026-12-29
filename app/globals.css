@@ -3085,13 +3085,23 @@ h3,
   [data-area-grid] .widget-sized.look-fill-none.look-borderless > section > .glass-card {
     --bleed-bottom: min(var(--cell-bleed, 2rem), 1.5rem);
   }
+  /* With all its rows in it there's nothing to scroll, and even that much room
+     cut a wide shadow to straight edges, a gray slab around the tiles (#1256).
+     Only once it's measured (TilesBox): till then a long one would run over
+     the cards under it. */
+  .widget-sized > section > .widget-tiles[data-fits] {
+    overflow: visible;
+  }
   /* The frosted designs can't fade what's cut off (below), and 2rem past the
      card's foot the cut ran right up against the next heading (#1319): there
-     it's made at the foot, but for the room a tile's focus ring takes. */
-  :root:is(:not([class*="design-"]), .design-aero, .design-frost, .design-gradient)
-    .widget-sized:not(.look-fill-none) > section > .widget-tiles[data-overflow],
-  .widget-sized.look-fill-glass > section > .widget-tiles[data-overflow] {
-    --bleed-bottom: 6px;
+     it's made at the foot, but for the room a tile's focus ring takes. Not
+     where each tile fades itself out by the foot. */
+  @supports not ((animation-timeline: view()) and (mask-clip: no-clip)) {
+    :root:is(:not([class*="design-"]), .design-aero, .design-frost, .design-gradient)
+      .widget-sized:not(.look-fill-none) > section > .widget-tiles[data-overflow],
+    .widget-sized.look-fill-glass > section > .widget-tiles[data-overflow] {
+      --bleed-bottom: 6px;
+    }
   }
   /* A card with neither fill nor border is such a box too (#831): what's cut
      off at its ends is cut off in the open, so it fades there. */
@@ -3143,31 +3153,60 @@ h3,
       transparent
     );
   }
+  /* A box that scrolls cuts what's past it, 1rem from the tiles at its sides,
+     where a wide shadow has some way to go: each tile's fades out by there
+     instead (#1256). On the tile, which keeps its frost under a mask of its
+     own. The mask reaches past the tile by its shadow's room (--room), which
+     one cuts off otherwise. */
+  @supports (mask-clip: no-clip) {
+    .widget-sized > section > .widget-tiles[data-overflow] .glass-card {
+      --room: 4rem;
+      --past: calc(100% + 2 * var(--room));
+      --shadow-x: linear-gradient(
+        to right,
+        transparent calc(var(--room) - var(--bleed-x)),
+        #000 calc(var(--room) - 5px),
+        #000 calc(100% - var(--room) + 5px),
+        transparent calc(100% - var(--room) + var(--bleed-x))
+      );
+      --shadow-y: linear-gradient(
+        to bottom,
+        transparent calc(var(--room) - var(--bleed-top)),
+        #000 calc(var(--room) - 5px),
+        #000 calc(100% - var(--room) + 5px),
+        transparent calc(100% - var(--room) + var(--bleed-bottom))
+      );
+      mask:
+        var(--shadow-x) 50% 50% / var(--past) var(--past) no-repeat border-box no-clip intersect,
+        var(--shadow-y) 50% 50% / var(--past) var(--past) no-repeat border-box no-clip;
+    }
+  }
   /* There, each tile fades itself where it's cut (#1256), which leaves it its
      frost: how much of it is past the edge comes from the scrolling itself, in
      the browsers that tie an animation to it, with no script at work. In the
-     others the row stops at the foot as it did. The mask reaches past the tile
-     by its shadow's room (--room), which a mask cuts off otherwise, and starts
-     2px past the edge, as the first tile stands right at it. */
+     others the row stops at the foot as it did. It starts 2px past the edge,
+     as the first tile stands right at it. */
   @supports (animation-timeline: view()) and (mask-clip: no-clip) {
     :root:is(:not([class*="design-"]), .design-aero, .design-frost, .design-gradient)
       .widget-sized:not(.look-fill-none) > section > .widget-tiles[data-overflow] .glass-card,
     .widget-sized.look-fill-glass > section > .widget-tiles[data-overflow] .glass-card {
-      --room: 4rem;
       --tall: (100% - 2 * var(--room));
       animation: tile-in linear backwards, tile-out linear forwards;
-      animation-timeline: view(), view();
+      animation-timeline: view(block 0px var(--bleed-bottom)), view();
       animation-range:
         entry-crossing 0% entry-crossing calc(100% - 2px),
         exit-crossing 2px exit-crossing 100%;
-      mask: linear-gradient(
+      mask:
+        linear-gradient(
           to bottom,
           transparent calc(var(--room) + var(--tall) * var(--tile-out)),
           #000 calc(var(--room) + var(--tall) * var(--tile-out) + min(var(--room), var(--tall) * var(--tile-out))),
           #000 calc(var(--room) + var(--tall) * var(--tile-in) - min(var(--room), var(--tall) * (1 - var(--tile-in)))),
           transparent calc(var(--room) + var(--tall) * var(--tile-in))
         )
-        50% 50% / calc(100% + 2 * var(--room)) calc(100% + 2 * var(--room)) no-repeat border-box no-clip;
+          50% 50% / var(--past) var(--past) no-repeat border-box no-clip intersect,
+        var(--shadow-x) 50% 50% / var(--past) var(--past) no-repeat border-box no-clip intersect,
+        var(--shadow-y) 50% 50% / var(--past) var(--past) no-repeat border-box no-clip;
     }
   }
   /* The safety net: a sized widget that doesn't follow the
