@@ -146,6 +146,7 @@ what you changed under Permissions doesn't carry back.
 - **A cleared warning doesn't read as if it still stood** (#1482, #1475): it says "1 endpoint was failing", and a phone's lock screen, which may cut its title short, says what cleared.
 - **A number emptied in the admin says it's still the one before** (#1475), as one out of range says what it was set to.
 - **A lighter integration's card says what's missing** (#1482), as "No recipes yet" on an empty Mealie. A Gatus with no endpoints isn't taken for something else.
+- **The Security checklist's line about a TrueNAS on plain http opens its settings** (#1482), not the whole list of integrations.
 
 ### Security
 

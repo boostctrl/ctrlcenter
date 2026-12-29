@@ -42,7 +42,7 @@ describe("securityChecklist (#367)", () => {
       detail: expect.stringContaining("Off for admin: a password alone signs in as that admin."),
     });
     // Every admin's own, not only the founding admin's (#1089).
-    expect(row({ adminsWithoutTwoFactor: ["sam", "kim"] }, "totp").detail).toContain("Off for sam, kim:");
+    expect(row({ adminsWithoutTwoFactor: ["sam", "kim"] }, "totp").detail).toContain("Off for sam and kim:");
     // "as each" of one admin made no sense (#1400).
     expect(row({ adminsWithoutTwoFactor: ["admin"] }, "totp").detail).not.toContain("as each");
   });
@@ -229,7 +229,7 @@ describe("securityChecklist (#367)", () => {
       detail: expect.stringMatching(/^TrueNAS is reached over plain http.*WebSocket API over http.*REST API/),
     });
     expect(row({ truenas: { enabled: true, http: ["TrueNAS", "Backup"] } }, "truenas").detail).toMatch(
-      /^TrueNAS, Backup are reached/
+      /^TrueNAS and Backup are reached/
     );
   });
 
@@ -240,6 +240,9 @@ describe("securityChecklist (#367)", () => {
       level: "warn",
       detail: expect.stringMatching(/^Tower is reached over plain http, so the API key crosses the network readable\./),
     });
+    // Its settings, where it's about one (#1482), and the list for several.
+    expect(row({ unraid: { enabled: true, http: ["Tower"], id: "tower 1" } }, "unraid").href).toBe("/admin/integrations?edit=tower%201");
+    expect(row({ unraid: { enabled: true, http: ["Tower", "Attic"] } }, "unraid").href).toBeUndefined();
   });
 
   it("finds the TrueNAS integrations on plain http, an address from the environment included (#560)", () => {
@@ -257,13 +260,13 @@ describe("securityChecklist (#367)", () => {
             { id: "s", type: "sonarr", url: "http://sonarr.lan" },
           ])
         )
-      ).toEqual({ enabled: true, http: ["Backup"] });
+      ).toEqual({ enabled: true, http: ["Backup"], id: "b" });
       const mixed = integrations([
         { id: "u", type: "unraid", name: "Tower", url: "http://tower.lan" },
         { id: "nas", type: "truenas", url: "https://nas.lan" },
       ]);
       expect([httpFacts("unraid", mixed), httpFacts("truenas", mixed)]).toEqual([
-        { enabled: true, http: ["Tower"] },
+        { enabled: true, http: ["Tower"], id: "u" },
         { enabled: true, http: [] },
       ]);
     } finally {

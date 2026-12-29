@@ -24,6 +24,7 @@ import { expandEnvRefs } from "./secrets";
 import { isPlainHttp } from "./urls";
 import { tileShownTo, visibleTo } from "./visibility";
 import { signInAddresses, type SignInAddresses } from "./security-events";
+import { integrationSettings } from "./admin-nav";
 import { boardsWithCards, settingsCardId } from "./nav";
 
 // A row's sentence starts with a capital: "The Home board is for everyone".
@@ -37,6 +38,8 @@ export type ChecklistRow = {
   // What the row is about, and the state with the fix when there is one.
   title: string;
   detail: string;
+  // Where it's put right, when that's one thing's own settings (#1482).
+  href?: string;
   // An old copy of the config the row offers to delete (#888), by name, and
   // for config.yaml.bak what it was kept before (#960).
   file?: string;
@@ -107,9 +110,10 @@ export type SecurityFacts = {
   adminFallback: { password: boolean; passkey: boolean; localPasskey: boolean };
   // Whether any TrueNAS integration is set up, and the labels of those
   // reached over plain http (#560).
-  truenas: { enabled: boolean; http: string[] };
+  // `id`: the one's, when there's one.
+  truenas: { enabled: boolean; http: string[]; id?: string };
   // The same of Unraid (#1357).
-  unraid: { enabled: boolean; http: string[] };
+  unraid: { enabled: boolean; http: string[]; id?: string };
   // What a signed-out visitor sees (#785): how many apps and bookmarks are
   // for everyone, and the boards that are and have a card on them (an empty
   // one is only its editors', #1193). Left out at boot.
@@ -145,7 +149,7 @@ export function isPrivateIp(ip: string | null): boolean {
 }
 
 const list = (names: string[]) =>
-  names.length <= 3 ? names.join(", ") : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+  names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
   const rows: ChecklistRow[] = [];
@@ -526,6 +530,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
             id: "truenas",
             level: "warn",
             title: "TrueNAS",
+            ...(f.truenas.id ? { href: integrationSettings(f.truenas.id) } : {}),
             detail: `${list(f.truenas.http)} ${f.truenas.http.length === 1 ? "is" : "are"} reached over plain http, so the API key crosses the network readable. TrueNAS 25.04 and later revoke a key that signs in to their WebSocket API over http, as another tool may; CtrlCenter reads the older REST API there instead, which later versions of TrueNAS remove. Use the https address.`,
           }
         : { id: "truenas", level: "ok", title: "TrueNAS", detail: "Reached over https." }
@@ -540,6 +545,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
             id: "unraid",
             level: "warn",
             title: "Unraid",
+            ...(f.unraid.id ? { href: integrationSettings(f.unraid.id) } : {}),
             detail: `${list(f.unraid.http)} ${f.unraid.http.length === 1 ? "is" : "are"} reached over plain http, so the API key crosses the network readable. In Unraid, turn on Use SSL/TLS (Settings → Management Access), then use the https address, with Allow self-signed certificate on if Unraid made its certificate itself.`,
           }
         : { id: "unraid", level: "ok", title: "Unraid", detail: "Reached over https." }
@@ -648,13 +654,11 @@ function oldCopyRow(copies: OldCopy[], n: (k: number) => string): ChecklistRow |
 
 // The integrations of a type that are on and have an address, and those of
 // them on plain http, by their labels; a `${NAME}` address as it's used.
-export function httpFacts(type: "truenas" | "unraid", integrations: Config["integrations"]): { enabled: boolean; http: string[] } {
+export function httpFacts(type: "truenas" | "unraid", integrations: Config["integrations"]): SecurityFacts["truenas"] {
   const labels = integrationLabels(integrations);
   const on = integrations.filter((i) => i.type === type && i.enabled && i.url.trim() !== "");
-  return {
-    enabled: on.length > 0,
-    http: on.filter((i) => isPlainHttp(expandEnvRefs(i.url))).map((i) => labels[i.id]),
-  };
+  const http = on.filter((i) => isPlainHttp(expandEnvRefs(i.url)));
+  return { enabled: on.length > 0, http: http.map((i) => labels[i.id]), ...(http.length === 1 ? { id: http[0].id } : {}) };
 }
 
 // Gather the facts from the config, the environment and (unless `sessions`
