@@ -231,10 +231,17 @@ const label = (type: MediaSource) => SERVICE_META[type].label;
 // answer this time with nothing from before ("unread"), one whose list is
 // from an earlier read ("kept"), and one too slow to wait for ("late").
 type Trouble = "unread" | "kept" | "late";
+// How long ago an earlier read was, for a note: "12 minutes ago" (#1478).
+// Not its time, which would be the site's clock on somebody else's screen.
+function agoWords(at: number, now: number): string {
+  const minutes = Math.max(1, Math.floor((now - at) / 60_000));
+  const [n, unit] = minutes < 60 ? [minutes, "minute"] : minutes < 24 * 60 ? [Math.floor(minutes / 60), "hour"] : [Math.floor(minutes / (24 * 60)), "day"];
+  return `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+}
 // By its kind, where the cards name the kind ("On Jellyfin").
-const KIND_NOTE: Record<Trouble, (kind: string) => string> = {
+const KIND_NOTE: Record<Trouble, (kind: string, ago: string) => string> = {
   unread: (kind) => `${kind} can't be read just now, so what's new on it isn't here.`,
-  kept: (kind) => `${kind} can't be read just now, so what's here from it is as it was when last read.`,
+  kept: (kind, ago) => `${kind} can't be read just now, so what's here from it is as it was ${ago}.`,
   late: (kind) => `${kind} is slow to answer, so what's new on it isn't here yet. Looking again in a moment.`,
 };
 // Naming none: part of the row, or all of it.
@@ -243,10 +250,10 @@ const SOME_NOTE: Record<Trouble, string> = {
   kept: "Some of this can't be read just now, so it may be out of date.",
   late: "Some of this is slow to answer. Looking again in a moment.",
 };
-const WHOLE_NOTE: Record<Trouble, string> = {
-  unread: "Can't be read just now. Try again later.",
-  kept: "Can't be read just now, so this is as it was when last read.",
-  late: "Slow to answer just now. Looking again in a moment.",
+const WHOLE_NOTE: Record<Trouble, (ago: string) => string> = {
+  unread: () => "Can't be read just now. Try again later.",
+  kept: (ago) => `Can't be read just now, so this is as it was ${ago}.`,
+  late: () => "Slow to answer just now. Looking again in a moment.",
 };
 // What an admin is told of a late one.
 const LATE_LINE = `Slow to answer: no reply within ${MEDIA_WAIT_MS / 1000} seconds, so this was drawn without it`;
@@ -408,12 +415,18 @@ export function mediaRows(
       const t = troubleOf(f);
       return t ? [{ f, t }] : [];
     });
+    const readAt = (f: MediaFeed) => {
+      const read = r[f.id];
+      return read === undefined || read === "late" ? null : read.readAt;
+    };
+    // Of several, the longest ago, which holds for them all.
+    const oldest = Math.min(now, ...troubled.flatMap(({ f }) => readAt(f) ?? []));
     const unread = counted.length === 0 && fs.length > 0 && troubled.length === fs.length && troubled.every((x) => x.t === "unread");
     const notes = unread
       ? []
       : troubled.map(({ f, t }) => {
-          if (named && fs.filter((o) => o.type === f.type).length === 1) return KIND_NOTE[t](label(f.type));
-          return troubled.length === fs.length && troubled.every((x) => x.t === t) ? WHOLE_NOTE[t] : SOME_NOTE[t];
+          if (named && fs.filter((o) => o.type === f.type).length === 1) return KIND_NOTE[t](label(f.type), agoWords(readAt(f) ?? now, now));
+          return troubled.length === fs.length && troubled.every((x) => x.t === t) ? WHOLE_NOTE[t](agoWords(oldest, now)) : SOME_NOTE[t];
         });
     // What a source's own cap left out counts too: the most any one of
     // them left out, as two of a kind (an HD and a 4K Sonarr) leave out
@@ -442,7 +455,7 @@ export function mediaRows(
                 const error = read === "late" || read === undefined ? null : read.error;
                 return {
                   name: admin.labels[f.id] ?? label(f.type),
-                  line: t === "late" ? LATE_LINE : `${troubleLine(error)}${t === "kept" ? ". What's here is what it said before" : ""}`,
+                  line: t === "late" ? LATE_LINE : `${troubleLine(error)}${t === "kept" ? `. What's here is what it said ${agoWords(readAt(f) ?? now, now)}` : ""}`,
                   href: `/admin/integrations?edit=${encodeURIComponent(f.id)}`,
                 };
               }),

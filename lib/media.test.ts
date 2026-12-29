@@ -320,7 +320,7 @@ describe("what a row says of a source it couldn't read", () => {
   const film = { id: "1", kind: "movie", name: "Conclave", year: 2024, detail: "", at: 1, image: null };
   const episode = { id: "2", name: "Silo", year: 2023, detail: "S02E04", at: Date.parse("2026-12-18T02:00:00Z"), image: null, same: "silo-2-4", series: "silo" };
   const NOW = Date.parse("2026-12-17T12:00:00Z");
-  const failed = (items: unknown[], error = "Invalid API key") => ({ ok: false, items, cut: 0, readAt: items.length ? 1 : null, error, posters: new Map() });
+  const failed = (items: unknown[], error = "Invalid API key", minutes = 12) => ({ ok: false, items, cut: 0, readAt: items.length ? NOW - minutes * 60_000 : null, error, posters: new Map() });
   const page = (r: Record<string, unknown>, labels?: Record<string, string>) =>
     mediaRows(feeds, { ...answered({}), ...r } as Parameters<typeof mediaRows>[1], NOW, "UTC", labels ? { labels } : undefined);
   const names = ["Living room box", "Basement server", "Sonarr HD", "Sonarr 4K"];
@@ -333,7 +333,7 @@ describe("what a row says of a source it couldn't read", () => {
   it("says a list is from an earlier read, and that a slow one isn't waited for", () => {
     const rows = page({ plex: failed([film]), jellyfin: "late" });
     expect(rows.recent.notes).toEqual([
-      "Plex can't be read just now, so what's here from it is as it was when last read.",
+      "Plex can't be read just now, so what's here from it is as it was 12 minutes ago.",
       "Jellyfin is slow to answer, so what's new on it isn't here yet. Looking again in a moment.",
     ]);
   });
@@ -341,7 +341,11 @@ describe("what a row says of a source it couldn't read", () => {
     const rows = page({ ...answered({ sonarr: [episode] }), "sonarr-4k": failed([]) });
     expect(rows.episodes.notes).toEqual(["Some of this can't be read just now, so it may not be everything."]);
     expect(rows.episodes.partly).toBe(true);
-    expect(page({ sonarr: failed([episode]), "sonarr-4k": failed([episode]) }).episodes.notes).toEqual(["Can't be read just now, so this is as it was when last read."]);
+    // Two from different times: the older holds for both (#1478).
+    const notes = (minutes: number) => page({ sonarr: failed([episode], "", 5), "sonarr-4k": failed([episode], "", minutes) }).episodes.notes;
+    expect(notes(12)).toEqual(["Can't be read just now, so this is as it was 12 minutes ago."]);
+    expect(notes(100)).toEqual(["Can't be read just now, so this is as it was 1 hour ago."]);
+    expect(notes(3000)).toEqual(["Can't be read just now, so this is as it was 2 days ago."]);
     expect(page({ sonarr: "late", "sonarr-4k": "late" }).episodes).toMatchObject({ cards: [], notes: ["Slow to answer just now. Looking again in a moment."] });
   });
   // #1151's try-out: the first visit in a while had the old list, and nothing
@@ -369,7 +373,7 @@ describe("what a row says of a source it couldn't read", () => {
     const admin = page(r, labels);
     expect(admin.recent.trouble).toEqual([{ name: "Basement server", line: "Refused the sign-in: Invalid API key", href: "/admin/integrations?edit=jellyfin" }]);
     expect(admin.episodes.trouble).toEqual([
-      { name: "Sonarr HD", line: "It took too long to answer. What's here is what it said before", href: "/admin/integrations?edit=sonarr" },
+      { name: "Sonarr HD", line: "It took too long to answer. What's here is what it said 12 minutes ago", href: "/admin/integrations?edit=sonarr" },
       expect.objectContaining({ name: "Sonarr 4K", href: "/admin/integrations?edit=sonarr-4k", line: expect.stringMatching(/^Slow to answer/) }),
     ]);
     // Anyone else: no names, no ids, no reasons.
@@ -765,7 +769,7 @@ describe("against the sample services", () => {
       await vi.waitFor(async () => expect((await readMediaPage(all, integrations)).episodes.notes).toHaveLength(1));
       const kept = await readMediaPage(all, integrations);
       expect(kept.episodes.cards.map((c) => c.name)).toEqual(first.episodes.cards.map((c) => c.name));
-      expect(kept.episodes.notes).toEqual(["Can't be read just now, so this is as it was when last read."]);
+      expect(kept.episodes.notes).toEqual(["Can't be read just now, so this is as it was 3 minutes ago."]);
       // All of it, so a wall doesn't say "some of".
       expect(kept.episodes.partly).toBeUndefined();
     });

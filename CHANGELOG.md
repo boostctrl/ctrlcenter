@@ -120,7 +120,7 @@ what you changed under Permissions doesn't carry back.
 - **Customize's *Just for me* says what a board lets you do** (#1392), and what's waiting to reach your account. *Done* stays in reach as you scroll, *Back to the site's layout, on every board* has an *Undo*, and what you hide isn't faded in *For everyone*.
 - **The board editor's bar stays on one line, clear of a card's controls** (#1259, #1250), whatever it has to say. What Undo, Redo or Revert did is said on the screen, and a card made wider or taller stays above the bar.
 - **The Media page shows what's new sooner, and reads better** (#1151, #1478): Plex and Jellyfin are asked every two minutes, not five, an upright tablet has rows to swipe, a finger gets a long title whole, and *This week on TV* is seven days, not eight.
-- **The Media page's cards keep their words** (#1246) on a card that's short or narrow, and tell an admin which service couldn't be read.
+- **The Media page's cards keep their words** (#1246) on a card that's short or narrow, tell an admin which service couldn't be read, and say how old it is when it's from before (#1478).
 - **The sign-in page has no *Back to dashboard* where a visitor has none** (#1250).
 - **The board editor asks before you lose a change that couldn't be saved** (#1392, #1386), a card's settings included, whichever way you leave, and has *Try again* beside where it says so.
 - **Removing a card you've just added names the board it comes off** (#1230), where it said it wasn't on any.
