@@ -28,9 +28,6 @@ type Public = Awaited<ReturnType<typeof readPublicConfig>>;
 // Where the page is: a board by its id, or one of the pages.
 export type SiteBarCurrent = `board:${string}` | "status" | "weather" | "calendar" | "media" | "reading" | "help" | "account" | "notifications" | "admin" | null;
 
-// The pages a board's cards open, where a tablet may be left.
-const WALL_PAGES = new Set<string>(["status", "weather", "calendar", "media", "reading"]);
-
 const initials = (name: string) => {
   const words = name.trim().split(/[\s._-]+/).filter(Boolean);
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : (words[0]?.[1] ?? ""))).toUpperCase();
@@ -83,8 +80,10 @@ export default async function SiteBar({
   // The bell (#635): only while an admin has members' notifications on.
   const unread = account && settings.alerts.members.enabled ? unreadCount(await readMemberNotifications(account.id)) : null;
   // The way back to a wall screen (#819), on the pages its board links to as
-  // well (#1199), above their heading. A board has its own.
-  const wallBoards = !onBoard && !viewer && current !== null && WALL_PAGES.has(current) ? visibleBoards(config.boards, null).map((b) => ({ id: b.id, name: boardName(b), offered: [] })) : null;
+  // well (#1199), above their heading, and on those they lead to: Help, the
+  // settings, a page that's gone (#1256), where a tablet stayed for good. A
+  // board has its own.
+  const wallBoards = !onBoard && !viewer ? visibleBoards(config.boards, null).map((b) => ({ id: b.id, name: boardName(b), offered: [] })) : null;
   return (
     <>
     <SiteBarClient
