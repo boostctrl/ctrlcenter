@@ -59,6 +59,7 @@ what you changed under Permissions doesn't carry back.
 - **My account says once, on a phone, that a change is saved** (#1393), and on a computer its sections stay in sight beside a long one.
 - **A changed check is marked at once** (#1342), on the Status page, a status card and a badge, where the old one's figures stayed beside the new one's state until it was next checked. An app's Outages say which an earlier check found.
 - **The keyboard keeps its place** when what you pressed goes away: the next app has it as one is unpinned, in Favorites and My account's list, and the next row of a settings list as one is removed or moved to an end of it.
+- **A wall screen writes a share as the cards do** (#1233): "56%", where it had a gap before the sign.
 - **A stream being transcoded is no longer something wrong**: Plex, Jellyfin and Tautulli turned red, and led *Attention needed*, whenever every stream playing was.
 - **A card written by hand with too much in it, or an address that isn't one, no longer keeps other cards from being saved** in the admin.
 - **A Gluetun tile names the client it guards as the Integrations page does**: "qBittorrent 2", where a board without the first said "qBittorrent".

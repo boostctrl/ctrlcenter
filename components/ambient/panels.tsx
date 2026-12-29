@@ -14,6 +14,7 @@ import { MOON_PHASES } from "@/lib/moon";
 import type { SkyPart } from "@/lib/schema";
 import { holidaysAhead, nextMoonWords, skyWhere, type SkyData } from "@/lib/sky";
 import { parseMarkdown, type InlineToken, type MarkdownBlock } from "@/lib/markdown";
+import { unitGap } from "@/lib/services/homeassistant-words";
 
 // The ambient view's panels (#847): each of the board's other widgets in a
 // form to read from across a room. Nothing here is for pressing (the
@@ -314,7 +315,7 @@ const sizeOf = (value: string) => (value.length <= 5 ? "text-[2.5em]" : value.le
 // name, under one heading. The name comes first for a screen reader; the
 // number leads the eye. Neither is cut for the other (#892: in a third of
 // a tablet they read "20 this …" and "Grabbed or…"). On a wall the name
-// stands under its number, every one the same (#905: a short "5 %" had its
+// stands under its number, every one the same (#905: a short "5%" had its
 // name beside it where the rest had theirs under), so a wide panel holds
 // several across and a narrow one a few down. On a phone the names run
 // down the left and the numbers down the right, each in line with the
@@ -334,10 +335,11 @@ export function NumbersPanel({ id, label, items }: { id: string; label: string; 
             {/* Room for a letter's tail ("Dry") within what's cut. */}
             <span className={`max-w-full ${n.value.length <= 8 ? "-my-[0.14em] truncate py-[0.14em]" : "line-clamp-2 leading-[1.2] [overflow-wrap:anywhere]"}`}>{n.value}</span>
             {/* A space of its own, small as the unit is: without one a
-                screen reader said "20this week" (#883). */}
+                screen reader said "20this week" (#883). None before a "%",
+                which the cards have right by its figure (#1233). */}
             {n.unit && (
-              <span className="text-[max(0.36em,0.8rem)] leading-tight font-medium text-ink-60">
-                {" "}
+              <span className={`text-[max(0.36em,0.8rem)] leading-tight font-medium text-ink-60 ${unitGap(n.unit) ? "" : "-ml-[0.25em]"}`}>
+                {unitGap(n.unit)}
                 {n.unit}
               </span>
             )}
