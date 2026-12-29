@@ -1240,7 +1240,20 @@ describe("checkIntegrationAlerts, the other types", () => {
         await quiet(6, 12, "b");
         await restart();
         await quiet(13, 14, "b");
-        expect(await targets(15)).toEqual(["cleared: resolved: 1 target is down: b"]);
+        // Both were told of, so both are said to be over.
+        expect(await targets(15)).toEqual(["cleared: resolved: 1 target is down: b, and so is a"]);
+      });
+
+      it("says at the end which were over before the last, and none that's down again with it", async () => {
+        await quiet(0, 1, "a", "b", "c");
+        expect(await targets(2, "a", "b", "c")).toEqual(["warning: 3 targets are down: a, b, c"]);
+        await quiet(3, 4, "c");
+        expect(await targets(5)).toEqual(["cleared: resolved: 1 target is down: c, and so are a, b"]);
+        await quiet(6, 7, "a", "b");
+        expect(await targets(8, "a", "b")).toEqual(["warning: 2 targets are down: a, b"]);
+        await quiet(9, 9, "a");
+        await quiet(10, 11, "a", "b");
+        expect(await targets(12)).toEqual(["cleared: resolved: 2 targets are down: a, b"]);
       });
 
       it("waits for each on its own, so a round of restarts isn't one that lasts", async () => {
@@ -1299,6 +1312,10 @@ describe("checkIntegrationAlerts, the other types", () => {
         expect(await sent()).toEqual([]);
         for (const m of [7, 8, 9]) await at(m, [indexers("a"), root]);
         expect((await sent()).join()).toMatch(/^warning: .*Missing root folder/);
+        // Known by its source, it isn't named by it.
+        await at(10, [root]);
+        await at(11, []);
+        expect(await sent()).toEqual(["cleared: resolved: 1 health check is failing: Missing root folder"]);
       });
 
       it("reads a problem saved before it went by which", () => {

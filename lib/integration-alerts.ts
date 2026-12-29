@@ -82,7 +82,8 @@ export type ItemReading =
 // which drops its warning quietly.
 export type ConditionReading = {
   items: Map<string, ItemReading>;
-  gone: ((warned: string, item?: string) => string | null) | null;
+  // `back`: which of those it told of were over before the last ones were.
+  gone: ((warned: string, item?: string, back?: readonly string[]) => string | null) | null;
   // How long an item warned about has to stay gone before it clears, where
   // a reading or two without it says little (Home Assistant's repairs,
   // raised again as its integrations set up after a restart, #651), and
@@ -254,6 +255,15 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
   // check is late" alone read as all clear, of a check that had gone down
   // (#1163).
   const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => lowerFirst(namedRule(t))).join("; ")}` : "";
+  // Those told of that were over before it: "resolved: 1 target is down: b"
+  // left an a, that had been told of too, down as far as anyone knew.
+  const alsoBack = (item = "", back: readonly string[] = []) => {
+    const rule = ctx && SERVICE_META[ctx.integration.type].lite ? LITE_CATALOG[ctx.integration.type as LiteServiceId].health[Number(item.slice("rule-".length))] : undefined;
+    // Where they're known by their names (tellApart).
+    const names = !rule || rule.known ? [] : back.map((key) => key.replace(/#\d+$/, ""));
+    const said = listNames(names);
+    return said ? `, and so ${new Set(names.filter(Boolean)).size === 1 ? "is" : "are"} ${said}` : "";
+  };
   return {
     items: new Map(
       d.trouble.filter((t) => t.alerts !== false).map((t): [string, ItemReading] => [
@@ -262,7 +272,7 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
         { bad: true, text: namedRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing ? { holdMs: 0 } : {}) },
       ])
     ),
-    gone: (warned) => `${RESOLVED}${warned}${though}`,
+    gone: (warned, item, back) => `${RESOLVED}${warned}${alsoBack(item, back)}${though}`,
     goneLead: RESOLVED,
     ...(though ? { goneTail: though } : {}),
     ...(unread.size > 0 ? { unread: (item: string) => unread.has(item) } : {}),
@@ -895,6 +905,7 @@ function readCondition(e: MonitorEntry, condition: string, ctx: ReaderContext): 
 // For an item that says which ones it counts (`which`): `told`, those a
 // warning has been sent for since it began, and `fresh`, those it hasn't,
 // each with when it was first read and how many readings in a row have it.
+// `back`: those told of that the last reading no longer had.
 // `unreadSince`: while a wait runs, when it could no longer be read.
 export type HealthState = {
   warned: boolean;
@@ -906,6 +917,7 @@ export type HealthState = {
   grewSince?: number;
   told?: string[];
   fresh?: Record<string, [since: number, streak: number]>;
+  back?: string[];
   unreadSince?: number;
 };
 // `facts` are the report's rows (#534): the item's own, or, for one message
@@ -1038,6 +1050,7 @@ export function evaluateHealth(
         const grew = each ? each.due.size > 0 : grewSince !== undefined && lasted(grewSince, now, holdMs);
         if ((warned && !cur?.warned) || grew)
           events.push({ key, integration, condition, type: "warning", detail: (each && r.saying?.(each.due)) ?? r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}) });
+        const back = each && r.which ? each.told.filter((k) => !r.which!.includes(k)) : [];
         const growing = grewSince !== undefined && !grew;
         const peak = warned && r.level !== undefined ? (growing || each?.due.size === 0 ? cur?.peak : Math.max(r.level, cur?.peak ?? r.level)) : undefined;
         next.set(key, {
@@ -1049,6 +1062,7 @@ export function evaluateHealth(
           ...(growing ? { grewSince } : {}),
           ...(each && each.told.length > 0 ? { told: each.told } : {}),
           ...(each && Object.keys(each.fresh).length > 0 ? { fresh: each.fresh } : {}),
+          ...(back.length > 0 ? { back } : {}),
         });
       } else if (cur) {
         if (cur.warned)
@@ -1070,7 +1084,7 @@ export function evaluateHealth(
           continue;
         }
       }
-      const said = cur.warned && reading.gone ? reading.gone(cur.text, item) : null;
+      const said = cur.warned && reading.gone ? reading.gone(cur.text, item, cur.back) : null;
       if (said)
         events.push({
           key,
@@ -1159,7 +1173,7 @@ function isHealthState(v: unknown): v is HealthState {
     (h.peak === undefined || (typeof h.peak === "number" && Number.isFinite(h.peak))) &&
     (h.grewSince === undefined || (typeof h.grewSince === "number" && Number.isFinite(h.grewSince))) &&
     (h.unreadSince === undefined || (typeof h.unreadSince === "number" && Number.isFinite(h.unreadSince))) &&
-    (h.told === undefined || (Array.isArray(h.told) && h.told.every((t) => typeof t === "string"))) &&
+    [h.told, h.back].every((l) => l === undefined || (Array.isArray(l) && l.every((t) => typeof t === "string"))) &&
     (h.fresh === undefined ||
       (!!h.fresh && typeof h.fresh === "object" && Object.values(h.fresh).every((f) => Array.isArray(f) && f.length === 2 && f.every((n) => Number.isFinite(n)))))
   );
