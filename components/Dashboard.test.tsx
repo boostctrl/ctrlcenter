@@ -499,7 +499,8 @@ describe("Dashboard with no apps on the site yet", () => {
 // #1343: My board had its title and no word on what goes on it, and a wall
 // screen a small line in a corner.
 describe("Dashboard with nothing on the board", () => {
-  const page = (boardId: string, widgets: { id: string; type: "notes" | "greeting" }[], over: object = {}, apps: unknown[] = [{ id: "plex", name: "Plex", subtitle: "", url: "https://plex.lan", icon: "", onBoards: true, group: "media", tags: [] }]) =>
+  const PLEX = [{ id: "plex", name: "Plex", subtitle: "", url: "https://plex.lan", icon: "", onBoards: true, group: "media", tags: [] }];
+  const page = (boardId: string, widgets: { id: string; type: "notes" | "greeting" | "favorites" }[], over: object = {}, apps: unknown[] = PLEX) =>
     render(
       <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
         <EditModeProvider isAdmin={false}>
@@ -514,9 +515,16 @@ describe("Dashboard with nothing on the board", () => {
   it("says so under My board's title until it has a card, and not on another board with one", () => {
     expect(page(MY_BOARD_ID, [GREETING])?.textContent).toContain("Nothing on My board yet.");
     cleanup();
+    // As a new one is, its Favorites waiting for the first pin.
+    expect(page(MY_BOARD_ID, [GREETING, { id: "favorites", type: "favorites" }])?.textContent).toContain("Nothing on My board yet.");
+    cleanup();
     expect(page(MY_BOARD_ID, [GREETING, { id: "notes-1", type: "notes" }])).toBeNull();
     cleanup();
     expect(page("kitchen", [GREETING])).toBeNull();
+    cleanup();
+    // A note of theirs that's still blank is on it, if not to be seen.
+    const blank = { data: { ...DATA, apps: PLEX, instances: { "notes-1": { type: "notes", title: "", content: "" } } } as unknown as HomeData };
+    expect(page(MY_BOARD_ID, [GREETING, { id: "notes-1", type: "notes" }], blank)?.textContent).toMatch(/^The card on My board has nothing in it right now\. To pin an app here, /);
   });
 
   it("says so in the middle of a wall screen, with apps on the site or none", () => {

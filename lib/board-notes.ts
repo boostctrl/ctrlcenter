@@ -1,6 +1,7 @@
 // What an admin's menu says of a board, beside its name (#1343): that nothing
 // is on it, or that only admins see it, by who it's set for or by its cards,
-// which everyone else found out by opening it.
+// which everyone else found out by opening it. And whether a wall screen has
+// anything of one to show.
 import { hasSomeOf, isBlank, setForOthers } from "./board-rows";
 import { resolveLayout } from "./layout";
 import { NO_MEDIA_CARDS, type MediaCardAudiences } from "./media-access";
@@ -39,4 +40,15 @@ export function boardNote(board: Board, { widgets, apps, bookmarks, others, medi
   const pins = full.some((w) => w.type === "favorites") && boardApps([...apps]).length > 0;
   if (!full.some((w) => w.type !== "favorites")) return { note: "Empty", ...(pins ? { unlessPinned: true, ...(only ? { pinned: only } : {}) } : {}) };
   return only ? { note: only } : undefined;
+}
+
+// Whether a wall screen has nothing of a board to show: none of its cards that
+// a visitor gets has anything in it. `items` are a visitor's.
+type Items = { apps: readonly AppItem[]; bookmarks: readonly Pick<BookmarkItem, "group">[] };
+export function nothingOnWall(rows: readonly { id: string; hidden?: boolean }[], widgets: readonly WidgetInstance[], items: Items, visitor: Access, media: MediaCardAudiences = NO_MEDIA_CARDS): boolean {
+  const byId = new Map(widgets.map((w) => [w.id, w]));
+  return rows.every((r) => {
+    const w = byId.get(r.id);
+    return r.hidden || !w || setForOthers(w, visitor, media) || isBlank(w, items.apps, items.bookmarks);
+  });
 }

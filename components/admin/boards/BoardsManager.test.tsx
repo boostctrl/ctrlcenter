@@ -655,6 +655,10 @@ describe("Boards & widgets: how a board opens as a kiosk (#649)", () => {
     await user.click(screen.getByRole("switch", { name: "Show Favorites on the Home board" }));
     expect(within(settings).queryByRole("list", { name: "Ambient shows" })).toBeNull();
     expect(within(settings).getByText(/The clock and the date alone/)).toBeTruthy();
+    // With nothing left but a note that's blank, the screen says so (#1343).
+    await user.click(screen.getByRole("switch", { name: "Show Greeting on the Home board" }));
+    await user.click(screen.getByRole("switch", { name: "Show Applications on the Home board" }));
+    expect(within(settings).getByText("The clock and the date, and a line under them that says there's nothing to show.")).toBeTruthy();
   });
 
   it("isn't offered for a board a kiosk can't open", async () => {

@@ -421,7 +421,10 @@ describe("Ambient: the date stands across from a clock with nothing beside it (#
   // #1343: an empty board was a clock that looked like all there is to it.
   it("says there's nothing on the board under the date, in place of a quiet week", () => {
     render(<Ambient data={bare({ events: [] })} apps={APPS} nothing="Nothing on Porch yet" />);
-    expect(screen.getByText("Saturday, December 5").parentElement!.lastElementChild!.textContent).toBe("Nothing on Porch yet");
+    const line = screen.getByText("Saturday, December 5").parentElement!.lastElementChild!;
+    expect(line.textContent).toBe("Nothing on Porch yet");
+    // Smaller than the date, and no wider than the time and the date over it.
+    expect(line.className).toMatch(/\bw-0 min-w-full\b.*calc\(1\.4\*var\(--amb-cu\)\).*\btext-balance\b/);
     expect(screen.queryByText("Nothing on this week")).toBeNull();
   });
 });

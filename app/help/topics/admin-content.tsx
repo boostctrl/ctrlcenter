@@ -521,7 +521,9 @@ export function Boards() {
             shortened, less so where its day has room. A quiet week is a
             week of weather, each day&apos;s sky said in words on a tablet
             upright; with no weather either, a line under the date says{" "}
-            <em>Nothing on this week</em>. On a board with no panels, a
+            <em>Nothing on this week</em>, and on a board with nothing for
+            a wall screen, that there&apos;s nothing on it yet. On a board
+            with no panels, a
             week of weather takes the rest of the screen, each day with
             its sky in words and its high and low.
           </li>

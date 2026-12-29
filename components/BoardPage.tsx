@@ -9,6 +9,8 @@ import { areasUsed, inKnownAreas } from "@/lib/areas";
 import { phoneFor, phoneWidgets, resolveLayout, smallScreenTopGap } from "@/lib/layout";
 import { anyoneSignedIn, readConfigAs, readPublicConfig, type PublicConfig } from "@/lib/api-auth";
 import { adminsOnly, emptyNote, forOthers, visibleTo } from "@/lib/visibility";
+import { nothingOnWall } from "@/lib/board-notes";
+import { wallWords } from "@/lib/wall-words";
 import { boardsWithCards, homeBoard, navPages, pickBoard, startWorthOpening, visibleBoards, waitsForCards } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME, myBoardChoices, myBoardSections } from "@/lib/my-board";
@@ -178,9 +180,9 @@ export default async function BoardPage({
   // did a member's).
   const wall = kiosk && !mine && !(await anyoneSignedIn()) ? board.id : undefined;
   if (kiosk && !mine && board.kiosk === "ambient") {
-    // A board with no card on show, or none for a wall screen, is a clock that
-    // looks like all there is to it (#1343).
-    const nothing = widgets.some((w) => !w.hidden) ? undefined : othersOnly ? `None of the cards on ${boardName(board)} are shown to visitors` : `Nothing on ${boardName(board)} yet`;
+    // A board with no card for a wall screen, or none with anything in it, is a
+    // clock that looks like all there is to it (#1343).
+    const nothing = nothingOnWall(widgets, config.widgets, { apps, bookmarks }, access, config.mediaCards) ? wallWords(boardName(board), othersOnly, true) : undefined;
     const ambient = await loadAmbient({ settings, widgets, instances: config.widgets.filter((w) => onShow.has(w.id)), apps, statusEnabled, access, now });
     return (
       // Polled only for the ring, and for its favorites to say which is down

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardNote } from "./board-notes";
+import { boardNote, nothingOnWall } from "./board-notes";
 import type { Access } from "./permissions";
 import { boardsSchema, configSchema, newInstance, type WidgetInstance } from "./schema";
 
@@ -78,5 +78,22 @@ describe("boardNote", () => {
     expect(noteOf(["pins", "blank"])).toEqual({ note: "Empty", unlessPinned: true });
     expect(noteOf(["pins"], { visibility: "private" })).toEqual({ note: "Empty", unlessPinned: true, pinned: "Only admins" });
     expect(noteOf(["pins"], {}, { items: [] })).toEqual({ note: "Empty" });
+  });
+});
+
+// An ambient wall screen says so under its clock.
+describe("nothingOnWall", () => {
+  const none = (cards: string[], items = apps) =>
+    nothingOnWall(
+      cards.map((id) => ({ id: id.replace(/^-/, ""), hidden: id.startsWith("-") })),
+      widgets,
+      { apps: items, bookmarks: [] },
+      others[1],
+      { mediaAdded: "members", mediaEpisodes: "off", mediaFilms: "off" }
+    );
+  it("is a board with no card, or none with anything in it for a visitor", () => {
+    for (const cards of [[], ["blank"], ["unpicked", "no-dates"], ["-rules"], ["tile"], ["added"]]) expect(none(cards), String(cards)).toBe(true);
+    expect(none(["all"], [])).toBe(true);
+    for (const cards of [["rules"], ["blank", "rules"], ["all"], ["news"], ["holidays"]]) expect(none(cards), String(cards)).toBe(false);
   });
 });

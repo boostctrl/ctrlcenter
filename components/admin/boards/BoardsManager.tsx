@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { nothingOnWall } from "@/lib/board-notes";
 import { waitsForCards } from "@/lib/nav";
 import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
@@ -270,6 +271,16 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           labels
         )
       : null;
+  // With nothing for it to show, it says so (#1343).
+  const wallEmpty =
+    ambient !== null &&
+    nothingOnWall(
+      shown,
+      editedWidgets,
+      { apps: items.apps.filter((a) => !a.private), bookmarks: items.bookmarks.filter((b) => !b.private) },
+      { who: "visitor", can: new Set(permissions?.everyone) },
+      mediaCards
+    );
   // A board with nothing on it isn't there for anyone but an admin (#1193).
   const unseen = waitsForCards(board, boards, editedWidgets);
   const openRow = openId ? rows.find((r) => r.id === openId) : undefined;
@@ -691,7 +702,9 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-ink-60">The clock and the date alone: nothing this board shows is drawn.</p>
+                    <p className="text-ink-60">
+                      {wallEmpty ? "The clock and the date, and a line under them that says there's nothing to show." : "The clock and the date alone: nothing this board shows is drawn."}
+                    </p>
                   )}
                 </div>
                 {ambient.leavesOut.length > 0 && (

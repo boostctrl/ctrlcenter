@@ -111,7 +111,7 @@ function read(data: AmbientData, forecast: AmbientForecast | null, now: number, 
   return { days, daily, busy, reading, hasWeek, quiet, coming, filled, leaving, staying, stage, bare, layout };
 }
 
-// `nothing`: said under the date of a board with no card for it to show.
+// `nothing`: said under the date of a board with nothing for it to show.
 // `nonce`: the page's script nonce, for the line that marks what's pinned.
 type AmbientProps = { data: AmbientData; apps: PublicApp[]; nothing?: string; nonce?: string };
 export default function Ambient(props: AmbientProps) {
@@ -298,9 +298,17 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
                     about the week (#892: it was small print under it). And
                     no louder (#947: darker and bolder, it read as the
                     headline over the date). */}
-                {(quiet || nothing) && (
+                {quiet && !nothing && (
                   <p className="mt-[calc(0.8*var(--amb-cu))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))] leading-tight text-ink-70">
-                    {nothing ?? "Nothing on this week"}
+                    Nothing on this week
+                  </p>
+                )}
+                {/* A sentence or two, so smaller, and no wider than the time
+                    and the date: on one line as large as the date it ran off
+                    a tablet on its side (#1343). */}
+                {nothing && (
+                  <p className="mx-auto mt-[calc(1.4*var(--amb-cu))] w-0 min-w-full text-[length:clamp(1rem,calc(1.4*var(--amb-cu)),calc(1.125rem*var(--amb-most)))] leading-snug text-balance text-ink-70">
+                    {nothing}
                   </p>
                 )}
               </div>

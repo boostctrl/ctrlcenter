@@ -1616,6 +1616,9 @@ export default function Dashboard({
           here={here}
           kiosk={kiosk}
           onlyAdmins={onlyAdmins}
+          // Favorites with none pinned aren't one to fill in: every My board
+          // starts with them.
+          blankCards={trayCells.filter(({ widget }) => !widget.hidden && widget.type !== "favorites").length}
           onCustomize={canEdit && !customizing ? () => choose("everyone") : undefined}
         />
       )}

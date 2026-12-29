@@ -23,9 +23,20 @@ describe("EmptyBoard", () => {
     expect(onCustomize).toHaveBeenCalledOnce();
   });
 
+  // A note that's still blank is on the board all the same.
+  it("says of one with cards that they have nothing in them", () => {
+    const onCustomize = vi.fn();
+    expect(words({ blankCards: 1 }).text).toBe("The card on Kitchen has nothing in it right now.");
+    expect(words({ blankCards: 1, onCustomize }).text).toBe("The card on Kitchen has nothing in it right now. Customize for everyone to fill it in, or to add others.");
+    expect(words({ blankCards: 2, onCustomize }).text).toBe("The cards on Kitchen have nothing in them right now. Customize for everyone to fill them in, or to add others.");
+    expect(words({ id: MY_BOARD_ID, name: "My board", blankCards: 1 }).text).toMatch(/^The card on My board has nothing in it right now\. To pin an app here, /);
+    // Across a room, what's to be done about it is what counts.
+    expect(words({ kiosk: true, blankCards: 1 }).text).toBe("Nothing on Kitchen yet. Cards an admin puts on it show up here by themselves.");
+  });
+
   it("stands in the middle of a wall screen, large", () => {
     expect(words({ kiosk: true })).toEqual({ text: "Nothing on Kitchen yet. Cards an admin puts on it show up here by themselves.", className: ON_WALL });
-    expect(words({ kiosk: true, forOthers: "kiosk" }).className).toBe(ON_WALL);
+    expect(words({ kiosk: true, forOthers: "kiosk" })).toMatchObject({ text: expect.stringMatching(/^None of the cards on Kitchen are shown to visitors, so a wall screen shows none of them\. An admin can choose /), className: ON_WALL });
     expect(words().className).not.toContain("m-auto");
   });
 
