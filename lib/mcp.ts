@@ -14,7 +14,7 @@ import { publicApp } from "./widgets/public";
 import { currentStatuses } from "./status-current";
 import { getAppDetail, getHistory, loadHistory } from "./status-history";
 import { visibleAnnouncements } from "./status-announcements";
-import { forHousehold } from "./status";
+import { checkQuestion, forHousehold } from "./status";
 import { getMonitorSnapshot } from "./monitor";
 import { tileContent } from "@/components/monitor/glances";
 import { recentWebhookEvents } from "./webhook-events";
@@ -88,7 +88,11 @@ const TOOLS: Tool[] = [
         getHistory(
           apps.map((a) => a.id),
           settings.timezone || "UTC",
-          intervalOf(ctx, apps)
+          intervalOf(ctx, apps),
+          (id) => {
+            const app = apps.find((a) => a.id === id);
+            return app && checkQuestion(app);
+          }
         ),
       ];
       return {

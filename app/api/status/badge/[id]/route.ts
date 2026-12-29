@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readPublicConfig } from "@/lib/api-auth";
+import { readConfigInternal } from "@/lib/config";
 import { SVG_POLICY } from "@/lib/csp";
 import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { latestCheck } from "@/lib/status-latest";
 import { checkSignature } from "@/lib/status-check";
 import { getHistory, loadHistory } from "@/lib/status-history";
 import { maintenanceApps } from "@/lib/status-announcements";
-import { STATUS_RANGES, askedRange, type StatusRangeKey } from "@/lib/status";
+import { STATUS_RANGES, askedRange, checkQuestion, type StatusRangeKey } from "@/lib/status";
 import {
   BADGE_COLORS,
   formatUptime,
@@ -67,7 +68,9 @@ export async function GET(
 
   if (type === "uptime" || type === "response") {
     await loadHistory();
-    const h = getHistory([app.id], "UTC", minutes).apps[0];
+    // What it's checked for now, which only the whole config has.
+    const whole = (await readConfigInternal()).apps.find((a) => a.id === app.id);
+    const h = getHistory([app.id], "UTC", minutes, () => whole && checkQuestion(whole)).apps[0];
     if (type === "uptime") {
       const pct = h.uptime[range];
       return svg(

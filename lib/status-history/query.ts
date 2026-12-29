@@ -138,8 +138,8 @@ const barOf = (b: Pick<BarPoint, "uptime" | "maint">): UptimeBar => (b.maint ? "
 
 // One window for a board's status card (#1227). The bars start and end on the
 // hour, so over a day each is one hour's checks, and the one it is now is
-// the last.
-export function getUptime(ids: string[], range: CardRangeKey): StatusUptime {
+// the last. `asked` as getHistory's.
+export function getUptime(ids: string[], range: CardRangeKey, asked?: (id: string) => string | undefined): StatusUptime {
   const { ms } = cardRange(range);
   const barMs = ms / CARD_BARS;
   const firstHour = windowStart(hourOf(Date.now()), ms / HOUR_MS);
@@ -151,7 +151,7 @@ export function getUptime(ids: string[], range: CardRangeKey): StatusUptime {
     barMs,
     apps: ids.map((id) => {
       const { buckets, readings } = appData(id);
-      const changes = checkChanges(id);
+      const changes = checkChanges(id, Date.now(), asked?.(id));
       const change = changes.at(-1);
       const parts = stretches(buckets, readings, changes);
       const counted = parts[changes.length];

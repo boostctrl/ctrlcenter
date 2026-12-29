@@ -1727,6 +1727,12 @@ describe("readConfigInternal stays off public surfaces", () => {
     "app/api/status/route.ts",
     "app/api/status/history/route.ts",
     "app/api/status/history/[id]/route.ts",
+    // Public, and each works out who sees which app by readPublicConfig
+    // first. Then only what those apps are checked for is read, which that
+    // leaves out, to tell which results count (#1342). They answer with
+    // figures.
+    "app/api/status/uptime/route.ts",
+    "app/api/status/badge/[id]/route.ts",
     // Public but token-gated inbound webhooks (#204): needs the unfiltered
     // config to check the per-service token and to read the alert-channel
     // secrets it relays through. It never serializes config back to the caller.

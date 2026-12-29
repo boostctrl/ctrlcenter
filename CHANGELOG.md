@@ -53,7 +53,7 @@ what you changed under Permissions doesn't carry back.
 ### Fixed
 
 - **My account says once, on a phone, that a change is saved** (#1393), and on a computer its sections stay in sight beside a long one.
-- **A changed check is marked at once** (#1342), where the Status page had the old one's figures beside the new one's state for up to a minute, and an app's Outages say which an earlier check found.
+- **A changed check is marked at once** (#1342), on the Status page, a status card and a badge, where the old one's figures stayed beside the new one's state until it was next checked. An app's Outages say which an earlier check found.
 - **A Sonarr or Radarr whose history can't be read says so** (#1081), on its card, its page and the deck's *Library*, where it was "0 this week".
 - **A push check's status page says when its last ping came** (#1359), and when the next is due, to admins, as Monitors does.
 - **A wall screen dims by the clock it shows** (#1152), not the tablet's own when another time zone was chosen on it, and the keyboard's way off it no longer covers the clock.

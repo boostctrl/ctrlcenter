@@ -576,6 +576,9 @@ describe("where an app's check changed (#1196)", () => {
       else expect(before.length).toBeGreaterThan(0);
     }
     const card = getUptime(["a"], "d1").apps[0];
+    // Changed again just now, and not checked since.
+    expect(getUptime(["a"], "d1", () => "right").apps[0]).toEqual(card);
+    expect(getUptime(["a"], "d1", () => "another").apps[0]).toMatchObject({ uptime: null, since: null });
     expect(card).toMatchObject({ uptime: 100, since: now - 20 * MIN, changed: [{ bar: 23, before: 0 }] });
     expect(card.bars[23]).toBe(100);
     expect(card.bars[22]).toBe(0);
