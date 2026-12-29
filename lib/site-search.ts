@@ -40,6 +40,16 @@ export const PREFERENCES_PLACE: SearchPlace = {
   asked: ["clock", "timezone", "24 hour", "12 hour", "24 hour clock", "24h", "time", "time zone", "time format", "clock format", "units", "celsius", "fahrenheit", "metric", "imperial", "week start", "first day of the week", "new tab", "same tab", "location"],
 };
 
+// Where a board of their own is made (#643), for whoever signs in: "my board"
+// found nothing until there was one (#1256).
+export const DASHBOARD_PLACE: SearchPlace = {
+  id: "your-dashboard",
+  name: "Your dashboard",
+  href: "/account?section=dashboard",
+  words: "my board",
+  asked: ["start board", "own board", "personal board", "my own board"],
+};
+
 // The menu's Customize, on a board (#1392): neither its name nor what people
 // call it found it. `edits`: the layout editor is there too, among an admin's
 // settings, and is what "edit" and "layout" mean for them.

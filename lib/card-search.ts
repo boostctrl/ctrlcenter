@@ -1,41 +1,45 @@
 // Each kind of card a board can hold, as an admin's search finds it (#1256):
-// "status card" found nothing. It leads to what the Help says of that card,
-// and to Boards & widgets, where cards are added, for one it has no part on.
-import { adminPage } from "./admin-nav";
+// "status card" found nothing. It leads to what the Help says of that card.
 import type { JumpTarget } from "./admin-search";
 import { helpHref } from "./help-topics";
 import type { WidgetType } from "./layout";
 import { WIDGET_DEFS } from "./widgets/defs";
 
-// The Help's part on a kind of card: its topic, and its heading's anchor.
-const HELP: Partial<Record<WidgetType, [topic: string, section?: string]>> = {
-  headerCard: ["boards", "header-card-and-clock"],
-  clock: ["boards", "header-card-and-clock"],
-  weather: ["boards", "weather-card"],
-  sky: ["boards", "sun-moon-and-holidays-card"],
-  status: ["boards", "status-card"],
-  calendar: ["calendar-feeds"],
-  notes: ["boards", "notes-card"],
-  feed: ["boards", "rss-feed-card"],
-  countdown: ["boards", "countdown-card"],
-  worldClocks: ["boards", "world-clocks-card"],
-  systemStats: ["boards", "system-stats-card"],
-  integration: ["boards", "integration-tiles"],
-  api: ["boards", "api-widgets"],
-  mediaAdded: ["boards", "the-media-page-s-cards"],
-  mediaEpisodes: ["boards", "the-media-page-s-cards"],
-  mediaFilms: ["boards", "the-media-page-s-cards"],
-  favorites: ["favorites"],
+const MEDIA = "media plex jellyfin emby posters";
+
+// The Help's part on a kind of card: its topic, and its heading's anchor
+// where it has one of its own. And what else people call the card.
+const HELP: Record<WidgetType, { topic: string; section?: string; words?: string }> = {
+  greeting: { topic: "boards", section: "greeting-card", words: "good morning welcome" },
+  headerCard: { topic: "boards", section: "header-card-and-clock" },
+  clock: { topic: "boards", section: "header-card-and-clock", words: "time date" },
+  weather: { topic: "boards", section: "weather-card", words: "forecast" },
+  sky: { topic: "boards", section: "sun-moon-and-holidays-card", words: "sunrise sunset holiday" },
+  status: { topic: "boards", section: "status-card", words: "uptime outages" },
+  calendar: { topic: "calendar-feeds", words: "month agenda upcoming events" },
+  notes: { topic: "boards", section: "notes-card" },
+  feed: { topic: "boards", section: "rss-feed-card", words: "news headlines" },
+  countdown: { topic: "boards", section: "countdown-card" },
+  worldClocks: { topic: "boards", section: "world-clocks-card", words: "time zones" },
+  systemStats: { topic: "boards", section: "system-stats-card", words: "cpu memory disk" },
+  integration: { topic: "boards", section: "integration-tiles", words: "service" },
+  api: { topic: "boards", section: "api-widgets" },
+  mediaAdded: { topic: "boards", section: "the-media-page-s-cards", words: `${MEDIA} recently new` },
+  mediaEpisodes: { topic: "boards", section: "the-media-page-s-cards", words: `${MEDIA} sonarr shows` },
+  mediaFilms: { topic: "boards", section: "the-media-page-s-cards", words: `${MEDIA} radarr movies` },
+  favorites: { topic: "favorites", words: "favourites pinned" },
+  apps: { topic: "boards", section: "applications-card", words: "apps tiles" },
+  bookmarks: { topic: "boards", section: "bookmarks-card", words: "links" },
 };
 
 export const CARD_TARGETS: JumpTarget[] = WIDGET_DEFS.map(({ id, label }): JumpTarget => {
-  const [topic, section] = HELP[id] ?? [];
+  const { topic, section, words } = HELP[id];
   return {
     id: `card:${id}`,
     label: / card$/.test(label) ? label : `${label} card`,
-    where: topic ? "Help" : adminPage("boards").label,
-    href: topic ? helpHref(topic, section) : adminPage("boards").href,
-    words: "cards widgets",
+    where: "Help",
+    href: helpHref(topic, section),
+    words: `cards widgets ${words ?? ""}`.trim(),
     kind: "card",
   };
 });

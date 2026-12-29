@@ -6,6 +6,19 @@ import type { WidgetType } from "@/lib/layout";
 import { A, P } from "./ui";
 
 export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: ReactNode }>> = {
+  greeting: {
+    title: "Greeting card",
+    body: (
+      <P>
+        Good morning, afternoon or evening, by the clock, and to whoever is
+        there: the name on their account, or the one a visitor gave under
+        Settings. On a board other than the first it&apos;s the
+        board&apos;s name instead. A kiosk&apos;s{" "}
+        <strong>Ambient view</strong> leaves it out, as it has the clock and
+        the date.
+      </P>
+    ),
+  },
   headerCard: {
     title: "Header card and clock",
     body: (
@@ -348,6 +361,35 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           dashboard, remember signed-out visitors see these numbers too.
         </P>
       </>
+    ),
+  },
+  apps: {
+    title: "Applications card",
+    body: (
+      <P>
+        Your apps, a tile each to open one from, with how it&apos;s doing if
+        it&apos;s checked. It shows all of them, or those of one{" "}
+        <strong>Group</strong> or one <strong>Tag</strong>, with the private
+        ones among them, left out or alone, so <em>Media</em> and{" "}
+        <em>Servers</em> can be cards of their own, each with its{" "}
+        <strong>Card title</strong>. Everyone gets the apps that are for
+        them, and no card where none is. Apps are added on{" "}
+        <A href="/admin/apps">Admin → Apps</A>: one with{" "}
+        <strong>On boards</strong> off is only checked, and on no card.
+      </P>
+    ),
+  },
+  bookmarks: {
+    title: "Bookmarks card",
+    body: (
+      <P>
+        Your bookmarks as links under their groups: every group, or the one
+        you choose under <strong>Group</strong>. A group&apos;s icon and
+        color are on its heading here. Everyone gets the bookmarks that are
+        for them. They&apos;re added on{" "}
+        <A href="/admin/bookmarks">Admin → Bookmarks</A>, where{" "}
+        <strong>Manage groups</strong> has the groups&apos; order.
+      </P>
     ),
   },
 };

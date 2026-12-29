@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { PREFERENCES_PLACE, lookPlace, siteSearch, type SearchIndex } from "./site-search";
+import { DASHBOARD_PLACE, PREFERENCES_PLACE, lookPlace, siteSearch, type SearchIndex } from "./site-search";
 import { ownTargets } from "./admin-search";
 
 // The site bar's search (#640).
@@ -60,6 +60,13 @@ describe("siteSearch", () => {
     const go = (q: string) => siteSearch(q, { ...index, pages: [...index.pages, PREFERENCES_PLACE] }).find((g) => g.name === "Go to")?.results[0].href;
     for (const q of ["preferences", "Clock", "24-hour", "24 hour", "time zone", "timezone", "units"]) expect(go(q), q).toBe("/account?section=preferences");
     expect(go("tim")).toBeUndefined();
+  });
+
+  // #1256: there was nothing to find until they had one.
+  it("finds where a board of your own is made", () => {
+    const go = (q: string) => siteSearch(q, { ...index, pages: [...index.pages, DASHBOARD_PLACE] }).find((g) => g.name === "Go to")?.results.find((r) => r.id === "page:your-dashboard")?.href;
+    for (const q of ["my board", "My board", "start board", "your dashboard"]) expect(go(q), q).toBe("/account?section=dashboard");
+    expect(go("start")).toBeUndefined();
   });
 
   // #937: none of these found the theme builder.
@@ -228,9 +235,11 @@ describe("siteSearch for an admin", () => {
   it("finds a kind of card, and leads to its part of the Help", () => {
     const [admin] = siteSearch("status card", { ...index, admin: { first: false } });
     expect(admin.results).toMatchObject([{ label: "Status card", meta: "Help", href: "/help/boards#status-card", newTab: false }]);
-    // One the Help has no part on, where cards are added.
-    const [apps] = siteSearch("applications card", { ...index, admin: { first: false } });
-    expect(apps.results).toMatchObject([{ label: "Applications card", meta: "Boards & widgets", href: "/admin/boards" }]);
+    // And by what else a card is called.
+    const found = (q: string) => siteSearch(q, { ...index, admin: { first: false } })[0].results.map((r) => r.label);
+    for (const [q, card] of [["news card", "RSS feed card"], ["apps card", "Applications card"], ["month card", "Calendar card"], ["uptime card", "Status card"]]) expect(found(q), q).toEqual([card]);
+    expect(found("media card").sort()).toEqual(["Added lately card", "Films coming card", "This week’s episodes card"]);
+    expect(found("empty board")[0]).toBe("Add a board");
     // After the settings of the same name, and an admin's alone.
     const [status] = siteSearch("status", { ...index, admin: { first: true } });
     expect(status.results.map((r) => r.label).slice(0, 3)).toEqual(["Status page", "Status checks", "Status card"]);

@@ -13,7 +13,6 @@ import { ADMIN_NAV, ADMIN_OVERVIEW } from "@/lib/admin-nav";
 import { CARD_TARGETS } from "@/lib/card-search";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { TOPIC_BODIES } from "./topics";
-import { WIDGET_HELP } from "./widget-help";
 import { partsOf, withoutLinks } from "./ui";
 import { searchHelp } from "./search";
 import { AdminGuideNote, ProjectLinks } from "./HelpChrome";
@@ -65,8 +64,7 @@ describe("the help center's topics", () => {
     expect(CARD_TARGETS.map((t) => t.id)).toEqual(WIDGET_DEFS.map((d) => `card:${d.id}`));
     for (const t of CARD_TARGETS) {
       const [topic, part] = t.href.replace(/^\/help\//, "").split("#");
-      if (t.href === "/admin/boards") expect(WIDGET_HELP[t.id.slice("card:".length) as keyof typeof WIDGET_HELP], t.label).toBeUndefined();
-      else if (part) expect(partIds(topic), t.label).toContain(part);
+      if (part) expect(partIds(topic), t.label).toContain(part);
       else expect(Object.keys(TOPIC_BODIES), t.label).toContain(topic);
     }
   });

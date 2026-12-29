@@ -9,7 +9,7 @@ import { ownTargets } from "@/lib/admin-search";
 import { boardNote } from "@/lib/board-notes";
 import { paletteTheme } from "@/lib/site-theme";
 import { resolveThemeGallery } from "@/lib/theme";
-import { PREFERENCES_PLACE, lookPlace } from "@/lib/site-search";
+import { DASHBOARD_PLACE, PREFERENCES_PLACE, lookPlace } from "@/lib/site-search";
 import WallScreen from "../WallScreen";
 import { visibleBoards } from "@/lib/nav";
 import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
@@ -96,7 +96,7 @@ export default async function SiteBar({
         apps: boardApps(config.apps).map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, url: a.url, icon: a.icon, tags: a.tags })),
         bookmarks: config.bookmarks.map((b) => ({ id: b.id, name: b.name, url: b.url, icon: b.icon, group: groupName(config.groups, b.group) })),
         boards: boards.map(({ id, name, href, icon }) => ({ id, name, href, icon })),
-        pages: [...pages.map(({ id, name, href }) => ({ id, name, href })), { id: "account", name: account ? "My account" : "Settings", href: "/account" }, PREFERENCES_PLACE, ...(theming === "none" ? [] : [lookPlace(theming === "all")])],
+        pages: [...pages.map(({ id, name, href }) => ({ id, name, href })), { id: "account", name: account ? "My account" : "Settings", href: "/account" }, ...(account ? [DASHBOARD_PLACE] : []), PREFERENCES_PLACE, ...(theming === "none" ? [] : [lookPlace(theming === "all")])],
         search: { engine: settings.search.engine, customUrl: settings.search.customUrl, bangs: settings.search.bangs },
         // An admin's search runs the integrations' actions (#546). Which
         // have them on, the page can't see (the integrations are the
