@@ -43,7 +43,7 @@ export const servarr = {
     { label: "Grabbed this week", from: "grabbed", path: "$[*]", reduce: "count", where: '.eventType == "grabbed"' },
   ],
   health: [
-    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", names: "{message}" },
+    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", names: "{message}", known: "{source}" },
     // Amber, and not sent, as Sonarr's and Radarr's are (#804, #1081).
     {
       from: "health",

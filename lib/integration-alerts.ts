@@ -228,7 +228,7 @@ function tellApart(found: readonly string[]): string[] {
 function whichOf(t: LiteSnapshot["trouble"][number]): Pick<Exclude<ItemReading, "hold">, "which" | "saying"> {
   if (!t.found) return {};
   const found = t.found;
-  const which = tellApart(found);
+  const which = tellApart(found.map((name, i) => t.known?.[i] || name));
   return {
     which,
     saying: (first) => {

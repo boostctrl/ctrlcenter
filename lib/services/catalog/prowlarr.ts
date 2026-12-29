@@ -35,6 +35,6 @@ export const prowlarr = defineLite({
   alertAfter: 10,
   health: [
     { from: "failing", path: "$[*]", reduce: "count", test: "> 0", says: "{n} {indexer is|indexers are} failing", warn: true },
-    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", names: "{message}" },
+    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", names: "{message}", known: "{source}" },
   ],
 });

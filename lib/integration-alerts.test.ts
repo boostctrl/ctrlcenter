@@ -1277,6 +1277,22 @@ describe("checkIntegrationAlerts, the other types", () => {
         await quiet(6, 10, ...many.slice(0, 20));
       });
 
+      // An *arr's check says which indexers it means, so its words change as
+      // they come back.
+      it("knows a health check by its source, whatever it says now", async () => {
+        const row = config([{ id: "music", type: "lidarr", url: "http://lidarr.lan", apiKey: "k", alertOn: ["health"] }]);
+        const at = (m: number, health: { source: string; message: string }[]) =>
+          checkIntegrationAlerts(row, [entry("music", "lidarr", m * MIN + 1, mapLiteSnapshot(LITE_CATALOG.lidarr, { health: health.map((h) => ({ type: "error", ...h })) }))], m * MIN + 1);
+        const indexers = (...names: string[]) => ({ source: "IndexerStatusCheck", message: `Unavailable: ${names.join(", ")}` });
+        const root = { source: "RootFolderCheck", message: "Missing root folder" };
+        for (const m of [0, 1, 2]) await at(m, [indexers("a", "b")]);
+        expect(await sent()).toEqual(["warning: 1 health check is failing: Unavailable: a, b"]);
+        for (const m of [3, 4, 5, 6]) await at(m, [indexers("a")]);
+        expect(await sent()).toEqual([]);
+        for (const m of [7, 8, 9]) await at(m, [indexers("a"), root]);
+        expect((await sent()).join()).toMatch(/^warning: .*Missing root folder/);
+      });
+
       it("reads a problem saved before it went by which", () => {
         const down = (...names: string[]) => liteHealth({ fields: [], share: null, trouble: [{ rule: 0, text: `${names.length} down`, names: names.join(", "), found: names, level: names.length }] })!;
         const step = (state: HealthState, now: number, ...names: string[]) => {

@@ -46,9 +46,10 @@ export type LiteSnapshot = {
   // internal addresses: an admin's alone, so they're kept out of `text`,
   // which a tile shows anyone it's for (components/monitor/glances.ts).
   // `found`: each of them, "" for one with no name, so an alert can tell a
-  // new one from those it has told of; left out past FOUND_MAX.
+  // new one from those it has told of; left out past FOUND_MAX. `known`:
+  // what each is known by there, where that isn't its name.
   // `alerts: false`: shown, and never sent (#1081).
-  trouble: { rule: number; text: string; names?: string; found?: string[]; warn?: true; alerts?: false; level?: number; pressing?: true }[];
+  trouble: { rule: number; text: string; names?: string; found?: string[]; known?: string[]; warn?: true; alerts?: false; level?: number; pressing?: true }[];
   // What a media server is playing (#1177), by title; absent when it didn't
   // say. Only an admin and those with What's playing are told it.
   playing?: { title: string; paused?: true }[];
@@ -274,11 +275,11 @@ function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Lit
     .map((v) => ({ title: nameOf(p.title, partOf(v)) ?? "(untitled)", ...(paused && !("error" in paused) && passes(paused, v) ? { paused: true as const } : {}) }));
 }
 
-// Which ones a counting rule found (#1160), by name; "" for one without.
-function readNames(rule: Measure & { names?: string | string[] }, replies: Record<string, unknown>): string[] {
+// Which ones a counting rule found (#1160), by `names`; "" for one without.
+function readNames(rule: Measure, names: string | string[] | undefined, replies: Record<string, unknown>): string[] {
   const where = testsOf(rule);
-  if (rule.names === undefined || where === null || !answered(rule, replies)) return [];
-  const patterns = [rule.names].flat();
+  if (names === undefined || where === null || !answered(rule, replies)) return [];
+  const patterns = [names].flat();
   const passed = (v: unknown) => where.every((t) => passes(t, v));
   let found: (string | null)[] = [];
   if (rule.metric !== undefined) {
@@ -331,13 +332,15 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
     const test = parseTest(rule.test);
     if ("error" in test || !passes(test, value)) continue;
     const n = asNumber(value);
-    const found = readNames(rule, replies);
+    const found = readNames(rule, rule.names, replies);
     const names = listNames(found);
+    const listed = names !== undefined && names !== "" && found.length <= FOUND_MAX;
     trouble.push({
       rule: index,
       text: sayRule(rule.says, n !== null ? grouped.format(n) : String(value)),
       ...(names ? { names } : {}),
-      ...(names && found.length <= FOUND_MAX ? { found } : {}),
+      ...(listed ? { found } : {}),
+      ...(listed && rule.known ? { known: readNames(rule, rule.known, replies) } : {}),
       ...(rule.warn ? { warn: true as const } : {}),
       ...(rule.alerts ? {} : { alerts: false as const }),
       ...(rule.pressing ? { pressing: true as const } : {}),

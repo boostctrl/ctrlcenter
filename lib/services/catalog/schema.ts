@@ -160,11 +160,15 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2
 // ones a counting rule found, "2 servers are down behind it: api@file,
 // web@docker". They can be internal addresses, so only an admin is told them
 // (#1160): `says` stays a count, which is all a tile for anyone else shows.
+// `known`: what tells one from the next where its name is a sentence that
+// changes with what's wrong, so the same trouble isn't alerted on again as
+// it gets better (an *arr's health check, by its source).
 const health = z.object({
   ...measure,
   test,
   says: z.string().min(1).max(80),
   names: z.union([nameParts, z.array(nameParts).min(1).max(3)]).optional(),
+  known: nameParts.optional(),
   warn: z.boolean().default(false),
   alerts: z.boolean().default(true),
   pressing: z.boolean().default(false),

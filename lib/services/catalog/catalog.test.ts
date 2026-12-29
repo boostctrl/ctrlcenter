@@ -104,7 +104,7 @@ describe("the catalogue of lite integrations", () => {
     ]);
     for (const s of ["IndexerSearchCheck", "IndexerStatusCheck", "IndexerLongTermStatusCheck", "DownloadClientCheck", "DownloadClientStatusCheck"]) expect(read([check(s)]), s).toHaveLength(1);
     expect(read([check("UpdateCheck"), check("IndexerCheck")])).toEqual([]);
-    expect(read([check("IndexerRssCheck", "error")])).toEqual([{ rule: 0, text: "1 health check is failing", names: "IndexerRssCheck says so", found: ["IndexerRssCheck says so"], level: 1 }]);
+    expect(read([check("IndexerRssCheck", "error")])).toEqual([{ rule: 0, text: "1 health check is failing", names: "IndexerRssCheck says so", found: ["IndexerRssCheck says so"], known: ["IndexerRssCheck"], level: 1 }]);
     // Its Alerts tab doesn't promise one.
     expect(SERVICE_META.lidarr.alertConditions?.[0].hint).toBe("It watches for this: some health checks are failing. Cleared when it's well again.");
     expect(SERVICE_META.prowlarr.alertConditions?.[0].hint).toMatch(/^It watches for any of these, and alerts once one has lasted the time you set: some indexers are failing; some health checks are failing\./);
