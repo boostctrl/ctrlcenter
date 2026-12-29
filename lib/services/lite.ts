@@ -641,6 +641,9 @@ async function signIn(def: LiteDefinition, cfg: LiteConfig): Promise<SignedIn> {
   const data = reply.text.trim() === "" ? null : parseJson<unknown>(reply.text);
   if (login.ok) {
     const value = readMeasure({ from: "login", path: login.ok.path }, { login: data });
+    // No word on the sign-in either way: something else answers there, and
+    // it wasn't the password (#1490).
+    if (value === undefined) throw notTheService(def.label);
     const test = parseTest(login.ok.test);
     if ("error" in test || !passes(test, value)) throw new ServiceError(signInRefused(def, cfg));
   }

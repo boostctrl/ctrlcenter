@@ -142,6 +142,7 @@ what you changed under Permissions doesn't carry back.
 - **A forecast says when it's from while a newer one can't be loaded** (#1476), on the Weather page and a weather card: hours old, it stood there as if it were new.
 - **A calendar is the same colour for everyone who sees it** (#1243), on the calendar page and the boards. With more than eight calendars on the site, some can still differ.
 - **A very short card shows more of its first row** (#1476, #1478), an event or a film's words, with less of its height left to padding.
+- **Pi-hole at a wrong address no longer says its password was refused** (#1490), when something else answered there.
 
 ### Security
 

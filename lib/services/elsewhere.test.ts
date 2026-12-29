@@ -37,6 +37,9 @@ describe.each(Object.keys(PAGES))("An address with %s", (page) => {
     const error = found.error ?? "";
     // qBittorrent answers a wrong password with a page too.
     expect(answeredElsewhere(error) || serviceTrouble(error) === "refused", error || "taken for its own").toBe(true);
+    // Pi-hole says whether a password was right: nothing that doesn't refused
+    // one (#1490).
+    if (type === "pihole" || type === "deluge") expect(serviceTrouble(error)).not.toBe("refused");
     // Its card doesn't take it for a service with nothing going on, either.
     await expect(SERVICES[type].snapshot(cfg as never)).rejects.toThrow();
   });
