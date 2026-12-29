@@ -9,6 +9,7 @@
 
 import { swrCache } from "../swr-cache";
 import { readCappedBytes } from "../fetch-body";
+import { dayKeyAt } from "../calendar";
 import {
   ServiceError,
   linkBase,
@@ -24,7 +25,8 @@ import {
 
 export type ArrKind = "sonarr" | "radarr";
 
-export type ArrConfig = { url: string; apiKey: string; openUrl?: string };
+// `timeZone`: the site's, whose day a film's release is out for (#1485).
+export type ArrConfig = { url: string; apiKey: string; openUrl?: string; timeZone?: string };
 
 // One row of the "upcoming" list: a series/movie title, a short qualifier
 // (episode code, or the release kind for a movie), and when it airs/releases.
@@ -164,9 +166,10 @@ const toMs = (s?: string): number | null => {
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const seasonEp = (s?: number, e?: number): string =>
   typeof s === "number" && typeof e === "number" ? `S${pad2(s)}E${pad2(e)}` : "";
-// Radarr gives a release as its day's UTC midnight, so one out today is still
-// ahead though that midnight is past.
-const utcDay = (ms: number) => Math.floor(ms / 86_400_000) * 86_400_000;
+// Radarr gives a release as its day's UTC midnight, so today is kept the same
+// way, by the site's clock: by UTC's, a film out today was gone from what's
+// coming up at 7 PM in New York (#1485).
+const filmToday = (timeZone?: string) => Date.parse(dayKeyAt(Date.now(), timeZone || "UTC"));
 // Earliest first; undated rows sort to the end.
 const byAtAsc = (a: { at: number | null }, b: { at: number | null }) =>
   (a.at ?? Infinity) - (b.at ?? Infinity);
@@ -212,8 +215,7 @@ export function mapSonarrCalendar(raw: unknown, base?: string, cap: number = ARR
     .slice(0, cap);
 }
 
-export function mapRadarrCalendar(raw: unknown, base?: string, cap: number = ARR_UPCOMING_CAP): ArrUpcomingItem[] {
-  const today = utcDay(Date.now());
+export function mapRadarrCalendar(raw: unknown, base?: string, cap: number = ARR_UPCOMING_CAP, today: number = filmToday()): ArrUpcomingItem[] {
   return stillComing(raw)
     .map((m): ArrUpcomingItem => {
       // A calendar movie can carry several release dates; show the soonest
@@ -347,7 +349,8 @@ export async function getArrSnapshot(
   const upcomingCap = opts.upcomingCap ?? ARR_UPCOMING_CAP;
   const historyPageSize = opts.historyPageSize ?? HISTORY_PAGE_SIZE;
   const now = Date.now();
-  const start = encodeURIComponent(new Date(kind === "radarr" ? utcDay(now) : now).toISOString());
+  const today = filmToday(cfg.timeZone);
+  const start = encodeURIComponent(new Date(kind === "radarr" ? today : now).toISOString());
   const end = encodeURIComponent(
     new Date(now + UPCOMING_WINDOW_DAYS * 86_400_000).toISOString()
   );
@@ -384,7 +387,7 @@ export async function getArrSnapshot(
     calR.status === "fulfilled"
       ? kind === "sonarr"
         ? mapSonarrCalendar(calR.value, base, upcomingCap)
-        : mapRadarrCalendar(calR.value, base, upcomingCap)
+        : mapRadarrCalendar(calR.value, base, upcomingCap, today)
       : [];
   const calendar = calR.status === "fulfilled" ? calR.value : [];
   const coming = kind === "radarr" ? stillComing(calendar).length : calendar.length;

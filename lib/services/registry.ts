@@ -5,6 +5,7 @@
 // fails the typecheck. Each entry takes resolved credentials
 // (lib/services/resolve.ts); the clients never read the environment.
 
+import { getSettings } from "../config";
 import { SERVICE_IDS, SERVICE_LABELS, SERVICE_META, type ServiceId } from "./ids";
 import {
   getQbittorrentSnapshot,
@@ -131,6 +132,9 @@ export type ServiceDefinition<T, D> = {
   probe: (fields: ProbeFields) => Promise<ProbeResult>;
 };
 
+// Radarr's films are out by the day, and the day is the site's (#1485).
+const siteZone = async () => (await getSettings()).timezone;
+
 export const SERVICES: {
   [K in ServiceId]: ServiceDefinition<ServiceSnapshotMap[K], DetailData[K]>;
 } = {
@@ -145,8 +149,8 @@ export const SERVICES: {
     probe: ({ url, apiKey }) => probeArr("sonarr", { url, apiKey }),
   },
   radarr: {
-    snapshot: (cfg) => getArrSnapshot("radarr", cfg),
-    detail: (cfg) => getArrDetail("radarr", cfg),
+    snapshot: async (cfg) => getArrSnapshot("radarr", { ...cfg, timeZone: await siteZone() }),
+    detail: async (cfg) => getArrDetail("radarr", { ...cfg, timeZone: await siteZone() }),
     probe: ({ url, apiKey }) => probeArr("radarr", { url, apiKey }),
   },
   adguard: {

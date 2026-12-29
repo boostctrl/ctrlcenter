@@ -261,6 +261,26 @@ describe("getArrSnapshot (radarr)", () => {
     expect(asked).toContain(encodeURIComponent(day(0)));
   });
 
+  // By UTC's day it left at 7 PM in New York, and yesterday's stayed into the
+  // morning in Auckland (#1485).
+  it("keeps it until the site's day ends, and no longer", async () => {
+    const film = (day: string) => ({ title: day, year: 2026, digitalRelease: `${day}T00:00:00Z`, physicalRelease: "2027-02-01T00:00:00Z" });
+    const at = async (now: string, timeZone: string) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+      try {
+        const fetchMock = stubEndpoints({ calendar: ["2026-12-28", "2026-12-29", "2026-12-30"].map(film) });
+        const { upcoming } = await getArrSnapshot("radarr", { ...CFG, timeZone });
+        const asked = new URL(fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.includes("/calendar"))!).searchParams.get("start");
+        return [asked, ...upcoming.filter((u) => u.subtitle.endsWith("Digital")).map((u) => u.title)];
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+    expect(await at("2026-12-30T01:00:00Z", "America/New_York")).toEqual(["2026-12-29T00:00:00.000Z", "2026-12-29", "2026-12-30"]);
+    expect(await at("2026-12-30T05:30:00Z", "America/New_York")).toEqual(["2026-12-30T00:00:00.000Z", "2026-12-30"]);
+    expect(await at("2026-12-29T20:00:00Z", "Pacific/Auckland")).toEqual(["2026-12-30T00:00:00.000Z", "2026-12-30"]);
+  });
+
   // One in the library whose disc is still to come was "coming up".
   it("leaves out a film that's here already, and doesn't count it", async () => {
     const film = (n: number, hasFile: boolean) => ({ title: `Film ${n}`, year: 2026, digitalRelease: iso(n * 86_400_000), hasFile });
