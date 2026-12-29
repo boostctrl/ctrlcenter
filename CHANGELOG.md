@@ -58,6 +58,7 @@ what you changed under Permissions doesn't carry back.
 
 - **My account says once, on a phone, that a change is saved** (#1393), and on a computer its sections stay in sight beside a long one.
 - **A changed check is marked at once** (#1342), on the Status page, a status card and a badge, where the old one's figures stayed beside the new one's state until it was next checked. An app's Outages say which an earlier check found.
+- **A stream being transcoded is no longer something wrong**: Plex, Jellyfin and Tautulli turned red, and led *Attention needed*, whenever every stream playing was.
 - **A Gluetun tile names the client it guards as the Integrations page does**: "qBittorrent 2", where a board without the first said "qBittorrent".
 - **A Sonarr or Radarr whose history can't be read says so** (#1081), on its card, its page and the deck's *Library*, where it was "0 this week".
 - **A push check's status page says when its last ping came** (#1359), and when the next is due, to admins, as Monitors does.

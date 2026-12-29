@@ -343,6 +343,13 @@ describe("a media server's streams", () => {
     expect(GLANCES.plex(snapshot([session("Priya", "transcode")]) as never, NOW)).toMatchObject({ lines: ["Severance"], arc: "Priya · Transcode" });
   });
 
+  // Its server's working, not broken: it read "Plex: its one stream is
+  // transcoding" among what's down.
+  it.each(["plex", "jellyfin", "tautulli"] as const)("isn't red for a %s whose every stream transcodes", (kind) => {
+    const g = GLANCES[kind]({ ...snapshot([session("Priya", "transcode")]), totalBandwidthKbps: 0 } as never, NOW);
+    expect([g.ring, g.alert, g.trouble]).toEqual([1, undefined, undefined]);
+  });
+
   it("says when none transcode", () => {
     expect(GLANCES.jellyfin(snapshot([session("Alex", "direct", "direct-stream"), session("Sam", "direct")]) as never, NOW).lines).toEqual([
       "Severance",

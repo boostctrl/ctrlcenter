@@ -104,9 +104,6 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const some = (n: number, one: string, many: string, is: string, are: string) => (n === 1 ? `A ${one} ${is}` : `${n} ${many} ${are}`);
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-// Every stream transcoding: the CPU-cost red of a media server's tile.
-const allTranscoding = (streams: number) => (streams === 1 ? "Its one stream is transcoding" : `All ${streams} streams are transcoding`);
-
 // A media server's lines under the top stream's title (#986): whose it is
 // and how it plays (Direct Play, Direct Stream or Transcode, as its page
 // says), then how many of all the streams are transcoding, so a transcode
@@ -278,8 +275,6 @@ export const GLANCES: {
       caption: d.streamCount === 1 ? "stream" : "streams",
       // The share of streams that are transcoding — the CPU-cost read.
       ring: d.transcodeCount / d.streamCount,
-      alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
-      trouble: d.transcodeCount > 0 && d.transcodeCount === d.streamCount ? allTranscoding(d.streamCount) : undefined,
       lines: [
         // Cut by the tile's width alone, with the whole in its tooltip
         // (#1170, #1178's try-out: "A Series With A Rather Long Name …").
@@ -323,8 +318,6 @@ export const GLANCES: {
       caption: d.streamCount === 1 ? "stream" : "streams",
       // The share of streams that are transcoding: the CPU-cost read.
       ring: d.transcodeCount / d.streamCount,
-      alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
-      trouble: d.transcodeCount > 0 && d.transcodeCount === d.streamCount ? allTranscoding(d.streamCount) : undefined,
       lines: [
         // Cut by the tile's width alone, with the whole in its tooltip
         // (#1170, #1178's try-out: "A Series With A Rather Long Name …").
@@ -344,8 +337,6 @@ export const GLANCES: {
       caption: d.streamCount === 1 ? "stream" : "streams",
       // The share of streams that are transcoding: the CPU-cost read.
       ring: d.transcodeCount / d.streamCount,
-      alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
-      trouble: d.transcodeCount > 0 && d.transcodeCount === d.streamCount ? allTranscoding(d.streamCount) : undefined,
       lines: [
         // Cut by the tile's width alone, with the whole in its tooltip
         // (#1170, #1178's try-out: "A Series With A Rather Long Name …").
