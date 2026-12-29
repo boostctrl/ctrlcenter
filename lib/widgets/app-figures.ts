@@ -28,7 +28,8 @@ export type AppFigures = {
   // tile has for it, and which integration it is and what's wrong, as far as
   // they may know.
   mark?: { word: string; title: string };
-  // For the admin, in the row's place: why there's nothing to show.
+  // For the admin, in the row's place: why there's nothing of the
+  // integration's to show. The app's own time stays beside it.
   note?: string;
   // And with either, where it's put right: its page, which says it to a phone
   // and a keyboard too, with no pointer to rest on the card, or its settings
@@ -47,9 +48,11 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
   const admin = view === "admin";
   // Turned off, or not set up: an ordinary card with the app's own time, if
   // that's one of them, and why for whoever can see to it.
+  const own = blank.filter((f) => f.key === RESPONSE_FIGURE);
   if (state === "disabled" || state === "unconfigured") {
-    if (!admin) return { figures: blank.filter((f) => f.key === RESPONSE_FIGURE) };
-    return { figures: [], note: `${name}'s integration ${state === "disabled" ? "is off" : "isn't set up yet"}` };
+    if (!admin) return { figures: own };
+    // Not by name, which a phone's card had no room for beside the rest.
+    return { figures: own, note: `Its integration ${state === "disabled" ? "is off" : "isn't set up yet"}` };
   }
   // It can't be read. That's the integration's trouble, not the app's, which
   // may answer as it should: "Jellyfin isn't working" sent an admin to the
@@ -59,8 +62,8 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
   if (state !== "live" && state !== "stale") {
     if (!admin) return { figures: blank, mark: { word: "Needs fixing", title: `${name}: ${tileContent(entry, now, view, timeZone).lines[0]}` } };
     const why = troubleLine(entry.error);
-    const note = `No figures. ${entry.error && serviceTrouble(entry.error) === "other" ? sayError(entry.error) : why}`;
-    return { figures: [], note, mark: { word: "Needs fixing", title: `${name}: ${why}` } };
+    const note = `${own.length > 0 ? "Figures missing" : "No figures"}. ${entry.error && serviceTrouble(entry.error) === "other" ? sayError(entry.error) : why}`;
+    return { figures: own, note, mark: { word: "Needs fixing", title: `${name}: ${why}` } };
   }
   const figures = readFigures(entry, blank, now, timeZone);
   // As its tile's dot, for the same viewer. Which thing it is, is an

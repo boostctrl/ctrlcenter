@@ -149,18 +149,21 @@ describe("the card's own mark", () => {
 
 describe("an integration that can't say anything", () => {
   const apps = [app({ figures: ["grabbed", RESPONSE_FIGURE], figuresFor: "public" })];
+  const response = { key: RESPONSE_FIGURE, label: "response", value: null };
 
   it("tells the admin why, and that it's the figures", async () => {
     answer({ data: null, error: "Couldn't connect" });
     expect((await load(apps, [sonarr], "admin")).a).toEqual({
-      figures: [],
-      note: "No figures. Can't reach it",
+      // The app's own time is still the app's (#1486).
+      figures: [response],
+      note: "Figures missing. Can't reach it",
       mark: { word: "Needs fixing", title: "Sonarr: Can't reach it" },
       details: "/admin/integrations?edit=sonarr",
     });
     // The app may be fine: it's the integration that isn't.
     answer({ data: null, error: "HTTP 404" });
-    expect((await load(apps, [sonarr], "admin")).a.note).toMatch(/^No figures\. HTTP 404 — /);
+    expect((await load(apps, [sonarr], "admin")).a.note).toMatch(/^Figures missing\. HTTP 404 — /);
+    expect((await load([app({ figures: ["grabbed"] })], [sonarr], "admin")).a.note).toMatch(/^No figures\. HTTP 404 — /);
   });
 
   it("keeps the row and the amber dot for anyone else, in their tile's words, when it can't be read", async () => {
@@ -168,7 +171,7 @@ describe("an integration that can't say anything", () => {
     const [member, visitor] = [await load(apps, [sonarr], "member"), await load(apps, [sonarr], "visitor")];
     const grabbed = { key: "grabbed", label: "grabbed", value: null };
     // The app's own time is still the app's.
-    expect(member.a.figures).toEqual([grabbed, { key: RESPONSE_FIGURE, label: "response", value: null }]);
+    expect(member.a.figures).toEqual([grabbed, response]);
     expect(visitor.a.figures).toEqual([grabbed]);
     expect(member.a.mark).toMatchObject({ word: "Needs fixing", title: expect.stringMatching(/^Sonarr: ./) });
     expect(visitor.a.mark?.title).toBe("Sonarr: Not available right now");
@@ -180,10 +183,10 @@ describe("an integration that can't say anything", () => {
 
   it("says one turned off, or not connected, to the admin alone", async () => {
     answer({ data: null, configured: false, enabled: false });
-    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr's integration is off", details: "/admin/integrations?edit=sonarr" });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [response], note: "Its integration is off", details: "/admin/integrations?edit=sonarr" });
     expect((await load(apps, [sonarr], "visitor")).a).toEqual({ figures: [] });
     answer({ data: null, configured: false, urlSet: false });
-    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr's integration isn't set up yet", details: "/admin/integrations?edit=sonarr" });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [response], note: "Its integration isn't set up yet", details: "/admin/integrations?edit=sonarr" });
   });
 
   it("is an ordinary card when it's gone, or its read breaks", async () => {

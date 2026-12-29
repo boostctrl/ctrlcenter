@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
-import type { AppItem } from "@/lib/schema";
+import { RESPONSE_FIGURE, type AppItem } from "@/lib/schema";
 import type { OpenApps } from "@/lib/open-apps";
 import type { AppMark } from "./StatusProvider";
 import { BOARD_STATUS_STYLES } from "@/lib/status-style";
@@ -177,10 +177,15 @@ describe("an app card's figures", () => {
   });
 
   it("says to the admin why there are none", () => {
-    render(<AppCard app={app} service={{ figures: [], note: "Plex's integration is off", details: "/admin/integrations?edit=plex" }} />);
-    expect(screen.getByText("Plex's integration is off")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Settings: Plex's integration is off" }).getAttribute("href")).toBe("/admin/integrations?edit=plex");
+    const off = { note: "Its integration is off", details: "/admin/integrations?edit=plex" };
+    const { rerender } = render(<AppCard app={app} service={{ figures: [], ...off }} />);
+    expect(screen.getByText("Its integration is off")).toBeTruthy();
+    expect(screen.getByRole("link", { name: `Settings: ${app.name}. Its integration is off` }).getAttribute("href")).toBe("/admin/integrations?edit=plex");
     expect(document.querySelector("dl")).toBeNull();
+    // Beside the app's own time, where it's one of them (#1486).
+    rerender(<AppCard app={app} service={{ figures: [{ key: RESPONSE_FIGURE, label: "response", value: null }], ...off }} />);
+    expect(screen.getByText("Its integration is off")).toBeTruthy();
+    expect(row()).toEqual(["– response"]);
   });
 
   it("fills a late service's in when it answers, and keeps the last there were while the next is late", async () => {

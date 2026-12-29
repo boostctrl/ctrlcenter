@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useResponse } from "./StatusProvider";
 import { RESPONSE_FIGURE } from "@/lib/schema";
 import type { AppFigures as Figures, AppFiguresRead } from "@/lib/widgets/app-figures";
+import type { ShownFigure } from "@/components/monitor/figures";
 import type { PublicApp } from "@/lib/widgets/public";
 
 // What an app's card has of its integration (#1231), as it stands: at once
@@ -45,15 +46,24 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
   const why = details && (
     <Link
       href={details}
-      aria-label={`${leads}: ${mark?.title ?? note}`}
+      aria-label={`${leads}: ${mark?.title ?? `${app.name}. ${note}`}`}
       className="relative z-10 flex h-full shrink-0 items-end text-[11px] leading-[1rem] text-ink-60 underline decoration-fg/30 underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-1 hover:text-fg"
     >
       {leads}
     </Link>
   );
+  const figure = (f: ShownFigure, className = "") => (
+    <div key={f.key} className={`flex min-w-max flex-col-reverse ${className}`}>
+      <dt className="whitespace-nowrap text-[11px] leading-[1rem] text-ink-55">{f.label}</dt>
+      <dd className="whitespace-nowrap text-sm leading-[1.25rem] font-semibold text-ink-90 tabular-nums">{(f.key === RESPONSE_FIGURE ? response : f.value) ?? "–"}</dd>
+    </div>
+  );
   if (note !== undefined)
     return (
       <div className={`flex h-[2.25rem] w-full gap-x-3 ${fade}`}>
+        {/* The app's own time, which its integration has no part in (#1486).
+            A phone's card has room for the reason alone. */}
+        {service.figures.length > 0 && <dl className="flex shrink-0 on-phone:hidden">{service.figures.map((f) => figure(f))}</dl>}
         <p className="flex min-w-0 flex-1 items-end text-xs leading-[1.125rem] text-ink-60">
           <span className="line-clamp-2">{note}</span>
         </p>
@@ -64,16 +74,8 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
     // A line of its own under the name, or all of one but for its link, whose
     // figures stand closer: four fit there as they do without it.
     <dl className={`flex h-[2.25rem] flex-wrap overflow-hidden ${why ? "min-w-0 flex-1 gap-x-2.5" : `w-full gap-x-4 on-phone:gap-x-3 ${fade}`}`}>
-      {service.figures.map((f) => {
-        const value = f.key === RESPONSE_FIGURE ? response : f.value;
-        return (
-          // On a phone, where one or two fit, the one its dot is amber for.
-          <div key={f.key} className={`flex min-w-max flex-1 flex-col-reverse ${mark && f.wrong ? "on-phone:order-first" : ""}`}>
-            <dt className="whitespace-nowrap text-[11px] leading-[1rem] text-ink-55">{f.label}</dt>
-            <dd className="whitespace-nowrap text-sm leading-[1.25rem] font-semibold text-ink-90 tabular-nums">{value ?? "–"}</dd>
-          </div>
-        );
-      })}
+      {/* On a phone, where one or two fit, the one its dot is amber for. */}
+      {service.figures.map((f) => figure(f, `flex-1 ${mark && f.wrong ? "on-phone:order-first" : ""}`))}
     </dl>
   );
   return why ? (
