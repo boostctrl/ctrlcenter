@@ -117,7 +117,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <SiteBar site={pub} current="account" here="/account" />
+      <SiteBar site={pub} current="account" here="/account" column="max-w-6xl px-4 sm:px-8" />
       <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-8 px-4 pt-10 pb-24 sm:px-8 md:pt-7">
         <AccountPage
           account={account}

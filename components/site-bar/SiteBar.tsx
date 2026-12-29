@@ -44,12 +44,16 @@ export default async function SiteBar({
   current,
   here,
   onBoard = false,
+  column = "max-w-8xl px-6 sm:px-10",
 }: {
   site: Public;
   current: SiteBarCurrent;
   // This page's address, for Sign in to come back to.
   here: string;
   onBoard?: boolean;
+  // The page's own width and side margins, for the bar over it to line up
+  // with (#1256).
+  column?: string;
 }) {
   const { config, viewer, access, isAdmin } = site;
   const dashboard = await dashboardOf(viewer);
@@ -123,7 +127,7 @@ export default async function SiteBar({
       unread={unread}
     />
     {wallBoards && (
-      <div className="mx-auto w-full max-w-8xl px-6 pt-6 empty:hidden sm:px-10">
+      <div className={`mx-auto w-full ${column} pt-6 empty:hidden`}>
         <WallScreen boards={wallBoards} signedOut />
       </div>
     )}

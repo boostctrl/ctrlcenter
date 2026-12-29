@@ -42,7 +42,7 @@ export default async function HelpTopicPage({ params }: Params) {
 
   return (
     <>
-      <SiteBar site={pub} current="help" here={`/help/${topic.id}`} />
+      <SiteBar site={pub} current="help" here={`/help/${topic.id}`} column="max-w-7xl px-6 sm:px-10" />
       <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
           {/* The topics: beside the article on a wide screen, folded above it
