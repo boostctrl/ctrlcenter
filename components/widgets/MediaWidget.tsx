@@ -113,22 +113,26 @@ export default function MediaWidget({
           )}
           {cards.length > 0 && (
             // A Tab stop when its row runs past the card, to scroll it from
-            // the keyboard, as the page's row is on a phone.
-            <div
-              ref={row}
-              tabIndex={overflows ? 0 : undefined}
-              onKeyDown={overflows ? toEnds : undefined}
-              onScroll={onScroll}
-              role={overflows ? "group" : undefined}
-              aria-label={overflows ? title : undefined}
-              className={`@lg:mx-[calc(-1*var(--card-pad,1.5rem))] @lg:overflow-x-auto @lg:overscroll-x-contain @lg:scroll-px-[var(--card-pad,1.5rem)] @lg:pb-2 @lg:[scrollbar-color:color-mix(in_srgb,var(--fg)_35%,transparent)_transparent] @lg:[scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 ${overflows && !atEnd ? "@lg:[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]" : ""}`}
-            >
-              <ul data-rows className="flex flex-col gap-3 @lg:w-max @lg:flex-row @lg:gap-4 @lg:px-[var(--card-pad,1.5rem)] @max-lg:[:not(.widget-sized)>section_&>li:nth-child(n+6)]:hidden">
-                {cards.map((c) => (
-                  <Title key={c.key} card={c} kind={kind} now={now} />
-                ))}
-                {more > 0 && <li className="hidden w-24 shrink-0 self-center text-sm text-ink-60 @lg:block">And {more} more.</li>}
-              </ul>
+            // the keyboard, as the page's row is on a phone. Its ring is on
+            // the box round it, over the posters and clear of them, as the
+            // row's own faded out with them (#1478).
+            <div className="relative after:pointer-events-none after:absolute after:inset-x-1 after:-inset-y-2 after:rounded-[min(0.75rem,var(--control-radius))] after:outline-[color:var(--scene-from)] has-[>:focus-visible]:after:outline-2 @lg:mx-[calc(-1*var(--card-pad,1.5rem))]">
+              <div
+                ref={row}
+                tabIndex={overflows ? 0 : undefined}
+                onKeyDown={overflows ? toEnds : undefined}
+                onScroll={onScroll}
+                role={overflows ? "group" : undefined}
+                aria-label={overflows ? title : undefined}
+                className={`outline-none @lg:overflow-x-auto @lg:overscroll-x-contain @lg:scroll-px-[var(--card-pad,1.5rem)] @lg:pb-2 @lg:[scrollbar-color:color-mix(in_srgb,var(--fg)_35%,transparent)_transparent] @lg:[scrollbar-width:thin] ${overflows && !atEnd ? "@lg:[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]" : ""}`}
+              >
+                <ul data-rows className="flex flex-col gap-3 @lg:w-max @lg:flex-row @lg:gap-4 @lg:px-[var(--card-pad,1.5rem)] @max-lg:[:not(.widget-sized)>section_&>li:nth-child(n+6)]:hidden">
+                  {cards.map((c) => (
+                    <Title key={c.key} card={c} kind={kind} now={now} />
+                  ))}
+                  {more > 0 && <li className="hidden w-24 shrink-0 self-center text-sm text-ink-60 @lg:block">And {more} more.</li>}
+                </ul>
+              </div>
             </div>
           )}
           {/* What the list leaves out, said, as the page's rows say it. */}
