@@ -689,15 +689,29 @@ export default function IntegrationsManager({
     const url = new URL(window.location.href);
     if (next === "problems") url.searchParams.set("show", "problems");
     else url.searchParams.delete("show");
+    url.searchParams.delete("at");
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
   };
   const inView = (c: (typeof cards)[number]) =>
     view === "all" ? true : view === "problems" ? c.problem : view.ids.includes(c.integration.id);
   // Opened at ?show=problems, from the Overview's rows (#936): Problems on.
+  // With `at`, at that card, once it's been read and the ones before it are
+  // there: it can be several screens down (#1230's try-out).
+  const [at, setAt] = useState<string | null>(null);
   useEffect(() => {
+    const asked = new URLSearchParams(window.location.search);
+    if (asked.get("show") !== "problems") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- once, from the address it opened at
-    if (new URLSearchParams(window.location.search).get("show") === "problems") setViewState("problems");
+    setViewState("problems");
+    setAt(asked.get("at"));
   }, []);
+  const atRead = at !== null && byId.has(at);
+  useEffect(() => {
+    if (!atRead) return;
+    const card = [...document.querySelectorAll<HTMLElement>("[data-card]")].find((el) => el.dataset.card === at);
+    card?.scrollIntoView?.({ block: "center" });
+    card?.querySelector<HTMLElement>("[data-row-open]")?.focus({ preventScroll: true });
+  }, [at, atRead]);
   // The deck's "and N more" (#936): the Problems filter, and the reader
   // taken to it, keyboard focus and all. A total of several does the same
   // with the cards it adds up (#797).

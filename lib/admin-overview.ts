@@ -17,7 +17,7 @@ import type { ChecklistRow } from "./security-checklist";
 import { GAVE_UP, TOO_MANY, type DeliveryEntry } from "./delivery-log-shape";
 import { DOCS_PLACES } from "./docs-site";
 import { checklistRowId } from "./nav";
-import { integrationPath, PROBLEMS_HREF } from "./admin-nav";
+import { integrationPath, problemAt, PROBLEMS_HREF } from "./admin-nav";
 
 export type OverviewLevel = "bad" | "warn" | "info";
 // `checks`: an app whose check passes on a proxy's error (#667); `alerts`:
@@ -372,7 +372,7 @@ export function buildOverview(f: OverviewFacts): Overview {
       detail: (i.trouble ?? []).map((t) => sentence(t.message)).join(" "),
       where: "Integrations",
       action: i.lite ? "Open Integrations" : "Open integration",
-      href: i.lite ? PROBLEMS_HREF : integrationPath(i.id),
+      href: i.lite ? problemAt(i.id) : integrationPath(i.id),
     });
   }
   const unhealthy = failing.length + troubled.filter((i) => i.level === "bad").length;

@@ -184,6 +184,26 @@ describe("Integrations: the cards (#586)", () => {
     expect(screen.queryByRole("button", { name: "Show all" })).toBeNull();
   });
 
+  // #1230's try-out: a line for Scrutiny opened the top of a list its card was
+  // screens down.
+  it("opens at the card a link names, among the problems", async () => {
+    const user = userEvent.setup();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    window.history.replaceState(null, "", "/admin/integrations?show=problems&at=sonarr-4k");
+    try {
+      mount([sonarr, nas], <IntegrationsPage snapshot={SNAPSHOT} />);
+      const card = document.querySelector<HTMLElement>('[data-card="sonarr-4k"]')!;
+      await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
+      expect(scroll.mock.contexts).toEqual([card]);
+      await user.click(screen.getByRole("button", { name: "Show all" }));
+      expect(window.location.search).toBe("");
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+      window.history.replaceState(null, "", "/admin/integrations");
+    }
+  });
+
   // #804: an *arr that can't fetch was grey with a green dot, and left out
   // of Problems.
   it("shows an integration whose trouble is all amber as worth a look, under Problems", async () => {

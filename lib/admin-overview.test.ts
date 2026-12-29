@@ -188,7 +188,7 @@ describe("the Overview (#591)", () => {
     const o = buildOverview(
       facts({ integrations: [{ id: "scrutiny", label: "Scrutiny", error: null, lite: true, trouble: [{ tone: "down", message: "1 drive failed" }] }] })
     );
-    expect(o.attention[0]).toMatchObject({ action: "Open Integrations", href: "/admin/integrations?show=problems" });
+    expect(o.attention[0]).toMatchObject({ action: "Open Integrations", href: "/admin/integrations?show=problems&at=scrutiny" });
   });
 
   it("puts every reason in one row, and an amber-only one as worth a look", () => {
