@@ -1119,10 +1119,12 @@ describe("Apps: the figures on its card", () => {
     expect(within(editor).getByText("Sonarr looks like this app's service.")).toBeTruthy();
     expect(sent).toHaveLength(0);
     await user.click(within(editor).getByRole("button", { name: "Show its figures" }));
+    // The keyboard goes on from what it set.
+    expect(document.activeElement).toBe(within(editor).getByLabelText("Integration"));
     await waitFor(() => expect(puts()).toHaveLength(1));
     // The kind's own first few, which nothing is written for.
     expect(last()).toEqual({ integration: "sonarr", figures: null, figuresFor: null });
-    expect(ticked(editor)).toEqual(["Grabbed or imported this week", "Upcoming", "Imported this week"]);
+    expect(ticked(editor)).toEqual(["Imported this week", "Coming up in two weeks", "Grabbed this week"]);
     expect(within(editor).queryByRole("button", { name: "Show its figures" })).toBeNull();
   });
 
@@ -1137,7 +1139,8 @@ describe("Apps: the figures on its card", () => {
     const user = userEvent.setup();
     const editor = await open({ ...tv, integration: "sonarr", figures: ["upcoming"] });
     // The last of an integration's stays.
-    expect(within(editor).getByLabelText<HTMLInputElement>("Upcoming").disabled).toBe(true);
+    expect(within(editor).getByLabelText<HTMLInputElement>("Coming up in two weeks").disabled).toBe(true);
+    expect(within(editor).getByText(/For none, choose None as the integration\./)).toBeTruthy();
     for (const name of ["Response time of its check", "Health errors", "Grabbed this week"]) await user.click(within(editor).getByLabelText(name));
     await waitFor(() => expect(last().figures).toEqual(["upcoming", "response", "errors", "grabbed"]));
     expect(within(editor).getByLabelText<HTMLInputElement>("Health warnings").disabled).toBe(true);
@@ -1160,6 +1163,6 @@ describe("Apps: the figures on its card", () => {
     await user.selectOptions(within(editor).getByLabelText("Integration"), "pve");
     await waitFor(() => expect(last()).toMatchObject({ integration: "pve", figures: ["guests", "nodes", "cpu", "response"] }));
     await user.selectOptions(within(editor).getByLabelText("Integration"), "sonarr");
-    await waitFor(() => expect(last()).toMatchObject({ integration: "sonarr", figures: ["week", "upcoming", "imported", "response"] }));
+    await waitFor(() => expect(last()).toMatchObject({ integration: "sonarr", figures: ["imported", "upcoming", "grabbed", "response"] }));
   });
 });

@@ -303,7 +303,7 @@ export function Apps() {
       <Part title="Figures on an app's card">
         <P>
           An app&apos;s card can show a row of figures from the integration
-          that reads the same service: a Sonarr&apos;s episodes this week, a
+          that reads the same service: what a Sonarr imported this week, a
           Pi-hole&apos;s share of queries blocked. Open the app under{" "}
           <strong>Admin → Apps</strong>, then its <strong>Figures</strong>{" "}
           section. An integration that looks like this app&apos;s, by its
@@ -314,7 +314,7 @@ export function Apps() {
           <li>
             The kind&apos;s first few show unless you tick others, up to
             four, in the order you tick them. A narrow card shows as many as
-            fit on one line.
+            fit on one line: on a phone, the first one or two.
           </li>
           <li>
             <strong>Response time of its check</strong> is the app&apos;s
@@ -329,14 +329,16 @@ export function Apps() {
             nothing tells them of the rest.
           </li>
           <li>
-            The card&apos;s dot turns red or amber when the integration has
+            The card&apos;s dot turns amber when the integration has
             something to fix or worth a look, for those who can see its
-            figures; hover over it to read which. The status page, uptime
-            and alerts stay about the app&apos;s own check.
+            figures, and <strong>Details</strong> beside them leads you to
+            which. Red is still an app that&apos;s down: the status page,
+            uptime and alerts stay about the app&apos;s own check.
           </li>
           <li>
             When the integration is off or can&apos;t be reached, the card
             says so to you, and is an ordinary app&apos;s to anyone else.
+            A favorite shows no figures, only the dot.
           </li>
         </ul>
       </Part>

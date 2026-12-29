@@ -139,18 +139,18 @@ export function useStatuses(): Map<string, AppStatus> | null {
 // `word`: the state in a word, where it isn't its own check's.
 export type AppMark = { style: BoardStatusStyle; state: State; word?: string; label: string; title: string };
 
-// The mark with what the app's integration says of itself (#1231): the worse
-// of the two is what shows. A check that failed comes first, and planned
-// maintenance over what's only worth a look; what it says names both, the
-// one that shows first. An app that isn't checked has a mark only while its
-// integration has something wrong.
-const WORSE: Record<State, number> = { up: 0, warning: 1, maintenance: 2, down: 3 };
-export function withIntegration(own: AppMark | null, service: { state: "down" | "warning"; word: string; title: string } | undefined, style: BoardStatusStyle): AppMark | null {
+// The mark with what the app's integration says of itself (#1231): amber
+// where the app's own check is well, and otherwise the check's. Never red,
+// however bad it is there: red is an app that's down, and the board counts
+// those. What it says names both, the one that shows first. An app that isn't
+// checked has a mark only while its integration has something wrong.
+export function withIntegration(own: AppMark | null, service: { word: string; title: string } | undefined, style: BoardStatusStyle): AppMark | null {
   if (!service) return own;
-  const theirs = { style: own?.style ?? style, ...service, label: service.title };
+  const theirs: AppMark = { style: own?.style ?? style, state: "warning", ...service, label: service.title };
   if (!own) return theirs;
-  const [first, second] = WORSE[service.state] > WORSE[own.state] ? [theirs, own] : [own, theirs];
-  return { ...first, label: `${first.label}. ${second.label}`, title: `${first.title}\n${second.title}` };
+  return own.state === "up"
+    ? { ...theirs, label: `${theirs.label}. Its own check: ${own.label}`, title: `${theirs.title}\nIts own check: ${own.title}` }
+    : { ...own, label: `${own.label}. ${theirs.label}`, title: `${own.title}\n${theirs.title}` };
 }
 
 // How long an app's last check took (#1231), "142 ms"; null before the first

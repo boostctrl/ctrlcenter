@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useResponse } from "./StatusProvider";
 import { RESPONSE_FIGURE } from "@/lib/schema";
 import type { AppFigures as Figures, AppFiguresRead } from "@/lib/widgets/app-figures";
@@ -37,14 +38,30 @@ export function useAppFigures(read: AppFiguresRead | undefined): Figures | undef
 export default function AppFigures({ app, service, faded = false }: { app: PublicApp; service: Figures; faded?: boolean }) {
   const response = useResponse(app.id);
   const fade = faded ? "opacity-50" : "";
-  if (service.note !== undefined)
+  const { note, details, mark } = service;
+  // To where it's said what the integration needs (#1231): over the card's
+  // own link, and as tall as a finger wants on a phone.
+  const why = details && (
+    <Link
+      href={details}
+      aria-label={`Details: ${mark?.title ?? note}`}
+      className="relative z-10 flex h-full shrink-0 items-end text-[11px] leading-[1rem] text-ink-60 underline decoration-fg/30 underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-1 hover:text-fg"
+    >
+      Details
+    </Link>
+  );
+  if (note !== undefined)
     return (
-      <p className={`flex h-[2.25rem] w-full items-center text-xs leading-[1.125rem] text-ink-60 ${fade}`}>
-        <span className="line-clamp-2">{service.note}</span>
-      </p>
+      <div className={`flex h-[2.25rem] w-full gap-x-3 ${fade}`}>
+        <p className="flex min-w-0 flex-1 items-center text-xs leading-[1.125rem] text-ink-60">
+          <span className="line-clamp-2">{note}</span>
+        </p>
+        {why}
+      </div>
     );
-  return (
-    <dl className={`flex h-[2.25rem] w-full flex-wrap gap-x-4 overflow-hidden on-phone:gap-x-3 ${fade}`}>
+  const row = (
+    // A line of its own under the name, or all of one but for its link.
+    <dl className={`flex h-[2.25rem] flex-wrap gap-x-4 overflow-hidden on-phone:gap-x-3 ${why ? "min-w-0 flex-1" : `w-full ${fade}`}`}>
       {service.figures.map((f) => {
         const value = f.key === RESPONSE_FIGURE ? response : f.value;
         return (
@@ -55,5 +72,13 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
         );
       })}
     </dl>
+  );
+  return why ? (
+    <div className={`flex h-[2.25rem] w-full gap-x-3 ${fade}`}>
+      {row}
+      {why}
+    </div>
+  ) : (
+    row
   );
 }

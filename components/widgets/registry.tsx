@@ -262,7 +262,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
   // On a larger screen the pinned apps as cards; on a phone four across as
   // icons, first, with Customize to pin more (#642), even before any are.
   // A favorite's mark is its app's own, integration included, so one app
-  // doesn't read green here and red in its group; its figures are left to
+  // doesn't read green here and amber in its group; its figures are left to
   // the group (#1231).
   favorites: (widget, { data, favoriteApps, hasApps, viewAs, editing, phoneView }) => {
     // With no apps on the board there's nothing to pin here (#726, #819).

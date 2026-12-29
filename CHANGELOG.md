@@ -29,7 +29,7 @@ what you changed under Permissions doesn't carry back.
 - **A card of what needs a look** (#1230): one list of what's down, can't be reached or is worth a look, across your apps and integrations, the worst first. Only admins get it until you say otherwise.
 - **Home Assistant's sensors on a board** (#1233): a card shows up to 12 entities you pick, such as a temperature, a door or a lock, as they are now. It only reads them, and only admins get it until you say otherwise.
 - **Keep a library off the Media page** (#1151): *Choose libraries*, under each Plex and Jellyfin that feeds it in Admin → General, leaves out the ones you untick, such as home videos.
-- **An app's card can show its service's figures** (#1231), such as a Sonarr's episodes this week, from its integration: pick up to four, and who sees them, under *Figures* in the app's editor. Its dot turns red or amber with the integration too.
+- **An app's card can show its service's figures** (#1231), such as what Sonarr imported this week, from its integration: pick up to four, and who sees them, under *Figures* in the app's editor. Its dot turns amber when the integration needs a look.
 - **An integration's card can be a list** (#1232): what's playing, what's coming up, Proxmox VE's nodes and guests, Unraid's disks, or the containers that aren't running well. Choose it under *Shows* in the card's editor, on a card a third of the board wide or more.
 
 ### Changed

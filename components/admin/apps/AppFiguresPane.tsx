@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
 import { figuresOf, shownKeys } from "@/components/monitor/figures";
 import { integrationOf } from "@/lib/integration-open";
@@ -51,6 +52,7 @@ export default function AppFiguresPane({
   const typeOf = (id: string) => choices.find((c) => c.id === id)?.type ?? null;
   const type = typeOf(d.integration);
   const choose = (id: string) => set(withIntegration(d, id, typeOf(id)));
+  const select = useRef<HTMLDivElement>(null);
   const match = d.integration === "" && d.url.trim() ? integrationOf({ name: d.name, url: d.url, checkUrl: d.checkUrl }, integrations, others) : null;
   const offered = match && choices.find((c) => c.id === match.id);
   const keys = shownKeys(type, d.figures);
@@ -63,14 +65,22 @@ export default function AppFiguresPane({
   const order = keys.map((k) => options.find((o) => o.key === k)?.short ?? k).join(", ");
   return (
     <>
-      <Hint>A row of figures under the app&apos;s name on its card, from the integration that reads the service: the ones its own tile and page show.</Hint>
+      <Hint>A row of figures under the app&apos;s name on its card, from the integration that reads the service: some of what its own tile and page show.</Hint>
       {offered && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-fg/10 bg-fg/[0.03] px-3 py-3">
           <p className="min-w-0 flex-[1_1_14rem] text-sm text-ink-80 [overflow-wrap:anywhere]">{offered.label} looks like this app&apos;s service.</p>
-          <Button onClick={() => choose(offered.id)}>Show its figures</Button>
+          {/* It goes with the press: the keyboard goes on from what it set. */}
+          <Button
+            onClick={() => {
+              choose(offered.id);
+              select.current?.querySelector("select")?.focus();
+            }}
+          >
+            Show its figures
+          </Button>
         </div>
       )}
-      <div className="grid gap-4 @[520px]:grid-cols-2">
+      <div ref={select} className="grid gap-4 @[520px]:grid-cols-2">
         <IntegrationSelect value={d.integration} integrations={choices} none="None" onChange={choose} />
         {keys.length > 0 && (
           <SelectField
@@ -113,7 +123,8 @@ export default function AppFiguresPane({
           </div>
           {keys.length > 0 && (
             <Hint>
-              On the card: {order}. Up to {MAX_FIGURES}, in the order they&apos;re ticked; a narrow card shows as many as fit.
+              On the card: {order}. Up to {MAX_FIGURES}, in the order they&apos;re ticked; a narrow card, as on a phone, shows the first one or two.
+              {type !== null && keys.length === 1 && " For none, choose None as the integration."}
             </Hint>
           )}
         </fieldset>

@@ -51,9 +51,10 @@ type Arr = ServiceSnapshotMap["sonarr"];
 const landed = (of: (w: ReturnType<typeof arrWeek>) => number) => (d: Arr, now: number, tz?: string) => (d.unread?.includes("history") ? null : String(of(arrWeek(d, now, tz))));
 const arrProblems = (level: "error" | "warning") => (d: Arr) => (d.unread?.includes("health") ? null : String(d.health.filter((h) => h.type === level).length));
 const arr: Figure<Arr>[] = [
-  { key: "week", label: "Grabbed or imported this week", short: "this week", read: landed((w) => w.thisWeek) },
-  { key: "upcoming", label: "Upcoming", short: "upcoming", read: (d) => arrComing(d)?.toString() ?? null },
+  // Not the two together, as their tile has them: one that was grabbed and
+  // imported counts twice there, and beside these it isn't a third figure.
   { key: "imported", label: "Imported this week", short: "imported", read: landed((w) => w.imported) },
+  { key: "upcoming", label: "Coming up in two weeks", short: "upcoming", read: (d) => arrComing(d)?.toString() ?? null },
   { key: "grabbed", label: "Grabbed this week", short: "grabbed", read: landed((w) => w.grabbed) },
   { key: "errors", label: "Health errors", short: "errors", one: "error", for: "health", read: arrProblems("error") },
   { key: "warnings", label: "Health warnings", short: "warnings", one: "warning", for: "health", read: arrProblems("warning") },
@@ -85,8 +86,8 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
     { key: "devices", label: "Devices online", short: "devices", one: "device", read: (d) => String(d.devices.online) },
     { key: "wired", label: "Clients wired", short: "wired", read: (d) => String(d.clients.wired) },
     { key: "latency", label: "Internet latency", short: "latency", for: "admin", read: (d) => (d.internet.latencyMs === null ? null : `${d.internet.latencyMs} ms`) },
-    { key: "down", label: "Internet download", short: "down", for: "admin", read: (d) => (d.internet.downRate === null ? null : formatSpeed(d.internet.downRate)) },
-    { key: "up", label: "Internet upload", short: "up", for: "admin", read: (d) => (d.internet.upRate === null ? null : formatSpeed(d.internet.upRate)) },
+    { key: "down", label: "Internet download", short: "download", for: "admin", read: (d) => (d.internet.downRate === null ? null : formatSpeed(d.internet.downRate)) },
+    { key: "up", label: "Internet upload", short: "upload", for: "admin", read: (d) => (d.internet.upRate === null ? null : formatSpeed(d.internet.upRate)) },
   ],
   truenas: [
     { key: "used", label: "Fullest pool", short: "used", read: (d) => percent(fullest(d)) },

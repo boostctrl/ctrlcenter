@@ -123,10 +123,10 @@ describe("an app's figures", () => {
     expect(read("admin")).toEqual(keys);
     for (const view of ["member", "health", "playing", "public"] as const) expect(read(view)).toEqual(["guests", "nodes"]);
     // An *arr's health is for those with Health.
-    const arr = (view: TileView) => readFigures(entry("sonarr", SNAPSHOTS.sonarr), ["week", "errors"], view, NOW);
-    expect(arr("health")).toEqual([{ key: "week", label: "this week", value: "1" }, { key: "errors", label: "error", value: "1" }]);
+    const arr = (view: TileView) => readFigures(entry("sonarr", SNAPSHOTS.sonarr), ["grabbed", "errors"], view, NOW);
+    expect(arr("health")).toEqual([{ key: "grabbed", label: "grabbed", value: "1" }, { key: "errors", label: "error", value: "1" }]);
     expect(arr("member")).toEqual(arr("health"));
-    expect(arr("public")).toEqual([{ key: "week", label: "this week", value: "1" }]);
+    expect(arr("public")).toEqual([{ key: "grabbed", label: "grabbed", value: "1" }]);
     expect(arr("playing")).toEqual(arr("public"));
   });
 
@@ -145,7 +145,7 @@ describe("an app's figures", () => {
 
   it("say nothing of what wasn't read, rather than none", () => {
     const read = (data: unknown, type: ServiceId, key: string) => readFigures(entry(type, data), [key], "admin", NOW)[0].value;
-    expect(read({ ...of("sonarr"), unread: ["history", "health"] }, "sonarr", "week")).toBeNull();
+    expect(read({ ...of("sonarr"), unread: ["history", "health"] }, "sonarr", "imported")).toBeNull();
     expect(read({ ...of("sonarr"), unread: ["history", "health"] }, "sonarr", "errors")).toBeNull();
     expect(read({ ...of("sonarr"), upcoming: [], unread: ["calendar"] }, "sonarr", "upcoming")).toBeNull();
     expect(read({ ...of("sonarr"), coming: 20 }, "sonarr", "upcoming")).toBe("20");

@@ -148,6 +148,8 @@ describe("an app card's figures", () => {
     const { rerender } = render(<AppCard app={app} service={{ figures }} />);
     // Its room is held till the check answers.
     expect(row()).toEqual(["3 streams", "– response"]);
+    // On a line of its own, not beside the name.
+    expect(document.querySelector("dl")!.className).toContain("w-full");
     response = "42 ms";
     rerender(<AppCard app={app} service={{ figures }} />);
     expect(row()).toEqual(["3 streams", "42 ms response"]);
@@ -165,8 +167,9 @@ describe("an app card's figures", () => {
   });
 
   it("says to the admin why there are none", () => {
-    render(<AppCard app={app} service={{ figures: [], note: "Plex is turned off" }} />);
-    expect(screen.getByText("Plex is turned off")).toBeTruthy();
+    render(<AppCard app={app} service={{ figures: [], note: "Plex's integration is off", details: "/admin/integrations/plex" }} />);
+    expect(screen.getByText("Plex's integration is off")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Details: Plex's integration is off" }).getAttribute("href")).toBe("/admin/integrations/plex");
     expect(document.querySelector("dl")).toBeNull();
   });
 
@@ -185,28 +188,38 @@ describe("an app card's figures", () => {
     expect(row()).toEqual(["4 streams"]);
   });
 
-  it("shows the worse of the check and the integration, and says both", () => {
+  // Red is an app that's down, which the board counts: five red rings under
+  // "1 down" was the first try-out.
+  it("is amber when only its integration needs a look, and says both", () => {
     const up: AppMark = { style: "dot", state: "up", label: "Working", title: "Working · 20ms" };
-    const red = { state: "down" as const, word: "Needs fixing", title: "Plex: Its one stream is transcoding" };
-    const amber = { state: "warning" as const, word: "Worth a look", title: "Plex: worth a look" };
-    const says = (own: AppMark | null, theirs: typeof red | typeof amber) => {
+    const theirs = { word: "Needs fixing", title: "Plex: Transcoding failed" };
+    const says = (own: AppMark | null) => {
       mark = own;
       const { unmount } = render(<AppCard app={app} service={{ figures, mark: theirs }} />);
-      const out = [card().getAttribute("title"), screen.getByRole("img").getAttribute("aria-label")];
+      const dot = screen.getByRole("img");
+      const out = [card().getAttribute("title"), dot.getAttribute("aria-label"), /status-(\w+)/.exec(dot.outerHTML)?.[1]];
       unmount();
       return out;
     };
-    expect(says(up, red)).toEqual(["Plex: Its one stream is transcoding\nWorking · 20ms", "Plex: Its one stream is transcoding. Working"]);
+    expect(says(up)).toEqual(["Plex: Transcoding failed\nIts own check: Working · 20ms", "Plex: Transcoding failed. Its own check: Working", "warning"]);
     // The app being down is said first, whatever its integration says.
-    expect(says({ ...up, state: "down", label: "Not responding", title: "Not responding" }, red)).toEqual(["Not responding\nPlex: Its one stream is transcoding", "Not responding. Plex: Its one stream is transcoding"]);
-    expect(says({ ...up, state: "maintenance", label: "Under maintenance", title: "Under maintenance" }, amber)[0]).toBe("Under maintenance\nPlex: worth a look");
+    expect(says({ ...up, state: "down", label: "Not responding", title: "Not responding" })).toEqual(["Not responding\nPlex: Transcoding failed", "Not responding. Plex: Transcoding failed", "down"]);
+    expect(says({ ...up, state: "maintenance", label: "Under maintenance", title: "Under maintenance" })[0]).toBe("Under maintenance\nPlex: Transcoding failed");
     // One that isn't checked has a mark only for this.
-    expect(says(null, amber)).toEqual(["Plex: worth a look", "Plex: worth a look"]);
+    expect(says(null)).toEqual(["Plex: Transcoding failed", "Plex: Transcoding failed", "warning"]);
     // In the integration's word where a style has one, never "Down".
     mark = { ...up, style: "pill" };
-    render(<AppCard app={app} service={{ figures, mark: red }} />);
+    render(<AppCard app={app} service={{ figures, mark: theirs }} />);
     expect(screen.getByText("Needs fixing")).toBeTruthy();
     expect(screen.queryByText("Down")).toBeNull();
+  });
+
+  it("leads an admin to what its integration needs, beside the figures", () => {
+    render(<AppCard app={app} service={{ figures, mark: { word: "Needs fixing", title: "Plex: Transcoding failed" }, details: "/admin/integrations/plex" }} />);
+    const link = screen.getByRole("link", { name: "Details: Plex: Transcoding failed" });
+    expect(link.getAttribute("href")).toBe("/admin/integrations/plex");
+    expect(link.textContent).toBe("Details");
+    expect(row()).toEqual(["3 streams", "– response"]);
   });
 });
 

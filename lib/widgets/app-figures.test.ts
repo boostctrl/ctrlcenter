@@ -32,7 +32,7 @@ afterEach(() => vi.clearAllMocks());
 describe("who gets an app's figures", () => {
   it("is admins alone until it's set, and nobody else learns there are any", async () => {
     answer();
-    expect(keys((await load([app()], [sonarr], "admin")).a)).toEqual(["week", "upcoming", "imported"]);
+    expect(keys((await load([app()], [sonarr], "admin")).a)).toEqual(["imported", "upcoming", "grabbed"]);
     getMonitorSnapshot.mockClear();
     for (const who of ["member", "visitor"] as const) expect(await load([app()], [sonarr], who)).toEqual({});
     // Nor is the service asked on their account.
@@ -84,16 +84,16 @@ describe("who gets an app's figures", () => {
 
   it("has the app's own response time for anyone signed in, and never a visitor (#1191)", async () => {
     answer();
-    const apps = [app({ figures: ["week", RESPONSE_FIGURE], figuresFor: "public" }), app({ id: "alone", integration: undefined, figures: [RESPONSE_FIGURE], figuresFor: "public" })];
+    const apps = [app({ figures: ["grabbed", RESPONSE_FIGURE], figuresFor: "public" }), app({ id: "alone", integration: undefined, figures: [RESPONSE_FIGURE], figuresFor: "public" })];
     const member = await load(apps, [sonarr], "member");
     // The card fills it in from the checks: no value is sent.
-    expect(member.a.figures).toEqual([{ key: "week", label: "this week", value: "1" }, { key: RESPONSE_FIGURE, label: "response", value: null }]);
+    expect(member.a.figures).toEqual([{ key: "grabbed", label: "grabbed", value: "1" }, { key: RESPONSE_FIGURE, label: "response", value: null }]);
     expect(keys(member.alone)).toEqual([RESPONSE_FIGURE]);
     const visitor = await load(apps, [sonarr], "visitor");
-    expect(keys(visitor.a)).toEqual(["week"]);
+    expect(keys(visitor.a)).toEqual(["grabbed"]);
     expect(visitor.alone).toBeUndefined();
     // Nor where nothing times it.
-    expect(keys((await load(apps, [sonarr], "admin", { checksOn: false })).a)).toEqual(["week"]);
+    expect(keys((await load(apps, [sonarr], "admin", { checksOn: false })).a)).toEqual(["grabbed"]);
     for (const over of [{ monitor: false }, { checkType: "push" as const }]) expect((await load([{ ...apps[1], ...over }], [sonarr], "admin")).alone).toBeUndefined();
   });
 });
@@ -104,42 +104,56 @@ describe("the card's own mark", () => {
 
   it("is the integration's red for whoever its tile is red for, saying which it is, and what only to an admin", async () => {
     answer();
-    expect(await mark("admin")).toEqual({ state: "down", word: "Needs fixing", title: `Sonarr: ${L("health")}` });
-    for (const who of ["member", "visitor"] as const) expect(await mark(who)).toEqual({ state: "down", word: "Needs fixing", title: "Sonarr: needs fixing" });
+    expect(await mark("admin")).toEqual({ word: "Needs fixing", title: `Sonarr: ${L("health")}` });
+    for (const who of ["member", "visitor"] as const) expect(await mark(who)).toEqual({ word: "Needs fixing", title: "Sonarr: needs fixing" });
   });
 
   it("stays for an admin where none of its figures has anything to show", async () => {
     answer();
     const apps = [app({ figures: [RESPONSE_FIGURE], figuresFor: "public", monitor: false })];
-    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], mark: { state: "down", word: "Needs fixing", title: `Sonarr: ${L("health")}` } });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], mark: { word: "Needs fixing", title: `Sonarr: ${L("health")}` }, details: "/admin/integrations/sonarr" });
     for (const who of ["member", "visitor"] as const) expect((await load(apps, [sonarr], who)).a).toBeUndefined();
   });
 
   it("is its amber for those with Health alone", async () => {
     answer(amber);
-    expect(await mark("admin")).toMatchObject({ state: "warning", word: "Worth a look", title: expect.stringContaining("LEAK") });
-    expect(await mark("member")).toEqual({ state: "warning", word: "Worth a look", title: "Sonarr: worth a look" });
+    expect(await mark("admin")).toMatchObject({ word: "Worth a look", title: expect.stringContaining("LEAK") });
+    expect(await mark("member")).toEqual({ word: "Worth a look", title: "Sonarr: worth a look" });
     expect(await mark("visitor")).toBeUndefined();
+  });
+
+  // A pointer reads it off the card; a phone and a keyboard are led to it.
+  it("leads an admin to what's wrong, and nobody else", async () => {
+    answer();
+    const details = async (who: "admin" | "member" | "visitor") => (await load([app({ figuresFor: "public" })], [sonarr], who)).a.details;
+    expect(await details("admin")).toBe("/admin/integrations/sonarr");
+    for (const who of ["member", "visitor"] as const) expect(await details(who)).toBeUndefined();
+    // A lighter one has no page: to the list of what's wrong.
+    answer({ data: null, error: "Couldn't connect" });
+    expect((await load([app({ integration: "emby" })], [of("emby")], "admin")).a.details).toBe("/admin/integrations?show=problems");
+    answer({ data: null, configured: false, enabled: false });
+    expect((await load([app({ integration: "emby" })], [of("emby")], "admin")).a.details).toBe("/admin/integrations");
   });
 
   it("is amber on its last reading, whose figures stay", async () => {
     answer({ error: L("http://10.0.0.5 refused") });
     const out = await load([app({ figuresFor: "public" })], [sonarr], "visitor");
-    expect(out.a.figures[0]).toEqual({ key: "week", label: "this week", value: "1" });
-    expect(out.a.mark).toMatchObject({ state: "warning", word: "Stale" });
+    expect(out.a.figures[2]).toEqual({ key: "grabbed", label: "grabbed", value: "1" });
+    expect(out.a.mark).toMatchObject({ word: "Stale" });
     expect(JSON.stringify(out)).not.toContain("LEAK");
   });
 });
 
 describe("an integration that can't say anything", () => {
-  const apps = [app({ figures: ["week", RESPONSE_FIGURE], figuresFor: "public" })];
+  const apps = [app({ figures: ["grabbed", RESPONSE_FIGURE], figuresFor: "public" })];
 
   it("leaves an ordinary card, and tells the admin why", async () => {
     answer({ data: null, error: "Couldn't connect" });
     expect((await load(apps, [sonarr], "admin")).a).toEqual({
       figures: [],
       note: "Sonarr can't be reached",
-      mark: { state: "down", word: "Needs fixing", title: "Sonarr: Can't reach it" },
+      mark: { word: "Needs fixing", title: "Sonarr: Can't reach it" },
+      details: "/admin/integrations/sonarr",
     });
     // The app's own time is still the app's.
     expect((await load(apps, [sonarr], "member")).a).toEqual({ figures: [{ key: RESPONSE_FIGURE, label: "response", value: null }] });
@@ -148,10 +162,10 @@ describe("an integration that can't say anything", () => {
 
   it("says one turned off, or not connected, to the admin alone", async () => {
     answer({ data: null, configured: false, enabled: false });
-    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr is turned off" });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr's integration is off", details: "/admin/integrations/sonarr" });
     expect((await load(apps, [sonarr], "visitor")).a).toEqual({ figures: [] });
     answer({ data: null, configured: false, urlSet: false });
-    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr isn't connected yet" });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr's integration isn't set up yet", details: "/admin/integrations/sonarr" });
   });
 
   it("is an ordinary card when it's gone, or its read breaks", async () => {
@@ -166,8 +180,8 @@ describe("a slow service", () => {
   it("holds the row's room with its labels, and fills it in when it answers", async () => {
     let go = () => {};
     getMonitorSnapshot.mockImplementation((list: Integration[]) => new Promise((resolve) => (go = () => resolve(list.map((i) => entry(i))))));
-    const { a } = await load([app({ figures: ["week", "upcoming"] })], [sonarr], "admin", { wait: 5 });
-    expect(a.figures).toEqual([{ key: "week", label: "this week", value: null }, { key: "upcoming", label: "upcoming", value: null }]);
+    const { a } = await load([app({ figures: ["grabbed", "upcoming"] })], [sonarr], "admin", { wait: 5 });
+    expect(a.figures).toEqual([{ key: "grabbed", label: "grabbed", value: null }, { key: "upcoming", label: "upcoming", value: null }]);
     go();
     expect((await a.late)?.figures.map((f) => f.value)).toEqual(["1", "1"]);
   });
