@@ -56,6 +56,8 @@ export type LiteSnapshot = {
   // What a media server is playing (#1177), by title; absent when it didn't
   // say. Only an admin and those with What's playing are told it.
   playing?: { title: string; paused?: true }[];
+  // How many of its streams don't say how they play, when any don't.
+  unsaid?: number;
   // The server's own id, where the definition reads one (#1357).
   server?: string;
   // The health rules whose request didn't answer this time: neither
@@ -266,17 +268,30 @@ const partOf = (value: unknown) => (part: string) => {
   return "error" in inside ? undefined : readPath(value, inside)[0];
 };
 
-function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): LiteSnapshot["playing"] {
+// What a media server is playing now, as its service gives it; undefined when
+// it didn't say.
+function playingNow(def: LiteDefinition, replies: Record<string, unknown>): unknown[] | undefined {
   const p = def.playing;
   if (!p || !answered(p, replies)) return undefined;
   const steps = parseLitePath(p.path);
   const where = testsOf(p);
-  const paused = p.paused === undefined ? null : parseTest(p.paused);
   if ("error" in steps || where === null) return undefined;
-  return readPath(replies[p.from], steps)
-    .filter((v) => where.every((t) => passes(t, v)))
-    .slice(0, PLAYING_MAX)
-    .map((v) => ({ title: nameOf(p.title, partOf(v)) ?? "(untitled)", ...(paused && !("error" in paused) && passes(paused, v) ? { paused: true as const } : {}) }));
+  return readPath(replies[p.from], steps).filter((v) => where.every((t) => passes(t, v)));
+}
+
+function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Pick<LiteSnapshot, "playing" | "unsaid"> {
+  const all = playingNow(def, replies);
+  if (!def.playing || !all) return {};
+  const { title, paused: pausedTest, how: howTest } = def.playing;
+  const paused = pausedTest === undefined ? null : parseTest(pausedTest);
+  const how = howTest === undefined ? null : parseTest(howTest);
+  const unsaid = how && !("error" in how) ? all.filter((v) => !passes(how, v)).length : 0;
+  return {
+    playing: all
+      .slice(0, PLAYING_MAX)
+      .map((v) => ({ title: nameOf(title, partOf(v)) ?? "(untitled)", ...(paused && !("error" in paused) && passes(paused, v) ? { paused: true as const } : {}) })),
+    ...(unsaid > 0 ? { unsaid } : {}),
+  };
 }
 
 // Which ones a counting rule found (#1160), by `names`; "" for one without.
@@ -364,10 +379,9 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
     headNumber === null || (head.format !== "percent" && head.format !== "ratio")
       ? null
       : Math.min(1, Math.max(0, head.format === "percent" ? headNumber / 100 : headNumber));
-  const playing = readPlaying(def, replies);
   const id = def.probe.server === undefined ? undefined : readMeasure({ from: def.probe.from, path: def.probe.server }, replies);
   const server = typeof id === "string" ? id.trim().slice(0, 80) : "";
-  return { fields, share, trouble, ...(playing ? { playing } : {}), ...(server ? { server } : {}), ...(unread.length > 0 ? { unread } : {}) };
+  return { fields, share, trouble, ...readPlaying(def, replies), ...(server ? { server } : {}), ...(unread.length > 0 ? { unread } : {}) };
 }
 
 // --- Counters read as rates (#818) -----------------------------------------

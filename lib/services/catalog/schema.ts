@@ -190,6 +190,9 @@ const playing = z.object({
   where: where.optional(),
   title: z.array(nameParts).min(1).max(5),
   paused: whereTest.optional(),
+  // What a stream passes that says how it plays: one that doesn't isn't
+  // counted as played direct (#1482).
+  how: whereTest.optional(),
 });
 
 // Where the credentials go. `key` and `user`/`password` name the

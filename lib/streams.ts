@@ -19,6 +19,7 @@ export const liteStreams = (d: LiteSnapshot) => ({
   streams: d.fields.find((f) => f.label === "Streams")?.number ?? null,
   transcoding: d.fields.find((f) => f.label === "Transcoding")?.number ?? 0,
   paused: d.fields.find((f) => f.label === "Paused")?.number ?? 0,
+  unsaid: d.unsaid ?? 0,
 });
 
 export type CombinedStream = {
@@ -91,6 +92,8 @@ export type StreamsView = {
   // Every stream, though each service lists only its first few.
   total: number;
   transcoding: number;
+  // Those that don't say how they play (Emby's), so aren't direct either.
+  unsaid: number;
   // The sources that couldn't be read, by label, and why: a refused key
   // won't come right by itself, as one out of reach may (#1159).
   unread: { label: string; trouble: UnreadTrouble }[];
@@ -106,6 +109,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   const streams: CombinedStream[] = [];
   let total = 0;
   let transcoding = 0;
+  let unsaid = 0;
   const unread: StreamsView["unread"] = [];
   const counted: StreamsView["counted"] = [];
   const elsewhere = countedElsewhere(snapshot);
@@ -118,6 +122,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
     }
     total += n.streams;
     transcoding += n.transcoding;
+    unsaid += n.unsaid;
     counted.push({ id: e.id, label: e.label, streams: n.streams, transcoding: n.transcoding, paused: n.paused });
   }
   for (const e of sources) {
@@ -135,5 +140,5 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
       for (const s of e.data.sessions) streams.push({ ...s, source });
     }
   }
-  return { streams, total, transcoding, unread, counted, any: sources.length + lighter.length > 0 };
+  return { streams, total, transcoding, unsaid, unread, counted, any: sources.length + lighter.length > 0 };
 }

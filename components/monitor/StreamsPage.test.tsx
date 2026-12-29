@@ -5,7 +5,7 @@ import type { StreamsView } from "@/lib/streams";
 
 // #1116: Emby, a lighter integration, says what it plays and not to whom,
 // so its streams are counted here and said to be, first, not listed.
-const view = (over: Partial<StreamsView>): StreamsView => ({ streams: [], total: 0, transcoding: 0, unread: [], counted: [], any: true, ...over });
+const view = (over: Partial<StreamsView>): StreamsView => ({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [], counted: [], any: true, ...over });
 const emby = (id: string, label: string, streams: number, transcoding = 0, paused = 0) => ({ id, label, streams, transcoding, paused });
 const ana = {
   source: { id: "jf", label: "Jellyfin", type: "jellyfin" as const },

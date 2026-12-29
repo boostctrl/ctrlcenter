@@ -54,7 +54,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
   }, []);
   usePolling(load, LIVE_MS, { immediate: false });
 
-  const { streams, total, transcoding, unread, counted, any } = view;
+  const { streams, total, transcoding, unsaid, unread, counted, any } = view;
   // Emby's paused among them, as its count says (#1116's try-out: "All
   // playing" with three of Emby's paused).
   const playing = counted.filter((c) => c.streams > 0);
@@ -123,8 +123,8 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
             />
             <Stat
               label="Direct"
-              value={total - transcoding}
-              hint="Not converted"
+              value={total - transcoding - unsaid}
+              hint={unsaid > 0 ? `Not converted · ${unsaid} unknown` : "Not converted"}
             />
             <Stat
               label="Servers"

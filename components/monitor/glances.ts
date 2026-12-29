@@ -553,7 +553,8 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     // A part of another field: "1 of 3 transcoding" (#1159), or nothing
     // when there's nothing it could be a part of.
     const whole = d.fields.find((w) => w.label === f.of);
-    if (!whole?.value || whole.number === 0) return [];
+    // Nor that none are, when one doesn't say (#1482).
+    if (!whole?.value || whole.number === 0 || (f.number === 0 && d.unsaid)) return [];
     return [line(f.number === 0 ? `None ${lowerFirst(f.label)}` : `${f.value} of ${whole.value} ${lowerFirst(f.label)}`)];
   });
   // Which ones, for an admin: beside what's wrong where that fits, else on a
@@ -877,8 +878,9 @@ export const arrWeek = (d: ServiceSnapshotMap["sonarr"], now: number | null, tim
 
 // How a media server's streams play, for a view that doesn't say what they
 // are: the ring's arc, when it has one.
-const howStreamed = (d: { streamCount: number; transcodeCount: number }): { lines: string[]; arc?: string } =>
-  d.transcodeCount === 0 ? { lines: ["Direct play"] } : { lines: [], arc: d.streamCount === 1 ? "Transcoding" : `${d.transcodeCount} of ${d.streamCount} transcoding` };
+// `unsaid`: how many don't say how they play, so aren't all direct (#1482).
+const howStreamed = (d: { streamCount: number; transcodeCount: number; unsaid?: number }): { lines: string[]; arc?: string } =>
+  d.transcodeCount === 0 ? { lines: d.unsaid ? [] : ["Direct play"] } : { lines: [], arc: d.streamCount === 1 ? "Transcoding" : `${d.transcodeCount} of ${d.streamCount} transcoding` };
 
 const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone?: string): Glance => {
   const { thisWeek, values, days, grabbed, imported } = arrWeek(d, now, timeZone);
@@ -1128,7 +1130,7 @@ function titlesPlaying(sessions: Playing[], count: number): string[] {
   // Tautulli can count streams it lists none of: no "and 2 more" alone.
   return [...titles, ...(titles.length > 0 && more > 0 ? [`and ${more} more`] : [])];
 }
-function memberStreams(d: { streamCount: number; transcodeCount: number; sessions: Playing[] }): Glance {
+function memberStreams(d: { streamCount: number; transcodeCount: number; unsaid?: number; sessions: Playing[] }): Glance {
   if (d.streamCount === 0) return { center: "0", caption: "streams", lines: ["Nothing playing"] };
   const { lines, arc } = howStreamed(d);
   return {
@@ -1148,7 +1150,7 @@ function memberPlaying(d: LiteSnapshot): Glance {
   const count = d.fields[0].number ?? 0;
   if (count === 0 || !d.playing?.length) return g;
   const transcoding = d.fields.find((f) => f.label === "Transcoding");
-  if (transcoding) return memberStreams({ streamCount: count, transcodeCount: transcoding.number ?? 0, sessions: d.playing });
+  if (transcoding) return memberStreams({ streamCount: count, transcodeCount: transcoding.number ?? 0, unsaid: d.unsaid, sessions: d.playing });
   return { ...g, lines: [...titlesPlaying(d.playing, count), ...g.lines].slice(0, 3) };
 }
 

@@ -15,6 +15,7 @@ import { integrationSchema, newInstance, type InstanceOf } from "../schema";
 import { LISTING_IDS, LITE_IDS, PLAYING_IDS, SERVICE_IDS, type LiteServiceId, type ServiceId } from "../services/ids";
 import { LITE_CATALOG } from "../services/catalog";
 import { mapLiteSnapshot } from "../services/lite";
+import { combinedStreams } from "../streams";
 import type { MonitorEntry } from "../monitor";
 import type { Permission } from "@/lib/permissions";
 import { asWho } from "../testing/access";
@@ -138,6 +139,24 @@ describe("members' views", () => {
       tileContent(entry("emby", { fields, share: null, trouble: [], playing: ["A", "B", "C"].map((title) => ({ title })) }), NOW, view).lines;
     expect(lines("member")).toEqual(["A", "B", "and 1 more"]);
     expect(lines("admin")).toEqual(["A", "B", "and 1 more", "1 of 3 transcoding · Movies 40"]);
+  });
+
+  // #1482: one whose play method Emby didn't send was counted as direct.
+  it("doesn't say a stream is direct when Emby didn't say how it plays", () => {
+    const data = mapLiteSnapshot(LITE_CATALOG.emby, {
+      info: { Version: "4.9.0.0" },
+      sessions: [
+        { NowPlayingItem: { Name: "A" }, PlayState: { PlayMethod: "DirectStream" } },
+        { NowPlayingItem: { Name: "B" }, PlayState: { IsPaused: false } },
+        { PlayState: {} },
+      ],
+      counts: { MovieCount: 40, SeriesCount: 2 },
+    });
+    expect(data.unsaid).toBe(1);
+    const lines = (view: Parameters<typeof tileContent>[2]) => tileContent(entry("emby", data), NOW, view).lines;
+    expect(lines("member")).toEqual(["A", "B"]);
+    expect(lines("admin")).toEqual(["A", "B", "Movies 40 · Shows 2"]);
+    expect(combinedStreams([entry("emby", data)])).toMatchObject({ total: 2, transcoding: 0, unsaid: 1 });
   });
 
   // #1177: Emby and Audiobookshelf showed members only their counts. Read

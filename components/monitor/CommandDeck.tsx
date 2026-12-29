@@ -290,13 +290,14 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     const media = [...px, ...tt, ...jf];
     const streams = sum(media.map((e) => e.data!.streamCount)) + sum(emby.map((n) => n.streams));
     const transcodes = sum(media.map((e) => e.data!.transcodeCount)) + sum(emby.map((n) => n.transcoding));
+    const unsaid = sum(emby.map((n) => n.unsaid));
     const counted = media.length + emby.length > 0;
     out.push({
       label: "Streams",
       value: counted ? String(streams) : "–",
       sub: !counted
         ? "Not answering"
-        : (streams === 0 ? "Nothing playing" : transcodes > 0 ? `${transcodes} transcoding` : "All direct") + unanswered(quietStreams),
+        : (streams === 0 ? "Nothing playing" : transcodes > 0 ? `${transcodes} transcoding` : unsaid > 0 ? "Playing now" : "All direct") + unanswered(quietStreams),
       // Every one of them together (#721).
       href: STREAMS_PATH,
       trend: trends.tautulli,
