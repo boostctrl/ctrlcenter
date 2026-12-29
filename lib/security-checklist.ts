@@ -108,6 +108,8 @@ export type SecurityFacts = {
   // Whether any TrueNAS integration is set up, and the labels of those
   // reached over plain http (#560).
   truenas: { enabled: boolean; http: string[] };
+  // The same of Unraid (#1357).
+  unraid: { enabled: boolean; http: string[] };
   // What a signed-out visitor sees (#785): how many apps and bookmarks are
   // for everyone, and the boards that are and have a card on them (an empty
   // one is only its editors', #1193). Left out at boot.
@@ -529,6 +531,20 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
     );
   }
 
+  // And with an Unraid (#1357), whose key may start and stop containers.
+  if (f.unraid.enabled) {
+    rows.push(
+      f.unraid.http.length > 0
+        ? {
+            id: "unraid",
+            level: "warn",
+            title: "Unraid",
+            detail: `${list(f.unraid.http)} ${f.unraid.http.length === 1 ? "is" : "are"} reached over plain http, so the API key crosses the network readable. In Unraid, turn on Use SSL/TLS (Settings → Management Access), then use the https address, with Allow self-signed certificate on if Unraid made its certificate itself.`,
+          }
+        : { id: "unraid", level: "ok", title: "Unraid", detail: "Reached over https." }
+    );
+  }
+
   rows.push(
     f.idleHours <= 24
       ? {
@@ -629,11 +645,11 @@ function oldCopyRow(copies: OldCopy[], n: (k: number) => string): ChecklistRow |
   };
 }
 
-// The TrueNAS integrations that are on and have an address, and those of
+// The integrations of a type that are on and have an address, and those of
 // them on plain http, by their labels; a `${NAME}` address as it's used.
-export function truenasFacts(integrations: Config["integrations"]): SecurityFacts["truenas"] {
+export function httpFacts(type: "truenas" | "unraid", integrations: Config["integrations"]): { enabled: boolean; http: string[] } {
   const labels = integrationLabels(integrations);
-  const on = integrations.filter((i) => i.type === "truenas" && i.enabled && i.url.trim() !== "");
+  const on = integrations.filter((i) => i.type === type && i.enabled && i.url.trim() !== "");
   return {
     enabled: on.length > 0,
     http: on.filter((i) => isPlainHttp(expandEnvRefs(i.url))).map((i) => labels[i.id]),
@@ -694,7 +710,8 @@ export async function collectSecurityFacts(
       http: /^http:\/\//i.test(config.settings.signIn.oidc.issuer.trim()),
     },
     adminFallback: adminFallback(config.auth),
-    truenas: truenasFacts(config.integrations),
+    truenas: httpFacts("truenas", config.integrations),
+    unraid: httpFacts("unraid", config.integrations),
     everyone:
       config.apps && config.bookmarks && config.boards && config.widgets
         ? {

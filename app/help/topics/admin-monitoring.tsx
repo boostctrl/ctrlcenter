@@ -530,7 +530,8 @@ export function Integrations() {
             <Code>https://</Code> address instead, and if Unraid made its
             certificate itself, turn on{" "}
             <strong>Allow self-signed certificate</strong>: it applies to an
-            https address alone.
+            https address alone. Over plain http the key crosses your
+            network readable, as the form and the Security checklist say.
           </li>
           <li>
             Press <strong>Test connection</strong>, then{" "}

@@ -278,7 +278,7 @@ export function Security() {
           HTTPS and through the proxy you configured, whether sign-ins
           come with an address, the session secret,
           the stored credentials, dashboard actions, the idle timeout, a
-          sign-in provider or TrueNAS reached over plain http, whether
+          sign-in provider, TrueNAS or Unraid reached over plain http, whether
           an admin could still sign in with the provider or the proxy down,
           and what signed-out visitors can see (the apps, bookmarks, boards
           and Media page that are for everyone), with how to keep them for

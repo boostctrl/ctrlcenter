@@ -6,6 +6,8 @@ The Viewer role reads everything CtrlCenter shows and changes nothing. You can g
 
 For actions, the key also needs update permission on Docker, or the Admin role. They start, stop and restart containers; the VMs and the array are only ever read.
 
+Over a plain `http://` address the key crosses your network readable, and the Security checklist says so. To encrypt it, turn on Unraid's **Use SSL/TLS** (Settings → Management Access) and use the `https://` address, with **Allow self-signed certificate** on if Unraid made its certificate itself.
+
 ## What it shows
 
 - **The array**: whether it's started, its used and free space, and how full each data disk is. The Integrations page's Storage total adds its free space to any TrueNAS's.

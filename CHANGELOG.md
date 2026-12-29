@@ -38,6 +38,7 @@ what you changed under Permissions doesn't carry back.
 - **A lighter integration says which one is down** (#1160): the server, check, target or drive is named on its card, the deck and in its alert, for admins alone. Test connection names a node exporter's machine, and says when it can't see its disk.
 - **Prowlarr's failing indexers are worth a look, not red** (#1081), and send an alert once they've lasted ten minutes. Lidarr's card says when downloads may be held up, and its week counts in the deck's *Library*.
 - **Emby and Audiobookshelf tiles say what's playing** (#1177) to those who get that on Plex, Jellyfin and Tautulli: the titles, never who's watching or listening. An admin's card says it too.
+- **An Unraid read over plain http is flagged** (#1357) on the Security checklist and the Overview, as a TrueNAS is: its API key crosses your network readable.
 - **The deck's *Downloads* shows its last hour** (#1357) for every download client, as its other totals do. It did with qBittorrent alone.
 - **What an alert channel missed goes out as one message** (#1364) once it works again, a line each with when it happened. A single alert still goes as itself, and a Generic JSON webhook still gets each alone.
 - **What needs a look comes first** (#1398): an errored or stalled torrent on qBittorrent's page, where a phone now shows the list above the charts, and a stuck download on Sonarr's and Radarr's.

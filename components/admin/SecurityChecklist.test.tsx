@@ -20,6 +20,8 @@ describe("SecurityChecklist", () => {
             row("secret", "Session secret"),
             row("totp", "Two-factor authentication"),
             row("credentials", "Stored credentials"),
+            row("truenas", "TrueNAS"),
+            row("unraid", "Unraid"),
             row("unknown", "Something new"),
             // What it found leads to each place (#1101).
             { ...row("everyone", "Signed-out visitors"), places: [{ title: "6 bookmarks", href: "/admin/bookmarks?filter=everyone", detail: "How." }, { title: "2 boards", links: [{ title: "Home", href: "/admin/boards?board=home" }, { title: "The den", href: "/admin/boards?board=den" }], detail: "How." }] },
@@ -39,6 +41,7 @@ describe("SecurityChecklist", () => {
     expect(secret.getAttribute("target")).toBe("_blank");
     expect(screen.getByRole("link", { name: "Two-factor authentication" }).getAttribute("href")).toBe("/account?section=sign-in");
     expect(screen.getByRole("link", { name: "Stored credentials" }).getAttribute("href")).toBe("/admin/security#settings-card-stored-credentials");
+    for (const name of ["TrueNAS", "Unraid"]) expect(screen.getByRole("link", { name }).getAttribute("href")).toBe("/admin/integrations");
     expect(screen.getByRole("link", { name: "Signed-out visitors" }).getAttribute("href")).toBe("/help/apps#apps-bookmarks-and-icons");
     expect(screen.getByRole("link", { name: "6 bookmarks" }).getAttribute("href")).toBe("/admin/bookmarks?filter=everyone");
     expect(screen.getByRole("link", { name: "The den" }).getAttribute("href")).toBe("/admin/boards?board=den");

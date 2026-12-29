@@ -45,6 +45,7 @@ const ROW_LINK: Record<string, { href: string; external?: boolean }> = {
   fallback: { href: "/admin/sign-in" },
   actions: { href: "/admin/integrations" },
   truenas: { href: "/admin/integrations" },
+  unraid: { href: "/admin/integrations" },
   credentials: { href: `/admin/security#${settingsCardId("Stored credentials")}` },
   sessions: { href: `/admin/security#${settingsCardId("Sessions")}` },
   idle: { href: `/admin/security#${settingsCardId("Sessions")}` },

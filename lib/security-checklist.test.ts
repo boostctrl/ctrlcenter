@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { adminFallback, collectSecurityFacts, isPrivateIp, publicMedia, securityChecklist, truenasFacts, type SecurityFacts } from "./security-checklist";
+import { adminFallback, collectSecurityFacts, httpFacts, isPrivateIp, publicMedia, securityChecklist, type SecurityFacts } from "./security-checklist";
 import { configSchema } from "./schema";
 
 // A deployment with nothing to fix, to vary one fact at a time.
@@ -20,6 +20,7 @@ const GREEN: SecurityFacts = {
   provider: { enabled: false, http: false },
   adminFallback: { password: true, passkey: false, localPasskey: false },
   truenas: { enabled: false, http: [] },
+  unraid: { enabled: false, http: [] },
 };
 
 const row = (facts: Partial<SecurityFacts>, id: string) => {
@@ -232,13 +233,22 @@ describe("securityChecklist (#367)", () => {
     );
   });
 
+  it("warns about an Unraid reached over plain http, only when one is set up (#1357)", () => {
+    expect(securityChecklist(GREEN).some((r) => r.id === "unraid")).toBe(false);
+    expect(row({ unraid: { enabled: true, http: [] } }, "unraid")).toMatchObject({ level: "ok" });
+    expect(row({ unraid: { enabled: true, http: ["Tower"] } }, "unraid")).toMatchObject({
+      level: "warn",
+      detail: expect.stringMatching(/^Tower is reached over plain http, so the API key crosses the network readable\./),
+    });
+  });
+
   it("finds the TrueNAS integrations on plain http, an address from the environment included (#560)", () => {
     vi.stubEnv("NAS_URL", "http://nas.lan");
     const integrations = (list: object[]) => configSchema.parse({ integrations: list }).integrations;
     try {
-      expect(truenasFacts(integrations([]))).toEqual({ enabled: false, http: [] });
+      expect(httpFacts("truenas", integrations([]))).toEqual({ enabled: false, http: [] });
       expect(
-        truenasFacts(
+        httpFacts("truenas", 
           integrations([
             { id: "truenas", type: "truenas", url: "https://nas.lan" },
             { id: "b", type: "truenas", name: "Backup", url: "${NAS_URL}" },
@@ -248,6 +258,14 @@ describe("securityChecklist (#367)", () => {
           ])
         )
       ).toEqual({ enabled: true, http: ["Backup"] });
+      const mixed = integrations([
+        { id: "u", type: "unraid", name: "Tower", url: "http://tower.lan" },
+        { id: "nas", type: "truenas", url: "https://nas.lan" },
+      ]);
+      expect([httpFacts("unraid", mixed), httpFacts("truenas", mixed)]).toEqual([
+        { enabled: true, http: ["Tower"] },
+        { enabled: true, http: [] },
+      ]);
     } finally {
       vi.unstubAllEnvs();
     }

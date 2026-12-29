@@ -469,6 +469,8 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     placeholder: "http://192.168.1.10",
     keyHint:
       "In Unraid 7.2 or later, Settings → Management Access → API Keys → Create, with the Viewer role: it reads everything and changes nothing. For actions, also give it Docker's update permission. On Unraid 7.0 or 7.1, install the Unraid Connect plugin for the API first.",
+    httpWarning:
+      "Plain http: the API key crosses your network readable. If Unraid's Use SSL/TLS is on (Settings → Management Access), use its https address, with Allow self-signed certificate on if Unraid made its certificate itself.",
     actions: true,
     actionsHint: "In Unraid, the API key needs Docker's update permission too, or the Admin role.",
     insecureTls: true,
