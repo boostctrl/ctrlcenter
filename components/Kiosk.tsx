@@ -411,6 +411,13 @@ function Corner({ place, exit, wall, pointerHeld, only = false }: { place: Place
           style={{ transition: holding ? `stroke-dashoffset ${HOLD_MS}ms linear` : "none" }}
         />
       </svg>
+      {/* What to do, by the ring a keyboard is on (#1152's try-out: a ring
+          alone didn't say Enter is held). */}
+      {!only && !pointerHeld && (
+        <span aria-hidden className="absolute top-3 left-12 hidden rounded-full bg-[var(--background)] px-2.5 py-1 text-sm whitespace-nowrap text-ink-90 group-focus-visible:block">
+          Hold Enter to leave
+        </span>
+      )}
     </button>
   );
 }
