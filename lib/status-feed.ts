@@ -1,7 +1,7 @@
 // The status page as an Atom feed (#295): outages, with their incident notes,
 // and the status announcements, so people can subscribe instead of checking.
 // Pure: the route (app/status/feed.xml) gathers the data.
-import { timeOpts, type TimeFormat } from "./datetime";
+import { isValidTimeZone, timeOpts, type TimeFormat } from "./datetime";
 import type { OutageEntry } from "./status";
 import { inlineText } from "./markdown";
 import type { StatusAnnouncement } from "./schema";
@@ -21,7 +21,10 @@ export type FeedInput = {
   announcementsUpdated: number;
   // How the site writes its times (#1225).
   timeFormat?: TimeFormat;
+  // The site's own zone: UTC without one.
+  timeZone?: string;
 };
+type Clock = Pick<FeedInput, "timeFormat" | "timeZone">;
 
 type Entry = { id: string; title: string; updated: number; link: string; content: string };
 
@@ -33,16 +36,18 @@ function escapeXml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-// "Oct 9, 2026, 12:54 PM UTC": feed readers show content as written, so pick
-// one zone and say which.
-function when(ms: number, format: TimeFormat = "12h"): string {
-  return `${new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
+// "Oct 9, 2026, 12:54 PM CDT": feed readers show content as written, so it's
+// in the site's zone (#1386: UTC, on a site that says it nowhere else), and
+// says which.
+function when(ms: number, { timeFormat, timeZone }: Clock): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: timeZone && isValidTimeZone(timeZone) ? timeZone : "UTC",
+    timeZoneName: "short",
     month: "short",
     day: "numeric",
     year: "numeric",
-    ...timeOpts(format),
-  }).format(new Date(ms))} UTC`;
+    ...timeOpts(timeFormat),
+  }).format(new Date(ms));
 }
 
 export function duration(ms: number): string {
@@ -63,7 +68,7 @@ function outageEntry(
   app: { id: string; name: string },
   o: OutageEntry,
   now: number,
-  format?: TimeFormat
+  format: Clock
 ): Entry {
   const ongoing = o.endMs == null;
   const lines = [
@@ -85,7 +90,7 @@ function outageEntry(
   };
 }
 
-function announcementEntry(origin: string, a: StatusAnnouncement, fallback: number, format?: TimeFormat): Entry {
+function announcementEntry(origin: string, a: StatusAnnouncement, fallback: number, format: Clock): Entry {
   const start = instant(a.startsAt);
   const end = instant(a.endsAt);
   const label = STATUS_ANNOUNCEMENT_KIND_META[a.kind].label;
@@ -107,10 +112,10 @@ function announcementEntry(origin: string, a: StatusAnnouncement, fallback: numb
 }
 
 export function buildStatusFeed(input: FeedInput): string {
-  const { origin, now, timeFormat } = input;
+  const { origin, now } = input;
   const entries = [
-    ...input.outages.map((o) => outageEntry(origin, o.app, o.outage, now, timeFormat)),
-    ...input.announcements.map((a) => announcementEntry(origin, a, input.announcementsUpdated, timeFormat)),
+    ...input.outages.map((o) => outageEntry(origin, o.app, o.outage, now, input)),
+    ...input.announcements.map((a) => announcementEntry(origin, a, input.announcementsUpdated, input)),
   ]
     .sort((a, b) => b.updated - a.updated)
     .slice(0, MAX_FEED_ENTRIES);

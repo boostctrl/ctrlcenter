@@ -66,6 +66,13 @@ describe("buildStatusFeed (#295)", () => {
     expect(undated).toContain(`<updated>${new Date(NOW - 60 * MIN).toISOString()}</updated>`);
   });
 
+  it("writes its times in the site's zone, named (#1386)", () => {
+    const starts = { id: "a1", kind: "info" as const, title: "Swap", body: "", startsAt: new Date(NOW).toISOString(), endsAt: "", apps: [] };
+    const at = (timeZone: string) => buildStatusFeed({ ...base, timeZone, announcements: [starts] });
+    expect(at("America/Chicago")).toContain("From Oct 9, 2026, 7:00 AM CDT.");
+    expect(at("Nowhere/Else")).toContain("From Oct 9, 2026, 12:00 PM UTC.");
+  });
+
   // A feed reader shows the text as it comes: "Wi-Fi is **down**" (#1260).
   it("gives an announcement's words without its Markdown, and a link's address", () => {
     const body = "Wi-Fi is **down** for an hour.\nSee [the plan](https://wiki.test/plan) or `ping nas`.";

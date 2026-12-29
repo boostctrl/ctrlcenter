@@ -36,6 +36,7 @@ export async function GET(request: NextRequest) {
     announcements: settings.statusAnnouncements,
     announcementsUpdated: await configMtime(),
     timeFormat: settings.timeFormat,
+    timeZone: settings.timezone,
   });
   return new Response(body, {
     headers: {
