@@ -344,7 +344,7 @@ export default function Week({
           // columns and not in the first two, a pixel wider).
           const frame =
             i === 0
-              ? "rounded-[0.7em] bg-fg/[0.06] wall-wide:border-l wall-wide:border-transparent"
+              ? "rounded-[var(--surface-radius-inner)] bg-fg/[0.06] wall-wide:border-l wall-wide:border-transparent"
               : i === 1
                 ? "wall-wide:border-l wall-wide:border-transparent"
                 : "border-t wall-wide:border-t-0 wall-wide:border-l";

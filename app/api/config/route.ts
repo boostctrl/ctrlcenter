@@ -3,7 +3,7 @@ import { viewerOf } from "@/lib/api-auth";
 import { accountsForExport, readConfigInternal, stripAuth, stripExportSecrets } from "@/lib/config";
 import { requireRecentAuth } from "@/lib/reauth";
 import { exportOutageNotes, loadHistory } from "@/lib/status-history";
-import { exportFontFiles, exportIcons } from "@/lib/uploads";
+import { exportFontFiles, exportIcons, leftOutWords } from "@/lib/uploads";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { accountsOf } from "@/lib/accounts";
 import { exportAccountPrefs } from "@/lib/account-prefs";
@@ -53,7 +53,8 @@ export async function GET(request: NextRequest) {
     if (!recent.ok) return recent.response;
     await recordSecurityEvent("export.secrets", eventMeta(request, viewer.account.id));
   }
-  const uploads = await exportIcons();
+  const left: string[] = [];
+  const uploads = await exportIcons(left);
   const fontFiles = await exportFontFiles(config.fonts.map((f) => f.id));
   await loadHistory();
   const outageNotes = exportOutageNotes();
@@ -83,6 +84,8 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(body, {
     headers: {
       "Content-Disposition": `attachment; filename="ctrlcenter-config-${new Date().toISOString().slice(0, 10)}.json"`,
+      // Beside the file, not in it: what it hasn't got, for the page to say.
+      ...(left.length > 0 ? { "X-Left-Out": encodeURIComponent(leftOutWords(left)) } : {}),
     },
   });
 }

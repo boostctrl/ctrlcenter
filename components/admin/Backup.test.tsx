@@ -37,6 +37,25 @@ describe("Backup", () => {
     await screen.findByText(`Exported as ${downloaded[0]}`);
   });
 
+  // Only the server's log said it (#1386).
+  it("keeps what an export or an import left out on the page", async () => {
+    const user = userEvent.setup();
+    const words = "One image was left out, as empty or too large: a.png.";
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ apps: [] }, { headers: { "X-Left-Out": encodeURIComponent(words) } })));
+    window.sessionStorage.setItem("ctrlcenter:config-import-left", "2 images were left out, as empty or too large: b.png and c.png.");
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <Backup />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    await screen.findByText(/b\.png and c\.png\.$/);
+    expect(window.sessionStorage.length).toBe(0);
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await screen.findByText(words);
+  });
+
   // #787: dated, so backups don't overwrite each other.
   it("dates the file in the browser's zone, or the one given", () => {
     const at = new Date("2026-12-07T03:00:00Z");

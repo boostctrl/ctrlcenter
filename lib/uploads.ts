@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import { log } from "./log";
+import { listed } from "./reading";
 
 // Uploaded custom icons live beside config.yaml so they persist in the same
 // mounted volume as the rest of the app's data (not in /public, which is baked
@@ -285,13 +286,24 @@ export function bundledIconsProblem(input: unknown): string | null {
 // The most an icon or a wallpaper (#333) may be, by its name's prefix.
 const mostBytes = (name: string) => (isWallpaperName(name) ? MAX_WALLPAPER_BYTES : MAX_ICON_BYTES);
 
+// The most names of images left out that are said, for a line on a page.
+const LEFT_NAMED = 3;
+
+// What a backup or a restore left out, for the admin to read (#1386: only the
+// log said it), or "" when it's whole.
+export function leftOutWords(names: readonly string[]): string {
+  if (names.length === 0) return "";
+  const said = names.length > LEFT_NAMED + 1 ? [...names.slice(0, LEFT_NAMED), `${names.length - LEFT_NAMED} more`] : names;
+  return names.length === 1 ? `One image was left out, as empty or too large: ${names[0]}.` : `${names.length} images were left out, as empty or too large: ${listed(said)}.`;
+}
+
 // Every stored icon with its contents, for bundling into a config export. One
 // put in the folder by hand that's empty, or larger than an upload may be, is
-// left out and logged: the import would refuse the lot for it (#1373).
-export async function exportIcons(): Promise<BundledIcon[]> {
+// left out and logged, and added to `left`: the import would refuse the lot
+// for it (#1373).
+export async function exportIcons(left: string[] = []): Promise<BundledIcon[]> {
   const icons = await listIcons();
   const out: BundledIcon[] = [];
-  const left: string[] = [];
   for (const { name } of icons) {
     const icon = await readIcon(name);
     if (!icon) continue;
@@ -324,15 +336,16 @@ function decodeBundledIcon(
 // Validate a backup's `uploads` field. Absent/empty → no icons ([]); anything
 // malformed → null, so the import can refuse the whole file with a clear error
 // instead of restoring it partially. An image that's empty, or larger than an
-// upload may be, is left out and logged, as the export does: a backup from
-// before it did was refused for one, and may be the only one there is (#1373).
+// upload may be, is left out, logged and added to `left`, as the export does:
+// a backup from before it did was refused for one, and may be the only one
+// there is (#1373).
 export function sanitizeBundledIcons(
-  input: unknown
+  input: unknown,
+  left: string[] = []
 ): { name: string; bytes: Uint8Array }[] | null {
   if (input === undefined || input === null) return [];
   if (!Array.isArray(input) || input.length > MAX_BUNDLED_ICONS) return null;
   const out: { name: string; bytes: Uint8Array }[] = [];
-  const left: string[] = [];
   for (const entry of input) {
     const decoded = decodeBundledIcon(entry);
     if (!decoded) return null;

@@ -184,12 +184,22 @@ describe("backup bundling (export → wipe → restore round-trip)", () => {
     await fs.writeFile(path.join(folder, "empty.png"), "");
     await fs.writeFile(path.join(folder, "huge.png"), Buffer.alloc(uploads.MAX_ICON_BYTES + 1));
     await fs.writeFile(path.join(folder, "wallpaper-big.png"), Buffer.alloc(uploads.MAX_ICON_BYTES + 1));
-    const bundle = await uploads.exportIcons();
+    const left: string[] = [];
+    const bundle = await uploads.exportIcons(left);
+    expect(left).toEqual(["empty.png", "huge.png"]);
     expect(bundle.map((e) => e.name)).toEqual(expect.arrayContaining([name, "wallpaper-big.png"]));
     expect(bundle.map((e) => e.name)).not.toEqual(expect.arrayContaining(["empty.png"]));
     expect(uploads.sanitizeBundledIcons(bundle)).toHaveLength(bundle.length);
     expect(warn.mock.calls.flat().join(" ")).toMatch(/empty\.png, huge\.png/);
     for (const f of [name, "empty.png", "huge.png", "wallpaper-big.png"]) await fs.rm(path.join(folder, f));
     warn.mockRestore();
+  });
+
+  it("says in words what was left out, by name up to a few (#1386)", () => {
+    expect(uploads.leftOutWords([])).toBe("");
+    expect(uploads.leftOutWords(["a.png"])).toBe("One image was left out, as empty or too large: a.png.");
+    expect(uploads.leftOutWords(["a.png", "b.png"])).toBe("2 images were left out, as empty or too large: a.png and b.png.");
+    expect(uploads.leftOutWords(["a", "b", "c", "d"])).toBe("4 images were left out, as empty or too large: a, b, c and d.");
+    expect(uploads.leftOutWords(["a", "b", "c", "d", "e"])).toBe("5 images were left out, as empty or too large: a, b, c and 2 more.");
   });
 });

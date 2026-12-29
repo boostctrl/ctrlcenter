@@ -202,7 +202,7 @@ export default function SiteBarClient(given: SiteBarProps) {
               role="search"
               // Focused, the field wears the ring every control does (#274),
               // round the whole field rather than the bare input (#774).
-              className={`flex h-8 min-w-0 flex-[0_1_30rem] items-center gap-2 rounded-[9px] pr-1.5 pl-3 transition-[background] ${
+              className={`@container flex h-8 min-w-0 flex-[0_1_30rem] items-center gap-2 rounded-[9px] pr-1.5 pl-3 transition-[background] ${
                 searchAlign === "left" ? "order-first" : ""
               } ${
                 focused ? "bg-fg/[0.09] outline-2 outline-offset-2 outline-[color:var(--scene-from)]" : "bg-fg/[0.055] hover:bg-fg/[0.07]"
@@ -235,7 +235,8 @@ export default function SiteBarClient(given: SiteBarProps) {
                 onKeyDown={(e) => search.onKey(e, () => inputRef.current?.blur())}
                 className="h-8 min-h-0 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-ink-50"
               />
-              <kbd className="inline-flex h-5 shrink-0 items-center rounded-md border border-fg/15 px-1.5 text-[11px] font-normal text-ink-50">Ctrl K</kbd>
+              {/* Not where large text leaves the field's words no room (#1386). */}
+              <kbd className="hidden h-5 shrink-0 @min-[14rem]:inline-flex items-center rounded-md border border-fg/15 px-1.5 text-[11px] font-normal text-ink-50">Ctrl K</kbd>
             </div>
           )}
 

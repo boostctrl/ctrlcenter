@@ -24,8 +24,18 @@ export function backupName(at: Date, timeZone?: string): string {
 // What an import brought, for the page that comes back after it (#1400): the
 // word before the reload was gone within a second.
 const IMPORTED_KEY = "ctrlcenter:config-imported";
+// And what it left out, which stays on the page (#1386).
+const LEFT_KEY = "ctrlcenter:config-import-left";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// The images a backup or a restore went without. It stays, where a message
+// over the page is gone before their names are read.
+const LeftOut = ({ words }: { words: string }) => (
+  <p role="status" className={words ? "text-sm text-ink-80" : "sr-only"}>
+    {words}
+  </p>
+);
 
 // Export and import of the whole configuration, on a page of their own
 // (#584); they were two buttons in the old portal's header, the export
@@ -38,8 +48,14 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
   const confirm = useConfirm();
   const [exportSecrets, setExportSecrets] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportLeft, setExportLeft] = useState("");
+  const [importLeft, setImportLeft] = useState("");
   useEffect(() => {
     try {
+      const left = window.sessionStorage.getItem(LEFT_KEY);
+      window.sessionStorage.removeItem(LEFT_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's own storage, read once it's there
+      if (left) setImportLeft(left);
       const said = window.sessionStorage.getItem(IMPORTED_KEY);
       if (!said) return;
       window.sessionStorage.removeItem(IMPORTED_KEY);
@@ -65,6 +81,7 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
       // overwrite the last (#787).
       const name = backupName(new Date());
       downloadJson(name, await res.json());
+      setExportLeft(decodeURIComponent(res.headers.get("X-Left-Out") ?? ""));
       // Said, since a download can land with no sign of it (#736).
       toast(exportSecrets ? `Exported, with secrets, as ${name}` : `Exported as ${name}`);
       setExportSecrets(false);
@@ -131,7 +148,9 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
         return;
       }
       toast("Config imported — reloading…");
+      const { leftOut } = (await res.json().catch(() => ({}))) as { leftOut?: string };
       try {
+        if (leftOut) window.sessionStorage.setItem(LEFT_KEY, leftOut);
         window.sessionStorage.setItem(
           IMPORTED_KEY,
           `Imported ${file.name}: ${plural(appCount, "app")}, ${plural(bookmarkCount, "bookmark")} and the rest of its configuration. What was here before is in config.yaml.bak.`
@@ -179,6 +198,7 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
               {exporting ? "Exporting…" : "Export"}
             </Button>
           </div>
+          <LeftOut words={exportLeft} />
           {/* A copy of the data folder is the other kind of backup, and
               it needs the key beside it (#736). */}
           <p className="text-xs text-ink-60">
@@ -205,6 +225,7 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
             className="hidden"
           />
         </div>
+        <LeftOut words={importLeft} />
       </Card>
 
       {/* Its preview lists a whole dashboard: it spans the grid. */}

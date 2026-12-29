@@ -56,6 +56,7 @@ what you changed under Permissions doesn't carry back.
 - **Typing in an editor just opened no longer renames it** (#1386): the cursor was put in the name.
 - **Deleting an uploaded font counts an account it can't read** (#1386) as using it, rather than leave it out.
 - **The calendar keeps your place and stays current** (#1244, #1386): Back returns to the day you left, an open page takes in what changed, a board's card lists a show's episodes as one, and an event's own link is in its notes.
+- **A backup says which images it left out** (#1386), as does restoring one: empty or too large to put back, they were only named in the server's log.
 - **A light page no longer opens with a flash of black** (#1386) on a slow device or connection.
 - **An assistant reading `app_status` gets an app's address where its account's pages show one.**
 

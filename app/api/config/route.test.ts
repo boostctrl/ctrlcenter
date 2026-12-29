@@ -308,6 +308,22 @@ describe("/api/config", () => {
     await fs.rm(uploads, { recursive: true });
   });
 
+  it("says which images a backup, or a restore, goes without (#1386)", async () => {
+    const uploads = path.join(path.dirname(configPath), "uploads");
+    await fs.mkdir(uploads, { recursive: true });
+    await fs.writeFile(path.join(uploads, "fine.png"), "png");
+    const whole = await route.GET(request("/api/config", { session }));
+    expect(whole.headers.get("X-Left-Out")).toBeNull();
+    await fs.writeFile(path.join(uploads, "empty.png"), "");
+    const res = await route.GET(request("/api/config", { session }));
+    expect(decodeURIComponent(res.headers.get("X-Left-Out")!)).toBe("One image was left out, as empty or too large: empty.png.");
+    const backup = await res.json();
+    expect((await (await importConfig(backup)).json()).leftOut).toBeUndefined();
+    const older = { ...backup, uploads: [...backup.uploads, { name: "old.png", data: "" }] };
+    expect((await (await importConfig(older)).json()).leftOut).toBe("One image was left out, as empty or too large: old.png.");
+    await fs.rm(uploads, { recursive: true });
+  });
+
   it("says how many icons a file past the limit has, and takes none of it", async () => {
     const data = Buffer.from("png").toString("base64");
     const res = await importConfig({ settings: { title: "Too many" }, uploads: Array.from({ length: 2001 }, (_, i) => ({ name: `i${i}.png`, data })) });
