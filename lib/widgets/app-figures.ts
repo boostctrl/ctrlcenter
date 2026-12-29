@@ -91,12 +91,14 @@ export async function loadAppFigures(
       // times nothing.
       const timed = checksOn && app.monitor !== false && app.checkType !== "push" && access.who !== "visitor";
       const figures = blankFigures(of?.type ?? null, shownKeys(of?.type ?? null, app.figures), view, timed);
-      if (figures.length === 0) return;
+      // With none for them to see, its integration's mark goes too, but for an
+      // admin, whose cards are where they'd look for it.
+      if (figures.length === 0 && !(of && access.who === "admin")) return;
       if (!of) {
         out[app.id] = { figures };
         return;
       }
-      const made = read(of.id).then((entry): AppFigures => (entry ? figuresFrom(entry, names[of.id], figures, view, health, now, timeZone) : { figures: [] }));
+      const made = read(of.id).then((entry): AppFigures => (entry ? figuresFrom(entry, names[of.id], figures, view, health, now, timeZone) : { figures: [] })).catch((): AppFigures => ({ figures: [] }));
       const answer = await within(made, wait);
       out[app.id] = answer.late ? { figures, late: made } : answer.value;
     })

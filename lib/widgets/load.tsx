@@ -525,10 +525,14 @@ async function loadAttention(ctx: LoadContext): Promise<Loaded> {
   const integrations = attentionIntegrations(site, ctx.viewer ?? null, access);
   const apps = ctx.settings.statusChecks ? monitoredApps(ctx.apps).map(({ id, name }) => ({ id, name })) : [];
   if (integrations.length === 0 && apps.length === 0) return {};
-  const linesOf = (entries: MonitorEntry[], waiting: boolean): AttentionIntegrations => ({
-    ...attentionLines(entries, { access, integrations: site.integrations, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" }),
-    waiting,
-  });
+  // One that can't be worked out loses the card, not the board, as a tile's.
+  const linesOf = (entries: MonitorEntry[], waiting: boolean): AttentionIntegrations | null => {
+    try {
+      return { ...attentionLines(entries, { access, integrations: site.integrations, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" }), waiting };
+    } catch {
+      return null;
+    }
+  };
   const reads = integrations.map((i) => readForAttention(i, site.integrations, access));
   const all = Promise.all(reads);
   const onShow = cards.some((c) => ctx.widgets.some((w) => w.id === c.id && !w.hidden));
@@ -538,8 +542,8 @@ async function loadAttention(ctx: LoadContext): Promise<Loaded> {
   const nodes: Record<string, ReactNode> = {};
   for (const w of cards) {
     // Not with nothing to watch: no app, and no integration with an address.
-    const card = (value: AttentionIntegrations) =>
-      apps.length > 0 || value.of > 0 || value.waiting ? <AttentionWidget title={w.title} admin={access.who === "admin"} apps={apps} integrations={value} /> : null;
+    const card = (value: AttentionIntegrations | null) =>
+      value && (apps.length > 0 || value.of > 0 || value.waiting ? <AttentionWidget title={w.title} admin={access.who === "admin"} apps={apps} integrations={value} /> : null);
     nodes[w.id] = late ? (
       <Suspense fallback={card(now)}>
         <Arrives read={all}>{(entries) => card(linesOf(entries, false))}</Arrives>

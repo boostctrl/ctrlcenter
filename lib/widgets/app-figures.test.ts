@@ -108,6 +108,13 @@ describe("the card's own mark", () => {
     for (const who of ["member", "visitor"] as const) expect(await mark(who)).toEqual({ state: "down", word: "Needs fixing", title: "Sonarr: needs fixing" });
   });
 
+  it("stays for an admin where none of its figures has anything to show", async () => {
+    answer();
+    const apps = [app({ figures: [RESPONSE_FIGURE], figuresFor: "public", monitor: false })];
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], mark: { state: "down", word: "Needs fixing", title: `Sonarr: ${L("health")}` } });
+    for (const who of ["member", "visitor"] as const) expect((await load(apps, [sonarr], who)).a).toBeUndefined();
+  });
+
   it("is its amber for those with Health alone", async () => {
     answer(amber);
     expect(await mark("admin")).toMatchObject({ state: "warning", word: "Worth a look", title: expect.stringContaining("LEAK") });
