@@ -5,6 +5,7 @@ import { HEADING_FACE } from "@/lib/fonts";
 import Link from "next/link";
 import { useAccountSyncStatus, useMyDashboard, type Hidden } from "./PrefsProvider";
 import { accountHref } from "@/lib/account-page";
+import { replaceAddress } from "@/lib/replace-address";
 import { appMatches } from "@/lib/groups";
 import type { InstanceOf } from "@/lib/schema/instances";
 import { ChipGroup } from "./ChipGroup";
@@ -84,9 +85,20 @@ function keepFor(side: CustomizeFor) {
   }
 }
 
-export function CustomizeProvider({ locked = false, children }: { locked?: boolean; children: ReactNode }) {
-  const [on, set] = useState(false);
+// `initial`: opened by its address (?customize=1), as the search does from
+// another page (#1392).
+export function CustomizeProvider({ locked = false, initial = false, children }: { locked?: boolean; initial?: boolean; children: ReactNode }) {
   const { isAdmin: canEdit, editing, setEditing, done } = useEditMode();
+  const [on, set] = useState(initial && !editing);
+  // Once: a reload, or the board kept as a bookmark, opens as it is. The
+  // keyboard starts at its bar, as from the menu.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("customize")) return;
+    url.searchParams.delete("customize");
+    replaceAddress(`${url.pathname}${url.search}${url.hash}`);
+    if (focusLost()) handFocus(document.querySelector<HTMLElement>("[data-customize-banner]"));
+  }, []);
   const canChoose = canEdit && !locked;
   const switched = useRef(false);
   // Just for me, pressed while the editor finishes something first (a save

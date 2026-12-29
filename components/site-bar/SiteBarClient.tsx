@@ -9,7 +9,7 @@ import { signOut } from "@/lib/sign-out";
 import { searchFieldName, type SearchIndex } from "@/lib/site-search";
 import type { SearchAlign, SiteBarBackdrop } from "@/lib/schema";
 import { Glyph, type GlyphName } from "./glyphs";
-import { ResultsList, optionId, useSiteSearchState } from "./Results";
+import { ResultsList, optionId, searchedBoard, useSiteSearchState } from "./Results";
 import { CURRENT, DROP, GROUP, GROUP_NAME, ITEM, ITEM_ICON } from "./styles";
 import BottomBar from "./BottomBar";
 import { BellBadge, NotificationsItem, unreadWords, useUnread } from "./Bell";
@@ -97,7 +97,7 @@ export default function SiteBarClient(given: SiteBarProps) {
       if (!r.newTab) inputRef.current?.blur();
     },
     () => inputRef.current?.focus(),
-    onBoard ? here : undefined
+    searchedBoard(props)
   );
   const { query, setQuery, groups, results, activeResult, setActive, go, confirming, notice } = search;
   const open = focused && query.trim() !== "" && searchField;

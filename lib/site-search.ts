@@ -50,16 +50,20 @@ export const DASHBOARD_PLACE: SearchPlace = {
   asked: ["start board", "own board", "personal board", "my own board"],
 };
 
-// The menu's Customize, on a board (#1392): neither its name nor what people
-// call it found it. `edits`: the layout editor is there too, among an admin's
-// settings, and is what "edit" and "layout" mean for them.
+// Customize, on the board they're on, or else their home board (#1392):
+// neither its name nor what people call it found it. `edits`: the layout
+// editor is there too, among an admin's settings, and is what "edit" and
+// "layout" mean for them.
 const customizePlace = (here: string, edits: boolean): SearchPlace => ({
   id: "customize",
   name: "Customize",
-  href: here,
+  href: customizeHref(here),
   words: `customise this dashboard board${edits ? "" : " edit layout arrange rearrange"}`,
   asked: ["hide", "hide an app", "hide apps", "hide a card", "hide cards", "pin", "pin an app", "pin apps"],
 });
+
+// A board with Customize open on it, for them alone.
+export const customizeHref = (board: string) => `${board}?customize=1`;
 
 export type SearchIndex = {
   apps: SearchApp[];
@@ -74,8 +78,8 @@ export type SearchIndex = {
   // The admin's own integrations and channels (#784), by name.
   admin?: { first: boolean; own?: JumpTarget[] };
   // The board it's on (#1392), at `here`: Customize, and where they can edit
-  // it, its layout editor.
-  board?: { here: string; edits: boolean };
+  // it, its layout editor. `away`: on another page, it's their home board.
+  board?: { here: string; edits: boolean; away?: boolean };
 };
 
 // The search field's name (#875): an admin's finds settings too, which the
@@ -152,7 +156,7 @@ function placesFor(q: string, index: SearchIndex): SearchResult[] {
           id: `page:${p.id}`,
           kind: "page",
           label: p.name,
-          ...(p.id === "customize" ? { meta: "This board", side: "me" as const } : { meta: "Page" }),
+          ...(p.id !== "customize" ? { meta: "Page" } : index.board?.away ? { meta: "Your home board" } : { meta: "This board", side: "me" as const }),
           ...(palette ? { why: `${palette} is a palette: edit your theme, then Colors.` } : {}),
           href: p.href,
           newTab: false,
@@ -209,7 +213,7 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
         name: "Admin",
         results: found.list.map((t): SearchResult => {
           const why = jumpWhy(t, query);
-          if (t.id === LAYOUT_EDITOR && index.board?.edits)
+          if (t.id === LAYOUT_EDITOR && index.board?.edits && !index.board.away)
             return { id: `admin:${t.id}`, kind: "setting", label: t.label, meta: "This board", href: `${index.board.here}?edit=1`, newTab: false, side: "everyone" };
           return {
             id: `admin:${t.id}`,
@@ -230,13 +234,16 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
       }
     : null;
   const admin = adminGroup && adminGroup.results.length > 0 ? adminGroup : null;
-  if (admin && index.admin?.first) groups.push(admin);
+  // Customize by its name is theirs before it's everyone's, in the admin too
+  // (#1392).
+  const customize = index.board !== undefined && /^customi[sz]e$/.test(q);
+  if (admin && index.admin?.first && !customize) groups.push(admin);
 
   // A page searched for by its whole name comes before what only has the word
   // somewhere else, its group, a tag or its address (#1146): "Reading" opened
   // the first bookmark of a group called that. An app or a bookmark with the
   // word in its own name still leads.
-  const exact = (index.pages.some((p) => p.name.toLowerCase() === q) || (index.board !== undefined && q === "customize")) && !index.apps.some((a) => has(q, a.name)) && !index.bookmarks.some((b) => has(q, b.name));
+  const exact = (index.pages.some((p) => p.name.toLowerCase() === q) || customize) && !index.apps.some((a) => has(q, a.name)) && !index.bookmarks.some((b) => has(q, b.name));
   const places = placesFor(q, index);
   const placeGroup: SearchGroup | null = places.length ? { name: "Go to", results: exact ? [...places].sort((a, b) => named(b, q) - named(a, q)) : places } : null;
   if (placeGroup && exact) groups.push(placeGroup);
@@ -258,7 +265,7 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
     });
   }
   if (placeGroup && !exact) groups.push(placeGroup);
-  if (admin && !index.admin?.first) groups.push(admin);
+  if (admin && (!index.admin?.first || customize)) groups.push(admin);
 
   // No key named on it (#706): Enter runs the highlighted row, which is the
   // web's only when nothing above it matched or the arrows chose it.

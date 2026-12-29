@@ -102,7 +102,7 @@ describe("siteSearch", () => {
         .filter((r) => r.side);
     it("finds Customize by its name and by what it does", () => {
       for (const q of ["custom", "Customize", "customise", "edit this dashboard", "edit dashboard", "layout", "arrange", "hide an app", "pin"])
-        expect(on(q, false), q).toEqual([{ id: "page:customize", kind: "page", label: "Customize", meta: "This board", side: "me", href: "/b/media", newTab: false }]);
+        expect(on(q, false), q).toEqual([{ id: "page:customize", kind: "page", label: "Customize", meta: "This board", side: "me", href: "/b/media?customize=1", newTab: false }]);
       // Everyday words, likelier an app's or the web's.
       for (const q of ["card", "app", "in", "hid", "customize plex"]) expect(on(q, false), q).toEqual([]);
     });
@@ -124,6 +124,22 @@ describe("siteSearch", () => {
     expect(admin[0].results[0]).toMatchObject({ label: "Layout editor", meta: "Home board", href: "/?edit=1" });
     expect(admin[0].results[0].side).toBeUndefined();
     expect(shape("customize")).toEqual([["The web", ["Search DuckDuckGo for “customize”"]]]);
+  });
+  // On Status, in the admin: a member was offered the web alone.
+  it("finds their home board's Customize off a board, before everyone's by its own name (#1392)", () => {
+    const off = (q: string, admin?: SearchIndex["admin"]) =>
+      siteSearch(q, { ...index, admin, board: { here: "/", edits: admin !== undefined, away: true } })
+        .flatMap((g) => g.results)
+        .filter((r) => r.kind !== "web")
+        .map((r) => [r.label, r.meta, r.href, r.side]);
+    const mine = ["Customize", "Your home board", "/?customize=1", undefined];
+    const all = ["Layout editor", "Home board", "/?edit=1", undefined];
+    for (const q of ["custom", "customise", "edit this dashboard", "layout", "hide an app"]) expect(off(q), q).toEqual([mine]);
+    for (const first of [true, false]) {
+      expect(off("customize", { first }).slice(0, 2), String(first)).toEqual([mine, all]);
+      expect(off("customise", { first })[0], String(first)).toEqual(mine);
+      expect(off("layout editor", { first })[0], String(first)).toEqual(all);
+    }
   });
 
   it("turns a bang into where it goes, your own and an app's included", () => {

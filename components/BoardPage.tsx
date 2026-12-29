@@ -44,6 +44,7 @@ import ViewAsFrame, { NotTheirs } from "@/components/ViewAsFrame";
 export default async function BoardPage({
   boardId,
   edit,
+  customize = false,
   mine: atMine = false,
   kiosk = false,
   setupDone = false,
@@ -52,6 +53,8 @@ export default async function BoardPage({
   boardId: string | null;
   // ?edit=1, the deep link from Admin → Boards & widgets (admins only).
   edit: boolean;
+  // ?customize=1: Customize open on it, for them alone (#1392).
+  customize?: boolean;
   mine?: boolean;
   // ?kiosk (#548): the board on a wall tablet, as a visitor sees it, with
   // no page chrome; on a board set to ambient, its ambient view (#649).
@@ -323,7 +326,7 @@ export default async function BoardPage({
       <EditModeProvider isAdmin={editable} initialEditing={editable && edit}>
         {/* Your own changes to the board, which only you see (#642): its
             menus turn Customize on too (#643). */}
-        <CustomizeProvider locked={Boolean(viewing)}>
+        <CustomizeProvider locked={Boolean(viewing)} initial={customize && !kiosk}>
           {kiosk ? (
             // No site bar or bottom bar, no editing (#548).
             <Kiosk exit={here} wall={wall}>

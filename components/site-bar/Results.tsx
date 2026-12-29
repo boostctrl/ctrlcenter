@@ -13,6 +13,7 @@ import { siteSearch, type SearchGroup, type SearchIndex, type SearchResult } fro
 import { LAYOUT_EDITOR } from "@/lib/admin-search";
 import type { PaletteAction } from "@/lib/palette";
 import { Glyph } from "./glyphs";
+import type { SiteBarProps } from "./SiteBarClient";
 import { CURRENT, GROUP, ITEM } from "./styles";
 
 // A result's icon, or the mark of what kind of thing it is, in the same tile
@@ -32,6 +33,14 @@ export type SearchNotice = { tone: "busy" | "ok" | "error"; text: string };
 // read again: they are what the integrations hold, which moves.
 const ACTIONS_FRESH_MS = 30_000;
 
+// The board whose Customize the search finds (#1392): the one it's on, or on
+// another page their home board, at `/`, where there's one for them to open.
+// None on a page that is no page (`current` null).
+export function searchedBoard({ onBoard, here, boards, current }: Pick<SiteBarProps, "onBoard" | "here" | "boards" | "current">) {
+  if (onBoard) return { here, away: false };
+  return boards.length > 0 && current !== null ? { here: "/", away: true } : undefined;
+}
+
 // The search the site bar (#640) and the phone's bottom bar (#641) share:
 // what is typed, the results in groups, the one highlighted, and going to
 // one. An admin's runs actions too (#546): read once typing starts, run on
@@ -41,15 +50,20 @@ const ACTIONS_FRESH_MS = 30_000;
 // action's outcome (#656). `done` closes the search once a result is gone
 // to; one opened in a new tab leaves this one where it was, the keyboard
 // with it, which `done` is told (#794). `board`: the address of the board it's
-// on, whose Customize it finds (#1392).
-export function useSiteSearchState(site: SearchIndex, done: (r: SearchResult) => void, refocus?: () => void, board?: string) {
+// on, whose Customize it finds (#1392), or, `away` from one, of their home
+// board, where they can open one.
+export function useSiteSearchState(site: SearchIndex, done: (r: SearchResult) => void, refocus?: () => void, board?: { here: string; away: boolean }) {
   const router = useRouter();
   const navigate = useSiteNavigate();
   const appsOpen = useAppsOpen();
   const { leaveFor } = useEditMode();
   // Nothing is customized under View as.
   const { canChoose, choose, on: customizing, locked } = useCustomize();
-  const index = useMemo(() => (board === undefined || locked ? site : { ...site, board: { here: board, edits: canChoose } }), [site, board, locked, canChoose]);
+  const { here, away } = board ?? {};
+  const index = useMemo(
+    () => (here === undefined || locked ? site : { ...site, board: { here, edits: away ? site.admin !== undefined : canChoose, away } }),
+    [site, here, away, locked, canChoose]
+  );
   const [query, setQueryState] = useState("");
   const [active, setActiveState] = useState(0);
   const [actions, setActions] = useState<PaletteAction[]>([]);

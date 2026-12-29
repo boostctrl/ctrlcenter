@@ -11,5 +11,5 @@ export default async function HomePage({
   const params = await searchParams;
   // ?kiosk (#548): the board on a wall tablet, chrome-free.
   // ?setup=done (#687): where setup ends, with a word on where the rest is.
-  return <BoardPage boardId={null} edit={params.edit === "1"} kiosk={"kiosk" in params} setupDone={params.setup === "done"} />;
+  return <BoardPage boardId={null} edit={params.edit === "1"} customize={params.customize === "1"} kiosk={"kiosk" in params} setupDone={params.setup === "done"} />;
 }

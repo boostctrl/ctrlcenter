@@ -380,6 +380,10 @@ describe("the bottom bar under View as (#953)", () => {
     const search = screen.getByRole("dialog", { name: "Search" });
     // Whose search it is, as it covers the bar that says so.
     expect(within(search).getByRole("combobox", { name: "Search Kim's apps, bookmarks, boards and pages" }).getAttribute("placeholder")).toBe("Search as Kim…");
+    // Nor their Customize, which would be the admin's own (#1392).
+    await userEvent.type(within(search).getByRole("combobox"), "customize");
+    expect(within(search).queryByRole("option", { name: /^Customize/ })).toBeNull();
+    await userEvent.clear(within(search).getByRole("combobox"));
     await userEvent.type(within(search).getByRole("combobox"), "media");
     await userEvent.keyboard("{Enter}");
     expect(push).toHaveBeenCalledWith("/admin/view-as/kim/b/media");

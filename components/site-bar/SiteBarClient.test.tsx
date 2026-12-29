@@ -629,7 +629,8 @@ describe("the site bar's menu", () => {
     render(ui({ admin: true, onBoard: false }));
     const before = push.mock.calls.length;
     await find("layout", /^Layout editor/);
-    expect(push.mock.calls.slice(before)).toEqual([["/?edit=1"]]);
+    await find("customize", /^Customize/);
+    expect(push.mock.calls.slice(before)).toEqual([["/?edit=1"], ["/?customize=1"]]);
     localStorage.clear();
   });
 

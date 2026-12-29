@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { useCustomize } from "@/components/Customize";
 import { Glyph, type GlyphName } from "./glyphs";
-import { ResultsList, optionId, useSiteSearchState } from "./Results";
+import { ResultsList, optionId, searchedBoard, useSiteSearchState } from "./Results";
 import { CURRENT, GROUP, GROUP_NAME, ITEM, ITEM_ICON } from "./styles";
 import type { MenuPlace, SiteBarProps } from "./SiteBarClient";
 import PlaceNote from "./PlaceNote";
@@ -178,7 +178,7 @@ export default function BottomBar({
       }
     },
     () => inputRef.current?.focus(),
-    onBoard ? here : undefined
+    viewAs ? undefined : searchedBoard(props)
   );
 
   // Home is the board at `/`: the first, or a member's start board (#643).

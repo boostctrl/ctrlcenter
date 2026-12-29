@@ -53,6 +53,28 @@ describe("Just for me's bar (#1392)", () => {
     expect(said()).toBe(`Customizing. ${words}${canHide ? " To move or resize cards, make My board on My account." : ""}`);
   });
 
+  // The search's Customize from another page.
+  it("opens by its address, once, with the keyboard on its bar", () => {
+    window.history.replaceState({ kept: true }, "", "/b/kitchen?customize=1&x=2#there");
+    try {
+      const arrive = (
+        <CustomizeProvider initial>
+          <CustomizeBanner boardName="Kitchen" apps cards home />
+        </CustomizeProvider>
+      );
+      const { unmount } = render(arrive);
+      expect(document.activeElement).toBe(document.querySelector("[data-customize-banner]"));
+      expect(window.location.pathname + window.location.search + window.location.hash).toBe("/b/kitchen?x=2#there");
+      expect(window.history.state).toEqual({ kept: true });
+      unmount();
+      // Not on a board seen as someone else.
+      render(<CustomizeProvider locked initial>{<CustomizeBanner boardName="Kitchen" apps cards home />}</CustomizeProvider>);
+      expect(document.querySelector("[data-customize-banner]")).toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("has itself said when the keyboard stays where it was", async () => {
     const say = vi.fn();
     render(ui({ apps: true, cards: true, home: true }, say));
