@@ -205,8 +205,7 @@ describe("getArrSnapshot (sonarr)", () => {
     expect((await getArrSnapshot("sonarr", CFG)).unread).toEqual(["health"]);
   });
 
-  // The list keeps the soonest few, and a card counted those: "6 upcoming"
-  // of twenty.
+  // The list keeps the soonest few, and a card counted those.
   it("counts all that's coming up, and says when that couldn't be read", async () => {
     const calendar = Array.from({ length: 20 }, (_, i) => ({ airDateUtc: iso((i + 1) * 3_600_000), seasonNumber: 1, episodeNumber: i + 1, series: { title: "Show" } }));
     stubEndpoints({ calendar });
@@ -260,6 +259,15 @@ describe("getArrSnapshot (radarr)", () => {
     expect(snap.upcoming[0]).toMatchObject({ subtitle: "2026 · Digital", at: Date.parse(day(0)) });
     const asked = fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.includes("/calendar"));
     expect(asked).toContain(encodeURIComponent(day(0)));
+  });
+
+  // One in the library whose disc is still to come was "coming up".
+  it("leaves out a film that's here already, and doesn't count it", async () => {
+    const film = (n: number, hasFile: boolean) => ({ title: `Film ${n}`, year: 2026, digitalRelease: iso(n * 86_400_000), hasFile });
+    stubEndpoints({ calendar: [film(1, true), film(2, false), film(3, false)] });
+    const snap = await getArrSnapshot("radarr", CFG);
+    expect(snap.upcoming.map((u) => u.title)).toEqual(["Film 2", "Film 3"]);
+    expect(snap.coming).toBeUndefined();
   });
 
   it("maps movie calendar and history", async () => {

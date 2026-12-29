@@ -75,7 +75,7 @@ export type ArrSnapshot = {
   unread?: ("health" | "history" | "calendar" | "queue" | "missing")[];
 };
 
-export const ARR_UPCOMING_CAP = 6;
+export const ARR_UPCOMING_CAP = 12;
 // Its page lists more of the two weeks (#1398: six, with no word of the rest).
 export const ARR_UPCOMING_PAGE_CAP = 60;
 // How far back the week's activity is read: the viewer's last seven days,
@@ -115,7 +115,11 @@ type RawCalendarMovie = {
   inCinemas?: string;
   digitalRelease?: string;
   physicalRelease?: string;
+  hasFile?: boolean;
 };
+// A film that's here already isn't coming (#1232's try-out), its disc's day
+// or its digital one still ahead of it: as the Media page has it.
+const stillComing = (raw: unknown): RawCalendarMovie[] => (Array.isArray(raw) ? (raw as RawCalendarMovie[]).filter((m) => m.hasFile !== true) : []);
 type RawHistoryPage = { records?: RawHistoryRecord[] };
 type RawHistoryRecord = {
   eventType?: string;
@@ -198,9 +202,8 @@ export function mapSonarrCalendar(raw: unknown, base?: string, cap: number = ARR
 }
 
 export function mapRadarrCalendar(raw: unknown, base?: string, cap: number = ARR_UPCOMING_CAP): ArrUpcomingItem[] {
-  const arr = Array.isArray(raw) ? (raw as RawCalendarMovie[]) : [];
   const today = utcDay(Date.now());
-  return arr
+  return stillComing(raw)
     .map((m): ArrUpcomingItem => {
       // A calendar movie can carry several release dates; show the soonest
       // one still ahead of us, else the soonest overall.
@@ -372,7 +375,8 @@ export async function getArrSnapshot(
         ? mapSonarrCalendar(calR.value, base, upcomingCap)
         : mapRadarrCalendar(calR.value, base, upcomingCap)
       : [];
-  const coming = calR.status === "fulfilled" && Array.isArray(calR.value) ? calR.value.length : 0;
+  const calendar = calR.status === "fulfilled" && Array.isArray(calR.value) ? calR.value : [];
+  const coming = kind === "radarr" ? stillComing(calendar).length : calendar.length;
   const recent =
     histR.status === "fulfilled" ? mapHistory(kind, histR.value, recentCap, base) : [];
   const health = healthR.status === "fulfilled" ? mapHealth(healthR.value) : [];

@@ -293,7 +293,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
           "Coming up" and "Disk space" ran on with a large empty space under
           their lists (#918). */}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <Section title="Coming up" count={unscheduled ? undefined : (data.coming ?? data.upcoming.length)} description="The next two weeks of the calendar." flush>
+        <Section title="Coming up" count={unscheduled ? undefined : (data.coming ?? data.upcoming.length)} description={film ? "The next two weeks of the calendar, but for what's here already." : "The next two weeks of the calendar."} flush>
           {data.upcoming.length > 0 ? (
             <List>
               {(allUpcoming ? data.upcoming : data.upcoming.slice(0, UPCOMING_SHOWN)).map((u, i) => (
