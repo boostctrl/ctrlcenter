@@ -2172,6 +2172,24 @@ describe("trying failed deliveries again (#565)", () => {
       ]);
     });
 
+    it("says when each happened with Full report off too", async () => {
+      const cfg = config({ format: "discord", rich: false });
+      await down("a", cfg);
+      at(2);
+      await down("b", cfg);
+      // Back before its down got through: the note in its place says when.
+      at(4);
+      await processAlerts([{ id: "a", up: true }], apps, cfg, prior, site);
+      answer(204);
+      at(5);
+      await round(cfg);
+      expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body).content.split("\n")).toEqual([
+        "2 updates that couldn't be sent earlier",
+        "🟢 Alpha was down from 15:00 to 15:04",
+        "🔴 Beta is down · 15:02",
+      ]);
+    });
+
     it("sends a single one as itself", async () => {
       const cfg = config({ format: "discord" });
       await down("a", cfg);

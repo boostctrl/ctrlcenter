@@ -872,10 +872,17 @@ describe("mergeHeld (#541)", () => {
     expect(late.title).toBe("6 updates that couldn't be sent earlier");
     expect(late.sheet).toMatchObject({ event: "Sent late", level: "info" });
     expect(late.sheet?.facts).toEqual([
-      { label: "Notification", value: "Backup finished" },
-      { label: "Radarr · Grabbed", value: "Movie 1 (2026)" },
+      { label: "Notification · in quiet hours", value: "Backup finished" },
+      { label: "Radarr · Grabbed · in quiet hours", value: "Movie 1 (2026)" },
       { label: "Notification · 7:05 AM", value: "Disk replaced" },
       { label: "Not listed", value: "3 more" },
+    ]);
+    // And in the one line each has where a channel's Full report is off.
+    expect(late.body?.split("\n")).toEqual([
+      "Backup finished · in quiet hours",
+      "Radarr grabbed: Movie 1 (2026) · in quiet hours",
+      "Disk replaced · 7:05 AM",
+      "and 3 more",
     ]);
   });
 });

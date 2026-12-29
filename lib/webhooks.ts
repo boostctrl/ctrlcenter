@@ -1489,13 +1489,14 @@ const problemLines = (made: ReportSheet | undefined): string =>
 // a count of one. `more` is how many came past what was kept. Pure.
 export function mergeHeld(groups: DigestGroup[], past = 0, words = QUIET): WebhookNotification {
   // A quiet night's summary that's sent late with others gives them its rows
-  // (#1364), or it would be one that only counts them.
+  // (#1364), or it would be one that only counts them. It doesn't have when
+  // each of them was, but that it was then.
   let more = past;
   const each = groups.flatMap((g) => {
     const s = mergeDigest(g);
     if (!s.held) return [{ s, when: words.when?.(g.first) }];
     more += s.held.more;
-    return s.held.parts.map((part) => ({ s: part, when: undefined }));
+    return s.held.parts.map((part) => ({ s: part, when: words.when && "in quiet hours" }));
   });
   const subs = each.map(({ s }) => s);
   if (subs.length === 1 && more === 0) return subs[0];
@@ -1524,7 +1525,7 @@ export function mergeHeld(groups: DigestGroup[], past = 0, words = QUIET): Webho
     return LEVEL_RANK[l] > LEVEL_RANK[worst] ? l : worst;
   }, "info");
   const title = words.title(n);
-  const titles = subs.map((s) => s.title);
+  const titles = each.map(({ s, when }) => s.title + (when ? ` · ${when}` : ""));
   return {
     title,
     body: words.every
