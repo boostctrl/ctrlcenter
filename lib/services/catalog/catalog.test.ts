@@ -100,11 +100,11 @@ describe("the catalogue of lite integrations", () => {
       mapLiteSnapshot(LITE_CATALOG.lidarr, { status: { version: "3" }, queue: { totalRecords: 0 }, missing: { totalRecords: 0 }, health, week: [] }).trouble;
     const check = (source: string, type = "warning") => ({ source, type, message: `${source} says so` });
     expect(read([check("IndexerRssCheck"), check("UpdateCheck"), check("DownloadClientSortingCheck")])).toEqual([
-      { rule: 1, text: "Downloads may be held up", names: "IndexerRssCheck says so", warn: true, alerts: false, level: 1 },
+      { rule: 1, text: "Downloads may be held up", names: "IndexerRssCheck says so", found: ["IndexerRssCheck says so"], warn: true, alerts: false, level: 1 },
     ]);
     for (const s of ["IndexerSearchCheck", "IndexerStatusCheck", "IndexerLongTermStatusCheck", "DownloadClientCheck", "DownloadClientStatusCheck"]) expect(read([check(s)]), s).toHaveLength(1);
     expect(read([check("UpdateCheck"), check("IndexerCheck")])).toEqual([]);
-    expect(read([check("IndexerRssCheck", "error")])).toEqual([{ rule: 0, text: "1 health check is failing", names: "IndexerRssCheck says so", level: 1 }]);
+    expect(read([check("IndexerRssCheck", "error")])).toEqual([{ rule: 0, text: "1 health check is failing", names: "IndexerRssCheck says so", found: ["IndexerRssCheck says so"], level: 1 }]);
     // Its Alerts tab doesn't promise one.
     expect(SERVICE_META.lidarr.alertConditions?.[0].hint).toBe("It watches for this: some health checks are failing. Cleared when it's well again.");
     expect(SERVICE_META.prowlarr.alertConditions?.[0].hint).toMatch(/^It watches for any of these, and alerts once one has lasted the time you set: some indexers are failing; some health checks are failing\./);

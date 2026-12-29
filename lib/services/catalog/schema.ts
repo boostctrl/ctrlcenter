@@ -408,6 +408,21 @@ export function sayRule(says: string, n: string | number | null): string {
 // are down behind it: api@file, web@docker".
 export const namedRule = (t: { text: string; names?: string }): string => (t.names ? `${t.text}: ${t.names}` : t.text);
 
+// How many a rule names before it counts the rest.
+export const NAMED = 3;
+
+// The first few of what a rule found, and how many more: "api@file,
+// web@docker and 3 more". Several of one name (a service's servers) are
+// named once, and names with a comma in them, a health check's message, are
+// kept apart by more than one. An empty one has no name; undefined when none
+// has.
+export function listNames(found: readonly string[]): string | undefined {
+  const named = [...new Set(found.filter((n) => n !== ""))].slice(0, NAMED);
+  if (named.length === 0) return undefined;
+  const rest = found.filter((n) => !named.includes(n)).length;
+  return `${named.join(named.some((n) => n.includes(", ")) ? "; " : ", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+}
+
 // A label inside a sentence: its first letter lowered, unless its first
 // word is an initialism ("API key", "CPU" stay; "Busiest CPU" becomes
 // "busiest CPU").

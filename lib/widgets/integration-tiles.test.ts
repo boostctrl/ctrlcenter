@@ -577,7 +577,7 @@ describe("integrationTiles", () => {
       LITE_IDS.flatMap((id) => {
         const { replies } = JSON.parse(readFileSync(path.join(dir, `${id}.json`), "utf8"));
         const data = mapLiteSnapshot(LITE_CATALOG[id], replies);
-        return data.trouble.some((t) => t.names) ? [[id, { ...data, trouble: data.trouble.map((t) => (t.names ? { ...t, names: L(t.names) } : t)) }] as const] : [];
+        return data.trouble.some((t) => t.names) ? [[id, { ...data, trouble: data.trouble.map((t) => (t.names ? { ...t, names: L(t.names), found: t.found?.map(L) } : t)) }] as const] : [];
       })
     );
     expect([...snaps.keys()].sort()).toEqual(["autobrr", "beszel", "caddy", "gatus", "grafana", "healthchecks", "lidarr", "prometheus", "prowlarr", "traefik"]);

@@ -380,7 +380,7 @@ describe("naming what a rule found", () => {
 
   it("gives the first few, and how many more, apart from the count anyone may see", () => {
     expect(mapLiteSnapshot(rule(), { main: [...down("api", "web"), { up: true, name: "db" }] }).trouble).toEqual([
-      { rule: 0, text: "2 things are down", names: "api, web", level: 2 },
+      { rule: 0, text: "2 things are down", names: "api, web", found: ["api", "web"], level: 2 },
     ]);
     expect(names(rule(), down("a", "b", "c"))).toBe("a, b, c");
     expect(names(rule(), down("a", "b", "c", "d", "e", "f"))).toBe("a, b, c and 3 more");
@@ -391,6 +391,12 @@ describe("naming what a rule found", () => {
     expect(names(rule(), down("a", "a", "b", "c", "d", "d"))).toBe("a, b, c and 2 more");
     expect(names(rule(), down("api", null, "", { nested: 1 }))).toBe("api and 3 more");
     expect(names(rule(), down(null, undefined))).toBeUndefined();
+    // Each of them too, for an alert to tell apart, up to fifty.
+    const found = (list: unknown[]) => mapLiteSnapshot(rule(), { main: down(...list) }).trouble[0].found;
+    expect(found(["web", null, "web"])).toEqual(["web", "", "web"]);
+    expect(found([null, undefined])).toBeUndefined();
+    expect(found(Array.from({ length: 50 }, (_, i) => `n${i}`))).toHaveLength(50);
+    expect(found(Array.from({ length: 51 }, (_, i) => `n${i}`))).toBeUndefined();
     expect(names(rule(), [])).toBeUndefined();
   });
 

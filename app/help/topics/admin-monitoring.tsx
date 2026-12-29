@@ -343,10 +343,11 @@ export function Integrations() {
           an indexer aside for a few minutes at a time), or as long as you
           set under <strong>Alert after</strong> there; the card says so at
           once. Lidarr&apos;s warnings that may hold up downloads are shown
-          and not sent, as Sonarr&apos;s and Radarr&apos;s are. If it gets worse while the
-          alert stands, as when a second check goes down, the alert is sent
-          again with the new count; when one problem clears beside another,
-          the message says what&apos;s still wrong. Where the service names
+          and not sent, as Sonarr&apos;s and Radarr&apos;s are. When a second check
+          goes down while the alert stands, even as the first comes back,
+          the alert is sent again once that one has lasted as long; when one
+          problem clears beside another, the message says what&apos;s still
+          wrong. Where the service names
           what&apos;s down (a server behind Traefik, a check, a drive), its
           card, the deck and the alert name the first three and count the
           rest, for admins alone: anyone else sees only how many, as a name

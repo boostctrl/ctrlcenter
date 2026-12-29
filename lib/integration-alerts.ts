@@ -25,7 +25,7 @@ import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot, ServiceId, ServiceSnapshotMap } from "./services/registry";
 import { alertAfterMinutes, alertConditionsOn, LITE_HEALTH_CONDITION, LITE_IDS, SERVICE_META, type LiteServiceId } from "./services/ids";
 import { LITE_CATALOG } from "./services/catalog";
-import { namedRule } from "./services/catalog/schema";
+import { listNames, namedRule, NAMED } from "./services/catalog/schema";
 import { getArrStuck, type ArrKind, type ArrStuckDownload, type ArrStuckQueue } from "./services/arr";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import { arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, grouped, kindOfName, parityIssue } from "./services/unraid-health";
@@ -55,9 +55,23 @@ import { log, errorReason } from "./log";
 // before a warning, #651's try-out); none ranks as 0. `level`: how many it
 // counts, where that can grow (a lighter integration's "2 checks are
 // down"): one warned about that grows past what was said is said again
-// (#1163). `holdMs`: how long this one lasts before its warning, where it
+// (#1163). `which`: each of those, where they can be told apart, so a warning
+// goes by which have been told of and not how many, and one of them is
+// waited for and confirmed on its own; `saying` is the text with some named
+// first. `holdMs`: how long this one lasts before its warning, where it
 // isn't as long as its condition's others (a critical alert among them).
-export type ItemReading = { bad: boolean; text: string; fact?: ReportFact; rank?: number; level?: number; holdMs?: number } | "hold";
+export type ItemReading =
+  | {
+      bad: boolean;
+      text: string;
+      fact?: ReportFact;
+      rank?: number;
+      level?: number;
+      which?: string[];
+      saying?: (first: ReadonlySet<string>) => string;
+      holdMs?: number;
+    }
+  | "hold";
 
 // What one condition reads in one snapshot: each item it can see, by a key
 // that stays the same while the item does (a pool's name, a TrueNAS alert's
@@ -198,6 +212,33 @@ function readContainer(items: Map<string, ItemReading>, key: string, what: strin
   } else items.set(key, "hold");
 }
 
+// What a rule found, each by a key of its own: the second of one name is
+// not the first.
+function tellApart(found: readonly string[]): string[] {
+  const times = new Map<string, number>();
+  return found.map((name) => {
+    const n = (times.get(name) ?? 0) + 1;
+    times.set(name, n);
+    return n > 1 ? `${name}#${n}` : name;
+  });
+}
+
+// Which of a rule's there are, and its text with some of them named first,
+// where there are more than it names.
+function whichOf(t: LiteSnapshot["trouble"][number]): Pick<Exclude<ItemReading, "hold">, "which" | "saying"> {
+  if (!t.found) return {};
+  const found = t.found;
+  const which = tellApart(found);
+  return {
+    which,
+    saying: (first) => {
+      if (found.length <= NAMED) return namedRule(t);
+      const part = (is: boolean) => found.filter((_, i) => first.has(which[i]) === is);
+      return namedRule({ text: t.text, names: listNames([...part(true), ...part(false)]) });
+    },
+  };
+}
+
 // A lite integration's health rules (#755), as one condition: each rule
 // that trips is a problem, known by its place in the definition, as what it
 // says changes with its count. A rule whose request didn't answer this time
@@ -218,7 +259,7 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
       d.trouble.filter((t) => t.alerts !== false).map((t): [string, ItemReading] => [
         `rule-${t.rule}`,
         // Which ones it found, too: alerts are an admin's (#1160).
-        { bad: true, text: namedRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...(t.pressing ? { holdMs: 0 } : {}) },
+        { bad: true, text: namedRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing ? { holdMs: 0 } : {}) },
       ])
     ),
     gone: (warned) => `${RESOLVED}${warned}${though}`,
@@ -846,7 +887,20 @@ function readCondition(e: MonitorEntry, condition: string, ctx: ReaderContext): 
 // condition that waits before it clears (`goneAfterMs`). `peak` is the
 // highest level said of an item warned about (#1163), and `grewSince` when
 // it was first read above that, for a condition about time (#1162).
-export type HealthState = { warned: boolean; streak: number; text: string; since?: number; goneSince?: number; peak?: number; grewSince?: number };
+// For an item that says which ones it counts (`which`): `told`, those a
+// warning has been sent for since it began, and `fresh`, those it hasn't,
+// each with when it was first read and how many readings in a row have it.
+export type HealthState = {
+  warned: boolean;
+  streak: number;
+  text: string;
+  since?: number;
+  goneSince?: number;
+  peak?: number;
+  grewSince?: number;
+  told?: string[];
+  fresh?: Record<string, [since: number, streak: number]>;
+};
 // `facts` are the report's rows (#534): the item's own, or, for one message
 // about several, each of theirs. `headline` is set on a merged one alone.
 export type HealthEvent = {
@@ -877,6 +931,40 @@ export const healthKey = (integration: string, condition: string, item: string) 
 
 const TEXT_MAX = 300;
 
+// How many an item remembers having told of, those that are over included:
+// one that's back is no news while the rest never cleared.
+const TOLD_MAX = 100;
+
+// Which of an item's are due a warning, and what to remember of the rest.
+// It went by how many there were, so one that took another's place was never
+// told of: "1 target is down" was true of either.
+function freshOf(
+  cur: HealthState | undefined,
+  r: Exclude<ItemReading, "hold">,
+  which: string[],
+  need: number,
+  holdMs: number,
+  now: number
+): { due: Set<string>; told: string[]; fresh: NonNullable<HealthState["fresh"]> } {
+  // A state from before this was kept says how many were told of, or how
+  // long the wait has run, and those are taken to be the ones there are now.
+  const grown = r.level !== undefined && cur?.peak !== undefined && r.level > cur.peak;
+  const told = cur?.told ?? (cur?.warned && !grown ? which : []);
+  const before = (key: string): [number, number] | undefined =>
+    cur?.told || cur?.fresh ? cur.fresh && Object.hasOwn(cur.fresh, key) ? cur.fresh[key] : undefined : cur && [(cur.warned ? cur.grewSince : cur.since) ?? now, cur.streak];
+  const known = new Set(told);
+  const fresh = which
+    .filter((key) => !known.has(key))
+    .map((key): [string, [number, number]] => {
+      const [since, streak] = before(key) ?? [now, 0];
+      return [key, [since, Math.min(need, streak + 1)]];
+    });
+  const due = new Set(fresh.filter(([, [since, streak]]) => streak >= need && now - since >= holdMs).map(([key]) => key));
+  // The warning says all there are, not only those that are due.
+  if (due.size > 0) return { due, told: [...new Set([...which, ...told])].slice(0, TOLD_MAX), fresh: {} };
+  return { due, told, fresh: Object.fromEntries(fresh) };
+}
+
 // Pure step, alongside evaluateThresholds (lib/widget-alerts.ts): each
 // reading here is a new one.
 export function evaluateHealth(
@@ -898,19 +986,21 @@ export function evaluateHealth(
       if (r.bad) {
         const streak = Math.min(need, (cur?.streak ?? 0) + 1);
         const since = cur?.since ?? now;
-        const warned = cur?.warned === true || (streak >= need && now - since >= holdMs);
+        const each = r.which && freshOf(cur, r, r.which, need, holdMs, now);
+        const warned = cur?.warned === true || (each ? each.due.size > 0 : streak >= need && now - since >= holdMs);
         // Grown past what its warning said: said again (#1163), once for
         // each new high, so a count that goes up and down isn't news each
         // time it's back up. In a condition about time, once it has stayed
         // grown as long: a second check that fails once is as passing as
-        // the first would have been (#1162).
-        const above = cur?.warned === true && r.level !== undefined && cur.peak !== undefined && r.level > cur.peak;
+        // the first would have been (#1162). Where it says which ones there
+        // are, one it hasn't told of is said, whatever the count.
+        const above = !each && cur?.warned === true && r.level !== undefined && cur.peak !== undefined && r.level > cur.peak;
         const grewSince = above ? (cur.grewSince ?? now) : undefined;
-        const grew = grewSince !== undefined && now - grewSince >= holdMs;
+        const grew = each ? each.due.size > 0 : grewSince !== undefined && now - grewSince >= holdMs;
         if ((warned && !cur?.warned) || grew)
-          events.push({ key, integration, condition, type: "warning", detail: r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}) });
+          events.push({ key, integration, condition, type: "warning", detail: (each && r.saying?.(each.due)) ?? r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}) });
         const growing = grewSince !== undefined && !grew;
-        const peak = warned && r.level !== undefined ? (growing ? cur?.peak : Math.max(r.level, cur?.peak ?? r.level)) : undefined;
+        const peak = warned && r.level !== undefined ? (growing || each?.due.size === 0 ? cur?.peak : Math.max(r.level, cur?.peak ?? r.level)) : undefined;
         next.set(key, {
           warned,
           streak,
@@ -918,6 +1008,8 @@ export function evaluateHealth(
           ...(holdMs > 0 ? { since } : {}),
           ...(peak !== undefined ? { peak } : {}),
           ...(growing ? { grewSince } : {}),
+          ...(each && each.told.length > 0 ? { told: each.told } : {}),
+          ...(each && Object.keys(each.fresh).length > 0 ? { fresh: each.fresh } : {}),
         });
       } else if (cur) {
         if (cur.warned)
@@ -1026,7 +1118,10 @@ function isHealthState(v: unknown): v is HealthState {
     (h.since === undefined || (typeof h.since === "number" && Number.isFinite(h.since))) &&
     (h.goneSince === undefined || (typeof h.goneSince === "number" && Number.isFinite(h.goneSince))) &&
     (h.peak === undefined || (typeof h.peak === "number" && Number.isFinite(h.peak))) &&
-    (h.grewSince === undefined || (typeof h.grewSince === "number" && Number.isFinite(h.grewSince)))
+    (h.grewSince === undefined || (typeof h.grewSince === "number" && Number.isFinite(h.grewSince))) &&
+    (h.told === undefined || (Array.isArray(h.told) && h.told.every((t) => typeof t === "string"))) &&
+    (h.fresh === undefined ||
+      (!!h.fresh && typeof h.fresh === "object" && Object.values(h.fresh).every((f) => Array.isArray(f) && f.length === 2 && f.every((n) => Number.isFinite(n)))))
   );
 }
 

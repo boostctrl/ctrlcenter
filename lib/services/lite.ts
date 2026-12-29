@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { formatBytes, formatSpeed } from "../format";
 import { log, hostOf, errorReason } from "../log";
 import { LITE_CATALOG, type LiteServiceId } from "./catalog";
-import { lowerFirst, sayRule, type LiteDefinition, type LiteFormat } from "./catalog/schema";
+import { listNames, lowerFirst, sayRule, type LiteDefinition, type LiteFormat } from "./catalog/schema";
 import { globalSingleton } from "../singleton";
 import {
   ServiceError,
@@ -45,8 +45,10 @@ export type LiteSnapshot = {
   // definition reads them (#1160). They come from the service, and can be
   // internal addresses: an admin's alone, so they're kept out of `text`,
   // which a tile shows anyone it's for (components/monitor/glances.ts).
+  // `found`: each of them, "" for one with no name, so an alert can tell a
+  // new one from those it has told of; left out past FOUND_MAX.
   // `alerts: false`: shown, and never sent (#1081).
-  trouble: { rule: number; text: string; names?: string; warn?: true; alerts?: false; level?: number; pressing?: true }[];
+  trouble: { rule: number; text: string; names?: string; found?: string[]; warn?: true; alerts?: false; level?: number; pressing?: true }[];
   // What a media server is playing (#1177), by title; absent when it didn't
   // say. Only an admin and those with What's playing are told it.
   playing?: { title: string; paused?: true }[];
@@ -224,10 +226,11 @@ function readMetric(metric: string | string[], reduce: NonNullable<Source["reduc
   return reported && (reduce === "sum" || reduce === "count") ? 0 : undefined;
 }
 
-// How many a rule names before it counts the rest, and how long a name may
-// be: one from the service is cut, and kept to a line.
-const NAMED = 3;
+// How long a name may be: one from the service is cut, and kept to a line.
 const NAME_MAX = 100;
+// How many of what a rule found are told apart. With more, an alert goes by
+// how many there are.
+const FOUND_MAX = 50;
 // How many titles a snapshot keeps, past the two a tile has room for.
 const PLAYING_MAX = 10;
 
@@ -267,13 +270,10 @@ function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Lit
     .map((v) => ({ title: nameOf(p.title, partOf(v)) ?? "(untitled)", ...(paused && !("error" in paused) && passes(paused, v) ? { paused: true as const } : {}) }));
 }
 
-// Which ones a counting rule found (#1160), the first few and how many more:
-// "api@file, web@docker and 3 more". Several of one name (a service's
-// servers) are named once, and names with a comma in them, a health check's
-// message, are kept apart by more than one. Undefined when none has a name.
-function readNames(rule: Measure & { names?: string | string[] }, replies: Record<string, unknown>): string | undefined {
+// Which ones a counting rule found (#1160), by name; "" for one without.
+function readNames(rule: Measure & { names?: string | string[] }, replies: Record<string, unknown>): string[] {
   const where = testsOf(rule);
-  if (rule.names === undefined || where === null || !answered(rule, replies)) return undefined;
+  if (rule.names === undefined || where === null || !answered(rule, replies)) return [];
   const patterns = [rule.names].flat();
   const passed = (v: unknown) => where.every((t) => passes(t, v));
   let found: (string | null)[] = [];
@@ -294,10 +294,7 @@ function readNames(rule: Measure & { names?: string | string[] }, replies: Recor
       break;
     }
   }
-  const named = [...new Set(found.filter((n): n is string => n !== null))].slice(0, NAMED);
-  if (named.length === 0) return undefined;
-  const rest = found.filter((n) => n === null || !named.includes(n)).length;
-  return `${named.join(named.some((n) => n.includes(", ")) ? "; " : ", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+  return found.map((n) => n ?? "");
 }
 
 // Fold the replies (by request name; undefined for an optional one that
@@ -330,11 +327,13 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
     const test = parseTest(rule.test);
     if ("error" in test || !passes(test, value)) continue;
     const n = asNumber(value);
-    const names = readNames(rule, replies);
+    const found = readNames(rule, replies);
+    const names = listNames(found);
     trouble.push({
       rule: index,
       text: sayRule(rule.says, n !== null ? grouped.format(n) : String(value)),
       ...(names ? { names } : {}),
+      ...(names && found.length <= FOUND_MAX ? { found } : {}),
       ...(rule.warn ? { warn: true as const } : {}),
       ...(rule.alerts ? {} : { alerts: false as const }),
       ...(rule.pressing ? { pressing: true as const } : {}),

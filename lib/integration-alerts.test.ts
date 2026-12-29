@@ -25,6 +25,7 @@ import {
   checkIntegrationAlerts,
   evaluateHealth,
   healthKey,
+  liteHealth,
   mergeEvents,
   resetCountedSnapshots,
   type ConditionReading,
@@ -1187,13 +1188,106 @@ describe("checkIntegrationAlerts, the other types", () => {
       expect(await sent()).toEqual(["warning: 1 target is down"]);
     });
 
+    // The review of #1162: it went by how many. A was down and told of; B
+    // went down and A came back; B stayed down ten hours, unsaid, and then
+    // "resolved: 1 target is down: B" was the first word on it.
+    describe("goes by which are down, not how many", () => {
+      const prom = config([{ id: "prom", type: "prometheus", url: "http://prom.lan", alertOn: ["health"] }]);
+      const targets = async (minute: number, ...down: string[]) => {
+        const activeTargets = [{ health: "up", labels: { instance: "ok" } }, ...down.map((instance) => ({ health: "down", labels: { instance } }))];
+        const data = mapLiteSnapshot(LITE_CATALOG.prometheus, { targets: { data: { activeTargets } }, alerts: { data: { alerts: [] } } });
+        await checkIntegrationAlerts(prom, [entry("prom", "prometheus", minute * MIN + 1, data)], minute * MIN + 1);
+        return sent();
+      };
+      const quiet = async (from: number, to: number, ...down: string[]) => {
+        for (let m = from; m <= to; m++) expect(await targets(m, ...down), `minute ${m}`).toEqual([]);
+      };
+
+      it("tells of one that takes another's place", async () => {
+        await quiet(0, 1, "a");
+        expect(await targets(2, "a")).toEqual(["warning: 1 target is down: a"]);
+        await quiet(3, 3, "a", "b");
+        await quiet(4, 4, "b");
+        expect(await targets(5, "b")).toEqual(["warning: 1 target is down: b"]);
+        await quiet(6, 12, "b");
+        await restart();
+        await quiet(13, 14, "b");
+        expect(await targets(15)).toEqual(["cleared: resolved: 1 target is down: b"]);
+      });
+
+      it("waits for each on its own, so a round of restarts isn't one that lasts", async () => {
+        await quiet(0, 0, "a");
+        await quiet(1, 1, "b");
+        await quiet(2, 2, "c");
+        await quiet(3, 4, "d");
+        expect(await targets(5, "d")).toEqual(["warning: 1 target is down: d"]);
+      });
+
+      it("doesn't tell again of one that comes and goes beside one that stays down", async () => {
+        await quiet(0, 1, "a", "b");
+        expect(await targets(2, "a", "b")).toEqual(["warning: 2 targets are down: a, b"]);
+        await quiet(3, 4, "a");
+        await quiet(5, 9, "a", "b");
+        // Once they're all back, it's news again.
+        expect(await targets(10)).toEqual(["cleared: resolved: 2 targets are down: a, b"]);
+        await quiet(11, 12, "b");
+        expect(await targets(13, "b")).toEqual(["warning: 1 target is down: b"]);
+      });
+
+      it("names the new one, among more than it names", async () => {
+        await quiet(0, 1, "a", "b", "c", "d");
+        expect(await targets(2, "a", "b", "c", "d")).toEqual(["warning: 4 targets are down: a, b, c and 1 more"]);
+        await quiet(3, 4, "a", "b", "c", "d", "e");
+        expect(await targets(5, "a", "b", "c", "d", "e")).toEqual(["warning: 5 targets are down: e, a, b and 2 more"]);
+      });
+
+      it("tells two of one name apart", async () => {
+        await quiet(0, 1, "a");
+        expect(await targets(2, "a")).toEqual(["warning: 1 target is down: a"]);
+        await quiet(3, 4, "a", "a");
+        expect(await targets(5, "a", "a")).toEqual(["warning: 2 targets are down: a"]);
+      });
+
+      it("goes by how many past fifty, where which aren't kept", async () => {
+        const many = Array.from({ length: 60 }, (_, i) => `n${i}`);
+        await quiet(0, 1, "n0");
+        expect(await targets(2, "n0")).toEqual(["warning: 1 target is down: n0"]);
+        await quiet(3, 4, ...many);
+        expect(await targets(5, ...many)).toEqual(["warning: 60 targets are down: n0, n1, n2 and 57 more"]);
+        await quiet(6, 10, ...many.slice(0, 20));
+      });
+
+      it("reads a problem saved before it went by which", () => {
+        const down = (...names: string[]) => liteHealth({ fields: [], share: null, trouble: [{ rule: 0, text: `${names.length} down`, names: names.join(", "), found: names, level: names.length }] })!;
+        const step = (state: HealthState, now: number, ...names: string[]) => {
+          const reading = { ...down(...names), holdMs: 2 * MIN };
+          return evaluateHealth(new Map([["p|health|rule-0", state]]), [{ integration: "p", condition: "health", reading }], 2, now);
+        };
+        const told: HealthState = { warned: true, streak: 2, text: "2 down: a, b", since: 0, peak: 2 };
+        // Those there are now are taken for the ones it told of…
+        const same = step(told, 10 * MIN, "a", "b");
+        expect(same.events).toEqual([]);
+        expect(step(same.next.get("p|health|rule-0")!, 30 * MIN, "a", "b").events).toEqual([]);
+        // …unless there are more, whose wait goes on.
+        expect(step({ ...told, grewSince: 9 * MIN }, 10 * MIN, "a", "b", "c").events).toEqual([]);
+        expect(step({ ...told, grewSince: 7 * MIN }, 10 * MIN, "a", "b", "c").events.map((e) => e.detail)).toEqual(["3 down: a, b, c"]);
+        // One still waiting for its first warning keeps its time.
+        expect(step({ warned: false, streak: 1, text: "1 down: a", since: 0 }, 2 * MIN, "a").events).toHaveLength(1);
+      });
+    });
+
     it("alerts as soon as it's confirmed where nothing passes by itself", async () => {
       const drives = config([{ id: "smart", type: "scrutiny", url: "http://scrutiny.lan", alertOn: ["health"] }]);
-      const at = (n: number) =>
-        checkIntegrationAlerts(drives, [entry("smart", "scrutiny", n, mapLiteSnapshot(LITE_CATALOG.scrutiny, { summary: { data: { summary: { a: { device: { device_status: 1 } } } } } }))], n);
-      await at(1);
-      await at(2);
-      expect(await sent()).toEqual(["warning: 1 drive is failing SMART checks"]);
+      const at = (n: number, name: string) =>
+        checkIntegrationAlerts(drives, [entry("smart", "scrutiny", n, mapLiteSnapshot(LITE_CATALOG.scrutiny, { summary: { data: { summary: { a: { device: { device_status: 1, device_name: name } } } } } }))], n);
+      await at(1, "sda");
+      await at(2, "sda");
+      expect(await sent()).toEqual(["warning: 1 drive is failing SMART checks: sda"]);
+      // Another in its place is confirmed too.
+      await at(3, "sdb");
+      expect(await sent()).toEqual([]);
+      await at(4, "sdb");
+      expect(await sent()).toEqual(["warning: 1 drive is failing SMART checks: sdb"]);
     });
   });
 
