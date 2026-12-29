@@ -202,10 +202,10 @@ keep the surrounding deployment safe.
   so a full backup can be restored elsewhere — store that file, and
   `config.yaml` itself, as you would any secret.
 - **Keep `config.yaml` private, and `config.key` more so.** The passwords,
-  keys and tokens in `config.yaml`, and each account's two-factor secret, are
-  encrypted with `config.key` beside it, or with `CONFIG_KEY`. The file still
-  holds password hashes, calendar addresses and the tokens push checks report
-  with, and a copy of the whole folder has the key too.
+  keys and tokens in `config.yaml`, calendar addresses and each account's
+  two-factor secret are encrypted with `config.key` beside it, or with
+  `CONFIG_KEY`. The file still holds password hashes and the addresses of
+  feeds and API cards, and a copy of the whole folder has the key too.
 - **Keep credential managers out of the dashboard.** Don't point CtrlCenter at a
   secrets or password manager (e.g. Vaultwarden/Bitwarden); aggregating that
   behind one admin session is exactly the concentration of risk to avoid, and
