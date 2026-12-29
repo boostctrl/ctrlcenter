@@ -56,6 +56,14 @@ describe("CalendarSettings: what's shown beside its events", () => {
     expect(said("Public holidays")).toBe("");
   });
 
+  // #1476: a month with no name is headed Calendar, and its settings said Upcoming.
+  it("says what the card is headed with no name, by its view", async () => {
+    const { user } = setup();
+    expect(screen.getByText(/Left blank, the card says Upcoming/)).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText(/^Home widget view/), "Month");
+    expect(screen.getByText(/Left blank, the card says Calendar/)).toBeTruthy();
+  });
+
   it("says when no Sonarr or Radarr feeds the Media page", async () => {
     const { user } = setup({ mediaFrom: ["plex", "radarr"] });
     await user.click(screen.getByRole("switch", { name: /Episodes from Sonarr/ }));

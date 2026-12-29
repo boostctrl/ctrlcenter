@@ -39,7 +39,7 @@ export default function CalendarSettings({ w, onChange, holidaysOn = true, media
         maxLength={40}
         value={w.name ?? ""}
         onChange={(e) => onChange({ name: e.target.value })}
-        hint="The card's heading, and its name on the calendar page. Up to 40 characters. Left blank, the card says Upcoming and the page uses the feed's own name."
+        hint={`The card's heading, and its name on the calendar page. Up to 40 characters. Left blank, the card says ${w.homeView === "month" ? "Calendar" : "Upcoming"} and the page uses the feed's own name.`}
       />
       <div className="grid grid-cols-2 gap-3">
         <TextField

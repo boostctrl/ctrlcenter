@@ -126,7 +126,7 @@ what you changed under Permissions doesn't carry back.
 - **Removing a card you've just added names the board it comes off** (#1230), where it said it wasn't on any.
 - **The search finds Customize and the layout editor** (#1392), on any page, by “customize”, “layout” or “edit this dashboard”.
 - **The board editor fits an upright tablet, and starts an empty board** (#1392, #1386): its bar shows every button there, and *Add widget* is where the cards go. A card has one name on both sides of Customize, and stays as wide as its kind needs to be read.
-- **A calendar's settings say why a switch shows nothing** (#1248): no country for the holidays, the Media page off, or no Sonarr feeding it. A kiosk names the calendar it can't read, and what's slow to answer appears within seconds.
+- **A calendar's settings say why a switch shows nothing** (#1248), as with no country for the holidays, and what a nameless month is headed (#1476). A kiosk names the calendar it can't read, and what's slow to answer appears within seconds.
 - **Seerr's Available counts the requests it has finished** (#1355), which a current Seerr counts apart: it could say 1 of 41. The bar shows the declined and failed ones too, so its parts come to the total.
 - **More can be read on a tablet** (#1355): a news card's headlines and an integration's lines take two lines on a touch screen, AdGuard Home's chart says what it's of, and turning the tablet keeps the card you were reading in view.
 - **A new default time zone is saved once you've typed all of it**: the site's clocks went to UTC in between.
