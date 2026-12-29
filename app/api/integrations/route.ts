@@ -7,6 +7,7 @@ import { applyListPatch } from "@/lib/list-patch";
 import { requireRecentAuth } from "@/lib/reauth";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { notifySecurityEvent } from "@/lib/security-alerts";
+import { namesVariable } from "@/lib/integration-open";
 import { integrationLabels, keepNumberedNames } from "@/lib/services/ids";
 
 const TARGET_FIELDS = ["url", "username", "password", "apiKey", "allowInsecureTls"] as const;
@@ -14,6 +15,7 @@ const TARGET_FIELDS = ["url", "username", "password", "apiKey", "allowInsecureTl
 function changesTarget(next: Integration[], stored: Integration[]): boolean {
   return next.some((i) => {
     const was = stored.find((o) => o.id === i.id);
+    if (namesVariable(i.openUrl) && i.openUrl !== was?.openUrl) return true;
     if (!was) return TARGET_FIELDS.some((k) => i[k] !== "" && i[k] !== false) || i.allowActions;
     return TARGET_FIELDS.some((k) => i[k] !== was[k]) || (i.allowActions && !was.allowActions);
   });
@@ -52,9 +54,10 @@ export async function PUT(request: NextRequest) {
   const incoming = keepNumberedNames(stored, restoreIntegrations(parsed.data, stored));
   // Step-up (#366) when the save changes what a credential reaches or turns
   // actions on: a new integration with credentials, an edited URL, username,
-  // password or key, or the opt-in flipping on. Renames, reorders, removals
-  // and the enable toggle pass on the session alone, so the autosave only
-  // asks when it matters.
+  // password or key, the opt-in flipping on, or an address to open that
+  // names an environment variable, whose link shows the value (#1483).
+  // Renames, reorders, removals and the enable toggle pass on the session
+  // alone, so the autosave only asks when it matters.
   const targetChanged = changesTarget(incoming, stored);
   if (targetChanged) {
     const recent = await requireRecentAuth(request, auth);

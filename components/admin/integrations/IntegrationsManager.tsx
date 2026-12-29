@@ -25,7 +25,7 @@ import { MAX_OFFLINE_ALLOWED } from "@/lib/services/unifi-devices";
 import { lowerFirst } from "@/lib/services/catalog/schema";
 import { answeredElsewhere, answeredWrong, newAddressSaid, sayError, serviceTrouble, wasAsked } from "@/lib/service-errors";
 import { integrationPath } from "@/lib/admin-nav";
-import { openPlace } from "@/lib/integration-open";
+import { namesVariable, openPlace } from "@/lib/integration-open";
 import { withHttpScheme } from "@/lib/urls";
 import { moveIntegration, orderIntegrations } from "@/lib/integration-order";
 import { settingsCardId } from "@/lib/nav";
@@ -449,6 +449,7 @@ export default function IntegrationsManager({
         // turned on (#1164's review).
         next.allowInsecureTls !== before.allowInsecureTls && !known ? "certificate setting" : null,
         next.allowActions && !before.allowActions ? "actions setting" : null,
+        namesVariable(next.openUrl) && next.openUrl !== before.openUrl ? "address to open" : null,
         // An environment variable's name too, as the save asks all the
         // same; not a field emptied to keep the stored one.
         ...SECRET_KEYS.map((k) =>

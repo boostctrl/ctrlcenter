@@ -18,6 +18,12 @@ const SHORT_NAMES: Partial<Record<ServiceId, string>> = {
   technitium: "Technitium",
 };
 
+// Whether an address to open names an environment variable (`${NAS_URL}`),
+// alone or within it. Its link then shows what the variable holds, so a save
+// that names one asks the admin to confirm it's them, as one of the address
+// CtrlCenter reads does; a plain address is only a link (#1483).
+export const namesVariable = (openUrl: string | undefined): boolean => openUrl?.includes("${") ?? false;
+
 // The address the admin gave it, else the matching app's, else its own; or
 // null, when none is one a browser can open. `app`: the app's name, when it's
 // an app's.

@@ -156,6 +156,41 @@ describe("PUT /api/integrations", () => {
   });
 });
 
+// #1483: its link shows what the variable holds, so naming one is confirmed
+// and recorded as a change of the address is. A plain address is only a link.
+describe("PUT /api/integrations with an address to open", () => {
+  it("asks to confirm one that names a variable, when it's new or changed", async () => {
+    const { readConfigInternal } = await import("@/lib/config");
+    const opens = (openUrl?: string, over = {}) => ({ ...sonarr("opens"), ...over, ...(openUrl === undefined ? {} : { openUrl }) });
+    const stored = async () => (await readConfigInternal()).integrations.find((i) => i.id === "opens")?.openUrl;
+    expect((await put([opens()])).status).toBe(200);
+    const stale = await adminSession();
+    await staleSession(stale);
+    const putStale = (body: unknown) => route.PUT(request("/api/integrations", { method: "PUT", body, session: stale }));
+    // A plain one, new, changed or taken away, asks nothing.
+    for (const plain of ["https://sonarr.example.com", "https://tv.example.com/", undefined]) {
+      expect((await putStale([opens(plain)])).status).toBe(200);
+      expect(await stored()).toBe(plain);
+    }
+    for (const named of ["${SOME_KEY}", "https://sonarr.example.com/${SOME_KEY}"]) {
+      expect((await putStale([opens(named)])).status).toBe(403);
+      expect((await putStale({ upsert: [opens(named)] })).status).toBe(403);
+      expect(await stored()).toBeUndefined();
+    }
+    // One that's new, with nothing else on it to ask about.
+    const bare = integrationSchema.parse({ id: "bare", type: "sonarr", openUrl: "${SOME_KEY}" });
+    expect((await putStale({ upsert: [bare] })).status).toBe(403);
+    // Once confirmed, it's saved and in the log, and another change to the
+    // same integration doesn't ask again.
+    expect((await put([opens("${NAS_URL}")])).status).toBe(200);
+    expect(await stored()).toBe("${NAS_URL}");
+    expect(await latestAuditEntry()).toMatchObject({ kind: "integration.changed", detail: "Sonarr" });
+    expect((await putStale([opens("${NAS_URL}", { name: "Series" })])).status).toBe(200);
+    expect((await putStale([opens("${OTHER_URL}", { name: "Series" })])).status).toBe(403);
+    expect((await putStale([opens("https://sonarr.example.com", { name: "Series" })])).status).toBe(200);
+  });
+});
+
 describe("PUT /api/integrations with the admin's placeholders (#382)", () => {
   it("keeps the stored key when the placeholder comes back, without asking to confirm", async () => {
     const { SECRET_PLACEHOLDER } = await import("@/lib/schema");
