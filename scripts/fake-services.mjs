@@ -144,7 +144,10 @@ function sonarr(path, now) {
     ];
     return {
       totalRecords: rows.length,
-      records: rows.map(([title, s, e, status, tracked, done, timeleft]) => ({
+      records: rows.map(([title, s, e, status, tracked, done, timeleft], i) => ({
+        id: 101 + i,
+        downloadId: `sample-tv-${i}`,
+        title: `${title.replace(/ /g, ".")}.S0${s}E0${e}.1080p.WEB-DL`,
         status,
         trackedDownloadStatus: tracked,
         // The stuck one says why, as Sonarr does, with a path on its
@@ -254,11 +257,13 @@ function radarr(path, now) {
     return {
       totalRecords: 3,
       records: [
-        { status: "downloading", trackedDownloadStatus: "ok", size: 58 * GB, sizeleft: 53 * GB, timeleft: "00:52:00", movie: { title: "Dune: Part Two", year: 2024, tmdbId: 693134 } },
-        { status: "paused", trackedDownloadStatus: "ok", size: 12 * GB, sizeleft: 9 * GB, timeleft: null, movie: { title: "Aftersun", year: 2022, tmdbId: 965150 } },
+        { id: 201, downloadId: "sample-film-0", status: "downloading", trackedDownloadStatus: "ok", size: 58 * GB, sizeleft: 53 * GB, timeleft: "00:52:00", movie: { title: "Dune: Part Two", year: 2024, tmdbId: 693134 } },
+        { id: 202, downloadId: "sample-film-1", status: "paused", trackedDownloadStatus: "ok", size: 12 * GB, sizeleft: 9 * GB, timeleft: null, movie: { title: "Aftersun", year: 2022, tmdbId: 965150 } },
         // A download that failed, as Radarr says it, so "Download failed"
         // can be seen beside Sonarr's "Import pending" (#918).
         {
+          id: 203,
+          downloadId: "sample-film-2",
           status: "completed",
           trackedDownloadStatus: "error",
           trackedDownloadState: "failedPending",

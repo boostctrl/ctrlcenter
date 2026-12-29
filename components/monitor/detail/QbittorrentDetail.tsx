@@ -181,7 +181,7 @@ function TorrentRow({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <UsageBar
               ratio={torrent.progress}
-              tone={torrent.state === "error" ? "down" : torrent.state === "paused" ? "muted" : undefined}
+              tone={torrent.state === "error" ? "down" : torrent.state === "stalled" ? "warn" : torrent.state === "paused" ? "muted" : undefined}
               className="h-1 min-w-[10rem] flex-1"
             />
             {actions && (
@@ -438,6 +438,9 @@ export default function QbittorrentDetail({
           data.torrents.length > 1 && (
             <div role="group" aria-label="Sort torrents" {...sortRove.props} className="flex items-center gap-1 text-xs">
               {sortRove.hint}
+              <span aria-hidden="true" className="text-ink-55">
+                Sort by
+              </span>
               {SORT_OPTIONS.map((opt) => (
                 <button
                   key={opt.key}
@@ -445,7 +448,7 @@ export default function QbittorrentDetail({
                   data-rove-item
                   aria-pressed={sortBy === opt.key}
                   onClick={() => setSortBy(opt.key)}
-                  className={`rounded-full px-2.5 py-1 transition-colors ${
+                  className={`${TAP} rounded-full px-2.5 py-1 transition-colors ${
                     sortBy === opt.key ? "bg-fg/10 text-ink-90" : "text-ink-55 hover:text-ink-85"
                   }`}
                 >

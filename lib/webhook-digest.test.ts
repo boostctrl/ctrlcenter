@@ -790,7 +790,7 @@ describe("holdUntil (quiet hours, #541)", () => {
     expect(summary.title).toBe("103 updates during quiet hours");
     // Twenty-four rows, then the count of the rest.
     expect(summary.sheet?.facts).toHaveLength(25);
-    expect(summary.sheet?.facts.at(-1)).toEqual({ label: "And", value: "79 more" });
+    expect(summary.sheet?.facts.at(-1)).toEqual({ label: "Not listed", value: "79 more" });
     expect(summary.body?.split("\n").at(-1)).toBe("and 95 more");
   });
 

@@ -833,10 +833,11 @@ export default function IntegrationsManager({
     const guarded = guardedBy(draft, integrations);
     // Sonarr's and Radarr's inbound webhooks pass on health issues (#204),
     // and downloads that fail or need someone (#1398), too: with a switch
-    // here on as well, each would arrive twice.
+    // here on as well, each would arrive twice. Each has its own (#801), or
+    // the one its type had before.
     const inbound = settings.settings.webhooks;
     const relayedHealth =
-      (draft.type === "sonarr" || draft.type === "radarr") && inbound.enabled && inbound[draft.type].enabled;
+      (draft.type === "sonarr" || draft.type === "radarr") && inbound.enabled && (draft.webhook ?? inbound[draft.type]).enabled;
     const place = ordered.findIndex((i) => i.id === draft.id);
     const swap = (by: number) => void move(place, place + by);
     // The key or password the service turned down, while it's still the

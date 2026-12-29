@@ -1476,7 +1476,7 @@ export function mergeHeld(groups: DigestGroup[], more = 0): WebhookNotification 
       ...(link && !(rest && rest !== head) ? { href: link } : {}),
     };
   });
-  if (n > rows.length) rows.push({ label: "And", value: `${n - rows.length} more` });
+  if (n > rows.length) rows.push({ label: "Not listed", value: `${n - rows.length} more` });
   const level = subs.reduce<NotificationLevel>((worst, s) => {
     const l = (s.report ?? s.sheet)?.level ?? "info";
     return LEVEL_RANK[l] > LEVEL_RANK[worst] ? l : worst;

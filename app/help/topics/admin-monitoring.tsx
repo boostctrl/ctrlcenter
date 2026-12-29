@@ -1212,7 +1212,9 @@ export function Alerts() {
             reach, or a download gets stuck: it failed, or can&apos;t be
             imported, for longer than the time you set (15 minutes to begin
             with, so one they put right themselves says nothing). A season
-            that came as one download is one alert. Their inbound webhooks
+            that came as one download is one alert. It clears when the
+            download leaves the queue, whether it was imported or removed.
+            Their inbound webhooks
             pass on both as well, so with those on too you may hear of the
             same thing twice; the switches say so when that service&apos;s
             webhook is on.

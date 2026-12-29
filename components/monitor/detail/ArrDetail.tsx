@@ -47,9 +47,10 @@ const HEALTH: Record<ArrHealthItem["type"], { tone: Tone; label: string; rank: n
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-// How many recent rows show before "Show all".
+// How many rows of each list show before "Show all".
 const RECENT_SHOWN = 8;
 const UPCOMING_SHOWN = 6;
+const QUEUE_SHOWN = 8;
 
 // The library donut's parts, in order: what's there, what's missing, then
 // the rest, quieter.
@@ -85,6 +86,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   const mounted = useMounted();
   const [allRecent, setAllRecent] = useState(false);
   const [allUpcoming, setAllUpcoming] = useState(false);
+  const [allQueue, setAllQueue] = useState(false);
   const clockNow = useNow(60_000);
   const now = mounted ? clockNow : null;
   // Days and times are the viewer's, named where that isn't the site's
@@ -127,6 +129,51 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   const when = (at: number | null) =>
     at === null || from === null ? "" : film ? dayName(at, from, dayZone) : `${dayName(at, from, dayZone)} · ${clock(at, timezone, zoneTag, timeFormat)}`;
 
+  const queue = data.queue.length > 0 && (
+    <Section
+      title="Queue"
+      count={data.queueTotal}
+      actions={<OpenLink href={data.links.queue}>Open the queue</OpenLink>}
+      flush
+    >
+      <List>
+        {(allQueue ? data.queue : data.queue.slice(0, QUEUE_SHOWN)).map((q, i) => {
+          const state = queueState(q);
+          return (
+            <Row
+              key={`${q.title}-${q.subtitle}-${i}`}
+              leading={<Poster src={q.poster} title={q.title} />}
+              href={q.href}
+              primary={q.title}
+              title={q.title}
+              secondary={[q.subtitle, q.size !== null ? formatBytes(q.size) : "", timeLeft(q.timeLeft)].filter(Boolean).join(" · ")}
+              trailing={
+                <>
+                  <Pill tone={state.tone}>{state.label}</Pill>
+                  {q.progress !== null && <span>{Math.floor(q.progress * 100)}%</span>}
+                </>
+              }
+              below={
+                q.progress !== null || q.message ? (
+                  <>
+                    {/* Why it's stuck, as the *arr says it (#799). */}
+                    {q.message && <p className="mb-1.5 text-xs text-ink-60">{q.message}</p>}
+                    {q.progress !== null && (
+                      <UsageBar ratio={q.progress} tone={state.tone === "down" || state.tone === "warn" ? state.tone : undefined} className="h-1" />
+                    )}
+                  </>
+                ) : undefined
+              }
+            />
+          );
+        })}
+      </List>
+      {data.queue.length > QUEUE_SHOWN && (
+        <MoreButton expanded={allQueue} total={data.queue.length} of={data.queueTotal} onToggle={() => setAllQueue((v) => !v)} />
+      )}
+    </Section>
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <StatGrid six>
@@ -152,17 +199,25 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
           <Stat label="Health" value="Healthy" tone="up" hint={notices ? plural(notices, "notice") : "No issues reported"} />
         )}
         {/* The whole queue, Queued and Import pending among it (#987). */}
-        <Stat
-          label="Queue"
-          value={data.queueTotal}
-          tone={stuck > 0 ? "warn" : undefined}
-          hint={data.queueTotal === 0 ? "The queue is empty" : stuck > 0 ? stuckHint : "in the queue"}
-        />
-        <Stat
-          label="Missing"
-          value={data.missingTotal}
-          hint={kind === "sonarr" ? "monitored episodes" : "monitored movies"}
-        />
+        {data.unread?.includes("queue") ? (
+          <Stat label="Queue" value="—" tone="warn" hint="Couldn't be read" />
+        ) : (
+          <Stat
+            label="Queue"
+            value={data.queueTotal}
+            tone={stuck > 0 ? "warn" : undefined}
+            hint={data.queueTotal === 0 ? "The queue is empty" : stuck > 0 ? stuckHint : "in the queue"}
+          />
+        )}
+        {data.unread?.includes("missing") ? (
+          <Stat label="Missing" value="—" tone="warn" hint="Couldn't be read" />
+        ) : (
+          <Stat
+            label="Missing"
+            value={data.missingTotal}
+            hint={kind === "sonarr" ? "monitored episodes" : "monitored movies"}
+          />
+        )}
         {tightest ? (
           <Stat
             label="Free space"
@@ -179,6 +234,10 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
           />
         )}
       </StatGrid>
+
+      {/* What's stuck needs someone, and an alert about it leads here: on a
+          phone it was three screens down (#1398). */}
+      {stuck > 0 && queue}
 
       {health.length > 0 && (
         <Section title="Health" count={health.length} flush>
@@ -218,47 +277,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
         </Section>
       </div>
 
-      {data.queue.length > 0 && (
-        <Section
-          title="Queue"
-          count={data.queueTotal}
-          actions={<OpenLink href={data.links.queue}>Open the queue</OpenLink>}
-          flush
-        >
-          <List>
-            {data.queue.map((q, i) => {
-              const state = queueState(q);
-              return (
-                <Row
-                  key={`${q.title}-${q.subtitle}-${i}`}
-                  leading={<Poster src={q.poster} title={q.title} />}
-                  href={q.href}
-                  primary={q.title}
-                  title={q.title}
-                  secondary={[q.subtitle, q.size !== null ? formatBytes(q.size) : "", timeLeft(q.timeLeft)].filter(Boolean).join(" · ")}
-                  trailing={
-                    <>
-                      <Pill tone={state.tone}>{state.label}</Pill>
-                      {q.progress !== null && <span>{Math.floor(q.progress * 100)}%</span>}
-                    </>
-                  }
-                  below={
-                    q.progress !== null || q.message ? (
-                      <>
-                        {/* Why it's stuck, as the *arr says it (#799). */}
-                        {q.message && <p className="mb-1.5 text-xs text-ink-60">{q.message}</p>}
-                        {q.progress !== null && (
-                          <UsageBar ratio={q.progress} tone={state.tone === "down" || state.tone === "warn" ? state.tone : undefined} className="h-1" />
-                        )}
-                      </>
-                    ) : undefined
-                  }
-                />
-              );
-            })}
-          </List>
-        </Section>
-      )}
+      {stuck === 0 && queue}
 
       {/* Each card as tall as its own rows: stretched to its neighbour's,
           "Coming up" and "Disk space" ran on with a large empty space under
@@ -325,7 +344,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <Section
           title="Missing"
-          count={data.missingTotal}
+          count={data.unread?.includes("missing") ? undefined : data.missingTotal}
           description={kind === "sonarr" ? "Monitored episodes that have aired and aren't in the library." : "Monitored movies that aren't in the library."}
           actions={<OpenLink href={data.links.missing}>See them all</OpenLink>}
           flush
@@ -345,7 +364,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
               ))}
             </List>
           ) : (
-            <EmptyRow>Nothing is missing.</EmptyRow>
+            <EmptyRow>{data.unread?.includes("missing") ? "What's missing couldn't be read." : "Nothing is missing."}</EmptyRow>
           )}
         </Section>
 

@@ -393,13 +393,13 @@ describe("the detail page's extras (#522, #523)", () => {
         poster: "https://art.example/poster.jpg",
         href: "http://sonarr.lan/series/severance",
       },
-      { title: "Unparsed.Release", subtitle: "", progress: null, status: "queued", timeLeft: null, size: null },
+      { title: "Unparsed.Release", subtitle: "Not matched to a series", progress: null, status: "queued", timeLeft: null, size: null },
     ]);
     expect(mapQueue("sonarr", null)).toEqual([]);
   });
 
   it("says what's wrong with a stuck one in the *arr's words, with the server's paths cut (#799)", () => {
-    const [stuck, failed, fine] = mapQueue("sonarr", {
+    const [failed, stuck, fine] = mapQueue("sonarr", {
       records: [
         {
           status: "completed",
@@ -412,6 +412,7 @@ describe("the detail page's extras (#522, #523)", () => {
         { status: "downloading", trackedDownloadStatus: "ok", trackedDownloadState: "downloading", statusMessages: [{ messages: ["Fine"] }], series: { title: "Severance" } },
       ],
     });
+    // What failed is first, then what's stuck, then the rest (#1398).
     expect(stuck).toMatchObject({ status: "warning", state: "Import pending", message: "No files found are eligible for import" });
     expect(failed).toMatchObject({ status: "failed", state: "Download failed" });
     expect(failed).not.toHaveProperty("message");
@@ -424,6 +425,16 @@ describe("the detail page's extras (#522, #523)", () => {
     const shown = mapQueue("sonarr", { records: rows });
     expect(shown).toHaveLength(20);
     expect(shown.slice(0, 3).map((q) => q.title)).toEqual(["S27", "S0", "S1"]);
+    // Every stuck one is listed, by name, though they're past the twenty.
+    const many = mapQueue("sonarr", { records: Array.from({ length: 40 }, (_, i) => ({ id: i, trackedDownloadStatus: "warning", series: { title: `S${39 - i}` } })) });
+    expect(many.map((q) => q.title)).toEqual(Array.from({ length: 40 }, (_, i) => `S${i}`));
+  });
+
+  // It was nine rows alike, each "1m left" beside "Import blocked" (#1398).
+  it("lists a season that came as one download as one, with no time left for what's done", () => {
+    const pack = [3, 1, 2].map((e) => ({ id: e, downloadId: "pack", status: "completed", trackedDownloadStatus: "warning", size: 300, sizeleft: 0, timeleft: "00:00:00", series: { title: "Severance" }, episode: { seasonNumber: 1, episodeNumber: e } }));
+    expect(mapQueue("sonarr", { records: pack })).toEqual([{ title: "Severance", subtitle: "S01 · 3 episodes", progress: 1, status: "warning", timeLeft: null, size: 300 }]);
+    expect(mapQueue("sonarr", { records: [{ status: "completed", timeleft: "00:00:00" }] })[0].timeLeft).toBeNull();
   });
 
   // As Sonarr 4.0.20 answers: a season pack is a row for each episode, all of
@@ -445,10 +456,10 @@ describe("the detail page's extras (#522, #523)", () => {
     expect(read).toEqual({
       complete: true,
       stuck: [
-        { key: "pack", name: "Severance S01, 3 episodes", failed: false, state: "Import pending", message: "Sample" },
+        { key: "f", name: "Some.Release", failed: true, state: "Download failed" },
+        { key: "pack", name: "Severance S01 (3 episodes)", failed: false, state: "Import pending", message: "Sample" },
         { key: "one", name: "Severance S02E03", failed: false, state: "Import blocked" },
         { key: "#5", name: "Severance S02E04", failed: false, message: "The download is stalled with no connections" },
-        { key: "f", name: "Some.Release", failed: true, state: "Download failed" },
       ],
     });
     expect(mapStuck("radarr", { totalRecords: 900, records: [{ id: 1, downloadId: "d", status: "failed", movie: { title: "Dune: Part Two" } }] })).toEqual({
@@ -489,6 +500,25 @@ describe("the detail page's extras (#522, #523)", () => {
     );
     const { library } = await getArrDetail("radarr", { url: "http://large.lan", apiKey: "k" });
     expect(library).toMatchObject({ count: 1000, size: 10_000 });
+  });
+
+  // Its page said "The queue is empty" over ten that were stuck (#1398).
+  it("says what it couldn't read, and asks for what's matched to nothing", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        asked.push(String(input));
+        return String(input).includes("/api/v3/queue") ? new Response(null, { status: 500 }) : Response.json({ totalRecords: 0, records: [] });
+      })
+    );
+    const read = await getArrDetail("sonarr", { url: "http://unread.lan", apiKey: "k" });
+    expect(read).toMatchObject({ unread: ["queue"], queue: [], queueTotal: 0, missingTotal: 0 });
+    await getArrDetail("radarr", { url: "http://unread.lan", apiKey: "k" });
+    expect(asked.filter((u) => u.includes("/api/v3/queue")).map((u) => new URL(u).search)).toEqual([
+      expect.stringContaining("includeUnknownSeriesItems=true"),
+      expect.stringContaining("includeUnknownMovieItems=true"),
+    ]);
   });
 
   it("sums the library into the parts of a whole", () => {

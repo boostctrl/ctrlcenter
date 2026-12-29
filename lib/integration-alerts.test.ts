@@ -662,7 +662,7 @@ describe("mergeEvents", () => {
     ]);
     const [many] = mergeEvents(Array.from({ length: 23 }, (_, i) => row(`ap${i + 1}`)));
     expect(many.facts).toHaveLength(21);
-    expect(many.facts?.at(-1)).toEqual({ label: "And", value: "3 more" });
+    expect(many.facts?.at(-1)).toEqual({ label: "Not listed", value: "3 more" });
     expect(many.headline).toBe("ap1 is offline and 22 more");
     // A message that ends its own sentence doesn't end it twice.
     const said = (item: string) => ev(item, { detail: `Disk ${item} is failing. ` });
@@ -1121,11 +1121,11 @@ describe("checkIntegrationAlerts, the other types", () => {
       for (const m of [0, 1, 14]) await check(m);
       expect(await sent()).toEqual([]);
       await check(15);
-      expect(await sent()).toEqual(["warning: download failed: Severance S02E03; import blocked: The Office (US) S03E01 (“Not an upgrade (HDTV-720p): kept”)"]);
+      expect(await sent()).toEqual(["warning: 2 downloads are stuck: Severance S02E03; The Office (US) S03E01"]);
       expect(vi.mocked(getArrStuck).mock.lastCall).toEqual(["sonarr", expect.objectContaining({ url: "http://sonarr.lan", apiKey: "k" })]);
       queue([]);
       await check(16);
-      expect(await sent()).toEqual(["cleared: no longer stuck: The Office (US) S03E01; Severance S02E03"]);
+      expect(await sent()).toEqual(["cleared: The Office (US) S03E01; Severance S02E03 left the queue"]);
     });
 
     it("says nothing of one put right in time, nor clears one it can't see", async () => {
@@ -1136,7 +1136,7 @@ describe("checkIntegrationAlerts, the other types", () => {
       await check(11);
       queue([office]);
       for (const m of [12, 20, 27]) await check(m);
-      expect(await sent()).toEqual(["warning: import blocked: The Office (US) S03E01 (“Not an upgrade (HDTV-720p): kept”)"]);
+      expect(await sent()).toEqual(["warning: The Office (US) S03E01 is stuck: import blocked (“Not an upgrade (HDTV-720p): kept”)"]);
       // The queue can't be read: no news, and logged once.
       queue(new Error("Timed out"));
       await check(28);
@@ -1148,6 +1148,29 @@ describe("checkIntegrationAlerts, the other types", () => {
       queue([], false);
       await check(30);
       expect(await sent()).toEqual([]);
+    });
+
+    // The name comes first, for a phone's lock screen, and never its reason
+    // in the clearing.
+    it("names one, what's wrong with it, and that it left", async () => {
+      const said = async (d: ArrStuckDownload, from: number) => {
+        queue([d]);
+        await check(from);
+        await check(from + 16);
+        const warned = await sent();
+        queue([]);
+        await check(from + 17);
+        return [...warned, ...(await sent())];
+      };
+      expect(await said({ ...failed, message: "qBittorrent is reporting an error" }, 0)).toEqual([
+        "warning: Severance S02E03 failed to download (“qBittorrent is reporting an error”)",
+        "cleared: Severance S02E03 left the queue",
+      ]);
+      expect(await said({ key: "p", name: "Severance S01 (9 episodes)", failed: false, state: "Import pending" }, 40)).toEqual([
+        "warning: Severance S01 (9 episodes) is stuck: import pending",
+        "cleared: Severance S01 (9 episodes) left the queue",
+      ]);
+      expect(await said({ key: "q", name: "Dune", failed: false }, 80)).toEqual(["warning: Dune is stuck", "cleared: Dune left the queue"]);
     });
 
     it("doesn't read the queue with the switch off", async () => {

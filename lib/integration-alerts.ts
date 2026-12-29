@@ -80,6 +80,10 @@ export type ConditionReading = {
   // several are merged into one message.
   goneLead?: string;
   goneTail?: string;
+  // How a message about several warnings opens, over their names alone:
+  // "9 downloads are stuck: A; B" (#1398), where each one's reason, often the
+  // same, left no room for how many. What's wrong with each is in the report.
+  many?: (n: number) => string;
   // For a condition about time (a download stalled): how long an item has
   // to stay past it before its warning, on top of the readings one takes.
   holdMs?: number;
@@ -137,8 +141,13 @@ const arrHealth: Reader<ServiceSnapshotMap["sonarr"]> = (d) =>
 // clears by itself now and then (an archive unpacked, a release tried
 // again), which is what its wait is for. What the service says is wrong is
 // quoted after the name, and left out of the clearing.
-const NO_LONGER_STUCK = "no longer stuck: ";
-const stuckLead = (d: ArrStuckDownload) => (d.state === "Import blocked" ? "import blocked: " : d.failed ? "download failed: " : "download stuck: ");
+const LEFT_QUEUE = " left the queue";
+const STUCK = " is stuck";
+const FAILED = " failed to download";
+// The name leads, so a phone's lock screen has it, then what's wrong in the
+// words its page uses: "Slow Horses S04E02 is stuck: import pending".
+const stuckText = (d: ArrStuckDownload) =>
+  `${d.name}${d.failed ? FAILED : STUCK}${!d.failed && d.state ? `: ${lowerFirst(d.state)}` : ""}${d.message ? ` (“${d.message}”)` : ""}`;
 const arrStuck: Reader<ServiceSnapshotMap["sonarr"]> = (_, ctx) => {
   const queue = ctx?.detail as ArrStuckQueue | null | undefined;
   if (!ctx || !queue) return null;
@@ -148,7 +157,7 @@ const arrStuck: Reader<ServiceSnapshotMap["sonarr"]> = (_, ctx) => {
         d.key,
         {
           bad: true,
-          text: `${stuckLead(d)}${d.name}${d.message ? ` (“${d.message}”)` : ""}`,
+          text: stuckText(d),
           fact: { label: d.name, value: d.message ?? d.state ?? (d.failed ? "Failed" : "Needs a look") },
           rank: d.failed ? 0 : 1,
         },
@@ -156,8 +165,11 @@ const arrStuck: Reader<ServiceSnapshotMap["sonarr"]> = (_, ctx) => {
     ),
     // With more queued than was read, one that drops out of sight may only
     // have been crowded out, and is forgotten quietly.
-    gone: queue.complete ? (warned) => `${NO_LONGER_STUCK}${warned.replace(/^[a-z ]+: /, "").replace(/ \(“.*$/, "")}` : null,
-    goneLead: NO_LONGER_STUCK,
+    // Not "no longer stuck", which reads as imported: it may only have been
+    // removed.
+    gone: queue.complete ? (warned) => `${warned.replace(/( is stuck| failed to download)(: [a-z ]+)?( \(“.*)?$/, "")}${LEFT_QUEUE}` : null,
+    goneTail: LEFT_QUEUE,
+    many: (n) => `${n} downloads are stuck`,
     holdMs: alertAfterMinutes(ctx.integration, "stuck") * 60_000,
   };
 };
@@ -814,6 +826,8 @@ export type HealthEvent = {
   // (`goneLead`, `goneTail`).
   lead?: string;
   tail?: string;
+  // How a message about several warnings opens (`many`).
+  many?: (n: number) => string;
   // Its item's rank, the worst first in one message.
   rank?: number;
   // The keys of the items one message about several names.
@@ -855,7 +869,7 @@ export function evaluateHealth(
         // time it's back up.
         const grew = cur?.warned === true && r.level !== undefined && cur.peak !== undefined && r.level > cur.peak;
         if ((warned && !cur?.warned) || grew)
-          events.push({ key, integration, condition, type: "warning", detail: r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}) });
+          events.push({ key, integration, condition, type: "warning", detail: r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}) });
         const peak = warned && r.level !== undefined ? Math.max(r.level, cur?.peak ?? r.level) : undefined;
         next.set(key, { warned, streak, text: r.text.slice(0, TEXT_MAX), ...(holdMs > 0 ? { since } : {}), ...(peak !== undefined ? { peak } : {}) });
       } else if (cur) {
@@ -922,7 +936,9 @@ export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
       group.every((e) => e.tail && e.tail === group[0].tail && e.detail.length >= lead.length + e.tail.length && e.detail.endsWith(e.tail))
         ? group[0].tail!
         : "";
-    const bare = (e: HealthEvent) => e.detail.slice(lead.length, e.detail.length - tail.length);
+    // How many there are, over their names alone, where the reading says how.
+    const many = group.every((e) => e.type === "warning" && e.facts?.length) ? group[0].many?.(group.length) : undefined;
+    const bare = (e: HealthEvent) => (many ? e.facts![0].label : e.detail.slice(lead.length, e.detail.length - tail.length));
     const named = group.slice(0, MERGE_NAMED).map(bare);
     const rest = group.length - named.length;
     // The report (#534): each item a row when every one has one, else what
@@ -930,7 +946,7 @@ export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
     const listed = group.slice(0, MERGE_LISTED);
     const unlisted = group.length - listed.length;
     const facts: ReportFact[] = group.every((e) => e.facts?.length)
-      ? [...listed.flatMap((e) => e.facts ?? []), ...(unlisted > 0 ? [{ label: "And", value: `${unlisted} more` }] : [])]
+      ? [...listed.flatMap((e) => e.facts ?? []), ...(unlisted > 0 ? [{ label: "Not listed", value: `${unlisted} more` }] : [])]
       : [
           {
             label: group[0].type === "warning" ? "Problems" : "Cleared",
@@ -941,10 +957,10 @@ export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
       ...group[0],
       key: healthKey(group[0].integration, group[0].condition, ""),
       covers: group.map((e) => e.key),
-      detail: lead + [...named, ...(rest > 0 ? [`and ${rest} more`] : [])].join("; ") + tail,
+      detail: (many ? `${many}: ` : lead) + [...named, ...(rest > 0 ? [`and ${rest} more`] : [])].join("; ") + tail,
       facts,
       // A message that ends its own sentence (an alert's) doesn't end it twice.
-      headline: `${lead}${bare(group[0]).replace(/[\s.,;:!?]+$/, "")} and ${group.length - 1} more${tail}`,
+      headline: many ?? `${lead}${bare(group[0]).replace(/[\s.,;:!?]+$/, "")} and ${group.length - 1} more${tail}`,
     };
   });
 }

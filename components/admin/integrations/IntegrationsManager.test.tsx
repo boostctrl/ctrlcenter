@@ -958,6 +958,26 @@ describe("Integrations: configuring (#586)", () => {
     expect((within(warned).getByRole("switch", { name: "A health check fails" }) as HTMLInputElement).checked).toBe(false);
   });
 
+  // Each integration has had a webhook of its own since #801, and the note
+  // went by the one its type had before, so it never showed.
+  it("goes by the integration's own inbound webhook", async () => {
+    const user = userEvent.setup();
+    const own = { ...sonarr, webhook: { enabled: true, token: SECRET_PLACEHOLDER, url: "" } };
+    const on = configSchema.parse({ settings: { webhooks: { enabled: true } } });
+    render(
+      <AdminShell
+        initial={{ apps: [], bookmarks: [], settings: on.settings, widgets: on.widgets, boards: on.boards, groups: [], integrations: [own, nas], themes: [], twoFactorEnabled: false }}
+        account={{ id: "admin", name: "Admin" }}
+      >
+        <IntegrationsPage snapshot={SNAPSHOT} />
+      </AdminShell>
+    );
+    await user.click(screen.getByRole("button", { name: "Configure Sonarr 4K" }));
+    const editor = editorOf("Configure Sonarr 4K");
+    await user.click(within(editor).getByRole("tab", { name: /^Alerts/ }));
+    within(editor).getByText(/hear of the same thing twice/);
+  });
+
   it("lets a Gluetun say which qBittorrent runs behind it (#205)", async () => {
     const user = userEvent.setup();
     const vpn = integrationSchema.parse({ id: "vpn", type: "gluetun", name: "VPN", url: "http://gluetun.lan:8000" });

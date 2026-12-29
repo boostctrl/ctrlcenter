@@ -59,6 +59,24 @@ describe("ArrDetail", () => {
     expect(screen.getByText("Health").parentElement!.textContent).toBe("Health—Couldn't be read");
   });
 
+  // #1398's try-out: "The queue is empty", over ten that were stuck.
+  it("doesn't call the queue empty, or nothing missing, when they couldn't be read", () => {
+    render(<ArrDetail kind="sonarr" data={{ ...data, unread: ["queue", "missing"] }} />);
+    expect(screen.queryByText("The queue is empty")).toBeNull();
+    expect(screen.queryByText("Nothing is missing.")).toBeNull();
+    expect(screen.getByText("Queue", { selector: "span" }).parentElement!.textContent).toBe("Queue—Couldn't be read");
+    screen.getByText("What's missing couldn't be read.");
+  });
+
+  it("shows eight of a long queue, and the rest when asked", () => {
+    const queue = Array.from({ length: 40 }, (_, i) => ({ title: `Show ${i}`, subtitle: "S01E01", progress: 1, status: "warning", timeLeft: null, size: null }));
+    render(<ArrDetail kind="sonarr" data={{ ...data, queue, queueTotal: 40 }} />);
+    const rows = () => within(screen.getByRole("region", { name: /^Queue/ })).getAllByRole("listitem");
+    expect(rows()).toHaveLength(8);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 40" }));
+    expect(rows()).toHaveLength(40);
+  });
+
   // #702: the total counted the last seven days by the calendar, its parts
   // the last 7×24 hours, so a grab just under a week ago counted in one.
   it("counts this week, and what was grabbed and imported in it, over the same days", () => {
@@ -206,6 +224,8 @@ describe("ArrDetail", () => {
     expect(link.getAttribute("href")).toBe("http://sonarr.lan/series/severance");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(queue.querySelector("img")?.getAttribute("src")).toBe("https://art.example/severance.jpg");
+    // One that's stuck puts the queue first, above the health list (#1398).
+    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label") ?? r.textContent?.slice(0, 5))[0]).toMatch(/^Queue/);
     // The stuck import shows in the headline tile.
     expect(screen.getByText("Queue", { selector: "span.section-label" }).closest("div")?.textContent).toBe("Queue21 needs a look");
     const missing = screen.getByRole("region", { name: /Missing/ });

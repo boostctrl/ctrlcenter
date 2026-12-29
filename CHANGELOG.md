@@ -34,6 +34,8 @@ what you changed under Permissions doesn't carry back.
 ### Fixed
 
 - **Sonarr's and Radarr's pages show a large library**, of about a thousand titles or more, where they said the service didn't report it.
+- **Their queue is told right** (#1398): not "empty" when it couldn't be read, a season that's one download is one row, one matched to no series or film is listed, and what's stuck has no "1m left".
+- **An integration's Alerts say again when its inbound webhook passes on the same news** (#1398).
 - **A message with a long name in it stays on a phone's screen** (#1096), rather than running off its edge.
 - **The Status page answers when you ask it** (#1395, #1222): Refresh says whether anything is newer and when the next check is, and a phone's list says since when an app's uptime counts.
 - **An import puts Uptime Kuma's checks on the apps you already have** (#1396). With Homepage's file read first, most were left behind, and the note after adding didn't say so.
