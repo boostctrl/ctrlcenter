@@ -58,6 +58,7 @@ what you changed under Permissions doesn't carry back.
 - **The calendar keeps your place and stays current** (#1244, #1386): Back returns to the day you left, an open page takes in what changed, a board's card lists a show's episodes as one, and an event's own link is in its notes.
 - **A backup says which images it left out** (#1386), as does restoring one: empty or too large to put back, they were only named in the server's log.
 - **With large text, the bar's buttons stay off the search box** (#1386) on an upright tablet.
+- **Searching the admin for “quiet hours” opens them** (#1386), on the channel they belong to, not the top of Alerts.
 - **A light page no longer opens with a flash of black** (#1386) on a slow device or connection.
 - **An assistant reading `app_status` gets an app's address where its account's pages show one.**
 

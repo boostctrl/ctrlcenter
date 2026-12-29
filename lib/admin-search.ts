@@ -46,10 +46,16 @@ const STATUS = "Status page";
 // address, for something to add, opens its form rather than the list (#735).
 type Row = [label: string, page: AdminPageId | "account" | "status", card?: string | null, words?: string, query?: string];
 const ADD = "add=1";
+// Said once for the page, until there's a channel to open them on.
+const QUIET_HOURS = "Quiet hours";
+const QUIET = "quiet:";
 const SETTINGS: Row[] = [
   ["Add an app", "apps", null, "new service tile", ADD],
   ["Who sees an app", "apps", null, "visibility hide hidden private show members everyone audience groups who sees them"],
   ["Groups", "apps", null, "sections categories"],
+  // In each app's own editor (#1406): "address to check" found nothing.
+  ["How an app is checked", "apps", null, "check method http keyword json tcp port dns ping tls certificate push heartbeat expected status interval timeout retries monitoring"],
+  ["Address to check", "apps", null, "app check behind a proxy container url monitoring"],
   ["Add a bookmark", "bookmarks", null, "new link", ADD],
   ["Search", "general", "Search", "search field site bar default engine custom bang shortcuts"],
   ["Site bar", "look", "Site bar", "top bar backdrop fade toolbar navigation menu search field position align left center right hide off"],
@@ -67,9 +73,10 @@ const SETTINGS: Row[] = [
     ADD,
   ],
   ["Order of the services", "integrations", null, "reorder move drag integration cards arrange sort"],
+  ["Where an Open button leads", "integrations", null, "address to open button link url browser"],
   ["Internet connection", "integrations", null, "wan isp gateway online offline unifi router"],
   ["Alert channels", "alerts", null, "add new notifications discord slack ntfy gotify telegram email smtp webhook apprise pushover", ADD],
-  ["Quiet hours", "alerts", null, "do not disturb night mute hold back summary schedule channel"],
+  [QUIET_HOURS, "alerts", null, "do not disturb night mute hold back summary schedule channel"],
   ["Confirmations before down", "alerts", "Alerts", "retries flapping failures threshold"],
   ["Site-wide banner", "announcements", null, "notice message top of page"],
   ["Maintenance windows", "announcements", null, "scheduled downtime mute alerts status page incident", "add=maintenance"],
@@ -254,6 +261,18 @@ export function ownTargets(own: {
         channel: true,
       };
     }),
+    // Each channel has its own (#1386): "quiet hours" opened the list.
+    ...own.channels.map(
+      (c): JumpTarget => ({
+        id: `${QUIET}${c.id}`,
+        label: QUIET_HOURS,
+        where: c.name.trim() || (CHANNEL_LABELS[c.type] ?? c.type),
+        href: `${edit("alerts", c.id)}&section=quiet`,
+        words: "do not disturb night mute hold back summary schedule alert channel",
+        kind: "setting",
+        channel: true,
+      })
+    ),
     // In a theme's editor, not on a page of its own, so "palette" found only
     // where to add a theme (#1347).
     ...(own.theme === undefined
@@ -331,7 +350,9 @@ export function jumpMatches(query: string, targets: JumpTarget[] = JUMP_TARGETS)
   const said = whole.split(" ");
   const telling = said.filter((w) => !["a", "an", "the"].includes(w));
   const words = telling.length > 0 ? telling : said;
+  const channels = targets.some((t) => t.id.startsWith(QUIET));
   return targets
+    .filter((t) => !channels || t.label !== QUIET_HOURS || t.id.startsWith(QUIET))
     .map((t, i) => ({ t, i, s: score(t, words, whole) }))
     .filter((r) => r.s > 0)
     // Of two that answer equally, the plainer name is the likelier one.

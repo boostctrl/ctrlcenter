@@ -35,7 +35,10 @@ describe("jump to a setting (#591)", () => {
     expect(labels("mon")[0]).toBe("Monitors");
     // The page's old name (#678) finds its main setting first.
     expect(labels("check")[0]).toBe("Status checks");
-    expect(labels("check interval")).toEqual(["Uptime check interval"]);
+    expect(labels("check interval")).toEqual(["Uptime check interval", "How an app is checked"]);
+    // #1406's try-out: neither found a thing.
+    expect(labels("address to check")[0]).toBe("Address to check");
+    expect(labels("address to open")[0]).toBe("Where an Open button leads");
     expect(labels("general weather")).toEqual(["Weather"]);
     expect(searchJump("zzz")).toEqual([]);
     // The corner menu and its switch were retired with the site bar (#641, #694).
@@ -172,6 +175,9 @@ describe("the admin's own integrations and channels", () => {
     expect(href("phone send test")).toBe("/admin/alerts?edit=c1&section=destination");
     // Alone, they're the pages' and settings'.
     expect(first("quiet hours").label).toBe("Quiet hours");
+    // On the channel's own, and only on the list while there's none (#1386).
+    expect(href("quiet hours")).toBe("/admin/alerts?edit=c1&section=quiet");
+    expect(searchJump("quiet hours")[0].href).toBe("/admin/alerts");
     expect(searchJump("alerts", 30, targets).map((t) => t.label)).not.toContain("Sonarr");
   });
 
