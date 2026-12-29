@@ -40,6 +40,7 @@ import { usePointerReorder, type CardDrag } from "./usePointerReorder";
 import WidgetPalette from "./WidgetPalette";
 import BoardsMenu, { type EditorBoard, type PackChoice } from "./BoardsMenu";
 import ViewAsVisitor from "./ViewAsVisitor";
+import type { LeaveSettings } from "./WidgetPanel";
 import { useViewingAs } from "./SiteHref";
 import { VISITOR_ID } from "@/lib/what-they-see";
 import { createWidget, duplicateWidget } from "./admin/settingsApi";
@@ -216,6 +217,20 @@ export default function Dashboard({
   const viewingAs = useViewingAs();
   const { canHide, hiddenApps, hiddenGroups } = useMyDashboard();
 
+  // The widget settings panel (#303): which widget's content is open beside
+  // the page, how to leave it, and whether it has something still to save
+  // (#1392), which every way out waits for or asks about.
+  const [panelId, setPanelId] = useState<string | null>(null);
+  const leaveRef = useRef<LeaveSettings | null>(null);
+  const [panelHeld, setPanelHeld] = useState(false);
+  const leavePanel = useCallback<LeaveSettings>((then) => {
+    const go = () => {
+      setPanelId(null);
+      return then();
+    };
+    return leaveRef.current ? leaveRef.current(go) : go();
+  }, []);
+
   const {
     layout,
     device,
@@ -284,6 +299,8 @@ export default function Dashboard({
       setLanded({ id: back.area ?? back.ids.at(-1)!, area: back.area !== undefined, seq: landingSeq.current, stepped: true });
     },
     onTakenIn: () => announce("This board was changed elsewhere too. That change is here now"),
+    leaveSettings: leavePanel,
+    settingsHeld: panelHeld,
   });
   // Below lg the board is in a phone's own order where it has one (#828), in
   // two columns on a tablet held upright (#1173) and one on a phone. The
@@ -730,28 +747,33 @@ export default function Dashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flipKey]);
 
-  // The widget settings panel (#303): which widget's content is open beside
-  // the page. A save refreshes the page's data so the card shows it.
+  // A save in the settings panel refreshes the page's data so the card shows
+  // it.
   const router = useRouter();
   // Its integration tiles and the cards that read something on the server
   // drawn again while it's open (#1171, #822), but not under the admin's
   // editor or while someone is customizing it.
   const redraw = useCallback(() => router.refresh(), [router]);
   useLiveTiles(editing || customizing ? null : livePace(layout.sections.filter((w) => !w.hidden).map((w) => w.type)), redraw);
-  const [panelId, setPanelId] = useState<string | null>(null);
-  // The look being chosen there (#831), which the card wears at once, before
-  // the choice is saved and the page's data comes back with it. One that
-  // couldn't be saved goes with the panel, as what it says of it does.
+  // The look being chosen in the settings (#831), which the card wears at
+  // once, before the choice is saved and the page's data comes back with it.
+  // One that couldn't be saved goes with the panel, as what it says of it
+  // does.
   const [choosing, setChoosing] = useState<{ id: string; look: CardLook | undefined; failed?: boolean } | null>(null);
   const lookOf = (widget: LayoutWidget) =>
     editing && choosing?.id === widget.id && !(choosing.failed && panelId !== widget.id)
       ? lookClass(widget.type, data.instances[widget.id], choosing.look ?? {})
       : lookClass(widget.type, data.instances[widget.id]);
   const configure = (id: string) => {
-    copies.keep(id);
-    setChoosing(null);
-    setPanelId(id);
-    select(id);
+    const open = () => {
+      copies.keep(id);
+      setChoosing(null);
+      setPanelId(id);
+      select(id);
+      return true;
+    };
+    if (id === panelId) open();
+    else leavePanel(open);
   };
   // A link can name a widget with ?configure=<id> (edit in place).
   useEffect(() => {
@@ -1643,6 +1665,9 @@ export default function Dashboard({
             key={panelWidget.id}
             id={panelWidget.id}
             label={labelFor(panelWidget)}
+            leaveRef={leaveRef}
+            onHeld={setPanelHeld}
+            onStay={stayInCustomize}
             onClose={() => {
               setPanelId(null);
               gridRef.current

@@ -10,7 +10,7 @@
 // just that widget (PUT /api/widgets/[id]), and after each save asks the page
 // to refresh its data so the card shows the change. Remove deletes it for
 // good, off every board (DELETE /api/widgets/[id], #318).
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import type { CardLook, WidgetInstance } from "@/lib/schema";
 import type { WidgetEditContext } from "@/lib/config/widgets";
@@ -18,12 +18,13 @@ import { deleteWidget, fetchWidgetForEditing, saveWidget } from "./admin/setting
 import { buttonClasses } from "@/lib/buttons";
 import { useConfirm } from "./admin/Confirm";
 import ReauthDialog from "./admin/ReauthDialog";
-import { keptOnceSaved, useAutosave, SaveStatus } from "./admin/useAutosave";
+import { keptOnceSaved, useAutosave, SaveStatus, type SaveState } from "./admin/useAutosave";
 import { useFeedHealth } from "./admin/FeedHealth";
 import { INSTANCE_GROUPS } from "./admin/settings/widgets";
 import CardLookSettings, { type HeadingOnBoard } from "./admin/settings/widgets/CardLookSettings";
 import { applyInstancePatch, type InstancePatch } from "./admin/settings/instancePatch";
 import { Hint } from "./admin/ui";
+import { LeaveWithout, TryAgain, useFailing } from "./Unsaved";
 import { keepBeside, showAbove } from "./inSight";
 import { isLargeNow } from "./useIsLarge";
 
@@ -39,11 +40,19 @@ const SITE_WIDE: Partial<Record<WidgetInstance["type"], { text: string; href?: s
 // A widget's own editor on Admin → Boards & widgets (#588).
 const widgetSettings = (id: string) => `/admin/boards?edit=${encodeURIComponent(id)}`;
 
+// Leaves the settings, by whatever way (#1392): at once with nothing left to
+// save, or once it's saved. What can't be is asked about first; it was lost
+// without a word. Its answer is what `go` says, or false while it waits.
+export type LeaveSettings = (go: () => boolean) => boolean;
+
 export default function WidgetPanel({
   id,
   label,
   heading,
   onLook,
+  leaveRef: ofBoard,
+  onHeld,
+  onStay,
   onClose,
   onSaved,
   onSaveFailed,
@@ -58,6 +67,12 @@ export default function WidgetPanel({
   // The look being chosen (#831), for the card on the board to wear before
   // it's saved.
   onLook?: (look: CardLook | undefined) => void;
+  // For the board to leave them by: Done, another card's settings, a link.
+  leaveRef?: RefObject<LeaveSettings | null>;
+  // Whether they've something still to save, which holds the page.
+  onHeld?: (held: boolean) => void;
+  // Keep editing was chosen, over leaving without what couldn't be saved.
+  onStay?: () => void;
   onClose: () => void;
   // A save landed: refresh the page's data.
   onSaved: () => void;
@@ -68,6 +83,8 @@ export default function WidgetPanel({
   // It's open beside a phone's view, where Hide is for phones alone (#828).
   onPhone?: boolean;
 }) {
+  const own = useRef<LeaveSettings | null>(null);
+  const leaveRef = ofBoard ?? own;
   const [context, setContext] = useState<WidgetEditContext | null>(null);
   const [error, setError] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -107,6 +124,11 @@ export default function WidgetPanel({
     };
   }, []);
 
+  const close = () => {
+    const go = () => (onClose(), true);
+    if (leaveRef.current) leaveRef.current(go);
+    else go();
+  };
   // Escape closes it, wherever focus is — unless a menu inside it, a dialog
   // over it, or the bar's Size and spacing is open.
   useEffect(() => {
@@ -118,11 +140,11 @@ export default function WidgetPanel({
         )
       )
         return;
-      onClose();
+      close();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  });
 
   return (
     <>
@@ -132,6 +154,7 @@ export default function WidgetPanel({
         ref={panelRef}
         data-editor-keep
         data-widget-panel
+        data-saves-here
         role="dialog"
         aria-labelledby="widget-panel-title"
         className="fixed inset-x-0 bottom-0 z-[48] flex max-h-[72vh] flex-col rounded-t-2xl border-t border-fg/10 bg-[var(--background)] shadow-2xl lg:inset-x-auto lg:top-0 lg:right-0 lg:max-h-none lg:w-[26rem] lg:rounded-none lg:border-t-0 lg:border-l"
@@ -147,24 +170,26 @@ export default function WidgetPanel({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            data-done
+            onClick={close}
             className={buttonClasses("ghost", "sm")}
           >
             Done
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-4 py-4">
-          {error ? (
+        {error ? (
+          <PanelBody>
             <p className="text-sm text-status-down">{error}</p>
-          ) : !context ? (
+          </PanelBody>
+        ) : !context ? (
+          <PanelBody>
             <p className="text-sm text-ink-55">Loading…</p>
-          ) : (
-            <>
-              <WidgetEditor key={context.widget.id} context={context} label={label} heading={heading} onLook={onLook} onSaved={onSaved} onSaveFailed={onSaveFailed} />
-              <RemoveWidget id={id} label={label} boards={context.boards} onRemoved={onRemoved} onPhone={onPhone} />
-            </>
-          )}
-        </div>
+          </PanelBody>
+        ) : (
+          <WidgetEditor key={context.widget.id} context={context} label={label} heading={heading} onLook={onLook} leaveRef={leaveRef} onHeld={onHeld} onStay={onStay} onSaved={onSaved} onSaveFailed={onSaveFailed}>
+            <RemoveWidget id={id} label={label} boards={context.boards} onRemoved={onRemoved} onPhone={onPhone} />
+          </WidgetEditor>
+        )}
       </div>
       {/* "Confirm it's you" (#378): re-pointing an API widget's request or a
           calendar's address asks for the password again, and the board page
@@ -177,6 +202,10 @@ export default function WidgetPanel({
   );
 }
 
+function PanelBody({ children }: { children: ReactNode }) {
+  return <div className="flex-1 overflow-y-auto px-4 py-4">{children}</div>;
+}
+
 // Mounted once the widget has loaded, so the autosave's starting point is the
 // stored widget and opening the panel saves nothing.
 function WidgetEditor({
@@ -184,15 +213,24 @@ function WidgetEditor({
   label,
   heading,
   onLook,
+  leaveRef,
+  onHeld,
+  onStay,
   onSaved,
   onSaveFailed,
+  children,
 }: {
   context: WidgetEditContext;
   label: string;
   heading?: HeadingOnBoard;
   onLook?: (look: CardLook | undefined) => void;
+  leaveRef: RefObject<LeaveSettings | null>;
+  onHeld?: (held: boolean) => void;
+  onStay?: () => void;
   onSaved: () => void;
   onSaveFailed?: () => void;
+  // Under the settings: Remove widget.
+  children: ReactNode;
 }) {
   const [widget, setWidget] = useState<WidgetInstance>(context.widget);
   const { status, error, saveNow, canSaveNow } = useAutosave(widget, async (next, opts) => {
@@ -204,10 +242,12 @@ function WidgetEditor({
     }
     onSaved();
   });
+  const failing = useFailing(status);
+  const { asked, stay, drop } = useLeaving(leaveRef, { status, failing, saveNow }, onHeld, onStay);
   const feedHealth = useFeedHealth(widget.type === "feed");
   const group = INSTANCE_GROUPS.find((g) => g.type === widget.type);
   const siteWide = SITE_WIDE[widget.type];
-  return (
+  const settings = (
     // Its fields save as they're typed: kept once saved, so a load of the
     // page to show another device's change loses nothing (whenFree.ts).
     <div data-text-kept={keptOnceSaved(status)} className="flex flex-col gap-4">
@@ -262,7 +302,7 @@ function WidgetEditor({
       {/* The manual option beside the autosave, as on the admin's pages
           (#589). */}
       <div className="flex min-h-8 items-center justify-between gap-3 text-xs">
-        <span className="text-ink-50">{status === "idle" ? "Changes save as you make them" : <SaveStatus status={status} error={error} />}</span>
+        <span className="text-ink-50">{failing ? "Not saved yet" : status === "idle" ? "Changes save as you make them" : <SaveStatus status={status} error={error} />}</span>
         <button type="button" onClick={saveNow} disabled={!canSaveNow} className={buttonClasses("ghost", "sm")}>
           Save now
         </button>
@@ -271,6 +311,107 @@ function WidgetEditor({
       <p className="text-xs text-ink-55">Undo and Revert are for the layout: they leave what you change here as it is.</p>
     </div>
   );
+  return (
+    <>
+      {/* Over the settings, in sight however far down them (#1392): it was
+          said under the last of them. */}
+      {failing && (
+        <div className="flex shrink-0 flex-col gap-2 border-b border-fg/10 px-4 py-2">
+          <div className="flex items-center justify-between gap-3">
+            <SaveStatus status={status} error={error} />
+            <TryAgain saveNow={saveNow} />
+          </div>
+          {asked && (
+            <LeaveWithout
+              onStay={stay}
+              onLeave={drop}
+              leaveTitle="Leave these settings as they were last saved"
+              className="flex flex-wrap items-center gap-2 pb-1 text-sm text-ink-80"
+            />
+          )}
+        </div>
+      )}
+      <PanelBody>
+        {settings}
+        {children}
+      </PanelBody>
+    </>
+  );
+}
+
+// Every way out of the settings (#1392), as the layout editor's own leaving
+// goes: what's still to be saved is, and what couldn't be is tried again, and
+// if it still can't, it's asked whether to go without it.
+function useLeaving(
+  leaveRef: RefObject<LeaveSettings | null>,
+  { status, failing, saveNow }: { status: SaveState; failing: boolean; saveNow: () => void },
+  onHeld?: (held: boolean) => void,
+  onStay?: () => void
+) {
+  const [leaving, setLeaving] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const goRef = useRef<(() => boolean) | null>(null);
+  const dropped = useRef(false);
+  const held = status === "saving" || status === "error";
+  // Tried again, or typed on: they're staying.
+  const [was, setWas] = useState(status);
+  if (was !== status) {
+    setWas(status);
+    if (was === "error" && asked) setAsked(false);
+  }
+  const now = useRef({ held, saveNow });
+  useEffect(() => {
+    now.current = { held, saveNow };
+  });
+  const leave = useCallback<LeaveSettings>((go) => {
+    if (!now.current.held) return go();
+    goRef.current = go;
+    setLeaving(true);
+    now.current.saveNow();
+    return false;
+  }, []);
+  useEffect(() => {
+    leaveRef.current = leave;
+    return () => {
+      leaveRef.current = null;
+    };
+  }, [leaveRef, leave]);
+  // Once the save it waited for has settled.
+  const heard = leaving && status !== "saving";
+  useEffect(() => {
+    if (!heard) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLeaving(false);
+    if (status === "error") return setAsked(true);
+    goRef.current?.();
+    goRef.current = null;
+  }, [heard, status]);
+  useEffect(() => {
+    onHeld?.(held);
+    return () => onHeld?.(false);
+  }, [held, onHeld]);
+  useEffect(() => {
+    if (!failing) return;
+    // The browser asks before a reload, or the tab's closing, loses it.
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!dropped.current) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [failing]);
+  const stay = () => {
+    goRef.current = null;
+    setAsked(false);
+    onStay?.();
+  };
+  const drop = () => {
+    const go = goRef.current;
+    goRef.current = null;
+    dropped.current = true;
+    setAsked(false);
+    go?.();
+  };
+  return { asked, stay, drop };
 }
 
 // Delete the widget for good: its content, and its place on every board.

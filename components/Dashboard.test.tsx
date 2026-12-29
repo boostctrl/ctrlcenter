@@ -25,7 +25,7 @@ vi.mock("./admin/settingsApi", () => ({
   createWidget: vi.fn(),
   duplicateWidget: vi.fn(),
   deleteWidget: vi.fn(async () => {}),
-  fetchWidgetForEditing: vi.fn(),
+  fetchWidgetForEditing: vi.fn(() => new Promise(() => {})),
   saveWidget: vi.fn(async () => {}),
 }));
 
@@ -1135,6 +1135,133 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
   });
 });
 
+// #1392: what was typed there was lost without a question, by any way out.
+describe("Dashboard's editor, a card's settings that couldn't be saved", () => {
+  const note = (id: string) => ({ id, type: "notes" as const, visibility: "public" as const, title: `Card ${id}`, content: id });
+  const data = {
+    ...DATA,
+    instances: { a: note("a"), b: note("b") },
+    names: { a: "Card a", b: "Card b" },
+  } as unknown as HomeData;
+  afterEach(async () => {
+    const api = await import("./admin/settingsApi");
+    vi.mocked(api.fetchWidgetForEditing).mockReset();
+    vi.mocked(api.saveWidget).mockReset().mockResolvedValue();
+  });
+  const editor = () => screen.queryByRole("toolbar", { name: "Layout editor" });
+  const panel = (card = "a") => screen.queryByRole("dialog", { name: new RegExp(`^Card ${card}`) });
+  const title = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Card title" });
+  const inPanel = (name: string) => within(panel()!).getByRole("button", { name });
+  // Card a's settings open, typed in, not saved, and typed in again.
+  const failing = async (times: number) => {
+    const api = await import("./admin/settingsApi");
+    vi.mocked(api.fetchWidgetForEditing).mockImplementation(async (id) => ({ widget: note(id), groups: [], tags: [], integrations: [], boards: ["Home"] }) as never);
+    const save = vi.mocked(api.saveWidget).mockReset().mockResolvedValue();
+    for (let i = 0; i < times; i++) save.mockRejectedValueOnce(new Error("Failed to save the widget"));
+    Element.prototype.scrollIntoView = () => {};
+    const user = userEvent.setup();
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <EditModeProvider isAdmin initialEditing>
+          <CustomizeProvider>
+            <Menu />
+            <main>
+              <Dashboard boardId="home" isHome widgets={["a", "b"].map((id) => ({ id, type: "notes" as const, span: 12, hidden: false }))} data={data} />
+            </main>
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+    await user.click(screen.getByRole("group", { name: "Card a" }));
+    await user.click(screen.getByRole("button", { name: /^Configure/ }));
+    await user.type(await screen.findByRole("textbox", { name: "Card title" }), "!");
+    await user.click(inPanel("Save now"));
+    await within(panel()!).findByText("Couldn't save");
+    await user.type(title(), "?");
+    return { user, sent: () => save.mock.calls.map(([w]) => (w as { title?: string }).title) };
+  };
+  const ways: [string, (user: ReturnType<typeof userEvent.setup>) => Promise<unknown>][] = [
+    ["its Done", (user) => user.click(inPanel("Done"))],
+    ["Escape", (user) => user.keyboard("{Escape}")],
+    ["the editor's Done", (user) => user.click(within(editor()!).getByRole("button", { name: "Done" }))],
+    ["Just for me", (user) => user.click(sideButton("Just for me"))],
+    ["a link", (user) => user.click(screen.getByRole("button", { name: "Found" }))],
+    [
+      "another card's Configure",
+      async (user) => {
+        await user.click(screen.getByRole("group", { name: "Card b" }));
+        await user.click(screen.getByRole("button", { name: /^Configure/ }));
+      },
+    ],
+  ];
+
+  it.each(ways)("asks by %s, once they've been tried again", async (_, leave) => {
+    const push = vi.spyOn(router, "push");
+    const { user, sent } = await failing(2);
+    await leave(user);
+    const asks = await within(panel()!).findByRole("alert");
+    expect(asks.textContent).toContain("Your last changes couldn't be saved. Leaving now loses them.");
+    expect(sent()).toEqual(["Card a!", "Card a!?"]);
+    expect(document.activeElement).toBe(inPanel("Keep editing"));
+    await user.click(inPanel("Keep editing"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(title().value).toBe("Card a!?");
+    expect(editor()).not.toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    // Saved from there, nothing's asked, nor goes where they were going.
+    await user.click(inPanel("Try again"));
+    await within(panel()!).findByText("Saved");
+    expect(panel()).not.toBeNull();
+    expect(editor()).not.toBeNull();
+    push.mockRestore();
+  });
+
+  it.each(ways)("goes by %s without them when that's chosen, and sends nothing more", async (way, leave) => {
+    const push = vi.spyOn(router, "push");
+    const { user, sent } = await failing(2);
+    await leave(user);
+    await user.click(await screen.findByRole("button", { name: "Leave without them" }));
+    expect(panel()).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    if (way.startsWith("another")) await waitFor(() => expect(panel("b")).not.toBeNull());
+    expect(editor() === null).toBe(way === "the editor's Done" || way === "Just for me");
+    expect(screen.queryByText("Customizing.") !== null).toBe(way === "Just for me");
+    expect(push.mock.calls).toEqual(way === "a link" ? [["/found"]] : []);
+    await act(() => new Promise((r) => setTimeout(r, 700)));
+    expect(sent()).toHaveLength(2);
+    push.mockRestore();
+  });
+
+  it.each(ways)("goes by %s once they're saved, without asking", async (way, leave) => {
+    const push = vi.spyOn(router, "push");
+    const { user, sent } = await failing(1);
+    await leave(user);
+    await waitFor(() => expect(panel()).toBeNull());
+    expect(sent()).toEqual(["Card a!", "Card a!?"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    if (way === "a link") expect(push.mock.calls).toEqual([["/found"]]);
+    if (way.startsWith("another")) await waitFor(() => expect(panel("b")).not.toBeNull());
+    push.mockRestore();
+  });
+
+  it("says so over the settings, and has the browser ask before a reload until they're saved", async () => {
+    const { user } = await failing(1);
+    const reload = () => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    // While what's typed since waits its turn too.
+    const again = inPanel("Try again");
+    expect(again.closest(".overflow-y-auto")).toBeNull();
+    expect(reload()).toBe(true);
+    await user.click(again);
+    await within(panel()!).findByText("Saved");
+    expect(reload()).toBe(false);
+    expect(document.activeElement).toBe(inPanel("Done"));
+  });
+});
+
 // #1182: other boards' widgets read as hidden on this one.
 describe("Dashboard's editor, what's not on the live page", () => {
   it("folds away what's on other boards, says which, and tells two tiles apart", () => {
@@ -1325,7 +1452,7 @@ describe("Dashboard's editor with several cards selected", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     // In the tray, with its settings.
     expect(order()).toBe("abcde");
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Layout editor" })).getByRole("button", { name: "Done" }));
     expect(deleteWidget).not.toHaveBeenCalled();
   });
 
@@ -2273,6 +2400,7 @@ describe("Dashboard's cards with a look of their own", () => {
     // Still what the panel says, while it's open.
     expect(looks("Card b")).toContain("look-borderless");
     await user.click(within(screen.getByRole("dialog", { name: /Card b/ })).getByRole("button", { name: "Done" }));
+    await user.click(await screen.findByRole("button", { name: "Leave without them" }));
     await waitFor(() => expect(looks("Card b")).toEqual([]));
     vi.mocked(api.saveWidget).mockReset();
   });

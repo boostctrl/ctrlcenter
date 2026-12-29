@@ -102,7 +102,7 @@ what you changed under Permissions doesn't carry back.
 - **The Media page shows what's new sooner, and reads better** (#1151): Plex and Jellyfin are asked every two minutes, not five, an upright tablet has rows to swipe as a phone does, and a finger gets a long title whole.
 - **The Media page's cards keep their words** (#1246) on a card that's short or narrow, and tell an admin which service couldn't be read.
 - **The sign-in page has no *Back to dashboard* where a visitor has none** (#1250).
-- **The board editor asks before you lose a change that couldn't be saved** (#1392, #1386), by a link, its Board menu or Back, as it did by *Done*, and has *Try again* beside where it says so.
+- **The board editor asks before you lose a change that couldn't be saved** (#1392, #1386), a card's settings included, whichever way you leave, and has *Try again* beside where it says so.
 - **The search finds Customize and the layout editor** (#1392), by “customize”, “layout” or “edit this dashboard”.
 - **The board editor fits an upright tablet, and starts an empty board** (#1392, #1386): its bar shows every button there, and *Add widget* is where the cards go. A card has one name on both sides of Customize, and stays wide enough to read.
 - **A calendar's settings say why a switch shows nothing** (#1248): no country for the holidays, the Media page off, or no Sonarr feeding it. A kiosk names the calendar it can't read, and what's slow to answer appears within seconds.

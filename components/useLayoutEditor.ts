@@ -163,6 +163,8 @@ function inTextField(target: EventTarget | null): boolean {
   return !["checkbox", "radio", "range", "button", "submit", "reset"].includes(type);
 }
 
+const NO_SETTINGS = (go: () => boolean) => go();
+
 export function useLayoutEditor({
   boardId,
   isHome,
@@ -172,6 +174,8 @@ export function useLayoutEditor({
   gridRef,
   onHistory,
   onTakenIn,
+  leaveSettings = NO_SETTINGS,
+  settingsHeld = false,
 }: {
   // The board being edited (#298), and whether it's the first board, which
   // Reset returns to the stock arrangement (any other board resets to empty).
@@ -188,6 +192,11 @@ export function useLayoutEditor({
   onHistory?: (kind: "undo" | "redo", before: EditableLayout, after: EditableLayout, back: ReturnType<typeof shownAgain>) => void;
   // Told when a change made elsewhere came into the layout (#1314).
   onTakenIn?: () => void;
+  // Closes a card's settings, open beside the board, on the way out of the
+  // editor, then goes on (WidgetPanel's LeaveSettings), and whether they have
+  // something still to save, which holds the page too (#1392).
+  leaveSettings?: (go: () => boolean) => boolean;
+  settingsHeld?: boolean;
 }) {
   const onHistoryRef = useRef(onHistory);
   const onTakenInRef = useRef(onTakenIn);
@@ -772,7 +781,7 @@ export function useLayoutEditor({
   // closes or asks. `keep`: left for Customize's Just for me, to come back
   // to: Undo, Redo and what Revert goes back to are kept for it, as for a
   // look as a visitor (#1206), where Done lets them go (#1389's try-out).
-  const finishEditing = useCallback((keep: boolean): boolean => {
+  const finishLayout = useCallback((keep: boolean): boolean => {
     goingRef.current = null;
     if (newerRef.current) return toChoice();
     if (failedRef.current) {
@@ -806,7 +815,7 @@ export function useLayoutEditor({
   // To another page: another board from the menu, a link, or Back. As Done
   // does, what failed to save is tried again first, and it's asked whether to
   // go without it; it was lost without a word (#1392). Whether it went.
-  const leaveFor = useCallback((go: () => void): boolean => {
+  const leaveLayout = useCallback((go: () => void): boolean => {
     if (editingRef.current && newerRef.current) return toChoice();
     if (!editingRef.current || (!failedRef.current && !leavingRef.current)) {
       go();
@@ -819,6 +828,9 @@ export function useLayoutEditor({
     }
     return false;
   }, []);
+  // A card's settings first, open beside it (#1392).
+  const finishEditing = useCallback((keep: boolean) => leaveSettings(() => finishLayout(keep)), [leaveSettings, finishLayout]);
+  const leaveFor = useCallback((go: () => void) => leaveSettings(() => leaveLayout(go)), [leaveSettings, leaveLayout]);
   const doneEditing = useCallback(() => finishEditing(false), [finishEditing]);
   const leaveEditing = useCallback(() => finishEditing(true), [finishEditing]);
 
@@ -832,8 +844,8 @@ export function useLayoutEditor({
     const go = goingRef.current;
     goingRef.current = null;
     if (go) go();
-    else finishEditing(leavingKeepsRef.current);
-  }, [heard, saveStatus, finishEditing]);
+    else finishLayout(leavingKeepsRef.current);
+  }, [heard, saveStatus, finishLayout]);
   // The board as it's stored, without what couldn't be saved. A card made
   // since is stored too, and waits in the tray as it would after a reload.
   const leaveUnsaved = useCallback(() => {
@@ -853,7 +865,7 @@ export function useLayoutEditor({
     go();
   }, [doneEditing]);
   const unsaved = editing && failing;
-  useHeldPage(unsaved || (editing && leaving), leaveFor);
+  useHeldPage(unsaved || (editing && (leaving || settingsHeld)), leaveFor);
   useEffect(() => {
     if (!unsaved) return;
     // The browser asks before a reload, or the tab's closing, loses it.
