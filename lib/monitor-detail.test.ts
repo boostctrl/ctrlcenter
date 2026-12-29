@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getServiceDetail, liteIntegrationTarget } from "./monitor-detail";
+import { getMonitorSnapshot } from "./monitor";
 import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
+import type { GluetunSnapshot } from "./services/gluetun";
+import { guardVerdict } from "./vpn-guard";
 
 // A Gluetun's page (#205): its own reading, with the qBittorrent it guards
 // taken from that integration's snapshot.
@@ -101,6 +104,41 @@ describe("a detail read during an outage", () => {
     }
   });
 
+  // The card's tunnel beside the page's own older look at qBittorrent said
+  // torrents were getting out past a VPN that had only changed its address.
+  it("has the qBittorrent behind it as it is now, whichever reading of the tunnel is shown", async () => {
+    vi.useFakeTimers({ now: 1_000_000, toFake: ["Date"] });
+    try {
+      const at = (address: string, tunnelDown = false) =>
+        vi.stubGlobal(
+          "fetch",
+          vi.fn(async (input: RequestInfo | URL) => {
+            const url = new URL(String(input));
+            if (url.host === "gluetun.local:8000") {
+              if (tunnelDown) throw new TypeError("fetch failed");
+              return new Response(JSON.stringify(url.pathname === "/v1/publicip/ip" ? { public_ip: address } : { status: "running" }));
+            }
+            if (url.pathname === "/api/v2/auth/login") return new Response("Ok.", { headers: { "set-cookie": "SID=abc; path=/" } });
+            return new Response(
+              JSON.stringify({ rid: 1, full_update: true, torrents: { h1: { name: "t", state: "downloading" } }, server_state: { dl_info_speed: 9000, up_info_speed: 0, last_external_address_v4: address } })
+            );
+          })
+        );
+      const verdict = async () => guardVerdict((await vpn()).data as GluetunSnapshot);
+      at("203.0.113.1");
+      expect(await verdict()).toMatchObject({ level: "ok", compared: true });
+      vi.setSystemTime(4_600_000);
+      at("203.0.113.2");
+      await getMonitorSnapshot(list(), false);
+      at("203.0.113.2", true);
+      vi.setSystemTime(4_900_000);
+      expect(await vpn()).toMatchObject({ readAt: 4_600_000, data: { publicIp: "203.0.113.2" } });
+      expect(await verdict()).toMatchObject({ level: "ok", exposed: false, compared: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("has none from another address, nor from before it was turned off, nor before its first", async () => {
     await vpn();
     goDown();
@@ -109,6 +147,79 @@ describe("a detail read during an outage", () => {
     expect(await getServiceDetail("vpn", list({ enabled: false }), false)).toBeNull();
     expect((await vpn()).data).toBeNull();
     expect((await getServiceDetail("sonarr", list(), false))!.data).toBeNull();
+  });
+});
+
+// #1484: an Unraid's page showed the disks as they were when it was last
+// open, and its card as they were a minute ago.
+describe("an outage while the card has the newer reading", () => {
+  const tower = integrationSchema.parse({ id: "tower", type: "unraid", url: "http://tower.local", apiKey: "k" });
+  const answers = (kilobytes: { free: number; total: number }) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_: unknown, init?: RequestInit) => {
+        const { query } = JSON.parse(String(init?.body)) as { query: string };
+        const free = String(kilobytes.free);
+        const data = /\bvms\b/.test(query)
+          ? { vms: { domains: [{ id: "v1", name: "Haos", state: "RUNNING" }] } }
+          : /\barray\b/.test(query)
+            ? { array: { state: "STARTED", capacity: { kilobytes: { free, used: String(kilobytes.total - kilobytes.free), total: String(kilobytes.total) } }, boot: null, parities: [], disks: [], caches: [] } }
+            : {};
+        return new Response(JSON.stringify({ data }), { headers: { "content-type": "application/json" } });
+      })
+    );
+  const goDown = () => vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("fetch failed"))));
+  const page = async () => {
+    const r = await getServiceDetail("tower", [tower], false);
+    return r?.service === "unraid" ? r : null;
+  };
+
+  it("shows the card's, with what only the page reads as it last was", async () => {
+    vi.useFakeTimers({ now: 1_000_000, toFake: ["Date"] });
+    try {
+      answers({ free: 18e9, total: 34e9 });
+      const before = (await page())!;
+      expect(before.data?.vms).toHaveLength(1);
+      vi.setSystemTime(1_300_000);
+      answers({ free: 3e9, total: 18e9 });
+      await getMonitorSnapshot([tower], false);
+      goDown();
+      vi.setSystemTime(1_600_000);
+      const during = (await page())!;
+      expect(during.error).toBeTruthy();
+      expect(during.readAt).toBe(1_300_000);
+      expect(before.data!.array.free).toBe(18e12);
+      expect(during.data!.array.free).toBe(3e12);
+      expect(during.data!.vms).toEqual(before.data!.vms);
+      // Which the page says, as they're older than the rest.
+      expect([before.data!.vmsEarlier, during.data!.vmsEarlier]).toEqual([undefined, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the card's when the page was never open, without the VMs", async () => {
+    answers({ free: 3e9, total: 18e9 });
+    await getMonitorSnapshot([tower], false);
+    goDown();
+    const during = (await page())!;
+    expect(during.error).toBeTruthy();
+    expect(during.data).toMatchObject({ array: { free: 3e12 }, vms: null, system: null, vmsEarlier: true });
+  });
+
+  it("shows the page's own when that's the newer", async () => {
+    vi.useFakeTimers({ now: 1_000_000, toFake: ["Date"] });
+    try {
+      answers({ free: 18e9, total: 34e9 });
+      await getMonitorSnapshot([tower], false);
+      vi.setSystemTime(1_300_000);
+      answers({ free: 3e9, total: 18e9 });
+      const before = (await page())!;
+      goDown();
+      expect(await page()).toMatchObject({ readAt: 1_300_000, data: { array: before.data!.array } });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

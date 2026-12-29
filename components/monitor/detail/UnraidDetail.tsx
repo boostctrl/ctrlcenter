@@ -527,11 +527,13 @@ export default function UnraidDetail({
             )}
           </Section>
 
-          <Section title="VMs" count={data.vms?.length} flush>
+          <Section title="VMs" count={data.vms?.length} description={data.vmsEarlier && data.vms ? "From an earlier reading than the rest: only this page asks for them." : undefined} flush>
             {data.vms === null ? (
               <EmptyRow>
                 {refused.vms
                   ? `${refused.vms}.`
+                  : data.vmsEarlier
+                  ? "Not read before Unraid stopped answering: only this page asks for them."
                   : a.started
                   ? "Unraid didn't list its VMs: the VM Manager may be off, or the API key can't read them."
                   : "VMs start with the array: start the array to run them."}

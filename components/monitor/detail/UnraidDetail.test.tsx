@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmProvider } from "@/components/admin/Confirm";
 import type { UnraidContainer, UnraidDetail as UnraidDetailData, UnraidDisk } from "@/lib/services/unraid";
@@ -146,6 +146,15 @@ describe("UnraidDetail (#1133)", () => {
     expect(within(containers.getByText("nextcloud").closest("li")!).getByText("Update")).toBeTruthy();
     const vms = within(section("VMs"));
     expect(vms.getByText("Shut off")).toBeTruthy();
+    expect(vms.queryByText(/an earlier reading/)).toBeNull();
+  });
+
+  it("says when the VMs are from before the rest, or weren't read at all", () => {
+    mount(data({ vmsEarlier: true }));
+    expect(within(section("VMs")).getByText("From an earlier reading than the rest: only this page asks for them.")).toBeTruthy();
+    cleanup();
+    mount(data({ vmsEarlier: true, vms: null }));
+    expect(within(section("VMs")).getByText(/^Not read before Unraid stopped answering/)).toBeTruthy();
   });
 
   it("says what it couldn't read, and a stopped array", () => {

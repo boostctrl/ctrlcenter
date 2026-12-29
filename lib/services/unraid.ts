@@ -171,6 +171,9 @@ export type UnraidDetail = UnraidSnapshot & {
   // Null when they couldn't be read: the VM Manager off, or the key.
   vms: UnraidVm[] | null;
   system: UnraidSystem | null;
+  // The VMs are as they were at an earlier reading than the rest, or had none
+  // (unraidDetailFrom).
+  vmsEarlier?: true;
 };
 
 export const UNRAID_DISK_CAP = 64;
@@ -692,6 +695,22 @@ export async function getUnraidDetail(cfg: UnraidConfig): Promise<UnraidDetail> 
     ...snapshot,
     vms: vmsR.status === "fulfilled" ? vmsR.value : null,
     system: systemR.status === "fulfilled" ? systemR.value : null,
+    ...(Object.keys(refused).length > 0 ? { refused } : {}),
+  };
+}
+
+// The page's data from a newer reading of the card's (#1484): everything but
+// the VMs and the system, which only the page reads and so are its last ones,
+// if it has any. The VMs are marked as older than the rest, and how busy it was
+// then goes: it's of a moment that's over.
+export function unraidDetailFrom(snapshot: UnraidSnapshot, last: UnraidDetail | null): UnraidDetail {
+  const { vms, system } = last?.refused ?? {};
+  const refused = { ...snapshot.refused, ...(vms ? { vms } : {}), ...(system ? { system } : {}) };
+  return {
+    ...snapshot,
+    vms: last?.vms ?? null,
+    system: last?.system ? { ...last.system, cpuLoad: null, memoryUsed: null } : null,
+    ...(!last || last.vms || last.vmsEarlier ? { vmsEarlier: true as const } : {}),
     ...(Object.keys(refused).length > 0 ? { refused } : {}),
   };
 }

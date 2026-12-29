@@ -38,7 +38,7 @@ import {
   probeTruenas,
   type TruenasSnapshot,
 } from "./truenas";
-import { getUnraidDetail, getUnraidSnapshot, probeUnraid, type UnraidDetail, type UnraidSnapshot } from "./unraid";
+import { getUnraidDetail, getUnraidSnapshot, probeUnraid, unraidDetailFrom, type UnraidDetail, type UnraidSnapshot } from "./unraid";
 import { getProxmoxDetail, getProxmoxSnapshot, probeProxmox, type ProxmoxDetail, type ProxmoxSnapshot } from "./proxmox";
 import { getDockerDetail, getDockerSnapshot, probeDocker, type DockerDetail, type DockerSnapshot } from "./docker";
 import { getHomeAssistantSnapshot, probeHomeAssistant, type HomeAssistantSnapshot } from "./homeassistant";
@@ -128,6 +128,10 @@ export type ServiceDefinition<T, D> = {
   snapshot: (cfg: ResolvedIntegration) => Promise<T>;
   // The detail page's data; a type without a richer read reuses its snapshot.
   detail: (cfg: ResolvedIntegration) => Promise<D>;
+  // The page's data from a reading of the card's, and the page's own last
+  // one, where the card reads all the page does or nearly: what the page
+  // falls back on in an outage when the card's reading is the newer (#1484).
+  fromCard?: (snapshot: T, last: D | null) => D | null;
   // Fresh reachability check with as-typed (unsaved) form values.
   probe: (fields: ProbeFields) => Promise<ProbeResult>;
 };
@@ -156,6 +160,7 @@ export const SERVICES: {
   adguard: {
     snapshot: (cfg) => getAdguardSnapshot(cfg),
     detail: (cfg) => getAdguardSnapshot(cfg),
+    fromCard: (s) => s,
     probe: ({ url, username, password }) => probeAdguard({ url, username, password }),
   },
   npm: {
@@ -197,6 +202,7 @@ export const SERVICES: {
   homeassistant: {
     snapshot: (cfg) => getHomeAssistantSnapshot(cfg),
     detail: (cfg) => getHomeAssistantSnapshot(cfg),
+    fromCard: (s) => s,
     probe: ({ url, apiKey }) => probeHomeAssistant({ url, apiKey }),
   },
   truenas: {
@@ -207,6 +213,7 @@ export const SERVICES: {
   unraid: {
     snapshot: (cfg) => getUnraidSnapshot(cfg),
     detail: (cfg) => getUnraidDetail(cfg),
+    fromCard: unraidDetailFrom,
     probe: ({ url, apiKey, allowInsecureTls }) => probeUnraid({ url, apiKey, allowInsecureTls }),
   },
   proxmox: {
@@ -223,6 +230,8 @@ export const SERVICES: {
   gluetun: {
     snapshot: (cfg) => getGluetunSnapshot(cfg),
     detail: (cfg) => getGluetunSnapshot(cfg),
+    // What it guards is put on both by lib/monitor-detail.ts.
+    fromCard: (s) => s,
     probe: ({ url, apiKey }) => probeGluetun({ url, apiKey }),
   },
   ...(Object.fromEntries(

@@ -14,9 +14,9 @@
 // registry's `detail`) and the body.
 
 import type { Integration } from "./schema";
-import { isServiceConfigured, serviceFingerprint, SERVICES, type DetailData, type ServiceId } from "./services/registry";
+import { isServiceConfigured, serviceFingerprint, SERVICES, type DetailData, type ServiceDefinition, type ServiceId } from "./services/registry";
 import { guardedBy, integrationLabels, SERVICE_META } from "./services/ids";
-import { getMonitorSnapshot, guardedClient } from "./monitor";
+import { getMonitorSnapshot, guardedClient, lastSnapshot } from "./monitor";
 import { resolveIntegration } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
@@ -71,6 +71,18 @@ export function liteIntegrationTarget(id: string, integrations: Integration[], a
 type LastDetail = { fingerprint: string; data: unknown; at: number };
 const lastDetails = globalSingleton<Map<string, LastDetail>>("__ctrlcenterLastDetails", () => new Map());
 
+// The newer of the page's last reading and its card's, where the card's can
+// stand in for the page's (#1484): the card is read on while the page isn't
+// open, so an Unraid's page showed its disks as they were the day before,
+// and its card as they were a minute ago.
+function newest(integration: Integration, own: LastDetail | null): Pick<LastDetail, "data" | "at"> | null {
+  const card = lastSnapshot(integration);
+  if (!card || (own && own.at >= card.at)) return own;
+  const { fromCard } = SERVICES[integration.type] as ServiceDefinition<unknown, unknown>;
+  const data = fromCard?.(card.data, own?.data ?? null);
+  return data ? { data, at: card.at } : own;
+}
+
 // Fetch one configured integration's detail, by id (its Monitor URL, #300).
 // Returns null when there's no such integration or it isn't configured (the
 // page 404s); an unreachable one resolves to a result carrying the error,
@@ -104,34 +116,37 @@ export async function getServiceDetail(
     lastDetails.set(id, { fingerprint, data, at: Date.now() });
     return { ...base, data, error: null } as DetailResult;
   };
+  // A Gluetun's page shows what it guards too (#205): the qBittorrent behind
+  // it, from the snapshot the Monitor's cache holds. As it is now, as on the
+  // card, beside a kept reading of the tunnel too: an older one of it said it
+  // was exposed once the VPN had come back at another address.
+  const guarded = async (data: unknown): Promise<unknown> => {
+    if (integration.type !== "gluetun") return data;
+    const { guarding: _old, ...tunnel } = data as DetailData["gluetun"];
+    void _old;
+    const behind = guardedBy(integration, integrations);
+    const client = behind ? guardedClient((await getMonitorSnapshot([behind], actionsEnabled))[0]) : null;
+    // Named as the whole list names it ("qBittorrent 2").
+    return client ? { ...tunnel, guarding: { ...client, label: integrationLabels(integrations)[client.id] } } : tunnel;
+  };
   try {
     const data = await SERVICES[integration.type].detail(resolved);
-    // A Gluetun's page shows what it guards too (#205): the qBittorrent
-    // behind it, from the snapshot the Monitor's cache holds.
-    if (integration.type === "gluetun") {
-      const behind = guardedBy(integration, integrations);
-      const client = behind ? guardedClient((await getMonitorSnapshot([behind], actionsEnabled))[0]) : null;
-      // Named as the whole list names it ("qBittorrent 2").
-      if (client) {
-        const guarding = { ...client, label: integrationLabels(integrations)[client.id] };
-        return read({ ...data, guarding });
-      }
-    }
     // A UniFi's page counts its devices against those it allows offline
     // (#723).
     if (integration.type === "unifi") {
       const d = data as DetailData["unifi"];
       return read({ ...d, devices: { ...d.devices, allowed: integration.offlineAllowed ?? 0 } });
     }
-    return read(data);
+    return read(await guarded(data));
   } catch (e) {
     const reason = e instanceof ServiceError ? e.message : "Detail failed";
     if (!(e instanceof ServiceError)) {
       log.warn("monitor detail error", { integration: id, reason: errorReason(e) });
     }
     // Another config's is the wrong target's now.
-    const last = lastDetails.get(id);
-    if (last?.fingerprint === fingerprint) return { ...base, data: last.data, error: reason, readAt: last.at } as DetailResult;
+    const own = lastDetails.get(id);
+    const last = newest(integration, own?.fingerprint === fingerprint ? own : null);
+    if (last) return { ...base, data: await guarded(last.data), error: reason, readAt: last.at } as DetailResult;
     return { ...base, data: null, error: reason } as DetailResult;
   }
 }

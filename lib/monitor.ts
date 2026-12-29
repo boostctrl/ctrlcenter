@@ -207,6 +207,13 @@ function statusFor(integration: Integration, actionsEnabled: boolean, waitMs: nu
   );
 }
 
+// The last good snapshot of an integration as it's set up now, and when it was
+// read, without reading it: what its page falls back on (#1484).
+export function lastSnapshot(integration: Integration): { data: unknown; at: number } | null {
+  const kept = snapshots.peek(servicePrefix(integration.id) + serviceFingerprint(integration));
+  return kept?.value.data != null ? { data: kept.value.data, at: kept.value.readAt ?? kept.at } : null;
+}
+
 // Drop an integration's cached snapshot so the next read fetches fresh data.
 // Called right after a write action (#201/#202/#203): otherwise the card's
 // post-action refetch would serve the still-cached snapshot for up to a TTL,
