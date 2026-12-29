@@ -19,6 +19,20 @@ export type ShelfItem = {
 // stays as it's renamed.
 export type ShelfLibrary = { id: string; name: string };
 
+// Libraries to choose from, with those of one name told apart (#1478): by
+// what's in them ("Kids (films)", "Kids (shows)"), and with a number, in the
+// server's order, where that's the same too.
+type HeldLibrary = ShelfLibrary & { holds: "films" | "shows" | "films and shows" };
+export function namedApart(found: HeldLibrary[]): ShelfLibrary[] {
+  const name = (l: HeldLibrary) => l.name.trim().toLowerCase();
+  return found.map((l) => {
+    const namesakes = found.filter((x) => name(x) === name(l));
+    if (namesakes.length === 1) return { id: l.id, name: l.name };
+    const alike = namesakes.filter((x) => x.holds === l.holds);
+    return { id: l.id, name: `${l.name} (${l.holds}${alike.length > 1 ? ` ${alike.indexOf(l) + 1}` : ""})` };
+  });
+}
+
 // A title as it's shown. One a server never matched can be the file's own
 // path, which is the server's business (#1151): its last part, without the
 // extension.

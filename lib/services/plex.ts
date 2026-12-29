@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { readCappedBytes } from "../fetch-body";
 import { plexStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
-import { shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
+import { namedApart, shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
 
 export type PlexConfig = { url: string; apiKey: string };
 
@@ -353,10 +353,14 @@ export async function getPlexShelf(cfg: PlexConfig, leftOut: readonly string[] =
 // The libraries that feed it: films and shows, a home video's among them.
 export async function getPlexLibraries(cfg: PlexConfig): Promise<ShelfLibrary[]> {
   const raw = await plexJson<Container<unknown>>(cfg, "/library/sections");
-  return items<RawSection>(raw?.MediaContainer, "Directory").flatMap((s) => {
-    const id = str(s.key, 12);
-    return /^\d+$/.test(id) && ["movie", "show"].includes(str(s.type, 20)) ? [{ id, name: str(s.title, 120) || "Library" }] : [];
-  });
+  return namedApart(
+    items<RawSection>(raw?.MediaContainer, "Directory").flatMap((s) => {
+      const id = str(s.key, 12);
+      const type = str(s.type, 20);
+      if (!/^\d+$/.test(id) || !["movie", "show"].includes(type)) return [];
+      return [{ id, name: str(s.title, 120) || "Library", holds: type === "movie" ? ("films" as const) : ("shows" as const) }];
+    })
+  );
 }
 
 // An item's artwork, for the page (#664): fetched with the token through

@@ -13,7 +13,7 @@ import { globalSingleton } from "../singleton";
 import { log, errorReason } from "../log";
 import { readCappedBytes } from "../fetch-body";
 import { jellyfinStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
-import { shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
+import { namedApart, shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
 
 export type JellyfinConfig = { url: string; apiKey: string };
 
@@ -419,12 +419,16 @@ export async function getJellyfinLibraries(cfg: JellyfinConfig): Promise<ShelfLi
   const raw = await jellyfinJson<unknown>(cfg, "/Library/VirtualFolders");
   // Music, books and photos first out, so a server with many of those has its
   // films and shows all there.
-  return (Array.isArray(raw) ? (raw as RawFolder[]) : [])
+  const found = (Array.isArray(raw) ? (raw as RawFolder[]) : [])
     .flatMap((f) => {
       const id = itemId(f?.ItemId);
-      return id && ["movies", "tvshows", "mixed", ""].includes(str(f.CollectionType, 20)) ? [{ id, name: str(f.Name, 120) || "Library" }] : [];
+      const type = str(f?.CollectionType, 20);
+      if (!id || !["movies", "tvshows", "mixed", ""].includes(type)) return [];
+      const holds = type === "movies" ? ("films" as const) : type === "tvshows" ? ("shows" as const) : ("films and shows" as const);
+      return [{ id, name: str(f.Name, 120) || "Library", holds }];
     })
     .slice(0, JELLYFIN_SHELF_LIBRARIES);
+  return namedApart(found);
 }
 
 // An item's poster, for the page's artwork (#545): fetched with the key, so
