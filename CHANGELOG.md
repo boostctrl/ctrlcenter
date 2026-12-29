@@ -55,6 +55,7 @@ what you changed under Permissions doesn't carry back.
 - **A service's own Test comes through quiet hours** (#1398), and Seerr's Alerts tab leads to the webhook that sends new requests.
 - **Typing in an editor just opened no longer renames it** (#1386): the cursor was put in the name.
 - **Deleting an uploaded font counts an account it can't read** (#1386) as using it, rather than leave it out.
+- **A light page no longer opens with a flash of black** (#1386) on a slow device or connection.
 - **An assistant reading `app_status` gets an app's address where its account's pages show one.**
 
 ### Security

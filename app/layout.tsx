@@ -99,7 +99,7 @@ export default async function RootLayout({
   // site default: precedence (visitor wins, then the admin default theme), the
   // --scene-* deepen for light, the --accent-fg contrast pick and the per-theme
   // ink lift are therefore exactly what PrefsProvider paints after hydration.
-  // Runs as the first node in <body>.
+  // Runs in <head>, before there's a body to paint.
   // serializeForScript (not raw JSON.stringify) escapes `<`/`>`/`&` so a config
   // string value like a `preset` of `</script>…` can't break out of this inline
   // script and inject HTML into the page served to every visitor.
@@ -172,13 +172,18 @@ export default async function RootLayout({
       }
       suppressHydrationWarning
     >
-      <body className="relative min-h-full overflow-x-hidden antialiased">
+      {/* In the head, not at the top of the body: there, a cold load could
+          paint the body before the script had arrived, and every page
+          started black for a moment in light mode (#1386). */}
+      <head>
         {/* The fonts the admin uploaded (#825), before the script that picks
             one. Made from their ids and weights alone, never from what
             anyone typed (lib/uploaded-fonts.ts). */}
         {config.fonts.length > 0 && <style data-uploaded-fonts dangerouslySetInnerHTML={{ __html: uploadedFontCss(config.fonts) }} />}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: prefsScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="relative min-h-full overflow-x-hidden antialiased">
         <IconTones />
         {/* First Tab stop on every page (#274); every page's <main> carries
             id="main-content", and tabIndex -1 so the focus moves there
