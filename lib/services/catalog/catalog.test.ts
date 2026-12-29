@@ -110,6 +110,15 @@ describe("the catalogue of lite integrations", () => {
     expect(SERVICE_META.prowlarr.alertConditions?.[0].hint).toMatch(/^It watches for any of these, and alerts once one has lasted the time you set: some indexers are failing; some health checks are failing\./);
   });
 
+  // #1160: a failing watch with no title goes by its address, which can hold a
+  // password or a key.
+  it("names a changedetection.io watch by its address without what's secret in it", () => {
+    const watch = { title: null, page_title: null, url: "https://me:s3cret@shop.example/deals?api_key=abc", last_error: "403", viewed: true, last_changed: 0 };
+    const read = (over: object = {}) => mapLiteSnapshot(LITE_CATALOG.changedetection, { info: { version: "0.50" }, watches: { a: { ...watch, ...over } } }).trouble;
+    expect(read()).toMatchObject([{ text: "1 watch is failing", names: "https://shop.example/deals", found: ["https://shop.example/deals"] }]);
+    expect(read({ page_title: "Deals" })).toMatchObject([{ names: "Deals" }]);
+  });
+
   it("refuses what's playing beside a health rule, or from a request it doesn't make", () => {
     const { playing, ...emby } = LITE_CATALOG.emby;
     const rule = { from: "counts", path: "$.MovieCount", test: "== 0", says: "No films" };

@@ -234,6 +234,10 @@ const FOUND_MAX = 50;
 // How many titles a snapshot keeps, past the two a tile has room for.
 const PLAYING_MAX = 10;
 
+// An address in a name, without its user, password and query (#1160): a key
+// can be in any of them, and a name goes out in alerts.
+const bareAddresses = (text: string) => text.replace(/:\/\/(?:[^\s/?#]*@)?([^\s?#]*)(?:[?#]\S*)?/g, "://$1");
+
 // What names one thing: the first pattern whose every part it has, as text
 // or a number, to two digits where the pattern says.
 function nameOf(patterns: string[], part: (path: string) => unknown): string | null {
@@ -241,7 +245,7 @@ function nameOf(patterns: string[], part: (path: string) => unknown): string | n
     let whole = true;
     const name = pattern.replace(/\{([^{}:]+)(:2)?\}/g, (_, path: string, two?: string) => {
       const v = part(path);
-      const text = typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
+      const text = typeof v === "string" || typeof v === "number" ? bareAddresses(String(v).trim()) : "";
       if (!text) whole = false;
       return two ? text.padStart(2, "0") : text;
     });

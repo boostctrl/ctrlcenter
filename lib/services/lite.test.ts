@@ -404,6 +404,11 @@ describe("naming what a rule found", () => {
     const d = rule({ names: ["{group.name}/{name}", "{name}", "{id}"] });
     expect(names(d, [{ up: false, name: "api", group: { name: "Lab" } }, { up: false, name: "web" }, { up: false, id: 7 }])).toBe("Lab/api, web, 7");
     expect(names(rule(), down("two\nlines\u0007here", "x".repeat(200)))).toBe(`two lines here, ${"x".repeat(99)}…`);
+    // An address keeps where it is, and nothing that could be a key.
+    expect(names(rule(), down("https://me:s3cret@shop.example:8443/deals?token=abc#top", "source:http://a.example/feed?key=1"))).toBe("https://shop.example:8443/deals, source:http://a.example/feed");
+    expect(names(rule(), down("Can't reach http://b.example/api?apikey=abc for now", "https://c.example/@name/a@b", "Is it up? #1 user@host"))).toBe(
+      "Can't reach http://b.example/api for now, https://c.example/@name/a@b, Is it up? #1 user@host"
+    );
     // A health check's message has commas of its own.
     expect(names(rule(), down("No indexers, nothing found", "No client"))).toBe("No indexers, nothing found; No client");
   });
