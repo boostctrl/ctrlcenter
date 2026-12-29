@@ -27,6 +27,7 @@ what you changed under Permissions doesn't carry back.
 
 ### Changed
 
+- **An admin's search finds a kind of card** (#1256): *status card* leads to what the Help says of it.
 - **An integration's Open leads to your app for it** (#1409), and so do the links on its page, not to the address CtrlCenter reads, which may be a container's name. *Address to open*, in its settings, sends them anywhere else.
 - **What needs a look comes first** (#1398): an errored or stalled torrent on qBittorrent's page, where a phone now shows the list above the charts, and a stuck download on Sonarr's and Radarr's.
 - **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.

@@ -217,6 +217,19 @@ describe("siteSearch for an admin", () => {
   });
 
   // #875: "sonarr" listed Inbound webhooks with nothing to say why.
+  // #1256: "status card" found nothing but a search of the web.
+  it("finds a kind of card, and leads to its part of the Help", () => {
+    const [admin] = siteSearch("status card", { ...index, admin: { first: false } });
+    expect(admin.results).toMatchObject([{ label: "Status card", meta: "Help", href: "/help/boards#status-card", newTab: false }]);
+    // One the Help has no part on, where cards are added.
+    const [apps] = siteSearch("applications card", { ...index, admin: { first: false } });
+    expect(apps.results).toMatchObject([{ label: "Applications card", meta: "Boards & widgets", href: "/admin/boards" }]);
+    // After the settings of the same name, and an admin's alone.
+    const [status] = siteSearch("status", { ...index, admin: { first: true } });
+    expect(status.results.map((r) => r.label).slice(0, 3)).toEqual(["Status page", "Status checks", "Status card"]);
+    expect(siteSearch("status card", index).map((g) => g.name)).toEqual(["The web"]);
+  });
+
   it("says why a page was found, when its name doesn't", () => {
     const [admin] = siteSearch("sonarr", { ...index, admin: { first: true } });
     const webhooks = admin.results.find((r) => r.label === "Inbound webhooks");

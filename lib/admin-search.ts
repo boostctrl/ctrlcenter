@@ -6,6 +6,7 @@
 // Plain data and a plain match, so both are tested without a browser. A
 // setting added to a page is added here, by its label.
 import { ADMIN_PAGES, adminPage, type AdminPageId } from "./admin-nav";
+import { CARD_TARGETS } from "./card-search";
 import { settingsCardId } from "./nav";
 import { integrationLabels, SERVICE_META, type ServiceId } from "./services/ids";
 import { CHANNEL_LABELS } from "./alert-channels";
@@ -24,7 +25,7 @@ export type JumpTarget = {
   // What a page is for, in a sentence: said under its name when that's what
   // it was found by (#875), so "sonarr" finding Inbound webhooks says why.
   about?: string;
-  kind: "page" | "setting";
+  kind: "page" | "setting" | "card";
   // The fields of its editor a search can name (#875), by their data-field:
   // "sonarr api key" opens Sonarr's settings on its API key. `label`: what
   // the form calls it, said under the name (#1364); none where that service
@@ -60,7 +61,7 @@ const SETTINGS: Row[] = [
   ["Search", "general", "Search", "search field site bar default engine custom bang shortcuts"],
   ["Site bar", "look", "Site bar", "top bar backdrop fade toolbar navigation menu search field position align left center right hide off"],
   ["Add a board", "boards", null, "new page"],
-  ["Add a widget", "boards", null, "clock calendar feed notes"],
+  ["Add a widget", "boards", null, "clock calendar feed notes card"],
   ["Kiosk", "boards", null, "wall tablet ambient large clock week forecast news headlines display screen open as a kiosk"],
   ["Status checks", "checks", "Status checks", "uptime monitoring on off"],
   ["Uptime check interval", "checks", "Status checks", "how often poll frequency"],
@@ -188,6 +189,7 @@ export const JUMP_TARGETS: JumpTarget[] = [
       kind: "setting",
     };
   }),
+  ...CARD_TARGETS,
 ];
 
 // What each field of an integration's or a channel's connection is looked
@@ -322,7 +324,8 @@ const holds = (field: { words: string }, word: string) =>
 // TrueNAS. A field's words count only beside one that says whose
 // it is ("sonarr address"): alone, "address" is the site's. A
 // page found by its name beats a setting of the same standing; one found
-// only by what it is for gives way to the setting that says so by name.
+// only by what it is for gives way to the setting that says so by name, and a
+// kind of card (#1256) to any of them.
 function score(t: JumpTarget, words: string[], whole: string): number {
   const label = fold(t.label);
   const rest = ` ${fold(`${t.where} ${t.words}`)}`;
@@ -350,7 +353,7 @@ function score(t: JumpTarget, words: string[], whole: string): number {
   if (field && !named && !whose) return 0;
   if (label.startsWith(whole)) total += 4;
   if (label === whole) total += 4;
-  return total * 3 + (t.kind === "page" ? (named ? 1 : -1) : 0);
+  return total * 3 + (t.kind === "page" ? (named ? 1 : -1) : t.kind === "card" ? -1 : 0);
 }
 
 // Every target that answers `query`, best first; none for a blank query.

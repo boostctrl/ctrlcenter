@@ -66,6 +66,8 @@ export function AdminPortal() {
           and alert channels are there by the names you gave them: type{" "}
           <em>sonarr</em> to change Sonarr&apos;s API key, or{" "}
           <em>phone quiet hours</em> to open the channel called Phone there.
+          A kind of card (<em>status card</em>) leads to what this Help says
+          of it.
           It finds them from a board too. With the site
           bar&apos;s search field turned off, the sidebar keeps its own{" "}
           <strong>Jump to a setting</strong> field instead.
