@@ -291,6 +291,7 @@ export default function Dashboard({
     editing,
     setEditing,
     gridRef,
+    onStay: stayInCustomize,
     // What an Undo or Redo did, said as a move or a resize is (#1209).
     onHistory: (kind, before, after, back) => {
       hush();
@@ -1680,7 +1681,7 @@ export default function Dashboard({
             kept={panelWidget.hidden ? null : keptOf(panelWidget)}
             leaveRef={leaveRef}
             onHeld={setPanelHeld}
-            onStay={stayInCustomize}
+            onStay={stay}
             onClose={() => {
               setPanelId(null);
               gridRef.current
@@ -1795,13 +1796,7 @@ export default function Dashboard({
             }
             unsaved={
               unsaved
-                ? {
-                    onStay: () => {
-                      stay();
-                      stayInCustomize();
-                    },
-                    onLeave: leaveUnsaved,
-                  }
+                ? { onStay: stay, onLeave: leaveUnsaved }
                 : null
             }
             scale={layout.scale}

@@ -968,6 +968,39 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep editing" }));
   });
 
+  // Just for me, pressed first, opened Customize when they were next done.
+  it.each([
+    ["Try again", (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Try again" }))],
+    [
+      "another change",
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(screen.getByRole("group", { name: "House rules" }));
+        await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+      },
+    ],
+  ])("lets go of Just for me by %s", async (_, stay) => {
+    const { user } = await failing(2);
+    await failed();
+    await user.click(sideButton("Just for me"));
+    await screen.findByRole("alert");
+    await stay(user);
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await screen.findByText("Saved", {}, { timeout: 3000 });
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(editor()).toBeNull());
+    expect(screen.queryByText("Customizing.")).toBeNull();
+  });
+
+  it("still goes to Just for me when that's pressed again", async () => {
+    const { user } = await failing(2);
+    await failed();
+    await user.click(sideButton("Just for me"));
+    await screen.findByRole("alert");
+    await user.click(sideButton("Just for me"));
+    await waitFor(() => expect(editor()).toBeNull());
+    screen.getByText("Customizing.");
+  });
+
   // #1392: only another change, or Done, tried it again.
   it("saves it by Try again, and asks nothing", async () => {
     const { user, saves } = await failing(2);
@@ -1270,6 +1303,20 @@ describe("Dashboard's editor, a card's settings that couldn't be saved", () => {
     expect(panel()).not.toBeNull();
     expect(editor()).not.toBeNull();
     push.mockRestore();
+  });
+
+  it("lets go of Just for me by typing on, and goes there when it's pressed again", async () => {
+    const { user } = await failing(3);
+    await user.click(sideButton("Just for me"));
+    await within(panel()!).findByRole("alert");
+    await user.type(title(), "!");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await within(panel()!).findByText("Couldn't save", {}, { timeout: 3000 });
+    await user.click(inPanel("Try again"));
+    await within(panel()!).findByText("Saved");
+    await user.click(within(editor()!).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(editor()).toBeNull());
+    expect(screen.queryByText("Customizing.")).toBeNull();
   });
 
   it.each(ways)("goes by %s without them when that's chosen, and sends nothing more", async (way, leave) => {

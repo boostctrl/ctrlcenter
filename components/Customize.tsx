@@ -92,15 +92,21 @@ function keepFor(side: CustomizeFor) {
 export function CustomizeProvider({ locked = false, initial = false, children }: { locked?: boolean; initial?: boolean; children: ReactNode }) {
   const { isAdmin: canEdit, editing, setEditing, done } = useEditMode();
   const [on, set] = useState(initial && !editing);
-  // Once: a reload, or the board kept as a bookmark, opens as it is. The
-  // keyboard starts at its bar, as from the menu.
+  // Once: a reload, Back to it, or the board kept as a bookmark, opens as it
+  // is. The keyboard starts at its bar, as from the menu.
+  const opened = useRef(false);
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has("customize")) return;
+    if (!url.searchParams.has("customize")) {
+      // Back to it: Next puts back the page it kept for that address.
+      if (initial && !opened.current) set(false);
+      return;
+    }
+    opened.current = true;
     url.searchParams.delete("customize");
     replaceAddress(`${url.pathname}${url.search}${url.hash}`);
     if (focusLost()) handFocus(document.querySelector<HTMLElement>("[data-customize-banner]"));
-  }, []);
+  }, [initial]);
   const canChoose = canEdit && !locked;
   const switched = useRef(false);
   // Just for me, pressed while the editor finishes something first (a save

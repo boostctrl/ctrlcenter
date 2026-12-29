@@ -373,11 +373,16 @@ function useLeaving(
   const goRef = useRef<(() => boolean) | null>(null);
   const dropped = useRef(false);
   const held = status === "saving" || status === "error";
-  // Tried again, or typed on: they're staying.
+  // Tried again, or typed on: they're staying, unless leaving again is what
+  // tried it.
+  const [stayed, setStayed] = useState(false);
   const [was, setWas] = useState(status);
   if (was !== status) {
     setWas(status);
-    if (was === "error" && asked) setAsked(false);
+    if (was === "error" && asked) {
+      setAsked(false);
+      if (!leaving) setStayed(true);
+    }
   }
   const now = useRef({ held, saveNow });
   useEffect(() => {
@@ -419,11 +424,17 @@ function useLeaving(
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
   }, [failing]);
-  const stay = () => {
+  const stay = useCallback(() => {
     goRef.current = null;
     setAsked(false);
     onStay?.();
-  };
+  }, [onStay]);
+  useEffect(() => {
+    if (!stayed) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStayed(false);
+    stay();
+  }, [stayed, stay]);
   const drop = () => {
     const go = goRef.current;
     goRef.current = null;

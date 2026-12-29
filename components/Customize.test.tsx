@@ -66,6 +66,14 @@ describe("Just for me's bar (#1392)", () => {
     expect(said()).toContain("To move or resize cards, arrange My board on My account.");
   });
 
+  // Back to where the search opened it: Next puts the page back as it came,
+  // at an address that no longer says so.
+  it("stays closed on Back to where its address opened it", () => {
+    window.history.replaceState(null, "", "/b/kitchen");
+    render(<CustomizeProvider initial>{<CustomizeBanner boardName="Kitchen" apps cards home />}</CustomizeProvider>);
+    expect(document.querySelector("[data-customize-banner]")).toBeNull();
+  });
+
   // The search's Customize from another page.
   it("opens by its address, once, with the keyboard on its bar", () => {
     window.history.replaceState({ kept: true }, "", "/b/kitchen?customize=1&x=2#there");

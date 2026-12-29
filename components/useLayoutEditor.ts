@@ -173,6 +173,7 @@ export function useLayoutEditor({
   setEditing,
   gridRef,
   onHistory,
+  onStay,
   onTakenIn,
   leaveSettings = NO_SETTINGS,
   settingsHeld = false,
@@ -190,6 +191,8 @@ export function useLayoutEditor({
   // Told of each Undo and Redo, with the layout before and after, so the
   // page can say what it did (#1209), and which cards it put on show again.
   onHistory?: (kind: "undo" | "redo", before: EditableLayout, after: EditableLayout, back: ReturnType<typeof shownAgain>) => void;
+  // They're staying after all, once it was asked whether to leave.
+  onStay?: () => void;
   // Told when a change made elsewhere came into the layout (#1314).
   onTakenIn?: () => void;
   // Closes a card's settings, open beside the board, on the way out of the
@@ -199,9 +202,11 @@ export function useLayoutEditor({
   settingsHeld?: boolean;
 }) {
   const onHistoryRef = useRef(onHistory);
+  const onStayRef = useRef(onStay);
   const onTakenInRef = useRef(onTakenIn);
   useEffect(() => {
     onHistoryRef.current = onHistory;
+    onStayRef.current = onStay;
     onTakenInRef.current = onTakenIn;
   });
   const router = useRouter();
@@ -394,13 +399,32 @@ export function useLayoutEditor({
     if (now?.layout || now?.page) takeIn(value, now);
   }
   const { status: saveStatus, error: saveError, saveNow, rebase } = useAutosave(gestureStart ?? layout, persist);
+  // Staying, whichever way it's said: where they were going is let go of, or
+  // it came up when they next pressed Done.
+  const stay = useCallback(() => {
+    setAsked(false);
+    goingRef.current = null;
+    nextOnPhone = false;
+    onStayRef.current?.();
+  }, []);
   // Saved, tried again from the bar, or changed again: it isn't asked, until
-  // they next leave.
+  // they next leave, and they're staying, unless leaving again is what tried
+  // it.
+  const [stayed, setStayed] = useState(false);
   const [wasStatus, setWasStatus] = useState(saveStatus);
   if (wasStatus !== saveStatus) {
     setWasStatus(saveStatus);
-    if (asked && (saveStatus === "saved" || wasStatus === "error")) setAsked(false);
+    if (asked && (saveStatus === "saved" || wasStatus === "error")) {
+      setAsked(false);
+      if (!leaving) setStayed(true);
+    }
   }
+  useEffect(() => {
+    if (!stayed) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStayed(false);
+    stay();
+  }, [stayed, stay]);
   const failing = useFailing(saveStatus);
   const failedRef = useRef(false);
   const leavingRef = useRef(false);
@@ -1000,11 +1024,7 @@ export function useLayoutEditor({
     saveNow,
     failing,
     unsaved: unsaved && asked && !leaving,
-    stay: () => {
-      setAsked(false);
-      goingRef.current = null;
-      nextOnPhone = false;
-    },
+    stay,
     leaveFor,
     leaveUnsaved,
     newer: newer !== null,
