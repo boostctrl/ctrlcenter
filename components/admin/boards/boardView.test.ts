@@ -132,8 +132,10 @@ describe("the words for a row", () => {
     const tile = { ...row("rules"), type: "integration" as const, hidden: false };
     expect(rowLine(tile, "Plex 2", [], "members")).toBe("Integration · for members · a third width");
     expect(rowLine({ ...tile, hidden: true }, "Plex 2", ["Media"], "public")).toBe("Integration · for everyone · on Media");
-    // Admins only, the default, goes unsaid.
-    expect(rowLine(tile, "Plex 3", [], "admin")).toBe("Integration · a third width");
+    // Admins only, the default, too: unsaid, it read as everyone's (#1491).
+    expect(rowLine(tile, "Plex 3", [], "admin")).toBe("Integration · for admins · a third width");
+    // #1491: on the board by its switch, and not there to see.
+    expect(rowLine(tile, "Plex 3", [], "admin", null, false, undefined, true)).toBe("Integration · nothing to show yet · for admins · a third width");
     // #1232: and that it's a list, or would be with room for one.
     const list = { ...newInstance("integration", "p"), view: "list" as const };
     expect([8, 6].map((span) => listShows(list, { ...tile, span }))).toEqual(["list", "too narrow for its list"]);
@@ -192,7 +194,7 @@ describe("the words for a row", () => {
     const tile = (visibility: "admin" | "members" | "public") => ({ ...newInstance("integration", "p"), visibility });
     const media = { mediaAdded: "members", mediaEpisodes: "unfed", mediaFilms: "members" } as const;
     const line = (w: WidgetInstance, s: ResolvedSets) => rowLine({ ...row("rules"), type: w.type, hidden: false }, "Mine", [], visibilityOf(w, media, s)).split(" · ").slice(1, -1).join();
-    expect([tile("public"), tile("members"), tile("admin")].map((w) => line(w, sets))).toEqual(["for some groups", "for some groups", ""]);
+    expect([tile("public"), tile("members"), tile("admin")].map((w) => line(w, sets))).toEqual(["for some groups", "for some groups", "for admins"]);
     expect(line(tile("public"), { ...sets, groups: {} })).toBe("for admins");
     expect(line(tile("public"), { ...sets, members: ["counts"] })).toBe("for members");
     expect(line(tile("members"), { ...sets, everyone: ["counts"], members: ["counts"] })).toBe("for members");

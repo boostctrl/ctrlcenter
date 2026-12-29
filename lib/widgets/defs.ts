@@ -116,7 +116,7 @@ export const WIDGET_DEFS = [
     hidden: true,
     empty: ({ statusEnabled }) =>
       statusEnabled
-        ? "No monitored app fits this card: choose which it’s about in its settings (Admin → Boards & widgets)."
+        ? "No monitored app fits this card: choose which it’s about in its settings."
         : "Status checks are off, or there are no apps to monitor.",
   },
   // What's wrong across the apps and the integrations, in one list (#1230).
@@ -212,7 +212,7 @@ export const WIDGET_DEFS = [
     hidden: true,
     noStock: true,
     empty:
-      "No integration picked, or it's off — choose one in this tile's settings (Admin → Boards & widgets), and set it up under Admin → Integrations.",
+      "No integration picked, or it’s off: choose one in its settings, and set it up under Admin → Integrations.",
   },
   // The entities picked from a Home Assistant (#1233). No stock instance:
   // it's empty until some are.
@@ -225,7 +225,7 @@ export const WIDGET_DEFS = [
     titled: true,
     sized: true,
     noStock: true,
-    empty: "Nothing picked yet — choose what it shows in its settings (Admin → Boards & widgets), once Home Assistant is connected under Admin → Integrations.",
+    empty: "Nothing picked yet: choose what it shows in its settings, once Home Assistant is connected under Admin → Integrations.",
   },
   // Any JSON endpoint as a stat, gauge, rows or a list (#302). No stock
   // instance: it needs a URL first.
@@ -239,7 +239,7 @@ export const WIDGET_DEFS = [
     titled: true,
     noStock: true,
     empty:
-      "No data yet — set its URL and fields in its settings (Admin → Boards & widgets), and check them with Test.",
+      "No data yet: set its URL and fields in its settings, and check them with Test.",
   },
   // The Media page's rows as cards (#1202), for whoever the page is for. No
   // stock instance: they show nothing until the page is on.

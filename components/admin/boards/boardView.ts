@@ -106,11 +106,11 @@ export const alsoTheirCards = (count: number) => (count === 1 ? "Also delete its
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Who an integration tile, or a card with a Who sees it, is for, when that's more than admins, as
-// its Who sees it says (#1165's try-out: "Plex 2" and "Plex 3" read the
-// same until each was opened). Admins only, the default, goes unsaid, but
-// not where it's set to more and nobody else has what it takes (#1183).
-const FOR = { admin: null, admins: "for admins", groups: "for some groups", members: "for members", public: "for everyone", nobody: "for nobody yet" } as const;
+// Who an integration tile, or a card with a Who sees it, is for, as its Who
+// sees it says (#1165's try-out: "Plex 2" and "Plex 3" read the same until
+// each was opened), admins only included: with nothing said of one, it read as
+// everyone's (#1491).
+const FOR = { admin: "for admins", admins: "for admins", groups: "for some groups", members: "for members", public: "for everyone", nobody: "for nobody yet" } as const;
 type For = keyof typeof FOR;
 const level = (r: Reach): For => (r === "everyone" ? "public" : r);
 // A card of the Media page's is for the page's audience (#1202): `media`.
@@ -135,7 +135,7 @@ export const visitorsHome = (boards: readonly Pick<Board, "visibility">[]): stri
 // The same for one widget, or nothing where there's nothing to choose, for
 // the layout editor's tray (#1182).
 export const forWhom = (w: { type: string; visibility?: string } | undefined): string | null =>
-  w && hasWhoSees(w) ? (FOR[(w.visibility ?? "admin") as keyof typeof FOR] ?? "for admins") : null;
+  w && hasWhoSees(w) ? FOR[(w.visibility ?? "admin") as For] : null;
 
 // What of a card isn't for those its board is open to, for its tag in the
 // layout editor (#1250): visitors on a public one, members on one of theirs.
@@ -199,15 +199,16 @@ export const listShows = (w: WidgetInstance | undefined, row: LayoutWidget): str
   w?.type === "integration" && w.view === "list" ? (listTooNarrow(w, row) ? "too narrow for its list" : "list") : null;
 
 // One line for a widget's row: what kind it is (when its name doesn't already
-// say), what's in it (`has`), who it's for when that's more than admins, and how it sits on the
+// say), what's in it (`has`), who it's for, and how it sits on the
 // board: phones too when they leave it out (#828), and its section (#829). One the board doesn't show
-// says where it is shown instead, or what it is.
-export function rowLine(w: LayoutWidget, label: string, elsewhere: readonly string[] = [], visibility?: For, has: string | null = null, offPhones = false, section?: string): string {
+// says where it is shown instead, or what it is. `blank`: with nothing in it
+// yet the board leaves it out, whatever Shown says (#1491).
+export function rowLine(w: LayoutWidget, label: string, elsewhere: readonly string[] = [], visibility?: For, has: string | null = null, offPhones = false, section?: string, blank = false): string {
   const kind = label === typeLabel(w.type) ? null : typeLabel(w.type);
   const who = visibility ? FOR[visibility] : null;
   const parts = w.hidden
     ? [kind, has, who, elsewhere.length > 0 ? `on ${elsewhere.join(", ")}` : (defOf(w.type)?.blurb ?? "not on this board")]
-    : [kind, has, who, `${widthLabel(w.span).toLowerCase()} width`, section ? `in ${section}` : null, offPhones ? "not on phones" : null, elsewhere.length > 0 ? `also on ${elsewhere.join(", ")}` : null];
+    : [kind, has, blank ? "nothing to show yet" : null, who, `${widthLabel(w.span).toLowerCase()} width`, section ? `in ${section}` : null, offPhones ? "not on phones" : null, elsewhere.length > 0 ? `also on ${elsewhere.join(", ")}` : null];
   return sentence(parts.filter(Boolean).join(" · "));
 }
 

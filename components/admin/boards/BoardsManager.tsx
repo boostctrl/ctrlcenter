@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { nothingOnWall } from "@/lib/board-notes";
+import { isBlank } from "@/lib/board-rows";
 import { waitsForCards } from "@/lib/nav";
 import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
@@ -249,7 +250,8 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       visibilityOf(instance, mediaCards, permissions),
       weatherAhead(instance) ?? statusShows(instance, groupsState.groups) ?? listShows(instance, w),
       board.layout.phone?.some((r) => r.widget === w.id && r.hidden),
-      section && `${section.title}${section.collapsed ? ", which starts closed" : ""}`
+      section && `${section.title}${section.collapsed ? ", which starts closed" : ""}`,
+      instance !== undefined && isBlank(instance, items.apps, items.bookmarks)
     );
   };
   // What the board's ambient view makes of each widget it shows (#847), for

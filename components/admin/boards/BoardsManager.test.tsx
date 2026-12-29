@@ -196,7 +196,7 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect(rows()[0]).toBe("apps");
     expect(screen.getByRole("link", { name: "Arrange on the board" }).getAttribute("href")).toBe("/b/media?edit=1");
     // A widget on another board says so.
-    expect(document.querySelector('[data-row="apps"]')!.textContent).toContain("Half width · also on Home");
+    expect(document.querySelector('[data-row="apps"]')!.textContent).toContain("Nothing to show yet · half width · also on Home");
     expect(document.querySelector('[data-row="favorites"]')!.textContent).toContain("On Home");
   });
 
@@ -315,7 +315,7 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
     const editor = editTile({}, 8);
     expect(editor.querySelector("[data-icon]")?.getAttribute("data-icon")).toBe("sonarr");
     // Its line under the name wraps on a phone, where it stopped mid-list.
-    expect(within(editor).getByText("Integration · a third width").className).toContain("max-sm:line-clamp-3");
+    expect(within(editor).getByText("Integration · for admins · a third width").className).toContain("max-sm:line-clamp-3");
   });
 
   // #1232: a tile is a quarter of the board wide as it's added, so one set to
@@ -323,10 +323,10 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
   it("offers a card too narrow for its list the width it needs", async () => {
     const user = userEvent.setup();
     const editor = editTile({ view: "list" }, 6);
-    expect(within(editor).getByText("Integration · too narrow for its list · a quarter width")).toBeTruthy();
+    expect(within(editor).getByText("Integration · too narrow for its list · for admins · a quarter width")).toBeTruthy();
     expect(editor.textContent).toContain("On Home it's too narrow for a list, so it shows its tile there.");
     await user.click(within(editor).getByRole("button", { name: "Make it a third wide" }));
-    expect(within(editor).getByText("Integration · list · a third width")).toBeTruthy();
+    expect(within(editor).getByText("Integration · list · for admins · a third width")).toBeTruthy();
     expect(editor.textContent).not.toContain("too narrow");
   });
 

@@ -18,6 +18,8 @@ describe("widget registry", () => {
       expect(d.span, d.id).toBeGreaterThanOrEqual(1);
       expect(d.span, d.id).toBeLessThanOrEqual(GRID_COLUMNS);
       expect(emptyReason(d.id, { statusEnabled: false }).trim(), d.id).not.toBe("");
+      // Said in the editor's tray, with Configure beside it (#1491).
+      for (const statusEnabled of [true, false]) expect(emptyReason(d.id, { statusEnabled }), d.id).not.toContain("Boards & widgets");
     }
   });
 
