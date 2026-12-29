@@ -122,6 +122,7 @@ const UNIT_SECONDS = {
   ambient: 100,
   // An estimate until a CI run times it.
   media: 30,
+  services: 15,
   // And this one.
   calendar: 45,
   "public-light": 22,
@@ -307,6 +308,7 @@ function chromiumUnits(run) {
     ["phone", () => phonePhase(run)],
     ["ambient", () => ambientPhase(run)],
     ["media", () => mediaPhase(run)],
+    ["services", () => servicesPhase(run)],
     ["calendar", () => calendarPhase(run)],
     ["status", () => statusPhase(run)],
     ["reading", () => readingPhase(run)],
@@ -5180,6 +5182,66 @@ async function phonePhase(run) {
     if (groupedId) await api("delete", `/api/apps/${groupedId}`).catch(() => {});
     if (groups) await api("put", "/api/groups", groups).catch(() => {});
     for (const id of [MEMBER.id, "smoke-phone-invited"]) await api("delete", `/api/accounts/${id}`).catch(() => {});
+    await admin.close();
+  }
+}
+
+// What an app's card has of its integration (#1231) and an integration's list
+// (#1232), on a board open to everyone: an admin gets the figures and the
+// containers by name; a visitor only the figures that are for everyone, and
+// the tile in place of the list. The board, its cards and its apps are this
+// phase's own, and taken away after.
+async function servicesPhase(run) {
+  const admin = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await signIn(admin);
+  const api = (method, pathname, data) => admin.request[method](`${base}${pathname}`, { headers: { Origin: base }, ...(data ? { data } : {}) });
+  const must = async (what, made) => {
+    const res = await made;
+    if (!res.ok()) throw new Error(`${what} failed: HTTP ${res.status()} ${await res.text()}`);
+    return res;
+  };
+  const apps = [];
+  let groups;
+  const LIST = "smoke-services-list";
+  const CARDS = "smoke-services-apps";
+  try {
+    groups = await (await api("get", "/api/groups")).json();
+    for (const app of [
+      { name: "Smoke Resolver", url: "https://dns.example.com", integration: "adguard", figures: ["blocked", "queries"], figuresFor: "admin" },
+      { name: "Smoke Boxes", url: "https://boxes.example.com", integration: "docker", figures: ["running", "unhealthy"], figuresFor: "public" },
+    ])
+      apps.push((await (await must("adding an app with figures", api("post", "/api/apps", { ...app, monitor: false, private: false, groupName: "Smoke services" }))).json()).id);
+    const group = (await (await api("get", "/api/groups")).json()).find((g) => g.name === "Smoke services").id;
+    await must("adding the apps card", api("put", `/api/widgets/${CARDS}`, { id: CARDS, type: "apps", title: "Services", filter: { group, tag: "", private: "any" } }));
+    await must("adding the list card", api("put", `/api/widgets/${LIST}`, { id: LIST, type: "integration", integration: "docker", view: "list", visibility: "public" }));
+    await must("adding the board", api("put", "/api/boards", { upsert: [{ id: "smoke-services", name: "Smoke services", visibility: "public" }] }));
+    await must("placing them", api("put", "/api/boards/smoke-services/layout", { sections: [{ widget: CARDS, span: 12 }, { widget: LIST, span: 12 }] }));
+
+    for (const [size, options] of [["", { viewport: { width: 1440, height: 900 } }], ["phone-", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]])
+      for (const scheme of ["light", "dark"]) {
+        const ctx = await browser.newContext({ ...options, colorScheme: scheme, storageState: await admin.storageState() });
+        await run(ctx, "/b/smoke-services", `${size}services-admin-${scheme}`, async (page) => {
+          // On a phone too, where the list has the screen's whole width.
+          await page.getByText("zigbee2mqtt").waitFor({ timeout: 10_000 });
+          for (const label of ["blocked", "queries", "running", "unhealthy"]) await page.locator("dl dt", { hasText: label }).first().waitFor({ timeout: 10_000 });
+          const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          if (spill > 0) failures.push(`/b/smoke-services (${size}${scheme}): the page scrolls ${spill}px sideways`);
+        });
+        await ctx.close();
+      }
+
+    const visitors = await (await fetch(`${base}/b/smoke-services`)).text();
+    if (!visitors.includes("Smoke Resolver") || !visitors.includes("unhealthy")) failures.push("/b/smoke-services: an app or the figures for everyone are missing for a visitor");
+    const told = ["zigbee2mqtt", "certbot", "queries", "adguard", "figuresFor", fakeServices.base.replace("http://", "")].filter((w) => visitors.includes(w));
+    if (told.length) failures.push(`/b/smoke-services: a visitor's page carries ${told.join(", ")}`);
+    else console.log("ok    an app's figures and an integration's list: an admin's have the figures and the names; a visitor's only the figures for everyone, and the tile");
+  } catch (e) {
+    failures.push(`services: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await api("put", "/api/boards", { remove: ["smoke-services"] }).catch(() => {});
+    for (const id of [LIST, CARDS]) await api("delete", `/api/widgets/${id}`).catch(() => {});
+    for (const id of apps) await api("delete", `/api/apps/${id}`).catch(() => {});
+    if (groups) await api("put", "/api/groups", groups).catch(() => {});
     await admin.close();
   }
 }
