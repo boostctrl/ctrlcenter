@@ -106,8 +106,11 @@ describe("the account in a notification (#423)", () => {
     expect(changed?.body).toMatch(/session of that account/);
     const refused = securityNotification({ ...base, kind: "signin.locked", detail: ACCOUNT_LOCKED, account: "sam" });
     expect(refused?.title).toMatch(/guesses for an account refused/);
-    expect(refused?.body).toMatch(/for "sam" from many addresses/);
+    expect(refused?.body).toMatch(/for "sam", the last of them .* at sign-in/);
     expect(refused?.body).toMatch(/right password still signs in/);
+    // One budget for every form a password is typed in, so some may have come
+    // from someone signed in: it doesn't say otherwise.
+    expect(refused?.body).not.toMatch(/many addresses|nothing got in/);
   });
   it("reads an entry 3.0 wrote, which names no account, as the admin's", () => {
     const signin = securityNotification({ ...base, kind: "signin.ok", newAddress: true });

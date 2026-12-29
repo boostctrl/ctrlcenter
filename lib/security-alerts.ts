@@ -28,7 +28,9 @@ const where = (e: SecurityEvent) =>
 // wrong-code budget that ran out, not one address's password attempts.
 export const CODES_LOCKED = "authentication codes";
 // The detail a `signin.locked` entry carries when one account's wrong-
-// password budget ran out (#423): guesses for it from many addresses.
+// password budget ran out at sign-in (#423). The budget is one for every
+// guess at that account's password, whatever address or form it came from,
+// so this says where the last was and nothing of the ones before.
 export const ACCOUNT_LOCKED = "account";
 // And when it ran out where only someone signed in as it can type one: the
 // password change or the confirmation that it's them (#423).
@@ -93,7 +95,7 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       if (e.detail === ACCOUNT_LOCKED) {
         return {
           title: "Password guesses for an account refused after repeated failures",
-          body: `Too many wrong passwords were tried for ${whose} from many addresses, most recently ${where(e)}. Further wrong guesses for it are refused for a while; the right password still signs in, and nothing got in.`,
+          body: `Too many wrong passwords were tried for ${whose}, the last of them ${where(e)} at sign-in. Further wrong guesses for it are refused for a while; the right password still signs in.`,
         };
       }
       return {
