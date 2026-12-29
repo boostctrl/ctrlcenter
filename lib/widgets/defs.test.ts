@@ -35,7 +35,7 @@ describe("widget registry", () => {
     // One stock instance per type, but the types a config has to set up
     // first (an integration tile, #301; an API widget, #302; the Media
     // page's cards, #1202), and the sky's card, which is one to add (#1229).
-    expect(DEFAULT_INSTANCES.map((w) => w.type)).toEqual(WIDGET_IDS.filter((id) => id !== "integration" && id !== "api" && id !== "sky" && !isMediaCard(id)));
+    expect(DEFAULT_INSTANCES.map((w) => w.type)).toEqual(WIDGET_IDS.filter((id) => id !== "integration" && id !== "api" && id !== "sky" && id !== "attention" && !isMediaCard(id)));
     for (const type of WIDGET_IDS) {
       expect(widgetInstanceSchema.safeParse({ id: "x", type }).success, type).toBe(true);
     }

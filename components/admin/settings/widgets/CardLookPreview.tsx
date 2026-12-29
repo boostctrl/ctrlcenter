@@ -105,6 +105,8 @@ function Sample({ w, small, surface }: { w: WidgetInstance; small: boolean; surf
       return one({ title: "First quarter moon", rest: "Sunset at 4:32 PM" });
     case "status":
       return one({ title: "Everything is up", rest: "12 services, 99.9% this month" });
+    case "attention":
+      return one({ title: "Family photos", rest: "Down for 12m" });
     case "notes":
       return one({ title: "Bins go out tonight", rest: "And the spare key is next door" });
     case "feed":

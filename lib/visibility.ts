@@ -94,9 +94,17 @@ export type Who = "admin" | "member" | "visitor";
 
 export const whoOf = (viewer: Viewing | null): Who => (!viewer ? "visitor" : viewer.isAdmin ? "admin" : "member");
 
-// Whether this viewer may receive an integration tile: "Admins only"
-// reaches an admin, "Members" (#1165) anyone signed in, "Everyone" a
-// visitor too. And only with counts in their permission set (#1183): a tile
-// has nothing else to show them.
+// Whether a card with a Who sees it is for them: "Admins only" reaches an
+// admin, "Members" (#1165) anyone signed in, "Everyone" a visitor too.
+export const levelShownTo = (visibility: InstanceOf<"integration">["visibility"], who: Who): boolean =>
+  who === "admin" || visibility === "public" || (who === "member" && visibility === "members");
+
+// The cards with a Who sees it that's all there is to who gets them.
+const OWN_AUDIENCE = ["api", "attention"] as const;
+type OwnAudience = InstanceOf<(typeof OWN_AUDIENCE)[number]>;
+export const hasOwnAudience = <W extends { type: string }>(w: W): w is Extract<W, { type: OwnAudience["type"] }> => (OWN_AUDIENCE as readonly string[]).includes(w.type);
+
+// Whether this viewer may receive an integration tile: only with counts in
+// their permission set too (#1183), as a tile has nothing else to show them.
 export const tileShownTo = (w: Pick<InstanceOf<"integration">, "visibility">, { who, can }: Access): boolean =>
-  who === "admin" || (can.has("counts") && (w.visibility === "public" || (who === "member" && w.visibility === "members")));
+  who === "admin" || (can.has("counts") && levelShownTo(w.visibility, who));

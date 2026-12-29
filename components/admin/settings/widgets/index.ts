@@ -28,6 +28,7 @@ import ApiSettings from "./ApiSettings";
 import WeatherCardSettings from "./WeatherCardSettings";
 import SkySettings from "./SkySettings";
 import StatusCardSettings from "./StatusCardSettings";
+import AttentionSettings from "./AttentionSettings";
 
 export type CheckedApp = Pick<AppItem, "id" | "name" | "group" | "tags">;
 
@@ -156,6 +157,12 @@ export const INSTANCE_GROUPS: InstanceGroup[] = [
     title: "Status cards",
     intro: "Whether your apps are up: a line that says what’s down, or a list of them with their uptime. Each card can be about one group or tag, or the apps you pick.",
     Editor: StatusCardSettings,
+  }),
+  group({
+    type: "attention",
+    title: "Needs a look",
+    intro: "What’s down or worth a look across your apps and integrations, the worst first, or a line that says nothing is.",
+    Editor: AttentionSettings,
   }),
   group({
     type: "notes",

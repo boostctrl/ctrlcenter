@@ -136,6 +136,7 @@ describe("the words for a row", () => {
     expect(rowLine(tile, "Plex 3", [], "admin")).toBe("Integration · a third width");
     expect(visibilityOf({ ...newInstance("integration", "p"), visibility: "public" })).toBe("public");
     expect(visibilityOf({ ...newInstance("api", "a"), visibility: "admin" })).toBe("admin");
+    expect(visibilityOf({ ...newInstance("attention", "l"), visibility: "members" })).toBe("members");
     expect(visibilityOf(newInstance("notes", "n"))).toBeUndefined();
     expect(visibilityOf(undefined)).toBeUndefined();
     // The Media page's cards go by the page's audience (#1202).
@@ -159,6 +160,8 @@ describe("the words for a row", () => {
     expect(kept(apps({ private: "hide" }))).toBeNull();
     expect(kept(newInstance("bookmarks", "b"))).toBe("1 not for visitors");
     expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
+    // A Needs a look card goes by its own Who sees it (#1230).
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("attention", "l"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
     expect([kept(newInstance("notes", "n")), kept(undefined)]).toEqual([null, null]);
     // The others that list apps: a status card's are checked alone too.
     const status = (view: "list" | "summary") => ({ ...newInstance("status", "s"), view });

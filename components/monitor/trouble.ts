@@ -4,12 +4,12 @@
 // ring is red where a tile's `alert` is; each red tile says why here.
 //
 // No "use client": the Overview gathers it on the server.
-import type { MonitorEntry } from "@/lib/monitor";
+import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import type { DetailResult } from "@/lib/monitor-detail";
 import { serviceState } from "@/lib/monitor-state";
 import { troubleLine } from "@/lib/service-errors";
 import { guardVerdict } from "@/lib/vpn-guard";
-import { tileContent } from "./glances";
+import { arrHealthLine, tileContent } from "./glances";
 import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
 import { SERVICE_META } from "@/lib/services/ids";
 import { namedRule } from "@/lib/services/catalog/schema";
@@ -141,6 +141,29 @@ export function integrationTrouble(e: MonitorEntry, now: number | null): Trouble
   return out;
 }
 
+// All that's wrong across the integrations, in their order, each with whose
+// it is: what the Integrations deck lists and counts, and a board's Needs a
+// look card with it (#1230). A red integration's amber trouble is left out:
+// it's red, and says why.
+export type FoundTrouble = Trouble & { entry: MonitorEntry };
+export function snapshotTrouble(snapshot: MonitorSnapshot, now: number | null): FoundTrouble[] {
+  return snapshot.flatMap((entry) => {
+    const all = integrationTrouble(entry, now);
+    const isRed = all.some((t) => t.tone === "down");
+    return all.filter((t) => !isRed || t.tone === "down").map((t) => ({ ...t, entry }));
+  });
+}
+
+// The same, the worst first: red before amber, as only the first few show,
+// then by kind, each kind in the integrations' order. A failing drive or a
+// critical alert goes with a NAS's own alerts, ahead of what can't be
+// reached: they were in "and 14 more" (#1136).
+export function worstFirst<T extends Trouble>(found: readonly T[]): T[] {
+  const red = (t: Trouble) => (t.tone === "down" ? 0 : 1);
+  const rank = (t: Trouble) => TROUBLE_ORDER.indexOf(t.pressing ? "alert" : t.kind);
+  return [...found].sort((a, b) => red(a) - red(b) || rank(a) - rank(b));
+}
+
 // The same judgement for an integration's own page (#936), whose status
 // read "Live" in green while its Health card warned that nothing could be
 // fetched: red, amber, or neither. A page's detail is its snapshot and
@@ -202,4 +225,17 @@ export function amberCounts(e: MonitorEntry, now: number | null): string | null 
   }
   if (counts.size === 0) return null;
   return [...counts].map(([noun, n]) => `${n} ${noun}${n === 1 ? "" : "s"}`).join(" · ");
+}
+
+// The same in words wherever it's amber, for a line with no tile beside it
+// (#1230): where the tile's own lines say it, what they say. Names nothing,
+// as above.
+export function amberWords(e: MonitorEntry, now: number | null): string {
+  const counts = amberCounts(e, now);
+  if (counts) return counts;
+  if (isLite(e) && e.data) {
+    const [first, ...more] = e.data.trouble.filter((t) => t.warn).map((t) => t.text);
+    if (first) return more.length > 0 ? `${first}, and ${more.length} more` : first;
+  }
+  return ((e.type === "sonarr" || e.type === "radarr") && e.data && arrHealthLine(e.data)[0]) || "Needs a look";
 }

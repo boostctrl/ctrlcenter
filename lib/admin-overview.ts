@@ -17,7 +17,7 @@ import type { ChecklistRow } from "./security-checklist";
 import { GAVE_UP, TOO_MANY, type DeliveryEntry } from "./delivery-log-shape";
 import { DOCS_PLACES } from "./docs-site";
 import { checklistRowId } from "./nav";
-import { integrationPath } from "./admin-nav";
+import { integrationPath, PROBLEMS_HREF } from "./admin-nav";
 
 export type OverviewLevel = "bad" | "warn" | "info";
 // `checks`: an app whose check passes on a proxy's error (#667); `alerts`:
@@ -41,11 +41,6 @@ export type AttentionItem = {
   // On a fold (#603): the rows it stands for, which the page opens in place.
   folded?: AttentionItem[];
 };
-
-// The Integrations page with its Problems filter on (#936): an integration
-// that answers with a problem is fixed in the service, and the deck opened
-// with everything shown.
-export const PROBLEMS_HREF = "/admin/integrations?show=problems";
 
 // Past a few rows of one kind, the rest fold into one (#603): a host that
 // stops takes eight apps and ten integrations with it, and eighteen rows

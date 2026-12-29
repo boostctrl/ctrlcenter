@@ -747,7 +747,7 @@ function dockerGlance(d: ServiceSnapshotMap["docker"]): Glance {
 
 // Its health in a line: the errors, else the warnings, and a notice as
 // neither (#491). Unread, it says so (#1138).
-function arrHealthLine(d: ServiceSnapshotMap["sonarr"]): string[] {
+export function arrHealthLine(d: Pick<ServiceSnapshotMap["sonarr"], "health" | "unread">): string[] {
   if (d.unread?.includes("health")) return ["Couldn't read its health"];
   const errors = d.health.filter((h) => h.type === "error").length;
   const warnings = d.health.filter((h) => h.type === "warning").length;
@@ -953,6 +953,7 @@ export const PUBLIC_GLANCES: {
     caption: "blocked",
     ring: d.blockedRatio,
     alert: !d.protectionEnabled,
+    ...(d.protectionEnabled ? {} : { wrong: "Protection off" }),
     lines: [
       d.protectionEnabled ? `${formatCount(d.totalQueries)} queries` : "Protection off",
       ...(d.avgProcessingMs != null ? [`${d.avgProcessingMs.toFixed(0)} ms avg`] : []),
@@ -1135,7 +1136,8 @@ function memberPlaying(d: LiteSnapshot): Glance {
 // not what they are.
 const arrMember = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone?: string): Glance => {
   const g = arrPublic(d, now, timeZone);
-  return { ...g, lines: [...g.lines, ...arrHealthLine(d)] };
+  const health = arrHealthLine(d);
+  return { ...g, ...(g.alert ? { wrong: health[0] } : {}), lines: [...g.lines, ...health] };
 };
 
 // The members' view: the public one, with a media server's titles, the
@@ -1212,3 +1214,14 @@ export function tileContent(entry: MonitorEntry, now: number | null, audience: T
   return { state, ...glance };
 }
 
+// What turned a tile red, as a line with no tile beside it says it (#1230:
+// "TrueNAS · at 93% capacity"): in the tile's own words, so it tells a viewer
+// no more than their tile does. A headline that's a sign, not a figure ("!"),
+// leaves it to the line under it.
+export function redWords(tile: TileContent): string {
+  const own = tile.trouble ?? tile.wrong;
+  if (own) return own;
+  if (tile.calm) return "Something needs fixing";
+  if (tile.caption && /\d/.test(tile.center)) return tile.caption === "capacity" ? `At ${tile.center} capacity` : `${tile.center} ${tile.caption}`;
+  return tile.lines[0] ?? "Something needs fixing";
+}

@@ -2,7 +2,7 @@ import type { Board, InstanceOf, Settings, WidgetInstance } from "./schema";
 import { boardName, feedUrls } from "./schema";
 import { resolveLayout } from "./layout";
 import type { Access } from "./permissions";
-import { isMember, visibleTo, type Viewing } from "./visibility";
+import { isMember, tileShownTo, visibleTo, type Viewing } from "./visibility";
 import { onlyForOthers } from "./board-rows";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME } from "./my-board-ids";
 import { canSeeMedia, type MediaCardAudiences } from "./media-access";
@@ -174,6 +174,13 @@ export function readingFeeds(source: NavSource, viewer: Viewing | null): Instanc
 export function activeCountdowns(source: NavSource, viewer: Viewing | null): InstanceOf<"countdown">[] {
   const shown = shownWidgets(source, viewer);
   return source.widgets.filter((w): w is InstanceOf<"countdown"> => w.type === "countdown" && shown.has(w.id));
+}
+
+// The integration tiles this visitor is shown, by the same rule: which
+// integrations a Needs a look card may tell them of (#1230).
+export function activeTiles(source: NavSource, viewer: Viewing | null, access: Access): InstanceOf<"integration">[] {
+  const shown = shownWidgets(source, viewer);
+  return source.widgets.filter((w): w is InstanceOf<"integration"> => w.type === "integration" && shown.has(w.id) && tileShownTo(w, access));
 }
 
 // What the navigation (the site bar's menu, #640, and the phone's bottom

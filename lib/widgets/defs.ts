@@ -119,6 +119,19 @@ export const WIDGET_DEFS = [
         ? "No monitored app fits this card: choose which it’s about in its settings (Admin → Boards & widgets)."
         : "Status checks are off, or there are no apps to monitor.",
   },
+  // What's wrong across the apps and the integrations, in one list (#1230).
+  // No stock instance: admins alone get it unless it's set to more.
+  {
+    id: "attention",
+    label: "Needs a look",
+    blurb: "What’s down or worth a look, across your apps and integrations.",
+    span: 8,
+    hidden: true,
+    titled: true,
+    sized: true,
+    noStock: true,
+    empty: "Nothing to watch yet: it lists the apps with a status check, and your integrations.",
+  },
   {
     id: "calendar",
     label: "Calendar",

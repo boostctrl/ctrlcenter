@@ -50,6 +50,7 @@ export const AMBIENT_FORMS: Record<WidgetType, { draws: string } | { leavesOut: 
   weather: { draws: "The weather beside the clock, and each day's forecast in the week." },
   sky: { draws: "Sunrise and sunset, the moon and the next holidays, large, in a panel of their own." },
   status: { draws: "Status as a ring beside the clock." },
+  attention: { leavesOut: "A Status card, or the header card, says what's down as a ring here." },
   calendar: { draws: "Its events, and what it's set to show beside them, on the week's seven days. Later ones are listed under Coming up." },
   notes: { draws: "Its words, large, in a panel of their own." },
   feed: { draws: "Its headlines, large, a page at a time." },

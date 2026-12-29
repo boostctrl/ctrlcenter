@@ -8,7 +8,7 @@
 // anyone signed in the members' view, an admin the Monitor's.
 import { integrationPath } from "@/lib/admin-nav";
 import type { InstanceOf, Integration } from "../schema";
-import { getMonitorSnapshot } from "../monitor";
+import { getMonitorSnapshot, type MonitorEntry } from "../monitor";
 import { guardedBy, integrationLabels, SERVICE_META } from "../services/ids";
 import { tileContent, type TileContent, type TileView } from "@/components/monitor/glances";
 import { amberCounts, worthALook } from "@/components/monitor/trouble";
@@ -43,6 +43,13 @@ export const viewOf = ({ who, can }: Access): TileView => {
   if (can.has("playing")) return can.has("health") ? "member" : "playing";
   return can.has("health") ? "health" : "public";
 };
+
+// Whether an integration's page is the service itself, in a tab of its own: a
+// lighter one's, with a web page of its own (#1169). Only while it has an
+// address to lead to: without one its page sends the admin to its settings,
+// here (#1169's review).
+export const opensService = (e: Pick<MonitorEntry, "id" | "type" | "configured">, integrations: readonly Integration[]): boolean =>
+  Boolean(e.configured && SERVICE_META[e.type].lite && (!SERVICE_META[e.type].noWebUi || integrations.find((i) => i.id === e.id)?.openUrl));
 
 // Whether a signed-out visitor may receive this widget at all.
 export const shownToGuests = (w: InstanceOf<"integration">): boolean => w.visibility === "public";
@@ -99,9 +106,7 @@ export async function integrationTiles(
       ...(warn ? { warn: true } : {}),
       label: labels[entry.id],
       ...(isAdmin ? { href: integrationPath(entry.id) } : {}),
-      // Only while it has an address to lead to: without one its page sends
-      // the admin to its settings, here (#1169's review).
-      ...(isAdmin && entry.configured && SERVICE_META[entry.type].lite && (!SERVICE_META[entry.type].noWebUi || integrations.find((i) => i.id === entry.id)?.openUrl) ? { newTab: true as const } : {}),
+      ...(isAdmin && opensService(entry, integrations) ? { newTab: true as const } : {}),
     };
   }
   return out;

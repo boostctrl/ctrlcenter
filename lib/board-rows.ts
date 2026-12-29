@@ -4,7 +4,7 @@ import { appMatches, statusMatches } from "./groups";
 import { boardApps, monitoredApps, type AppItem, type BookmarkItem, type Config, type WidgetInstance } from "./schema";
 import { NO_MEDIA_CARDS, isMediaCard, mediaCardShownTo, type MediaCardAudiences } from "./media-access";
 import type { Access } from "./permissions";
-import { tileShownTo } from "./visibility";
+import { hasOwnAudience, levelShownTo, tileShownTo } from "./visibility";
 
 // The rows of a board this viewer gets. An admin sees every row, the hidden
 // ones included (the editor shows them dimmed). Anyone else sees the rows on
@@ -61,10 +61,10 @@ export function emptiedFor(instances: Config["widgets"], all: Items, theirs: Ite
 
 // A card set for someone other than this viewer, whatever else they see:
 // an integration tile not set for them, an API widget that isn't public, a
-// card of the Media page's that isn't for them.
+// Needs a look card that isn't for them, a card of the Media page's that isn't.
 export function setForOthers(w: Config["widgets"][number], access: Access, media: MediaCardAudiences): boolean {
   if (access.who === "admin") return false;
-  return (w.type === "integration" && !tileShownTo(w, access)) || (w.type === "api" && w.visibility !== "public") || (isMediaCard(w.type) && !mediaCardShownTo(media[w.type], access));
+  return (w.type === "integration" && !tileShownTo(w, access)) || (hasOwnAudience(w) && !levelShownTo(w.visibility, access.who)) || (isMediaCard(w.type) && !mediaCardShownTo(media[w.type], access));
 }
 
 // Whether a board has cards on show and every one is for someone else

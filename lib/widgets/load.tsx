@@ -13,6 +13,7 @@
 // answers.
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import CalendarWidget from "@/components/CalendarWidget";
+import AttentionWidget from "@/components/widgets/AttentionWidget";
 import FeedWidget from "@/components/widgets/FeedWidget";
 import MediaWidget, { MediaWidgetOff } from "@/components/widgets/MediaWidget";
 import SectionTitle from "@/components/SectionTitle";
@@ -27,6 +28,8 @@ import { readSky } from "../sky-load";
 import { collectSystemStats, type SystemStats } from "../system-stats";
 import { greetingFor, hourIn, shortDate } from "../datetime";
 import { getCalendarAuth, getSiteConfig } from "../config";
+import { attentionIntegrations, attentionLines, readForAttention } from "./attention";
+import type { AttentionIntegrations } from "./attention-shape";
 import { integrationTiles, tileShownTo, type IntegrationTile } from "./integration-tiles";
 import type { Access } from "../permissions";
 import Complication from "@/components/monitor/Complication";
@@ -52,7 +55,8 @@ import { cardNames } from "./labels";
 import { publicApp, publicBookmark, publicInstance, withoutNames } from "./public";
 import { within } from "../within";
 import { isValidTimeZone } from "../datetime";
-import type { Viewing } from "../visibility";
+import type { MonitorEntry } from "../monitor";
+import { levelShownTo, type Viewing } from "../visibility";
 
 const DAY = 86_400_000;
 
@@ -363,6 +367,7 @@ const LOADERS: Loader[] = [
   loadSystemStats,
   loadApiViews,
   loadBoardIntegrationTiles,
+  loadAttention,
   loadMediaCards,
 ];
 
@@ -483,6 +488,46 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Loaded> {
     })
   );
   return { integrationTiles: tiles, nodes, tileNames };
+}
+
+// The Needs a look cards (#1230): what the integrations have to say, each
+// read as a tile is, and the apps this viewer has a status of, which the
+// page's own checks bring. One that's slow to answer doesn't hold the board,
+// nor the lines of the rest: the card says it's still checking until it
+// streams in whole. A card on no one's screen (the editor's tray) waits for
+// nothing.
+async function loadAttention(ctx: LoadContext): Promise<Loaded> {
+  const { access } = ctx;
+  const cards = shownOf(ctx, "attention").filter((w) => levelShownTo(w.visibility, access.who));
+  if (cards.length === 0) return {};
+  const site = await getSiteConfig();
+  const integrations = attentionIntegrations(site, ctx.viewer ?? null, access);
+  const apps = ctx.settings.statusChecks ? monitoredApps(ctx.apps).map(({ id, name }) => ({ id, name })) : [];
+  if (integrations.length === 0 && apps.length === 0) return {};
+  const linesOf = (entries: MonitorEntry[], waiting: boolean): AttentionIntegrations => ({
+    ...attentionLines(entries, { access, integrations: site.integrations, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" }),
+    waiting,
+  });
+  const reads = integrations.map((i) => readForAttention(i, site.integrations, access));
+  const all = Promise.all(reads);
+  const onShow = cards.some((c) => ctx.widgets.some((w) => w.id === c.id && !w.hidden));
+  const answers = await Promise.all(reads.map((r) => within(r, onShow ? BOARD_WAIT_MS : 0)));
+  const late = answers.some((a) => a.late);
+  const now = linesOf(answers.flatMap((a) => (a.late ? [] : [a.value])), late);
+  const nodes: Record<string, ReactNode> = {};
+  for (const w of cards) {
+    // Not with nothing to watch: no app, and no integration with an address.
+    const card = (value: AttentionIntegrations) =>
+      apps.length > 0 || value.of > 0 || value.waiting ? <AttentionWidget title={w.title} admin={access.who === "admin"} apps={apps} integrations={value} /> : null;
+    nodes[w.id] = late ? (
+      <Suspense fallback={card(now)}>
+        <Arrives read={all}>{(entries) => card(linesOf(entries, false))}</Arrives>
+      </Suspense>
+    ) : (
+      card(now)
+    );
+  }
+  return { nodes };
 }
 
 // The Media page's rows as cards (#1202), read through the page's cache,

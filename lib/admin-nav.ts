@@ -214,6 +214,10 @@ export const ADMIN_HOME = ADMIN_OVERVIEW.href;
 // /admin/monitor/<id> address, which redirects here.
 export const INTEGRATIONS_PATH = "/admin/integrations";
 export const integrationPath = (id: string) => `${INTEGRATIONS_PATH}/${encodeURIComponent(id)}`;
+// The list with its Problems filter on (#936): an integration that answers
+// with a problem is fixed in the service, and the deck opened with everything
+// shown.
+export const PROBLEMS_HREF = `${INTEGRATIONS_PATH}?show=problems`;
 // Every stream across Plex, Tautulli and Jellyfin (#721). An integration
 // can't be given this id from the admin (theirs are a type's name, with a
 // suffix past the first), and this page comes first for one hand-written so.

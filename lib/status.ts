@@ -708,7 +708,7 @@ export function statusSummary(
   const total = apps.length;
   const all = total === 2 ? "Both apps" : `All ${total}\u00a0apps`;
   const said = (text: string): StatusWords[] => [{ names: text, verb: "" }];
-  if (total === 0) return { tone: "checking", forms: said("Checking services…") };
+  if (total === 0) return { tone: "checking", forms: said(CHECKING_WORDS) };
   const named = (pick: (s: AppStatus) => boolean) => apps.filter((a) => pick(a.status)).map((a) => a.name);
   const down = named(isOutage);
   if (down.length > 0) return { tone: "down", forms: namedWords(down, total, { one: "is down", many: "are down", every: some ? `${all} are down` : "Everything is down" }, most) };
@@ -821,6 +821,9 @@ export function lastCheckedWords(at: number, now: number, zone: string, format: 
 export const WAITING_WORDS = "Waiting for its first check";
 // And of what's about several, none with one yet (#1227).
 export const waitingWords = (apps: number): string => (apps === 1 ? WAITING_WORDS : "Waiting for their first check");
+
+// Before the first answer of all.
+export const CHECKING_WORDS = "Checking services…";
 
 // And when /api/status itself has given no answer: nothing is known of any app.
 export const CANT_CHECK_WORDS = "Can’t check the apps right now";

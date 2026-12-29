@@ -127,6 +127,31 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       </>
     ),
   },
+  attention: {
+    title: "Needs a look card",
+    body: (
+      <>
+        <P>
+          One list of what wants you, across your apps and integrations: a
+          line each, with what&apos;s wrong and, for an app that&apos;s down,
+          how long it has been. What&apos;s down or broken comes first, then
+          an integration whose last reading is all there is, then what&apos;s
+          only worth a look. It&apos;s what <A href="/admin/integrations">Integrations</A>{" "}
+          has in red or amber, and your apps&apos; status checks. Press a line
+          for its page. It has 8, and says how many more there are; with
+          nothing wrong it&apos;s one line that says so.
+        </P>
+        <P>
+          Only admins get it, until <strong>Who sees it</strong> in its
+          settings says Members or Everyone. Each of them then sees the apps
+          they see on the Status page, and the integrations a board shows
+          them a tile of, in that tile&apos;s words, with no link. A
+          kiosk&apos;s <strong>Ambient view</strong> leaves the card out: the
+          ring a Status card gives it says what&apos;s down.
+        </P>
+      </>
+    ),
+  },
   notes: {
     title: "Notes card",
     body: (

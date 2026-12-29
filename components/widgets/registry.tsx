@@ -85,8 +85,8 @@ function instanceOf<T extends WidgetType>(
   return i?.type === type ? (i as PublicInstanceOf<T>) : undefined;
 }
 
-// A card the server drew whole (lib/widgets/load.tsx): the calendar, a feed
-// and the Media page's. Its heading goes by the layout's label toggle here,
+// A card the server drew whole (lib/widgets/load.tsx): the calendar, a feed,
+// what needs a look and the Media page's. Its heading goes by the layout's label toggle here,
 // so the editor shows it on and off without drawing the card again.
 const serverCard: Renderer = (widget, { data }) => {
   const node = data.nodes[widget.id];
@@ -183,6 +183,8 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
       />
     );
   },
+
+  attention: serverCard,
 
   calendar: serverCard,
 

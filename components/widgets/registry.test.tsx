@@ -7,6 +7,7 @@ import type { HomeData } from "@/lib/widgets/data";
 import CalendarWidget from "../CalendarWidget";
 import SectionTitle from "../SectionTitle";
 import { ViewAsAccount } from "../SiteHref";
+import AttentionWidget from "./AttentionWidget";
 import FeedWidget from "./FeedWidget";
 import MediaWidget from "./MediaWidget";
 
@@ -78,6 +79,7 @@ const data = {
   statusApps: {},
   names: {},
   nodes: {
+    attention: <AttentionWidget title="" admin apps={[]} integrations={{ lines: [], beyond: 0, of: 2, waiting: false }} />,
     calendar: <CalendarWidget entries={[]} now={Date.UTC(2026, 9, 11)} enabled />,
     feed: <FeedWidget feed={{ title: "News", items: [] }} titleOverride="" readingCard="news" />,
     mediaAdded: <MediaWidget type="mediaAdded" title="Added lately" cards={[]} />,

@@ -260,6 +260,7 @@ widgets:
 | `weather` | `show` (`now`, `hours` or `days`: what it has with the weather now; a wide card has both hours and days), `hours` (`6` or `12`), `days` (`3`, `5` or `7`, with today) |
 | `sky` (sunrise and sunset, the moon and public holidays) | `title`, `parts` (any of `sun`, `moon` and `holidays`; all of them unless you say). The place is `settings.weather`'s and the country [`settings.calendarPage`](#the-calendar-page)'s. |
 | `status` | `title`, `view` (`summary`, one line, or `list`, each app with its uptime), `range` (the list's uptime over `d1`, `d7` or `d30`), and `filter` by `group` and `tag`, or by `apps`, a list of their ids that stands in place of both |
+| `attention` (what's down or worth a look, across the apps and the integrations) | `title`, `visibility` (`admin`, unless you say `members` or `public`) |
 | `apps` | `title`, and `filter` by `group`, `tag` or `private` (`any`, `hide` or `only`) |
 | `bookmarks` | `title`, and `filter` by `group` |
 | `calendar` | `url`, `name` (the card's heading, and what the calendar page calls it), `count` (how many the list has; a wide card is the next seven days), `homeView` (`agenda` or `month`), `sources` (what it shows beside its events: any of `holidays`, `notices`, `countdowns`, `episodes` and `movies`; the first two unless you say), `hideWhenEmpty`, `username`, `password` |
@@ -272,7 +273,7 @@ widgets:
 | `integration` | `integration` (its `id`), `visibility` (`admin`, `members` or `public`) |
 | `api` | `title`, `url`, `method`, `headers`, `body`, `display` (`stat`, `gauge`, `kv` or `list`), `fields`, `list`, `max`, `refresh`, `thresholds`, `alerts`, `visibility` |
 
-A `title` can be 60 characters on `sky`, `status`, `apps`, `bookmarks` and `api`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
+A `title` can be 60 characters on `sky`, `status`, `attention`, `apps`, `bookmarks` and `api`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
 
 ### A card's look
 

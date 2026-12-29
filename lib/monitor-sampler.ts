@@ -48,7 +48,7 @@ export async function sample(): Promise<void> {
     // An integration that was removed takes its history with it.
     const ids = new Set(integrations.map((i) => i.id));
     forgetHistory((id) => ids.has(id));
-    const snapshot = integrations.length > 0 ? await getMonitorSnapshot(integrations, false, WAIT_MS) : [];
+    const snapshot = integrations.length > 0 ? await getMonitorSnapshot(integrations, false, { waitMs: WAIT_MS }) : [];
     try {
       await checkIntegrationAlerts(config, snapshot);
     } catch (e) {

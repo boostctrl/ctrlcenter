@@ -34,6 +34,8 @@ export const PUBLIC_FIELDS = {
   // Which apps come from data.statusApps: its filter can name one the
   // visitor can't see (#1227).
   status: ["title", "view", "range"],
+  // Rendered on the server (data.nodes), of what the visitor may see.
+  attention: [],
   // Rendered on the server (data.nodes); the address and credentials stay there.
   calendar: [],
   notes: ["title", "content"],

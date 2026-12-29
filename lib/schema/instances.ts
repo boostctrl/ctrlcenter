@@ -178,6 +178,13 @@ const statusContent = {
     .default(everyApp),
 };
 
+// A Needs a look card (#1230): what's down or worth a look, of what whoever's
+// looking may see. Admins alone get it unless it's set to more.
+const attentionContent = {
+  title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).optional().catch("").default(""),
+  visibility: z.enum(TILE_VISIBILITIES).optional().catch("admin").default("admin"),
+};
+
 // The header card's own switch for its date/time row (was the site-wide
 // `settings.components.clock` before 3.0).
 const headerCardContent = { showClock: z.boolean().catch(true).default(true) };
@@ -214,6 +221,7 @@ export const widgetInstanceSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("weather"), ...weatherContent }),
   z.object({ ...base, type: z.literal("sky"), ...skyContent }),
   z.object({ ...base, type: z.literal("status"), ...statusContent }),
+  z.object({ ...base, type: z.literal("attention"), ...attentionContent }),
   z.object({ ...base, type: z.literal("calendar"), ...calendarSchema.shape }),
   z.object({ ...base, type: z.literal("notes"), ...notesSchema.shape }),
   z.object({ ...base, type: z.literal("feed"), ...feedSchema.shape }),

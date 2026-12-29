@@ -17,7 +17,7 @@ import { serviceTrouble } from "@/lib/service-errors";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
-import { integrationTrouble, TROUBLE_ORDER, worthALook, type Trouble, type TroubleKind } from "./trouble";
+import { integrationTrouble, snapshotTrouble, TROUBLE_ORDER, worstFirst, worthALook, type Trouble, type TroubleKind } from "./trouble";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useAppLink } from "@/components/useAppLink";
 
@@ -594,22 +594,8 @@ export function deckTrouble(
   problems: Problem[];
 } {
   const stale = snapshot.filter((e) => serviceState(e) === "stale").length;
-  // A red integration's amber trouble isn't listed: it's red, and says why.
-  const found = snapshot.flatMap((e) => {
-    const all = integrationTrouble(e, now);
-    const isRed = all.some((t) => t.tone === "down");
-    return all.filter((t) => !isRed || t.tone === "down").map((t) => ({ ...t, entry: e }));
-  });
-  // A failing drive or a critical alert goes with a NAS's own alerts, ahead
-  // of what can't be reached: they were in "and 14 more" (#1136).
-  const rank = (t: Trouble) => TROUBLE_ORDER.indexOf(t.pressing ? "alert" : t.kind);
-  // Red first, as only the first few show: then by kind, each kind in the
-  // integrations' order.
-  const red = (t: { tone: string }) => (t.tone === "down" ? 0 : 1);
-  const sorted = found
-    .map((t, i) => ({ t, i }))
-    .sort((a, b) => red(a.t) - red(b.t) || rank(a.t) - rank(b.t) || a.i - b.i)
-    .map(({ t }) => t);
+  const found = snapshotTrouble(snapshot, now);
+  const sorted = worstFirst(found);
   // A line that stands for several counts as them (Unraid's unread past
   // the latest it read).
   const weight = (list: { count?: number }[]) => list.reduce((n, t) => n + (t.count ?? 1), 0);

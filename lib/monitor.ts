@@ -240,12 +240,14 @@ export function withAllowances(entries: MonitorEntry[], integrations: Integratio
 // `waitMs`: how long to wait for one that's due, for the sampler, whose
 // alerts were otherwise a minute behind while nobody had a page open. A page
 // has what's at hand at once, and the new one the next time it asks.
+// `all`: every integration, for reading some of them under the names they
+// have among the rest ("Sonarr 2").
 export async function getMonitorSnapshot(
   integrations: Integration[],
   actionsEnabled: boolean,
-  waitMs = 0
+  { waitMs = 0, all = integrations }: { waitMs?: number; all?: Integration[] } = {}
 ): Promise<MonitorSnapshot> {
-  const labels = integrationLabels(integrations);
+  const labels = integrationLabels(all);
   // The type and its status are correlated by construction (statusFor runs
   // the integration's own type's snapshot); the cast restores the union.
   const entries = await Promise.all(

@@ -16,6 +16,7 @@ const HELP: Record<WidgetType, { topic: string; section?: string; words?: string
   weather: { topic: "boards", section: "weather-card", words: "forecast" },
   sky: { topic: "boards", section: "sun-moon-and-holidays-card", words: "sunrise sunset holiday" },
   status: { topic: "boards", section: "status-card", words: "uptime outages" },
+  attention: { topic: "boards", section: "needs-a-look-card", words: "problems alerts wrong down warnings attention" },
   calendar: { topic: "calendar-feeds", words: "month agenda upcoming events" },
   notes: { topic: "boards", section: "notes-card" },
   feed: { topic: "boards", section: "rss-feed-card", words: "news headlines" },

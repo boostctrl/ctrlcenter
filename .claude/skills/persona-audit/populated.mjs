@@ -98,6 +98,8 @@ export function populatedConfig(base) {
     { id: "status", type: "status" },
     // Half the board wide below, with each app's history (#1227).
     { id: "uptime", type: "status", title: "Uptime", view: "list", range: "d7" },
+    // What's down or worth a look (#1230), in a member's words for Sam.
+    { id: "attention", type: "attention", visibility: "members" },
     { id: "family", type: "calendar", url: sources.calendar.ordinary },
     { id: "news", type: "feed", title: "Local news", urls: [sources.news.ordinary], pictures: true },
     { id: "server", type: "systemStats", title: "This server", look: { accent: "emerald", title: "large" } },
