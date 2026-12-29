@@ -83,6 +83,7 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
     pending: 1,
     processing: 2,
     available: 3,
+    declined: 0,
     totalRequests: 6,
     requests: [{ id: 1, title: L("request"), requester: L("requester"), status: "processing" }],
   },

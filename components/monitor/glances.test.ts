@@ -373,6 +373,7 @@ describe("Seerr's glance", () => {
     pending,
     processing: 2,
     available: 40,
+    declined: 3,
     totalRequests: 52,
     requests: [
       { id: 1, title: "Andor", requester: "Sam", type: "tv" as const, status: "processing" as const, at: null },
@@ -398,11 +399,11 @@ describe("Seerr's glance", () => {
   });
 
   // #1355: "52 requests" over parts that came to 45, with nothing of the rest.
-  it("has the rest of the requests in its bar, named for the admin alone", () => {
-    const rest = (g: { visual?: unknown }) => (g.visual as { parts: { value: number; tone: string }[] }).parts.at(-1);
-    expect(rest(GLANCES.seerr(seerr(3), NOW))).toEqual({ value: 7, tone: "closed" });
-    expect(rest(PUBLIC_GLANCES.seerr(seerr(3), NOW))).toEqual({ value: 7, tone: "other" });
-    expect(rest(GLANCES.seerr({ ...seerr(3), totalRequests: 0 }, NOW))).toEqual({ value: 0, tone: "closed" });
+  it("has the rest of the requests in its bar, and what became of them for the admin alone", () => {
+    const rest = (g: { visual?: unknown }) => (g.visual as { parts: { value: number; tone: string }[] }).parts.slice(3);
+    expect(rest(GLANCES.seerr(seerr(3), NOW))).toEqual([{ value: 3, tone: "declined" }, { value: 4, tone: "failed" }]);
+    expect(rest(PUBLIC_GLANCES.seerr(seerr(3), NOW))).toEqual([{ value: 7, tone: "closed" }]);
+    expect(rest(GLANCES.seerr({ ...seerr(3), totalRequests: 0 }, NOW)).map((p) => p.value)).toEqual([0, 0]);
   });
 
   // #1355: "3 waiting" was the headline, and in the bar's key.

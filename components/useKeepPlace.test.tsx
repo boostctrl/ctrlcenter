@@ -7,6 +7,7 @@ let turn: () => void = () => {};
 let coarse = true;
 const tops: Record<string, number> = {};
 const heights: Record<string, number> = {};
+const widths: Record<string, number> = {};
 const scrolled = vi.fn();
 
 function Board() {
@@ -15,7 +16,7 @@ function Board() {
   return (
     <div ref={ref}>
       {["a", "b", "c"].map((id) => (
-        <div key={id} data-widget-id={id} ref={(el) => { if (el) el.getBoundingClientRect = () => ({ top: tops[id], bottom: tops[id] + heights[id], height: heights[id] }) as DOMRect; }} />
+        <div key={id} data-widget-id={id} ref={(el) => { if (el) el.getBoundingClientRect = () => ({ top: tops[id], bottom: tops[id] + heights[id], height: heights[id], width: widths[id] }) as DOMRect; }} />
       ))}
     </div>
   );
@@ -35,6 +36,7 @@ beforeEach(() => {
   vi.stubGlobal("scrollBy", scrolled);
   Object.assign(tops, { a: -400, b: 40, c: 380 });
   Object.assign(heights, { a: 300, b: 300, c: 300 });
+  Object.assign(widths, { a: 300, b: 300, c: 300 });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -76,6 +78,21 @@ it("keeps how far into a tall card it was", () => {
     vi.advanceTimersByTime(50);
   });
   expect(scrolled).toHaveBeenCalledWith({ top: 100, behavior: "instant" });
+});
+
+// Its try-out: a wide card was being read, and the small one beside it was kept.
+it("goes by the bigger of two side by side", () => {
+  Object.assign(tops, { b: 40, c: 60 });
+  Object.assign(heights, { b: 700, c: 400 });
+  Object.assign(widths, { b: 600 });
+  render(<Board />);
+  scrollTo(600);
+  Object.assign(tops, { b: 1900, c: -100 });
+  act(() => {
+    turn();
+    vi.advanceTimersByTime(50);
+  });
+  expect(scrolled).toHaveBeenCalledWith({ top: 1860, behavior: "instant" });
 });
 
 it("leaves the top of the page, and a window that isn't touched, alone", () => {

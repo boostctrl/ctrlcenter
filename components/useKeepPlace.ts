@@ -30,11 +30,17 @@ export function useKeepPlace(grid: RefObject<HTMLElement | null>, off = false): 
       place = null;
       // At the top there's nothing to keep.
       if (!grid.current || window.scrollY < 1) return;
-      const rows = gridCells(grid.current).map((cell) => ({ cell, box: cell.getBoundingClientRect() }));
-      // The one across the line a third of the way down, else the next: a
-      // section's cards come after it, and are nearer than its own top.
+      const rows = gridCells(grid.current)
+        .map((cell) => ({ cell, box: cell.getBoundingClientRect() }))
+        .filter(({ box }) => box.height > 0);
       const line = readingLine();
-      const at = [...rows].reverse().find(({ box }) => box.height > 0 && box.top <= line && box.bottom > line) ?? rows.find(({ box }) => box.height > 0 && box.top > line);
+      const across = rows.filter(({ box }) => box.top <= line && box.bottom > line);
+      // Of those across the line, side by side, the one with the most of the
+      // screen: a small card beside a big one was kept in its place. A
+      // section's card before the section, whose top is further.
+      const seen = ({ box }: (typeof rows)[number]) => (Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0)) * box.width;
+      const [first, ...others] = across.filter(({ cell }) => !across.some((r) => r.cell !== cell && cell.contains(r.cell)));
+      const at = first ? others.reduce((most, r) => (seen(r) > seen(most) ? r : most), first) : rows.find(({ box }) => box.top > line);
       if (at) place = { cell: at.cell, ...(at.box.top < 0 ? { into: (line - at.box.top) / at.box.height } : { top: at.box.top }) };
     };
     const onScroll = () => {

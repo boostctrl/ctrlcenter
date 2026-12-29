@@ -55,7 +55,8 @@ export type SeerrSnapshot = {
   pending: number;
   processing: number;
   available: number;
-  // All of them: what's none of the three was declined, or failed.
+  declined: number;
+  // All of them: what's none of the four failed.
   totalRequests: number;
   requests: SeerrRequest[];
 };
@@ -73,6 +74,7 @@ export const SEERR_DETAIL_WAITING = 20;
 type RawCount = {
   pending?: number;
   approved?: number;
+  declined?: number;
   processing?: number;
   available?: number;
   completed?: number;
@@ -220,6 +222,7 @@ export async function getSeerrSnapshot(cfg: SeerrConfig): Promise<SeerrSnapshot>
     pending: num(count.pending),
     processing: num(count.processing),
     available: availableOf(count),
+    declined: num(count.declined),
     totalRequests: num(count.total),
     requests,
   };
@@ -268,6 +271,7 @@ export async function getSeerrDetail(cfg: SeerrConfig): Promise<SeerrDetail> {
     pending: num(count.pending),
     processing: num(count.processing),
     available: availableOf(count),
+    declined: num(count.declined),
     totalRequests: num(count.total),
     requests,
     waiting,

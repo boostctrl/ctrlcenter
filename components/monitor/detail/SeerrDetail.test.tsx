@@ -13,6 +13,7 @@ const data: SeerrDetailData = {
   pending: 1,
   processing: 2,
   available: 40,
+  declined: 2,
   totalRequests: 52,
   waiting: [{ id: 7, title: "Dune: Part Two", requester: "Alex", type: "movie", status: "pending", at: null }],
   requests: [

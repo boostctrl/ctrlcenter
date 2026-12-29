@@ -124,7 +124,7 @@ describe("getSeerrSnapshot", () => {
   // #1355: Seerr leaves a request out of `available` once it's completed.
   it("counts the requests Seerr has completed as available", async () => {
     stubApi({ count: { pending: 3, approved: 5, processing: 4, declined: 2, available: 1, completed: 40, total: 52 } });
-    expect(await getSeerrSnapshot(CFG)).toMatchObject({ processing: 4, available: 41, totalRequests: 52 });
+    expect(await getSeerrSnapshot(CFG)).toMatchObject({ processing: 4, available: 41, declined: 2, totalRequests: 52 });
     const { getSeerrDetail } = await import("./seerr");
     expect((await getSeerrDetail(CFG)).available).toBe(41);
   });

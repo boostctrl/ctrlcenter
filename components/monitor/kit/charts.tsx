@@ -89,8 +89,9 @@ const SEGMENT_BG: Record<SegmentTone, string> = {
   pending: "bg-status-warning-mark/80",
   processing: "bg-status-info/70",
   available: "bg-status-up/70",
+  declined: "bg-fg/30",
+  failed: "bg-status-down/70",
   closed: "bg-fg/30",
-  other: "bg-fg/30",
 };
 
 // What each of a split bar's colours is (#1173: nothing said which was
@@ -102,8 +103,9 @@ const SEGMENT_WORD: Record<SegmentTone, string> = {
   pending: "waiting",
   processing: "processing",
   available: "available",
-  closed: "declined or failed",
-  other: "other",
+  declined: "declined",
+  failed: "failed",
+  closed: "closed",
 };
 
 export function SegmentKey({

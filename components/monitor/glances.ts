@@ -37,11 +37,27 @@ export type GlanceVisual =
   | { kind: "days"; values: number[]; days: string[] }
   | { kind: "segments"; parts: { value: number; tone: SegmentTone }[]; said?: SegmentTone };
 
-export type SegmentTone = "pending" | "processing" | "available" | "closed" | "other";
+export type SegmentTone = "pending" | "processing" | "available" | "declined" | "failed" | "closed";
 
-// Seerr's requests that are none of its three: declined, or failed.
-export const seerrRest = (d: Pick<ServiceSnapshotMap["seerr"], "pending" | "processing" | "available" | "totalRequests">): number =>
-  Math.max(0, d.totalRequests - d.pending - d.processing - d.available);
+// Every one of Seerr's requests by where it is, for its bar and the key under
+// it. One that failed is something to see to and one declined isn't, so an
+// admin has them apart; anyone else has both as closed, and not what became
+// of them.
+export function seerrParts(d: Pick<ServiceSnapshotMap["seerr"], "pending" | "processing" | "available" | "declined" | "totalRequests">, admin: boolean): { value: number; tone: SegmentTone }[] {
+  const rest = Math.max(0, d.totalRequests - d.pending - d.processing - d.available);
+  const declined = Math.min(rest, d.declined);
+  return [
+    { value: d.pending, tone: "pending" },
+    { value: d.processing, tone: "processing" },
+    { value: d.available, tone: "available" },
+    ...(admin
+      ? ([
+          { value: declined, tone: "declined" },
+          { value: rest - declined, tone: "failed" },
+        ] as const)
+      : ([{ value: rest, tone: "closed" }] as const)),
+  ];
+}
 
 // A service's glance:
 //   center  — the headline token (the ring center, or the badge number)
@@ -220,12 +236,7 @@ export const GLANCES: {
   sonarr: (d, now, tz) => arrGlance(d, now, tz),
   radarr: (d, now, tz) => arrGlance(d, now, tz),
   seerr: (d) => {
-    const parts: { value: number; tone: SegmentTone }[] = [
-      { value: d.pending, tone: "pending" },
-      { value: d.processing, tone: "processing" },
-      { value: d.available, tone: "available" },
-      { value: seerrRest(d), tone: "closed" },
-    ];
+    const parts = seerrParts(d, true);
     // Requests waiting for approval are the ones to act on, so they lead
     // when there are any (#868): "3 waiting", with the first of them. With
     // auto-approve there usually aren't, and the useful read is what's
@@ -888,13 +899,7 @@ export const PUBLIC_GLANCES: {
     counts: d.pending > 0 ? `${d.processing} processing` : undefined,
     visual: {
       kind: "segments",
-      parts: [
-        { value: d.pending, tone: "pending" },
-        { value: d.processing, tone: "processing" },
-        { value: d.available, tone: "available" },
-        // Not what became of them, to anyone who isn't an admin.
-        { value: seerrRest(d), tone: "other" },
-      ],
+      parts: seerrParts(d, false),
       said: d.pending > 0 ? "pending" : "processing",
     },
   }),
