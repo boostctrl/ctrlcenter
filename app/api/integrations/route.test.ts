@@ -191,6 +191,23 @@ describe("PUT /api/integrations with an address to open", () => {
   });
 });
 
+describe("PUT /api/integrations with a Docker host's ports", () => {
+  it("asks to confirm an address that names a variable, and saves a plain one", async () => {
+    const docker = (portsHost?: string) =>
+      integrationSchema.parse({ id: "docker", type: "docker", url: "tcp://socket-proxy:2375", ...(portsHost === undefined ? {} : { portsHost }) });
+    expect((await put([docker()])).status).toBe(200);
+    const stale = await adminSession();
+    await staleSession(stale);
+    const putStale = (body: unknown) => route.PUT(request("/api/integrations", { method: "PUT", body, session: stale }));
+    expect((await putStale([docker("192.168.1.10")])).status).toBe(200);
+    expect((await putStale([docker("${DOCKER_HOST_IP}")])).status).toBe(403);
+    expect((await put([docker("${DOCKER_HOST_IP}")])).status).toBe(200);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "integration.changed" });
+    expect((await putStale([docker("${DOCKER_HOST_IP}")])).status).toBe(200);
+    expect((await putStale([docker("192.168.1.10")])).status).toBe(200);
+  });
+});
+
 describe("PUT /api/integrations with the admin's placeholders (#382)", () => {
   it("keeps the stored key when the placeholder comes back, without asking to confirm", async () => {
     const { SECRET_PLACEHOLDER } = await import("@/lib/schema");

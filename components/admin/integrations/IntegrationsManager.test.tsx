@@ -1137,6 +1137,29 @@ describe("Integrations: configuring (#586)", () => {
     await waitFor(() => expect(saves.at(-1)?.upsert?.[0].portsHost).toBe("192.168.1.10"), { timeout: 2000 });
   });
 
+  // The save asks to confirm it, so it waits rather than asking mid-typing.
+  it("holds an address that names a variable until Save now, and saves a plain one on a pause (#1483)", async () => {
+    const user = userEvent.setup();
+    const docker = integrationSchema.parse({ id: "box", type: "docker", name: "Compose box", url: "http://socket-proxy:2375" });
+    mount([sonarr, nas, docker]);
+    await user.click(screen.getByRole("button", { name: "Configure Compose box" }));
+    const box = editorOf("Configure Compose box");
+    const ports = within(box).getByRole("textbox", { name: /^Address of its published ports/ });
+    await user.click(ports);
+    await user.paste("${DOCKER_HOST_IP}");
+    expect(within(box).getByText("With a new address for its ports, this saves when you press Save now or Close.")).toBeTruthy();
+    await user.click(within(box).getByRole("button", { name: "Save now" }));
+    await waitFor(() => expect(saves.at(-1)?.upsert?.[0].portsHost).toBe("${DOCKER_HOST_IP}"), { timeout: 2000 });
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    const truenas = editorOf("Configure NAS");
+    await user.click(within(truenas).getByRole("textbox", { name: /^Address to open/ }));
+    await user.paste("${NAS_URL}");
+    expect(within(truenas).getByText("With a new address to open, this saves when you press Save now or Close.")).toBeTruthy();
+    await user.clear(within(truenas).getByRole("textbox", { name: /^Address to open/ }));
+    await user.paste("https://nas.example.com");
+    await waitFor(() => expect(saves.at(-1)?.upsert?.[0].openUrl).toBe("https://nas.example.com"), { timeout: 2000 });
+  });
+
   it("asks no user of a type whose key is all it signs in with", async () => {
     const user = userEvent.setup();
     mount();

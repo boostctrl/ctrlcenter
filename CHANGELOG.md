@@ -128,6 +128,7 @@ what you changed under Permissions doesn't carry back.
 - **`/api/status` no longer gives an app's HTTP code or why its check failed to anyone but an admin** (#1183): members and visitors get plain words, such as "Not responding", as the pages already showed them. A member's notification says the same.
 - **The cookie of a browser that keeps its own settings no longer gives away whose account it's for** (#1394): another service at the same address could work it out. Signing out takes the cookie away.
 - **A feed or a calendar on the internet can't redirect the server into your network**: a redirect to another host reaches only public addresses, as a feed's pictures do, and a calendar's sign-in isn't sent along. One on your own network redirects as before.
+- **A Docker integration's ports address can ask you to confirm it's you**, as its own address does.
 
 ## [3.9.0] - 2026-12-27
 

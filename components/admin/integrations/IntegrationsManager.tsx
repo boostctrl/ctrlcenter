@@ -450,6 +450,7 @@ export default function IntegrationsManager({
         next.allowInsecureTls !== before.allowInsecureTls && !known ? "certificate setting" : null,
         next.allowActions && !before.allowActions ? "actions setting" : null,
         namesVariable(next.openUrl) && next.openUrl !== before.openUrl ? "address to open" : null,
+        namesVariable(next.portsHost) && next.portsHost !== before.portsHost ? "address for its ports" : null,
         // An environment variable's name too, as the save asks all the
         // same; not a field emptied to keep the stored one.
         ...SECRET_KEYS.map((k) =>
