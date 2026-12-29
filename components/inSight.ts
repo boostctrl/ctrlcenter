@@ -22,25 +22,37 @@ export const BOARD_SHIFTED = "ctrlcenter:board-shifted";
 // screen (WidgetPanel), so the one being changed is beside it, whole where it
 // fits. The board itself stays as it's laid out: narrowed to what the panel
 // leaves, its cards would be other widths than they'll have. Done again as the
-// window changes, and undone by what this returns.
-export function keepBeside(el: HTMLElement, panel: HTMLElement): () => void {
+// window changes, and with `again` as the card goes elsewhere on the board: one
+// at the right, made wider, dropped to the left, off the screen (#1250). Undone
+// by `putBack`.
+export function keepBeside(find: () => HTMLElement | null, panel: HTMLElement): { again: () => void; putBack: () => void } {
   const root = document.documentElement.style;
   const gap = 24;
-  const place = () => {
-    root.removeProperty("--board-shift");
-    // Under it, below lg, the panel is a sheet (showAbove).
-    if (!isLargeNow()) return;
-    const card = el.getBoundingClientRect();
-    const by = Math.min(card.right + gap - panel.getBoundingClientRect().left, card.left - gap);
-    if (by > 0) root.setProperty("--board-shift", `${Math.round(by)}px`);
+  let shift = 0;
+  const slide = (by: number) => {
+    if (by === shift) return;
+    shift = by;
+    if (by > 0) root.setProperty("--board-shift", `${by}px`);
+    else root.removeProperty("--board-shift");
     window.dispatchEvent(new Event(BOARD_SHIFTED));
   };
-  place();
-  window.addEventListener("resize", place);
-  return () => {
-    window.removeEventListener("resize", place);
-    root.removeProperty("--board-shift");
-    window.dispatchEvent(new Event(BOARD_SHIFTED));
+  const again = () => {
+    // Under it, below lg, the panel is a sheet (showAbove).
+    if (!isLargeNow()) return slide(0);
+    // Where the card is with the board not slid.
+    const card = find()?.getBoundingClientRect();
+    if (!card) return;
+    const by = Math.min(card.right + shift + gap - panel.getBoundingClientRect().left, card.left + shift - gap);
+    slide(Math.max(0, Math.round(by)));
+  };
+  again();
+  window.addEventListener("resize", again);
+  return {
+    again,
+    putBack: () => {
+      window.removeEventListener("resize", again);
+      slide(0);
+    },
   };
 }
 

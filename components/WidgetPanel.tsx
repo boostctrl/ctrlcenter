@@ -89,6 +89,7 @@ export default function WidgetPanel({
   const [error, setError] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const besideRef = useRef<ReturnType<typeof keepBeside> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,11 +107,20 @@ export default function WidgetPanel({
   // small screen, and beside the panel on a large one.
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
-    const card = document.querySelector<HTMLElement>(`[data-widget-id="${CSS.escape(id)}"]`);
+    // Another one, once it's gone into a section or out of it.
+    const find = () => document.querySelector<HTMLElement>(`[data-widget-id="${CSS.escape(id)}"]`);
+    const card = find();
     if (!card || !panelRef.current) return;
     if (!isLargeNow()) showAbove(card);
-    return keepBeside(card, panelRef.current);
+    const beside = (besideRef.current = keepBeside(find, panelRef.current));
+    return () => {
+      besideRef.current = null;
+      beside.putBack();
+    };
   }, [id]);
+  // Another width, an Undo or a move can take the card elsewhere on the board,
+  // which draws this again.
+  useEffect(() => besideRef.current?.again());
 
   // On large screens the panel takes the right edge; the editor bar centers
   // itself in what's left (--editor-panel, read by EditToolbar).

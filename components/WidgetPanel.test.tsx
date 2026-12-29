@@ -20,12 +20,14 @@ afterEach(() => vi.unstubAllGlobals());
 
 function setup() {
   const onRemoved = vi.fn();
-  const { unmount } = render(
+  const ui = () => (
     <ConfirmProvider>
       <WidgetPanel id="notes-2" label="Notes 2" onClose={vi.fn()} onSaved={vi.fn()} onRemoved={onRemoved} />
     </ConfirmProvider>
   );
-  return { onRemoved, unmount };
+  const { unmount, rerender } = render(ui());
+  // Drawn again, as the board does with every change to it.
+  return { onRemoved, unmount, drawn: () => rerender(ui()) };
 }
 
 describe("WidgetPanel Remove", () => {
@@ -58,23 +60,35 @@ describe("WidgetPanel and its card", () => {
   const scrolled = vi.fn();
   const shift = () => document.documentElement.style.getPropertyValue("--board-shift");
   const box = (left: number, right: number) => ({ left, right, top: 0, bottom: 100, width: right - left, height: 100, x: left, y: 0 }) as DOMRect;
+  // Where the board has the card, which goes with it as it's slid.
+  const place = (at: DOMRect) =>
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const by = parseFloat(shift()) || 0;
+      return this.hasAttribute("data-widget-panel") ? box(864, 1280) : box(at.left - by, at.right - by);
+    });
   const open = (large: boolean, at: DOMRect = box(700, 1000)) => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: large && query.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-      return this.hasAttribute("data-widget-panel") ? box(864, 1280) : at;
-    });
+    place(at);
     Element.prototype.scrollIntoView = function (this: Element, opts) {
       scrolled(this.getAttribute("data-widget-id"), (opts as ScrollIntoViewOptions).block);
     };
     const card = document.createElement("div");
     card.dataset.widgetId = "notes-2";
     document.body.append(card);
-    const { unmount } = setup();
-    card.remove();
-    return unmount;
+    const { unmount, drawn } = setup();
+    return {
+      close: () => {
+        unmount();
+        card.remove();
+      },
+      drawn,
+    };
   };
   beforeEach(() => scrolled.mockClear());
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.querySelector("[data-widget-id]")?.remove();
+  });
 
   it("brings it up above the sheet on a small screen", () => {
     open(false);
@@ -83,7 +97,7 @@ describe("WidgetPanel and its card", () => {
   });
 
   it("slides the board aside on a large one, and back once it's closed", () => {
-    const close = open(true);
+    const { close } = open(true);
     expect(scrolled).not.toHaveBeenCalled();
     expect(shift()).toBe("160px");
     close();
@@ -91,10 +105,25 @@ describe("WidgetPanel and its card", () => {
   });
 
   it("moves nothing for a card that's clear of the panel, nor one as wide as the board past its start", () => {
-    open(true, box(40, 600))();
+    open(true, box(40, 600)).close();
     expect(shift()).toBe("");
     open(true, box(80, 1200));
     expect(shift()).toBe("56px");
+  });
+
+  // #1250: one at the right, made wider, dropped to the left of the board and
+  // was off the screen.
+  it("goes with the card to where it is now", () => {
+    const { close, drawn } = open(true);
+    expect(shift()).toBe("160px");
+    place(box(40, 720));
+    drawn();
+    expect(shift()).toBe("");
+    place(box(700, 1000));
+    drawn();
+    expect(shift()).toBe("160px");
+    close();
+    expect(shift()).toBe("");
   });
 });
 
