@@ -52,6 +52,7 @@ what you changed under Permissions doesn't carry back.
 ### Fixed
 
 - **A changed check is marked at once** (#1342), where the Status page had the old one's figures beside the new one's state for up to a minute, and an app's Outages say which an earlier check found.
+- **My account says once, on a phone, that a change is saved** (#1393), and on a computer its sections stay in sight beside a long one.
 - **A push check's status page says when its last ping came** (#1359), and when the next is due, to admins, as Monitors does.
 - **A wall screen dims by the clock it shows** (#1152), not the tablet's own when another time zone was chosen on it, and the keyboard's way off it no longer covers the clock.
 - **A wall screen opened while you're signed in shows the site's clock and units** (#1260), as the tablet will, not your own, and anyone's search finds Preferences by *clock* or *24-hour*.

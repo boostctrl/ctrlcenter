@@ -470,7 +470,10 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
           role="tablist"
           aria-orientation="vertical"
           aria-label={account ? "Your settings" : "Settings"}
-          className={`flex flex-col gap-1 md:w-64 md:shrink-0 lg:w-72 ${phoneOpen ? "max-md:hidden" : ""}`}
+          // In sight as a long section is scrolled: beside Look, some 4,000px
+          // tall, it left an empty column (#1393). On a short window it
+          // scrolls by itself. The room at its edges is for the focus ring.
+          className={`flex flex-col gap-1 md:sticky md:top-0 md:-m-1.5 md:max-h-dvh md:w-67 md:shrink-0 md:overflow-y-auto md:p-1.5 lg:w-75 ${phoneOpen ? "max-md:hidden" : ""}`}
         >
           {sections.map((s, i) => (
             <button

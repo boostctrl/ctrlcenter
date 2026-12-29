@@ -317,7 +317,9 @@ export function SaveBar({
       className={`-mx-5 flex min-h-14 items-center justify-between gap-3 rounded-b-[inherit] border-t border-fg/10 px-5 py-3 text-sm sm:-mx-7 sm:px-7 ${
         // Opaque, the card's own surface over the page's color: what's under
         // it showed through, its text over the line's.
-        shows ? `glass-card-solid sticky bottom-0 z-10 max-md:invisible${line.routine ? " [body:has(section:not([hidden])_[data-changed-bar])_&]:static" : ""}` : ""
+        // The class before the brace needs the space: Tailwind doesn't read one
+        // written against it, and a phone had this and the strip (#1393).
+        shows ? `glass-card-solid sticky bottom-0 z-10 max-md:invisible ${line.routine ? "[body:has(section:not([hidden])_[data-changed-bar])_&]:static" : ""}` : ""
       }`}
     >
       {/* Wrapped evenly: the error's line left "be" alone on a second line. */}
