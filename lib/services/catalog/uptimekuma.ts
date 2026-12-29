@@ -27,6 +27,8 @@ export const uptimekuma = defineLite({
     { label: "Monitors", from: "beats", path: "$.heartbeatList.*", reduce: "count" },
     { label: "Down", from: "beats", path: "$.heartbeatList.*[-1].status", reduce: "count", where: "== 0" },
   ],
+  // A check that fails once is often fine at the next.
+  alertAfter: 2,
   health: [
     { from: "beats", path: "$.heartbeatList.*[-1].status", reduce: "count", where: "== 0", test: "> 0", says: "{n} {monitor is|monitors are} down" },
   ],

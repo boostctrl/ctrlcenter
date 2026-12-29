@@ -336,7 +336,12 @@ export function Integrations() {
           blocking turned off), amber for what&apos;s often chosen or
           passes by itself (downloads paused, a subtitle provider resting),
           and an alert for either if you turn it on in its{" "}
-          <strong>Alerts</strong> settings. If it gets worse while the
+          <strong>Alerts</strong> settings. Where a problem can pass by
+          itself, such as a check that failed once or a server that&apos;s
+          restarting, the alert waits until it has lasted two minutes (ten
+          for Pi-hole, whose own pause is five), or as long as you set
+          under <strong>Alert after</strong> there; the card is red at
+          once. If it gets worse while the
           alert stands, as when a second check goes down, the alert is sent
           again with the new count; when one problem clears beside another,
           the message says what&apos;s still wrong. They have no page of their

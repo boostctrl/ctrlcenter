@@ -270,6 +270,12 @@ export const liteDefinitionSchema = z
     // for the Streams page, #1116).
     fields: z.array(field).min(1).max(5),
     health: z.array(health).max(4).default([]),
+    // How many minutes a problem lasts before its alert, where a reading can
+    // catch one that passes by itself, such as a restart or a check that
+    // failed once (#1162). The admin can change it (the integration's
+    // `alertAfter`). Left out, it alerts at once. The card is red at once
+    // either way, and a `pressing` rule's alert doesn't wait.
+    alertAfter: z.number().int().min(1).max(1440).optional(),
   })
   .superRefine((d, ctx) => {
     const names = new Set(Object.keys(d.requests));
@@ -285,6 +291,9 @@ export const liteDefinitionSchema = z
       }
     });
     d.health.forEach((h, i) => check(h.from, ["health", i, "from"]));
+    if (d.alertAfter !== undefined && !d.health.some((h) => !h.pressing)) {
+      ctx.addIssue({ code: "custom", message: "alertAfter needs a health rule that waits", path: ["alertAfter"] });
+    }
     // A path reads JSON and a metric reads Prometheus's format: each from a
     // request that answers in it.
     const formatOf = (from: string) => d.requests[from]?.format;

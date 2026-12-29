@@ -32,6 +32,8 @@ export const prometheus = defineLite({
     { label: "Targets", from: "targets", path: "$.data.activeTargets[*]", reduce: "count" },
     { label: "Series", from: "tsdb", path: "$.data.headStats.numSeries", format: "compact" },
   ],
+  // A target that misses one scrape is down until the next.
+  alertAfter: 2,
   health: [
     { from: "targets", path: "$.data.activeTargets[*].health", reduce: "count", where: '== "down"', test: "> 0", says: "{n} {target is|targets are} down" },
     {

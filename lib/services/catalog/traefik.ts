@@ -42,5 +42,7 @@ export const traefik = defineLite({
     { label: "Open connections", from: "metrics", metric: ["traefik_open_connections", "traefik_entrypoint_open_connections"] },
     { label: "Servers down", ...DOWN },
   ],
+  // A server that restarts is down until its next health check.
+  alertAfter: 2,
   health: [{ ...DOWN, test: "> 0", says: "{n} {server is|servers are} down behind it" }],
 });

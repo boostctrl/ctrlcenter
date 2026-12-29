@@ -36,6 +36,8 @@ export const beszel = defineLite({
     { label: "Down", from: "systems", path: "$.items[*].status", reduce: "count", where: '== "down"' },
     { label: "Busiest CPU", from: "systems", path: "$.items[*].info.cpu", reduce: "max", format: "percent", decimals: 0 },
   ],
+  // A system that restarts is down until its agent is back.
+  alertAfter: 2,
   health: [
     { from: "systems", path: "$.items[*].status", reduce: "count", where: '== "down"', test: "> 0", says: "{n} {system is|systems are} down" },
   ],

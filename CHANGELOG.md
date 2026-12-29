@@ -33,6 +33,7 @@ what you changed under Permissions doesn't carry back.
 - **The board editor says what a visitor won't see** (#1250): a card's tag counts the apps and bookmarks that aren't for them. *View as a visitor* is in Boards & widgets too.
 - **An admin's search finds a kind of card** (#1256): *status card* leads to what the Help says of it.
 - **An integration's Open leads to your app for it** (#1409), and so do the links on its page, not to the address CtrlCenter reads, which may be a container's name. *Address to open*, in its settings, sends them anywhere else.
+- **A lighter integration's alert waits out what passes by itself** (#1162), such as a check that failed once or a server restarting: two minutes, or as long as you set under *Alert after*. Its card is red at once, as before.
 - **What needs a look comes first** (#1398): an errored or stalled torrent on qBittorrent's page, where a phone now shows the list above the charts, and a stuck download on Sonarr's and Radarr's.
 - **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.
 - **Empty boards are easier to spot** (#1343): an admin's menu marks them, and those only admins see. A wall screen says so in the middle, an ambient one under the date, and a new My board says what goes on it.

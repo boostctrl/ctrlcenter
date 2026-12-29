@@ -47,6 +47,9 @@ export const pihole = defineLite({
     { label: "Clients", from: "summary", path: "$.clients.active" },
     { label: "On the blocklist", from: "summary", path: "$.gravity.domains_being_blocked", format: "compact" },
   ],
+  // Its own pauses, five minutes at most unless a time is typed, end by
+  // themselves.
+  alertAfter: 10,
   health: [
     { from: "blocking", path: "$.blocking", test: '== "disabled"', says: "Blocking is off" },
     { from: "blocking", path: "$.blocking", test: '== "failed"', says: "Blocking failed to start" },

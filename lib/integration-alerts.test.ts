@@ -5,7 +5,9 @@ import path from "node:path";
 import { configSchema, integrationsUpdateSchema } from "./schema";
 import { SERVICE_IDS, SERVICE_META, alertConditionsOn } from "./services/ids";
 import type { MonitorEntry } from "./monitor";
-import type { LiteSnapshot } from "./services/lite";
+import { mapLiteSnapshot, type LiteSnapshot } from "./services/lite";
+import { LITE_CATALOG } from "./services/catalog";
+import { tileContent } from "@/components/monitor/glances";
 import type { TruenasSnapshot } from "./services/truenas";
 import { getUnraidSnapshot, type UnraidContainer, type UnraidDisk, type UnraidNotice, type UnraidSnapshot } from "./services/unraid";
 import { FAKE_KEY, startFakeServices } from "../scripts/fake-services.mjs";
@@ -79,8 +81,9 @@ describe("the conditions", () => {
 // A lighter integration's health rules (#755): a rule whose request didn't
 // answer is unread, so its warning is neither cleared nor sent again.
 describe("a lite integration's health", () => {
-  const read = CONDITION_READERS.pihole!.health as (d: LiteSnapshot, ctx?: ReaderContext) => ConditionReading | null;
-  const ctx = { integration: { type: "pihole" as const }, known: () => true };
+  // One with two rules that alerts at once (#1162).
+  const read = CONDITION_READERS.speedtest!.health as (d: LiteSnapshot, ctx?: ReaderContext) => ConditionReading | null;
+  const ctx = { integration: { type: "speedtest" as const }, known: () => true };
   const snap = (over: Partial<LiteSnapshot>): LiteSnapshot => ({ fields: [], share: null, trouble: [], ...over });
 
   it("names each tripped rule, and leaves an unread one alone", () => {
@@ -1098,6 +1101,83 @@ describe("checkIntegrationAlerts, the other types", () => {
       serve({ 1: [ok("web")] });
       await checkIntegrationAlerts(ptr, [snap(5, [endpoint(1, "local", 1, 0)])]);
       expect(await sent()).toEqual(["cleared: container web is running normally again"]);
+    });
+  });
+
+  // #1162: autobrr restarted, and its IRC network was still rejoining when
+  // it was read: "1 IRC network is down", then "resolved".
+  describe("a lighter integration's passing state (#1162)", () => {
+    const row = (over: Record<string, unknown> = {}) => config([{ id: "irc", type: "autobrr", url: "http://autobrr.lan", apiKey: "k", alertOn: ["health"], ...over }]);
+    const snap = (at: number, healthy: boolean[], errors = 0): MonitorEntry =>
+      entry("irc", "autobrr", at, mapLiteSnapshot(LITE_CATALOG.autobrr, {
+        irc: healthy.map((h) => ({ enabled: true, healthy: h, connected: h })),
+        activity: { daily: [{ push_approved_count: 1, push_error_count: errors }] },
+        filters: [],
+      }));
+    const check = (minute: number, healthy: boolean[], cfg = row()) => checkIntegrationAlerts(cfg, [snap(minute * MIN + 1, healthy)], minute * MIN + 1);
+
+    it("turns the card red at once, and alerts only on one that lasts", async () => {
+      expect(tileContent(snap(1, [false]), 1, "admin").alert).toBe(true);
+      await check(0, [false]);
+      await check(1, [false]);
+      await check(1.9, [true]);
+      expect(await sent()).toEqual([]);
+      await check(3, [false]);
+      await check(4, [false]);
+      expect(await sent()).toEqual([]);
+      await check(5, [false]);
+      expect(await sent()).toEqual(["warning: 1 IRC network is down"]);
+      await check(6, [true]);
+      expect(await sent()).toEqual(["cleared: resolved: 1 IRC network is down"]);
+    });
+
+    it("waits as long as the admin says", async () => {
+      const slow = row({ alertAfter: { health: 10 } });
+      for (const m of [0, 2, 9]) await check(m, [false], slow);
+      expect(await sent()).toEqual([]);
+      await check(10, [false], slow);
+      expect(await sent()).toEqual(["warning: 1 IRC network is down"]);
+    });
+
+    it("waits as long for a second one, and forgets one that passes", async () => {
+      for (const m of [0, 1, 2]) await check(m, [false, true]);
+      expect(await sent()).toEqual(["warning: 1 IRC network is down"]);
+      await check(3, [false, false]);
+      await check(4, [false, true]);
+      await check(5, [false, false]);
+      await check(6, [false, false]);
+      expect(await sent()).toEqual([]);
+      // Across a restart, the time it has been two still counts.
+      await restart();
+      await check(7, [false, false]);
+      expect(await sent()).toEqual(["warning: 2 IRC networks are down"]);
+      await check(8, [false, false]);
+      expect(await sent()).toEqual([]);
+    });
+
+    it("sends a critical one at once, beside others that wait", async () => {
+      const prom = config([{ id: "prom", type: "prometheus", url: "http://prom.lan", alertOn: ["health"] }]);
+      const at = (minute: number) =>
+        checkIntegrationAlerts(prom, [
+          entry("prom", "prometheus", minute * MIN + 1, mapLiteSnapshot(LITE_CATALOG.prometheus, {
+            targets: { data: { activeTargets: [{ health: "down" }] } },
+            alerts: { data: { alerts: [{ state: "firing", labels: { severity: "critical" } }] } },
+          })),
+        ], minute * MIN + 1);
+      await at(0);
+      await at(1);
+      expect(await sent()).toEqual(["warning: 1 critical alert is firing"]);
+      await at(2);
+      expect(await sent()).toEqual(["warning: 1 target is down"]);
+    });
+
+    it("alerts as soon as it's confirmed where nothing passes by itself", async () => {
+      const drives = config([{ id: "smart", type: "scrutiny", url: "http://scrutiny.lan", alertOn: ["health"] }]);
+      const at = (n: number) =>
+        checkIntegrationAlerts(drives, [entry("smart", "scrutiny", n, mapLiteSnapshot(LITE_CATALOG.scrutiny, { summary: { data: { summary: { a: { device: { device_status: 1 } } } } } }))], n);
+      await at(1);
+      await at(2);
+      expect(await sent()).toEqual(["warning: 1 drive is failing SMART checks"]);
     });
   });
 

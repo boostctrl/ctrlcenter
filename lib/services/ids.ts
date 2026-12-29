@@ -700,14 +700,20 @@ function liteMeta(id: LiteServiceId): ServiceMeta {
   if (d.health.length > 0) {
     // "Health warnings", where it only names them: "some health warnings" of
     // a rule that says no more read oddly.
-    const watched = d.health.map((h) => lowerFirst(sayRule(h.says, null)).replace(/^some ((?:[a-z]+ )?(?:warnings|alerts))$/, "$1")).join("; ");
+    // One that doesn't wait, beside ones that do, says so (#1162).
+    const waits = d.alertAfter !== undefined;
+    const watched = d.health
+      .map((h) => lowerFirst(sayRule(h.says, null)).replace(/^some ((?:[a-z]+ )?(?:warnings|alerts))$/, "$1") + (waits && h.pressing ? " (at once)" : ""))
+      .join("; ");
+    const one = d.health.length === 1;
     meta.alertConditions = [
       {
         id: LITE_HEALTH_CONDITION,
         label: `${d.label} reports a problem`,
         // What it looks for, said as that: the rules' words alone read as
         // what was so now, "Some upstreams are down." (#1159).
-        hint: `It watches for ${d.health.length === 1 ? "this" : "any of these"}: ${watched}. Cleared when it's well again.`,
+        hint: `It watches for ${one ? "this" : "any of these"}${waits ? `, and alerts once ${one ? "it" : "one"} has lasted the time you set` : ""}: ${watched}. Cleared when it's well again.`,
+        ...(d.alertAfter !== undefined ? { after: { label: "Alert after (minutes)", minutes: d.alertAfter, min: 1, max: 1440 } } : {}),
       },
     ];
   }

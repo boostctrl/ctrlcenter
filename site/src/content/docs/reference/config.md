@@ -309,7 +309,7 @@ A grid of cards, such as `apps`, wears it on each card. The `greeting` has no ca
 | `openUrl` | Where its *Open* leads in a browser, such as `https://sonarr.example.com`. Left out, it's the matching app's address, or else `url`. |
 | `apiKey`, or `username` and `password` | How to sign in |
 | `alertOn` | Which problems to alert about |
-| `alertAfter` | Minutes to wait first, such as `{ stalled: 45 }` |
+| `alertAfter` | Minutes a problem lasts before its alert, such as `{ stalled: 45 }`, or `{ health: 5 }` for a [lighter integration](/guide/integrations/#lighter-integrations) |
 
 And these with some:
 

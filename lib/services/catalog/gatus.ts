@@ -27,6 +27,8 @@ export const gatus = defineLite({
     { label: "Up", from: "statuses", path: "$[*].results[-1].success", reduce: "count", where: "== true" },
     { label: "Endpoints", from: "statuses", path: "$[*]", reduce: "count" },
   ],
+  // A check that fails once is often fine at the next.
+  alertAfter: 2,
   health: [
     { from: "statuses", path: "$[*].results[-1].success", reduce: "count", where: "== false", test: "> 0", says: "{n} {endpoint is|endpoints are} failing" },
   ],

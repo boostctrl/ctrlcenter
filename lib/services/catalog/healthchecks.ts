@@ -29,6 +29,8 @@ export const healthchecks = defineLite({
     // Never pinged: "Up 2, Checks 7" left two unaccounted for.
     { label: "New", from: "checks", path: "$.checks[*].status", reduce: "count", where: '== "new"' },
   ],
+  // A check whose ping comes a little late is late until it does.
+  alertAfter: 2,
   health: [
     { from: "checks", path: "$.checks[*].status", reduce: "count", where: '== "down"', test: "> 0", says: "{n} {check is|checks are} down" },
     { from: "checks", path: "$.checks[*].status", reduce: "count", where: '== "grace"', test: "> 0", says: "{n} {check is|checks are} late", warn: true },

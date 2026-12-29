@@ -52,10 +52,43 @@ describe("the catalogue of lite integrations", () => {
   // what was so now, under a switch.
   it("says what the switch watches for, not that it's so", () => {
     const hint = (id: LiteServiceId) => SERVICE_META[id].alertConditions?.[0].hint;
-    expect(hint("caddy")).toBe("It watches for any of these: its last config reload failed; some upstreams are down. Cleared when it's well again.");
+    expect(hint("syncthing")).toBe("It watches for this: some errors need a look. Cleared when it's well again.");
     // Not "some warnings", of a rule that only names them.
     expect(hint("bazarr")).toBe("It watches for any of these: health warnings; some providers are resting. Cleared when it's well again.");
     expect(hint("komga")).toBe("It watches for this: some libraries are out of reach. Cleared when it's well again.");
+    // One that waits says so, and which of its problems don't (#1162).
+    expect(hint("caddy")).toBe(
+      "It watches for any of these, and alerts once one has lasted the time you set: its last config reload failed; some upstreams are down. Cleared when it's well again."
+    );
+    expect(hint("uptimekuma")).toBe("It watches for this, and alerts once it has lasted the time you set: some monitors are down. Cleared when it's well again.");
+    expect(hint("prometheus")).toBe(
+      "It watches for any of these, and alerts once one has lasted the time you set: some targets are down; some critical alerts are firing (at once); some warnings are firing. Cleared when it's well again."
+    );
+  });
+
+  // #1162: a state that passes by itself, such as a network rejoining after
+  // a restart, sent an alert and its clearing.
+  it("waits before it alerts where a reading can catch a passing state, and nowhere else", () => {
+    const waits = LITE_IDS.flatMap((id) => {
+      const after = SERVICE_META[id].alertConditions?.[0].after;
+      return after ? [[id, after.minutes]] : [];
+    });
+    expect(Object.fromEntries(waits)).toEqual({
+      pihole: 10,
+      uptimekuma: 2,
+      beszel: 2,
+      deluge: 2,
+      traefik: 2,
+      caddy: 2,
+      prometheus: 2,
+      healthchecks: 2,
+      gatus: 2,
+      autobrr: 2,
+    });
+    expect(SERVICE_META.autobrr.alertConditions?.[0].after).toEqual({ label: "Alert after (minutes)", minutes: 2, min: 1, max: 1440 });
+    // Not for one with nothing that waits.
+    expect(liteDefinitionSchema.safeParse({ ...LITE_CATALOG.immich, alertAfter: 2 }).success).toBe(false);
+    expect(liteDefinitionSchema.safeParse({ ...LITE_CATALOG.netdata, alertAfter: 2 }).success).toBe(false);
   });
 
   it("refuses a definition that reads from a request it doesn't make, or sends a key it doesn't take", () => {

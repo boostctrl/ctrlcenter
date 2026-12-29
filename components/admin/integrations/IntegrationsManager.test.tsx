@@ -918,6 +918,29 @@ describe("Integrations: configuring (#586)", () => {
     expect(saves[1].upsert![0].alertAfter).toEqual({ stalled: 45 });
   });
 
+  it("asks how long a lighter one's problem has to last, where one can pass by itself (#1162)", async () => {
+    const user = userEvent.setup();
+    const irc = integrationSchema.parse({ id: "irc", type: "autobrr", url: "http://autobrr.lan", apiKey: SECRET_PLACEHOLDER });
+    const smart = integrationSchema.parse({ id: "smart", type: "scrutiny", url: "http://scrutiny.lan" });
+    const first = mount([irc]);
+    await user.click(screen.getByRole("button", { name: "Configure autobrr" }));
+    const editor = editorOf("Configure autobrr");
+    await user.click(within(editor).getByRole("tab", { name: /^Alerts/ }));
+    await user.click(within(editor).getByRole("switch", { name: "autobrr reports a problem" }));
+    const minutes = within(editor).getByRole("spinbutton", { name: "Alert after (minutes)" }) as HTMLInputElement;
+    expect(minutes.value).toBe("2");
+    await user.clear(minutes);
+    await user.type(minutes, "10");
+    await waitFor(() => expect(saves.at(-1)?.upsert![0].alertAfter).toEqual({ health: 10 }), { timeout: 2000 });
+    first.unmount();
+    mount([smart]);
+    await user.click(screen.getByRole("button", { name: "Configure Scrutiny" }));
+    const other = editorOf("Configure Scrutiny");
+    await user.click(within(other).getByRole("tab", { name: /^Alerts/ }));
+    await user.click(within(other).getByRole("switch", { name: "Scrutiny reports a problem" }));
+    expect(within(other).queryByRole("spinbutton")).toBeNull();
+  });
+
   it("says when Sonarr's inbound webhook already passes on its health issues (#540)", async () => {
     const user = userEvent.setup();
     const open = async () => {

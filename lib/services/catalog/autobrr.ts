@@ -34,6 +34,8 @@ export const autobrr = defineLite({
     { label: "Filters on", from: "filters", path: "$[*].enabled", reduce: "count", where: "== true" },
     { label: "IRC networks", from: "irc", path: "$[*].enabled", reduce: "count", where: "== true" },
   ],
+  // Its networks rejoin after a restart, and read as down until they have.
+  alertAfter: 2,
   health: [
     {
       from: "irc",
