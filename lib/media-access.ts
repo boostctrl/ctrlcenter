@@ -29,7 +29,7 @@ export function mediaOpenTo(media: MediaSettings, access: Access, integrations: 
 // is theirs to open, which the menu offers it by, and nothing of who else
 // may or what feeds it.
 export function mediaForViewer(media: MediaSettings, access: Access, integrations: readonly Pick<Integration, "id" | "type" | "enabled" | "url">[]): MediaSettings {
-  return mediaOpenTo(media, access, integrations) ? { enabled: true, who: media.who, integrations: [] } : { enabled: false, who: "members", integrations: [] };
+  return mediaOpenTo(media, access, integrations) ? { enabled: true, who: media.who, integrations: [], leaveOut: [] } : { enabled: false, who: "members", integrations: [], leaveOut: [] };
 }
 
 // The page's rows as cards a board can hold (#1202), each by the kinds of

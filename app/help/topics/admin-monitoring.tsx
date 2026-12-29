@@ -754,8 +754,8 @@ export function Integrations() {
           added lately on Plex and Jellyfin, with its poster, title and
           year and which of them has it; this week&apos;s episodes from
           Sonarr; and the films coming from Radarr, with how each comes out.
-          On a phone each row scrolls sideways, as a streaming app&apos;s
-          do.
+          On a phone, or a tablet held upright, each row scrolls sideways,
+          as a streaming app&apos;s do.
         </P>
         <ol className={STEPS_CLASS}>
           <li>
@@ -772,7 +772,10 @@ export function Integrations() {
           <li>
             Under <strong>What feeds it</strong>, switch on each Plex,
             Jellyfin, Sonarr and Radarr it should show. Turned on with none
-            chosen, it takes them all.
+            chosen, it takes them all. A Plex or a Jellyfin has{" "}
+            <strong>Choose libraries</strong> under it: untick one, such as
+            home videos, and nothing from it is shown. A library you make
+            later is shown until you untick it.
           </li>
         </ol>
         <P>
@@ -786,9 +789,8 @@ export function Integrations() {
           posters come through CtrlCenter, which fetches each from the
           integration that listed it with that integration&apos;s key, so
           the browser never reaches your media server. However many people
-          open it, it asks Sonarr and Radarr again at most every two
-          minutes, and Plex and Jellyfin at most every five, so something
-          just added can take a few minutes to show. The site bar&apos;s
+          open it, it asks each of them again at most every two minutes, so
+          something just added can take a few minutes to show. The site bar&apos;s
           menu lists it for whoever may open it (on a phone, under{" "}
           <strong>Menu</strong> in the bottom bar), once something feeds
           it. While it&apos;s for members, a link to it opened by someone

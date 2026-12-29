@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { LayoutWidget } from "@/lib/layout";
 import { SIZED_WIDGET_TYPES, TITLED_WIDGET_TYPES } from "@/lib/layout";
+import { isMediaCard } from "@/lib/media-access";
 import type { PublicInstance } from "@/lib/widgets/public";
 
 // How a grid cell takes a widget's explicit height (#353), shared by the live
@@ -34,6 +35,10 @@ export function hasHeading(type: LayoutWidget["type"], instance?: PublicInstance
   return TITLED_WIDGET_TYPES.includes(type);
 }
 
+// The least height (px) with room for a poster and its words under it, with
+// the card's heading over them.
+export const MEDIA_CARD_TALL = 380;
+
 export type CellSizing = { className: string; style?: CSSProperties; clip?: boolean; scrolls?: boolean };
 
 // Whether a card's height is kept below lg, where its editor offers one: a
@@ -53,6 +58,12 @@ export function cellSizing(widget: Pick<LayoutWidget, "type" | "height">, instan
         style: { "--widget-height": `${widget.height}px` } as CSSProperties,
         scrolls: true,
       };
+    }
+    // The Media page's cards (#1246): a poster and its words under it need more
+    // than this, so below it the words go beside it, and the poster is as tall
+    // as there's room for.
+    if (isMediaCard(widget.type) && widget.height < MEDIA_CARD_TALL) {
+      return { className: "widget-sized widget-short", style: { height: widget.height, "--widget-height": `${widget.height}px` } as CSSProperties, scrolls: true };
     }
     return { className: "widget-sized", style: { height: widget.height }, scrolls: true };
   }

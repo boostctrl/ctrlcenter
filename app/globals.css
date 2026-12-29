@@ -2945,6 +2945,13 @@ h3,
   .glass-card:has([data-row-menu]) {
     z-index: 20;
   }
+  /* A media card's posters where their words are beside them (#1246): what the
+     height leaves under the heading, inside the card's padding and over the
+     row's scrollbar, and no bigger than they'd be with the words under them. */
+  .widget-short {
+    --short-poster: clamp(2.5rem, calc((var(--widget-height, 16rem) - 6.75rem) * 2 / 3), 8rem);
+  }
+
   /* A content widget at an explicit height (#353). The cell is exactly that
      tall but no longer clips: a scroll box clips to its square padding box,
      and the cell's cut every card shadow inside it flat. Instead the heading

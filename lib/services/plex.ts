@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { readCappedBytes } from "../fetch-body";
 import { plexStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
-import type { MediaShelfKind, ShelfItem } from "./shelf";
+import { shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
 
 export type PlexConfig = { url: string; apiKey: string };
 
@@ -78,6 +78,7 @@ type RawItem = {
   thumb?: unknown;
   parentThumb?: unknown;
   grandparentThumb?: unknown;
+  librarySectionID?: unknown;
 };
 type RawSession = RawItem & {
   User?: { title?: unknown } | null;
@@ -176,16 +177,24 @@ export function mapPlexRecent(raw: unknown): PlexRecent[] {
 // a longer page is read so that what's left still fills the row.
 export const PLEX_SHELF_CAP = 24;
 const PLEX_SHELF_READ = 60;
+// With a library left out, whose own may be most of what's new.
+const PLEX_SHELF_READ_PART = 200;
 const SHELF_KINDS: Record<string, MediaShelfKind> = { movie: "movie", show: "show", episode: "episode", season: "season" };
 
-export function mapPlexShelf(raw: unknown): ShelfItem[] {
+// `leftOut`: the libraries an admin left out, by id. An item that doesn't say
+// which it's from may be from one of those, so it goes with them.
+export function mapPlexShelf(raw: unknown, leftOut: readonly string[] = []): ShelfItem[] {
   return items<RawItem>((raw as Container<unknown>)?.MediaContainer, "Metadata")
-    .slice(0, PLEX_SHELF_READ)
+    .slice(0, leftOut.length > 0 ? PLEX_SHELF_READ_PART : PLEX_SHELF_READ)
     .flatMap((i): ShelfItem[] => {
+      if (leftOut.length > 0) {
+        const library = num(i?.librarySectionID) ?? str(i?.librarySectionID, 12);
+        if (library === "" || leftOut.includes(String(library))) return [];
+      }
       const id = str(i?.ratingKey, 20);
       const kind = SHELF_KINDS[str(i?.type, 20)];
       if (!/^\d+$/.test(id) || !kind) return [];
-      const title = str(i.title) || "(untitled)";
+      const title = shelfTitle(str(i.title, 1_000)).slice(0, 120) || "(untitled)";
       const added = num(i.addedAt);
       const at = added !== null && added > 0 ? added * 1000 : null;
       const year = num(i.year);
@@ -317,12 +326,20 @@ export async function getPlexDetail(cfg: PlexConfig): Promise<PlexDetail> {
 }
 
 // What was added lately, for the Media page (#840): the same list the
-// page reads, a longer page of it, held as the page's is.
-export async function getPlexShelf(cfg: PlexConfig): Promise<ShelfItem[]> {
-  const raw = await held(cfg, "shelf", () =>
-    plexJson<unknown>(cfg, `/library/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=${PLEX_SHELF_READ}`)
-  );
-  return mapPlexShelf(raw);
+// page reads, a longer page of it. The Media page holds what it reads
+// (lib/media.ts): held here too, a new film took minutes more to show.
+export async function getPlexShelf(cfg: PlexConfig, leftOut: readonly string[] = []): Promise<ShelfItem[]> {
+  const size = leftOut.length > 0 ? PLEX_SHELF_READ_PART : PLEX_SHELF_READ;
+  return mapPlexShelf(await plexJson<unknown>(cfg, `/library/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=${size}`), leftOut);
+}
+
+// The libraries that feed it: films and shows, a home video's among them.
+export async function getPlexLibraries(cfg: PlexConfig): Promise<ShelfLibrary[]> {
+  const raw = await plexJson<Container<unknown>>(cfg, "/library/sections");
+  return items<RawSection>(raw?.MediaContainer, "Directory").flatMap((s) => {
+    const id = str(s.key, 12);
+    return /^\d+$/.test(id) && ["movie", "show"].includes(str(s.type, 20)) ? [{ id, name: str(s.title, 60) || "Library" }] : [];
+  });
 }
 
 // An item's artwork, for the page (#664): fetched with the token through

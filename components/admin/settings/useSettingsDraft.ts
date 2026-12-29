@@ -270,7 +270,9 @@ export function useSettingsDraft(
   const keepFeeds = (list: Integration[]) => {
     const there = new Set(list.map((i) => i.id));
     const prune = (s: Settings): Settings =>
-      s.media.integrations.every((id) => there.has(id)) ? s : { ...s, media: { ...s.media, integrations: s.media.integrations.filter((id) => there.has(id)) } };
+      s.media.integrations.every((id) => there.has(id)) && s.media.leaveOut.every((l) => there.has(l.integration))
+        ? s
+        : { ...s, media: { ...s.media, integrations: s.media.integrations.filter((id) => there.has(id)), leaveOut: s.media.leaveOut.filter((l) => there.has(l.integration)) } };
     adoptSettings(prune);
   };
   const adoptIntegrations = (change: (list: Integration[]) => Integration[]) => {

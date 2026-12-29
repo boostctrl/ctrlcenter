@@ -2,7 +2,7 @@
 
 import { useState, type UIEvent } from "react";
 import Link from "next/link";
-import type { MediaCard } from "@/lib/media";
+import type { MediaCard, MediaTrouble } from "@/lib/media";
 import type { MediaCardType } from "@/lib/media-access";
 import SectionTitle from "../SectionTitle";
 import { SiteLink } from "../SiteHref";
@@ -33,6 +33,7 @@ export default function MediaWidget({
   more = 0,
   unread = false,
   notes = [],
+  trouble = [],
   showTitle = true,
 }: {
   type: MediaCardType;
@@ -44,6 +45,8 @@ export default function MediaWidget({
   unread?: boolean;
   // What it says of a source it couldn't read whole, as the page's row does.
   notes?: string[];
+  // Which integration that was, and why, on an admin's page alone (#1246).
+  trouble?: MediaTrouble[];
   // The layout editor's label toggle; without the heading there's no link
   // to the page, as on a feed card.
   showTitle?: boolean;
@@ -86,6 +89,18 @@ export default function MediaWidget({
           ) : (
             cards.length === 0 && <p className="text-sm text-ink-60">{unread ? "Can't be read just now. Try again later." : empty}</p>
           )}
+          {trouble.length > 0 && (
+            <ul aria-label="Seen by admins only" className={`flex flex-col gap-1 text-xs text-ink-60 ${cards.length > 0 ? "mb-4" : "mt-2"}`}>
+              {trouble.map((t) => (
+                <li key={t.href} className="[overflow-wrap:anywhere]">
+                  {t.name}: {t.line}.{" "}
+                  <Link href={t.href} className="underline underline-offset-2 hover:text-ink-80 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                    Open it in Integrations
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
           {cards.length > 0 && (
             // A Tab stop when its row runs past the card, to scroll it from
             // the keyboard, as the page's row is on a phone.
@@ -120,14 +135,17 @@ export default function MediaWidget({
 function Title({ card, kind, now }: { card: MediaCard; kind: ShelfKind; now: number }) {
   const sub = mediaDetail(card, kind);
   return (
-    <li className="flex min-w-0 items-center gap-3 @lg:w-32 @lg:shrink-0 @lg:flex-col @lg:items-stretch @lg:gap-2">
-      <div className="w-12 shrink-0 @lg:w-auto">
+    // At a height with no room under a poster for its words, they're beside it,
+    // and it's as tall as there is room for (--short-poster, #1246).
+    <li className="flex min-w-0 items-center gap-3 @lg:w-32 @lg:shrink-0 @lg:flex-col @lg:items-stretch @lg:gap-2 @lg:[.widget-short_&]:w-[calc(var(--short-poster)+10rem)] @lg:[.widget-short_&]:flex-row @lg:[.widget-short_&]:items-center @lg:[.widget-short_&]:gap-3">
+      {/* On the narrowest cards the words have the room. */}
+      <div className="w-12 shrink-0 @max-[11rem]:hidden @lg:w-auto @lg:[.widget-short_&]:w-[var(--short-poster)]">
         <Poster src={card.poster} name={card.name} />
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
         {/* No heading, as a feed card's headlines aren't: with the card's
             own off, a tall card took its name from the first (SizedCell). */}
-        <p title={card.name} className="line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
+        <p title={card.name} className="line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-3">
           {card.name}
         </p>
         {sub && (

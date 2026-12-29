@@ -22,10 +22,10 @@ import { resolveIntegration } from "./services/resolve";
 import { integrationLabels, SERVICE_META } from "./services/ids";
 import { isMediaSource } from "./schema/media";
 import { ServiceError } from "./services/http";
-import { getPlexShelf, plexImage, ARTWORK_PATH } from "./services/plex";
-import { getJellyfinShelf, jellyfinImage } from "./services/jellyfin";
+import { getPlexLibraries, getPlexShelf, plexImage, ARTWORK_PATH } from "./services/plex";
+import { getJellyfinLibraries, getJellyfinShelf, jellyfinImage } from "./services/jellyfin";
 import { arrPoster, getArrComing, RELEASE_KINDS, type ArrComingItem, type ArrRelease, type ArrReleaseKind } from "./services/arr";
-import type { MediaShelfKind, ShelfItem } from "./services/shelf";
+import type { MediaShelfKind, ShelfItem, ShelfLibrary } from "./services/shelf";
 
 import { MEDIA_CARD_SOURCES, feedsMedia, type MediaCardType } from "./media-access";
 export { canSeeMedia, mediaForViewer, mediaOpenTo } from "./media-access";
@@ -33,9 +33,15 @@ export { canSeeMedia, mediaForViewer, mediaOpenTo } from "./media-access";
 // The integrations feeding the page: the ones the admin chose that are
 // still there, switched on, set up, and of a kind that can feed it, in
 // the config's order.
-export type MediaFeed = Integration & { type: MediaSource };
-export function mediaFeeds(media: Pick<MediaSettings, "integrations">, integrations: readonly Integration[]): MediaFeed[] {
-  return integrations.filter((i): i is MediaFeed => feedsMedia(media, i));
+// `leftOut`: the libraries of its own that don't feed it (#1151), by id.
+export type MediaFeed = Integration & { type: MediaSource; leftOut?: string[] };
+export function mediaFeeds(media: Pick<MediaSettings, "integrations"> & Partial<Pick<MediaSettings, "leaveOut">>, integrations: readonly Integration[]): MediaFeed[] {
+  return integrations
+    .filter((i): i is MediaFeed => feedsMedia(media, i))
+    .map((i) => {
+      const leftOut = (media.leaveOut ?? []).flatMap((l) => (l.integration === i.id ? [l.library] : []));
+      return leftOut.length > 0 ? { ...i, leftOut: leftOut.sort() } : i;
+    });
 }
 
 // --- What the page shows ---
@@ -159,10 +165,11 @@ export function posterToken(feed: Pick<Integration, "id" | "type" | "url" | "use
 export const POSTER_TOKEN = /^[0-9a-f]{32}$/;
 export const posterHref = (token: string) => `/api/media/poster/${token}`;
 
-// A feed's reading's key: its address and credentials, so a changed key
-// or address reads afresh.
+// A feed's reading's key: its address and credentials, and the libraries left
+// out, so a changed key or address reads afresh, and nothing read before a
+// library was left out is shown, or served as a poster, after.
 function readingKey(f: MediaFeed): string {
-  return createHash("sha256").update(`${f.id}\n${f.type}\n${f.url}\n${f.username}\n${f.password}\n${f.apiKey}`).digest("hex");
+  return createHash("sha256").update(`${f.id}\n${f.type}\n${f.url}\n${f.username}\n${f.password}\n${f.apiKey}\n${(f.leftOut ?? []).join("\n")}`).digest("hex");
 }
 
 // What a feed lists, and how many more its cap left out (an *arr's).
@@ -171,9 +178,9 @@ async function readFeed(feed: MediaFeed, now: number): Promise<{ items: (ShelfIt
   const cfg = { url, apiKey };
   switch (feed.type) {
     case "plex":
-      return { items: await getPlexShelf(cfg), cut: 0 };
+      return { items: await getPlexShelf(cfg, feed.leftOut), cut: 0 };
     case "jellyfin":
-      return { items: await getJellyfinShelf(cfg), cut: 0 };
+      return { items: await getJellyfinShelf(cfg, feed.leftOut), cut: 0 };
     case "sonarr":
     case "radarr":
       return getArrComing(feed.type, cfg, now);
@@ -243,6 +250,13 @@ const LATE_LINE = `Slow to answer: no reply within ${MEDIA_WAIT_MS / 1000} secon
 // What an admin is told of one chosen for the page that feeds nothing.
 const idleLine = (i: Pick<Integration, "enabled">) =>
   !i.enabled ? "Switched off, so it feeds nothing here" : "Not set up (it has no address), so it feeds nothing here";
+
+// The libraries a Plex or a Jellyfin has, for an admin to choose from
+// (#1151); null for any other kind, whose lists aren't of a library.
+export async function mediaLibraries(i: Integration): Promise<ShelfLibrary[] | null> {
+  const { url, apiKey } = resolveIntegration(i);
+  return i.type === "plex" ? getPlexLibraries({ url, apiKey }) : i.type === "jellyfin" ? getJellyfinLibraries({ url, apiKey }) : null;
+}
 
 // The page's rows from what the feeds said. `zone` is the site's: a
 // show's episodes on one of its days are one card. `admin` is for an
@@ -466,7 +480,7 @@ export async function readMediaPage(
   // Chosen, of a kind that can feed it, but switched off or not set up
   // (#840's second try-out: the only Sonarr, switched off, took the TV row
   // away without a word, the admin's page too).
-  const idle = integrations.filter((i) => media.integrations.includes(i.id) && isMediaSource(i.type) && !feeds.includes(i as MediaFeed));
+  const idle = integrations.filter((i) => media.integrations.includes(i.id) && isMediaSource(i.type) && !feeds.some((f) => f.id === i.id));
   return mediaRows(feeds, read, Date.now(), opts.zone, opts.admin ? { labels: integrationLabels(integrations), idle } : undefined);
 }
 
@@ -477,11 +491,11 @@ export async function readMediaCard(
   type: MediaCardType,
   media: MediaSettings,
   integrations: readonly Integration[],
-  opts: { zone?: string; waitMs?: number } = {}
+  opts: { zone?: string; waitMs?: number; admin?: boolean } = {}
 ): Promise<MediaRow> {
   const feeds = mediaFeeds(media, integrations);
   const read = await reading(feeds, opts.waitMs ?? MEDIA_WAIT_MS, MEDIA_CARD_SOURCES[type]);
-  const row = mediaRows(feeds, read, Date.now(), opts.zone)[MEDIA_CARD_ROWS[type]];
+  const row = mediaRows(feeds, read, Date.now(), opts.zone, opts.admin ? { labels: integrationLabels(integrations) } : undefined)[MEDIA_CARD_ROWS[type]];
   return { ...row, cards: row.cards.slice(0, MEDIA_CARD_ITEMS), more: row.more + Math.max(0, row.cards.length - MEDIA_CARD_ITEMS) };
 }
 

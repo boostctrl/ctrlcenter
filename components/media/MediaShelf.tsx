@@ -9,8 +9,8 @@ import { ROW_ANCHORS, mediaDetail, mediaWhen, releaseWords, type ShelfKind } fro
 import { useNow } from "@/components/useNow";
 
 // A row of the Media page (#840): posters with their titles, as streaming
-// apps show them. On a phone it scrolls sideways, each poster snapping to
-// the edge; on a wider screen the posters wrap. Read only: nothing in it
+// apps show them. On a phone or a tablet held upright it scrolls sideways,
+// each poster snapping to the edge; on a wider screen the posters wrap. Read only: nothing in it
 // opens or changes anything.
 export type { ShelfKind };
 
@@ -83,7 +83,7 @@ export default function MediaShelf({
       {cards.length > 0 && (
         // A Tab stop when it runs past the screen, so it can be scrolled
         // from the keyboard; one that doesn't, as the wider screens' grid
-        // never does, is none (#840's try-out). On a phone it runs to the
+        // never does, is none (#840's try-out). Below lg it runs to the
         // screen's edges, its list as wide as its cards with the page's
         // margin at both ends: the scroller's own end padding was left out,
         // and the last card sat against the edge.
@@ -94,11 +94,11 @@ export default function MediaShelf({
           role="group"
           aria-labelledby={heading}
           data-media-row={kind}
-          className="-mx-6 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-color:color-mix(in_srgb,var(--fg)_35%,transparent)_transparent] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 sm:mx-0 sm:overflow-visible sm:focus-visible:outline-offset-2"
+          className="-mx-6 snap-x snap-mandatory scroll-px-6 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-color:color-mix(in_srgb,var(--fg)_35%,transparent)_transparent] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 sm:max-lg:-mx-10 sm:max-lg:scroll-px-10 lg:mx-0 lg:snap-none lg:overflow-visible lg:focus-visible:outline-offset-2"
         >
-          <ul className="flex w-max snap-x snap-mandatory scroll-px-6 gap-4 px-6 sm:grid sm:w-auto sm:snap-none sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-x-5 sm:gap-y-6 sm:px-0">
+          <ul className="flex w-max gap-4 px-6 sm:max-lg:px-10 lg:grid lg:w-auto lg:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] lg:gap-x-5 lg:gap-y-6 lg:px-0">
             {cards.map((c) => (
-              <li key={c.key} className="w-32 shrink-0 snap-start sm:w-auto">
+              <li key={c.key} className="w-32 shrink-0 snap-start sm:max-lg:w-36 lg:w-auto">
                 <Card card={c} kind={kind} now={now} />
               </li>
             ))}
@@ -143,15 +143,16 @@ function Card({ card, kind, now }: { card: MediaCard; kind: ShelfKind; now: numb
     // them short (a card can't be pressed, so there's nothing else to hover
     // for). On the lines themselves, not the card: a title on the card
     // became its name, which a screen reader read before the heading's
-    // same words. A word too long for the card breaks, and the "…" ends it.
+    // same words. A word too long for the card breaks, and the "…" ends it. A
+    // finger can't hover, so there they have twice the lines (#1151).
     <article className="flex flex-col gap-2" data-media-card>
       <Poster src={card.poster} name={card.name} />
       <div className="on-page flex min-w-0 flex-col gap-0.5">
-        <h3 title={card.name} className="line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
+        <h3 title={card.name} className="line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-4">
           {card.name}
         </h3>
         {sub && (
-          <p title={sub} className="line-clamp-2 text-xs text-ink-70 [overflow-wrap:anywhere]">
+          <p title={sub} className="line-clamp-2 text-xs text-ink-70 [overflow-wrap:anywhere] pointer-coarse:line-clamp-4">
             {sub}
           </p>
         )}

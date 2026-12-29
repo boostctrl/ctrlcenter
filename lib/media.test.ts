@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import { startFakeServices, FAKE_KEY } from "../scripts/fake-services.mjs";
-import { integrationSchema, mediaSchema, settingsSchema, type Integration } from "./schema";
-import { canSeeMedia, fetchPoster, forgetMedia, MEDIA_ROW_CAP, mediaFeeds, mediaForViewer, mediaOpenTo, mediaRows, posterRef, readMediaPage } from "./media";
+import { integrationSchema, mediaSchema, settingsSchema, type Integration, type MediaSettings } from "./schema";
+import { canSeeMedia, fetchPoster, forgetMedia, MEDIA_ROW_CAP, mediaFeeds, mediaForViewer, mediaLibraries, mediaOpenTo, mediaRows, posterRef, readMediaPage } from "./media";
 import { forgetPlexReadings, mapPlexShelf } from "./services/plex";
 import { mapJellyfinShelf } from "./services/jellyfin";
 import { capComing, mapRadarrComing, mapSonarrComing, posterId, RADARR_COMING_CAP, SONARR_COMING_CAP } from "./services/arr";
@@ -28,14 +28,14 @@ describe("who sees the Media page", () => {
     expect(canSeeMedia(media({ enabled: true, who: "everyone" }), seenBy(null, "everyone"))).toBe(true);
   });
   it("reads as off from a stored value that isn't one", () => {
-    expect(settingsSchema.parse({ media: { enabled: "yes", who: "anyone", integrations: "plex" } }).media).toEqual({ enabled: false, who: "members", integrations: [] });
+    expect(settingsSchema.parse({ media: { enabled: "yes", who: "anyone", integrations: "plex", leaveOut: "Movies" } }).media).toEqual({ enabled: false, who: "members", integrations: [], leaveOut: [] });
   });
   const plex = { id: "plex", type: "plex" as const, enabled: true, url: "http://media.lan" };
   it("never tells a viewer what feeds it, or who else may see it", () => {
-    const on = media({ enabled: true, who: "members", integrations: ["plex", "sonarr"] });
-    expect(mediaForViewer(on, seenBy(member), [plex])).toEqual({ enabled: true, who: "members", integrations: [] });
-    expect(mediaForViewer(on, seenBy(null), [plex])).toEqual({ enabled: false, who: "members", integrations: [] });
-    expect(mediaForViewer(media({ who: "everyone", integrations: ["plex"] }), seenBy(admin), [plex])).toEqual({ enabled: false, who: "members", integrations: [] });
+    const on = media({ enabled: true, who: "members", integrations: ["plex", "sonarr"], leaveOut: [{ integration: "plex", library: "5", name: "Home videos" }] });
+    expect(mediaForViewer(on, seenBy(member), [plex])).toEqual({ enabled: true, who: "members", integrations: [], leaveOut: [] });
+    expect(mediaForViewer(on, seenBy(null), [plex])).toEqual({ enabled: false, who: "members", integrations: [], leaveOut: [] });
+    expect(mediaForViewer(media({ who: "everyone", integrations: ["plex"] }), seenBy(admin), [plex])).toEqual({ enabled: false, who: "members", integrations: [], leaveOut: [] });
   });
   // With every feed off, the menu offered Media to visitors, and it opened
   // on "Nothing feeds this page yet." (#840's try-out).
@@ -95,6 +95,13 @@ describe("a removed integration", () => {
     expect(mediaFeeds(config.settings.media, config.integrations).map((i) => i.id)).toEqual(["sonarr"]);
   });
 
+  it("takes the libraries left out of it along", () => {
+    const out = (integration: string) => ({ integration, library: "1", name: "Movies" });
+    const config = { settings: settingsSchema.parse({ media: { leaveOut: [out("plex"), out("jellyfin")] } }), integrations: [integration({ id: "jellyfin", type: "jellyfin" })] };
+    keepIntegrationRefs(config);
+    expect(config.settings.media.leaveOut).toEqual([out("jellyfin")]);
+  });
+
   // #1138: a disconnected one's id stayed in integrationOrder.
   it("leaves the cards' order too, keeping the rest as they were", () => {
     const config = {
@@ -130,6 +137,22 @@ describe("what the services say, as the page shows it", () => {
   });
   // #840's second try-out: an episode with no series' name showed its own
   // twice, as the card's title and under it.
+  // #1151: one the server never matched came with where it's kept.
+  it("shows a title that's the file's path as the file's name", () => {
+    const film = (title: string) => [mapPlexShelf({ MediaContainer: { Metadata: [{ ratingKey: "1", type: "movie", title }] } })[0].name, mapJellyfinShelf({ Items: [{ Id: "a".repeat(32), Type: "Movie", Name: title }] })[0].name];
+    expect(film("/data/media/movies/Some.Movie.2026.1080p.WEB-DL.mkv")).toEqual(["Some.Movie.2026.1080p.WEB-DL", "Some.Movie.2026.1080p.WEB-DL"]);
+    expect(film("\\\\nas\\films\\Beach day.mp4")[0]).toBe("Beach day");
+    for (const title of ["/Rip", "Face/Off", "Fahrenheit 9/11", "Mr. & Mrs. Smith"]) expect(film(title)).toEqual([title, title]);
+  });
+
+  // An item that doesn't say where it's from may be from what's left out.
+  it("leaves out Plex's by their library, and any that names none", () => {
+    const film = (id: string, more = {}) => ({ ratingKey: id, type: "movie", title: `Film ${id}`, ...more });
+    const raw = { MediaContainer: { Metadata: [film("1", { librarySectionID: 1 }), film("2", { librarySectionID: "5" }), film("3")] } };
+    expect(mapPlexShelf(raw).map((i) => i.id)).toEqual(["1", "2", "3"]);
+    expect(mapPlexShelf(raw, ["5"]).map((i) => i.id)).toEqual(["1"]);
+  });
+
   it("names an episode with no show's by its own, once", () => {
     const plex = mapPlexShelf({ MediaContainer: { Metadata: [{ ratingKey: "9", type: "episode", title: "Pilot", parentIndex: 1, index: 1 }] } });
     const jellyfin = mapJellyfinShelf({ Items: [{ Id: "e".repeat(32), Name: "Pilot", Type: "Episode", ParentIndexNumber: 1, IndexNumber: 1 }] });
@@ -510,6 +533,47 @@ describe("against the sample services", () => {
       const image = await fetchPoster(token, found!.feed, found!.ref);
       expect(image.type).toBe("image/png");
       expect(image.body.byteLength).toBeGreaterThan(50);
+    }
+  });
+
+  // #1151: a film from a library that isn't shared was there for visitors.
+  it("shows nothing from a library that's left out, nor its poster from before", async () => {
+    const names = async (m: MediaSettings) => (await readMediaPage(m, integrations)).recent.cards.map((c) => `${c.name} on ${c.on!.join()}`);
+    const before = (await readMediaPage(all, integrations)).recent.cards.find((c) => c.name === "Conclave")!;
+    const [films, shows] = [await mediaLibraries(integrations[1]), await mediaLibraries(integrations[0])].map((l) => l!.map((x) => x.name));
+    // Those that hold films or shows: no music, photos or home videos.
+    expect([films, shows]).toEqual([["Movies", "TV Shows"], ["Movies", "TV Shows"]]);
+    const jellyfinTv = (await mediaLibraries(integrations[1]))!.find((l) => l.name === "TV Shows")!.id;
+    const less = media({ ...all, leaveOut: [{ integration: "plex", library: 1, name: "Movies" }, { integration: "jellyfin", library: jellyfinTv, name: "TV Shows" }] });
+    const left = await names(less);
+    expect(left).toContain("Severance on Plex");
+    expect(left).toContain("Dune: Part Two on Jellyfin");
+    expect(left.filter((n) => /Conclave|Anora|Shogun/.test(n))).toEqual([]);
+    expect(await posterRef(less, integrations, before.poster!.split("/").pop()!)).toBeNull();
+    // Another integration's libraries aren't these.
+    expect(await names(media({ ...all, leaveOut: [{ integration: "plex-2", library: "1", name: "Movies" }] }))).toContain("Conclave on Plex");
+    expect(await mediaLibraries(integrations[2])).toBeNull();
+  });
+
+  // #1151: they were asked again only every five minutes, under this.
+  it("asks Plex and Jellyfin again as soon as the page is read afresh", async () => {
+    const asked: string[] = [];
+    const passed = globalThis.fetch;
+    vi.stubGlobal("fetch", ((input: string | URL | Request, init?: RequestInit) => {
+      asked.push(String(input instanceof Request ? input.url : input).replace(/\?.*/, ""));
+      return passed(input, init);
+    }) as typeof fetch);
+    try {
+      const count = () => asked.filter((u) => /\/library\/recentlyAdded$|\/jellyfin\/Items$/.test(u)).length;
+      await readMediaPage(all, integrations);
+      expect(count()).toBe(2);
+      await readMediaPage(all, integrations);
+      expect(count()).toBe(2);
+      forgetMedia();
+      await readMediaPage(all, integrations);
+      expect(count()).toBe(4);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

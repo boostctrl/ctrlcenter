@@ -14,3 +14,16 @@ export type ShelfItem = {
   at: number | null;
   image: string | null;
 };
+
+// A library on a media server, to choose from (#1151): by its id there, which
+// stays as it's renamed.
+export type ShelfLibrary = { id: string; name: string };
+
+// A title as it's shown. One a server never matched can be the file's own
+// path, which is the server's business (#1151): its last part, without the
+// extension.
+export function shelfTitle(title: string): string {
+  if (!/^(?:\/|\\\\|[a-z]:[\\/])/i.test(title)) return title;
+  const parts = title.split(/[\\/]/).filter(Boolean);
+  return parts.length < 2 ? title : parts.at(-1)!.replace(/\.[a-z0-9]{2,4}$/i, "");
+}

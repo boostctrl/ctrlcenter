@@ -16,8 +16,8 @@ import type { Config } from "../schema";
 export function keepIntegrationRefs(config: Pick<Config, "settings" | "integrations">): void {
   const there = new Set(config.integrations.map((i) => i.id));
   const media = config.settings.media;
-  if (media.integrations.some((id) => !there.has(id))) {
-    config.settings.media = { ...media, integrations: media.integrations.filter((id) => there.has(id)) };
+  if (media.integrations.some((id) => !there.has(id)) || media.leaveOut.some((l) => !there.has(l.integration))) {
+    config.settings.media = { ...media, integrations: media.integrations.filter((id) => there.has(id)), leaveOut: media.leaveOut.filter((l) => there.has(l.integration)) };
   }
   // The cards' order on Admin → Integrations (#671) the same way (#1138): a
   // disconnected one's id stayed in config.yaml, and a new one given it

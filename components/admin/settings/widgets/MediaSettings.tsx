@@ -1,9 +1,11 @@
 "use client";
 
+import { Fragment } from "react";
 import Link from "next/link";
 import { Card, ControlRow, Hint, ToggleRow } from "../../ui";
 import { ChipGroup } from "@/components/ChipGroup";
 import type { SettingsDraft } from "../useSettingsDraft";
+import MediaLibraries from "./MediaLibraries";
 import { isMediaSource, MEDIA_AUDIENCES, MEDIA_SOURCES, type MediaAudience } from "@/lib/schema/media";
 import { integrationLabels, SERVICE_LABELS } from "@/lib/services/ids";
 
@@ -78,33 +80,42 @@ export default function MediaSettings({ d, membersHave = true }: { d: SettingsDr
               </Hint>
             ) : (
               sources.map((i) => (
-                <ToggleRow
-                  key={i.id}
-                  label={named(i)}
-                  hint={
-                    <>
-                      {i.type === "sonarr" ? "This week's episodes" : i.type === "radarr" ? "The films coming out" : "What was added lately"}
-                      {/* One switched off, or with no address, feeds nothing
-                          though it's ticked (#840's second try-out): said,
-                          with the way to it. */}
-                      {idle(i) && (
-                        <>
-                          . {idle(i)}{" "}
-                          <Link
-                            href={`/admin/integrations?edit=${encodeURIComponent(i.id)}`}
-                            className="underline underline-offset-2 hover:text-ink-80 max-md:inline-flex max-md:min-h-11 max-md:items-center"
-                          >
-                            Open it in Integrations
-                          </Link>
-                        </>
-                      )}
-                    </>
-                  }
-                  checked={media.integrations.includes(i.id)}
-                  onChange={(on) =>
-                    set({ integrations: on ? [...media.integrations.filter((id) => id !== i.id), i.id] : media.integrations.filter((id) => id !== i.id) })
-                  }
-                />
+                <Fragment key={i.id}>
+                  <ToggleRow
+                    label={named(i)}
+                    hint={
+                      <>
+                        {i.type === "sonarr" ? "This week's episodes" : i.type === "radarr" ? "The films coming out" : "What was added lately"}
+                        {/* One switched off, or with no address, feeds nothing
+                            though it's ticked (#840's second try-out): said,
+                            with the way to it. */}
+                        {idle(i) && (
+                          <>
+                            . {idle(i)}{" "}
+                            <Link
+                              href={`/admin/integrations?edit=${encodeURIComponent(i.id)}`}
+                              className="underline underline-offset-2 hover:text-ink-80 max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                            >
+                              Open it in Integrations
+                            </Link>
+                          </>
+                        )}
+                      </>
+                    }
+                    checked={media.integrations.includes(i.id)}
+                    onChange={(on) =>
+                      set({ integrations: on ? [...media.integrations.filter((id) => id !== i.id), i.id] : media.integrations.filter((id) => id !== i.id) })
+                    }
+                  />
+                  {(i.type === "plex" || i.type === "jellyfin") && media.integrations.includes(i.id) && !idle(i) && (
+                    <MediaLibraries
+                      integration={i.id}
+                      name={labels[i.id]}
+                      leftOut={media.leaveOut.filter((l) => l.integration === i.id)}
+                      onChange={(own) => set({ leaveOut: [...media.leaveOut.filter((l) => l.integration !== i.id), ...own] })}
+                    />
+                  )}
+                </Fragment>
               ))
             )}
           </fieldset>

@@ -120,11 +120,14 @@ export function fillSpan(frame: HTMLElement): number {
 export function naturalHeight(el: HTMLElement): number {
   const height = el.style.height;
   const variable = el.style.getPropertyValue("--widget-height");
+  const short = el.classList.contains("widget-short");
   el.style.height = "";
   el.style.removeProperty("--widget-height");
+  el.classList.remove("widget-short");
   const natural = el.getBoundingClientRect().height;
   el.style.height = height;
   if (variable) el.style.setProperty("--widget-height", variable);
+  if (short) el.classList.add("widget-short");
   return natural;
 }
 

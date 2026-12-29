@@ -24,6 +24,7 @@ what you changed under Permissions doesn't carry back.
 - **Apps can open in the same tab** (#1407), with bookmarks and searches of the web: for the site, in Admin → General, and for yourself, in Preferences.
 - **Hear when a download gets stuck** (#1398): Sonarr and Radarr can alert you to one that failed or can't be imported, once it has stayed that way for 15 minutes, or as long as you say.
 - **The Status page has 7 days** (#1256), beside 24 hours and 30, as an app's own page and a badge do. A row of a status card opens its app's page over the card's own days.
+- **Keep a library off the Media page** (#1151): *Choose libraries*, under each Plex and Jellyfin that feeds it, leaves out the ones you untick, such as home videos.
 
 ### Changed
 
@@ -74,6 +75,8 @@ what you changed under Permissions doesn't carry back.
 - **An assistant reading `app_status` gets an app's address where its account's pages show one.**
 - **Customize's *Just for me* says what a board lets you do** (#1392), and what's waiting to reach your account. *Done* stays in reach as you scroll, *Back to the site's layout* has an *Undo*, and what you hide isn't faded in *For everyone*.
 - **The board editor's bar stays on one line, clear of a card's controls** (#1259), while its settings are open. What Undo, Redo or Revert did is said on the screen, and a card made wider or taller stays above the bar.
+- **The Media page shows what's new sooner, and reads better** (#1151): Plex and Jellyfin are asked every two minutes, not five, an upright tablet has rows to swipe as a phone does, and a finger gets a long title whole.
+- **The Media page's cards keep their words** (#1246) on a card that's short or narrow, and tell an admin which service couldn't be read.
 - **The sign-in page has no *Back to dashboard* where a visitor has none** (#1250).
 - **The board editor asks before you lose a change that couldn't be saved** (#1392, #1386), by a link, its Board menu or Back, as it did by *Done*.
 - **The search finds Customize and the layout editor** (#1392), by “customize”, “layout” or “edit this dashboard”.

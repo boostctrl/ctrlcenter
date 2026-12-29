@@ -489,8 +489,8 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Loaded> {
 // each waiting for its own sources alone: the page's audience and what
 // feeds it are the site's settings, read as stored. Nobody but an admin gets one that
 // isn't theirs (lib/board-rows.ts leaves its row out; held to it here too),
-// and an admin gets one that's for nobody saying why. Which integration
-// couldn't be read, and why, is the page's to say, behind View all.
+// and an admin gets one that's for nobody saying why, and is told which
+// integration couldn't be read, as on the page (#1246).
 async function loadMediaCards(ctx: NumbersContext): Promise<Partial<HomeData>> {
   const { access } = ctx;
   const placed = MEDIA_CARD_TYPES.flatMap((type) => shownOf(ctx, type));
@@ -513,12 +513,13 @@ async function loadMediaCards(ctx: NumbersContext): Promise<Partial<HomeData>> {
       more={row?.more ?? 0}
       unread={!row || row.unread}
       notes={row?.notes ?? []}
+      trouble={row?.trouble ?? []}
       {...(showTitle === undefined ? {} : { showTitle })}
     />
   );
   await Promise.all(
     [...live].map(async ([type, cards]) => {
-      const read = readMediaCard(type, settings.media, integrations, { zone: settings.timezone }).catch(() => null);
+      const read = readMediaCard(type, settings.media, integrations, { zone: settings.timezone, admin: ctx.isAdmin }).catch(() => null);
       const answer = await within(read, BOARD_WAIT_MS);
       for (const w of cards) {
         if (!answer.late) {

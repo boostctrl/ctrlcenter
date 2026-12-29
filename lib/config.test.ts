@@ -1755,6 +1755,7 @@ describe("readConfigInternal stays off public surfaces", () => {
     // canSeeMedia before anything is read. It reads the media settings and
     // the chosen integrations' addresses and keys to fetch with, and
     // answers with image bytes only (lib/media.ts), never the config.
+    "app/api/media/libraries/route.ts",
     "app/api/media/poster/[token]/route.ts",
     // The Media page itself (#840), for whoever is looking or a member
     // under View as: gated by canSeeMedia before anything is read, it reads

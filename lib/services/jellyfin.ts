@@ -13,7 +13,7 @@ import { globalSingleton } from "../singleton";
 import { log, errorReason } from "../log";
 import { readCappedBytes } from "../fetch-body";
 import { jellyfinStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
-import type { MediaShelfKind, ShelfItem } from "./shelf";
+import { shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
 
 export type JellyfinConfig = { url: string; apiKey: string };
 
@@ -176,6 +176,9 @@ export function mapJellyfinRecent(raw: unknown): JellyfinRecent[] {
 // What was added, for the household's Media page (#840): what there is to
 // watch, so the films and episodes alone are asked for, never music.
 export const JELLYFIN_SHELF_CAP = 24;
+// The most libraries of films and shows chosen from, each asked for its own
+// once one is left out.
+const JELLYFIN_SHELF_LIBRARIES = 30;
 const SHELF_KINDS: Record<string, MediaShelfKind> = { Movie: "movie", Series: "show", Episode: "episode", Season: "season" };
 
 export function mapJellyfinShelf(raw: unknown): ShelfItem[] {
@@ -184,7 +187,7 @@ export function mapJellyfinShelf(raw: unknown): ShelfItem[] {
     const id = itemId(i?.Id);
     const kind = SHELF_KINDS[str(i?.Type, 20)];
     if (!id || !kind) return [];
-    const name = str(i.Name) || "(untitled)";
+    const name = shelfTitle(str(i.Name, 1_000)).slice(0, 120) || "(untitled)";
     const at = time(i.DateCreated);
     if (kind === "episode" || kind === "season") {
       const series = itemId(i.SeriesId);
@@ -379,24 +382,33 @@ export async function getJellyfinDetail(cfg: JellyfinConfig): Promise<JellyfinDe
 }
 
 // What was added lately, for the Media page (#840): the list the page
-// reads, a longer page of it, read once every SLOW_MS a server as the
-// page's is.
-const shelfState = globalSingleton<Map<string, { at: number; value: Promise<unknown> }>>("__ctrlcenterJellyfinShelf", () => new Map());
-export async function getJellyfinShelf(cfg: JellyfinConfig): Promise<ShelfItem[]> {
-  const key = createHash("sha256").update(`${serviceBase(cfg.url)}\n${cfg.apiKey}`).digest("hex");
-  const hit = shelfState.get(key);
-  if (hit && Date.now() - hit.at < SLOW_MS) return mapJellyfinShelf(await hit.value);
-  const value = jellyfinJson<unknown>(
+// reads, a longer page of it. The Media page holds what it reads
+// (lib/media.ts): held here too, a new film took minutes more to show.
+const shelfOf = (cfg: JellyfinConfig, library?: string) =>
+  jellyfinJson<unknown>(
     cfg,
-    `/Items?SortBy=DateCreated&SortOrder=Descending&Recursive=true&IncludeItemTypes=Movie,Episode&Limit=${JELLYFIN_SHELF_CAP}&Fields=DateCreated,ProductionYear&EnableImageTypes=Primary&ImageTypeLimit=1`
-  );
-  const entry = { at: Date.now(), value };
-  shelfState.set(key, entry);
-  value.catch(() => {
-    if (shelfState.get(key) === entry) shelfState.delete(key);
+    `/Items?SortBy=DateCreated&SortOrder=Descending&Recursive=true&IncludeItemTypes=Movie,Episode&Limit=${JELLYFIN_SHELF_CAP}&Fields=DateCreated,ProductionYear&EnableImageTypes=Primary&ImageTypeLimit=1${library ? `&ParentId=${library}` : ""}`
+  ).then(mapJellyfinShelf);
+// An item doesn't say which library it's from, so with some left out
+// (`leftOut`, by id) each of the others is asked for its own.
+export async function getJellyfinShelf(cfg: JellyfinConfig, leftOut: readonly string[] = []): Promise<ShelfItem[]> {
+  if (leftOut.length === 0) return shelfOf(cfg);
+  const wanted = (await getJellyfinLibraries(cfg)).filter((l) => !leftOut.includes(l.id));
+  const each = await Promise.all(wanted.map((l) => shelfOf(cfg, l.id)));
+  return each
+    .flat()
+    .sort((x, y) => (y.at ?? 0) - (x.at ?? 0))
+    .slice(0, JELLYFIN_SHELF_CAP);
+}
+
+// The libraries that can feed it: of films, of shows, or of both, which has
+// no type. Not the collections, whose films are in the others.
+export async function getJellyfinLibraries(cfg: JellyfinConfig): Promise<ShelfLibrary[]> {
+  const raw = await jellyfinJson<unknown>(cfg, "/Library/VirtualFolders");
+  return (Array.isArray(raw) ? (raw as RawFolder[]) : []).slice(0, JELLYFIN_SHELF_LIBRARIES).flatMap((f) => {
+    const id = itemId(f?.ItemId);
+    return id && ["movies", "tvshows", "mixed", ""].includes(str(f.CollectionType, 20)) ? [{ id, name: str(f.Name, 60) || "Library" }] : [];
   });
-  for (const [k, e] of shelfState) if (Date.now() - e.at >= SLOW_MS) shelfState.delete(k);
-  return mapJellyfinShelf(await value);
 }
 
 // An item's poster, for the page's artwork (#545): fetched with the key, so

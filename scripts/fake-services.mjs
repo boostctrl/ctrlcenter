@@ -552,7 +552,7 @@ function jellyfin(bare, params, now) {
       ["Pilot", "Episode", "A Series With A Rather Long Name", 3 * DAY],
       ["Past Lives", "Movie", null, 4 * DAY, 2023],
       ["Aftersun", "Movie", null, 6 * DAY, 2022],
-    ];
+    ].filter(([, type]) => !params.has("ParentId") || params.get("ParentId") === jid(type === "Movie" ? "movies" : "tv"));
     return {
       Items: added.map(([name, type, series, ago, year], i) => ({
         Id: jid(`added-${i}`),
@@ -711,6 +711,8 @@ function plex(bare, params, now) {
         const at = now - ago;
         return {
           ...item,
+          // Films, shows and music, as /library/sections has them.
+          librarySectionID: { movie: 1, album: 3 }[item.type] ?? 2,
           addedAt: Math.floor(at / 1000),
           thumb: plexThumb(item.ratingKey, at),
           ...(show ? { parentThumb: plexThumb(show, at), grandparentThumb: plexThumb(show, at) } : {}),

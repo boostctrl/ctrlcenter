@@ -416,9 +416,13 @@ settings:
     enabled: true
     who: members         # or everyone, visitors who aren't signed in too
     integrations: [plex, jellyfin, sonarr, radarr]
+    leaveOut:            # libraries that don't feed it
+      - { integration: plex, library: "5", name: Home videos }
 ```
 
 The page at `/media` shows the household what was added lately on Plex and Jellyfin, this week's episodes from Sonarr and the films coming from Radarr, with their posters. It's off until `enabled` is `true`. `who` is who else sees it: `members` (everyone signed in, the default) or `everyone`; an admin always does. While it's for `members`, someone who isn't signed in and opens `/media` is asked to sign in, and comes back to it. Once `auth.permissions` has a set for `everyone`, [`mediaPage`](#what-they-see-on-it) in it decides instead, and CtrlCenter keeps `who` in step. `integrations` lists the [integrations](#integrations) that feed it, by `id`: only a Plex, Jellyfin, Sonarr or Radarr counts, while it's switched on and has an address. With none of them, the menu doesn't offer the page, and nobody but an admin can open it.
+
+`leaveOut` lists the Plex and Jellyfin libraries that don't feed it: the `integration` each is on, and `library`, the server's own id for it, which stays the same when the library is renamed. `name` is only for whoever reads the file. Choose them on **Admin → General**, which fills in the ids. A library made later feeds the page until it's left out too.
 
 It only reads: there's nothing to press, and it shows no file paths and no server's name or address. Its posters come through CtrlCenter, which fetches each one from the integration that listed it, so the browser never reaches the media server. While it's off, or for members and nobody's signed in, the page and its posters answer as if they weren't there.
 
