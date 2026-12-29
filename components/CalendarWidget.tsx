@@ -1,4 +1,5 @@
 import { SiteLink } from "./SiteHref";
+import CardScroll from "./widgets/CardScroll";
 import AgendaList from "./AgendaList";
 import CalendarWeek from "./CalendarWeek";
 import { MiniMonth } from "./CalendarMonth";
@@ -81,13 +82,21 @@ export default function CalendarWidget({
     return (
       <section>
         {showTitle && <SectionTitle action={toPage}>{title || "Calendar"}</SectionTitle>}
-        {pageOpen ? (
-          <SiteLink href="/calendar" className="glass-card card-wash block p-6 transition-colors hover:bg-fg/[0.03]">
-            {month}
-          </SiteLink>
-        ) : (
-          <div className="glass-card p-6">{month}</div>
-        )}
+        <div className="glass-card p-6">
+          <CardScroll className="relative">
+            {pageOpen ? (
+              // Over the whole card, its padding too.
+              <SiteLink
+                href="/calendar"
+                className="card-wash block outline-none after:absolute after:inset-[calc(-1*var(--card-pad,1.5rem))] after:rounded-[var(--surface-radius)] after:transition-colors hover:after:bg-fg/[0.03] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[color:var(--scene-from)]"
+              >
+                {month}
+              </SiteLink>
+            ) : (
+              month
+            )}
+          </CardScroll>
+        </div>
       </section>
     );
   }
@@ -98,17 +107,19 @@ export default function CalendarWidget({
         <SectionTitle action={toPage}>{title || "Upcoming"}</SectionTitle>
       )}
       <div className="glass-card @container p-6">
-        {/* First, so the days under it aren't taken for free ones. */}
-        {unreadable && <p className={`text-sm text-ink-70 ${entries.length > 0 ? "mb-4" : ""}`}>{UNREADABLE}</p>}
-        {/* By the card's own width, so the board editor shows what the board
-            will, whatever width it's dragged to. */}
-        <div className="@2xl:hidden">
-          <AgendaList entries={entries} sources={sources} now={now} count={count} quiet={quiet} />
-        </div>
-        <div className="hidden @2xl:block">
-          <CalendarWeek entries={entries} sources={sources} now={now} quiet={quiet} />
-        </div>
-        {missing && <p className={`text-sm text-ink-60 ${entries.length > 0 ? "mt-4" : unreadable ? "mt-2" : ""}`}>{missing}</p>}
+        <CardScroll>
+          {/* First, so the days under it aren't taken for free ones. */}
+          {unreadable && <p className={`text-sm text-ink-70 ${entries.length > 0 ? "mb-4" : ""}`}>{UNREADABLE}</p>}
+          {/* By the card's own width, so the board editor shows what the board
+              will, whatever width it's dragged to. */}
+          <div className="@2xl:hidden">
+            <AgendaList entries={entries} sources={sources} now={now} count={count} quiet={quiet} />
+          </div>
+          <div className="hidden @2xl:block">
+            <CalendarWeek entries={entries} sources={sources} now={now} quiet={quiet} />
+          </div>
+          {missing && <p className={`text-sm text-ink-60 ${entries.length > 0 ? "mt-4" : unreadable ? "mt-2" : ""}`}>{missing}</p>}
+        </CardScroll>
       </div>
     </section>
   );

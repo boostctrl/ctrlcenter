@@ -1,4 +1,5 @@
 import SectionTitle from "../SectionTitle";
+import CardScroll from "./CardScroll";
 import { SiteLink } from "../SiteHref";
 import FeedStory from "./FeedStory";
 import type { Feed } from "@/lib/feed";
@@ -58,29 +59,31 @@ export default function FeedWidget({
         </SectionTitle>
       )}
       <div className="glass-card p-6">
-        {feed && feed.items.length > 0 ? (
-          <ul className="divide-y divide-fg/10">
-            {feed.items.map((item, i) => (
-              <FeedStory
-                key={`${item.url}-${i}`}
-                pictures={pictured}
-                story={{
-                  key: readingKey(item),
-                  title: item.title,
-                  url: item.url,
-                  source: item.source,
-                  summary: showSummaries ? item.summary : undefined,
-                  publishedAt: item.publishedAt,
-                  picture: item.image && pictureOf?.(item.image),
-                }}
-              />
-            ))}
-          </ul>
-        ) : (
-          // As the calendar card says both. A feed that answers with no entries
-          // was read (#883).
-          <p className={`text-sm ${feed ? "text-ink-60" : "text-ink-70"}`}>{feed ? "Nothing in this feed yet." : "Couldn't load the feed right now."}</p>
-        )}
+        <CardScroll>
+          {feed && feed.items.length > 0 ? (
+            <ul className="divide-y divide-fg/10">
+              {feed.items.map((item, i) => (
+                <FeedStory
+                  key={`${item.url}-${i}`}
+                  pictures={pictured}
+                  story={{
+                    key: readingKey(item),
+                    title: item.title,
+                    url: item.url,
+                    source: item.source,
+                    summary: showSummaries ? item.summary : undefined,
+                    publishedAt: item.publishedAt,
+                    picture: item.image && pictureOf?.(item.image),
+                  }}
+                />
+              ))}
+            </ul>
+          ) : (
+            // As the calendar card says both. A feed that answers with no entries
+            // was read (#883).
+            <p className={`text-sm ${feed ? "text-ink-60" : "text-ink-70"}`}>{feed ? "Nothing in this feed yet." : "Couldn't load the feed right now."}</p>
+          )}
+        </CardScroll>
       </div>
     </section>
   );

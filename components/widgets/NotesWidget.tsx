@@ -2,6 +2,7 @@
 
 import { Fragment, createElement, useMemo } from "react";
 import SectionTitle from "../SectionTitle";
+import CardScroll from "./CardScroll";
 import {
   parseMarkdown,
   type InlineToken,
@@ -142,10 +143,12 @@ export default function NotesWidget({
   return (
     <section>
       {titled && <SectionTitle>{title}</SectionTitle>}
-      <div className="glass-card space-y-3 p-6 text-sm leading-relaxed [overflow-wrap:anywhere] text-ink-70">
-        {blocks.map((b, i) => (
-          <Block key={i} block={b} top={top} titled={titled} />
-        ))}
+      <div className="glass-card p-6 text-sm leading-relaxed [overflow-wrap:anywhere] text-ink-70">
+        <CardScroll className="space-y-3">
+          {blocks.map((b, i) => (
+            <Block key={i} block={b} top={top} titled={titled} />
+          ))}
+        </CardScroll>
       </div>
     </section>
   );

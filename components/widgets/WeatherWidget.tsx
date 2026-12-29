@@ -1,6 +1,7 @@
 "use client";
 
 import { SiteLink } from "../SiteHref";
+import CardScroll from "./CardScroll";
 import { useCardForecast } from "../useLiveWeather";
 import { useMinute } from "../useMinute";
 import { useLocalePrefs } from "../PrefsProvider";
@@ -59,59 +60,61 @@ export default function WeatherWidget({
     // A section and its card, which scrolls at a height it's been given
     // (.widget-sized); what's in it fills one taller than it needs.
     <section>
-      <div className="glass-card @container flex w-full flex-col">
-        <div className={`card-part relative flex shrink-0 grow flex-col justify-center gap-4 px-4 pt-3 pb-4 @min-[22rem]:px-5 ${ahead && six ? "@min-[64rem]:grid @min-[64rem]:grid-cols-[minmax(17rem,1fr)_minmax(0,3fr)] @min-[64rem]:content-center @min-[64rem]:items-center @min-[64rem]:gap-6" : ""}`}>
-          {/* The link covers the card, so the whole of it opens the page, and
-              is named by the weather now alone. */}
-          <SiteLink
-            href="/weather"
-            title="View forecast"
-            className="card-wash flex flex-col gap-2 outline-none after:absolute after:inset-0 after:rounded-[var(--surface-radius)] after:transition-colors hover:after:bg-fg/[0.03] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[color:var(--scene-from)]"
-          >
-            {(place || there) && (
-              <span className="flex max-w-full min-w-0 items-center gap-1 text-xs leading-4 tracking-wide text-ink-50" title={placeLine(location) || undefined}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="flex-none" aria-hidden>
-                  <path d="M12 21.5s7-6 7-11.5a7 7 0 1 0-14 0c0 5.5 7 11.5 7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />
-                </svg>
-                {place && <span className="min-w-0 truncate">{place}</span>}
-                {there && (
-                  <span className={`flex-none whitespace-nowrap tabular-nums ${unseen}`}>
-                    {place && "· "}
-                    {there} there
-                  </span>
-                )}
-              </span>
-            )}
-            {forecast ? (
-              <span className="relative block">
-                {!own && <span className="absolute inset-0 flex items-center text-sm text-ink-50">Loading the weather…</span>}
-                <Now {...forecast.current} today={forecast.daily[0]} unit={unitSymbol(units)} beside={Boolean(ahead) && six} className={unseen} />
-              </span>
-            ) : (
-              <span className="flex min-h-11 items-center text-sm text-ink-50">{failed || read ? "Couldn't load the weather." : "Loading the weather…"}</span>
-            )}
-          </SiteLink>
-          {ahead && (
-            <div className={`flex flex-col gap-3 border-t border-fg/10 pt-3 ${unseen} ${six ? SIX : TWELVE}`}>
-              {/* A list's name, not a landmark's: a board can have several. */}
-              <div className={`@container ${only("hours")}`}>
-                <ul aria-label="Next hours" className={`grid gap-y-3 ${HOUR_COLS[hours]}`}>
-                  {/* The first is this hour, which the weather now stands for. */}
-                  {forecast.hourly.slice(1, 1 + hours).map((h) => (
-                    <Hour key={h.time} {...h} />
-                  ))}
-                </ul>
+      <div className="glass-card @container flex w-full flex-col [--scroll-pad:0px]">
+        <CardScroll className="flex flex-col">
+          <div className={`card-part relative flex shrink-0 grow flex-col justify-center gap-4 px-4 pt-3 pb-4 @min-[22rem]:px-5 ${ahead && six ? "@min-[64rem]:grid @min-[64rem]:grid-cols-[minmax(17rem,1fr)_minmax(0,3fr)] @min-[64rem]:content-center @min-[64rem]:items-center @min-[64rem]:gap-6" : ""}`}>
+            {/* The link covers the card, so the whole of it opens the page, and
+                is named by the weather now alone. */}
+            <SiteLink
+              href="/weather"
+              title="View forecast"
+              className="card-wash flex flex-col gap-2 outline-none after:absolute after:inset-0 after:rounded-[var(--surface-radius)] after:transition-colors hover:after:bg-fg/[0.03] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[color:var(--scene-from)]"
+            >
+              {(place || there) && (
+                <span className="flex max-w-full min-w-0 items-center gap-1 text-xs leading-4 tracking-wide text-ink-50" title={placeLine(location) || undefined}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="flex-none" aria-hidden>
+                    <path d="M12 21.5s7-6 7-11.5a7 7 0 1 0-14 0c0 5.5 7 11.5 7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />
+                  </svg>
+                  {place && <span className="min-w-0 truncate">{place}</span>}
+                  {there && (
+                    <span className={`flex-none whitespace-nowrap tabular-nums ${unseen}`}>
+                      {place && "· "}
+                      {there} there
+                    </span>
+                  )}
+                </span>
+              )}
+              {forecast ? (
+                <span className="relative block">
+                  {!own && <span className="absolute inset-0 flex items-center text-sm text-ink-50">Loading the weather…</span>}
+                  <Now {...forecast.current} today={forecast.daily[0]} unit={unitSymbol(units)} beside={Boolean(ahead) && six} className={unseen} />
+                </span>
+              ) : (
+                <span className="flex min-h-11 items-center text-sm text-ink-50">{failed || read ? "Couldn't load the weather." : "Loading the weather…"}</span>
+              )}
+            </SiteLink>
+            {ahead && (
+              <div className={`flex flex-col gap-3 border-t border-fg/10 pt-3 ${unseen} ${six ? SIX : TWELVE}`}>
+                {/* A list's name, not a landmark's: a board can have several. */}
+                <div className={`@container ${only("hours")}`}>
+                  <ul aria-label="Next hours" className={`grid gap-y-3 ${HOUR_COLS[hours]}`}>
+                    {/* The first is this hour, which the weather now stands for. */}
+                    {forecast.hourly.slice(1, 1 + hours).map((h) => (
+                      <Hour key={h.time} {...h} />
+                    ))}
+                  </ul>
+                </div>
+                <div className={`@container border-fg/10 ${only("days")} ${six ? SIX_DAYS : TWELVE_DAYS}`}>
+                  <ul aria-label="Days from today" className={`grid gap-y-1.5 ${days === 7 ? "@min-[16.5rem]:grid-cols-7" : days === 5 ? "@min-[14.5rem]:grid-cols-5" : "@min-[14.5rem]:grid-cols-3"}`}>
+                    {forecast.daily.slice(0, days).map((d, i) => (
+                      <Day key={d.date} {...d} today={i === 0} tight={days === 7} />
+                    ))}
+                  </ul>
+                </div>
               </div>
-              <div className={`@container border-fg/10 ${only("days")} ${six ? SIX_DAYS : TWELVE_DAYS}`}>
-                <ul aria-label="Days from today" className={`grid gap-y-1.5 ${days === 7 ? "@min-[16.5rem]:grid-cols-7" : days === 5 ? "@min-[14.5rem]:grid-cols-5" : "@min-[14.5rem]:grid-cols-3"}`}>
-                  {forecast.daily.slice(0, days).map((d, i) => (
-                    <Day key={d.date} {...d} today={i === 0} tight={days === 7} />
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </CardScroll>
       </div>
     </section>
   );

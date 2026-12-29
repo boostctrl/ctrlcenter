@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useViewerZone } from "../PrefsProvider";
 import SectionTitle from "../SectionTitle";
+import CardScroll from "./CardScroll";
 import { isValidTimeZone, timeString, formatInZone } from "@/lib/datetime";
 
 // Admin-authored world-clocks card: labeled IANA time zones rendered as live
@@ -60,33 +61,35 @@ export default function WorldClocksWidget({
     <section>
       {showTitle && title.trim() !== "" && <SectionTitle>{title}</SectionTitle>}
       <div className="glass-card p-6">
-        <ul className="divide-y divide-fg/10">
-          {clocks.map((item, i) => {
-            const zone = item.timeZone.trim();
-            return (
-              <li
-                key={`${zone}-${i}`}
-                className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm text-ink-80">
-                    {item.label.trim() || zoneCity(zone)}
-                  </p>
-                  <p className="text-xs text-ink-40">
-                    {formatInZone(now, zone, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </p>
-                </div>
-                <span className="shrink-0 text-lg font-medium tabular-nums text-ink-90">
-                  {timeString(now, zone, timeFormat, seconds)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <CardScroll>
+          <ul className="divide-y divide-fg/10">
+            {clocks.map((item, i) => {
+              const zone = item.timeZone.trim();
+              return (
+                <li
+                  key={`${zone}-${i}`}
+                  className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm text-ink-80">
+                      {item.label.trim() || zoneCity(zone)}
+                    </p>
+                    <p className="text-xs text-ink-40">
+                      {formatInZone(now, zone, {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-lg font-medium tabular-nums text-ink-90">
+                    {timeString(now, zone, timeFormat, seconds)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </CardScroll>
       </div>
     </section>
   );

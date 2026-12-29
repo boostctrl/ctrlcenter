@@ -1,5 +1,7 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render } from "@testing-library/react";
+import CardScroll from "./CardScroll";
 import SizedCell from "./SizedCell";
 
 // A sized cell's scrolling box becomes a named Tab stop only while it
@@ -109,5 +111,97 @@ describe("SizedCell", () => {
     sized(card, 480, 200);
     rerender(notes());
     expect(card.getAttribute("tabindex")).toBe("0");
+  });
+
+  // What scrolls in a card is a box inside it, so its rows can fade where
+  // they're cut off and the card itself doesn't (#1256).
+  describe("a card whose content scrolls inside it", () => {
+    let ends: { root: Element; seen: (seen: { target: Element; isIntersecting: boolean }[]) => void; observed: Element[]; stopped: boolean }[] = [];
+    beforeEach(() => {
+      ends = [];
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          watch: (typeof ends)[number];
+          constructor(seen: (typeof ends)[number]["seen"], { root }: { root: Element }) {
+            this.watch = { root, seen, observed: [], stopped: false };
+            ends.push(this.watch);
+          }
+          observe(el: Element) {
+            this.watch.observed.push(el);
+          }
+          disconnect() {
+            this.watch.stopped = true;
+          }
+        }
+      );
+    });
+
+    const rules = (display: string) => (
+      <SizedCell className="widget-sized" style={{ height: 200 }}>
+        <style>{`.card-scroll { display: ${display} }`}</style>
+        <section>
+          <h2>House rules</h2>
+          <div className="glass-card">
+            <CardScroll>Renew the certificates.</CardScroll>
+          </div>
+        </section>
+      </SizedCell>
+    );
+
+    it("gives that box the stop, and marks the card", () => {
+      const { container } = render(rules("flex"));
+      const card = container.querySelector(".glass-card")!;
+      const box = container.querySelector(".card-scroll")!;
+      sized(box, 480, 200);
+      act(() => resize[0]());
+      expect(box.getAttribute("tabindex")).toBe("0");
+      expect(box.getAttribute("role")).toBe("region");
+      expect(box.getAttribute("aria-label")).toBe("House rules");
+      expect(card.hasAttribute("tabindex")).toBe(false);
+      expect(card.hasAttribute("data-overflow")).toBe(true);
+    });
+
+    it("marks the ends there's more past, from what's in sight and not from scrolling", () => {
+      const { container, unmount } = render(rules("flex"));
+      const box = container.querySelector(".card-scroll")!;
+      const listens = vi.spyOn(box, "addEventListener");
+      expect(ends).toHaveLength(1);
+      expect(ends[0].root).toBe(box);
+      const [top, foot] = ends[0].observed;
+      const more = () => [box.hasAttribute("data-more-top"), box.hasAttribute("data-more-foot")];
+
+      ends[0].seen([
+        { target: top, isIntersecting: true },
+        { target: foot, isIntersecting: false },
+      ]);
+      expect(more()).toEqual([false, true]);
+      ends[0].seen([{ target: top, isIntersecting: false }]);
+      expect(more()).toEqual([true, true]);
+      ends[0].seen([{ target: foot, isIntersecting: true }]);
+      expect(more()).toEqual([true, false]);
+      expect(listens).not.toHaveBeenCalled();
+      unmount();
+      expect(ends[0].stopped).toBe(true);
+    });
+
+    it("leaves the scrolling to a card with neither fill nor border, where the box is none", () => {
+      const { container } = render(rules("contents"));
+      const card = container.querySelector(".glass-card")!;
+      sized(card, 480, 200);
+      act(() => resize[0]());
+      expect(card.getAttribute("tabindex")).toBe("0");
+      expect(container.querySelector(".card-scroll")!.hasAttribute("tabindex")).toBe(false);
+      expect(ends).toHaveLength(0);
+    });
+
+    // A clock, a header card and an API one are centered in their place, and
+    // don't scroll.
+    it.each(
+      ["components/CalendarWidget.tsx", ...readdirSync("components/widgets").filter((f) => /Widget\.tsx$/.test(f) && !/^(Clock|HeaderCard|Api)/.test(f)).map((f) => `components/widgets/${f}`)]
+    )("is every card of rows: %s", (file) => {
+      const code = readFileSync(file, "utf8");
+      if (code.includes('className="glass-card')) expect(code).toContain("<CardScroll");
+    });
   });
 });

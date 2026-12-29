@@ -5,6 +5,7 @@ import SunGlyph from "../calendar/SunGlyph";
 import { useLocalePrefs } from "../PrefsProvider";
 import SectionTitle from "../SectionTitle";
 import { SiteLink } from "../SiteHref";
+import CardScroll from "./CardScroll";
 import { useMinute } from "../useMinute";
 import DayChip from "./DayChip";
 import { clock, dayLength } from "@/lib/calendar-page";
@@ -64,33 +65,35 @@ export default function SkyWidget({
         </SectionTitle>
       )}
       <div className="glass-card @container flex flex-col p-6">
-        {/* Fills a card made taller than it needs, in the middle of it. */}
-        <div
-          className={`grid shrink-0 grow content-center items-center gap-5 @min-[34rem]:gap-x-8 ${
-            above && holidays.length > 0 ? `@min-[34rem]:grid-cols-2 ${both ? "@min-[56rem]:grid-cols-3" : ""}` : ""
-          }`}
-        >
-          {above && (
-            <div className={`grid items-center gap-5 ${both ? (holidays.length > 0 ? "@min-[56rem]:col-span-2 @min-[56rem]:grid-cols-2 @min-[56rem]:gap-x-8" : "@min-[34rem]:grid-cols-2 @min-[34rem]:gap-x-8") : ""}`}>
-              {has("sun") && <Sun sky={{ ...sky, place }} today={today} timezone={timezone} timeFormat={timeFormat} />}
-              {has("moon") && <Moon sky={sky} today={today} />}
-            </div>
-          )}
-          {holidays.length > 0 && (
-            <ul aria-label="Public holidays" className={`divide-y divide-fg/10 ${above ? "border-t border-fg/10 pt-3 @min-[34rem]:border-t-0 @min-[34rem]:border-l @min-[34rem]:pt-0 @min-[34rem]:pl-8" : ""}`}>
-              {/* The chip goes under the name where there's no room beside it. */}
-              {holidays.map((h) => (
-                <li key={`${h.date}-${h.name}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0 @max-[13rem]:flex-col @max-[13rem]:items-start @max-[13rem]:gap-1">
-                  <div className="min-w-0">
-                    <p className="text-sm [overflow-wrap:anywhere] text-ink-90">{h.name}</p>
-                    <p className="text-xs text-ink-55">{h.when}</p>
-                  </div>
-                  <DayChip days={h.days} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <CardScroll className="flex flex-col">
+          {/* Fills a card made taller than it needs, in the middle of it. */}
+          <div
+            className={`grid shrink-0 grow content-center items-center gap-5 @min-[34rem]:gap-x-8 ${
+              above && holidays.length > 0 ? `@min-[34rem]:grid-cols-2 ${both ? "@min-[56rem]:grid-cols-3" : ""}` : ""
+            }`}
+          >
+            {above && (
+              <div className={`grid items-center gap-5 ${both ? (holidays.length > 0 ? "@min-[56rem]:col-span-2 @min-[56rem]:grid-cols-2 @min-[56rem]:gap-x-8" : "@min-[34rem]:grid-cols-2 @min-[34rem]:gap-x-8") : ""}`}>
+                {has("sun") && <Sun sky={{ ...sky, place }} today={today} timezone={timezone} timeFormat={timeFormat} />}
+                {has("moon") && <Moon sky={sky} today={today} />}
+              </div>
+            )}
+            {holidays.length > 0 && (
+              <ul aria-label="Public holidays" className={`divide-y divide-fg/10 ${above ? "border-t border-fg/10 pt-3 @min-[34rem]:border-t-0 @min-[34rem]:border-l @min-[34rem]:pt-0 @min-[34rem]:pl-8" : ""}`}>
+                {/* The chip goes under the name where there's no room beside it. */}
+                {holidays.map((h) => (
+                  <li key={`${h.date}-${h.name}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0 @max-[13rem]:flex-col @max-[13rem]:items-start @max-[13rem]:gap-1">
+                    <div className="min-w-0">
+                      <p className="text-sm [overflow-wrap:anywhere] text-ink-90">{h.name}</p>
+                      <p className="text-xs text-ink-55">{h.when}</p>
+                    </div>
+                    <DayChip days={h.days} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </CardScroll>
       </div>
     </section>
   );

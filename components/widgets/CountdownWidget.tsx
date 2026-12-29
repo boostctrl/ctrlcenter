@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import SectionTitle from "../SectionTitle";
 import DayChip from "./DayChip";
+import CardScroll from "./CardScroll";
 import { useLocalePrefs } from "../PrefsProvider";
 import { isCalendarDate } from "@/lib/datetime";
 
@@ -102,29 +103,31 @@ export default function CountdownWidget({
     <section>
       {showTitle && title.trim() !== "" && <SectionTitle>{title}</SectionTitle>}
       <div className="glass-card p-6">
-        <ul className="divide-y divide-fg/10">
-          {rows.map(({ item, days }, i) => {
-            const past = days !== null && days < 0;
-            return (
-              <li
-                key={`${item.date}-${item.label}-${i}`}
-                className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"
-              >
-                <div className="min-w-0">
-                  <p
-                    className={`truncate text-sm ${
-                      past ? "text-ink-40" : "text-ink-80"
-                    }`}
-                  >
-                    {item.label.trim() || dateLabel(item.date)}
-                  </p>
-                  <p className="text-xs text-ink-40">{dateLabel(item.date)}</p>
-                </div>
-                {days !== null && <DayChip days={days} />}
-              </li>
-            );
-          })}
-        </ul>
+        <CardScroll>
+          <ul className="divide-y divide-fg/10">
+            {rows.map(({ item, days }, i) => {
+              const past = days !== null && days < 0;
+              return (
+                <li
+                  key={`${item.date}-${item.label}-${i}`}
+                  className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p
+                      className={`truncate text-sm ${
+                        past ? "text-ink-40" : "text-ink-80"
+                      }`}
+                    >
+                      {item.label.trim() || dateLabel(item.date)}
+                    </p>
+                    <p className="text-xs text-ink-40">{dateLabel(item.date)}</p>
+                  </div>
+                  {days !== null && <DayChip days={days} />}
+                </li>
+              );
+            })}
+          </ul>
+        </CardScroll>
       </div>
     </section>
   );

@@ -2,6 +2,7 @@
 
 import SectionTitle from "../SectionTitle";
 import { SiteLink } from "../SiteHref";
+import CardScroll from "./CardScroll";
 import StateWord from "../StateWord";
 import { StatusSummary, useActiveIncidents, useBoardStatusStyle, useStatusHealth, useStatuses } from "../StatusProvider";
 import { rowStyle, stateOf } from "@/lib/status-style";
@@ -92,87 +93,89 @@ function StatusList({ apps, title, range, showTitle }: { apps: Listed[]; title: 
     <section aria-label={showTitle ? undefined : title}>
       {showTitle && <SectionTitle>{title}</SectionTitle>}
       <div className="glass-card @container p-6" data-status-list>
-        {/* An incident the site has announced, which the line says too (#767):
-            here whatever is down, as what's down has its own rows. */}
-        {incidents.map((incident, i) => (
-          <SiteLink key={i} href="/status" className="accent-focus -mx-2 mb-1 flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 text-sm font-medium text-ink-90 outline-none hover:bg-fg/[0.04] off-phone:not-pointer-coarse:min-h-9">
-            <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${TONE_DOT.incident}`} />
-            <span className="min-w-0">{incident || "Incident in progress"}</span>
-          </SiteLink>
-        ))}
-        {/* Two columns where the card is as wide as a large screen's board. */}
-        <ul className="-mt-1.5 grid grid-cols-1 gap-x-12 @5xl:grid-cols-2">
-          {listed.map((app) => {
-            const s = statuses?.get(app.id);
-            const h = history.get(app.id);
-            const short = shortOf(app.id);
-            const state = stateOf(s);
-            return (
-              <li key={app.id} className="min-w-0">
-                <SiteLink
-                  href={`/status/${app.id}${over}`}
-                  // On the narrowest card the figures go under the name.
-                  className={`accent-focus relative -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 outline-none hover:bg-fg/[0.04] off-phone:not-pointer-coarse:min-h-9 @max-[11rem]:flex-wrap @max-[11rem]:gap-y-0 ${style === "bar" ? `pl-4 [--state-bar-at:0.125rem] ${state ? `state-bar state-is-${state}` : ""}` : ""}`}
-                >
-                  {style === "dot" && <StateDot status={s} />}
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span title={app.name} className="line-clamp-2 text-sm font-medium text-ink-90 [overflow-wrap:anywhere]">
-                        {app.name}
+        <CardScroll>
+          {/* An incident the site has announced, which the line says too (#767):
+              here whatever is down, as what's down has its own rows. */}
+          {incidents.map((incident, i) => (
+            <SiteLink key={i} href="/status" className="accent-focus -mx-2 mb-1 flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 text-sm font-medium text-ink-90 outline-none hover:bg-fg/[0.04] off-phone:not-pointer-coarse:min-h-9">
+              <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${TONE_DOT.incident}`} />
+              <span className="min-w-0">{incident || "Incident in progress"}</span>
+            </SiteLink>
+          ))}
+          {/* Two columns where the card is as wide as a large screen's board. */}
+          <ul className="-mt-1.5 grid grid-cols-1 gap-x-12 @5xl:grid-cols-2">
+            {listed.map((app) => {
+              const s = statuses?.get(app.id);
+              const h = history.get(app.id);
+              const short = shortOf(app.id);
+              const state = stateOf(s);
+              return (
+                <li key={app.id} className="min-w-0">
+                  <SiteLink
+                    href={`/status/${app.id}${over}`}
+                    // On the narrowest card the figures go under the name.
+                    className={`accent-focus relative -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 outline-none hover:bg-fg/[0.04] off-phone:not-pointer-coarse:min-h-9 @max-[11rem]:flex-wrap @max-[11rem]:gap-y-0 ${style === "bar" ? `pl-4 [--state-bar-at:0.125rem] ${state ? `state-bar state-is-${state}` : ""}` : ""}`}
+                  >
+                    {style === "dot" && <StateDot status={s} />}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span title={app.name} className="line-clamp-2 text-sm font-medium text-ink-90 [overflow-wrap:anywhere]">
+                          {app.name}
+                        </span>
+                        {style === "pill" && state && <StateWord state={state} />}
                       </span>
-                      {style === "pill" && state && <StateWord state={state} />}
+                      <Notes pill={style === "pill"} status={s} answered={health.at !== null} now={now} since={allSince || short === null ? null : `${changed(app.id) ? "check changed" : "checked since"} ${sinceWords(short)}`} />
                     </span>
-                    <Notes pill={style === "pill"} status={s} answered={health.at !== null} now={now} since={allSince || short === null ? null : `${changed(app.id) ? "check changed" : "checked since"} ${sinceWords(short)}`} />
-                  </span>
-                  {uptime && h ? (
-                    <UptimeStrip
-                      bars={h.bars}
-                      since={h.since}
-                      changed={h.changed}
-                      from={uptime.from}
-                      barMs={uptime.barMs}
-                      timeZone={timezone}
-                      zoneTag={zoneTag}
-                      className="hidden max-w-sm flex-1 @sm:flex"
-                    />
-                  ) : (
-                    <span aria-hidden className="hidden max-w-sm flex-1 @sm:block" />
-                  )}
-                  {/* The uptime over how fast it last answered, side by side
-                      where there's room, each its own column. */}
-                  <span className={`flex shrink-0 flex-col items-end tabular-nums @max-[11rem]:w-full @max-[11rem]:flex-row @max-[11rem]:flex-wrap @max-[11rem]:items-baseline @max-[11rem]:gap-x-2 @2xs:flex-row @2xs:items-baseline @2xs:gap-x-1.5 ${style === "dot" ? "@max-[11rem]:pl-5.5" : ""}`}>
-                    <span className="text-right text-sm font-semibold text-ink-90 @2xs:min-w-[calc(3.5rem*var(--text-grow))]">
-                      {h && h.uptime !== null ? (
-                        <>
-                          <span className="sr-only">uptime </span>
-                          {uptimeWords(h.uptime)}
-                        </>
-                      ) : uptime || failed ? (
-                        <>
-                          <span aria-hidden>—</span>
-                          <span className="sr-only">{uptime ? "no uptime yet" : "uptime not known"}</span>
-                        </>
-                      ) : null}
+                    {uptime && h ? (
+                      <UptimeStrip
+                        bars={h.bars}
+                        since={h.since}
+                        changed={h.changed}
+                        from={uptime.from}
+                        barMs={uptime.barMs}
+                        timeZone={timezone}
+                        zoneTag={zoneTag}
+                        className="hidden max-w-sm flex-1 @sm:flex"
+                      />
+                    ) : (
+                      <span aria-hidden className="hidden max-w-sm flex-1 @sm:block" />
+                    )}
+                    {/* The uptime over how fast it last answered, side by side
+                        where there's room, each its own column. */}
+                    <span className={`flex shrink-0 flex-col items-end tabular-nums @max-[11rem]:w-full @max-[11rem]:flex-row @max-[11rem]:flex-wrap @max-[11rem]:items-baseline @max-[11rem]:gap-x-2 @2xs:flex-row @2xs:items-baseline @2xs:gap-x-1.5 ${style === "dot" ? "@max-[11rem]:pl-5.5" : ""}`}>
+                      <span className="text-right text-sm font-semibold text-ink-90 @2xs:min-w-[calc(3.5rem*var(--text-grow))]">
+                        {h && h.uptime !== null ? (
+                          <>
+                            <span className="sr-only">uptime </span>
+                            {uptimeWords(h.uptime)}
+                          </>
+                        ) : uptime || failed ? (
+                          <>
+                            <span aria-hidden>—</span>
+                            <span className="sr-only">{uptime ? "no uptime yet" : "uptime not known"}</span>
+                          </>
+                        ) : null}
+                      </span>
+                      <span className="text-right text-xs whitespace-nowrap text-ink-60 @2xs:min-w-[calc(3.625rem*var(--text-grow))]">{hasResponse(s) ? `${s.ms} ms` : null}</span>
                     </span>
-                    <span className="text-right text-xs whitespace-nowrap text-ink-60 @2xs:min-w-[calc(3.625rem*var(--text-grow))]">{hasResponse(s) ? `${s.ms} ms` : null}</span>
-                  </span>
-                </SiteLink>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 border-t border-fg/10 pt-3 text-xs text-ink-60">
-          <span>
-            {health.failing
-              ? CANT_CHECK_WORDS
-              : failed && !uptime
-                ? "Can’t read the uptime right now"
-                : `Uptime over ${label}${allSince ? ` (checked since ${allSince})` : ""}${responses ? ", last response time" : ""}`}
-          </span>
-          <SiteLink href={`/status${over}`} className="accent-focus inline-flex min-h-11 items-center rounded-sm underline decoration-fg/25 underline-offset-4 outline-none hover:text-ink-90 hover:decoration-current off-phone:not-pointer-coarse:min-h-0">
-            {more > 0 ? `${more} more ${more === 1 ? "app" : "apps"}${moreDown > 0 ? `, ${moreDown} down` : ""}` : "Uptime & outages"}
-          </SiteLink>
-        </div>
+                  </SiteLink>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 border-t border-fg/10 pt-3 text-xs text-ink-60">
+            <span>
+              {health.failing
+                ? CANT_CHECK_WORDS
+                : failed && !uptime
+                  ? "Can’t read the uptime right now"
+                  : `Uptime over ${label}${allSince ? ` (checked since ${allSince})` : ""}${responses ? ", last response time" : ""}`}
+            </span>
+            <SiteLink href={`/status${over}`} className="accent-focus inline-flex min-h-11 items-center rounded-sm underline decoration-fg/25 underline-offset-4 outline-none hover:text-ink-90 hover:decoration-current off-phone:not-pointer-coarse:min-h-0">
+              {more > 0 ? `${more} more ${more === 1 ? "app" : "apps"}${moreDown > 0 ? `, ${moreDown} down` : ""}` : "Uptime & outages"}
+            </SiteLink>
+          </div>
+        </CardScroll>
       </div>
     </section>
   );

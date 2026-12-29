@@ -1,6 +1,7 @@
 "use client";
 
 import SectionTitle from "../SectionTitle";
+import CardScroll from "./CardScroll";
 import type { SystemStats } from "@/lib/system-stats";
 
 // System Stats card: CPU load, memory pressure, and disk fill of whatever is
@@ -94,16 +95,18 @@ export default function SystemStatsWidget({
     <section>
       {showTitle && title.trim() !== "" && <SectionTitle>{title}</SectionTitle>}
       <div className="glass-card p-6">
-        <ul className="divide-y divide-fg/10">
-          {rows.map((row, i) => (
-            <StatRow key={`${row.label}-${i}`} {...row} />
-          ))}
-        </ul>
-        <p className="mt-3 text-[11px] text-ink-45">
-          {stats.source === "container"
-            ? "Measuring this container's resources"
-            : "Measuring the host machine"}
-        </p>
+        <CardScroll>
+          <ul className="divide-y divide-fg/10">
+            {rows.map((row, i) => (
+              <StatRow key={`${row.label}-${i}`} {...row} />
+            ))}
+          </ul>
+          <p className="mt-3 text-[11px] text-ink-45">
+            {stats.source === "container"
+              ? "Measuring this container's resources"
+              : "Measuring the host machine"}
+          </p>
+        </CardScroll>
       </div>
     </section>
   );

@@ -772,7 +772,8 @@ export function Boards() {
             content gives it presence — the greeting and header card center
             in it, restoring the classic header — while a shorter height
             keeps the heading in place and scrolls the content inside the
-            card or the app grid. A phone keeps the height of a card that
+            card or the app grid, fading it at the edge there&apos;s more
+            past. A phone keeps the height of a card that
             scrolls; one like the greeting is as tall there as what&apos;s
             in it, so the editor offers it no height.
           </li>

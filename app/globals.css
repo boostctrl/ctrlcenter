@@ -2978,6 +2978,60 @@ h3,
     flex-grow: 1;
     scroll-padding-block: 1.5rem;
   }
+  /* What's in such a card (widgets/CardScroll.tsx) is no box of its own but
+     here, where it's the one that scrolls, out to the card's edges: --scroll-pad
+     is the padding the card has. A row cut off at one of them fades there
+     (#1256), while there's more past it (SizedCell marks which). The fade is on
+     the rows alone: a mask on the card would take its fill and border with them,
+     and a color over them would have to be what's behind a card of glass. Not
+     across the scrollbar, down the right side. */
+  .card-scroll {
+    display: contents;
+  }
+  .card-scroll > [data-end] {
+    display: none;
+  }
+  .card-scroll > :not([data-end]) {
+    flex: 1 0 auto;
+  }
+  .widget-sized:not(.look-fill-none.look-borderless) > section > .glass-card:has(> .card-scroll) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    > .card-scroll {
+      --fade: min(2.5rem, 30%);
+      --fade-top: #000;
+      --fade-foot: #000;
+      display: flex;
+      min-height: 0;
+      flex: 1 1 auto;
+      flex-direction: column;
+      margin: calc(-1 * var(--scroll-pad, 1.5rem));
+      padding: var(--scroll-pad, 1.5rem);
+      border-radius: inherit;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scroll-padding-block: var(--fade);
+    }
+    > .card-scroll > [data-end] {
+      display: block;
+    }
+    /* The card shows the keyboard's ring (below), which would be cut here. */
+    > .card-scroll:focus-visible {
+      outline: none;
+    }
+    > .card-scroll[data-more-top] {
+      --fade-top: transparent;
+    }
+    > .card-scroll[data-more-foot] {
+      --fade-foot: transparent;
+    }
+    > .card-scroll:is([data-more-top], [data-more-foot]) {
+      --fade-rows: linear-gradient(to bottom, var(--fade-top), #000 var(--fade), #000 calc(100% - var(--fade)), var(--fade-foot));
+      -webkit-mask: linear-gradient(#000, #000) 100% 0 / 0.75rem 100% no-repeat, var(--fade-rows);
+      mask: linear-gradient(#000, #000) 100% 0 / 0.75rem 100% no-repeat, var(--fade-rows);
+    }
+  }
   .widget-sized > section > .widget-tiles,
   .widget-sized.look-fill-none.look-borderless > section > .glass-card {
     --bleed-x: 1rem;
@@ -3010,6 +3064,7 @@ h3,
   /* An overflowing card or tile box made a Tab stop (widgets/SizedCell.tsx,
      #355) shows where the keyboard is. */
   .widget-sized > section > .glass-card:focus-visible,
+  .widget-sized > section > .glass-card:has(> .card-scroll:focus-visible),
   .widget-sized > section > .widget-tiles:focus-visible {
     outline: 2px solid var(--accent-to);
     outline-offset: 2px;
@@ -3049,6 +3104,33 @@ h3,
       rgb(0 0 0 / 0.15) calc(100% - var(--bleed-bottom) * 0.4),
       transparent
     );
+  }
+  /* There, each tile fades itself where it's cut (#1256), which leaves it its
+     frost: how much of it is past the edge comes from the scrolling itself, in
+     the browsers that tie an animation to it, with no script at work. In the
+     others the row stops at the foot as it did. The mask reaches past the tile
+     by its shadow's room (--room), which a mask cuts off otherwise, and starts
+     2px past the edge, as the first tile stands right at it. */
+  @supports (animation-timeline: view()) and (mask-clip: no-clip) {
+    :root:is(:not([class*="design-"]), .design-aero, .design-frost, .design-gradient)
+      .widget-sized:not(.look-fill-none) > section > .widget-tiles[data-overflow] .glass-card,
+    .widget-sized.look-fill-glass > section > .widget-tiles[data-overflow] .glass-card {
+      --room: 4rem;
+      --tall: (100% - 2 * var(--room));
+      animation: tile-in linear backwards, tile-out linear forwards;
+      animation-timeline: view(), view();
+      animation-range:
+        entry-crossing 0% entry-crossing calc(100% - 2px),
+        exit-crossing 2px exit-crossing 100%;
+      mask: linear-gradient(
+          to bottom,
+          transparent calc(var(--room) + var(--tall) * var(--tile-out)),
+          #000 calc(var(--room) + var(--tall) * var(--tile-out) + min(var(--room), var(--tall) * var(--tile-out))),
+          #000 calc(var(--room) + var(--tall) * var(--tile-in) - min(var(--room), var(--tall) * (1 - var(--tile-in)))),
+          transparent calc(var(--room) + var(--tall) * var(--tile-in))
+        )
+        50% 50% / calc(100% + 2 * var(--room)) calc(100% + 2 * var(--room)) no-repeat border-box no-clip;
+    }
   }
   /* The safety net: a sized widget that doesn't follow the
      section > (.glass-card | .widget-tiles) contract above would spill over
@@ -3223,6 +3305,35 @@ h3,
   .color-well::-moz-color-swatch {
     border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
     border-radius: 9999px;
+  }
+}
+
+/* How much of a tile is in from the foot of the box it scrolls in, and how much
+   is out past its top (#1256): out of reach but while it's crossing one. */
+@property --tile-in {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 9;
+}
+@property --tile-out {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: -9;
+}
+@keyframes tile-in {
+  from {
+    --tile-in: 0;
+  }
+  to {
+    --tile-in: 1;
+  }
+}
+@keyframes tile-out {
+  from {
+    --tile-out: 0;
+  }
+  to {
+    --tile-out: 1;
   }
 }
 

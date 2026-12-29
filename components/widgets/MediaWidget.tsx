@@ -6,6 +6,7 @@ import type { MediaCard } from "@/lib/media";
 import type { MediaCardType } from "@/lib/media-access";
 import SectionTitle from "../SectionTitle";
 import { SiteLink } from "../SiteHref";
+import CardScroll from "./CardScroll";
 import { useNow } from "../useNow";
 import { Poster, When, toEnds, useOverflows } from "../media/MediaShelf";
 import { ROW_ANCHORS, mediaDetail, type ShelfKind } from "../media/when";
@@ -73,42 +74,44 @@ export default function MediaWidget({
         </SectionTitle>
       )}
       <div className="glass-card @container p-6" data-media-widget={type}>
-        {notes.length > 0 ? (
-          <div className={`flex flex-col gap-1 ${cards.length > 0 ? "mb-4" : ""}`}>
-            {notes.map((n) => (
-              <p key={n} className="text-sm text-ink-60">
-                {n}
-              </p>
-            ))}
-          </div>
-        ) : (
-          cards.length === 0 && <p className="text-sm text-ink-60">{unread ? "Can't be read just now. Try again later." : empty}</p>
-        )}
-        {cards.length > 0 && (
-          // A Tab stop when its row runs past the card, to scroll it from
-          // the keyboard, as the page's row is on a phone.
-          <div
-            ref={row}
-            tabIndex={overflows ? 0 : undefined}
-            onKeyDown={overflows ? toEnds : undefined}
-            onScroll={onScroll}
-            role={overflows ? "group" : undefined}
-            aria-label={overflows ? title : undefined}
-            className={`@lg:mx-[calc(-1*var(--card-pad,1.5rem))] @lg:overflow-x-auto @lg:overscroll-x-contain @lg:scroll-px-[var(--card-pad,1.5rem)] @lg:pb-2 @lg:[scrollbar-color:color-mix(in_srgb,var(--fg)_35%,transparent)_transparent] @lg:[scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 ${overflows && !atEnd ? "@lg:[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]" : ""}`}
-          >
-            <ul className="flex flex-col gap-3 @lg:w-max @lg:flex-row @lg:gap-4 @lg:px-[var(--card-pad,1.5rem)] @max-lg:[:not(.widget-sized)>section_&>li:nth-child(n+6)]:hidden">
-              {cards.map((c) => (
-                <Title key={c.key} card={c} kind={kind} now={now} />
+        <CardScroll>
+          {notes.length > 0 ? (
+            <div className={`flex flex-col gap-1 ${cards.length > 0 ? "mb-4" : ""}`}>
+              {notes.map((n) => (
+                <p key={n} className="text-sm text-ink-60">
+                  {n}
+                </p>
               ))}
-              {more > 0 && <li className="hidden w-24 shrink-0 self-center text-sm text-ink-60 @lg:block">And {more} more.</li>}
-            </ul>
-          </div>
-        )}
-        {/* What the list leaves out, said, as the page's rows say it. */}
-        {cards.length > 0 && unlisted > 0 && (
-          <p className="mt-3 hidden text-sm text-ink-60 @max-lg:[:not(.widget-sized)>section_&]:block">And {unlisted} more.</p>
-        )}
-        {cards.length > 0 && more > 0 && <p className="mt-3 hidden text-sm text-ink-60 @max-lg:[.widget-sized>section_&]:block">And {more} more.</p>}
+            </div>
+          ) : (
+            cards.length === 0 && <p className="text-sm text-ink-60">{unread ? "Can't be read just now. Try again later." : empty}</p>
+          )}
+          {cards.length > 0 && (
+            // A Tab stop when its row runs past the card, to scroll it from
+            // the keyboard, as the page's row is on a phone.
+            <div
+              ref={row}
+              tabIndex={overflows ? 0 : undefined}
+              onKeyDown={overflows ? toEnds : undefined}
+              onScroll={onScroll}
+              role={overflows ? "group" : undefined}
+              aria-label={overflows ? title : undefined}
+              className={`@lg:mx-[calc(-1*var(--card-pad,1.5rem))] @lg:overflow-x-auto @lg:overscroll-x-contain @lg:scroll-px-[var(--card-pad,1.5rem)] @lg:pb-2 @lg:[scrollbar-color:color-mix(in_srgb,var(--fg)_35%,transparent)_transparent] @lg:[scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 ${overflows && !atEnd ? "@lg:[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]" : ""}`}
+            >
+              <ul className="flex flex-col gap-3 @lg:w-max @lg:flex-row @lg:gap-4 @lg:px-[var(--card-pad,1.5rem)] @max-lg:[:not(.widget-sized)>section_&>li:nth-child(n+6)]:hidden">
+                {cards.map((c) => (
+                  <Title key={c.key} card={c} kind={kind} now={now} />
+                ))}
+                {more > 0 && <li className="hidden w-24 shrink-0 self-center text-sm text-ink-60 @lg:block">And {more} more.</li>}
+              </ul>
+            </div>
+          )}
+          {/* What the list leaves out, said, as the page's rows say it. */}
+          {cards.length > 0 && unlisted > 0 && (
+            <p className="mt-3 hidden text-sm text-ink-60 @max-lg:[:not(.widget-sized)>section_&]:block">And {unlisted} more.</p>
+          )}
+          {cards.length > 0 && more > 0 && <p className="mt-3 hidden text-sm text-ink-60 @max-lg:[.widget-sized>section_&]:block">And {more} more.</p>}
+        </CardScroll>
       </div>
     </section>
   );

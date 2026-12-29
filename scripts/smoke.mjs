@@ -823,7 +823,7 @@ async function themeMatrixPhase(run) {
             accent(plain) === accent(document.documentElement) || "a card's accent reached the card after it",
             accent(bare) !== accent(plain) || "the card with an accent has the page's",
             // Its contents start where its heading does, with no box to keep clear of.
-            Math.abs(bare.firstElementChild.getBoundingClientRect().left - bare.closest("section").getBoundingClientRect().left) < 2 || "the card with no fill and no border still keeps clear of its edges",
+            Math.abs(bare.querySelector(".card-scroll > div").getBoundingClientRect().left - bare.closest("section").getBoundingClientRect().left) < 2 || "the card with no fill and no border still keeps clear of its edges",
           ].filter((x) => x !== true);
         });
         for (const w of wrong) failures.push(`/b/looks (${shot}): ${w}`);
@@ -3971,6 +3971,7 @@ async function sizedCells(ctx) {
       return Array.from(grid.children).map((cell) => {
         const cs = getComputedStyle(cell);
         const card = cell.querySelector(":scope > section > .glass-card");
+        const box = card?.querySelector(":scope > .card-scroll");
         const tiles = cell.querySelector(":scope > section > .widget-tiles");
         const clip = cell.querySelector(":scope > .widget-clip");
         const heading = tiles?.previousElementSibling;
@@ -3982,13 +3983,15 @@ async function sizedCells(ctx) {
           headingBottom: heading ? rect(heading).bottom : null,
           overflow: cs.overflowY,
           clip: clip ? { ...rect(clip), overflow: getComputedStyle(clip).overflowY } : null,
-          card: card
+          card: box
             ? {
-                overflow: getComputedStyle(card).overflowY,
-                scrolls: card.scrollHeight > card.clientHeight,
-                tabindex: card.getAttribute("tabindex"),
-                role: card.getAttribute("role"),
-                label: card.getAttribute("aria-label"),
+                overflow: getComputedStyle(box).overflowY,
+                scrolls: box.scrollHeight > box.clientHeight,
+                tabindex: box.getAttribute("tabindex"),
+                role: box.getAttribute("role"),
+                label: box.getAttribute("aria-label"),
+                more: [box.hasAttribute("data-more-top"), box.hasAttribute("data-more-foot")].join(),
+                mask: getComputedStyle(box).maskImage,
               }
             : null,
           tiles: tiles
@@ -4024,6 +4027,20 @@ async function sizedCells(ctx) {
       throw new Error(`the notes cell doesn't scroll its card: ${JSON.stringify(notes)}`);
     if (!notes.card.scrolls || notes.card.tabindex !== "0" || notes.card.role !== "region" || notes.card.label !== "House rules")
       throw new Error(`the overflowing notes card isn't a named Tab stop: ${JSON.stringify(notes.card)}`);
+    // Its rows fade at the edge there's more past (#1256): the foot, then once
+    // it's scrolled to its end, the top.
+    if (notes.card.more !== "false,true" || notes.card.mask === "none") throw new Error(`the cut-off notes card doesn't fade at its foot: ${JSON.stringify(notes.card)}`);
+    if (parking.card.more !== "false,false" || parking.card.mask !== "none") throw new Error(`the short notes card fades with nothing past its edges: ${JSON.stringify(parking.card)}`);
+    const notesEnds = (to) =>
+      page.evaluate((to) => {
+        const box = document.querySelector("main .grid").children[1].querySelector(":scope > section > .glass-card > .card-scroll");
+        if (to !== null) box.scrollTop = to;
+        return [box.hasAttribute("data-more-top"), box.hasAttribute("data-more-foot")].join();
+      }, to);
+    await notesEnds(10_000);
+    const ended = await eventually(page, () => notesEnds(null), (more) => more === "true,false", 5_000);
+    if (!ended.ok) throw new Error(`scrolled to its end, the notes card fades at ${ended.state} (top, foot)`);
+    await notesEnds(0);
     if (apps.tiles?.tabindex) throw new Error("the tile box took a Tab stop although its tiles are focusable");
     if (!apps.sized || !apps.tiles) throw new Error(`the apps cell has no tile box: ${JSON.stringify(apps)}`);
     // The box reaches into the heading's bottom margin (so its top is the
@@ -4045,14 +4062,14 @@ async function sizedCells(ctx) {
     // the apps tile box drops its fade while its rows are hidden.
     const parkingCard = () =>
       page.evaluate(() => {
-        const card = document.querySelector("main .grid").children[3].querySelector(":scope > section > .glass-card");
-        return { scrolls: card.scrollHeight > card.clientHeight, tabindex: card.getAttribute("tabindex") };
+        const box = document.querySelector("main .grid").children[3].querySelector(":scope > section > .glass-card > .card-scroll");
+        return { scrolls: box.scrollHeight > box.clientHeight, tabindex: box.getAttribute("tabindex") };
       });
     await page.evaluate(() => {
       const extra = document.createElement("div");
       extra.id = "smoke-grown";
       extra.style.height = "800px";
-      document.querySelector("main .grid").children[3].querySelector(":scope > section > .glass-card").append(extra);
+      document.querySelector("main .grid").children[3].querySelector(":scope > section > .glass-card > .card-scroll > div").append(extra);
     });
     const filled = await eventually(page, parkingCard, (c) => c.scrolls && c.tabindex === "0", 5_000);
     if (!filled.ok) throw new Error(`content grown past the short card left it without a Tab stop: ${JSON.stringify(filled.state)}`);
@@ -4118,7 +4135,7 @@ async function sizedCells(ctx) {
 // first-visit location lookup is rate-limited (429) by repeated runs from
 // one address and merely logs to the console.
 async function webkitSizedCells() {
-  const CARD = "main .grid > .widget-sized > section > .glass-card";
+  const CARD = "main .grid > .widget-sized > section > .glass-card > .card-scroll";
   for (const scheme of ["dark", "light"]) {
     const ctx = await browser.newContext({
       viewport: { width: 1280, height: 900 },
@@ -4154,9 +4171,9 @@ async function webkitSizedCells() {
     // The notes card's stop, as SizedCell keeps it.
     const notesCard = () =>
       page.evaluate(() => {
-        const card = document.querySelectorAll("main .grid > *")[1]?.querySelector(":scope > section > .glass-card");
-        return card
-          ? { scrolls: card.scrollHeight > card.clientHeight, tabindex: card.getAttribute("tabindex"), role: card.getAttribute("role") }
+        const box = document.querySelectorAll("main .grid > *")[1]?.querySelector(":scope > section > .glass-card > .card-scroll");
+        return box
+          ? { scrolls: box.scrollHeight > box.clientHeight, tabindex: box.getAttribute("tabindex"), role: box.getAttribute("role") }
           : { missing: true };
       });
     const resize = (height) =>
@@ -4212,9 +4229,11 @@ async function webkitSizedCells() {
           throw new Error(`Tab never reached the notes card (${presses} presses${at.body ? ", back on the body" : ""})`);
       }
       const ring = await page.evaluate(() => {
+        // What scrolls is inside the card, and the ring goes round the card.
         const el = document.activeElement;
-        const cs = getComputedStyle(el);
-        const r = el.getBoundingClientRect();
+        const card = el.closest(".glass-card");
+        const cs = getComputedStyle(card);
+        const r = card.getBoundingClientRect();
         return { visible: el.matches(":focus-visible"), style: cs.outlineStyle, width: parseFloat(cs.outlineWidth), rect: { x: r.left, y: r.top, width: r.width, height: r.height } };
       });
       if (!ring.visible || ring.style !== "solid" || !(ring.width >= 2))
@@ -4285,7 +4304,7 @@ async function webkitSizedCells() {
         const extra = document.createElement("div");
         extra.id = "smoke-grown";
         extra.style.height = "1200px";
-        document.querySelectorAll("main .grid > *")[1].querySelector(":scope > section > .glass-card").append(extra);
+        document.querySelectorAll("main .grid > *")[1].querySelector(":scope > section > .glass-card > .card-scroll > div").append(extra);
       });
       const filled = await eventually(page, notesCard, (s) => s.scrolls && s.tabindex === "0" && s.role === "region");
       if (!filled.ok) throw new Error(`content grown past the card left it without a Tab stop: ${JSON.stringify(filled.state)}`);
@@ -4357,7 +4376,7 @@ function measureCells(page) {
       return { top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), left: Math.round(r.left), height: Math.round(r.height) };
     };
     return Array.from(grid.children).map((cell) => {
-      const card = cell.querySelector(":scope > section > .glass-card");
+      const box = cell.querySelector(":scope > section > .glass-card > .card-scroll");
       const tiles = cell.querySelector(":scope > section > .widget-tiles");
       const clip = cell.querySelector(":scope > .widget-clip");
       const inner = clip?.querySelector(".glass-card");
@@ -4368,13 +4387,14 @@ function measureCells(page) {
         ...rect(cell),
         clip: clip ? { ...rect(clip), overflow: getComputedStyle(clip).overflowY } : null,
         innerCard: inner ? rect(inner) : null,
-        card: card
+        card: box
           ? {
-              overflow: getComputedStyle(card).overflowY,
-              scrolls: card.scrollHeight > card.clientHeight,
-              tabindex: card.getAttribute("tabindex"),
-              role: card.getAttribute("role"),
-              label: card.getAttribute("aria-label"),
+              overflow: getComputedStyle(box).overflowY,
+              scrolls: box.scrollHeight > box.clientHeight,
+              tabindex: box.getAttribute("tabindex"),
+              role: box.getAttribute("role"),
+              label: box.getAttribute("aria-label"),
+              more: [box.hasAttribute("data-more-top"), box.hasAttribute("data-more-foot")].join(),
             }
           : null,
         tiles: tiles ? { scrolls: tiles.scrollHeight > tiles.clientHeight, tabindex: tiles.getAttribute("tabindex") } : null,
