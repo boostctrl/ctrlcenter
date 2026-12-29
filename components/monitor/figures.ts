@@ -30,6 +30,8 @@ type Figure<D> = {
   short: string;
   one?: string;
   for?: FigureFor;
+  // Counts what's wrong, so past nought it's what an amber dot is about.
+  wrong?: true;
   // Null where the service didn't say, which a card shows as "–".
   read: (data: D, now: number, timeZone?: string) => string | null;
 };
@@ -56,15 +58,15 @@ const arr: Figure<Arr>[] = [
   { key: "imported", label: "Imported this week", short: "imported", read: landed((w) => w.imported) },
   { key: "upcoming", label: "Coming up in two weeks", short: "upcoming", read: (d) => arrComing(d)?.toString() ?? null },
   { key: "grabbed", label: "Grabbed this week", short: "grabbed", read: landed((w) => w.grabbed) },
-  { key: "errors", label: "Health errors", short: "errors", one: "error", for: "health", read: arrProblems("error") },
-  { key: "warnings", label: "Health warnings", short: "warnings", one: "warning", for: "health", read: arrProblems("warning") },
+  { key: "errors", label: "Health errors", short: "errors", one: "error", for: "health", wrong: true, read: arrProblems("error") },
+  { key: "warnings", label: "Health warnings", short: "warnings", one: "warning", for: "health", wrong: true, read: arrProblems("warning") },
 ];
 
 type Totals = { totals: { running: number; stopped: number; unhealthy: number; total: number } };
 const containers: Figure<Totals>[] = [
   { key: "running", label: "Containers running", short: "running", read: (d) => String(d.totals.running) },
   { key: "stopped", label: "Containers stopped", short: "stopped", read: (d) => String(d.totals.stopped) },
-  { key: "unhealthy", label: "Containers unhealthy", short: "unhealthy", read: (d) => String(d.totals.unhealthy) },
+  { key: "unhealthy", label: "Containers unhealthy", short: "unhealthy", wrong: true, read: (d) => String(d.totals.unhealthy) },
   { key: "containers", label: "Containers in all", short: "in all", read: (d) => String(d.totals.total) },
 ];
 
@@ -76,9 +78,9 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
   ],
   npm: [
     { key: "hosts", label: "Proxy hosts on", short: "hosts", one: "host", read: (d) => String(d.enabled) },
-    { key: "offline", label: "Proxy hosts offline", short: "offline", read: (d) => String(d.offline) },
-    { key: "expiring", label: "Certificates expiring", short: "expiring", read: (d) => String(d.expiring) },
-    { key: "expired", label: "Certificates expired", short: "expired", for: "admin", read: (d) => String(d.expired) },
+    { key: "offline", label: "Proxy hosts offline", short: "offline", wrong: true, read: (d) => String(d.offline) },
+    { key: "expiring", label: "Certificates expiring", short: "expiring", wrong: true, read: (d) => String(d.expiring) },
+    { key: "expired", label: "Certificates expired", short: "expired", for: "admin", wrong: true, read: (d) => String(d.expired) },
   ],
   unifi: [
     { key: "clients", label: "Clients", short: "clients", one: "client", read: (d) => String(d.clients.total) },
@@ -92,7 +94,7 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
   truenas: [
     { key: "used", label: "Fullest pool", short: "used", read: (d) => percent(fullest(d)) },
     { key: "apps", label: "Apps running", short: "apps up", read: (d) => (d.unread?.includes("apps") ? null : upOf(d.apps.filter((a) => a.running).length, d.apps.length)) },
-    { key: "alerts", label: "Alerts", short: "alerts", one: "alert", read: (d) => (d.unread?.includes("alerts") ? null : String(d.alerts.length)) },
+    { key: "alerts", label: "Alerts", short: "alerts", one: "alert", wrong: true, read: (d) => (d.unread?.includes("alerts") ? null : String(d.alerts.length)) },
     { key: "free", label: "Free space", short: "free", for: "admin", read: (d) => formatBytes(d.pools.reduce((sum, p) => sum + (p.free ?? 0), 0)) },
     { key: "updates", label: "App updates", short: "updates", one: "update", for: "admin", read: (d) => (d.unread?.includes("apps") ? null : String(d.apps.filter((a) => a.upgradeAvailable).length)) },
   ],
@@ -100,8 +102,8 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
     { key: "used", label: "Array used", short: "used", read: (d) => (d.array.started ? percent(d.array.usedRatio) : null) },
     { key: "free", label: "Free space", short: "free", read: (d) => (d.array.started && d.array.free !== null ? formatDecimalBytes(d.array.free) : null) },
     { key: "containers", label: "Containers running", short: "containers", read: (d) => (d.unread?.includes("containers") ? null : upOf(d.containerTotals.running, d.containerTotals.total)) },
-    { key: "alerts", label: "Unread alerts", short: "alerts", one: "alert", read: (d) => (d.unread?.includes("notifications") ? null : String(d.notifications.unread.alert)) },
-    { key: "warnings", label: "Unread warnings", short: "warnings", one: "warning", for: "admin", read: (d) => (d.unread?.includes("notifications") ? null : String(d.notifications.unread.warning)) },
+    { key: "alerts", label: "Unread alerts", short: "alerts", one: "alert", wrong: true, read: (d) => (d.unread?.includes("notifications") ? null : String(d.notifications.unread.alert)) },
+    { key: "warnings", label: "Unread warnings", short: "warnings", one: "warning", for: "admin", wrong: true, read: (d) => (d.unread?.includes("notifications") ? null : String(d.notifications.unread.warning)) },
     { key: "updates", label: "Container updates", short: "updates", one: "update", for: "admin", read: (d) => (d.unread?.includes("containers") ? null : String(d.containers.filter((c) => c.updateAvailable).length)) },
   ],
   proxmox: [
@@ -109,7 +111,7 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
     { key: "nodes", label: "Nodes online", short: "nodes up", read: (d) => upOf(d.nodes.filter((n) => n.online === true).length, d.nodes.length) },
     { key: "cpu", label: "CPU in use", short: "CPU", for: "admin", read: (d) => percent(clusterUse(d.nodes).cpu) },
     { key: "memory", label: "Memory in use", short: "memory", for: "admin", read: (d) => percent(clusterUse(d.nodes).mem) },
-    { key: "problems", label: "Problems", short: "problems", one: "problem", read: (d) => String(proxmoxProblemList(d).length) },
+    { key: "problems", label: "Problems", short: "problems", one: "problem", wrong: true, read: (d) => String(proxmoxProblemList(d).length) },
   ],
   portainer: [...containers, { key: "environments", label: "Environments", short: "environments", for: "admin", read: (d) => String(d.endpoints.length) }],
   docker: containers,
@@ -140,7 +142,7 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
     { key: "up", label: "Upload speed", short: "up", read: (d) => formatSpeed(d.upSpeed) },
     { key: "seeding", label: "Seeding", short: "seeding", read: (d) => String(d.counts.seeding) },
     { key: "torrents", label: "Torrents", short: "torrents", one: "torrent", read: (d) => String(d.counts.total) },
-    { key: "errored", label: "Errored torrents", short: "errored", for: "health", read: (d) => String(d.counts.errored) },
+    { key: "errored", label: "Errored torrents", short: "errored", for: "health", wrong: true, read: (d) => String(d.counts.errored) },
     { key: "stalled", label: "Stalled torrents", short: "stalled", for: "admin", read: (d) => String(d.counts.stalled) },
   ],
   gluetun: [
@@ -211,8 +213,9 @@ export const seesFigure = (f: Pick<Figure<never>, "for">, view: TileView): boole
 
 // A figure as a card has it: finished words, never the reading. The value is
 // null where the service didn't say, and always for the response time, which
-// the card fills in from the app's own checks as they come.
-export type ShownFigure = { key: string; label: string; value: string | null };
+// the card fills in from the app's own checks as they come. `wrong`: it says
+// something is.
+export type ShownFigure = { key: string; label: string; value: string | null; wrong?: true };
 
 // Of `keys`, those this viewer may see, each with the words under it and
 // nothing said yet: a card's row while its service answers. One they may not
@@ -232,6 +235,6 @@ export function readFigures(entry: MonitorEntry, blank: readonly ShownFigure[], 
   return blank.map((b) => {
     const f = all.find((x) => x.key === b.key);
     const value = f && entry.data ? (f.read as (d: unknown, now: number, tz?: string) => string | null)(entry.data, now, timeZone) : null;
-    return { ...b, value, ...(f?.one && value === "1" ? { label: f.one } : {}) };
+    return { ...b, value, ...(f?.one && value === "1" ? { label: f.one } : {}), ...(f?.wrong && value !== null && value !== "0" ? { wrong: true as const } : {}) };
   });
 }

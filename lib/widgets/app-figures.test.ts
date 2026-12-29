@@ -128,11 +128,14 @@ describe("the card's own mark", () => {
     const details = async (who: "admin" | "member" | "visitor") => (await load([app({ figuresFor: "public" })], [sonarr], who)).a.details;
     expect(await details("admin")).toBe("/admin/integrations/sonarr");
     for (const who of ["member", "visitor"] as const) expect(await details(who)).toBeUndefined();
-    // A lighter one has no page: to the list of what's wrong.
+    // A lighter one has no page: to its card in the list of what's wrong.
+    answer({ type: "scrutiny", data: SNAPSHOTS.scrutiny, error: "Timed out" });
+    expect((await load([app({ integration: "scrutiny" })], [of("scrutiny")], "admin")).a.details).toBe("/admin/integrations?show=problems&at=scrutiny");
+    // With nothing to show, to its settings.
     answer({ data: null, error: "Couldn't connect" });
-    expect((await load([app({ integration: "emby" })], [of("emby")], "admin")).a.details).toBe("/admin/integrations?show=problems");
+    expect((await load([app({ integration: "emby" })], [of("emby")], "admin")).a.details).toBe("/admin/integrations?edit=emby");
     answer({ data: null, configured: false, enabled: false });
-    expect((await load([app({ integration: "emby" })], [of("emby")], "admin")).a.details).toBe("/admin/integrations");
+    expect((await load([app({ integration: "emby" })], [of("emby")], "admin")).a.details).toBe("/admin/integrations?edit=emby");
   });
 
   it("is amber on its last reading, whose figures stay", async () => {
@@ -147,25 +150,40 @@ describe("the card's own mark", () => {
 describe("an integration that can't say anything", () => {
   const apps = [app({ figures: ["grabbed", RESPONSE_FIGURE], figuresFor: "public" })];
 
-  it("leaves an ordinary card, and tells the admin why", async () => {
+  it("tells the admin why, and that it's the figures", async () => {
     answer({ data: null, error: "Couldn't connect" });
     expect((await load(apps, [sonarr], "admin")).a).toEqual({
       figures: [],
-      note: "Sonarr can't be reached",
+      note: "No figures. Can't reach it",
       mark: { word: "Needs fixing", title: "Sonarr: Can't reach it" },
-      details: "/admin/integrations/sonarr",
+      details: "/admin/integrations?edit=sonarr",
     });
+    // The app may be fine: it's the integration that isn't.
+    answer({ data: null, error: "HTTP 404" });
+    expect((await load(apps, [sonarr], "admin")).a.note).toMatch(/^No figures\. HTTP 404 — /);
+  });
+
+  it("keeps the row and the amber dot for anyone else, in their tile's words, when it can't be read", async () => {
+    answer({ data: null, error: L("http://10.0.0.5 refused") });
+    const [member, visitor] = [await load(apps, [sonarr], "member"), await load(apps, [sonarr], "visitor")];
+    const grabbed = { key: "grabbed", label: "grabbed", value: null };
     // The app's own time is still the app's.
-    expect((await load(apps, [sonarr], "member")).a).toEqual({ figures: [{ key: RESPONSE_FIGURE, label: "response", value: null }] });
-    expect((await load(apps, [sonarr], "visitor")).a).toEqual({ figures: [] });
+    expect(member.a.figures).toEqual([grabbed, { key: RESPONSE_FIGURE, label: "response", value: null }]);
+    expect(visitor.a.figures).toEqual([grabbed]);
+    expect(member.a.mark).toMatchObject({ word: "Needs fixing", title: expect.stringMatching(/^Sonarr: ./) });
+    expect(visitor.a.mark?.title).toBe("Sonarr: Not available right now");
+    for (const said of [member, visitor]) {
+      expect(JSON.stringify(said)).not.toMatch(/LEAK|10\.0/);
+      expect([said.a.note, said.a.details]).toEqual([undefined, undefined]);
+    }
   });
 
   it("says one turned off, or not connected, to the admin alone", async () => {
     answer({ data: null, configured: false, enabled: false });
-    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr's integration is off", details: "/admin/integrations/sonarr" });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr's integration is off", details: "/admin/integrations?edit=sonarr" });
     expect((await load(apps, [sonarr], "visitor")).a).toEqual({ figures: [] });
     answer({ data: null, configured: false, urlSet: false });
-    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr's integration isn't set up yet", details: "/admin/integrations/sonarr" });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr's integration isn't set up yet", details: "/admin/integrations?edit=sonarr" });
   });
 
   it("is an ordinary card when it's gone, or its read breaks", async () => {

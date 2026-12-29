@@ -6,6 +6,11 @@ const sets = (permissions?: Parameters<typeof setsOf>[0]["auth"]["permissions"])
 
 // What an app's editor says of who gets its figures (#1231).
 describe("figureWords", () => {
+  it("says of a response time alone that it's for anyone signed in", () => {
+    expect(figureWords("members", null, ["response"], sets())).toBe("Anyone signed in who sees the app gets it.");
+    expect(figureWords("public", null, ["response"], sets())).toBe("Anyone signed in who sees the app gets it. A visitor doesn't get a response time.");
+  });
+
   it("says who, and which figures stop short of them", () => {
     expect(figureWords("admin", "proxmox", ["guests", "cpu"], sets())).toBe("Only admins, signed in, see them on the card.");
     expect(figureWords("public", "proxmox", ["guests", "nodes"], sets())).toBe("Everyone who sees the app gets them, signed in or not.");

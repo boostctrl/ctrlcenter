@@ -124,7 +124,7 @@ describe("an app's figures", () => {
     for (const view of ["member", "health", "playing", "public"] as const) expect(read(view)).toEqual(["guests", "nodes"]);
     // An *arr's health is for those with Health.
     const arr = (view: TileView) => readFigures(entry("sonarr", SNAPSHOTS.sonarr), ["grabbed", "errors"], view, NOW);
-    expect(arr("health")).toEqual([{ key: "grabbed", label: "grabbed", value: "1" }, { key: "errors", label: "error", value: "1" }]);
+    expect(arr("health")).toEqual([{ key: "grabbed", label: "grabbed", value: "1" }, { key: "errors", label: "error", value: "1", wrong: true }]);
     expect(arr("member")).toEqual(arr("health"));
     expect(arr("public")).toEqual([{ key: "grabbed", label: "grabbed", value: "1" }]);
     expect(arr("playing")).toEqual(arr("public"));

@@ -10,7 +10,7 @@
 import type { Access } from "../permissions";
 import { RESPONSE_FIGURE, type AppItem, type Integration } from "../schema";
 import { serviceState } from "../monitor-state";
-import { COULDNT_CONNECT, troubleTitle } from "../service-errors";
+import { sayError, serviceTrouble, troubleLine } from "../service-errors";
 import { SERVICE_META, integrationLabels } from "../services/ids";
 import { tileShownTo } from "../visibility";
 import { within } from "../within";
@@ -18,7 +18,7 @@ import { blankFigures, readFigures, shownKeys, type ShownFigure } from "@/compon
 import { tileContent, type TileView } from "@/components/monitor/glances";
 import { amberCounts, integrationTrouble, worthALook } from "@/components/monitor/trouble";
 import type { MonitorEntry } from "../monitor";
-import { INTEGRATIONS_PATH, PROBLEMS_HREF, integrationPath } from "../admin-nav";
+import { integrationPath, integrationSettings, problemAt } from "../admin-nav";
 import { readEntries, viewOf } from "./integration-tiles";
 
 export type AppFigures = {
@@ -30,8 +30,9 @@ export type AppFigures = {
   mark?: { word: string; title: string };
   // For the admin, in the row's place: why there's nothing to show.
   note?: string;
-  // And with either, the page that says it: a phone and a keyboard have no
-  // pointer to rest on the card.
+  // And with either, where it's put right: its page, which says it to a phone
+  // and a keyboard too, with no pointer to rest on the card, or its settings
+  // when there's nothing to show.
   details?: string;
 };
 // What a card is drawn with. `late`: the service hadn't answered when the
@@ -44,14 +45,22 @@ type App = Pick<AppItem, "id" | "monitor" | "checkType" | "integration" | "figur
 export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigure[], view: TileView, health: boolean, now: number, timeZone?: string): AppFigures {
   const state = serviceState(entry);
   const admin = view === "admin";
-  // Nothing to read: an ordinary card with the app's own time, if that's one
-  // of them, and the reason for whoever can see to it.
-  if (state !== "live" && state !== "stale") {
+  // Turned off, or not set up: an ordinary card with the app's own time, if
+  // that's one of them, and why for whoever can see to it.
+  if (state === "disabled" || state === "unconfigured") {
     if (!admin) return { figures: blank.filter((f) => f.key === RESPONSE_FIGURE) };
-    if (state === "disabled") return { figures: [], note: `${name}'s integration is off` };
-    if (state === "unconfigured") return { figures: [], note: `${name}'s integration isn't set up yet` };
-    const note = troubleTitle(name, entry.error ?? COULDNT_CONNECT);
-    return { figures: [], note, mark: { word: "Needs fixing", title: `${name}: ${integrationTrouble(entry, now)[0]?.message ?? note}` } };
+    return { figures: [], note: `${name}'s integration ${state === "disabled" ? "is off" : "isn't set up yet"}` };
+  }
+  // It can't be read. That's the integration's trouble, not the app's, which
+  // may answer as it should: "Jellyfin isn't working" sent an admin to the
+  // wrong one. Anyone else keeps the row, with nothing in it, and is told what
+  // its tile tells them: it went, and the dot from amber to green, as things
+  // got worse (#1231's second try-out).
+  if (state !== "live" && state !== "stale") {
+    if (!admin) return { figures: blank, mark: { word: "Needs fixing", title: `${name}: ${tileContent(entry, now, view, timeZone).lines[0]}` } };
+    const why = troubleLine(entry.error);
+    const note = `No figures. ${entry.error && serviceTrouble(entry.error) === "other" ? sayError(entry.error) : why}`;
+    return { figures: [], note, mark: { word: "Needs fixing", title: `${name}: ${why}` } };
   }
   const figures = readFigures(entry, blank, now, timeZone);
   // As its tile's dot, for the same viewer. Which thing it is, is an
@@ -67,9 +76,20 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
   return { figures };
 }
 
-// A lighter one has no page (#916): what's wrong with it is on the
-// Integrations page's list, where the Overview leads too.
-const detailsOf = (i: Integration, wrong: boolean): string => (!SERVICE_META[i.type].lite ? integrationPath(i.id) : wrong ? PROBLEMS_HREF : INTEGRATIONS_PATH);
+// A lighter one has no page (#916): what's wrong with it is on its card on the
+// Integrations page, where the Overview leads too.
+const detailsOf = (i: Integration, f: AppFigures): string =>
+  f.note !== undefined ? integrationSettings(i.id) : SERVICE_META[i.type].lite ? problemAt(i.id) : integrationPath(i.id);
+
+// The row an app's card has for this viewer, with nothing said in it yet: none
+// when its figures aren't for them.
+export function cardFigures(app: Omit<App, "id">, of: Integration | undefined, access: Access, checksOn: boolean): ShownFigure[] {
+  if (!tileShownTo({ visibility: app.figuresFor ?? "admin" }, access)) return [];
+  // A visitor isn't told how long a check took (#1191), and a push check times
+  // nothing.
+  const timed = checksOn && app.monitor !== false && app.checkType !== "push" && access.who !== "visitor";
+  return blankFigures(of?.type ?? null, shownKeys(of?.type ?? null, app.figures), viewOf(access), timed);
+}
 
 // Every app's on a board, by app id. An app whose figures aren't for this
 // viewer has no entry, and its integration isn't read for them. Each
@@ -95,10 +115,7 @@ export async function loadAppFigures(
     apps.map(async (app) => {
       if (!tileShownTo({ visibility: app.figuresFor ?? "admin" }, access)) return;
       const of = app.integration === undefined ? undefined : byId.get(app.integration);
-      // A visitor isn't told how long a check took (#1191), and a push check
-      // times nothing.
-      const timed = checksOn && app.monitor !== false && app.checkType !== "push" && access.who !== "visitor";
-      const figures = blankFigures(of?.type ?? null, shownKeys(of?.type ?? null, app.figures), view, timed);
+      const figures = cardFigures(app, of, access, checksOn);
       // With none for them to see, its integration's mark goes too, but for an
       // admin, whose cards are where they'd look for it.
       if (figures.length === 0 && !(of && access.who === "admin")) return;
@@ -107,7 +124,7 @@ export async function loadAppFigures(
         return;
       }
       const made = read(of.id).then((entry): AppFigures => (entry ? figuresFrom(entry, names[of.id], figures, view, health, now, timeZone) : { figures: [] }))
-        .then((f): AppFigures => (access.who === "admin" && (f.mark || f.note !== undefined) ? { ...f, details: detailsOf(of, f.mark !== undefined) } : f))
+        .then((f): AppFigures => (access.who === "admin" && (f.mark || f.note !== undefined) ? { ...f, details: detailsOf(of, f) } : f))
         .catch((): AppFigures => ({ figures: [] }));
       const answer = await within(made, wait);
       out[app.id] = answer.late ? { figures, late: made } : answer.value;

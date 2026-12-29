@@ -166,10 +166,20 @@ describe("an app card's figures", () => {
     expect(plain).not.toMatch(/flex-wrap/);
   });
 
+  it("has the figure its dot is amber for first on a phone, where one or two fit", () => {
+    const wrong = [...figures, { key: "unhealthy", label: "unhealthy", value: "1", wrong: true as const }];
+    const { rerender } = render(<AppCard app={app} service={{ figures: wrong, mark: { word: "Worth a look", title: "Docker: 1 problem" } }} />);
+    const first = () => [...document.querySelectorAll("dl > div")].filter((el) => el.className.includes("on-phone:order-first")).map((el) => el.querySelector("dt")!.textContent);
+    expect(first()).toEqual(["unhealthy"]);
+    // With no amber dot, the order it was given.
+    rerender(<AppCard app={app} service={{ figures: wrong }} />);
+    expect(first()).toEqual([]);
+  });
+
   it("says to the admin why there are none", () => {
-    render(<AppCard app={app} service={{ figures: [], note: "Plex's integration is off", details: "/admin/integrations/plex" }} />);
+    render(<AppCard app={app} service={{ figures: [], note: "Plex's integration is off", details: "/admin/integrations?edit=plex" }} />);
     expect(screen.getByText("Plex's integration is off")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Details: Plex's integration is off" }).getAttribute("href")).toBe("/admin/integrations/plex");
+    expect(screen.getByRole("link", { name: "Settings: Plex's integration is off" }).getAttribute("href")).toBe("/admin/integrations?edit=plex");
     expect(document.querySelector("dl")).toBeNull();
   });
 

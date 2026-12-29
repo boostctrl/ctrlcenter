@@ -314,7 +314,8 @@ export function Apps() {
           <li>
             The kind&apos;s first few show unless you tick others, up to
             four, in the order you tick them. A narrow card shows as many as
-            fit on one line: on a phone, the first one or two.
+            fit on one line: on a phone, the first one or two, or the one
+            its dot is amber for.
           </li>
           <li>
             <strong>Response time of its check</strong> is the app&apos;s
@@ -336,9 +337,10 @@ export function Apps() {
             uptime and alerts stay about the app&apos;s own check.
           </li>
           <li>
-            When the integration is off or can&apos;t be reached, the card
-            says so to you, and is an ordinary app&apos;s to anyone else.
-            A favorite shows no figures, only the dot.
+            When the integration can&apos;t be read, the card says why to
+            you, and has a dash for each figure to anyone else. One
+            that&apos;s off leaves them an ordinary app&apos;s card. A
+            favorite shows no figures, only the dot.
           </li>
         </ul>
       </Part>

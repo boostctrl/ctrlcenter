@@ -17,6 +17,7 @@ export function figureWords(who: AppDraft["figuresFor"], type: ServiceId | null,
     const some = Object.values(sets.groups).some((g) => Array.isArray(g) && g.includes("counts"));
     return some ? "Only admins and the groups with Counts and states get them: members don't have it." : "Only admins get them for now: nobody else has Counts and states.";
   }
+  if (keys.length > 0 && keys.every((k) => k === RESPONSE_FIGURE)) return `Anyone signed in who sees the app gets it.${who === "public" ? " A visitor doesn't get a response time." : ""}`;
   const first = counts.visitors
     ? "Everyone who sees the app gets them, signed in or not."
     : `Anyone signed in who sees the app gets them.${who === "public" ? " A visitor doesn't: only members have Counts and states." : ""}`;

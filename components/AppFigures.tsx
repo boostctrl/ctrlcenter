@@ -41,31 +41,34 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
   const { note, details, mark } = service;
   // To where it's said what the integration needs (#1231): over the card's
   // own link, and as tall as a finger wants on a phone.
+  const leads = note === undefined ? "Details" : "Settings";
   const why = details && (
     <Link
       href={details}
-      aria-label={`Details: ${mark?.title ?? note}`}
+      aria-label={`${leads}: ${mark?.title ?? note}`}
       className="relative z-10 flex h-full shrink-0 items-end text-[11px] leading-[1rem] text-ink-60 underline decoration-fg/30 underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-1 hover:text-fg"
     >
-      Details
+      {leads}
     </Link>
   );
   if (note !== undefined)
     return (
       <div className={`flex h-[2.25rem] w-full gap-x-3 ${fade}`}>
-        <p className="flex min-w-0 flex-1 items-center text-xs leading-[1.125rem] text-ink-60">
+        <p className="flex min-w-0 flex-1 items-end text-xs leading-[1.125rem] text-ink-60">
           <span className="line-clamp-2">{note}</span>
         </p>
         {why}
       </div>
     );
   const row = (
-    // A line of its own under the name, or all of one but for its link.
-    <dl className={`flex h-[2.25rem] flex-wrap gap-x-4 overflow-hidden on-phone:gap-x-3 ${why ? "min-w-0 flex-1" : `w-full ${fade}`}`}>
+    // A line of its own under the name, or all of one but for its link, whose
+    // figures stand closer: four fit there as they do without it.
+    <dl className={`flex h-[2.25rem] flex-wrap overflow-hidden ${why ? "min-w-0 flex-1 gap-x-2.5" : `w-full gap-x-4 on-phone:gap-x-3 ${fade}`}`}>
       {service.figures.map((f) => {
         const value = f.key === RESPONSE_FIGURE ? response : f.value;
         return (
-          <div key={f.key} className="flex min-w-max flex-1 flex-col-reverse">
+          // On a phone, where one or two fit, the one its dot is amber for.
+          <div key={f.key} className={`flex min-w-max flex-1 flex-col-reverse ${mark && f.wrong ? "on-phone:order-first" : ""}`}>
             <dt className="whitespace-nowrap text-[11px] leading-[1rem] text-ink-55">{f.label}</dt>
             <dd className="whitespace-nowrap text-sm leading-[1.25rem] font-semibold text-ink-90 tabular-nums">{value ?? "–"}</dd>
           </div>
@@ -74,7 +77,7 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
     </dl>
   );
   return why ? (
-    <div className={`flex h-[2.25rem] w-full gap-x-3 ${fade}`}>
+    <div className={`flex h-[2.25rem] w-full gap-x-2.5 ${fade}`}>
       {row}
       {why}
     </div>
