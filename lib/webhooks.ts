@@ -1519,7 +1519,8 @@ export function mergeHeld(groups: DigestGroup[], past = 0, words = QUIET): Webho
       ...(link && !(rest && rest !== head) ? { href: link } : {}),
     };
   });
-  if (n > rows.length) rows.push({ label: "Not listed", value: `${n - rows.length} more` });
+  const unlisted = n - rows.length;
+  if (unlisted > 0) rows.push({ label: "Not listed", value: `${unlisted} more` });
   const level = subs.reduce<NotificationLevel>((worst, s) => {
     const l = (s.report ?? s.sheet)?.level ?? "info";
     return LEVEL_RANK[l] > LEVEL_RANK[worst] ? l : worst;
@@ -1529,7 +1530,7 @@ export function mergeHeld(groups: DigestGroup[], past = 0, words = QUIET): Webho
   return {
     title,
     body: words.every
-      ? [...titles.slice(0, HELD_ROWS), ...(n > rows.length ? [`and ${n - Math.min(subs.length, HELD_ROWS)} more`] : [])].join("\n")
+      ? [...titles.slice(0, HELD_ROWS), ...(unlisted > 0 ? [`and ${unlisted} more`] : [])].join("\n")
       : lineList(titles, n, BODY_LINES),
     sheet: {
       app: "CtrlCenter",
@@ -1539,7 +1540,7 @@ export function mergeHeld(groups: DigestGroup[], past = 0, words = QUIET): Webho
       summary: title,
       facts: rows,
     },
-    held: { parts: subs.slice(0, HELD_ROWS), more: n - Math.min(subs.length, HELD_ROWS) },
+    held: { parts: subs.slice(0, HELD_ROWS), more: unlisted },
   };
 }
 

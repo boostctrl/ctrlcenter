@@ -885,4 +885,14 @@ describe("mergeHeld (#541)", () => {
       "and 3 more",
     ]);
   });
+
+  it("counts what's past its rows the same in the line, the row and what a later one adds", () => {
+    const many = (n: number) => mergeLate(Array.from({ length: n }, (_, i) => group({ title: `Backup ${i}` })), () => "7:05 AM");
+    const over = many(25);
+    expect(over.sheet?.facts.at(-1)).toEqual({ label: "Not listed", value: "1 more" });
+    expect(over.body?.split("\n").at(-1)).toBe("and 1 more");
+    expect(over.held?.more).toBe(1);
+    expect(many(24).sheet?.facts).toHaveLength(24);
+    expect(many(24).body).not.toContain("more");
+  });
 });
