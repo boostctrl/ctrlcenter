@@ -101,9 +101,10 @@ export default function SiteBarClient(given: SiteBarProps) {
   const open = focused && query.trim() !== "" && searchField;
   // Customize (#642, #643): your own changes to the board you're on, for
   // anyone, signed in or not, and for an admin who can edit it the board's
-  // for everyone too (#1389), on the side they were on last.
+  // for everyone too (#1389), on the side they were on last. Lit while either
+  // is open (#1392).
   const customizeItem = onBoard && (
-    <button type="button" aria-pressed={customize.open} onClick={customize.toggle} className={ITEM}>
+    <button type="button" aria-pressed={customize.open} onClick={customize.toggle} className={`${ITEM} ${customize.open ? CURRENT : ""}`}>
       <span className={ITEM_ICON}>
         <Glyph name="customize" />
       </span>

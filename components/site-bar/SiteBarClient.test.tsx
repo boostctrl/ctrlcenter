@@ -565,6 +565,8 @@ describe("the site bar's menu", () => {
     screen.getByText("Customizing");
     await user.click(siteMenu());
     expect(screen.getByRole("button", { name: "Customize" }).getAttribute("aria-pressed")).toBe("true");
+    // And to look at (#1392).
+    expect(screen.getByRole("button", { name: "Customize" }).className).toContain("--accent-from");
   });
 
   // #1389: Customize and Edit this dashboard sat one over the other.

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAccountSyncStatus, useMyDashboard } from "@/components/PrefsProvider";
+import { ALL_BACK, useBackToSite } from "@/components/Customize";
 import { useConfirm } from "@/components/admin/Confirm";
 import Icon from "@/components/Icon";
 import { buttonClasses } from "@/lib/buttons";
@@ -72,13 +73,15 @@ export default function DashboardSection({
   groups: AccountGroup[];
   widgets: AccountWidget[];
 }) {
-  const { start, setStart, hiddenApps, hiddenGroups, showApp, showGroup, showAll } = useMyDashboard();
+  const { start, setStart, hiddenApps, hiddenGroups, showApp, showGroup } = useMyDashboard();
+  const all = useBackToSite();
   const startSave = useSaveNote();
   // Only what they can still see; a choice for something gone stays
   // stored, out of the way.
   const hiddenAppList = apps.filter((a) => hiddenApps.has(a.id));
   const hiddenGroupList = groups.filter((g) => hiddenGroups.has(g.id));
   const hiddenCardList = homeCards(boards, start).filter((c) => hiddenGroups.has(c.id));
+  const anyHidden = hiddenAppList.length + hiddenGroupList.length + hiddenCardList.length > 0;
   const startId = start && boards.some((b) => b.id === start) ? start : "";
 
   return (
@@ -104,10 +107,11 @@ export default function DashboardSection({
       <FavoritesSection apps={apps} />
       <MyBoardRow widgets={widgets} hiddenGroups={hiddenGroupList.map((g) => g.id)} />
       <Row label="Hidden" hint="Apps, groups and cards you hid from your dashboard with Customize." stacked>
-        {hiddenAppList.length + hiddenGroupList.length + hiddenCardList.length === 0 ? (
-          <p className="text-sm text-ink-60">Nothing hidden. Press Customize on your dashboard to hide an app, a group or a card.</p>
-        ) : (
-          <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
+          <p role="status" className={anyHidden ? "sr-only" : "text-sm text-ink-60"}>
+            {anyHidden ? "" : all.done ? ALL_BACK : "Nothing hidden. Press Customize on your dashboard to hide an app, a group or a card."}
+          </p>
+          {anyHidden && (
             <ul className="flex flex-col gap-2" aria-label="Hidden from your dashboard">
               {hiddenGroupList.map((g) => (
                 <li key={`group:${g.id}`} className="flex min-h-15 items-center gap-3 rounded-xl border border-fg/10 bg-fg/[0.03] py-2 pr-2 pl-3">
@@ -155,13 +159,16 @@ export default function DashboardSection({
                 </li>
               ))}
             </ul>
+          )}
+          {/* One button, which keeps the keyboard through both (#1392). */}
+          {(anyHidden || all.done) && (
             <div>
-              <button type="button" onClick={showAll} className={buttonClasses("ghost", "sm")}>
-                Back to the site&apos;s layout
+              <button type="button" onClick={all.done ? all.undo : all.back} className={buttonClasses("ghost", "sm")}>
+                {all.done ? "Undo" : "Back to the site's layout"}
               </button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </Row>
     </>
   );

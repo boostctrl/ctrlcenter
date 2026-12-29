@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { AccountSyncState } from "./prefs/useAccountSync";
+import { CustomizeBanner, CustomizeProvider, useCustomize } from "./Customize";
+
+// Just for me's bar, by what the board has and where the account stands
+// (#1392): what it says of each, and its Done further down the page.
+const at = vi.hoisted(() => ({ canHide: true, sync: "saved" }));
+vi.mock("./PrefsProvider", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./PrefsProvider")>()),
+  useMyDashboard: () => ({ canHide: at.canHide, hiddenApps: new Set(), hiddenGroups: new Set() }),
+  useAccountSyncStatus: () => ({ state: at.sync as AccountSyncState }),
+}));
+
+beforeEach(() => {
+  window.localStorage.clear();
+  at.canHide = true;
+  at.sync = "saved";
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function Toggle() {
+  const { toggle } = useCustomize();
+  return (
+    <button type="button" onClick={toggle}>
+      Customize
+    </button>
+  );
+}
+const ui = (props: { apps: boolean; cards: boolean; home: boolean }, onSay?: (words: string) => void) => (
+  <CustomizeProvider>
+    <Toggle />
+    <CustomizeBanner boardName="Kitchen" onSay={onSay} {...props} />
+  </CustomizeProvider>
+);
+const open = () => userEvent.click(screen.getByRole("button", { name: "Customize" }));
+const said = () => document.querySelector("[data-customize-said]")!.textContent!;
+
+describe("Just for me's bar (#1392)", () => {
+  it.each([
+    [true, { apps: true, cards: true, home: true }, "Pin an app with its star, or hide an app, a group or any other card. Only you see this."],
+    [true, { apps: true, cards: false, home: false }, "Pin an app with its star, or hide it or its whole group. Only you see this."],
+    [true, { apps: false, cards: true, home: true }, "Hide any card you don't need. Only you see this."],
+    [true, { apps: false, cards: false, home: false }, "There's nothing to pin or hide on Kitchen. Any card can be hidden on your home board."],
+    [true, { apps: false, cards: false, home: true }, "There's nothing to pin or hide on Kitchen."],
+    [false, { apps: true, cards: false, home: true }, "Press the star on an app to pin it. Only you see this."],
+    [false, { apps: false, cards: false, home: false }, "There's nothing to pin on Kitchen."],
+  ])("offers what the board has (an account: %s, %o)", async (canHide, board, words) => {
+    at.canHide = canHide;
+    render(ui(board));
+    await open();
+    expect(said()).toBe(`Customizing. ${words}${canHide ? " To move or resize cards, make My board on My account." : ""}`);
+  });
+
+  it("has itself said when the keyboard stays where it was", async () => {
+    const say = vi.fn();
+    render(ui({ apps: true, cards: true, home: true }, say));
+    await open();
+    expect(say.mock.calls).toEqual([[said()]]);
+  });
+
+  it.each([
+    ["unsent", "Not saved to your account yet: it's kept in this browser, and sent when it can be."],
+    ["off", "Not syncing with your account on this page: load it again to try once more."],
+    ["signed-out", "Not saved: you've been signed out here. Sign in again, and it's sent."],
+    ["saving", ""],
+  ])("says where a change stands when it's %s", async (state, words) => {
+    const { rerender } = render(ui({ apps: true, cards: true, home: true }));
+    await open();
+    expect(screen.getByRole("status").textContent).toBe("");
+    at.sync = state;
+    rerender(ui({ apps: true, cards: true, home: true }));
+    expect(screen.getByRole("status").textContent).toBe(words);
+  });
+
+  it("keeps a Done in reach once its own is scrolled away", async () => {
+    let see: (on: boolean) => void = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(tell: (e: { isIntersecting: boolean }[]) => void) {
+          see = (on) => tell([{ isIntersecting: on }]);
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    render(ui({ apps: true, cards: true, home: true }));
+    await open();
+    expect(screen.getAllByRole("button", { name: "Done" })).toHaveLength(1);
+    act(() => see(false));
+    const [, floating] = screen.getAllByRole("button", { name: "Done" });
+    await userEvent.click(floating);
+    expect(document.querySelector("[data-customize-banner]")).toBeNull();
+    // Opened again, it starts from what's in sight.
+    await open();
+    expect(screen.getAllByRole("button", { name: "Done" })).toHaveLength(1);
+  });
+});

@@ -18,8 +18,10 @@ export default function AppCard({ app, top = false, hideable = false }: { app: P
   const { canHide, hiddenApps, hideApp, showApp } = useMyDashboard();
   const link = useAppLink();
   const favorited = favorites.includes(app.id);
-  // Only Customize shows a hidden app (#643), faded, to show it again.
-  const hidden = hideable && hiddenApps.has(app.id);
+  // Only Customize shows a hidden app (#643), faded, to show it again. Not
+  // the editor, whose board is everyone's: faded there, it read as hidden for
+  // them too (#1392).
+  const hidden = hideable && customizing && hiddenApps.has(app.id);
   // How the site shows its status (#833). While customizing there's none: the
   // pin takes the dot's corner (#642), and a dashed line is a hidden app's.
   const status = useAppMark(app.id);
@@ -49,7 +51,7 @@ export default function AppCard({ app, top = false, hideable = false }: { app: P
           type="button"
           onClick={() => (hidden ? showApp(app.id) : hideApp(app.id))}
           aria-label={hidden ? `Show ${app.name}` : `Hide ${app.name}`}
-          title={hidden ? "Show on your dashboard" : "Hide from your dashboard"}
+          title={hidden ? "Show it again" : "Hide it, just for you"}
           className="absolute -top-2 -left-2 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-fg/25 bg-[var(--background)] text-ink-80 shadow-sm before:absolute before:-inset-2.5 hover:text-fg"
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden>

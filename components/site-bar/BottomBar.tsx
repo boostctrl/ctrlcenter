@@ -318,18 +318,14 @@ export default function BottomBar({
                 </Link>
               </>
             )}
-            {sheetBoards.length > 0 && <div className={GROUP}>Boards</div>}
-            {sheetBoards.map(place)}
-            {(sheetPages.length > 0 || unread !== null) && <div className={GROUP}>Pages</div>}
-            {sheetPages.map(place)}
-            {unread !== null && <NotificationsItem unread={unread} current={current === "notifications"} />}
             {/* Customize (#642, #643), yours alone, for anyone on a board,
                 and for an admin who can edit it the board's for everyone
-                too (#1389). */}
+                too (#1389). Above the boards and pages, however many there
+                are (#1392). */}
             {onBoard && (
               <>
                 <div className={GROUP}>This dashboard</div>
-                <button type="button" aria-pressed={customize.open} onClick={customize.toggle} className={ITEM}>
+                <button type="button" aria-pressed={customize.open} onClick={customize.toggle} className={`${ITEM} ${customize.open ? CURRENT : ""}`}>
                   <span className={ITEM_ICON}>
                     <Glyph name="customize" />
                   </span>
@@ -337,6 +333,11 @@ export default function BottomBar({
                 </button>
               </>
             )}
+            {sheetBoards.length > 0 && <div className={GROUP}>Boards</div>}
+            {sheetBoards.map(place)}
+            {(sheetPages.length > 0 || unread !== null) && <div className={GROUP}>Pages</div>}
+            {sheetPages.map(place)}
+            {unread !== null && <NotificationsItem unread={unread} current={current === "notifications"} />}
             {/* Signing out, as the larger screens' menu has it: a member's
                 sheet had no account entry at all (#940). Their account is
                 the bar's own tab. */}

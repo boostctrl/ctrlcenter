@@ -63,6 +63,7 @@ what you changed under Permissions doesn't carry back.
 - **Searching the admin for “quiet hours” opens them** (#1386), on the channel they belong to, not the top of Alerts.
 - **A light page no longer opens with a flash of black** (#1386) on a slow device or connection.
 - **An assistant reading `app_status` gets an app's address where its account's pages show one.**
+- **Customize's *Just for me* says what a board lets you do** (#1392), and what's waiting to reach your account. *Done* stays in reach as you scroll, *Back to the site's layout* has an *Undo*, and what you hide isn't faded in *For everyone*.
 
 ### Security
 

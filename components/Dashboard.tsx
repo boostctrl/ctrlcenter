@@ -30,7 +30,7 @@ import { useEditMode } from "./EditMode";
 import { livePace, useLiveTiles } from "./useLiveTiles";
 import { describeChange } from "./layoutChange";
 import { focusSiteMenu, handFocus } from "./handFocus";
-import { CardHide, CustomizeBanner, CustomizeSwitch, HiddenLine, forWhomLine, appsOn, cardHideable, focusCustomizeSwitch, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
+import { CardHide, CustomizeBanner, CustomizeSwitch, HiddenLine, forWhomLine, appsOn, cardHideable, customizingWords, focusCustomizeSwitch, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar, toolBtn } from "./LayoutEditor";
@@ -206,7 +206,7 @@ export default function Dashboard({
   const { editing, setEditing, isAdmin: canEdit, setDone } = useEditMode();
   const { on: customizing, locked, choose, takeSwitched } = useCustomize();
   const viewingAs = useViewingAs();
-  const { hiddenApps, hiddenGroups } = useMyDashboard();
+  const { canHide, hiddenApps, hiddenGroups } = useMyDashboard();
 
   const {
     layout,
@@ -313,9 +313,15 @@ export default function Dashboard({
   };
   // Which sections are open on this device (#829).
   const isOpen = useFolds(boardId);
-  // Every card is there while someone customizes, and on a wall screen, where
-  // there may be nobody to open one.
-  const allOpen = customizing || kiosk;
+  // One with something to pin or hide is open while someone customizes, the
+  // others as they were (#1392: one opened with neither, and couldn't be
+  // closed), and every one is on a wall screen, where there may be nobody to
+  // open it.
+  const toCustomize = (area: string) => {
+    const inside = layout.sections.filter((w) => w.area === area && !w.hidden);
+    return (canHide && ownHome) || inside.some((w) => w.type === "favorites") || appsOn(inside, data.instances, boardApps(apps)).length > 0;
+  };
+  const heldOpen = (area: string) => kiosk || (customizing && toCustomize(area));
   // Drives the grid's vertical layout: deterministic masonry packing on md+ (in
   // both the editor and the live page, so the preview matches), single-column
   // flow below md — honoring the grid gap, per-widget heights and per-side
@@ -330,7 +336,7 @@ export default function Dashboard({
       })
       .join(",") +
     // And a section folded or opened (#829).
-    `|${allOpen ? "" : (layout.areas ?? []).map((a) => (isOpen(a) ? 1 : 0)).join("")}`;
+    `|${(layout.areas ?? []).map((a) => (heldOpen(a.id) || isOpen(a) ? 1 : 0)).join("")}`;
   useGridLayout(gridRef, layout.gap, gridSignature, phoneView);
 
 
@@ -851,7 +857,9 @@ export default function Dashboard({
       // scrolled as far as it still goes: on a board that all but fits, just
       // enough to cut its name off (#1313).
       if (window.scrollY > 0 && document.documentElement.scrollHeight - window.innerHeight < window.innerHeight / 3) window.scrollTo(0, 0);
-      if (!(takeSwitched() && focusCustomizeSwitch())) focusSiteMenu();
+      // On the switch, what Just for me's bar says is said as well (#1392).
+      if (takeSwitched() && focusCustomizeSwitch()) say(customizingWords());
+      else focusSiteMenu();
       return;
     }
     if (focusCustomizeSwitch()) return;
@@ -859,7 +867,7 @@ export default function Dashboard({
       gridRef.current?.querySelector<HTMLElement>("[data-widget-id]") ??
         document.querySelector<HTMLElement>("[data-widget-palette-button]")
     );
-  }, [editing, takeSwitched]);
+  }, [editing, takeSwitched, say]);
   // Whether a plain press adds to the selection (#830), while there is one.
   const [addingOn, setAdding] = useState(false);
   const adding = addingOn && selection.length > 0;
@@ -1155,6 +1163,9 @@ export default function Dashboard({
             {/* Hidden, only its Show is a stop for Tab (#1215). */}
             <Cell className={`${cardClass} ${cardHidden(widget) ? "opacity-50" : ""}`} style={heightStyle} inert={cardHidden(widget)}>
               {content}
+              {/* As a phone's row says it: the strip stood over nothing
+                  here (#1392). */}
+              {none && <p className="on-page text-sm text-ink-60 on-phone:hidden">No favorites pinned. Press the star on an app.</p>}
             </Cell>
           </div>
         );
@@ -1308,7 +1319,8 @@ export default function Dashboard({
           {inside}
         </AreaFrame>
       );
-    const open = allOpen || isOpen(area);
+    const held = heldOpen(area.id);
+    const open = held || isOpen(area);
     const place = own ? ({ "--wide-order": liveIds.indexOf(item.cards[0].widget.id), "--phone-order": Math.min(...there.map((p) => p.at)) } as React.CSSProperties) : undefined;
     return (
       <BoardSection
@@ -1316,7 +1328,7 @@ export default function Dashboard({
         area={area}
         fold={foldKey(boardId, area.id)}
         open={open}
-        onToggle={allOpen ? undefined : () => setFold(foldKey(boardId, area.id), !open)}
+        onToggle={held ? undefined : () => setFold(foldKey(boardId, area.id), !open)}
         holds={whatIsIn(item.cards.map(({ widget }) => widget).filter((w) => !own || isLarge || !onPhone.get(w.id)?.hidden))}
         lastWide={displayFlow.slice(at + 1).every((i) => i.cards.every(({ widget }) => onlyOnPhones(widget)))}
         lastSmall={own ? displayFlow.every((i) => i === item || placeOnPhone(i) < placeOnPhone(item)) : at === displayFlow.length - 1}
@@ -1428,7 +1440,17 @@ export default function Dashboard({
       {/* The cards' content is inert while editing (#313), the greeting's
           heading with it, so the editor names the page itself. */}
       {editing && <h1 className="sr-only">Editing the layout</h1>}
-      {!editing && <CustomizeBanner cards={ownHome} who={who} onMyBoard={boardId === MY_BOARD_ID} />}
+      {!editing && (
+        <CustomizeBanner
+          apps={renderContext.hasApps}
+          cards={liveWidgets.some((w) => cardHideable(w.type, ownHome))}
+          home={ownHome}
+          boardName={boardName}
+          who={who}
+          onMyBoard={boardId === MY_BOARD_ID}
+          onSay={say}
+        />
+      )}
       {/* Customize at For everyone (#1389): its switch, then the board's
           name, where the board's own layout begins, under the site bar,
           which the editor shows as locked (#640). */}
@@ -1572,7 +1594,8 @@ export default function Dashboard({
           ) : (
             <>Nothing on {boardName || "this board"} yet.</>
           )}
-          {canEdit && !forOthers && (
+          {/* Just for me's bar, open, says where its other side is. */}
+          {canEdit && !forOthers && !customizing && (
             <>
               {" "}
               <button type="button" onClick={() => choose("everyone")} className="underline underline-offset-2 hover:text-ink-80">

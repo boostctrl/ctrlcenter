@@ -98,6 +98,9 @@ async function edit(user: ReturnType<typeof userEvent.setup>) {
   if (!screen.queryByRole("toolbar", { name: "Layout editor" })) await user.click(sideButton("For everyone"));
 }
 
+// What Customize's bar says.
+const bar = () => document.querySelector<HTMLElement>("[data-customize-said]")!;
+
 const escape = () =>
   act(() => {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
@@ -221,7 +224,7 @@ describe("Customize's two sides, for an admin", () => {
     expect(banner()).not.toBeNull();
     expect(document.activeElement).toBe(sideButton("Just for me"));
     // Its bar says itself: not an editor by another name.
-    expect(document.querySelector("[aria-live='polite']")?.textContent ?? "").not.toBe("Left the layout editor.");
+    expect(document.querySelector("[aria-live='polite']")?.textContent).toBe(bar().textContent);
     // Back at For everyone, its Undo is there (#1389's try-out), and the
     // keyboard is on the switch, not a card.
     await user.click(sideButton("For everyone"));
@@ -259,11 +262,11 @@ describe("Customize's two sides, for an admin", () => {
     await choose(user, "Customize");
     const sides = () => within(screen.getByRole("group", { name: "Who sees your changes" })).getAllByRole("button").map((b) => b.textContent);
     expect(sides()).toEqual(["Just for me", label]);
-    expect(screen.getByRole("status").textContent).toContain(`To move or resize cards ${banner}.`);
+    expect(bar().textContent).toContain(`To move or resize cards ${banner}.`);
     // What's heard is the sentence, not the switch with it, and the bar,
     // focused, is called by it.
-    expect(screen.getByRole("status").textContent).not.toMatch(/Just for me/);
-    expect(document.activeElement).toBe(screen.getByRole("group", { name: screen.getByRole("status").textContent! }));
+    expect(bar().textContent).not.toMatch(/Just for me/);
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: bar().textContent! }));
     expect(screen.queryByText(line)).toBeNull();
     await user.click(screen.getByRole("button", { name: label }));
     expect(editor()).not.toBeNull();
@@ -407,7 +410,7 @@ describe("Customize (#794)", () => {
     mount();
     const toggle = within(screen.getByRole("region", { name: "Favorites" })).getByRole("button", { name: "Customize" });
     await user.click(toggle);
-    expect(screen.getByRole("status").textContent).toContain("Customizing.");
+    expect(bar().textContent).toContain("Customizing.");
     expect(document.activeElement).toBe(toggle);
     await user.click(toggle);
     expect(screen.queryByText("Customizing.")).toBeNull();
@@ -603,7 +606,7 @@ describe("Customize's banner, signed in", () => {
       </PrefsProvider>
     );
     await choose(user, "Customize");
-    const banner = screen.getByRole("status");
+    const banner = bar();
     expect(banner.textContent).toContain("To move or resize cards, make My board on My account.");
     expect(within(banner).getByRole("link", { name: "My board" }).getAttribute("href")).toBe("/account?section=dashboard");
     // Theirs alone: no For everyone (#1389), wherever an admin was last.
@@ -639,7 +642,7 @@ describe("Customize's banner, signed in", () => {
     const user = userEvent.setup();
     const { unmount } = mount();
     await choose(user, "Customize");
-    expect(screen.getByRole("status").textContent).toContain("To move or resize cards for everyone, choose For everyone.");
+    expect(bar().textContent).toContain("To move or resize cards for everyone, choose For everyone.");
     unmount();
     render(
       <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} account={{ id: "sam", name: "Sam" }}>
@@ -654,7 +657,7 @@ describe("Customize's banner, signed in", () => {
       </PrefsProvider>
     );
     await choose(user, "Customize");
-    const banner = screen.getByRole("status");
+    const banner = bar();
     expect(banner.textContent).toContain("To arrange My board, go to Your dashboard on My account.");
     expect(banner.textContent).not.toContain("make My board");
   });
@@ -2074,5 +2077,97 @@ describe("Dashboard's cards with a look of their own", () => {
     await user.click(screen.getByRole("button", { name: "Phone" }));
     expect((await chips()).queryByRole("button", { name: "Hidden" })).toBeNull();
     screen.getByText(/Under Wide screen it can be shown again/);
+  });
+});
+
+// #1392: what Just for me and the editor showed of each other's, and of a
+// board with nothing to pin or hide.
+describe("Just for me and For everyone, each about its own (#1392)", () => {
+  const app = (id: string, name: string) => ({ id, name, url: `https://${id}.example`, icon: "", group: "", tags: [], private: false });
+  const some = (apps = [app("plex", "Plex")]) =>
+    ({
+      ...DATA,
+      apps,
+      instances: { ...DATA.instances, favorites: { type: "favorites" }, apps: { type: "apps", title: "Media", filter: { group: "", tag: "", private: "show" } } },
+    }) as unknown as HomeData;
+  type Row = { id: string; type: "favorites" | "apps" | "notes"; area?: string };
+  const show = (rows: Row[], { data = some(), ownHome = true }: { data?: HomeData; ownHome?: boolean } = {}) =>
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} account={{ id: "sam", name: "Sam" }}>
+        <EditModeProvider isAdmin>
+          <CustomizeProvider>
+            <Menu />
+            <Dashboard
+              boardId="kitchen"
+              boardName="Kitchen"
+              isHome={ownHome}
+              ownHome={ownHome}
+              widgets={rows.map((w) => ({ span: 24, hidden: false, ...w }))}
+              areas={rows.some((w) => w.area) ? [{ id: "s", title: "Later", collapsed: true }] : undefined}
+              data={data}
+            />
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+
+  it("says how to pin under an empty Favorites' strip, on a larger screen too", async () => {
+    const user = userEvent.setup();
+    show([{ id: "favorites", type: "favorites" }, { id: "apps", type: "apps" }]);
+    const words = () => screen.queryAllByText("No favorites pinned. Press the star on an app.").filter((p) => p.className.includes("on-phone:hidden"));
+    expect(words()).toHaveLength(0);
+    await choose(user, "Customize");
+    screen.getByRole("button", { name: "Hide Favorites" });
+    expect(words()).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Pin Plex to favorites" }));
+    expect(words()).toHaveLength(0);
+  });
+
+  it("shows an app hidden just for me as everyone has it, in the editor", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("ctrlcenter:dashboard", JSON.stringify({ hiddenApps: ["plex"], hiddenGroups: [] }));
+    show([{ id: "apps", type: "apps" }]);
+    await choose(user, "Customize");
+    const tile = () => screen.getByText("Plex").closest(".glass-card")!;
+    expect(tile().hasAttribute("data-hidden")).toBe(true);
+    await user.click(sideButton("For everyone"));
+    expect(tile().hasAttribute("data-hidden")).toBe(false);
+    expect(tile().className).not.toContain("border-dashed");
+  });
+
+  it("opens a section with something to pin or hide, and leaves the others to be folded", async () => {
+    const user = userEvent.setup();
+    const later = () => screen.queryByRole("button", { name: /^Later/ });
+    const isOpen = () => document.querySelector("[data-area-id]")!.getAttribute("data-open");
+    // Nothing in it to pin, on a board whose cards can't be hidden.
+    const first = show([{ id: "notes-1", type: "notes", area: "s" }, { id: "apps", type: "apps" }], { ownHome: false });
+    await choose(user, "Customize");
+    expect(isOpen()).not.toBe("true");
+    await user.click(later()!);
+    expect(isOpen()).toBe("true");
+    first.unmount();
+    localStorage.clear();
+    // Its apps; and on the home board, any card.
+    for (const [rows, ownHome] of [
+      [[{ id: "apps", type: "apps", area: "s" }], false],
+      [[{ id: "notes-1", type: "notes", area: "s" }], true],
+    ] as [Row[], boolean][]) {
+      const { unmount } = show(rows, { ownHome });
+      expect(isOpen()).not.toBe("true");
+      await choose(user, "Customize");
+      expect(isOpen()).toBe("true");
+      expect(later()).toBeNull();
+      unmount();
+    }
+  });
+
+  it("says an empty board is, without pointing to the switch beside it", async () => {
+    const user = userEvent.setup();
+    show([], { ownHome: false });
+    const line = () => document.querySelector("[data-empty-board]")!.textContent;
+    expect(line()).toBe("Nothing on Kitchen yet. Customize for everyone to put cards on it.");
+    await choose(user, "Customize");
+    expect(bar().textContent).toContain("There's nothing to pin or hide on Kitchen. Any card can be hidden on your home board.");
+    expect(line()).toBe("Nothing on Kitchen yet.");
   });
 });

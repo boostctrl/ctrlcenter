@@ -87,7 +87,7 @@ describe("the dashboard on a phone (#642)", () => {
     const user = userEvent.setup();
     render(
       <CustomizeProvider>
-        <CustomizeBanner />
+        <CustomizeBanner apps cards={false} home />
         {WIDGET_RENDERERS.favorites(widget("favorites", "favorites"), ctx())}
         {WIDGET_RENDERERS.apps(widget("media", "apps"), ctx())}
       </CustomizeProvider>
@@ -123,7 +123,7 @@ describe("the dashboard on a phone (#642)", () => {
     try {
       render(
         <CustomizeProvider>
-          <CustomizeBanner />
+          <CustomizeBanner apps cards={false} home />
           {WIDGET_RENDERERS.favorites(widget("favorites", "favorites"), ctx())}
         </CustomizeProvider>
       );
@@ -152,7 +152,7 @@ describe("the dashboard on a phone (#642)", () => {
     try {
       render(
         <CustomizeProvider>
-          <CustomizeBanner />
+          <CustomizeBanner apps cards={false} home />
           {WIDGET_RENDERERS.favorites(widget("favorites", "favorites"), ctx())}
         </CustomizeProvider>
       );

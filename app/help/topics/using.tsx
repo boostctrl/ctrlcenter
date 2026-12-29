@@ -200,7 +200,8 @@ export function Favorites() {
           <strong>Show</strong> to bring it back; hiding a pinned app unpins
           it. Under the page a line counts what is hidden, and{" "}
           <strong>Back to the site&apos;s layout</strong> shows it all
-          again. What you hide goes with your account to every device.
+          again, on every board, with an <strong>Undo</strong> after it.
+          What you hide goes with your account to every device.
         </P>
         <P>
           Customize doesn&apos;t move or resize cards. For a board arranged

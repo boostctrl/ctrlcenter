@@ -926,6 +926,10 @@ describe("My account: one page for your own settings (#638)", () => {
     await user.click(dash.getByRole("button", { name: "Show NAS" }));
     expect(dash.queryByRole("button", { name: "Show NAS" })).toBeNull();
     await user.click(dash.getByRole("button", { name: "Back to the site's layout" }));
+    dash.getByText("Everything you'd hidden is back, on every board.");
+    // And its Undo (#1392).
+    await user.click(dash.getByRole("button", { name: "Undo" }));
+    await user.click(dash.getByRole("button", { name: "Show Tools" }));
     dash.getByText(/Nothing hidden/);
     await user.selectOptions(dash.getByRole("combobox", { name: "Start board" }), "Home (the site's first)");
     expect(localStorage.getItem("ctrlcenter:dashboard")).toBeNull();

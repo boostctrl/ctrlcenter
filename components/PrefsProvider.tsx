@@ -141,6 +141,7 @@ export type FavoritesValue = {
 // A signed-in member's own dashboard (#643): the apps and the groups of
 // apps (apps widgets, by id) they've hidden from it, which only they see.
 // A visitor can't hide anything: `canHide` is false and the lists empty.
+export type Hidden = { apps: string[]; groups: string[] };
 export type MyDashboardValue = {
   canHide: boolean;
   hiddenApps: ReadonlySet<string>;
@@ -152,6 +153,8 @@ export type MyDashboardValue = {
   showGroup: (id: string) => void;
   // Back to the site's layout: everything hidden shows again.
   showAll: () => void;
+  // Its Undo (#1392): what that showed, hidden again.
+  hideAgain: (was: Hidden) => void;
   // The board the site's address opens for them, or null for the site's
   // first; the server reads it from the account, so it's sent at once,
   // resolving to whether the account has it (#654).
@@ -464,6 +467,11 @@ export function PrefsProvider({
     () => editDashboard((d) => ({ ...d, hiddenApps: [], hiddenGroups: [] })),
     [editDashboard]
   );
+  const hideAgain = useCallback(
+    (was: Hidden) =>
+      editDashboard((d) => ({ ...d, hiddenApps: [...new Set([...d.hiddenApps, ...was.apps])], hiddenGroups: [...new Set([...d.hiddenGroups, ...was.groups])] })),
+    [editDashboard]
+  );
   // Stored before the send, which reads the browser's copy: `/` and My
   // board are drawn on the server, from the account's.
   // A page that isn't syncing (the account's copy couldn't be read) still
@@ -647,12 +655,13 @@ export function PrefsProvider({
       hideGroup,
       showGroup,
       showAll,
+      hideAgain,
       start: canHide ? (dashboard.start ?? null) : null,
       setStart,
       mine: canHide ? (dashboard.mine ?? null) : null,
       setMine,
     }),
-    [canHide, dashboard, hideApp, showApp, hideGroup, showGroup, showAll, setStart, setMine]
+    [canHide, dashboard, hideApp, showApp, hideGroup, showGroup, showAll, hideAgain, setStart, setMine]
   );
 
   // Any change to what's stored may need sending to the account (#637);
@@ -718,6 +727,7 @@ const NO_DASHBOARD: MyDashboardValue = {
   hideGroup: () => {},
   showGroup: () => {},
   showAll: () => {},
+  hideAgain: () => {},
   start: null,
   setStart: async () => false,
   mine: null,

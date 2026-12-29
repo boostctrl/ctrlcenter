@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { HEADING_FACE } from "@/lib/fonts";
 import Link from "next/link";
-import { useMyDashboard } from "./PrefsProvider";
+import { useAccountSyncStatus, useMyDashboard, type Hidden } from "./PrefsProvider";
 import { accountHref } from "@/lib/account-page";
 import { appMatches } from "@/lib/groups";
 import type { InstanceOf } from "@/lib/schema/instances";
@@ -166,7 +166,9 @@ export function CustomizeSwitch({ who = EVERYONE }: { who?: Openers }) {
   const { editing } = useEditMode();
   if (!canChoose) return null;
   return (
-    <div data-customize-for className="shrink-0">
+    // Over the page's own colour on both its sides (#1392): on this bar's
+    // tint the chosen one was faint in dark.
+    <div data-customize-for className="w-fit shrink-0 rounded-lg bg-[var(--background)]">
       <ChipGroup
         label="Who sees your changes"
         size="md"
@@ -207,8 +209,14 @@ export function focusCustomizeSwitch(): boolean {
   return handFocus(document.querySelector<HTMLElement>('[data-customize-for] [aria-pressed="true"]'));
 }
 
-// Says Customize is on, and ends it. `cards`: on the account's home board,
-// where any card can be hidden (#716). For an admin who can edit the board,
+// What Customize's bar says: focused, the bar is called by it. The board says
+// it aloud when the keyboard stays somewhere else (`onSay`).
+export const customizingWords = () => document.querySelector("[data-customize-said]")?.textContent ?? "";
+
+// Says Customize is on, and ends it. `apps`: the board has an app to pin or
+// hide; `cards`: it's the account's home board, where any card can be hidden
+// (#716), with one on it; it promised both on a board with neither (#1392).
+// `home`: that board, or this one's own. For an admin who can edit the board,
 // its switch to For everyone is at its start (#1389).
 //
 // Turned on from the site's Menu, the keyboard goes to it, and turned off
@@ -217,11 +225,29 @@ export function focusCustomizeSwitch(): boolean {
 // banner, and the focus fell to the page with no ring anywhere. A toggle
 // that stays (Favorites' Customize) keeps it.
 // `onMyBoard`: on My board itself, which is arranged on My account.
-export function CustomizeBanner({ cards = false, who = EVERYONE, onMyBoard = false }: { cards?: boolean; who?: Openers; onMyBoard?: boolean }) {
+export function CustomizeBanner({
+  apps,
+  cards,
+  home,
+  boardName = "",
+  who = EVERYONE,
+  onMyBoard = false,
+  onSay,
+}: {
+  apps: boolean;
+  cards: boolean;
+  home: boolean;
+  boardName?: string;
+  who?: Openers;
+  onMyBoard?: boolean;
+  onSay?: (words: string) => void;
+}) {
   const { on, set, canChoose } = useCustomize();
   const { canHide } = useMyDashboard();
+  const here = boardName || "this board";
   const said = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
   const was = useRef(on);
   useEffect(() => {
     if (was.current === on) return;
@@ -230,6 +256,9 @@ export function CustomizeBanner({ cards = false, who = EVERYONE, onMyBoard = fal
     // closes.
     const fromMenu = focusLost() || !!document.activeElement?.closest("[data-site-menu]");
     if (on && fromMenu) handFocus(ref.current);
+    // A live region that arrives with its words in it isn't always read out
+    // (#1392).
+    else if (on) onSay?.(customizingWords());
     if (on) {
       // Turned on from further down the page, it's brought into view
       // (#819: Favorites' Customize, at the foot of a phone's board, put
@@ -246,7 +275,7 @@ export function CustomizeBanner({ cards = false, who = EVERYONE, onMyBoard = fal
         el.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
       }
     } else if (!on && focusLost()) focusSiteMenu();
-  }, [on]);
+  }, [on, onSay]);
   if (!on) return null;
   return (
     <div
@@ -261,49 +290,115 @@ export function CustomizeBanner({ cards = false, who = EVERYONE, onMyBoard = fal
     >
       <CustomizeSwitch who={who} />
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-        {/* What's heard as it opens: the bar whole, switch and all, was
-            read out each time (#1389's try-out). */}
-        <span id={said} role="status">
-          <strong>Customizing.</strong>{" "}
-          <span className="text-ink-60">
-            {!canHide
-              ? "Press the star on an app to pin it. Only you see this."
-              : cards
-                ? "Pin an app with its star, or hide an app, a group or any other card from your dashboard. Only you see this."
-                : "Pin an app with its star, or hide it, or a whole group, from your dashboard. Only you see this."}
-            {/* Customize hides and pins; arranging cards your own way is My
-                board's (#1218: a member on a phone looked here for it). An
-                admin moves them with the switch beside this, and My board is
-                arranged on My account, not by making it again (#1389's
-                try-out). */}
-            {canChoose ? (
-              <> To move or resize cards for {forWhom(who).whom}, choose {forWhom(who).label}.</>
-            ) : onMyBoard ? (
-              <>
-                {" "}To arrange My board, go to{" "}
-                <Link href={accountHref({}, "dashboard")} className="underline underline-offset-2 hover:text-ink-90">
-                  Your dashboard
-                </Link>{" "}
-                on My account.
-              </>
-            ) : (
-              canHide && (
+        <div className="min-w-0">
+          {/* What's heard as it opens: the bar whole, switch and all, was
+              read out each time (#1389's try-out). */}
+          <span id={said} data-customize-said>
+            <strong>Customizing.</strong>{" "}
+            <span className="text-ink-60">
+              {apps
+                ? !canHide
+                  ? "Press the star on an app to pin it. Only you see this."
+                  : cards
+                    ? "Pin an app with its star, or hide an app, a group or any other card. Only you see this."
+                    : "Pin an app with its star, or hide it or its whole group. Only you see this."
+                : !canHide
+                  ? `There's nothing to pin on ${here}.`
+                  : cards
+                    ? "Hide any card you don't need. Only you see this."
+                    : `There's nothing to pin or hide on ${here}.`}
+              {canHide && !apps && !cards && !home && (
                 <>
-                  {" "}To move or resize cards, make{" "}
+                  {" "}Any card can be hidden on{" "}
+                  <Link href="/" className="underline underline-offset-2 hover:text-ink-90">
+                    your home board
+                  </Link>
+                  .
+                </>
+              )}
+              {/* Customize hides and pins; arranging cards your own way is My
+                  board's (#1218: a member on a phone looked here for it). An
+                  admin moves them with the switch beside this, and My board is
+                  arranged on My account, not by making it again (#1389's
+                  try-out). */}
+              {canChoose ? (
+                <> To move or resize cards for {forWhom(who).whom}, choose {forWhom(who).label}.</>
+              ) : onMyBoard ? (
+                <>
+                  {" "}To arrange My board, go to{" "}
                   <Link href={accountHref({}, "dashboard")} className="underline underline-offset-2 hover:text-ink-90">
-                    My board
+                    Your dashboard
                   </Link>{" "}
                   on My account.
                 </>
-              )
-            )}
+              ) : (
+                canHide && (
+                  <>
+                    {" "}To move or resize cards, make{" "}
+                    <Link href={accountHref({}, "dashboard")} className="underline underline-offset-2 hover:text-ink-90">
+                      My board
+                    </Link>{" "}
+                    on My account.
+                  </>
+                )
+              )}
+            </span>
           </span>
-        </span>
+          {canHide && <NotSaved />}
+        </div>
         <EndOnEscape end={() => set(false)} />
-        <button type="button" onClick={() => set(false)} className="btn-accent min-h-11 shrink-0 rounded-[var(--control-radius)] px-4 font-bold">
+        <button ref={doneRef} type="button" onClick={() => set(false)} className={DONE}>
           Done
         </button>
       </div>
+      <FloatingDone bar={doneRef} end={() => set(false)} />
+    </div>
+  );
+}
+
+const DONE = "btn-accent min-h-11 shrink-0 rounded-[var(--control-radius)] px-4 font-bold";
+
+// A pin or a hide that isn't on the account yet, said where it was made
+// (#1392): with the server down, only a ring on the avatar told of it.
+function NotSaved() {
+  const { state } = useAccountSyncStatus();
+  return (
+    <p role="status" className="text-ink-80">
+      {state === "unsent"
+        ? "Not saved to your account yet: it's kept in this browser, and sent when it can be."
+        : state === "off"
+          ? "Not syncing with your account on this page: load it again to try once more."
+          : state === "signed-out" && (
+              <>
+                Not saved: you&apos;ve been signed out here.{" "}
+                <Link href={`/login?next=${encodeURIComponent(window.location.pathname)}`} className="underline underline-offset-2 hover:text-ink-90">
+                  Sign in again
+                </Link>
+                , and it&apos;s sent.
+              </>
+            )}
+    </p>
+  );
+}
+
+// Done in reach however far down the page (#1392), as the editor's is: the
+// bar is at its top alone. Clear of a phone's bottom bar.
+function FloatingDone({ bar, end }: { bar: { current: HTMLElement | null }; end: () => void }) {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!bar.current || typeof IntersectionObserver === "undefined") return;
+    // Under the site bar, which stays at the top, it's out of sight too.
+    const seen = new IntersectionObserver((entries) => setAway(!entries.at(-1)!.isIntersecting), { rootMargin: "-56px 0px 0px" });
+    seen.observe(bar.current);
+    return () => seen.disconnect();
+  }, [bar]);
+  if (!away) return null;
+  return (
+    <div className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 rounded-2xl border border-fg/15 bg-[var(--background)] py-1.5 pr-1.5 pl-4 shadow-lg md:right-6 md:bottom-6">
+      <span className="text-ink-70">Customizing</span>
+      <button type="button" onClick={end} className={DONE}>
+        Done
+      </button>
     </div>
   );
 }
@@ -393,7 +488,7 @@ export function GroupHide({ id, name }: { id: string; name: string }) {
       type="button"
       onClick={() => (hidden ? showGroup(id) : hideGroup(id))}
       aria-label={hidden ? `Show ${name}` : `Hide ${name}`}
-      title={hidden ? "Show on your dashboard" : "Hide from your dashboard"}
+      title={hidden ? "Show it again" : "Hide it, just for you"}
       className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold tracking-normal text-ink-90 normal-case underline md:min-h-0 decoration-[var(--accent-from)] decoration-2 underline-offset-4"
     >
       {hidden ? "Show" : "Hide"}
@@ -467,7 +562,7 @@ export function CardHide({ id, name }: { id: string; name: string }) {
         data-card-hide
         onClick={() => (hidden ? showGroup(id) : hideGroup(id))}
         aria-label={hidden ? `Show ${name}` : `Hide ${name}`}
-        title={hidden ? "Show on your dashboard" : "Hide from your dashboard"}
+        title={hidden ? "Show it again" : "Hide it, just for you"}
         className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-ink-90 underline decoration-[var(--accent-from)] decoration-2 underline-offset-4 hover:bg-fg/[0.06] md:min-h-9"
       >
         {hidden ? "Show" : "Hide"}
@@ -476,27 +571,47 @@ export function CardHide({ id, name }: { id: string; name: string }) {
   );
 }
 
-// What's hidden from this member's dashboard (#643), under the page, with
-// the way back to the site's layout. Counts the apps they can see, this
-// board's groups and, on their home board, its other cards (#716); nothing
-// when none are hidden.
+// Back to the site's layout, and its Undo (#1392): one press showed all that
+// was hidden, on every board, with no word and no way back.
+export function useBackToSite(): { done: boolean; back: () => void; undo: () => void } {
+  const { hiddenApps, hiddenGroups, showAll, hideAgain } = useMyDashboard();
+  const [was, setWas] = useState<Hidden | null>(null);
+  // Something hidden since has a line of its own.
+  if (was && hiddenApps.size + hiddenGroups.size > 0) setWas(null);
+  return {
+    done: was !== null,
+    back: () => {
+      setWas({ apps: [...hiddenApps], groups: [...hiddenGroups] });
+      showAll();
+    },
+    undo: () => {
+      if (was) hideAgain(was);
+      setWas(null);
+    },
+  };
+}
+export const ALL_BACK = "Everything you'd hidden is back, on every board.";
+
+// What this member hid (#643), under the page, with the way back to the
+// site's layout. Counts the apps they can see, and this board's groups and,
+// on their home board, its other cards (#716), all cards to them (#1392: the
+// Applications card was "1 group"); nothing when none are hidden.
 export function HiddenLine({ apps, groups, cards = 0 }: { apps: number; groups: number; cards?: number }) {
-  const { canHide, showAll } = useMyDashboard();
-  if (!canHide || apps + groups + cards === 0) return null;
-  const parts = [
-    apps > 0 ? `${apps} ${apps === 1 ? "app" : "apps"}` : "",
-    groups > 0 ? `${groups} ${groups === 1 ? "group" : "groups"}` : "",
-    cards > 0 ? `${cards} ${cards === 1 ? "card" : "cards"}` : "",
-  ].filter(Boolean);
+  const { canHide } = useMyDashboard();
+  const { done, back, undo } = useBackToSite();
+  const all = groups + cards;
+  if (!canHide || (apps + all === 0 && !done)) return null;
+  const parts = [apps > 0 ? `${apps} ${apps === 1 ? "app" : "apps"}` : "", all > 0 ? `${all} ${all === 1 ? "card" : "cards"}` : ""].filter(Boolean);
   return (
     <p className="flex flex-wrap items-center justify-center gap-x-3 text-sm text-ink-60">
-      <span>{parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]} hidden from your dashboard.</span>
+      <span role="status">{done ? ALL_BACK : `${parts.join(" and ")} hidden just for you.`}</span>
+      {/* One button, which keeps the keyboard through both. */}
       <button
         type="button"
-        onClick={showAll}
+        onClick={done ? undo : back}
         className="min-h-11 rounded-lg px-1 font-semibold text-ink-90 underline decoration-[var(--accent-from)] decoration-2 underline-offset-4"
       >
-        Back to the site&apos;s layout
+        {done ? "Undo" : "Back to the site's layout"}
       </button>
     </p>
   );

@@ -123,8 +123,10 @@ export const cardsFor = (widget: LayoutWidget): number =>
 const cardGridClass = (widget: LayoutWidget, gap: string): string =>
   `grid ${gap} ${CARD_COLS[cardsFor(widget)] ?? CARD_COLS[1]}`;
 // Apps on a phone: two across as compact tiles (#642), whatever the widget's
-// width says on a larger screen.
-const appGridClass = (widget: LayoutWidget): string => `${cardGridClass(widget, "gap-4")} on-phone:grid-cols-2 on-phone:gap-2`;
+// width says on a larger screen; one while customizing, whose pin left a name
+// room for five letters (#1392).
+const appGridClass = (widget: LayoutWidget, customizing: boolean): string =>
+  `${cardGridClass(widget, "gap-4")} ${customizing ? "" : "on-phone:grid-cols-2"} on-phone:gap-2`;
 export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
   greeting: (_, { data, boardTitle }) =>
     boardTitle ? (
@@ -309,7 +311,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     const hide = editing ? null : <GroupHide id={widget.id} name={title} />;
     const grid = (box: { id?: string; className?: string } = {}) => (
       <TilesBox id={box.id} className={`${box.className ?? ""} ${groupHidden ? "opacity-50" : ""}`}>
-        <div className={appGridClass(widget)}>
+        <div className={appGridClass(widget, customizing)}>
           {list.map((app) => (
             <AppCard key={app.id} app={app} hideable />
           ))}

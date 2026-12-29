@@ -113,10 +113,12 @@ describe("the bottom bar (#641)", () => {
     expect(links[0].textContent).toBe("Settings");
     expect(document.activeElement).toBe(links[0]);
     // Tab from the last item comes round to the first, not out to the page.
-    const items = within(sheet).getAllByRole("link");
-    items.at(-1)!.focus();
+    // There's no layout here to say which are on show.
+    const shown = vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);
+    links.at(-1)!.focus();
     await user.tab();
-    expect(sheet.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(links[0]);
+    shown.mockRestore();
     await user.keyboard("{Escape}");
     expect(document.activeElement).toBe(menu);
   });
@@ -196,6 +198,26 @@ describe("the bottom bar (#641)", () => {
     render(<SiteBarClient {...props} boards={[{ ...props.boards[0], name: "Family" }, props.boards[1]]} />);
     await user.click(within(bar()).getByRole("button", { name: "Menu" }));
     expect(within(screen.getByRole("dialog", { name: "Menu" })).getAllByRole("link").map((l) => l.textContent)).toEqual(["Family", "Media", "Help"]);
+  });
+
+  // #1392: it was the last thing there, under every board and page.
+  it("has Customize above the boards and pages, lit while it's open", async () => {
+    const user = userEvent.setup();
+    render(
+      <CustomizeProvider>
+        <SiteBarClient {...props} />
+      </CustomizeProvider>
+    );
+    const open = async () => {
+      await user.click(within(bar()).getByRole("button", { name: "Menu" }));
+      return within(screen.getByRole("dialog", { name: "Menu" }));
+    };
+    const sheet = await open();
+    const customize = sheet.getByRole("button", { name: "Customize" });
+    expect(customize.compareDocumentPosition(sheet.getByRole("link", { name: "Media" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(customize.className).not.toContain("--accent-from");
+    await user.click(customize);
+    expect((await open()).getByRole("button", { name: "Customize" }).className).toContain("--accent-from");
   });
 
   it("leaves the layout editor off a board that can't be edited, as My board (#643)", async () => {
