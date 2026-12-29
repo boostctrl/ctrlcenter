@@ -528,7 +528,7 @@ async function loadAttention(ctx: LoadContext): Promise<Loaded> {
   // One that can't be worked out loses the card, not the board, as a tile's.
   const linesOf = (entries: MonitorEntry[], waiting: boolean): AttentionIntegrations | null => {
     try {
-      return { ...attentionLines(entries, { access, integrations: site.integrations, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" }), waiting };
+      return { ...attentionLines(entries, { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" }), waiting };
     } catch {
       return null;
     }

@@ -4,7 +4,7 @@
 // ring is red where a tile's `alert` is; each red tile says why here.
 //
 // No "use client": the Overview gathers it on the server.
-import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
+import type { MonitorEntry } from "@/lib/monitor";
 import type { DetailResult } from "@/lib/monitor-detail";
 import { serviceState } from "@/lib/monitor-state";
 import { troubleLine } from "@/lib/service-errors";
@@ -141,23 +141,11 @@ export function integrationTrouble(e: MonitorEntry, now: number | null): Trouble
   return out;
 }
 
-// All that's wrong across the integrations, in their order, each with whose
-// it is: what the Integrations deck lists and counts, and a board's Needs a
-// look card with it (#1230). A red integration's amber trouble is left out:
-// it's red, and says why.
-export type FoundTrouble = Trouble & { entry: MonitorEntry };
-export function snapshotTrouble(snapshot: MonitorSnapshot, now: number | null): FoundTrouble[] {
-  return snapshot.flatMap((entry) => {
-    const all = integrationTrouble(entry, now);
-    const isRed = all.some((t) => t.tone === "down");
-    return all.filter((t) => !isRed || t.tone === "down").map((t) => ({ ...t, entry }));
-  });
-}
-
-// The same, the worst first: red before amber, as only the first few show,
-// then by kind, each kind in the integrations' order. A failing drive or a
-// critical alert goes with a NAS's own alerts, ahead of what can't be
-// reached: they were in "and 14 more" (#1136).
+// The worst first: red before amber, as only the first few show, then by
+// kind, each kind in the integrations' order. A failing drive or a critical
+// alert goes with a NAS's own alerts, ahead of what can't be reached: they
+// were in "and 14 more" (#1136). A board's Needs a look card is in this order
+// too (#1230).
 export function worstFirst<T extends Trouble>(found: readonly T[]): T[] {
   const red = (t: Trouble) => (t.tone === "down" ? 0 : 1);
   const rank = (t: Trouble) => TROUBLE_ORDER.indexOf(t.pressing ? "alert" : t.kind);

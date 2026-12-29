@@ -17,7 +17,7 @@ import { serviceTrouble } from "@/lib/service-errors";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
-import { integrationTrouble, snapshotTrouble, TROUBLE_ORDER, worstFirst, worthALook, type Trouble, type TroubleKind } from "./trouble";
+import { integrationTrouble, TROUBLE_ORDER, worstFirst, worthALook, type Trouble, type TroubleKind } from "./trouble";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useAppLink } from "@/components/useAppLink";
 
@@ -594,7 +594,12 @@ export function deckTrouble(
   problems: Problem[];
 } {
   const stale = snapshot.filter((e) => serviceState(e) === "stale").length;
-  const found = snapshotTrouble(snapshot, now);
+  // A red integration's amber trouble isn't listed: it's red, and says why.
+  const found = snapshot.flatMap((e) => {
+    const all = integrationTrouble(e, now);
+    const isRed = all.some((t) => t.tone === "down");
+    return all.filter((t) => !isRed || t.tone === "down").map((t) => ({ ...t, entry: e }));
+  });
   const sorted = worstFirst(found);
   // A line that stands for several counts as them (Unraid's unread past
   // the latest it read).

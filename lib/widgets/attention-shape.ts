@@ -9,13 +9,16 @@ export const ATTENTION_LISTED = 8;
 // read, amber as the Monitor's dot for it is; or worth a look.
 export type AttentionLevel = "down" | "stale" | "warn";
 
+// `more`, how much else is wrong with the same one, for the admin; `pressing`,
+// that it goes ahead of an app that's down: a drive or a pool, an alert its
+// service raised, a VPN guard. `href`, where the admin puts it right.
 export type AttentionLine = {
   level: AttentionLevel;
   name: string;
   says: string;
-  // Its page, for the admin only, and whether that's the service itself.
+  more?: number;
+  pressing?: true;
   href?: string;
-  newTab?: true;
 };
 
 // `lines`, the worst first and no more than the card can show; `beyond`, how

@@ -7,7 +7,6 @@ import SectionTitle from "../SectionTitle";
 import { SiteLink } from "../SiteHref";
 import { useActiveIncidents, useBoardStatusStyle, useStatusHealth, useStatuses } from "../StatusProvider";
 import { STATE_DOT, TONE_DOT, downDuration } from "../StatusTimeline";
-import { useAppLink } from "../useAppLink";
 import { useNow } from "../useNow";
 import { ADMIN_HOME, PROBLEMS_HREF } from "@/lib/admin-nav";
 import { CANT_CHECK_WORDS, CHECKING_WORDS, WAITING_WORDS, isOutage, type AppStatus } from "@/lib/status";
@@ -17,8 +16,9 @@ import { ATTENTION_LISTED, type AttentionIntegrations, type AttentionLine } from
 
 type Line = AttentionLine & { app?: true };
 
-// A Needs a look card (#1230): one line for each thing that's down, can't be
-// reached or is worth a look, the worst first, or one saying nothing is.
+// A Needs a look card (#1230): one line for each app or integration that's
+// down, can't be reached or is worth a look, the worst first, or one saying
+// nothing is.
 // `integrations` are built on the server, of what this viewer may see
 // (lib/widgets/attention.ts); the apps are theirs too, and how they are comes
 // with the checks the whole page shares.
@@ -44,8 +44,9 @@ export default function AttentionWidget({
     return s && !s.pending ? [{ ...a, s }] : [];
   });
   const appLine = (id: string, name: string, level: Line["level"], says: string): Line => ({ app: true, level, name, says, href: `/status/${encodeURIComponent(id)}` });
-  const of = (level: Line["level"]) => integrations.lines.filter((l) => l.level === level);
+  const of = (level: Line["level"], pressing = false) => integrations.lines.filter((l) => l.level === level && (l.pressing ?? false) === pressing);
   const lines: Line[] = [
+    ...of("down", true),
     ...known.filter(({ s }) => isOutage(s)).map(({ id, name, s }) => appLine(id, name, "down", downWords(s, now))),
     ...of("down"),
     ...of("stale"),
@@ -146,8 +147,7 @@ const MARK: Record<Line["level"], { dot: string; bar: string; words: string }> =
 
 // A line, a link where there's a page of it for them. The name over what's
 // wrong, or beside it where the card has room for both.
-function Row({ line: { app, level, name, says, href, newTab }, bar }: { line: Line; bar: boolean }) {
-  const appLink = useAppLink();
+function Row({ line: { app, level, name, says, more, href }, bar }: { line: Line; bar: boolean }) {
   const mark = MARK[level];
   const look = `relative -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 off-phone:not-pointer-coarse:min-h-9 ${bar ? `state-bar pl-4 [--state-bar-at:0.125rem] ${mark.bar}` : ""}`;
   const body = (
@@ -159,13 +159,20 @@ function Row({ line: { app, level, name, says, href, newTab }, bar }: { line: Li
           {name}
         </span>
         {says && (
-          <span title={says} className="line-clamp-2 text-xs text-ink-70 [overflow-wrap:anywhere]">
-            <span className="sr-only">, </span>
-            {says}
+          // How much more there is stays whole where the words are cut.
+          <span className="flex flex-wrap gap-x-1.5 text-xs text-ink-70">
+            <span title={says} className="line-clamp-2 [overflow-wrap:anywhere]">
+              <span className="sr-only">, </span>
+              {says}
+            </span>
+            {more && (
+              <span className="text-ink-60">
+                <span className="sr-only">, </span>+{more} more
+              </span>
+            )}
           </span>
         )}
       </span>
-      {newTab && appLink.target && <span className="sr-only"> (opens in a new tab)</span>}
     </>
   );
   if (!href) return <div className={look}>{body}</div>;
@@ -176,7 +183,7 @@ function Row({ line: { app, level, name, says, href, newTab }, bar }: { line: Li
       {body}
     </SiteLink>
   ) : (
-    <Link href={href} className={link} {...(newTab ? appLink : {})}>
+    <Link href={href} className={link}>
       {body}
     </Link>
   );

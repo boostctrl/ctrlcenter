@@ -133,13 +133,15 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       <>
         <P>
           One list of what wants you, across your apps and integrations: a
-          line each, with what&apos;s wrong and, for an app that&apos;s down,
-          how long it has been. What&apos;s down or broken comes first, then
-          an integration whose last reading is all there is, then what&apos;s
-          only worth a look. It&apos;s what <A href="/admin/integrations">Integrations</A>{" "}
-          has in red or amber, and your apps&apos; status checks. Press a line
-          for its page. It has 8, and says how many more there are; with
-          nothing wrong it&apos;s one line that says so.
+          line each, with the worst of what&apos;s wrong and how much more
+          there is, or how long an app has been down. A service&apos;s own
+          alerts come first, such as a pool&apos;s or a drive&apos;s, then
+          what&apos;s down or broken, then an integration whose last reading is
+          all there is, then what&apos;s only worth a look. It&apos;s what{" "}
+          <A href="/admin/integrations">Integrations</A> has in red or amber,
+          and your apps&apos; status checks. Press a line for its page, or for
+          its settings when it can&apos;t be read. It has 8 lines, and says how
+          many more there are; with nothing wrong it&apos;s one that says so.
         </P>
         <P>
           Only admins get it, until <strong>Who sees it</strong> in its
@@ -147,7 +149,7 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           they see on the Status page, and the integrations a board shows
           them a tile of, in that tile&apos;s words, with no link. A
           kiosk&apos;s <strong>Ambient view</strong> leaves the card out: the
-          ring a Status card gives it says what&apos;s down.
+          ring a Status card gives it says which apps are down.
         </P>
       </>
     ),

@@ -97,6 +97,17 @@ describe("a Needs a look card", () => {
     expect(fetched).toHaveBeenCalledTimes(1);
   });
 
+  it("puts a service's own alert ahead of an app that's down, and says how much more is wrong", async () => {
+    show({
+      results: [down("Wiki"), down("Photos")],
+      integrations: {
+        lines: [line("down", "TrueNAS", "Pool tank is DEGRADED", { pressing: true, more: 2 }), line("down", "Sonarr", "Can't reach it")],
+      },
+    });
+    await screen.findByText("Wiki");
+    expect(rows()).toEqual(["Needs fixing: TrueNAS, Pool tank is DEGRADED, +2 more", "Needs fixing: Wiki, Down", "Needs fixing: Photos, Down", "Needs fixing: Sonarr, Can't reach it"]);
+  });
+
   it("tells anyone but an admin in the household's words, with no link to an integration", async () => {
     show({
       who: "member",

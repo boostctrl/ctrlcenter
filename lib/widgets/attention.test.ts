@@ -8,10 +8,11 @@ const { getMonitorSnapshot } = vi.hoisted(() => ({ getMonitorSnapshot: vi.fn() }
 vi.mock("@/lib/monitor", () => ({ getMonitorSnapshot }));
 
 import { deckTrouble } from "@/components/monitor/CommandDeck";
+import { integrationTrouble } from "@/components/monitor/trouble";
 import type { MonitorEntry } from "../monitor";
 import type { Access, Permission } from "../permissions";
 import { appItemSchema, boardsSchema, integrationSchema, newInstance, type Board, type Integration, type WidgetInstance } from "../schema";
-import { integrationLabels, SERVICE_IDS, type ServiceId } from "../services/ids";
+import { integrationLabels, SERVICE_IDS, SERVICE_META, type ServiceId } from "../services/ids";
 import { asWho } from "../testing/access";
 import { L, NOW, SNAPSHOTS } from "../testing/leak-snapshots";
 import { useScratchConfig as scratchConfig } from "../testing/routes";
@@ -27,42 +28,76 @@ const torrents = (errored: number) => ({
   errored: Array.from({ length: errored }, (_, i) => ({ hash: `h${i}`, name: L(`torrent-${i}`) })),
   stalled: [],
 });
-const told = (entries: MonitorEntry[], access: Access, integrations: Integration[] = []) => attentionLines(entries, { access, integrations, now: NOW, timeZone: "UTC" });
+const told = (entries: MonitorEntry[], access: Access) => attentionLines(entries, { access, now: NOW, timeZone: "UTC" });
 const only = (...can: Permission[]): Access => ({ who: "member", can: new Set(can) });
 
 describe("attentionLines", () => {
   const everything = SERVICE_IDS.map((type) => entry(type, SNAPSHOTS[type]));
   const cut = entry("plex", null, "Couldn't connect");
 
-  it("tells an admin what the deck lists, in its words, its order and its links", () => {
+  it("has a line for each, the worst of it in the deck's words and order, and how much more there is", () => {
     const entries = [entry("qbittorrent", torrents(2)), entry("truenas", SNAPSHOTS.truenas), cut, entry("adguard", { ...(SNAPSHOTS.adguard as object), protectionEnabled: false })];
     const { problems } = deckTrouble(entries, NOW);
-    expect(problems.length).toBeGreaterThan(3);
     const { lines, beyond, of } = told(entries, asWho("admin"));
-    expect(lines).toEqual(problems.map((p) => ({ level: p.tone, name: p.source, says: p.message, href: p.href })));
+    const names = [...new Set(problems.map((p) => p.source))];
+    expect(names).toHaveLength(4);
+    expect(lines.map((l) => l.name)).toEqual(names);
+    for (const l of lines) {
+      const its = problems.filter((p) => p.source === l.name);
+      expect([l.level, l.says]).toEqual([its[0].tone, its[0].message]);
+      expect(l.more ?? 0).toBeGreaterThanOrEqual(its.length - 1);
+    }
     expect([beyond, of]).toEqual([0, 4]);
   });
 
-  it("agrees with the deck on what's wrong with every kind, however many there are", () => {
-    const { problems } = deckTrouble(everything, NOW);
+  it("counts as the Integrations page's Problems does, however much is wrong with one", () => {
+    const wrong = everything.filter((e) => integrationTrouble(e, NOW).length > 0);
     const { lines, beyond } = told(everything, asWho("admin"));
     expect(lines).toHaveLength(ATTENTION_LISTED);
-    expect(lines.length + beyond).toBe(problems.length);
-    expect(lines.map((l) => l.says)).toEqual(problems.slice(0, ATTENTION_LISTED).map((p) => p.message));
+    expect(lines.length + beyond).toBe(wrong.length);
+    expect(new Set(lines.map((l) => l.name)).size).toBe(lines.length);
+  });
+
+  it("counts what's amber behind something red, which the deck leaves out", () => {
+    const home = (over: object) => entry("homeassistant", { ...(SNAPSHOTS.homeassistant as object), repairs: [], repairCounts: { red: 0, amber: 0 }, notifications: [], notificationCount: 0, problems: [], ...over });
+    const blinds = { id: "b", domain: "automation", integration: "Automation", severity: "error", title: "Automation Morning blinds failed to set up", at: null, breaksIn: null };
+    const leak = { id: "w", title: "Water leak under the sink", at: null };
+    const bare = integrationTrouble(home({}), NOW).length;
+    const [line] = told([home({ repairs: [blinds], repairCounts: { red: 1, amber: 0 }, notifications: [leak], notificationCount: 4 })], asWho("admin")).lines;
+    expect(line).toMatchObject({ level: "down", says: blinds.title, more: 4 + bare });
   });
 
   it("puts one whose last reading is all there is after the red and before the amber", () => {
     const { lines } = told([entry("qbittorrent", torrents(1)), entry("jellyfin", { ...(SNAPSHOTS.jellyfin as object), streamCount: 0 }, "Timed out"), cut], asWho("admin"));
-    expect(lines.map((l) => [l.level, l.name, l.says])).toEqual([
-      ["down", "plex", "Can't reach it"],
-      ["stale", "jellyfin", "It took too long to answer"],
-      ["warn", "qbittorrent", `A torrent errored: ${L("torrent-0")}`],
+    expect(lines.map((l) => [l.level, l.name, l.says, l.more])).toEqual([
+      ["down", "plex", "Can't reach it", undefined],
+      ["stale", "jellyfin", "It took too long to answer", undefined],
+      ["warn", "qbittorrent", `A torrent errored: ${L("torrent-0")}`, undefined],
+    ]);
+    // What was wrong as of that reading counts too: ahead of it when it's
+    // broken, and behind it when it's only worth a look.
+    const old = told([entry("qbittorrent", torrents(1), "Timed out"), entry("adguard", { ...(SNAPSHOTS.adguard as object), protectionEnabled: false }, "Timed out")], asWho("admin"));
+    expect(old.lines.map((l) => [l.level, l.name, l.says, l.more])).toEqual([
+      ["down", "adguard", expect.stringMatching(/protection/i), 1],
+      ["stale", "qbittorrent", "It took too long to answer", 1],
     ]);
   });
 
-  it("opens a lighter one's own page in a new tab, as its tile does", () => {
-    const deluge = integrationSchema.parse({ id: "deluge", type: "deluge", url: "http://d", password: "p" });
-    expect(told([entry("deluge", null, "Couldn't connect")], asWho("admin"), [deluge]).lines[0]).toMatchObject({ href: "/admin/integrations/deluge", newTab: true });
+  it("leads to where it's put right: its settings when it can't be read, else its page, or the list for a lighter one", () => {
+    const where = (e: MonitorEntry) => told([e], asWho("admin")).lines[0].href;
+    expect(where(cut)).toBe("/admin/integrations?edit=plex");
+    expect(where(entry("deluge", null, "Couldn't connect"))).toBe("/admin/integrations?edit=deluge");
+    expect(where(entry("jellyfin", SNAPSHOTS.jellyfin, "Timed out"))).toBe("/admin/integrations?edit=jellyfin");
+    expect(where(entry("qbittorrent", torrents(1)))).toBe("/admin/integrations/qbittorrent");
+    const lite = everything.find((e) => SERVICE_META[e.type].lite && integrationTrouble(e, NOW).length > 0)!;
+    expect(where(lite)).toBe("/admin/integrations?show=problems");
+  });
+
+  it("marks a service's own alert, which goes ahead of an app that's down", () => {
+    const pressing = (e: MonitorEntry) => told([e], asWho("admin")).lines[0].pressing;
+    expect(pressing(entry("truenas", { ...(SNAPSHOTS.truenas as object), alerts: [{ level: "critical", message: "Pool tank is DEGRADED" }] }))).toBe(true);
+    expect(pressing(cut)).toBeUndefined();
+    expect(pressing(entry("truenas", { ...(SNAPSHOTS.truenas as object), alerts: [{ level: "warning", message: "An update is available" }], pools: [] }))).toBeUndefined();
   });
 
   it.each(["member", "visitor"] as const)("tells a %s nothing that came from a service, and links nowhere", (who) => {
