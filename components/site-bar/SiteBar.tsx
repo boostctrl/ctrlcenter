@@ -55,8 +55,9 @@ export default async function SiteBar({
   const dashboard = await dashboardOf(viewer);
   const nav = navPages(config, viewer, access, dashboard?.start ?? null, Boolean(dashboard?.mine));
   const settings = config.settings;
-  // An admin's menu says which boards only admins see, and which are empty (#1343).
-  const noteOf = new Map(isAdmin ? config.boards.map((b) => [b.id, boardNote(b, config)] as const) : []);
+  // An admin's menu says which boards are empty, and which only admins see (#1343).
+  const others = [site.signedInAccess, site.visitorAccess];
+  const noteOf = new Map(isAdmin ? config.boards.map((b) => [b.id, boardNote(b, { ...config, others })] as const) : []);
   const boards: MenuPlace[] = nav.boards.map((b) => ({
     id: b.id,
     name: b.name,

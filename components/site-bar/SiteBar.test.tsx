@@ -11,9 +11,11 @@ vi.mock("@/lib/account-prefs", () => ({ dashboardOf: async () => null }));
 const { default: SiteBar } = await import("./SiteBar");
 
 const config = configSchema.parse({
+  widgets: [{ id: "rules", type: "notes", content: "Be kind." }],
   boards: [
     { id: "home", name: "Home", visibility: "public" },
-    { id: "attic", name: "Attic", visibility: "private" },
+    { id: "attic", name: "Attic", visibility: "private", layout: { sections: [{ widget: "rules" }] } },
+    { id: "new", name: "New", visibility: "private" },
   ],
 });
 const show = async (current: SiteBarCurrent, { viewer = null, onBoard = false }: { viewer?: unknown; onBoard?: boolean } = {}) => {
@@ -41,12 +43,12 @@ describe("the way back to a wall screen, under the site bar", () => {
 // #1343: the menu had nothing to tell one from the others by.
 describe("the boards in the menu", () => {
   const boards = (isAdmin: boolean) => {
-    const site = { config, viewer: { account: { id: "sam", name: "Sam", groups: [] }, isAdmin }, isAdmin, access: { can: new Set(), who: isAdmin ? "admin" : "member" } } as unknown as Parameters<typeof SiteBar>[0]["site"];
+    const site = { config, viewer: { account: { id: "sam", name: "Sam", groups: [] }, isAdmin }, isAdmin, access: { can: new Set(), who: isAdmin ? "admin" : "member" }, signedInAccess: { can: new Set(), who: "member" }, visitorAccess: { can: new Set(), who: "visitor" } } as unknown as Parameters<typeof SiteBar>[0]["site"];
     return SiteBar({ site, current: null, here: "/" }).then((bar) => render(bar).getByRole("navigation").textContent);
   };
 
-  it("are marked for an admin, where only admins see one, and for nobody else", async () => {
-    expect(await boards(true)).toBe("Home: Empty, Attic: Only admins");
+  it("are marked for an admin, where one's empty or only admins see it, and for nobody else", async () => {
+    expect(await boards(true)).toBe("Home: Empty, Attic: Only admins, New: Empty");
     cleanup();
     expect(await boards(false)).toBe("Home");
   });

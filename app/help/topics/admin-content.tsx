@@ -363,9 +363,10 @@ export function Boards() {
           whoever it&apos;s set for: it joins everyone else&apos;s menu, and
           opens for them, once it has a widget on show. A wall screen already
           on it stays there, and shows what you add within a minute. Your
-          menu marks it <strong>Only admins</strong>, as it does a board set
-          for admins alone, and <strong>Empty</strong> one whose cards have
-          nothing in them, which everyone else finds by opening it.
+          menu marks it <strong>Empty</strong>, as it does one whose cards
+          have nothing in them. It marks <strong>Only admins</strong> a board
+          with something on it that nobody else sees: one set for admins
+          alone, or whose cards all are.
         </P>
         <P>
           With more than one board, the site bar&apos;s menu (the bottom

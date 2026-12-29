@@ -259,7 +259,7 @@ export default function BottomBar({
       </span>
       {/* Wraps: a long board name is read whole (#793). */}
       <span className="min-w-0 [overflow-wrap:anywhere]">{p.name}</span>
-      {p.note && <PlaceNote note={p.note} unlessPinned={p.unlessPinned} />}
+      {p.note && <PlaceNote note={p.note} unlessPinned={p.unlessPinned} pinned={p.pinned} />}
     </Link>
   );
 

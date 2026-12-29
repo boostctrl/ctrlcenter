@@ -3,14 +3,16 @@ import { useFavorites } from "../PrefsProvider";
 // A place's note, at the end of its line in the menu and the phone's
 // sheet: My board's "Only you" (#643), and for an admin a board only admins
 // see, or an empty one (#1343). `unlessPinned`: one whose Favorites are all it
-// has is empty for whoever has none pinned.
-export default function PlaceNote({ note, unlessPinned = false }: { note: string; unlessPinned?: boolean }) {
-  return unlessPinned ? <UnlessPinned note={note} /> : <Note note={note} />;
+// has is empty for whoever has none pinned, and `pinned`, if anything, for
+// whoever has some.
+export default function PlaceNote({ note, unlessPinned = false, pinned }: { note: string; unlessPinned?: boolean; pinned?: string }) {
+  return unlessPinned ? <UnlessPinned note={note} pinned={pinned} /> : <Note note={note} />;
 }
 
-function UnlessPinned({ note }: { note: string }) {
+function UnlessPinned({ note, pinned }: { note: string; pinned?: string }) {
   const { favorites } = useFavorites();
-  return favorites.length === 0 ? <Note note={note} /> : null;
+  const said = favorites.length === 0 ? note : pinned;
+  return said ? <Note note={said} /> : null;
 }
 
 function Note({ note }: { note: string }) {

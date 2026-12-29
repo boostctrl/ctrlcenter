@@ -7,13 +7,13 @@ const { default: PlaceNote } = await import("./PlaceNote");
 
 // #1343: a board with nothing but Favorites is empty for whoever has none.
 it("is left out for someone with favorites pinned, where that's what it goes by", () => {
-  const said = (unlessPinned?: boolean) => {
-    const { container, unmount } = render(<PlaceNote note="Empty" unlessPinned={unlessPinned} />);
+  const said = (unlessPinned?: boolean, pinned?: string) => {
+    const { container, unmount } = render(<PlaceNote note="Empty" unlessPinned={unlessPinned} pinned={pinned} />);
     const text = container.textContent;
     unmount();
     return text;
   };
-  expect([said(), said(true)]).toEqual([", Empty", ", Empty"]);
+  expect([said(), said(true), said(true, "Only admins")]).toEqual([", Empty", ", Empty", ", Empty"]);
   favorites.push("plex");
-  expect([said(), said(true)]).toEqual([", Empty", ""]);
+  expect([said(), said(true), said(true, "Only admins")]).toEqual([", Empty", "", ", Only admins"]);
 });

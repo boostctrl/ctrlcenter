@@ -1,6 +1,7 @@
 import type { LayoutWidget } from "./layout";
+import { whyBlank } from "./blank-cards";
 import { appMatches, statusMatches } from "./groups";
-import { monitoredApps, type AppItem, type BookmarkItem, type Config } from "./schema";
+import { boardApps, monitoredApps, type AppItem, type BookmarkItem, type Config, type WidgetInstance } from "./schema";
 import { NO_MEDIA_CARDS, isMediaCard, mediaCardShownTo, type MediaCardAudiences } from "./media-access";
 import type { Access } from "./permissions";
 import { tileShownTo } from "./visibility";
@@ -42,6 +43,14 @@ export function hasSomeOf(w: Config["widgets"][number], apps: readonly AppItem[]
   return true;
 }
 
+// Whether a card has nothing in it for anyone, by what it's set to (#1343):
+// one whose calendar or feed has nothing on today isn't blank, nor is a
+// calendar with no address that's set to show the holidays, say.
+export function isBlank(w: WidgetInstance, apps: readonly AppItem[], bookmarks: readonly Pick<BookmarkItem, "group">[]): boolean {
+  if (w.type === "calendar" && w.sources.length > 0) return false;
+  return whyBlank(w) !== null || !hasSomeOf(w, w.type === "status" ? apps : boardApps([...apps]), bookmarks);
+}
+
 // The cards with something on them and none of it this viewer's (#1330): an
 // apps card whose apps are all for members, say, on a wall screen. `theirs`
 // is what's left of `all` for them.
@@ -53,7 +62,7 @@ export function emptiedFor(instances: Config["widgets"], all: Items, theirs: Ite
 // A card set for someone other than this viewer, whatever else they see:
 // an integration tile not set for them, an API widget that isn't public, a
 // card of the Media page's that isn't for them.
-function setForOthers(w: Config["widgets"][number], access: Access, media: MediaCardAudiences): boolean {
+export function setForOthers(w: Config["widgets"][number], access: Access, media: MediaCardAudiences): boolean {
   if (access.who === "admin") return false;
   return (w.type === "integration" && !tileShownTo(w, access)) || (w.type === "api" && w.visibility !== "public") || (isMediaCard(w.type) && !mediaCardShownTo(media[w.type], access));
 }

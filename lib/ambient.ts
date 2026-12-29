@@ -9,12 +9,13 @@
 // and tests.
 
 import { DAY_MS, dayKeyAt, eventDayKey, eventOverAt, type CalendarEvent } from "./calendar";
-import { formatInZone, isCalendarDate, isValidTimeZone, normalizeIntlSpaces, timeOpts, type TimeFormat } from "./datetime";
+import { formatInZone, isCalendarDate, normalizeIntlSpaces, timeOpts, type TimeFormat } from "./datetime";
 import { formatBytes } from "./format";
 import type { AppStatus } from "./status";
 import type { CurrentWeather } from "./weather";
 import type { WidgetType } from "./layout";
 import type { AppItem, CalendarExtra, SkyPart, WidgetInstance } from "./schema";
+import { whyBlank } from "./blank-cards";
 import { statusMatches } from "./groups";
 import type { ApiResult } from "./api-widget";
 import type { SkyData } from "./sky";
@@ -135,31 +136,6 @@ export type AmbientPlan = {
 // What a calendar's card shows beside its events, in the words of its plan.
 const EXTRA_WORDS: Record<CalendarExtra, string> = { holidays: "public holidays", notices: "announcements", countdowns: "countdowns", episodes: "episodes", movies: "films" };
 
-// Why a widget with nothing in it yet isn't drawn, or null when it has
-// something. The board leaves these out too.
-function emptyReason(w: WidgetInstance): string | null {
-  switch (w.type) {
-    case "calendar":
-      return w.url.trim() === "" ? "It has no calendar address yet." : null;
-    case "feed":
-      return w.urls.every((u) => u.trim() === "") ? "It has no feed address yet." : null;
-    case "notes":
-      return w.content.trim() === "" ? "The note is empty." : null;
-    case "countdown":
-      return w.items.some((i) => isCalendarDate(i.date)) ? null : "It has no dates yet.";
-    case "worldClocks":
-      return w.items.some((i) => isValidTimeZone(i.timeZone.trim())) ? null : "It has no time zones yet.";
-    case "integration":
-      return w.integration === "" ? "No integration is picked for it yet." : null;
-    case "api":
-      return w.url.trim() === "" ? "It has no address yet." : null;
-    case "sky":
-      return w.parts.length === 0 ? "Nothing on it is switched on." : null;
-    default:
-      return null;
-  }
-}
-
 // Why a kiosk, which is signed out, doesn't get a card of the Media page's,
 // or null when it does.
 const mediaWhyNot = (audience: MediaCardAudience): string | null =>
@@ -217,7 +193,7 @@ export function ambientPlan(
     const label = names[i];
     const out = (why: string) => plan.leavesOut.push({ id: r.id, label, why });
     const form = AMBIENT_FORMS[r.type];
-    const empty = emptyReason(w);
+    const empty = whyBlank(w);
     const beside = unaddressedShows(w);
     if ((w.type === "integration" || w.type === "api") && w.visibility !== "public")
       out(
