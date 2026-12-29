@@ -13,6 +13,8 @@ import {
   cardLookSchema,
   groupSchema,
   integrationSchema,
+  MAX_SENSORS,
+  sensorEntitySchema,
   settingsSchema,
   themeEntrySchema,
   themeSchema,
@@ -163,8 +165,8 @@ function walk(schema: z.ZodType, value: unknown, where: string, out: UnreadEntry
 // The parts of a theme the read replaces with the default, or drops, when it
 // doesn't know the value (#1286): each has a `.catch()`, so the theme parses
 // and nothing else here hears of it. A theme's, a card's own look's (#831),
-// a card's title and the holidays' country (#1261), and an app's figures
-// (#1231); the other settings and rows with one aren't said yet.
+// a card's title and the holidays' country (#1261), an app's figures (#1231)
+// and what a card of sensors calls each (#1233); the other settings and rows with one aren't said yet.
 function lookReplaced(schema: z.ZodType, value: unknown, where: string, path: (string | number)[], out: UnreadEntry[]): void {
   const s = peel(schema);
   if (!isPlainObject(value) || !(s instanceof z.ZodObject)) return;
@@ -196,6 +198,19 @@ function cardTitle(row: unknown): z.ZodType {
   const options = widgetInstanceSchema.options as z.ZodObject[];
   const title = options.find((o) => o.safeParse(row).success)?.shape.title as z.ZodType | undefined;
   return z.object(title ? { title } : {});
+}
+
+// What a card of sensors calls each of them, and that it has more than it
+// shows (#1233).
+function sensorsOf(row: unknown, name: string, path: (string | number)[], out: UnreadEntry[]): void {
+  if (!isPlainObject(row) || row.type !== "sensors" || !Array.isArray(row.entities)) return;
+  let read = 0;
+  row.entities.forEach((e, i) => {
+    if (!sensorEntitySchema.safeParse(e).success) return;
+    read += 1;
+    lookReplaced(sensorEntitySchema, filled(e), rowName(e, i, `${name}.entities`), [...path, "entities", i], out);
+  });
+  if (read > MAX_SENSORS) out.push({ what: `${name}.entities`, why: `it has ${read}, and a card shows ${MAX_SENSORS}` });
 }
 
 // `section` without the keys left blank, which mean none and not a mistake.
@@ -242,6 +257,7 @@ export function unreadRows(file: unknown, config: Config): UnreadEntry[] {
       if (key === "apps") lookReplaced(appFigures, filled(row), name, [key, i], out);
       if (key === "widgets") {
         lookReplaced(cardTitle(row), filled(row), name, [key, i], out);
+        sensorsOf(row, name, [key, i], out);
         const parts: UnreadEntry[] = [];
         lookReplaced(cardLook, row, name, [key, i], parts);
         // Not one whose whole look isn't one (`look: none`).

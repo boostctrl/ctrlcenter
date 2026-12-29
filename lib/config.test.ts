@@ -573,6 +573,27 @@ describe("what the read can't take (#885)", () => {
     expect(await fs.readFile(configPath, "utf8")).toContain("holidays: us }");
   });
 
+  it("says which sensor's name is too long, and that a card has more than it shows, and keeps both (#1233)", async () => {
+    const long = "x".repeat(61);
+    const more = Array.from({ length: 12 }, (_, i) => `      - { id: sensor.n${i} }`);
+    await fs.writeFile(
+      configPath,
+      ["schemaVersion: 3", "widgets:", "  - id: house", "    type: sensors", "    integration: ha", "    entities:", `      - { id: lock.front_door, name: ${long} } # too long`, ...more, ""].join("\n"),
+      "utf8"
+    );
+    const said = [
+      { what: 'card "house".entities "lock.front_door".name', why: "A sensor's name is 60 characters at most" },
+      { what: 'card "house".entities', why: "it has 13, and a card shows 12" },
+    ];
+    expect(await config.unreadConfigEntries()).toMatchObject(said);
+    const { widgets } = await config.readConfigInternal();
+    await config.saveWidget({ ...widgets[0], title: "Around the house" } as (typeof widgets)[number]);
+    const after = await fs.readFile(configPath, "utf8");
+    expect(after).toContain("title: Around the house");
+    expect(after).toContain(`name: ${long} } # too long`);
+    expect(await config.unreadConfigEntries()).toMatchObject(said);
+  });
+
   it("says which part of a card's look it doesn't know, reads that part as the theme's, and keeps it (#831)", async () => {
     await fs.writeFile(
       configPath,

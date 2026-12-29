@@ -25,6 +25,26 @@ describe("a sensors card", () => {
     expect(screen.queryAllByRole("button").concat(screen.queryAllByRole("link"), screen.queryAllByRole("switch"))).toEqual([]);
   });
 
+  it("runs down each column in turn, with none left empty", () => {
+    const columns = (n: number) => {
+      const { unmount } = show({ rows: Array.from({ length: n }, (_, i) => ({ name: `Room ${i}`, says: { value: "1" } })) });
+      const { style } = screen.getAllByRole("term")[0].closest("dl")!;
+      const of = [2, 3].map((most) => [style.getPropertyValue(`--c${most}`), style.getPropertyValue(`--r${most}`)].join("x"));
+      unmount();
+      return of;
+    };
+    expect(columns(1)).toEqual(["1x1", "1x1"]);
+    expect(columns(2)).toEqual(["2x1", "2x1"]);
+    expect(columns(4)).toEqual(["2x2", "2x2"]);
+    expect(columns(5)).toEqual(["2x3", "3x2"]);
+    expect(columns(12)).toEqual(["2x6", "3x4"]);
+  });
+
+  it("leads the admin to where it's put right", () => {
+    show({ rows: [], note: { says: "Home Assistant is turned off.", fix: { href: "/admin/integrations?edit=ha", label: "Open its settings" } } });
+    expect(screen.getByRole("link", { name: "Open its settings" }).getAttribute("href")).toBe("/admin/integrations?edit=ha");
+  });
+
   it("says when its states are from while they can't be read, and only why when it has none", () => {
     const at = new Date();
     at.setHours(0, 5, 0, 0);

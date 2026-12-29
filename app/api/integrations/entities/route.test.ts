@@ -60,6 +60,6 @@ describe("GET /api/integrations/entities", () => {
   });
   it("says why one couldn't be read", async () => {
     const { status, body } = await ask("shed", admin);
-    expect([status, body.error]).toEqual([502, expect.stringContaining("Can’t read Home Assistant: ")]);
+    expect([status, body.error]).toEqual([502, expect.stringContaining("Can’t read Home Assistant 2: ")]);
   });
 });

@@ -85,18 +85,15 @@ const integrationContent = {
 // them still saves.
 export const MAX_SENSORS = 12;
 export const MAX_SENSOR_NAME = 60;
+export const sensorEntitySchema = z.object({
+  id: z.string().max(255).regex(/^[a-z0-9_]+\.[a-z0-9_]+$/),
+  name: z.string().max(MAX_SENSOR_NAME, `A sensor's name is ${MAX_SENSOR_NAME} characters at most`).optional().catch("").default(""),
+});
 const sensorsContent = {
   title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).optional().catch("").default(""),
   integration: z.string().max(64).optional().catch("").default(""),
   // "lock.front_door".
-  entities: lenientArray(
-    z.object({
-      id: z.string().max(255).regex(/^[a-z0-9_]+\.[a-z0-9_]+$/),
-      name: z.string().max(MAX_SENSOR_NAME).optional().catch("").default(""),
-    })
-  )
-    .optional()
-    .default([]),
+  entities: lenientArray(sensorEntitySchema).optional().default([]),
   visibility: z.enum(TILE_VISIBILITIES).optional().catch("admin").default("admin"),
 };
 

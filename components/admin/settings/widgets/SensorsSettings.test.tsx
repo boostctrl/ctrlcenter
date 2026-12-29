@@ -75,6 +75,14 @@ describe("a sensors card's editor", () => {
     expect(stored.entities.map((x) => x.id)).toEqual(["sensor.hall", "lock.front_door"]);
   });
 
+  // Each one ticked pushed the next from under the pointer (#1233's try-out).
+  it("has what's ticked under the list they're ticked in", async () => {
+    answers([200, { entities }]);
+    render(<Editor from={{ integration: "ha", entities: [{ id: "sensor.hall", name: "" }] }} />);
+    const box = (await screen.findAllByRole("checkbox"))[0];
+    expect(box.compareDocumentPosition(screen.getByText("On the card")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   // One a hand edit put there that the list doesn't offer.
   it("doesn't call a button or a password gone", async () => {
     answers([200, { entities, others: ["button.doorbell"] }]);
@@ -119,7 +127,9 @@ describe("a sensors card's editor", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findAllByRole("checkbox")).toHaveLength(4);
     unmount();
-    render(<Editor integrations={[]} />);
+    render(<Editor integrations={[]} from={{ integration: "ha" }} />);
+    // With none to choose, there's no choosing.
+    expect(screen.queryByLabelText("Home Assistant")).toBeNull();
     expect(screen.getByRole("link", { name: "Integrations" }).getAttribute("href")).toBe("/admin/integrations");
   });
 

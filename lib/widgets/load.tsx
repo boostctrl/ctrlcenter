@@ -481,7 +481,7 @@ async function sensorReads(ctx: NumbersContext): Promise<{ w: InstanceOf<"sensor
   const cards = sensorCards(ctx);
   if (cards.length === 0) return [];
   const { integrations } = await getSiteConfig();
-  const at = { access: ctx.access, now: ctx.now.getTime() };
+  const at = { access: ctx.access, now: ctx.now.getTime(), homes: integrations.some((i) => i.type === "homeassistant") };
   return cards.map((w) => {
     const integration = homeAssistantOf(w.integration, integrations);
     const read = integration ? readSensors(integration, integrations) : Promise.resolve(null);

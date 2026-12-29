@@ -42,12 +42,14 @@ describe("sensorsView", () => {
         { name: "Front door", says: { value: "Locked" } },
         { name: "Downstairs", says: { value: "20.6", unit: "°C" } },
         { name: "Shed", says: { value: "Unavailable", missing: true } },
-        // Its name was made from its id, which is the admin's to read.
-        { name: "Sensor", says: { value: "Unavailable", missing: true } },
       ],
     });
-    // Why the last has nothing to say is the admin's to put right.
+    // The last isn't in Home Assistant, which is the admin's to put right:
+    // anyone else hears of one that's gone only by a name of the card's.
     expect(rowsOf(sensorsView(card(), read(), admin))?.at(-1)).toBe("Gone: Not in Home Assistant");
+    const named = { ...card("members", ["light.gone"]), entities: [{ id: "light.gone", name: "Lamp" }] };
+    expect(rowsOf(sensorsView(named, read(), member))).toEqual(["Lamp: Unavailable"]);
+    expect(sensorsView(card("members", ["light.gone"]), read(), member)).toBeNull();
   });
 
   it("goes to who it's set for, and only with Counts and states", () => {
@@ -63,38 +65,39 @@ describe("sensorsView", () => {
     expect(sensorsView(card(), cut, member)?.note).toEqual({ says: "Can’t be read right now", from: NOW - 29 * MIN });
     expect(rowsOf(sensorsView(card(), cut, member))?.[0]).toBe("Front door: Locked");
     expect(sensorsView(card(), cut, admin)?.note?.says).toBe("Can’t read Home Assistant: Connection refused");
-    // Whether it's still locked is anyone's guess.
-    const long = sensorsView(card(), read({ error: "Connection refused" }, NOW - 31 * MIN), member);
-    expect(long?.note).toEqual({ says: "Can’t be read right now" });
-    expect(rowsOf(long)).toEqual(["Front door: Unavailable", "Downstairs: Unavailable", "Shed: Unavailable", "Sensor: Unavailable"]);
+    // Whether it's still locked is anyone's guess: it says why, and no more.
+    expect(sensorsView(card(), read({ error: "Connection refused" }, NOW - 31 * MIN), member)).toEqual({ rows: [], note: { says: "Can’t be read right now" } });
     // Never read at all, since CtrlCenter started.
-    const never = sensorsView(card(), { ...read({ data: null, error: "Connection refused" }), readings: null }, member);
-    expect(rowsOf(never)?.[1]).toBe("Downstairs: Unavailable");
-    expect(never?.note).toEqual({ says: "Can’t be read right now" });
+    const never = { ...read({ data: null, error: "Connection refused" }), readings: null };
+    expect(sensorsView(card(), never, member)).toEqual({ rows: [], note: { says: "Can’t be read right now" } });
+    expect(sensorsView(card(), never, admin)).toEqual({ rows: [], note: { says: "Can’t read Home Assistant: Connection refused" } });
+    // By its own name, where there are two.
+    const cabin = read({ error: "Connection refused", label: "Cabin by the lake" });
+    expect(sensorsView(card(), cabin, admin)?.note?.says).toBe("Can’t read Cabin by the lake: Connection refused");
   });
 
   it("says Home Assistant is restarting, and takes nothing from one that isn't running as itself", () => {
-    expect(sensorsView(card(), read({ data: { held: "starting" } }, NOW - MIN), member)).toMatchObject({ rows: [{ says: { value: "Locked" } }, {}, {}, {}], note: { says: "Home Assistant is restarting", from: NOW - MIN } });
-    const recovery = sensorsView(card(), read({ data: { held: "recovery" } }), member);
-    expect(recovery?.note).toEqual({ says: "Can’t be read right now" });
-    expect(rowsOf(recovery)?.[0]).toBe("Front door: Unavailable");
+    expect(sensorsView(card(), read({ data: { held: "starting" } }, NOW - MIN), member)).toMatchObject({ rows: [{ says: { value: "Locked" } }, {}, {}], note: { says: "Home Assistant is restarting", from: NOW - MIN } });
+    expect(sensorsView(card(), read({ data: { held: "recovery" } }), member)).toEqual({ rows: [], note: { says: "Can’t be read right now" } });
     expect(sensorsView(card(), read({ data: { held: "recovery" } }), admin)?.note?.says).toContain("recovery mode");
   });
 
   it("tells the admin alone of a Home Assistant that's off or gone", () => {
     const off = read({ configured: false, enabled: false, data: null });
-    expect(sensorsView(card(), off, admin)).toEqual({ rows: [], note: { says: "Home Assistant is off, or has no address yet: see Integrations." } });
-    expect(sensorsView(card(), null, admin)?.rows).toEqual([]);
+    const fix = { href: "/admin/integrations?edit=ha", label: "Open its settings" };
+    expect(sensorsView(card(), off, admin)).toEqual({ rows: [], note: { says: "Home Assistant is turned off.", fix } });
+    expect(sensorsView(card(), read({ configured: false, urlSet: false, data: null }), admin)?.note).toEqual({ says: "Home Assistant has no address yet.", fix });
+    expect(sensorsView(card(), null, admin)?.note?.says).toContain("choose another in its settings");
+    expect(sensorsView(card(), null, { ...admin, homes: false })?.note).toEqual({ says: "No Home Assistant is connected.", fix: { href: "/admin/integrations", label: "Connect it" } });
     expect([sensorsView(card(), off, member), sensorsView(card(), null, member), sensorsView(card("members", []), read(), admin)]).toEqual([null, null, null]);
   });
 
   it("names one by its id to an admin alone", () => {
     const names = (v: SensorsView | null) => v?.rows.map((r) => r.name);
-    const never = { ...read({ data: null, error: "Connection refused" }), readings: null };
-    expect(names(sensorsView(card(), read(), member))).toEqual(["Front door", "Downstairs", "Shed", "Sensor"]);
-    expect(names(sensorsView(card(), read(), admin))?.at(-1)).toBe("Gone");
-    expect(names(sensorsView(card(), never, member))).toEqual(["Sensor", "Downstairs", "Sensor", "Sensor"]);
-    expect(names(sensorsWaiting(card(), member.access))).toEqual(["Sensor", "Downstairs", "Sensor", "Sensor"]);
+    const nameless = { ...read(), readings: { ...read().readings!, entities: new Map([["lock.front_door", e("locked")]]) } };
+    expect(names(sensorsView(card("members", ["lock.front_door"]), nameless, member))).toEqual(["Sensor"]);
+    expect(names(sensorsView(card("members", ["lock.front_door"]), nameless, admin))).toEqual(["Front door"]);
+    expect(names(sensorsWaiting(card(), member.access))).toEqual(["…", "Downstairs", "…", "…"]);
     expect(names(sensorsWaiting(card(), admin.access))).toEqual(["Front door", "Downstairs", "Shed", "Gone"]);
   });
 

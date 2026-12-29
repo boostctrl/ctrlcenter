@@ -3,6 +3,7 @@
 // a tile share: a card costs Home Assistant nothing more. The reading has
 // every entity; what comes out of here has a name, and what it says, for each
 // one picked, and nothing of the rest, of the ids or of the address.
+import { INTEGRATIONS_PATH } from "../admin-nav";
 import { getMonitorSnapshot, type MonitorEntry } from "../monitor";
 import { MAX_SENSORS, type InstanceOf, type Integration } from "../schema";
 import { resolveIntegration } from "../services/resolve";
@@ -13,9 +14,9 @@ import type { Access } from "../permissions";
 import { tileShownTo } from "../visibility";
 
 export type SensorRow = { name: string; says: HaSaid };
-// What's wrong with the reading, where something is, and when the states
-// beside it are from, where they still stand.
-export type SensorsNote = { says: string; from?: number };
+// What's wrong with the reading, where something is; when the states beside it
+// are from, where they still stand; and where the admin puts it right.
+export type SensorsNote = { says: string; from?: number; fix?: { href: string; label: string } };
 export type SensorsView = { rows: SensorRow[]; note?: SensorsNote };
 
 const UNAVAILABLE: HaSaid = { value: "Unavailable", missing: true };
@@ -35,7 +36,7 @@ export async function readSensors(integration: Integration, integrations: Integr
 function troubleOf({ entry, readings }: SensorsRead): string | null {
   if (entry.data?.held) return HELD_WHY[entry.data.held];
   const error = entry.error ?? (readings ? null : COULDNT_CONNECT);
-  return error === null ? null : `Can’t read Home Assistant: ${sayError(error)}`;
+  return error === null ? null : `Can’t read ${entry.label}: ${sayError(error)}`;
 }
 
 // What an entity is called where neither the card nor Home Assistant names it.
@@ -43,33 +44,48 @@ function troubleOf({ entry, readings }: SensorsRead): string | null {
 const unnamed = (id: string, admin: boolean) => (admin ? nameFromId(id) : "Sensor");
 
 // The card for whoever's looking, or null when it isn't theirs or there's
-// nothing they could do about why it's empty. A state is only shown while
-// it's known: past half an hour without a reading "Locked" is a guess.
-export function sensorsView(w: InstanceOf<"sensors">, read: SensorsRead | null, { access, now }: { access: Access; now: number }): SensorsView | null {
+// nothing they could do about why it's empty. A state is only shown while it's
+// known, and past half an hour without a reading "Locked" is a guess: the card
+// then says why, once, rather than "Unavailable" a row, most of them under no
+// name (#1233's try-out). `homes`, whether any Home Assistant is connected.
+export function sensorsView(w: InstanceOf<"sensors">, read: SensorsRead | null, { access, now, homes = true }: { access: Access; now: number; homes?: boolean }): SensorsView | null {
   if (!tileShownTo(w, access) || w.entities.length === 0) return null;
   const admin = access.who === "admin";
-  if (!read) return admin ? { rows: [], note: { says: "Its Home Assistant isn’t connected any more: choose another in its settings." } } : null;
+  const alone = (note: SensorsNote) => (admin ? { rows: [], note } : null);
+  if (!read)
+    return alone(
+      homes
+        ? { says: "Its Home Assistant isn’t connected any more: choose another in its settings." }
+        : { says: "No Home Assistant is connected.", fix: { href: INTEGRATIONS_PATH, label: "Connect it" } }
+    );
   const { entry, readings } = read;
-  if (!entry.configured) return admin ? { rows: [], note: { says: "Home Assistant is off, or has no address yet: see Integrations." } } : null;
+  if (!entry.configured)
+    return alone({
+      says: `${entry.label} ${entry.enabled ? "has no address yet" : "is turned off"}.`,
+      fix: { href: `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(entry.id)}`, label: "Open its settings" },
+    });
   const held = entry.data?.held;
   const wrong = troubleOf(read);
   const stands = readings !== null && held !== "recovery" && held !== "safe" && now - readings.at < CARRIED_MS;
-  const rows = w.entities.slice(0, MAX_SENSORS).map(({ id, name }): SensorRow => {
-    const e = readings?.entities.get(id);
-    return {
-      name: name.trim() || e?.name || unnamed(id, admin),
-      says: !stands ? UNAVAILABLE : e ? haSays(id, e, readings.precisions[id]) : admin ? { value: "Not in Home Assistant", missing: true } : UNAVAILABLE,
-    };
-  });
-  if (wrong === null) return { rows };
-  const says = admin ? wrong : held === "starting" || held === "stopping" ? "Home Assistant is restarting" : "Can’t be read right now";
+  const rows = !stands
+    ? []
+    : w.entities.slice(0, MAX_SENSORS).flatMap(({ id, name }): SensorRow[] => {
+        const e = readings.entities.get(id);
+        if (e) return [{ name: name.trim() || e.name || unnamed(id, admin), says: haSays(id, e, readings.precisions[id]) }];
+        // One that's gone. Without a name of the card's there's nothing to
+        // tell anyone else of it.
+        if (admin) return [{ name: name.trim() || unnamed(id, admin), says: { value: "Not in Home Assistant", missing: true } }];
+        return name.trim() ? [{ name: name.trim(), says: UNAVAILABLE }] : [];
+      });
+  if (wrong === null && stands) return rows.length > 0 ? { rows } : null;
+  const says = admin && wrong ? wrong : held === "starting" || held === "stopping" ? "Home Assistant is restarting" : "Can’t be read right now";
   return { rows, note: { says, ...(stands ? { from: readings.at } : {}) } };
 }
 
 // The rows while they're read for the first time: their names, for as much of
 // the card as is known.
 export const sensorsWaiting = (w: InstanceOf<"sensors">, access: Access): SensorsView => ({
-  rows: w.entities.slice(0, MAX_SENSORS).map(({ id, name }) => ({ name: name.trim() || unnamed(id, access.who === "admin"), says: { value: "…", missing: true } })),
+  rows: w.entities.slice(0, MAX_SENSORS).map(({ id, name }) => ({ name: name.trim() || (access.who === "admin" ? nameFromId(id) : "…"), says: { value: "…", missing: true } })),
 });
 
 // Every entity an admin can put on a card, by name, with what it says now: as
@@ -79,7 +95,7 @@ export const sensorsWaiting = (w: InstanceOf<"sensors">, access: Access): Sensor
 export type Pickable = { id: string; name: string; says: string };
 export function pickable(read: SensorsRead, clock: Clock): { entities: Pickable[]; others: string[] } | { error: string } {
   const { readings } = read;
-  if (!readings) return { error: troubleOf(read) ?? "Can’t read Home Assistant" };
+  if (!readings) return { error: troubleOf(read) ?? `Can’t read ${read.entry.label}` };
   const others: string[] = [];
   const entities = [...readings.entities].flatMap(([id, e]): Pickable[] => {
     if (STATELESS.has(domainOf(id)) || e.secret) {

@@ -96,7 +96,7 @@ export default function SensorsSettings({ w, onChange, integrations, boards, per
         {sensorWords(w.visibility, permissions ?? DEFAULTS)}
         {onEachBoard(boards)}
       </Hint>
-      {(homes.length > 1 || (home !== "" && !known)) && (
+      {homes.length > 0 && (homes.length > 1 || (home !== "" && !known)) && (
         <SelectField label="Home Assistant" value={home} onChange={(e) => onChange({ integration: e.target.value })}>
           <option value="">Choose one…</option>
           {homes.map((i) => (
@@ -106,37 +106,6 @@ export default function SensorsSettings({ w, onChange, integrations, boards, per
           ))}
           {!known && home && <option value={home}>{home} (gone)</option>}
         </SelectField>
-      )}
-      {w.entities.length > 0 && (
-        <ListPanel label="On the card">
-          {w.entities.map((e, i) => (
-            <ListRow
-              // Its id, and which of them it is where one was written twice.
-              key={`${e.id}|${w.entities.slice(0, i).filter((x) => x.id === e.id).length}`}
-              move={w.entities.length > 1 && <MoveButtons index={i} count={w.entities.length} label={e.name || nameOf(e.id)} onMove={(from, to) => setEntities((prev) => reorder(prev, from, to))} />}
-              // Its id under its name, not beside it: the panel over a board
-              // is narrow, and cut the name short.
-              first={
-                <div className="min-w-0 flex-1">
-                  <input
-                    value={e.name}
-                    maxLength={MAX_SENSOR_NAME}
-                    onChange={(ev) => setEntities((prev) => prev.map((x, idx) => (idx === i ? { ...x, name: ev.target.value } : x)))}
-                    placeholder={nameOf(e.id)}
-                    aria-label={`Name for ${nameOf(e.id)}`}
-                    className={`${controlClasses} w-full text-sm`}
-                  />
-                  <span className="mt-1 block text-xs text-ink-60 [overflow-wrap:anywhere]">
-                    {e.id}
-                    {all && !now.others?.includes(e.id) && ` · ${byId.get(e.id)?.says ?? "not in Home Assistant"}`}
-                  </span>
-                </div>
-              }
-              ruled={i < w.entities.length - 1}
-              remove={<RemoveButton label={`Remove ${e.name || nameOf(e.id)}`} onClick={() => setEntities((prev) => prev.filter((_, idx) => idx !== i))} />}
-            />
-          ))}
-        </ListPanel>
       )}
       {homes.length === 0 ? (
         <Hint>
@@ -192,6 +161,39 @@ export default function SensorsSettings({ w, onChange, integrations, boards, per
       <p role="status" className="text-xs text-ink-60 empty:sr-only">
         {status}
       </p>
+      {/* Under what's ticked: over it, each one ticked pushed the next from
+          under the pointer. */}
+      {w.entities.length > 0 && (
+        <ListPanel label="On the card">
+          {w.entities.map((e, i) => (
+            <ListRow
+              // Its id, and which of them it is where one was written twice.
+              key={`${e.id}|${w.entities.slice(0, i).filter((x) => x.id === e.id).length}`}
+              move={w.entities.length > 1 && <MoveButtons index={i} count={w.entities.length} label={e.name || nameOf(e.id)} onMove={(from, to) => setEntities((prev) => reorder(prev, from, to))} />}
+              // Its id under its name, not beside it: the panel over a board
+              // is narrow, and cut the name short.
+              first={
+                <div className="min-w-0 flex-1">
+                  <input
+                    value={e.name}
+                    maxLength={MAX_SENSOR_NAME}
+                    onChange={(ev) => setEntities((prev) => prev.map((x, idx) => (idx === i ? { ...x, name: ev.target.value } : x)))}
+                    placeholder={nameOf(e.id)}
+                    aria-label={`Name for ${nameOf(e.id)}`}
+                    className={`${controlClasses} w-full text-sm`}
+                  />
+                  <span className="mt-1 block text-xs text-ink-60 [overflow-wrap:anywhere]">
+                    {e.id}
+                    {all && !now.others?.includes(e.id) && ` · ${byId.get(e.id)?.says ?? "not in Home Assistant"}`}
+                  </span>
+                </div>
+              }
+              ruled={i < w.entities.length - 1}
+              remove={<RemoveButton label={`Remove ${e.name || nameOf(e.id)}`} onClick={() => setEntities((prev) => prev.filter((_, idx) => idx !== i))} />}
+            />
+          ))}
+        </ListPanel>
+      )}
     </>
   );
 }
