@@ -29,7 +29,8 @@ export function useAppFigures(read: AppFiguresRead | undefined): Figures | undef
   return arrived?.from === late ? arrived.figures : held;
 }
 
-// The row under an app's name: each figure over its short label. As many as
+// The row under an app's name: each figure over its short label, in columns of
+// one width where there's room, so they line up from card to card. As many as
 // fit on one line, in their order: the rest are under it, out of sight, and
 // still read out. Its height is the same whatever is in it, so nothing on
 // the board moves as they come.
@@ -47,9 +48,9 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
       {service.figures.map((f) => {
         const value = f.key === RESPONSE_FIGURE ? response : f.value;
         return (
-          <div key={f.key} className="flex min-w-0 flex-auto flex-col-reverse">
-            <dt className="truncate text-[11px] leading-[1rem] text-ink-55">{f.label}</dt>
-            <dd className="truncate text-sm leading-[1.25rem] font-semibold text-ink-90 tabular-nums">{value ?? "–"}</dd>
+          <div key={f.key} className="flex min-w-max flex-1 flex-col-reverse">
+            <dt className="whitespace-nowrap text-[11px] leading-[1rem] text-ink-55">{f.label}</dt>
+            <dd className="whitespace-nowrap text-sm leading-[1.25rem] font-semibold text-ink-90 tabular-nums">{value ?? "–"}</dd>
           </div>
         );
       })}
