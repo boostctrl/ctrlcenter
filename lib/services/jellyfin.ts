@@ -409,10 +409,14 @@ export async function getJellyfinShelf(cfg: JellyfinConfig, leftOut: readonly st
 // no type. Not the collections, whose films are in the others.
 export async function getJellyfinLibraries(cfg: JellyfinConfig): Promise<ShelfLibrary[]> {
   const raw = await jellyfinJson<unknown>(cfg, "/Library/VirtualFolders");
-  return (Array.isArray(raw) ? (raw as RawFolder[]) : []).slice(0, JELLYFIN_SHELF_LIBRARIES).flatMap((f) => {
-    const id = itemId(f?.ItemId);
-    return id && ["movies", "tvshows", "mixed", ""].includes(str(f.CollectionType, 20)) ? [{ id, name: str(f.Name, 120) || "Library" }] : [];
-  });
+  // Music, books and photos first out, so a server with many of those has its
+  // films and shows all there.
+  return (Array.isArray(raw) ? (raw as RawFolder[]) : [])
+    .flatMap((f) => {
+      const id = itemId(f?.ItemId);
+      return id && ["movies", "tvshows", "mixed", ""].includes(str(f.CollectionType, 20)) ? [{ id, name: str(f.Name, 120) || "Library" }] : [];
+    })
+    .slice(0, JELLYFIN_SHELF_LIBRARIES);
 }
 
 // An item's poster, for the page's artwork (#545): fetched with the key, so

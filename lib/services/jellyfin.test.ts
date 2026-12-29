@@ -3,6 +3,7 @@ import { startFakeServices, FAKE_KEY } from "../../scripts/fake-services.mjs";
 import {
   forgetJellyfinReadings,
   getJellyfinDetail,
+  getJellyfinLibraries,
   getJellyfinSnapshot,
   isBehind,
   itemTitle,
@@ -125,6 +126,17 @@ describe("against the sample Jellyfin", () => {
     expect(new Uint8Array(image.body).slice(1, 4)).toEqual(new Uint8Array([0x50, 0x4e, 0x47]));
     await expect(jellyfinImage(cfg, "../x")).rejects.toThrow("Not an item");
     await expect(getJellyfinSnapshot({ ...cfg, apiKey: "wrong" })).rejects.toThrow("Invalid API key");
+  });
+
+  it("offers every film and show library of a server with many of music and photos before them", async () => {
+    const folder = (i: number, CollectionType: string) => ({ ItemId: String(i).padStart(32, "0"), Name: `${CollectionType} ${i}`, CollectionType });
+    const outer = globalThis.fetch;
+    vi.stubGlobal("fetch", async () => Response.json([...Array.from({ length: 60 }, (_, i) => folder(i, "music")), folder(60, "movies"), folder(61, "tvshows")]));
+    try {
+      expect((await getJellyfinLibraries(cfg)).map((l) => l.name)).toEqual(["movies 60", "tvshows 61"]);
+    } finally {
+      vi.stubGlobal("fetch", outer);
+    }
   });
 
   // #659: the page polls every few seconds; what changes slowly isn't read
