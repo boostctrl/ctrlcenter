@@ -144,6 +144,18 @@ describe("AppCard", () => {
     expect(pin.getAttribute("tabindex")).toBe("-1");
   });
 
+  // #1392: one from another board had nothing to unpin it by on a phone.
+  it("has its star on a phone's Favorites too, while customizing", () => {
+    favorites = ["plex"];
+    const { unmount } = render(<PhoneFavorites apps={[app]} showTitle />);
+    expect(screen.queryByRole("button", { name: "Unpin Plex" })).toBeNull();
+    unmount();
+    customizing = true;
+    render(<PhoneFavorites apps={[app]} showTitle />);
+    fireEvent.click(screen.getByRole("button", { name: "Unpin Plex" }));
+    expect(toggleFavorite).toHaveBeenCalledWith("plex");
+  });
+
   // #707: Customize says to pin an app with its star, which a keyboard
   // couldn't reach.
   it("puts the pin in the Tab order while customizing, where pinning is the point", () => {

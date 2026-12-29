@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAccountSyncStatus, useMyDashboard } from "@/components/PrefsProvider";
-import { ALL_BACK, useBackToSite } from "@/components/Customize";
+import { ALL_BACK, BACK_TO_SITE, useBackToSite } from "@/components/Customize";
 import { useConfirm } from "@/components/admin/Confirm";
 import Icon from "@/components/Icon";
 import { buttonClasses } from "@/lib/buttons";
@@ -166,7 +166,7 @@ export default function DashboardSection({
           {(anyHidden || all.done) && (
             <div>
               <button type="button" onClick={all.done ? all.undo : all.back} className={buttonClasses("ghost", "sm")}>
-                {all.done ? "Undo" : "Back to the site's layout"}
+                {all.done ? "Undo" : BACK_TO_SITE}
               </button>
             </div>
           )}

@@ -6,10 +6,10 @@ import { CustomizeBanner, CustomizeProvider, useCustomize } from "./Customize";
 
 // Just for me's bar, by what the board has and where the account stands
 // (#1392): what it says of each, and its Done further down the page.
-const at = vi.hoisted(() => ({ canHide: true, sync: "saved" }));
+const at = vi.hoisted(() => ({ canHide: true, sync: "saved", mine: null as string[] | null }));
 vi.mock("./PrefsProvider", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./PrefsProvider")>()),
-  useMyDashboard: () => ({ canHide: at.canHide, hiddenApps: new Set(), hiddenGroups: new Set() }),
+  useMyDashboard: () => ({ canHide: at.canHide, mine: at.mine, hiddenApps: new Set(), hiddenGroups: new Set() }),
   useAccountSyncStatus: () => ({ state: at.sync as AccountSyncState }),
 }));
 
@@ -17,6 +17,7 @@ beforeEach(() => {
   window.localStorage.clear();
   at.canHide = true;
   at.sync = "saved";
+  at.mine = null;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -28,7 +29,7 @@ function Toggle() {
     </button>
   );
 }
-const ui = (props: { apps: boolean; cards: boolean; home: boolean }, onSay?: (words: string) => void) => (
+const ui = (props: { apps: boolean; cards: boolean; pins?: boolean; home: boolean }, onSay?: (words: string) => void) => (
   <CustomizeProvider>
     <Toggle />
     <CustomizeBanner boardName="Kitchen" onSay={onSay} {...props} />
@@ -44,6 +45,10 @@ describe("Just for me's bar (#1392)", () => {
     [true, { apps: false, cards: true, home: true }, "Hide any card you don't need. Only you see this."],
     [true, { apps: false, cards: false, home: false }, "There's nothing to pin or hide on Kitchen. Any card can be hidden on your home board."],
     [true, { apps: false, cards: false, home: true }, "There's nothing to pin or hide on Kitchen."],
+    // A favorite pinned from another board.
+    [true, { apps: false, cards: true, pins: true, home: true }, "Unpin a favorite with its star, or hide any card you don't need. Only you see this."],
+    [true, { apps: false, cards: false, pins: true, home: false }, "Unpin a favorite with its star. Only you see this. Any card can be hidden on your home board."],
+    [false, { apps: false, cards: false, pins: true, home: false }, "Unpin a favorite with its star. Only you see this."],
     [false, { apps: true, cards: false, home: true }, "Press the star on an app to pin it. Only you see this."],
     [false, { apps: false, cards: false, home: false }, "There's nothing to pin on Kitchen."],
   ])("offers what the board has (an account: %s, %o)", async (canHide, board, words) => {
@@ -51,6 +56,14 @@ describe("Just for me's bar (#1392)", () => {
     render(ui(board));
     await open();
     expect(said()).toBe(`Customizing. ${words}${canHide ? " To move or resize cards, make My board on My account." : ""}`);
+  });
+
+  it("leads to the home board's own Customize, and to the My board they have", async () => {
+    at.mine = [];
+    render(ui({ apps: false, cards: false, home: false }));
+    await open();
+    expect(screen.getByRole("link", { name: "your home board" }).getAttribute("href")).toBe("/?customize=1");
+    expect(said()).toContain("To move or resize cards, arrange My board on My account.");
   });
 
   // The search's Customize from another page.
@@ -108,11 +121,16 @@ describe("Just for me's bar (#1392)", () => {
         disconnect() {}
       }
     );
-    render(ui({ apps: true, cards: true, home: true }));
+    const { rerender } = render(ui({ apps: true, cards: true, home: true }));
     await open();
     expect(screen.getAllByRole("button", { name: "Done" })).toHaveLength(1);
     act(() => see(false));
     const [, floating] = screen.getAllByRole("button", { name: "Done" });
+    // Where the change stands goes along with it.
+    expect(floating.parentElement!.textContent).toBe("CustomizingDone");
+    at.sync = "unsent";
+    rerender(ui({ apps: true, cards: true, home: true }));
+    expect(floating.parentElement!.textContent).toBe("Not saved to your account yetDone");
     await userEvent.click(floating);
     expect(document.querySelector("[data-customize-banner]")).toBeNull();
     // Opened again, it starts from what's in sight.

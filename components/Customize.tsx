@@ -7,7 +7,9 @@ import { useAccountSyncStatus, useMyDashboard, type Hidden } from "./PrefsProvid
 import { accountHref } from "@/lib/account-page";
 import { replaceAddress } from "@/lib/replace-address";
 import { appMatches } from "@/lib/groups";
+import { customizeHref } from "@/lib/site-search";
 import type { InstanceOf } from "@/lib/schema/instances";
+import type { AccountSyncState } from "./prefs/useAccountSync";
 import { ChipGroup } from "./ChipGroup";
 import { useEditMode } from "./EditMode";
 import { dropEditorSession } from "./editorSession";
@@ -236,6 +238,7 @@ export const customizingWords = () => document.querySelector("[data-customize-sa
 // Says Customize is on, and ends it. `apps`: the board has an app to pin or
 // hide; `cards`: it's the account's home board, where any card can be hidden
 // (#716), with one on it; it promised both on a board with neither (#1392).
+// `pins`: its Favorites has one to unpin, whatever else is on it.
 // `home`: that board, or this one's own. For an admin who can edit the board,
 // its switch to For everyone is at its start (#1389).
 //
@@ -248,6 +251,7 @@ export const customizingWords = () => document.querySelector("[data-customize-sa
 export function CustomizeBanner({
   apps,
   cards,
+  pins = false,
   home,
   boardName = "",
   who = EVERYONE,
@@ -256,6 +260,7 @@ export function CustomizeBanner({
 }: {
   apps: boolean;
   cards: boolean;
+  pins?: boolean;
   home: boolean;
   boardName?: string;
   who?: Openers;
@@ -263,7 +268,7 @@ export function CustomizeBanner({
   onSay?: (words: string) => void;
 }) {
   const { on, set, canChoose } = useCustomize();
-  const { canHide } = useMyDashboard();
+  const { canHide, mine } = useMyDashboard();
   const here = boardName || "this board";
   const said = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -322,15 +327,17 @@ export function CustomizeBanner({
                   : cards
                     ? "Pin an app with its star, or hide an app, a group or any other card. Only you see this."
                     : "Pin an app with its star, or hide it or its whole group. Only you see this."
-                : !canHide
-                  ? `There's nothing to pin on ${here}.`
-                  : cards
-                    ? "Hide any card you don't need. Only you see this."
-                    : `There's nothing to pin or hide on ${here}.`}
+                : pins
+                  ? `Unpin a favorite with its star${canHide && cards ? ", or hide any card you don't need" : ""}. Only you see this.`
+                  : !canHide
+                    ? `There's nothing to pin on ${here}.`
+                    : cards
+                      ? "Hide any card you don't need. Only you see this."
+                      : `There's nothing to pin or hide on ${here}.`}
               {canHide && !apps && !cards && !home && (
                 <>
                   {" "}Any card can be hidden on{" "}
-                  <Link href="/" className="underline underline-offset-2 hover:text-ink-90">
+                  <Link href={customizeHref("/")} className="underline underline-offset-2 hover:text-ink-90">
                     your home board
                   </Link>
                   .
@@ -354,7 +361,7 @@ export function CustomizeBanner({
               ) : (
                 canHide && (
                   <>
-                    {" "}To move or resize cards, make{" "}
+                    {" "}To move or resize cards, {mine ? "arrange" : "make"}{" "}
                     <Link href={accountHref({}, "dashboard")} className="underline underline-offset-2 hover:text-ink-90">
                       My board
                     </Link>{" "}
@@ -401,9 +408,16 @@ function NotSaved() {
   );
 }
 
+const NOT_SAVED: { [state in AccountSyncState]?: string } = {
+  unsent: "Not saved to your account yet",
+  off: "Not syncing with your account",
+  "signed-out": "Not saved: you're signed out here",
+};
+
 // Done in reach however far down the page (#1392), as the editor's is: the
 // bar is at its top alone. Clear of a phone's bottom bar.
 function FloatingDone({ bar, end }: { bar: { current: HTMLElement | null }; end: () => void }) {
+  const { canHide } = useMyDashboard();
   const [away, setAway] = useState(false);
   useEffect(() => {
     if (!bar.current || typeof IntersectionObserver === "undefined") return;
@@ -412,10 +426,13 @@ function FloatingDone({ bar, end }: { bar: { current: HTMLElement | null }; end:
     seen.observe(bar.current);
     return () => seen.disconnect();
   }, [bar]);
+  const { state } = useAccountSyncStatus();
   if (!away) return null;
   return (
-    <div className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 rounded-2xl border border-fg/15 bg-[var(--background)] py-1.5 pr-1.5 pl-4 shadow-lg md:right-6 md:bottom-6">
-      <span className="text-ink-70">Customizing</span>
+    <div className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-fg/15 bg-[var(--background)] py-1.5 pr-1.5 pl-4 shadow-lg md:right-6 md:bottom-6">
+      {/* What the bar out of sight says of the account, in short: heard from
+          it, so only seen here. */}
+      <span className="min-w-0 text-ink-70">{(canHide && NOT_SAVED[state]) || "Customizing"}</span>
       <button type="button" onClick={end} className={DONE}>
         Done
       </button>
@@ -611,6 +628,8 @@ export function useBackToSite(): { done: boolean; back: () => void; undo: () => 
   };
 }
 export const ALL_BACK = "Everything you'd hidden is back, on every board.";
+// Said before it's pressed too (#1392).
+export const BACK_TO_SITE = "Back to the site's layout, on every board";
 
 // What this member hid (#643), under the page, with the way back to the
 // site's layout. Counts the apps they can see, and this board's groups and,
@@ -631,7 +650,7 @@ export function HiddenLine({ apps, groups, cards = 0 }: { apps: number; groups: 
         onClick={done ? undo : back}
         className="min-h-11 rounded-lg px-1 font-semibold text-ink-90 underline decoration-[var(--accent-from)] decoration-2 underline-offset-4"
       >
-        {done ? "Undo" : "Back to the site's layout"}
+        {done ? "Undo" : BACK_TO_SITE}
       </button>
     </p>
   );

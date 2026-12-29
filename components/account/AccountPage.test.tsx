@@ -925,7 +925,7 @@ describe("My account: one page for your own settings (#638)", () => {
     expect(JSON.parse(localStorage.getItem("ctrlcenter:dashboard")!).start).toBe("media");
     await user.click(dash.getByRole("button", { name: "Show NAS" }));
     expect(dash.queryByRole("button", { name: "Show NAS" })).toBeNull();
-    await user.click(dash.getByRole("button", { name: "Back to the site's layout" }));
+    await user.click(dash.getByRole("button", { name: "Back to the site's layout, on every board" }));
     dash.getByText("Everything you'd hidden is back, on every board.");
     // And its Undo (#1392).
     await user.click(dash.getByRole("button", { name: "Undo" }));

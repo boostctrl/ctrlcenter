@@ -1501,6 +1501,7 @@ export default function Dashboard({
         <CustomizeBanner
           apps={renderContext.hasApps}
           cards={liveWidgets.some((w) => cardHideable(w.type, ownHome))}
+          pins={favoriteApps.length > 0 && liveWidgets.some((w) => w.type === "favorites")}
           home={ownHome || homeIsMine}
           boardName={boardName}
           who={who}

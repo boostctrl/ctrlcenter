@@ -97,7 +97,7 @@ what you changed under Permissions doesn't carry back.
 - **Searching the admin for “quiet hours” opens them** (#1386), on the channel they belong to, not the top of Alerts.
 - **A light page no longer opens with a flash of black** (#1386) on a slow device or connection.
 - **An assistant reading `app_status` gets an app's address where its account's pages show one.**
-- **Customize's *Just for me* says what a board lets you do** (#1392), and what's waiting to reach your account. *Done* stays in reach as you scroll, *Back to the site's layout* has an *Undo*, and what you hide isn't faded in *For everyone*.
+- **Customize's *Just for me* says what a board lets you do** (#1392), and what's waiting to reach your account. *Done* stays in reach as you scroll, *Back to the site's layout, on every board* has an *Undo*, and what you hide isn't faded in *For everyone*.
 - **The board editor's bar stays on one line, clear of a card's controls** (#1259), while its settings are open. What Undo, Redo or Revert did is said on the screen, and a card made wider or taller stays above the bar.
 - **The Media page shows what's new sooner, and reads better** (#1151): Plex and Jellyfin are asked every two minutes, not five, an upright tablet has rows to swipe as a phone does, and a finger gets a long title whole.
 - **The Media page's cards keep their words** (#1246) on a card that's short or narrow, and tell an admin which service couldn't be read.

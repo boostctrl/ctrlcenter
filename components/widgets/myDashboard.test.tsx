@@ -162,7 +162,7 @@ describe("hiding from your dashboard (#643)", () => {
     group("media").getByRole("link", { name: "Jellyfin" });
     screen.getByText("1 app hidden just for you.");
     expect(JSON.parse(localStorage.getItem("ctrlcenter:dashboard")!)).toEqual({ hiddenApps: ["plex"], hiddenGroups: [] });
-    await user.click(screen.getByRole("button", { name: "Back to the site's layout" }));
+    await user.click(screen.getByRole("button", { name: "Back to the site's layout, on every board" }));
     group("media").getByRole("link", { name: "Plex" });
     expect(screen.queryByText(/hidden just for you/)).toBeNull();
     expect(localStorage.getItem("ctrlcenter:dashboard")).toBeNull();
@@ -174,7 +174,7 @@ describe("hiding from your dashboard (#643)", () => {
     localStorage.setItem("ctrlcenter:dashboard", JSON.stringify({ hiddenApps: ["plex"], hiddenGroups: ["tools", "on-another-board"] }));
     mount();
     screen.getByText("1 app and 1 card hidden just for you.");
-    await user.click(screen.getByRole("button", { name: "Back to the site's layout" }));
+    await user.click(screen.getByRole("button", { name: "Back to the site's layout, on every board" }));
     screen.getByText("Everything you'd hidden is back, on every board.");
     group("tools").getByRole("link", { name: "Wiki" });
     const undo = screen.getByRole("button", { name: "Undo" });
@@ -183,7 +183,7 @@ describe("hiding from your dashboard (#643)", () => {
     screen.getByText("1 app and 1 card hidden just for you.");
     expect(JSON.parse(localStorage.getItem("ctrlcenter:dashboard")!)).toEqual({ hiddenApps: ["plex"], hiddenGroups: ["tools", "on-another-board"] });
     // Hiding something after it is a new start.
-    await user.click(screen.getByRole("button", { name: "Back to the site's layout" }));
+    await user.click(screen.getByRole("button", { name: "Back to the site's layout, on every board" }));
     await user.click(customize());
     await user.click(screen.getByRole("button", { name: "Hide Jellyfin" }));
     screen.getByText("1 app hidden just for you.");
@@ -230,7 +230,7 @@ describe("hiding from your dashboard (#643)", () => {
     expect(screen.getByTestId("favorites").childElementCount).toBe(0);
     screen.getByText("1 card hidden just for you.");
     expect(JSON.parse(localStorage.getItem("ctrlcenter:dashboard")!)).toEqual({ hiddenApps: [], hiddenGroups: ["favorites"] });
-    await user.click(screen.getByRole("button", { name: "Back to the site's layout" }));
+    await user.click(screen.getByRole("button", { name: "Back to the site's layout, on every board" }));
     expect(screen.getByTestId("favorites").childElementCount).toBeGreaterThan(0);
   });
 

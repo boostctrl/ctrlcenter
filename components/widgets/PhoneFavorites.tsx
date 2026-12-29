@@ -2,6 +2,8 @@
 
 import IconTile from "../IconTile";
 import { useCustomize } from "../Customize";
+import { useFavorites } from "../PrefsProvider";
+import { PinStar } from "../PinStar";
 import { useEditMode } from "../EditMode";
 import { useInSection } from "../SectionTitle";
 import { useAppLink } from "../useAppLink";
@@ -13,6 +15,7 @@ import type { PublicApp } from "@/lib/widgets/public";
 // There even before anything is pinned, since that is where pinning starts.
 export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[]; showTitle: boolean }) {
   const { on, locked } = useCustomize();
+  const { toggleFavorite } = useFavorites();
   const Heading = useInSection() ? "h3" : "h2";
   const link = useAppLink();
   return (
@@ -27,13 +30,28 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[];
       ) : (
         <ul className="grid grid-cols-4 gap-1">
           {apps.map((app) => (
-            <li key={app.id}>
+            <li key={app.id} className="relative">
               <a href={app.url} {...link} className="flex flex-col items-center gap-1.5 rounded-xl py-1.5 text-center text-xs font-semibold text-ink-90">
                 {/* No wider than its column on the narrowest phone. */}
                 <IconTile icon={app.icon} name={app.name} className="[--glyph:30px] [--tile-max:21vw] [--tile-radius:1rem] [--tile:calc(var(--spacing)*14)]" />
                 {/* "Home Assist…" on one line (#1102). */}
                 <span className={`on-page-plain w-full ${nameLines(app.name)}`}>{app.name}</span>
               </a>
+              {/* Unpinned where it is (#1392), as on a larger screen: its
+                  app may be on another board, or in a folded group. */}
+              {on && (
+                <button
+                  type="button"
+                  onClick={() => toggleFavorite(app.id)}
+                  aria-pressed
+                  aria-label={`Unpin ${app.name}`}
+                  title="Unpin"
+                  className="absolute top-0 right-0 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-fg/25 bg-[var(--background)] shadow-sm before:absolute before:-inset-2.5"
+                  style={{ color: "var(--accent-from)" }}
+                >
+                  <PinStar size={14} filled />
+                </button>
+              )}
             </li>
           ))}
         </ul>

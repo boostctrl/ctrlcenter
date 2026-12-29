@@ -180,7 +180,8 @@ export function Favorites() {
           <A href="/account?section=dashboard">My account</A>. On a phone,
           press <strong>Customize</strong> beside Favorites: every app shows
           its star, big enough to tap, until <strong>Done</strong>. A phone
-          shows your favorites first, four across as icons; the apps sit two
+          shows your favorites first, four across as icons, each with a star
+          to unpin it by while you customize; the apps sit two
           across, and each group of them folds to its count, and how many are
           down, the first one open. No account is needed: a visitor&apos;s favorites live in
           their browser, and a signed-in account&apos;s go with it to every
@@ -201,8 +202,8 @@ export function Favorites() {
           you hid stays in view, faded, with a <strong>+</strong> or{" "}
           <strong>Show</strong> to bring it back; hiding a pinned app unpins
           it. Under the page a line counts what is hidden, and{" "}
-          <strong>Back to the site&apos;s layout</strong> shows it all
-          again, on every board, with an <strong>Undo</strong> after it.
+          <strong>Back to the site&apos;s layout, on every board</strong>{" "}
+          shows it all again, with an <strong>Undo</strong> after it.
           What you hide goes with your account to every device.
         </P>
         <P>
