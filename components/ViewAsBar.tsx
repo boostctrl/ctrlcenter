@@ -11,7 +11,8 @@ import type { ViewedAs } from "@/lib/what-they-see";
 // places wrap onto as many rows as they need, under the name on a tablet or
 // a laptop and beside it on a wide screen: one row that scrolled sideways
 // hid boards and pages past the edge, out of a mouse's reach, and clipped
-// their focus rings (#953's try-out). On a phone it's one row, naming them,
+// their focus rings (#953's try-out). Rows of about the same width, as a
+// heading's lines are balanced: eleven left two on a row of their own (#1343). On a phone it's one row, naming them,
 // and their bottom bar's Menu holds the places, as on their own phone.
 // `search`: their search, which a larger screen opens from here and a phone
 // from their bottom bar (#953). It's in the warning's amber, with a firm
@@ -57,14 +58,14 @@ export default function ViewAsBar({
         {places.length > 1 && (
           <nav
             aria-label={`${label}'s pages`}
-            className="col-span-2 row-start-2 -mx-1 hidden min-w-0 flex-wrap gap-1 px-1 pb-1.5 md:flex xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:justify-end xl:py-1.5"
+            className="col-span-2 row-start-2 -mx-0.5 hidden min-w-0 pb-1 text-balance md:block xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:py-1 xl:text-right"
           >
             {places.map((p) => (
               <Link
                 key={p.id}
                 href={p.href}
                 aria-current={p.current ? "page" : undefined}
-                className={`inline-flex min-h-11 shrink-0 items-center rounded-[var(--control-radius)] px-3 text-sm whitespace-nowrap ${
+                className={`m-0.5 inline-flex min-h-11 items-center rounded-[var(--control-radius)] px-3 align-top text-sm whitespace-nowrap ${
                   p.current
                     ? "bg-fg/10 font-semibold text-fg"
                     : "text-ink-70 hover:bg-fg/5 hover:text-fg"

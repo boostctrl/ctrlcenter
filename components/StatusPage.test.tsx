@@ -91,6 +91,10 @@ describe("the status page on a phone (#645)", () => {
     expect(rows[1].textContent).toBe("NASDown · HTTP 50387.3%");
     expect(within(groups[1]).getByRole("link").textContent).toBe("WikiUnder maintenance—");
     expect(within(groups[2]).getByRole("link").textContent).toBe("MiscUp100.0%");
+    // A long name wraps rather than being cut (#1343), here and from sm up.
+    const names = screen.getAllByText("Plex");
+    expect(names).toHaveLength(2);
+    for (const name of names) expect(name.className).toMatch(/^(?!.*truncate).*\[overflow-wrap:anywhere\]/);
   });
 });
 

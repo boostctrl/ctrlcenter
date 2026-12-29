@@ -465,7 +465,9 @@ export default function StatusPage({
                               aria-label={`${app.name} — uptime details`}
                               className="group/name accent-focus min-w-0 rounded-sm outline-none after:absolute after:inset-0"
                             >
-                              <p className="truncate font-semibold text-ink-90 underline-offset-4 group-hover/name:underline group-focus-visible/name:underline">
+                              {/* Whole, however long: two apps can differ only
+                                  at its end (#1343). */}
+                              <p className="font-semibold [overflow-wrap:anywhere] text-ink-90 underline-offset-4 group-hover/name:underline group-focus-visible/name:underline">
                                 {app.name}
                               </p>
                             </SiteLink>
@@ -628,7 +630,7 @@ function PhoneList({
                         row's width even on a 320px phone. */}
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="block truncate font-medium text-ink-90">{app.name}</span>
+                        <span className="block min-w-0 font-medium [overflow-wrap:anywhere] text-ink-90">{app.name}</span>
                         {style === "pill" && live && <StateWord state={live} />}
                       </span>
                       <span className={`block text-xs even-figures ${tone}`} title={s?.warning}>

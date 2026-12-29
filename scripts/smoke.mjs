@@ -3639,6 +3639,18 @@ async function ambientPhase(run) {
       if (await page.getByRole("region", { name: "Favorites" }).isVisible()) failures.push("View as a visitor: Favorites takes a row with none pinned");
       const done = await page.getByRole("region", { name: "Viewing as a visitor" }).getByRole("link", { name: "Done" }).getAttribute("href");
       if (done !== "/b/hall?edit=1") failures.push(`View as a visitor: Done leads to ${done}`);
+      // Its places on rows of about the same width where one can't hold them
+      // (#1343): two of eleven had a row to themselves.
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 820, height: 1180 });
+      const { rows, widest } = await page.locator("[data-view-as] nav").evaluate((nav) => {
+        const boxes = [...nav.querySelectorAll("a")].map((a) => a.getBoundingClientRect());
+        const tops = [...new Set(boxes.map((b) => Math.round(b.top)))];
+        const wide = (row) => Math.max(...row.map((b) => b.right)) - Math.min(...row.map((b) => b.left));
+        return { rows: tops.map((top) => Math.round(wide(boxes.filter((b) => Math.round(b.top) === top)))), widest: Math.max(...boxes.map((b) => b.width)) };
+      });
+      if (Math.max(...rows) - Math.min(...rows) > widest * 1.5) failures.push(`View as a visitor: its places are on rows ${rows.join(" and ")}px wide on a tablet`);
+      await page.setViewportSize(size);
     });
 
     // The board's settings say what ambient shows of it, what it leaves
