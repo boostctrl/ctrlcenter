@@ -421,6 +421,12 @@
     0 0 9px var(--background),
     0 0 14px var(--background);
 }
+/* Around a title there that's cut short with "…", room for that halo: what
+   cuts the words cut it too, into a box with hard edges (#1425). */
+.halo-room {
+  margin: -14px;
+  padding: 14px;
+}
 /* A sheet of paper is as faint as the quietest text over it can spare
    (components/scenes/texture.ts), so the letters need no more than their own
    edges cleared: the halo took its lines and its grain away in a patch around

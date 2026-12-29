@@ -411,7 +411,9 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
               {initials(account.name || account.id)}
             </span>
             <div className="on-page min-w-0 space-y-1.5">
-              <h1 className="truncate text-3xl font-bold tracking-tight sm:text-4xl">{account.name || account.id}</h1>
+              <h1 className="flow-root text-3xl font-bold tracking-tight sm:text-4xl">
+                <span className="halo-room block truncate">{account.name || account.id}</span>
+              </h1>
               <div className="flex flex-wrap items-center gap-2.5 text-sm text-ink-60">
                 <span>
                   {/* The role as its chip says it (#1054). */}

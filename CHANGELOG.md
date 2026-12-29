@@ -123,6 +123,8 @@ what you changed under Permissions doesn't carry back.
 - **Seerr's Available counts the requests it has finished** (#1355), which a current Seerr counts apart: it could say 1 of 41. The bar shows the declined and failed ones too, so its parts come to the total.
 - **More can be read on a tablet** (#1355): a news card's headlines and an integration's lines take two lines on a touch screen, AdGuard Home's chart says what it's of, and turning the tablet keeps the card you were reading in view.
 - **A new default time zone is saved once you've typed all of it**: the site's clocks went to UTC in between.
+- **A name on My account has no pale box behind it** (#1425), nor has an integration's title: their glow fades out as other pages' does.
+- **The Status page's group names line up with its cards** (#1457).
 
 ### Security
 

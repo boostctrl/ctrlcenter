@@ -79,7 +79,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
             <Glyph name="play" className="h-7 w-7" />
           </span>
           <div className="on-page min-w-0">
-            <h1 className="truncate text-3xl font-bold tracking-tight">Streams</h1>
+            <h1 className="text-3xl font-bold tracking-tight">Streams</h1>
             <p className="text-sm text-ink-50">What&apos;s playing now on your media servers</p>
           </div>
         </div>

@@ -214,7 +214,9 @@ export default function MonitorDetail({ initial }: { initial: DetailResult }) {
               <IconTile icon={meta.icon} name={meta.label} className="icon-tile-plated [--glyph:30px] [--tile:calc(var(--spacing)*14)]" />
             </span>
             <div className="on-page min-w-0">
-              <h1 className="truncate text-3xl font-bold tracking-tight">{result.label}</h1>
+              <h1 className="flow-root text-3xl font-bold tracking-tight">
+                <span className="halo-room block truncate">{result.label}</span>
+              </h1>
               <p className="text-sm text-ink-50">
                 {result.label === meta.label ? meta.tagline : `${meta.label} · ${meta.tagline}`}
               </p>
