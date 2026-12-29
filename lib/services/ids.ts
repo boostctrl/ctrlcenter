@@ -562,7 +562,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
       {
         id: "noBackup",
         label: "A day passes with no backup",
-        hint: "No backup task has run anywhere in the cluster for 24 hours, and then for as long as you set here, as one may take longer than the day before's. One that failed did run: the switch above is for it. Said once, and cleared when one runs. Not judged while a node is offline, or its tasks can't be read.",
+        hint: "No backup task has run anywhere in the cluster for 24 hours, and then for as long as you set here, as one may take longer than the day before's. One that failed did run: the switch above is for it. Said once, and cleared when one runs. A node that's offline isn't counted, and is named. Not judged while a node's tasks can't be read.",
         after: { label: "And then for (minutes)", minutes: 180, min: 5, max: 10_080 },
       },
     ],

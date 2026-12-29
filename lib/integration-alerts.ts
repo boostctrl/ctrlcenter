@@ -496,20 +496,25 @@ const PROXMOX_READERS: Record<string, Reader<ServiceSnapshotMap["proxmox"]>> = {
   // Whether any backup task ended in the last day (#1357), as one item: a
   // job that was switched off, or never ran, fails nothing and so says
   // nothing. The wait is for one that takes longer than the day before's.
-  // With none seen and a node not read, there may have been one.
+  // With none seen and a node's tasks not read, there may have been one. A
+  // node that's offline is said instead: one that's off most days would hold
+  // it for good, and what it ran before it went is all it can have run.
   noBackup: (d, ctx) => {
     if (d.refused?.nodes) return null;
     const ran = d.backups.length > 0;
-    const unsure = d.nodes.some((n) => n.online === false) || backupsNotRead(d).length > 0;
+    const unsure = !d.nodes.some((n) => n.online !== false) || backupsNotRead(d).length > 0;
+    const off = d.nodes.filter((n) => n.online === false).map((n) => n.name);
+    const named = off.length > 1 ? `${off.slice(0, -1).join(", ")} and ${off.at(-1)}, which are` : `${off[0]}, which is`;
+    const but = off.length === 0 ? "" : `, not counting ${off.length > 3 ? `${off.length} nodes that are` : named} offline`;
     return {
       items: new Map<string, ItemReading>([
         [
           "any",
           ran
-            ? { bad: false, text: "a backup has run again", fact: { label: "Backups", value: "Running again" } }
+            ? { bad: false, text: "a backup has run again", fact: { label: "Backups", value: "One has run" } }
             : unsure
               ? "hold"
-              : { bad: true, text: "no backup has run in the last day", fact: { label: "Backups", value: "None in the last day" } },
+              : { bad: true, text: `no backup has run in the last day${but}`, fact: { label: "Backups", value: "None in the last day" } },
         ],
       ]),
       gone: null,

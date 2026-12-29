@@ -1703,7 +1703,7 @@ describe("checkIntegrationAlerts, the other types", () => {
 
       it("isn't judged while a node that may have run one can't be read", async () => {
         const unknown: Partial<ProxmoxSnapshot>[] = [
-          { ...none, nodes: [node("pve1", true), node("pve2", false)] },
+          { ...none, nodes: [node("pve1", false), node("pve2", false)] },
           { ...none, unread: ["backups:pve2"] },
           { ...none, backupsCut: ["pve1"] },
           { ...none, refused: { nodes: "The token can't read the nodes' tasks" } },
@@ -1714,6 +1714,14 @@ describe("checkIntegrationAlerts, the other types", () => {
           await checkIntegrationAlerts(watch({ noBackup: 5 }), [snap(3, over)], 120 * MIN);
           expect(await sent()).toEqual([]);
         }
+      });
+
+      // One that's off most days held it for good.
+      it("is said of the rest where a node is offline, which it names", async () => {
+        const off = { ...none, nodes: [node("pve1", true), node("pve2", false), node("pve3", false)] };
+        await checkIntegrationAlerts(watch({ noBackup: 5 }), [snap(1, off)], 0);
+        await checkIntegrationAlerts(watch({ noBackup: 5 }), [snap(2, off)], 5 * MIN);
+        expect(await sent()).toEqual(["warning: no backup has run in the last day, not counting pve2 and pve3, which are offline"]);
       });
     });
 

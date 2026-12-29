@@ -1200,9 +1200,10 @@ export function Alerts() {
             88%), or a backup task fails (each failed task is sent once,
             and dropped a day after it failed: a later backup that succeeds
             doesn&apos;t clear it), or a day passes with no backup, for a
-            job that was switched off or never ran: said three hours past
-            the day to begin with, as one night&apos;s backup may take
-            longer than the last, or as long as you set. What&apos;s
+            job that was switched off or never ran: said once CtrlCenter
+            has seen it so for three hours, as one night&apos;s backup may
+            take longer than the last, or for as long as you set. A node
+            that&apos;s offline isn&apos;t counted. What&apos;s
             already wrong when you turn a switch on is sent too. A guest you stop yourself
             says nothing.
           </li>
