@@ -339,6 +339,11 @@ export function parseJson<T>(text: string): T {
   }
 }
 
+// What's said of an address whose answer is JSON, and not the service's:
+// something else is there, or answers for it.
+export const aOrAn = (label: string) => `${/^[AEIOU]/i.test(label) ? "an" : "a"} ${label}`;
+export const notTheService = (label: string) => new ServiceError(`Is the URL ${aOrAn(label)}?`);
+
 // The uniform shape of a "Test connection" probe: `detail` names what
 // answered ("qBittorrent v5.0.1") so the admin knows the right service is on
 // the other end, not just that something spoke HTTP.

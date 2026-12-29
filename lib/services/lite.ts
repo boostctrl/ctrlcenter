@@ -18,7 +18,9 @@ import { listNames, lowerFirst, sayRule, type LiteDefinition, type LiteFormat } 
 import { globalSingleton } from "../singleton";
 import {
   ServiceError,
+  aOrAn,
   insecureHttpsRequest,
+  notTheService,
   parseJson,
   runProbe,
   serviceBase,
@@ -890,8 +892,7 @@ function probeHost(def: LiteDefinition, data: unknown): string {
 
 // What Test connection says of an address whose answer isn't the
 // service's: "Is the URL a SABnzbd?".
-const aOrAn = (label: string) => `${/^[AEIOU]/.test(label) ? "an" : "a"} ${label}`;
-const notTheService = (def: LiteDefinition) => `Is the URL ${aOrAn(def.label)}?`;
+const notThis = (def: LiteDefinition) => notTheService(def.label).message;
 
 // And what answered instead, where metrics can say (#1159): another
 // lighter integration's, someone else's, or none at all.
@@ -930,7 +931,7 @@ async function readAll(type: LiteServiceId, def: LiteDefinition, cfg: LiteConfig
     })
   );
   const replies = Object.fromEntries(results);
-  if (readMeasure(probeMeasure(def, def.probe.from), replies) === undefined) throw new ServiceError(notTheService(def));
+  if (readMeasure(probeMeasure(def, def.probe.from), replies) === undefined) throw new ServiceError(notThis(def));
   return replies;
 }
 
@@ -972,7 +973,7 @@ export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<P
     const result = await runProbe(type, async () => {
       const data = await fetchRequest(def, cfg, def.probe.from, holder);
       if (readMeasure(probeMeasure(def, "p"), { p: data }) === undefined) {
-        throw new ServiceError(notTheService(def) + foundInstead(type, def, data));
+        throw new ServiceError(notThis(def) + foundInstead(type, def, data));
       }
       if (def.probe.signedIn) await fetchRequest(def, cfg, def.probe.signedIn, holder);
       const version = probeVersion(def, data);

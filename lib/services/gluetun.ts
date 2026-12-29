@@ -15,9 +15,9 @@
 // a role with auth "none", answers without one: the key may be left blank.
 
 import {
-  ServiceError,
   serviceBase,
   serviceRequest,
+  notTheService,
   parseJson,
   throwForStatus,
   runProbe,
@@ -71,12 +71,15 @@ async function gluetunRequest(cfg: GluetunConfig, path: string): Promise<{ res: 
 }
 
 // The VPN's status: the one read that has to work. Gluetun before 3.39 has
-// it under /v1/openvpn/status only.
+// it under /v1/openvpn/status only. Its shape tells Gluetun from some other
+// service that speaks JSON (#1489).
 async function readStatus(cfg: GluetunConfig): Promise<RawStatus> {
   let { res, text } = await gluetunRequest(cfg, "/v1/vpn/status");
   if (res.status === 404) ({ res, text } = await gluetunRequest(cfg, "/v1/openvpn/status"));
   throwForStatus(res, { 401: NOT_ALLOWED, 403: NOT_ALLOWED });
-  return parseJson<RawStatus>(text);
+  const status = parseJson<RawStatus | null>(text);
+  if (typeof status?.status !== "string") throw notTheService("Gluetun control server");
+  return status;
 }
 
 // A read the card can do without: null when the route isn't there, isn't
@@ -125,12 +128,9 @@ export async function getGluetunSnapshot(cfg: GluetunConfig): Promise<GluetunSna
   return mapGluetun(status, ip, port);
 }
 
-// Fresh reachability check for the admin's "Test connection" button. The
-// status route's shape tells Gluetun from some other JSON-speaking service.
+// Fresh reachability check for the admin's "Test connection" button.
 export async function probeGluetun(cfg: GluetunConfig): Promise<ProbeResult> {
   return runProbe("gluetun", async () => {
-    const status = await readStatus(cfg);
-    if (typeof status?.status !== "string") throw new ServiceError("Is the URL a Gluetun control server?");
-    return `Gluetun, tunnel ${status.status}`;
+    return `Gluetun, tunnel ${(await readStatus(cfg)).status}`;
   });
 }

@@ -15,6 +15,7 @@ import {
   serviceBase,
   serviceRequest,
   parseJson,
+  notTheService,
   throwForStatus,
   runProbe,
   type ProbeResult,
@@ -206,9 +207,17 @@ async function resolveMedia(cfg: SeerrConfig, raw: RawRequest): Promise<{ title:
 }
 const resolveTitle = async (cfg: SeerrConfig, raw: RawRequest) => (await resolveMedia(cfg, raw)).title;
 
+// How many requests there are of each kind, which some other service that
+// speaks JSON doesn't count: that read as a Seerr with none (#1489).
+async function readCount(cfg: SeerrConfig): Promise<RawCount> {
+  const count = await seerrJson<RawCount | null>(cfg, "/api/v1/request/count");
+  if (typeof count?.total !== "number" && typeof count?.pending !== "number") throw notTheService("Seerr");
+  return count;
+}
+
 export async function getSeerrSnapshot(cfg: SeerrConfig): Promise<SeerrSnapshot> {
   const [count, page] = await Promise.all([
-    seerrJson<RawCount>(cfg, "/api/v1/request/count"),
+    readCount(cfg),
     seerrJson<RawRequestPage>(
       cfg,
       `/api/v1/request?take=${SEERR_REQUEST_CAP}&skip=0&sort=added`
@@ -232,7 +241,7 @@ export async function getSeerrSnapshot(cfg: SeerrConfig): Promise<SeerrSnapshot>
 // requests shown name it.
 export async function getSeerrDetail(cfg: SeerrConfig): Promise<SeerrDetail> {
   const [count, page, pending] = await Promise.all([
-    seerrJson<RawCount>(cfg, "/api/v1/request/count"),
+    readCount(cfg),
     seerrJson<RawRequestPage>(cfg, `/api/v1/request?take=${SEERR_DETAIL_RECENT}&skip=0&sort=added`),
     seerrJson<RawRequestPage>(
       cfg,
@@ -349,11 +358,8 @@ export async function requestMedia(cfg: SeerrConfig, mediaType: "movie" | "tv", 
 // both the key and that Seerr is on the other end.
 export async function probeSeerr(cfg: SeerrConfig): Promise<ProbeResult> {
   return runProbe("seerr", async () => {
-    const status = await seerrJson<{ version?: string }>(cfg, "/api/v1/status");
-    const version =
-      typeof status.version === "string" && status.version !== ""
-        ? ` ${status.version}`
-        : "";
-    return `Seerr${version}`;
+    const status = await seerrJson<{ version?: unknown } | null>(cfg, "/api/v1/status");
+    if (typeof status?.version !== "string") throw notTheService("Seerr");
+    return `Seerr ${status.version}`.trim();
   });
 }

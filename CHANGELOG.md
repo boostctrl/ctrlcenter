@@ -69,6 +69,7 @@ what you changed under Permissions doesn't carry back.
 - **A wall screen dims by the clock it shows** (#1152), not the tablet's own when another time zone was chosen on it, and the keyboard's way off it no longer covers the clock.
 - **A wall screen opened while you're signed in shows the site's 12- or 24-hour clock and units** (#1260), as the tablet will, not your own, and anyone's search finds Preferences by *clock* or *24-hour*.
 - **A wall tablet left on Help or its settings goes back to its board** (#1256) after ten minutes, as it does from the calendar and the Status page.
+- **A wrong address isn't taken for a quiet service** (#1489): Plex, Jellyfin, Seerr, Sonarr, Radarr, Portainer, TrueNAS, AdGuard Home and Gluetun had a card of zeros, most with a green dot, when something else answered there.
 - **Sonarr's and Radarr's pages show a large library**, of about a thousand titles or more, where they said the service didn't report it.
 - **Their queue is told right** (#1398): not "empty" when it couldn't be read, a season that's one download is one row, one matched to no series or film is listed, and what's stuck has no "1m left".
 - **An integration's Alerts say again when its inbound webhook passes on the same news** (#1398).

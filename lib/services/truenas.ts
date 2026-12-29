@@ -23,6 +23,7 @@ import {
   serviceBase,
   serviceRequest,
   parseJson,
+  notTheService,
   throwForStatus,
   runProbe,
   type ProbeResult,
@@ -411,6 +412,9 @@ async function readSnapshot(src: Source): Promise<TruenasSnapshot> {
   // alert list alone (an older SCALE without apps, or a key-scope quirk)
   // shouldn't blank the pools; those sections just come back empty.
   if (poolsR.status === "rejected") throw poolsR.reason;
+  // Some other service that speaks JSON read as a TrueNAS with no pools, and
+  // nothing wrong (#1489).
+  if (!Array.isArray(poolsR.value)) throw notTheService("TrueNAS");
   const unread = [
     ...(appsR.status === "rejected" ? (["apps"] as const) : []),
     ...(alertsR.status === "rejected" ? (["alerts"] as const) : []),
@@ -599,8 +603,9 @@ export function getTruenasDetail(cfg: TruenasConfig): Promise<TruenasDetail> {
 export async function probeTruenas(cfg: TruenasConfig): Promise<ProbeResult> {
   return runProbe("truenas", () =>
     withTruenas(cfg, async (src, session) => {
-      const info = await src.get<{ version?: string } | null>({ method: "system.info", rest: "/api/v2.0/system/info" });
-      const version = typeof info?.version === "string" && info.version !== "" ? ` ${info.version}` : "";
+      const info = await src.get<{ version?: unknown } | null>({ method: "system.info", rest: "/api/v2.0/system/info" });
+      if (typeof info?.version !== "string") throw notTheService("TrueNAS");
+      const version = info.version !== "" ? ` ${info.version}` : "";
       if (src.api === "rest") {
         const why = rpcAllowed(serviceBase(cfg.url))
           ? "no WebSocket API answered at this address"

@@ -16,6 +16,7 @@ import {
   serviceFetch,
   serviceRequest,
   parseJson,
+  notTheService,
   throwForStatus,
   runProbe,
   type ProbeResult,
@@ -142,6 +143,16 @@ async function arrJson<T>(
   throwForStatus(res, { 401: "Invalid API key" });
   return parseJson<T>(text);
 }
+
+// The same, of the shape this read always has. Some other service that speaks
+// JSON answered every one of them, and read as an *arr with nothing coming up
+// and nothing wrong (#1489).
+async function arrShaped<T>(kind: ArrKind, cfg: ArrConfig, path: string, is: (raw: unknown) => boolean): Promise<T> {
+  const raw = await arrJson<unknown>(kind, cfg, path);
+  if (!is(raw)) throw notTheService(kind === "sonarr" ? "Sonarr" : "Radarr");
+  return raw as T;
+}
+const isPage = (raw: unknown) => Array.isArray((raw as RawHistoryPage | null)?.records);
 
 // --- Pure parse helpers ---
 
@@ -353,9 +364,9 @@ export async function getArrSnapshot(
   const sincePath = `/api/v3/history/since?date=${encodeURIComponent(new Date(now - ARR_WEEK_DAYS * 86_400_000).toISOString())}`;
 
   const [calR, histR, healthR, weekR] = await Promise.allSettled([
-    arrJson<unknown>(kind, cfg, calendarPath),
-    arrJson<RawHistoryPage>(kind, cfg, historyPath),
-    arrJson<RawHealth[]>(kind, cfg, "/api/v3/health"),
+    arrShaped<unknown[]>(kind, cfg, calendarPath, Array.isArray),
+    arrShaped<RawHistoryPage>(kind, cfg, historyPath, isPage),
+    arrShaped<RawHealth[]>(kind, cfg, "/api/v3/health", Array.isArray),
     arrJson<unknown>(kind, cfg, sincePath),
   ]);
   // If every sub-request failed, the service is down or misconfigured (bad key,
@@ -375,7 +386,7 @@ export async function getArrSnapshot(
         ? mapSonarrCalendar(calR.value, base, upcomingCap)
         : mapRadarrCalendar(calR.value, base, upcomingCap)
       : [];
-  const calendar = calR.status === "fulfilled" && Array.isArray(calR.value) ? calR.value : [];
+  const calendar = calR.status === "fulfilled" ? calR.value : [];
   const coming = kind === "radarr" ? stillComing(calendar).length : calendar.length;
   const recent =
     histR.status === "fulfilled" ? mapHistory(kind, histR.value, recentCap, base) : [];
@@ -1032,18 +1043,7 @@ export async function probeArr(
   cfg: ArrConfig
 ): Promise<ProbeResult> {
   return runProbe(kind, async () => {
-    const status = await arrJson<{ appName?: string; version?: string }>(
-      kind,
-      cfg,
-      "/api/v3/system/status"
-    );
-    const name =
-      typeof status.appName === "string" && status.appName !== ""
-        ? status.appName
-        : kind === "sonarr"
-          ? "Sonarr"
-          : "Radarr";
-    const version = typeof status.version === "string" ? ` ${status.version}` : "";
-    return `${name}${version}`;
+    const status = await arrShaped<{ appName?: string; version: string }>(kind, cfg, "/api/v3/system/status", (raw) => typeof (raw as { version?: unknown } | null)?.version === "string");
+    return `${status.appName || (kind === "sonarr" ? "Sonarr" : "Radarr")} ${status.version}`.trim();
   });
 }

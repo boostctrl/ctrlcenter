@@ -9,7 +9,7 @@
 // blocked domains.
 
 import {
-  ServiceError,
+  notTheService,
   serviceBase,
   serviceRequest,
   parseJson,
@@ -170,11 +170,19 @@ async function adguardJson<T>(cfg: AdguardConfig, path: string): Promise<T> {
   return parseJson<T>(text);
 }
 
+// The status, whose shape tells AdGuard Home from some other service that
+// speaks JSON: taken for its own, that read as protection off (#1489).
+async function readStatus(cfg: AdguardConfig): Promise<RawStatus> {
+  const status = await adguardJson<RawStatus | null>(cfg, "/control/status");
+  if (typeof status?.version !== "string" && typeof status?.protection_enabled !== "boolean") throw notTheService("AdGuard Home instance");
+  return status;
+}
+
 export async function getAdguardSnapshot(
   cfg: AdguardConfig
 ): Promise<AdguardSnapshot> {
   const [status, stats, filtering] = await Promise.all([
-    adguardJson<RawStatus>(cfg, "/control/status"),
+    readStatus(cfg),
     adguardJson<RawStats>(cfg, "/control/stats"),
     // Best effort: the lists are a detail, not the service's health.
     adguardJson<RawFiltering>(cfg, "/control/filtering/status").catch(() => null),
@@ -183,17 +191,10 @@ export async function getAdguardSnapshot(
 }
 
 // Fresh reachability check for the admin's "Test connection" button. The
-// status endpoint needs the credentials and names the version, and its shape
-// distinguishes AdGuard Home from some other JSON-speaking service.
+// status endpoint needs the credentials and names the version.
 export async function probeAdguard(cfg: AdguardConfig): Promise<ProbeResult> {
   return runProbe("adguard", async () => {
-    const status = await adguardJson<RawStatus>(cfg, "/control/status");
-    if (
-      typeof status?.version !== "string" &&
-      typeof status?.protection_enabled !== "boolean"
-    ) {
-      throw new ServiceError("Is the URL an AdGuard Home instance?");
-    }
+    const status = await readStatus(cfg);
     const version =
       typeof status.version === "string" && status.version !== ""
         ? ` ${status.version}`

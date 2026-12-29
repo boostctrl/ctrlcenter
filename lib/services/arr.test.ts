@@ -537,7 +537,8 @@ describe("the detail page's extras (#522, #523)", () => {
       "fetch",
       vi.fn(async (input: string | URL) => {
         asked.push(String(input));
-        return String(input).includes("/api/v3/queue") ? new Response(null, { status: 500 }) : Response.json({ totalRecords: 0, records: [] });
+        if (String(input).includes("/api/v3/queue")) return new Response(null, { status: 500 });
+        return Response.json(/\/api\/v3\/(calendar|health)/.test(String(input)) ? [] : { totalRecords: 0, records: [] });
       })
     );
     const read = await getArrDetail("sonarr", { url: "http://unread.lan", apiKey: "k" });

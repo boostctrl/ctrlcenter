@@ -14,6 +14,7 @@ import {
   serviceRequest,
   serviceFetch,
   parseJson,
+  notTheService,
   throwForStatus,
   runProbe,
   type ProbeResult,
@@ -127,12 +128,18 @@ async function portainerJson<T>(cfg: PortainerConfig, path: string): Promise<T> 
   return parseJson<T>(text);
 }
 
+// Its environments, always a list: anything else is some other service that
+// speaks JSON, which read as a Portainer with nothing running (#1489).
+async function readEndpoints(cfg: PortainerConfig): Promise<RawEndpoint[]> {
+  const list = await portainerJson<unknown>(cfg, "/api/endpoints");
+  if (!Array.isArray(list)) throw notTheService("Portainer");
+  return list;
+}
+
 export async function getPortainerSnapshot(
   cfg: PortainerConfig
 ): Promise<PortainerSnapshot> {
-  return mapPortainerEndpoints(
-    await portainerJson<RawEndpoint[]>(cfg, "/api/endpoints")
-  );
+  return mapPortainerEndpoints(await readEndpoints(cfg));
 }
 
 // --- The detail page's extras (#529): each environment's images,
@@ -198,7 +205,7 @@ export function mapPortainerDetail(endpointsRaw: unknown, stacksRaw: unknown): P
 
 export async function getPortainerDetail(cfg: PortainerConfig): Promise<PortainerDetail> {
   const [endpoints, stacks] = await Promise.all([
-    portainerJson<RawEndpoint[]>(cfg, "/api/endpoints"),
+    readEndpoints(cfg),
     // Best effort: a key that can't list stacks still shows the rest.
     portainerJson<unknown>(cfg, "/api/stacks").catch(() => null),
   ]);
@@ -212,8 +219,8 @@ export async function probePortainer(
   cfg: PortainerConfig
 ): Promise<ProbeResult> {
   return runProbe("portainer", async () => {
-    const list = await portainerJson<RawEndpoint[]>(cfg, "/api/endpoints");
-    const n = Array.isArray(list) ? list.length : 0;
+    const list = await readEndpoints(cfg);
+    const n = list.length;
     return `Portainer — ${n} environment${n === 1 ? "" : "s"}`;
   });
 }
@@ -617,8 +624,8 @@ export function mapListedContainers(raw: unknown): DockerListing[] {
 // Each Docker environment's containers, best effort: one that doesn't
 // answer is left out rather than failing the rest.
 export async function listPortainerServices(cfg: PortainerConfig): Promise<PortainerEnvironmentListing[]> {
-  const endpoints = await portainerJson<RawEndpoint[]>(cfg, "/api/endpoints");
-  const docker = (Array.isArray(endpoints) ? endpoints : [])
+  const endpoints = await readEndpoints(cfg);
+  const docker = endpoints
     .filter((e) => typeof e.Id === "number" && (e.Type === undefined || DOCKER_TYPES.has(e.Type)) && (e.Snapshots?.length ?? 0) > 0)
     .slice(0, PORTAINER_ENDPOINT_CAP);
   const read = await Promise.allSettled(

@@ -7,7 +7,7 @@
 // the page adds the libraries, what was added lately, the version, and the
 // scheduled tasks that failed. Strictly read-only.
 
-import { ServiceError, serviceBase, serviceFetch, serviceRequest, parseJson, throwForStatus, runProbe, type ProbeResult } from "./http";
+import { ServiceError, notTheService, serviceBase, serviceFetch, serviceRequest, parseJson, throwForStatus, runProbe, type ProbeResult } from "./http";
 import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { log, errorReason } from "../log";
@@ -240,9 +240,17 @@ async function jellyfinJson<T>(cfg: JellyfinConfig, path: string): Promise<T> {
   return parseJson<T>(text);
 }
 
+// Its name for itself, which some other service that speaks JSON has none of:
+// that read as a Jellyfin with nothing playing (#1489).
+async function readInfo(cfg: JellyfinConfig): Promise<RawInfo> {
+  const info = await jellyfinJson<RawInfo | null>(cfg, "/System/Info");
+  if (typeof info?.Version !== "string") throw notTheService("Jellyfin");
+  return info;
+}
+
 export async function getJellyfinSnapshot(cfg: JellyfinConfig): Promise<JellyfinSnapshot> {
   const [info, sessions] = await Promise.all([
-    jellyfinJson<RawInfo>(cfg, "/System/Info"),
+    readInfo(cfg),
     jellyfinJson<unknown>(cfg, "/Sessions?activeWithinSeconds=960"),
   ]);
   return { version: str(info?.Version, 40), server: str(info?.Id, 80), ...mapJellyfinSessions(sessions) };
@@ -337,7 +345,7 @@ function slowParts(cfg: JellyfinConfig): Promise<Slow> {
   if (held && Date.now() - held.at < SLOW_MS) return held.value;
   const quiet = <T,>(p: Promise<T>) => p.catch(() => null);
   const value = Promise.all([
-    jellyfinJson<RawInfo>(cfg, "/System/Info"),
+    readInfo(cfg),
     quiet(libraries(cfg)),
     quiet(
       jellyfinJson<unknown>(
@@ -456,7 +464,7 @@ export async function jellyfinImage(
 // key and names the version.
 export async function probeJellyfin(cfg: JellyfinConfig): Promise<ProbeResult> {
   return runProbe("jellyfin", async () => {
-    const info = await jellyfinJson<RawInfo>(cfg, "/System/Info");
+    const info = await readInfo(cfg);
     const version = str(info?.Version, 40);
     const name = str(info?.ServerName, 60);
     return `Jellyfin${version ? ` ${version}` : ""}${name ? ` on ${name}` : ""}`;

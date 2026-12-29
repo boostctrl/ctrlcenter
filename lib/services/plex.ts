@@ -7,7 +7,7 @@
 // the page adds the libraries, what was added lately, the version and
 // whether Plex has an update waiting. Strictly read-only.
 
-import { ServiceError, serviceBase, serviceFetch, serviceRequest, parseJson, throwForStatus, runProbe, type ProbeResult } from "./http";
+import { ServiceError, notTheService, serviceBase, serviceFetch, serviceRequest, parseJson, throwForStatus, runProbe, type ProbeResult } from "./http";
 import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { readCappedBytes } from "../fetch-body";
@@ -286,7 +286,14 @@ export function forgetPlexReadings(): void {
   slowState.clear();
 }
 
-const root = (cfg: PlexConfig) => held(cfg, "root", () => plexJson<Container<RawRoot>>(cfg, "/").then((r) => r?.MediaContainer ?? {}));
+// Everything Plex says is in a MediaContainer: with none, it's some other
+// service that speaks JSON, which read as a Plex with nothing playing (#1489).
+async function readRoot(cfg: PlexConfig): Promise<RawRoot> {
+  const info = (await plexJson<Container<RawRoot> | null>(cfg, "/"))?.MediaContainer;
+  if (!info || typeof info !== "object") throw notTheService("Plex");
+  return info;
+}
+const root = (cfg: PlexConfig) => held(cfg, "root", () => readRoot(cfg));
 
 export async function getPlexSnapshot(cfg: PlexConfig): Promise<PlexSnapshot> {
   const [info, sessions] = await Promise.all([root(cfg), plexJson<unknown>(cfg, "/status/sessions")]);
@@ -390,7 +397,7 @@ export async function plexImage(
 // the token and names the server and its version.
 export async function probePlex(cfg: PlexConfig): Promise<ProbeResult> {
   return runProbe("plex", async () => {
-    const info = (await plexJson<Container<RawRoot>>(cfg, "/"))?.MediaContainer ?? {};
+    const info = await readRoot(cfg);
     const v = version(info.version);
     const name = str(info.friendlyName, 60);
     return `Plex Media Server${v ? ` ${v}` : ""}${name ? ` on ${name}` : ""}`;

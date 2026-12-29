@@ -8,11 +8,13 @@ import { resolveIntegration } from "./resolve";
 
 // #1159: a changed address isn't saved when something else answers at it,
 // and most services say so only by a status or a page where data should be.
-// Each is asked at two addresses that aren't its own, so a new one, or a new
-// way of saying it, can't be taken for a service that's down or set up wrong.
+// Each is asked at three addresses that aren't its own, so a new one, or a new
+// way of saying it, can't be taken for a service that's down or set up wrong:
+// nor for the service itself, as nine took any JSON (#1489).
 const PAGES: Record<string, http.RequestListener> = {
   "nothing at any path": (_req, res) => res.writeHead(404, { "content-type": "application/json" }).end('{"message":"Not found"}'),
   "a web page at every path": (_req, res) => res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>Photos</title>"),
+  "JSON of its own at every path": (_req, res) => res.writeHead(200, { "content-type": "application/json" }).end('{"name":"Photos","power":3}'),
 };
 
 describe.each(Object.keys(PAGES))("An address with %s", (page) => {
@@ -30,10 +32,13 @@ describe.each(Object.keys(PAGES))("An address with %s", (page) => {
 
   it.each([...SERVICE_IDS])("isn't %s's", async (type) => {
     const username = type === "proxmox" ? "root@pam!ctrlcenter" : "admin";
-    const found = await SERVICES[type].probe(resolveIntegration(integrationSchema.parse({ id: "x", type, url, username, password: "pw", apiKey: "key" })));
+    const cfg = resolveIntegration(integrationSchema.parse({ id: "x", type, url, username, password: "pw", apiKey: "key" }));
+    const found = await SERVICES[type].probe(cfg);
     const error = found.error ?? "";
     // qBittorrent answers a wrong password with a page too.
     expect(answeredElsewhere(error) || serviceTrouble(error) === "refused", error || "taken for its own").toBe(true);
+    // Its card doesn't take it for a service with nothing going on, either.
+    await expect(SERVICES[type].snapshot(cfg as never)).rejects.toThrow();
   });
 });
 
