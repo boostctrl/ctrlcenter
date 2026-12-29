@@ -238,3 +238,16 @@ week's line moves here once the release after it is out.
 | --- | --- | --- |
 | Dec 7 | 3.6.0 (out December 6); candidate 3.7.0-rc.1, Sun Dec 13 (out); final 3.7.0, Sun Dec 13, by hand (out) | **Integrations as data, and everything the audits found.** First, the kiosk's ambient view redone (#847), which the maintainer asked for on December 7. The engine (#755) and its first batch (Pi-hole, Beszel, Immich, Lidarr, Readarr, Prowlarr, Transmission, Deluge, Uptime Kuma, Glances, Scrutiny, Speedtest Tracker) with Audiobookshelf. Every open persona-audit finding (#806, and the six on Backlog). Moving in: Flame (#756) and Homepage's Docker hosts (#750). The version in the app (#815), and the open bugs (#748, #749, #754). |
 | Dec 14 | final 3.7.1, Tue Dec 15, by hand, from `develop` with `scripts/release.sh 3.7.1` (everything on it since 3.7.0 is a fix; the maintainer's call on December 15, a day ahead of the Wednesday first planned); final 3.8.0, Sun Dec 20 | **First, to Tuesday night: every bug that's ready** (milestone 3.7.1, 85 of them), the ones people see most first, each fix in a commit of its own so 3.7.1 can take it. Left out: good first issues and help wanted, ones someone has claimed or a pull request takes on, and ones needing a design decision (#1055, #1056). What isn't done by then goes back to this week's milestone. **Then, to Sunday: the long tail, and the home dashboard**, as much as the rest of the week holds; what isn't done moves to the next week. Home Assistant and Proxmox as full integrations (#651), and Unraid (#1133, added on December 16); another 15–20 services on the engine, from what home labs run most; a Prometheus `/metrics` reader (Traefik, Caddy, node-exporter); the home dashboard as the household meets it, signed out on a phone, and the pages it opens: a calendar page worth opening even with no events (#839), and pages for media (#840) and the feeds (#841). |
+
+## 2026-12-29
+
+- **Each card's own audience** (#1235): every card says who sees it, Everyone,
+  Members or Admins, and stays on Everyone unless it's changed. It only ever
+  narrows what permissions already allow, and what a card holds isn't sent to
+  someone who can't see it. Groups of people come later. An older version
+  would drop the setting, so that release's notes say what going back shows.
+- **Members and the Sonarr and Radarr list** (#1487): those who may see the
+  calendar's episodes get it, once an admin opens the card to members, as the
+  same titles are on the episodes card. For 3.11.0.
+- **The deploy key** (#1405): a session of the maintainer's does the settings
+  steps too, on January 3 once 3.10.0 is out.
