@@ -8,7 +8,7 @@ import type { TileChoice } from "@/lib/services/ids";
 // tested without a browser.
 
 type Chosen = Pick<TileChoice, "label" | "lite" | "plays" | "health"> | undefined;
-type Lister = Pick<TileChoice, "type" | "plays">;
+type Lister = Pick<TileChoice, "type" | "plays" | "lite">;
 type Who = Extract<WidgetInstance, { type: "integration" }>["visibility"];
 
 // Someone with this set, or null when the tile isn't theirs at all: it's
@@ -27,7 +27,7 @@ function sees(can: readonly Permission[], chosen: Chosen): string | null {
 export function tileWords(who: Who, chosen: Chosen, sets: ResolvedSets): string {
   if (who === "admin")
     // A lighter one has no page: its tile leads to the service (#916).
-    return chosen?.lite ? `Only admins, signed in, see this tile; it opens ${chosen.label} itself.` : "Only admins, signed in, see this tile; it opens the integration's page.";
+    return chosen?.lite ? `Only admins, signed in, get this card; it leads to ${chosen.label} itself.` : "Only admins, signed in, get this card; it leads to the integration's page.";
   const visitor = who === "public" ? sees(sets.everyone, chosen) : null;
   const member = sees(sets.members, chosen);
   if (visitor && visitor === member) return `Everyone gets this tile: ${visitor}. An admin sees all of it.`;
@@ -43,13 +43,13 @@ export function listOffer({ type, plays }: Lister): string {
   if (type === "sonarr" || type === "radarr") return "A list of what’s coming up";
   if (type === "proxmox") return "A list of nodes and guests";
   if (type === "unraid") return "The array, parity and disks";
-  return "Containers that aren’t running well";
+  return "Containers that are stopped or unhealthy";
 }
 
 // Under that choice: how wide the card has to be, and who gets the list,
 // where the tile isn't for admins alone.
-export function listWords(who: Who, { plays }: Lister): string {
+export function listWords(who: Who, { plays, lite }: Lister): string {
   const wide = "Where the card is a third of the board wide or more; on a narrower one, and an ambient kiosk, it’s the tile.";
   if (who === "admin") return wide;
-  return `${wide} ${plays ? "Whoever may see what’s playing gets the titles, an admin the rest of each row too; anyone else gets the tile." : "Its rows are names, so only admins get the list; anyone else gets the tile."}`;
+  return `${wide} ${plays ? `Whoever may see what’s playing gets the titles${lite ? "" : ", an admin the rest of each row too"}; anyone else gets the tile.` : "Its rows are names, so only admins get the list; anyone else gets the tile."}`;
 }

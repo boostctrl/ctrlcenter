@@ -207,7 +207,7 @@ export const WIDGET_DEFS = [
   {
     id: "integration",
     label: "Integration",
-    blurb: "A tile for one of your integrations.",
+    blurb: "One of your integrations, as a tile or a list.",
     span: 8,
     hidden: true,
     noStock: true,

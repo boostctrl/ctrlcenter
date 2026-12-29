@@ -46,12 +46,10 @@ describe("who gets a list", () => {
 });
 
 describe("a service that can't be read", () => {
-  it.each(LISTING_IDS)("says what %s's tile says", (type) => {
-    for (const view of ["admin", "member"] as const) {
-      const down = entry(type, null, { error: "Couldn't connect" });
-      if (!seesList(type, view)) continue;
-      expect(listOf(down, NOW, view)).toEqual({ rows: [], notice: { tone: "down", text: tileContent(down, NOW, view).lines[0] } });
-    }
+  it.each(LISTING_IDS)("%s: says so with why to an admin, and as its tile does to anyone else", (type) => {
+    const down = entry(type, null, { error: "Connection refused" });
+    expect(listOf(down, NOW, "admin")).toEqual({ rows: [], notice: { tone: "down", text: "Can't reach it: Connection refused" } });
+    if (seesList(type, "member")) expect(listOf(down, NOW, "member")).toEqual({ rows: [], notice: { tone: "down", text: tileContent(down, NOW, "member").lines[0] } });
   });
   it("keeps its last rows, saying how old they are", () => {
     const l = listOf(entry("docker", undefined, { error: "Couldn't connect", readAt: NOW - 5 * 60_000 } as Partial<MonitorEntry>), NOW, "admin")!;
@@ -77,6 +75,12 @@ describe("what's playing", () => {
     const l = listOf(entry("plex", plex([stream("Paused one", { paused: true })])), NOW, "member")!;
     expect(l.rows[0]).toMatchObject({ title: "Paused one", facts: ["Paused"], lead: { glyph: "pause", tone: "muted" } });
   });
+  // A long show's name, cut short, took its episode with it.
+  it("has an episode under its show, for whoever gets the titles", () => {
+    const data = plex([stream("A Series With A Rather Long Name · S01E04 · Its episode's name")]);
+    expect(admin("plex", data).rows[0]).toMatchObject({ title: "A Series With A Rather Long Name", facts: ["S01E04 · Its episode's name", "sam", "Playing", "TV"] });
+    expect(facts(listOf(entry("plex", data), NOW, "member")!)).toEqual(["S01E04 · Its episode's name", "Playing"]);
+  });
   it("is a line when nothing is, and when a server counts streams it doesn't name", () => {
     expect(admin("plex", plex([]))).toEqual({ rows: [], empty: "Nothing playing" });
     expect(admin("tautulli", { streamCount: 2, transcodeCount: 0, totalBandwidthKbps: 0, sessions: [] })).toEqual({ rows: [], empty: "2 streams playing" });
@@ -101,6 +105,14 @@ describe("what's coming up", () => {
   it("has a film's day whole, and a line when there's nothing", () => {
     expect(admin("radarr", { upcoming: [item(1)], recent: [], health: [] }).rows[0].whole).toBe(true);
     expect(admin("radarr", { upcoming: [], recent: [], health: [] })).toEqual({ rows: [], empty: "Nothing scheduled in the next two weeks" });
+  });
+  it("has a show's episodes out together as one row", () => {
+    const at = NOW + 3600_000;
+    const out = (subtitle: string, title = "Shōgun", when = at) => ({ title, subtitle, at: when });
+    const l = admin("sonarr", { upcoming: [out("S01E08"), out("S01E01", "Silo"), out("S01E09"), out("S01E10"), out("S01E11", "Shōgun", at + 7 * 86_400_000)], coming: 9, recent: [], health: [] });
+    expect(l.rows.map((r) => [r.title, ...r.facts])).toEqual([["Shōgun", "S01E08 to S01E10"], ["Silo", "S01E01"], ["Shōgun", "S01E11"]]);
+    // Episodes are what's counted, not rows.
+    expect(l.foot).toBe("and 4 more in the next two weeks");
   });
   it("says how many more there are, and when it couldn't be read", () => {
     const upcoming = [1, 2, 3, 4, 5, 6].map(item);
@@ -133,7 +145,7 @@ describe("Proxmox VE's nodes and guests", () => {
   it("are each node, then its busiest guests, eight in all", () => {
     const l = admin("proxmox", pve([node("pve1"), node("pve2")], [1, 2, 3, 4, 5, 6, 7, 8].map((n) => guest(100 + n)), { running: 12, total: 15 }));
     expect(titles(l)).toEqual(["pve1", "pve2", "guest 101", "guest 102", "guest 103", "guest 104", "guest 105", "guest 106"]);
-    expect(facts(l)).toEqual(["up 3d 2h", "8.0 GiB of 32 GiB"]);
+    expect(facts(l)).toEqual(["up 3d 2h", "8.0 GiB of 32 GiB memory"]);
     expect(l.rows[0].bars?.map((b) => b.label)).toEqual(["CPU 12%", "Memory 25%"]);
     expect(l.rows[0].pill).toBeUndefined();
     expect(facts(l, 2)).toEqual(["CT 101", "pve1", "CPU 30%", "memory 25%"]);
@@ -192,6 +204,10 @@ describe("Unraid's array, parity and disks", () => {
     expect(l.rows[3].pill).toEqual({ tone: "down", label: "3 errors" });
     expect(l.rows).toHaveLength(10);
     expect(l.foot).toBe("and 2 more disks");
+    // Then a hot or a nearly full one, and the parity disks by their count.
+    const warm = admin("unraid", unraid({ disks: [parity, disk(1, { fsUsed: 8.2e12 }), disk(2, { temperature: 51, fsUsed: 9.1e12 }), disk(3), disk(4, { errors: 12 })] }));
+    expect(titles(warm).slice(2)).toEqual(["Disk 4", "Disk 2", "Disk 1", "Disk 3"]);
+    expect(warm.foot).toBe("1 parity disk with nothing wrong");
     // Its rows say it, so there's no line over them saying it again.
     expect(l.notice).toBeUndefined();
   });

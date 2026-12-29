@@ -59,11 +59,11 @@ describe("an integration tile's editor", () => {
   });
   it("says a lighter one's tile opens the service itself", () => {
     show("immich");
-    expect(screen.getByText("Only admins, signed in, see this tile; it opens Immich itself.")).toBeTruthy();
+    expect(screen.getByText("Only admins, signed in, get this card; it leads to Immich itself.")).toBeTruthy();
   });
   it("says a full one's opens its page", () => {
     show("sonarr");
-    expect(screen.getByText("Only admins, signed in, see this tile; it opens the integration's page.")).toBeTruthy();
+    expect(screen.getByText("Only admins, signed in, get this card; it leads to the integration's page.")).toBeTruthy();
   });
 
   // #1165: "Only me" read as the admin alone, though every admin sees it.
@@ -132,8 +132,8 @@ describe("an integration tile's editor", () => {
       radarr: "A list of what’s coming up",
       proxmox: "A list of nodes and guests",
       unraid: "The array, parity and disks",
-      docker: "Containers that aren’t running well",
-      portainer: "Containers that aren’t running well",
+      docker: "Containers that are stopped or unhealthy",
+      portainer: "Containers that are stopped or unhealthy",
     });
     expect(listWords("members", { type: "docker" })).toContain("only admins get the list; anyone else gets the tile.");
     expect(listWords("public", { type: "plex", plays: true })).toContain("Whoever may see what’s playing gets the titles");

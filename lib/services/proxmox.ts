@@ -545,10 +545,11 @@ export function sortGuests(guests: readonly ProxmoxGuest[]): ProxmoxGuest[] {
 }
 
 // The guests a board's list has room for: those in HA's error state, then
-// the running ones, the most CPU first. By the nearest 5%, and by name
-// within it, so idle ones don't change places at every reading.
+// the running ones, the most CPU first. By the whole percent they're shown
+// with, and by name within it, so idle ones don't change places at every
+// reading and the figures read in order.
 export function busiestGuests(guests: readonly ProxmoxGuest[]): ProxmoxGuest[] {
-  const load = (g: ProxmoxGuest) => Math.round((g.cpu ?? 0) * 20);
+  const load = (g: ProxmoxGuest) => Math.round((g.cpu ?? 0) * 100);
   return guests
     .filter((g) => g.running || haFailed(g))
     .sort((a, b) => Number(haFailed(b)) - Number(haFailed(a)) || load(b) - load(a) || natural(a.name, b.name) || a.vmid - b.vmid)

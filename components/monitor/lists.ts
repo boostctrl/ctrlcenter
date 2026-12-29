@@ -2,7 +2,7 @@
 // rows of it, from the same snapshot its tile is made of. What's playing on a
 // media server, what's coming to Sonarr and Radarr, Proxmox VE's nodes and
 // busiest guests, Unraid's array, parity and disks, and the containers of a
-// Docker host or a Portainer that aren't running well.
+// Docker host or a Portainer that are stopped or unhealthy.
 //
 // Rows have names in them, so who gets one goes by what the tile names to
 // them (glances.ts): what's playing to those with that permission, the titles
@@ -16,6 +16,7 @@ import { serviceState } from "@/lib/monitor-state";
 import { formatBytes, formatDecimalBytes } from "@/lib/format";
 import { LISTING_IDS, PLAYING_IDS, type ServiceId } from "@/lib/services/ids";
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
+import type { ArrUpcomingItem } from "@/lib/services/arr";
 import type { ProxmoxGuest, ProxmoxNode } from "@/lib/services/proxmox";
 import { guestId, haFailed, proxmoxPartsNotRead } from "@/lib/services/proxmox-health";
 import type { ContainerHealth } from "@/lib/services/portainer";
@@ -25,6 +26,7 @@ import { METHOD_LABELS, type StreamMethod } from "@/lib/stream-method";
 import { arrComing, seesPlaying, tileContent, type TileView } from "./glances";
 import type { GlyphName } from "./kit/glyphs";
 import type { Tone } from "./kit/tone";
+import { troubleLine } from "@/lib/service-errors";
 import { integrationTrouble } from "./trouble";
 import { diskHeat, durationLabel, fullness, parityPill, stoppedAt } from "./unraid-words";
 
@@ -97,6 +99,13 @@ function ago(at: number, now: number): string {
 
 // --- What's playing ---
 
+// "Severance · S02E10 · Cold Harbor" as its show and its episode: a long
+// show's name cut short took the episode with it.
+function episodeOf(title: string): [show: string, episode?: string] {
+  const at = title.search(/ · S\d+E\d+/);
+  return at > 0 ? [title.slice(0, at), title.slice(at + 3)] : [title];
+}
+
 type Stream = {
   title: string;
   user?: string;
@@ -122,11 +131,12 @@ function playing(sessions: Stream[], count: number, transcoding: number, admin: 
       const method = s.method ?? (s.playback === "transcode" ? "transcode" : "direct-play");
       // Buffering, say: an admin's, as the titles alone are anyone else's.
       const doing = admin && s.state && s.state !== "playing" && s.state !== "paused" ? capital(s.state) : paused ? "Paused" : "Playing";
+      const [title, episode] = episodeOf(s.title);
       return {
         key: `${i}-${s.title}`,
-        title: s.title,
+        title,
         lead: { glyph: paused ? "pause" : "play", tone: paused ? "muted" : "up" },
-        facts: admin ? words([s.user, doing, s.player]) : [doing],
+        facts: admin ? words([episode, s.user, doing, s.player]) : words([episode, doing]),
         ...(admin && s.playback ? { pill: { tone: method === "transcode" ? "info" : "muted", label: METHOD_LABELS[method] } } : {}),
         ...(admin && s.progress !== undefined ? { end: `${Math.round(s.progress)}%`, bars: [{ ratio: s.progress / 100, ...(paused ? { tone: "muted" as const } : {}) }] } : {}),
       };
@@ -148,13 +158,23 @@ function lightPlaying(d: LiteSnapshot, admin: boolean): ListContent {
 
 function upcoming(d: ServiceSnapshotMap["sonarr"], film: boolean): ListContent {
   const coming = arrComing(d);
-  const more = (coming ?? 0) - UPCOMING_LISTED;
+  // Episodes of a show out together are one row: "S01E09 to S01E10".
+  const rows: { first: ArrUpcomingItem; last: ArrUpcomingItem }[] = [];
+  let listed = 0;
+  for (const u of d.upcoming) {
+    const same = film ? undefined : rows.find((r) => r.first.title === u.title && r.first.at === u.at);
+    if (same) same.last = u;
+    else if (rows.length === UPCOMING_LISTED) break;
+    else rows.push({ first: u, last: u });
+    listed += 1;
+  }
+  const more = (coming ?? 0) - listed;
   return {
-    rows: d.upcoming.slice(0, UPCOMING_LISTED).map((u, i) => ({
+    rows: rows.map(({ first: u, last }, i) => ({
       key: `${i}-${u.title}-${u.subtitle}`,
       title: u.title,
       lead: "day",
-      facts: words([u.subtitle]),
+      facts: words([last === u ? u.subtitle : `${u.subtitle} to ${last.subtitle}`]),
       at: u.at,
       ...(film ? { whole: true } : {}),
       ...(u.href ? { href: u.href } : {}),
@@ -175,7 +195,7 @@ function nodeRow(n: ProxmoxNode): ListRow {
     key: `node-${n.name}`,
     title: n.name,
     lead: { glyph: "server", tone: off ? "down" : "muted" },
-    facts: off ? ["Its figures come back with it"] : words([n.uptime !== null && uptime(n.uptime), mem !== null && together(`${formatBytes(n.mem ?? 0)} of ${formatBytes(n.maxmem ?? 0)}`)]),
+    facts: off ? ["Its figures come back with it"] : words([n.uptime !== null && uptime(n.uptime), mem !== null && together(`${formatBytes(n.mem ?? 0)} of ${formatBytes(n.maxmem ?? 0)} memory`)]),
     ...(n.online === true ? {} : { pill: { tone: off ? "down" : "muted", label: off ? "Offline" : "Unknown" } }),
     ...(off
       ? {}
@@ -238,8 +258,9 @@ function diskRow(d: UnraidDisk, parity: ServiceSnapshotMap["unraid"]["parity"]):
 }
 
 // The array, its parity, then each disk with files on it, those in trouble
-// first. A parity disk has a row of its own only when something's wrong
-// with it: the parity's says the rest.
+// first, then those that run hot or are nearly full. A parity disk has a row
+// of its own only when something's wrong with it: the parity's says the
+// rest, and the foot how many there are.
 function storage(d: ServiceSnapshotMap["unraid"], now: number): ListContent {
   const { array: a, parity: p } = d;
   const unread = (part: string) => (d.unread as string[] | undefined)?.includes(part) === true;
@@ -272,11 +293,15 @@ function storage(d: ServiceSnapshotMap["unraid"], now: number): ListContent {
   };
   const none = parities.length === 0 && !unread("disks:parity");
   const troubled = (x: UnraidDisk) => diskIssue(x, p) !== null;
-  const disks = d.disks.filter((x) => x.kind !== "parity" || troubled(x)).sort((x, y) => Number(troubled(y)) - Number(troubled(x)));
+  const RANKS: Partial<Record<Tone, number>> = { down: 2, warn: 1 };
+  const rankOf = (x: UnraidDisk) =>
+    troubled(x) || x.errors > 0 ? 3 : Math.max(RANKS[diskHeat(x).tone ?? "muted"] ?? 0, x.fsSize && x.fsUsed !== null ? (RANKS[fullness(x.fsUsed / x.fsSize) ?? "muted"] ?? 0) : 0);
+  const disks = d.disks.filter((x) => x.kind !== "parity" || troubled(x)).sort((x, y) => rankOf(y) - rankOf(x));
   const shown = disks.slice(0, DISKS_LISTED);
+  const quiet = parities.filter((x) => !troubled(x)).length;
   return {
     rows: [array, ...(none && !going ? (setUp ? [{ key: "parity", title: "Parity", lead: { glyph: "check", tone: "muted" }, facts: ["No parity disk protects the array"] } satisfies ListRow] : []) : [parity]), ...shown.map((x) => diskRow(x, p))],
-    foot: line([disks.length > shown.length && `and ${plural(disks.length - shown.length, "more disk")}`]),
+    foot: line([disks.length > shown.length && `and ${plural(disks.length - shown.length, "more disk")}`, quiet > 0 && `${plural(quiet, "parity disk")} with nothing wrong`]),
   };
 }
 
@@ -395,6 +420,9 @@ export function listOf(entry: MonitorEntry, now: number, view: TileView, extra: 
   const state = serviceState(entry);
   if (state !== "live" && state !== "stale") {
     const tile = tileContent(entry, now, view);
+    // As the Integrations page's list has it: "Can't reach it: Connection
+    // refused", where a tile has the one under a dial that says the other.
+    if (state === "unreachable" && view === "admin") return { rows: [], notice: { tone: "down", text: troubleLine(entry.error) } };
     return tile.alert ? { rows: [], notice: { tone: "down", text: tile.lines[0] } } : { rows: [], empty: tile.lines[0] };
   }
   const admin = view === "admin";
