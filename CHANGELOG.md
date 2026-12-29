@@ -150,6 +150,7 @@ what you changed under Permissions doesn't carry back.
 - **Gluetun's page says when the qBittorrent behind it can't be read**, where it said none was set to run behind it.
 - **During an outage, Unraid's page shows the newest figures there are** (#1484), not older ones than its card, and so do AdGuard Home's, Home Assistant's and Gluetun's.
 - **A change that couldn't be saved says so once in the admin** (#1371), and what to do about it: it read "Couldn't save: Failed to save boards".
+- **Reloading the board editor right after a change keeps the change** (#1481). The page came back without it, and the next one was said to clash with one made elsewhere.
 
 ### Security
 

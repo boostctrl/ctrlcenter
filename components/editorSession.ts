@@ -57,3 +57,52 @@ export function takeEditorSession(board: string, layout: EditableLayout): Editor
     return null;
   }
 }
+
+// A save still on its way when the page went (#1481): a reload just after a
+// change was drawn from the board as it was before, without it, and the next
+// change was said to be over one made elsewhere. Kept in the tab as each save
+// goes out, until it's heard of, for the page that comes next.
+const SENT_KEY = "ctrlcenter:editor-sent";
+// How long after it one is still that page: a tab brought back later has
+// whatever is stored by then.
+const SENT_MS = 15_000;
+
+type Sent = { board: string; was: EditableLayout[]; layout: EditableLayout; at: number };
+const readSent = () => JSON.parse(window.sessionStorage.getItem(SENT_KEY) ?? "null") as Sent | null;
+const isLate = (sent: Sent) => Date.now() - sent.at >= SENT_MS;
+
+const eachOnce = (all: EditableLayout[]) => all.filter((l, i) => all.findIndex((other) => sameAs(other) === sameAs(l)) === i);
+
+// `was`: what the server may have had before it. One still kept hasn't been
+// heard of, or was as the page was going: the next page may be drawn from
+// before it, or with it alone.
+export function keepSent(board: string, was: EditableLayout[], layout: EditableLayout): void {
+  try {
+    const last = readSent();
+    const before = last && last.board === board && !isLate(last) ? [...last.was, last.layout] : [];
+    const sent: Sent = { board, was: eachOnce([...before, ...was]), layout, at: Date.now() };
+    window.sessionStorage.setItem(SENT_KEY, JSON.stringify(sent));
+  } catch {
+    // As it was without this: the page may be a change behind.
+  }
+}
+
+export function dropSent(): void {
+  try {
+    window.sessionStorage.removeItem(SENT_KEY);
+  } catch {}
+}
+
+// What was sent of this board, where the page was drawn without it, and each
+// other layout the server may have by now.
+export function takeSent(board: string, drawn: EditableLayout): { layout: EditableLayout; others: EditableLayout[] } | null {
+  try {
+    const sent = readSent();
+    dropSent();
+    const now = sameAs(drawn);
+    if (!sent || sent.board !== board || isLate(sent) || sameAs(sent.layout) === now || !sent.was.some((l) => sameAs(l) === now)) return null;
+    return { layout: sent.layout, others: sent.was.filter((l) => ![now, sameAs(sent.layout)].includes(sameAs(l))) };
+  } catch {
+    return null;
+  }
+}

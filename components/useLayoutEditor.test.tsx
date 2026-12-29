@@ -24,12 +24,12 @@ const initial: EditableLayout = {
   topGap: 64,
 };
 
-function setup() {
+function setup(canEdit = true) {
   const setEditing = vi.fn();
   const gridRef = { current: null };
   const hook = renderHook(
     ({ editing }: { editing: boolean }) =>
-      useLayoutEditor({ boardId: "home", isHome: true, initial, editing, setEditing, gridRef }),
+      useLayoutEditor({ boardId: "home", isHome: true, canEdit, initial, editing, setEditing, gridRef }),
     { initialProps: { editing: true } }
   );
   return { ...hook, setEditing };
@@ -81,7 +81,7 @@ describe("useLayoutEditor", () => {
   it("narrows no card past its kind's least, alone or with others", () => {
     const greeting = { id: "greeting", type: "greeting" as const, span: 16, hidden: false };
     const { result } = renderHook(() =>
-      useLayoutEditor({ boardId: "home", isHome: true, initial: { ...initial, sections: [greeting, ...initial.sections] }, editing: true, setEditing: () => {}, gridRef: { current: null } })
+      useLayoutEditor({ boardId: "home", isHome: true, canEdit: true, initial: { ...initial, sections: [greeting, ...initial.sections] }, editing: true, setEditing: () => {}, gridRef: { current: null } })
     );
     const spans = () => ["greeting", "notes-1"].map((id) => spanOf(result.current.layout, id));
     act(() => result.current.setWidgetSpan("notes-1", 1));
@@ -188,7 +188,7 @@ describe("useLayoutEditor", () => {
     const trayRef = { current: null };
     const hook = renderHook(
       ({ setEditing }: { setEditing: (editing: boolean) => void }) => {
-        const editor = useLayoutEditor({ boardId: "home", isHome: true, initial, editing: true, setEditing, gridRef });
+        const editor = useLayoutEditor({ boardId: "home", isHome: true, canEdit: true, initial, editing: true, setEditing, gridRef });
         const pointer = usePointerReorder({
           enabled: true,
           gridRef,
@@ -345,7 +345,7 @@ describe("useLayoutEditor", () => {
 describe("useLayoutEditor's sections (#829)", () => {
   const card = (id: string, area?: string, hidden = false): LayoutWidget => ({ id, type: "notes", span: 8, hidden, ...(area ? { area } : {}) });
   const open = (sections: LayoutWidget[], over: Partial<EditableLayout> = {}) =>
-    renderHook(() => useLayoutEditor({ boardId: "home", isHome: true, initial: { ...initial, sections, ...over }, editing: true, setEditing: () => {}, gridRef: { current: null } })).result;
+    renderHook(() => useLayoutEditor({ boardId: "home", isHome: true, canEdit: true, initial: { ...initial, sections, ...over }, editing: true, setEditing: () => {}, gridRef: { current: null } })).result;
   const order = (l: EditableLayout) => l.sections.map((w) => `${w.id}${w.area ? `:${w.area}` : ""}`).join(" ");
 
   it("puts cards under a new title, where the first of them is", () => {
@@ -436,7 +436,7 @@ describe("useLayoutEditor's sections (#829)", () => {
 // Revert then went back only as far as the look.
 describe("useLayoutEditor, back from a look at the board as a visitor", () => {
   const open = (from: EditableLayout, boardId = "home") =>
-    renderHook(() => useLayoutEditor({ boardId, isHome: true, initial: from, editing: true, setEditing: () => {}, gridRef: { current: null } }));
+    renderHook(() => useLayoutEditor({ boardId, isHome: true, canEdit: true, initial: from, editing: true, setEditing: () => {}, gridRef: { current: null } }));
   // As the page builds them from what's stored, in another order.
   const stored = (layout: EditableLayout): EditableLayout => ({
     ...layout,
@@ -611,7 +611,7 @@ describe("the phone's view (#828)", () => {
     window.matchMedia = ((query: string) => ({ media: query, matches: false, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
     try {
       const at = (layout: EditableLayout) =>
-        renderHook(() => useLayoutEditor({ boardId: "home", isHome: true, initial: layout, editing: true, setEditing: () => {}, gridRef: { current: null } })).result.current.device;
+        renderHook(() => useLayoutEditor({ boardId: "home", isHome: true, canEdit: true, initial: layout, editing: true, setEditing: () => {}, gridRef: { current: null } })).result.current.device;
       expect(at(initial)).toBe("wide");
       expect(at({ ...initial, phone: [{ widget: "apps-1" }] })).toBe("phone");
     } finally {
@@ -620,7 +620,7 @@ describe("the phone's view (#828)", () => {
   });
 
   it("opens another board on the phone's view from there, that once", async () => {
-    const open = () => renderHook(() => useLayoutEditor({ boardId: "home", isHome: true, initial, editing: true, setEditing: () => {}, gridRef: { current: null } }));
+    const open = () => renderHook(() => useLayoutEditor({ boardId: "home", isHome: true, canEdit: true, initial, editing: true, setEditing: () => {}, gridRef: { current: null } }));
     const first = open();
     act(() => first.result.current.setDevice("phone"));
     act(() => first.result.current.switchBoard());
@@ -942,6 +942,94 @@ describe("useLayoutEditor, a board changed elsewhere (#1314)", () => {
 
 // Its card is on the server from the moment it's added, whatever becomes of
 // where it was put.
+describe("useLayoutEditor, reloaded just after a change (#1481)", () => {
+  it("has the change its page was drawn without, and saves it saying what the board may be", async () => {
+    vi.useFakeTimers();
+    const first = setup();
+    act(() => first.result.current.setGap(40));
+    // Sent as the page goes, and never heard of.
+    vi.mocked(saveBoardLayout).mockReturnValueOnce(new Promise(() => {}));
+    window.dispatchEvent(new Event("pagehide"));
+    await act(async () => {});
+    expect(saveBoardLayout).toHaveBeenCalledTimes(1);
+    const next = setup();
+    expect(next.result.current.layout.gap).toBe(40);
+    // It's no change of this page's to take back.
+    expect(next.result.current.canUndo).toBe(false);
+    expect(next.result.current.canRevert).toBe(false);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(700)));
+    expect(saveBoardLayout).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(saveBoardLayout).mock.calls[1].slice(1)).toMatchObject([{ gap: 40 }, { pageWas: [{ gap: 32 }, { gap: 40 }] }]);
+    // Heard of: the next page is as it's drawn.
+    expect(setup().result.current.layout.gap).toBe(32);
+  });
+
+  // It waited for the first one's answer, and went with the page.
+  it("has one made while another's save was on its way, and names each state the board may be in", async () => {
+    vi.useFakeTimers();
+    const { result } = setup();
+    vi.mocked(saveBoardLayout).mockReturnValueOnce(new Promise(() => {}));
+    act(() => result.current.setGap(40));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(700)));
+    expect(saveBoardLayout).toHaveBeenCalledTimes(1);
+    act(() => result.current.setGap(48));
+    window.dispatchEvent(new Event("pagehide"));
+    await act(async () => {});
+    expect(saveBoardLayout).toHaveBeenCalledTimes(1);
+    const next = setup();
+    expect(next.result.current.layout.gap).toBe(48);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(700)));
+    expect(vi.mocked(saveBoardLayout).mock.calls.at(-1)!.slice(1)).toMatchObject([{ gap: 48 }, { pageWas: [{ gap: 32 }, { gap: 40 }, { gap: 48 }] }]);
+  });
+
+  it("hasn't one that couldn't be saved, which the page said", async () => {
+    vi.useFakeTimers();
+    const { result } = setup();
+    vi.mocked(saveBoardLayout).mockRejectedValueOnce(new Error("Failed to save layout"));
+    act(() => result.current.setGap(40));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(700)));
+    window.dispatchEvent(new Event("beforeunload"));
+    await act(async () => {});
+    expect(setup().result.current.layout.gap).toBe(32);
+  });
+
+  it("has it too when the save was heard of as the page went", async () => {
+    vi.useFakeTimers();
+    const { result } = setup();
+    act(() => result.current.setGap(40));
+    window.dispatchEvent(new Event("beforeunload"));
+    await act(async () => {});
+    expect(saveBoardLayout).toHaveBeenCalledTimes(1);
+    expect(setup().result.current.layout.gap).toBe(40);
+  });
+
+  // Signed out just then: the next page showed it, and tried to save it.
+  it("leaves it out for someone who can't edit, and has no more of it", async () => {
+    vi.useFakeTimers();
+    const { result } = setup();
+    act(() => result.current.setGap(40));
+    window.dispatchEvent(new Event("pagehide"));
+    await act(async () => {});
+    expect(saveBoardLayout).toHaveBeenCalledTimes(1);
+    expect(setup(false).result.current.layout.gap).toBe(32);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(700)));
+    expect(saveBoardLayout).toHaveBeenCalledTimes(1);
+    expect(setup().result.current.layout.gap).toBe(32);
+  });
+
+  it("is as the page has it, once the save was heard of or refused", async () => {
+    vi.useFakeTimers();
+    for (const answer of [() => Promise.resolve({}), () => Promise.reject(new Error("Failed to save layout"))]) {
+      const { result, unmount } = setup();
+      vi.mocked(saveBoardLayout).mockImplementationOnce(answer);
+      act(() => result.current.setGap(40));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(700)));
+      unmount();
+      expect(setup().result.current.layout.gap).toBe(32);
+    }
+  });
+});
+
 describe("useLayoutEditor, left without what couldn't be saved", () => {
   it("keeps a card added since, in the tray", async () => {
     const failed = () => vi.mocked(saveBoardLayout).mockRejectedValueOnce(new Error("lost"));

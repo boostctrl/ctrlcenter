@@ -35,7 +35,7 @@ import { useAutosave, type SaveOptions } from "./admin/useAutosave";
 import { useHeldPage } from "./useHeldPage";
 import { useFailing } from "./Unsaved";
 import { saveBoardLayout } from "./admin/settingsApi";
-import { dropEditorSession, keepEditorSession, takeEditorSession } from "./editorSession";
+import { dropEditorSession, dropSent, keepEditorSession, keepSent, takeEditorSession, takeSent } from "./editorSession";
 import { useUndoHistory } from "./useUndoHistory";
 
 // What the layout editor edits and autosaves as one unit: the board's widget
@@ -119,6 +119,7 @@ async function saveLayout(boardId: string, loaded: EditableLayout, layout: Edita
   const { sections, ...patch } = boardLayoutPatch(loaded, layout, unsure);
   const body = { ...patch, ...(sections && { sections: toSections(sections) }) };
   if (Object.keys(body).length === 0) return null;
+  keepSent(boardId, [loaded, ...unsure], layout);
   const arranges = ["sections", "phone", "areas"].some((key) => key in body);
   const was = [loaded, ...unsure].map((l) => ({ sections: toSections(l.sections), phone: l.phone, areas: l.areas }));
   try {
@@ -169,6 +170,7 @@ export function useLayoutEditor({
   boardId,
   isHome,
   initial,
+  canEdit,
   editing,
   setEditing,
   gridRef,
@@ -183,6 +185,7 @@ export function useLayoutEditor({
   boardId: string;
   isHome: boolean;
   initial: EditableLayout;
+  canEdit: boolean;
   editing: boolean;
   setEditing: (editing: boolean) => void;
   // The grid, for the top-gap variables on its <main> and the hotkeys'
@@ -372,10 +375,50 @@ export function useLayoutEditor({
   useEffect(() => {
     editingRef.current = editing;
   });
+  // The page is on its way out: for a moment, as it can be asked to stay.
+  const goingAwayRef = useRef(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const away = () => {
+      goingAwayRef.current = true;
+      // One made while another's save is on its way waits for that one to be
+      // answered, which the page may not live to see: kept for the next one.
+      // Not one that couldn't be saved, which is on the bar.
+      const now = latestRef.current;
+      if (dirtyRef.current && ![loadedRef.current, ...unsureRef.current].some((l) => sameValue(l, now)))
+        keepSent(boardId, [loadedRef.current, ...unsureRef.current], now);
+      clearTimeout(timer);
+      timer = setTimeout(() => (goingAwayRef.current = false), 1000);
+    };
+    window.addEventListener("beforeunload", away);
+    window.addEventListener("pagehide", away);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("beforeunload", away);
+      window.removeEventListener("pagehide", away);
+    };
+  }, [boardId]);
+  // One sent as the last page went, which this one was drawn without: it's
+  // here now, and sent again, as it may not have been stored either. Not for
+  // someone who can't edit, as after signing out just then.
+  const againRef = useRef(false);
+  useEffect(() => {
+    const sent = takeSent(boardId, latestRef.current);
+    if (!sent || !canEdit) return;
+    againRef.current = true;
+    dirtyRef.current = true;
+    unsureRef.current = [...sent.others.slice(2 - MAX_HAD), sent.layout];
+    latestRef.current = sent.layout;
+    startFrom(sent.layout);
+    setLayout(sent.layout);
+    // Once, as the page loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function persist(value: EditableLayout, opts?: SaveOptions): Promise<void> {
     if (!dirtyRef.current) return;
     const chosen = chosenRef.current;
     const answer = await saveLayout(boardId, loadedRef.current, value, unsureRef.current, opts).catch((e: unknown) => {
+      if (!goingAwayRef.current) dropSent();
       // Left with Done just before: back, to where it's said. Not with a
       // later change's save on its way, which has this one in it.
       if (!editingRef.current && value === latestRef.current) {
@@ -384,6 +427,8 @@ export function useLayoutEditor({
       }
       throw e;
     });
+    // Heard of as the page goes, the next one may be drawn already.
+    if (!goingAwayRef.current) dropSent();
     if (answer?.refused && answer.layout) {
       // Sent before the choice, whose own save had nothing left to send then.
       if (chosen !== chosenRef.current) return persist(latestRef.current, opts);
@@ -393,6 +438,9 @@ export function useLayoutEditor({
       throw new Error("it was changed elsewhere");
     }
     loadedRef.current = value;
+    // What a card put on the board by it shows.
+    if (againRef.current) router.refresh();
+    againRef.current = false;
     // Back to what there was before a change that couldn't be saved.
     const now = answer ?? newerRef.current;
     offer(null);

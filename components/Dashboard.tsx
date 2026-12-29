@@ -289,6 +289,7 @@ export default function Dashboard({
     boardId,
     isHome,
     initial: { sections: widgets, phone, areas, scale, gap, topGap },
+    canEdit,
     editing,
     setEditing,
     gridRef,
