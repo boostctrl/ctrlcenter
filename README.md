@@ -76,7 +76,7 @@ address in place of `localhost`) and sign in as **admin**. A short setup takes
 it from there. The password in `.env` is only a starting point: set your
 own under **My account → Sign-in**, and the one in `.env` stops working. [The full
 guide](https://boostctrl.github.io/ctrlcenter/start/install/) covers Portainer,
-TrueNAS, reverse proxies and where your data lives.
+TrueNAS, Unraid, Synology and Proxmox VE, and where your data lives.
 
 ## Screenshots
 
