@@ -1763,7 +1763,7 @@ describe("readConfigInternal stays off public surfaces", () => {
     // answers with image bytes only (lib/media.ts), never the config.
     "app/api/media/libraries/route.ts",
     // Admin only: the entities to pick a card's from (#1233).
-    "app/api/widgets/entities/route.ts",
+    "app/api/integrations/entities/route.ts",
     "app/api/media/poster/[token]/route.ts",
     // The Media page itself (#840), for whoever is looking or a member
     // under View as: gated by canSeeMedia before anything is read, it reads

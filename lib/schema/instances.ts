@@ -80,9 +80,9 @@ const integrationContent = {
 
 // A card of the entities picked from a Home Assistant (#1233): which
 // integration, and each entity by its id, in order, under a name of its own
-// or Home Assistant's. For anyone signed in unless it's set to more or fewer;
-// a word that isn't one of those is admins alone. Optional, so a widget a
-// script saves without them still saves.
+// or Home Assistant's. For admins alone until it's set to more, and with a
+// word that isn't one of those. Optional, so a widget a script saves without
+// them still saves.
 export const MAX_SENSORS = 12;
 export const MAX_SENSOR_NAME = 60;
 const sensorsContent = {

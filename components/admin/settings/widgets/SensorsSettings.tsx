@@ -21,6 +21,8 @@ const matching = (all: Pickable[], query: string) => {
   return all.filter((e) => words.every((x) => `${e.name} ${e.id}`.toLowerCase().includes(x)));
 };
 
+type Answer = { entities?: Pickable[]; others?: string[]; error?: string };
+
 // Who reads what's on it, by its Who sees it and the permission sets: every
 // state, as it is, so it's said of a lock before one is picked.
 export function sensorWords(who: Sensors["visibility"], sets: ResolvedSets): string {
@@ -44,14 +46,14 @@ export default function SensorsSettings({ w, onChange, integrations, boards, per
   const known = homes.some((i) => i.id === home);
   const [query, setQuery] = useState("");
   const [asked, setAsked] = useState(0);
-  const [answer, setAnswer] = useState<{ of: string; entities?: Pickable[]; error?: string } | null>(null);
+  const [answer, setAnswer] = useState<({ of: string } & Answer) | null>(null);
   const reading = `${home}|${asked}`;
   useEffect(() => {
     if (!known) return;
     let left = false;
-    const said = (a: { entities?: Pickable[]; error?: string }) => !left && setAnswer({ of: reading, ...a });
-    fetch(`/api/widgets/entities?integration=${encodeURIComponent(home)}`)
-      .then(async (res) => (res.ok ? said((await res.json()) as { entities: Pickable[] }) : said({ error: apiErrorMessage(await res.json().catch(() => null), "Couldn’t read its entities") })))
+    const said = (a: Answer) => !left && setAnswer({ of: reading, ...a });
+    fetch(`/api/integrations/entities?integration=${encodeURIComponent(home)}`)
+      .then(async (res) => (res.ok ? said((await res.json()) as Answer) : said({ error: apiErrorMessage(await res.json().catch(() => null), "Couldn’t read its entities") })))
       .catch(() => said({ error: "Couldn’t read its entities" }));
     return () => {
       left = true;
@@ -126,7 +128,7 @@ export default function SensorsSettings({ w, onChange, integrations, boards, per
                   />
                   <span className="mt-1 block text-xs text-ink-60 [overflow-wrap:anywhere]">
                     {e.id}
-                    {all && ` · ${byId.get(e.id)?.says ?? "not in Home Assistant"}`}
+                    {all && !now.others?.includes(e.id) && ` · ${byId.get(e.id)?.says ?? "not in Home Assistant"}`}
                   </span>
                 </div>
               }

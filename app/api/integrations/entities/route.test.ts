@@ -13,8 +13,8 @@ let admin: string;
 let sam: string;
 
 const ask = async (integration: string, session?: string) => {
-  const res = await GET(request(`/api/widgets/entities?integration=${integration}`, { session }));
-  return { status: res.status, body: (await res.json()) as { entities: Pickable[]; error?: string } };
+  const res = await GET(request(`/api/integrations/entities?integration=${integration}`, { session }));
+  return { status: res.status, body: (await res.json()) as { entities: Pickable[]; others: string[]; error?: string } };
 };
 
 beforeAll(async () => {
@@ -40,7 +40,7 @@ afterAll(async () => {
   await server?.close();
 });
 
-describe("GET /api/widgets/entities", () => {
+describe("GET /api/integrations/entities", () => {
   it("lists them for an admin alone, by name, with what each says", async () => {
     const { status, body } = await ask("ha", admin);
     expect(status).toBe(200);
@@ -49,7 +49,9 @@ describe("GET /api/widgets/entities", () => {
     expect(body.entities.find((e) => e.id === "sensor.outside_temperature")?.says).toBe("3.8 °C");
     expect(body.entities.map((e) => e.name)).toEqual(body.entities.map((e) => e.name).toSorted((a, b) => a.localeCompare(b, "en", { numeric: true, sensitivity: "base" })));
     // A scene has nothing to say, and nobody's told the address or the token.
-    expect(JSON.stringify(body)).not.toMatch(/scene\.|127\.0\.0\.1/);
+    expect(JSON.stringify(body.entities)).not.toContain("scene.");
+    expect(body.others).toContain("scene.dinner");
+    expect(JSON.stringify(body)).not.toContain("127.0.0.1");
     expect(JSON.stringify(body)).not.toContain(FAKE_KEY);
     for (const session of [sam, undefined]) expect(await ask("ha", session)).toEqual({ status: 401, body: { error: "Unauthorized" } });
   });

@@ -44,7 +44,7 @@ describe("a sensors card's editor", () => {
     const fetching = answers([200, { entities }]);
     render(<Editor />);
     expect(await screen.findAllByRole("checkbox")).toHaveLength(4);
-    expect(fetching.mock.calls).toEqual([["/api/widgets/entities?integration=ha"]]);
+    expect(fetching.mock.calls).toEqual([["/api/integrations/entities?integration=ha"]]);
     await user.type(screen.getByRole("searchbox", { name: "Search its entities" }), "door front");
     expect(choices()).toEqual(["Front doorlock.front_doorLocked", "Front door batterysensor.front_door_battery14%"]);
     await user.click(screen.getAllByRole("checkbox")[0]);
@@ -73,6 +73,14 @@ describe("a sensors card's editor", () => {
     expect(screen.getByText("light.gone · not in Home Assistant")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Remove Gone" }));
     expect(stored.entities.map((x) => x.id)).toEqual(["sensor.hall", "lock.front_door"]);
+  });
+
+  // One a hand edit put there that the list doesn't offer.
+  it("doesn't call a button or a password gone", async () => {
+    answers([200, { entities, others: ["button.doorbell"] }]);
+    render(<Editor from={{ integration: "ha", entities: [{ id: "button.doorbell", name: "" }, { id: "light.gone", name: "" }] }} />);
+    await screen.findByText("light.gone · not in Home Assistant");
+    expect(screen.getByText("button.doorbell")).toBeTruthy();
   });
 
   it("stops at twelve", async () => {

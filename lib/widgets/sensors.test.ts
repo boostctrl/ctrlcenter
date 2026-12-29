@@ -7,7 +7,7 @@ import { asWho } from "../testing/access";
 import { useScratchConfig as scratchConfig } from "../testing/routes";
 import type { HaReading } from "../services/homeassistant-words";
 import type { MonitorEntry } from "../monitor";
-import { pickable, sensorsView, type SensorsRead, type SensorsView } from "./sensors";
+import { pickable, sensorsView, sensorsWaiting, type SensorsRead, type SensorsView } from "./sensors";
 
 const NOW = Date.parse("2026-12-28T12:00:00Z");
 const MIN = 60_000;
@@ -42,7 +42,8 @@ describe("sensorsView", () => {
         { name: "Front door", says: { value: "Locked" } },
         { name: "Downstairs", says: { value: "20.6", unit: "°C" } },
         { name: "Shed", says: { value: "Unavailable", missing: true } },
-        { name: "Gone", says: { value: "Unavailable", missing: true } },
+        // Its name was made from its id, which is the admin's to read.
+        { name: "Sensor", says: { value: "Unavailable", missing: true } },
       ],
     });
     // Why the last has nothing to say is the admin's to put right.
@@ -65,10 +66,10 @@ describe("sensorsView", () => {
     // Whether it's still locked is anyone's guess.
     const long = sensorsView(card(), read({ error: "Connection refused" }, NOW - 31 * MIN), member);
     expect(long?.note).toEqual({ says: "Can’t be read right now" });
-    expect(rowsOf(long)).toEqual(["Front door: Unavailable", "Downstairs: Unavailable", "Shed: Unavailable", "Gone: Unavailable"]);
+    expect(rowsOf(long)).toEqual(["Front door: Unavailable", "Downstairs: Unavailable", "Shed: Unavailable", "Sensor: Unavailable"]);
     // Never read at all, since CtrlCenter started.
     const never = sensorsView(card(), { ...read({ data: null, error: "Connection refused" }), readings: null }, member);
-    expect(rowsOf(never)?.[0]).toBe("Front door: Unavailable");
+    expect(rowsOf(never)?.[1]).toBe("Downstairs: Unavailable");
     expect(never?.note).toEqual({ says: "Can’t be read right now" });
   });
 
@@ -87,8 +88,19 @@ describe("sensorsView", () => {
     expect([sensorsView(card(), off, member), sensorsView(card(), null, member), sensorsView(card("members", []), read(), admin)]).toEqual([null, null, null]);
   });
 
+  it("names one by its id to an admin alone", () => {
+    const names = (v: SensorsView | null) => v?.rows.map((r) => r.name);
+    const never = { ...read({ data: null, error: "Connection refused" }), readings: null };
+    expect(names(sensorsView(card(), read(), member))).toEqual(["Front door", "Downstairs", "Shed", "Sensor"]);
+    expect(names(sensorsView(card(), read(), admin))?.at(-1)).toBe("Gone");
+    expect(names(sensorsView(card(), never, member))).toEqual(["Sensor", "Downstairs", "Sensor", "Sensor"]);
+    expect(names(sensorsWaiting(card(), member.access))).toEqual(["Sensor", "Downstairs", "Sensor", "Sensor"]);
+    expect(names(sensorsWaiting(card(), admin.access))).toEqual(["Front door", "Downstairs", "Shed", "Gone"]);
+  });
+
   it("offers the admin what has something to say, by name, and never a password", () => {
-    const { entities: offered } = pickable(read(), { now: NOW, timeZone: "UTC" }) as { entities: unknown[] };
+    const { entities: offered, others } = pickable(read(), { now: NOW, timeZone: "UTC" }) as { entities: unknown[]; others: string[] };
+    expect(others).toEqual(["scene.dinner", "input_text.code"]);
     expect(offered).toEqual([
       { id: "lock.front_door", name: "Front door", says: "Locked" },
       { id: "sensor.hall", name: "Hall", says: "20.6 °C" },

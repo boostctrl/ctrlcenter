@@ -502,7 +502,7 @@ async function loadSensors(ctx: LoadContext): Promise<Loaded> {
         return;
       }
       nodes[w.id] = (
-        <Suspense fallback={<SensorsWidget title={w.title} view={sensorsWaiting(w)} />}>
+        <Suspense fallback={<SensorsWidget title={w.title} view={sensorsWaiting(w, ctx.access)} />}>
           <Arrives read={view}>{(v) => (v ? <SensorsWidget title={w.title} view={v} /> : null)}</Arrives>
         </Suspense>
       );
