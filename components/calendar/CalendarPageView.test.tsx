@@ -151,6 +151,18 @@ describe("the views (#839)", () => {
     expect(day().textContent).toContain("Nothing on this day.");
   });
 
+  // #1476: in December's last week the grid had January 1 and 2 with no weather.
+  it("has the forecast on the days beside the month too", () => {
+    const now = at("2026-12-29", "15:00");
+    const week = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [addDays("2026-12-29", i), { code: 3, max: 58 + i, min: 41, precip: 0 }]));
+    render(<CalendarPageView data={page({ now, weather: { units: "imperial", now: null, days: week } })} admin={false} />);
+    const month = screen.getByRole("group", { name: "December 2026" });
+    const cell = (name: RegExp) => within(month).getByRole("button", { name }).parentElement!.textContent;
+    expect(cell(/December 31/)).toContain("high 60°");
+    expect(cell(/January 1/)).toContain("high 61°");
+    expect(cell(/January 2/)).toContain("high 62°");
+  });
+
   it("is one Tab stop in the month, the arrow keys moving between its days", async () => {
     const user = userEvent.setup();
     render(<CalendarPageView data={page()} admin={false} />);

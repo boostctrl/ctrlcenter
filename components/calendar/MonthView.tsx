@@ -155,15 +155,14 @@ export default function MonthView({
                   {/* A small tablet's cell has no room for both: the forecast
                       stays, and the moon's phase is in the day in full. The
                       smallest, a phone's on its side, keep its degrees. */}
-                  {within && (
-                    <span className="hidden items-center gap-1.5 text-[0.7rem] sm:flex @max-[5.5rem]:[&>:not(:last-child)]:hidden @max-[4rem]:[&_.wx-icon]:hidden">
-                      <MoonMark day={day} size={13} />
-                      <DayForecast day={day} />
-                    </span>
-                  )}
+                  <span className="hidden items-center gap-1.5 text-[0.7rem] sm:flex @max-[5.5rem]:[&>:not(:last-child)]:hidden @max-[4rem]:[&_.wx-icon]:hidden">
+                    <MoonMark day={day} size={13} />
+                    <DayForecast day={day} />
+                  </span>
                 </div>
                 {/* The days either side of the month have theirs too: New
-                    Year's Day isn't blank at December's end (#1150). */}
+                    Year's Day isn't blank at December's end (#1150), nor
+                    without its weather in the month's last week (#1476). */}
                 {entries.length > 0 && (
                   <ul className="hidden min-w-0 flex-col gap-0.5 sm:flex type-cell" suppressHydrationWarning>
                     {entries.slice(0, CELL_LISTED).map((e) => chip(e, day, entries.some((o) => o !== e && o.title === e.title)))}
