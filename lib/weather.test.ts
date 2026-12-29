@@ -146,6 +146,8 @@ describe("fetchForecast", () => {
     expect(f?.hourly.map((h) => h.time)).toEqual(hours.slice(1));
     expect(f?.current.uvIndex).toBe(2);
     expect(f?.current.precipProbability).toBe(20);
+    // When it's from, which a card has too, to say once it's old (#1476).
+    expect(cardForecast(f!).current.time).toBe("2026-11-14T10:15");
   });
 
   // A server that leaves something out: no reading, or none of that, rather

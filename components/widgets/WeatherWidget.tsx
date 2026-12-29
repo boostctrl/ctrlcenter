@@ -13,6 +13,7 @@ import {
   hourLabel,
   placeLine,
   placeName,
+  readingFrom,
   unitSymbol,
   weatherCodeLabel,
   weatherCodeToIcon,
@@ -47,6 +48,8 @@ export default function WeatherWidget({
   const now = useMinute(Date.parse(initialNow));
   const { timezone, timeFormat } = useLocalePrefs();
   const own = read && cardForecastAt(read, now);
+  // How old it is, where a newer one couldn't be had.
+  const from = own && failed ? readingFrom(read, now, timeFormat) : null;
   // Until it's come, its room: the rest of the board stays where it is.
   const forecast = own ?? (waiting && cardForecastAt(waiting, now));
   const unseen = own ? "" : "invisible";
@@ -89,7 +92,7 @@ export default function WeatherWidget({
               {forecast ? (
                 <span className="relative block">
                   {!own && <span className="absolute inset-0 flex items-center text-sm text-ink-50">Loading the weather…</span>}
-                  <Now {...forecast.current} today={show === "days" ? undefined : forecast.daily[0]} daysWide={Boolean(ahead)} unit={unitSymbol(units)} beside={Boolean(ahead) && six} className={unseen} />
+                  <Now {...forecast.current} today={show === "days" ? undefined : forecast.daily[0]} daysWide={Boolean(ahead)} unit={unitSymbol(units)} beside={Boolean(ahead) && six} from={from} className={unseen} />
                 </span>
               ) : (
                 <span className="flex min-h-11 items-center text-sm text-ink-50">{failed || read ? "Couldn't load the weather." : "Loading the weather…"}</span>
@@ -134,7 +137,7 @@ const HOUR_COLS: Record<6 | 12, string> = {
   12: "grid-cols-2 @min-[8rem]:grid-cols-3 @min-[14.5rem]:grid-cols-6 @min-[34rem]:grid-cols-12",
 };
 
-function Now({ temperature, humidity, code, isDay, feelsLike, today, daysWide, unit, beside, className }: CardForecast["current"] & { today?: CardDay; daysWide: boolean; unit: string; beside: boolean; className: string }) {
+function Now({ temperature, humidity, code, isDay, feelsLike, today, daysWide, unit, beside, from, className }: CardForecast["current"] & { today?: CardDay; daysWide: boolean; unit: string; beside: boolean; from: string | null; className: string }) {
   return (
     <span className={`flex flex-col gap-x-2 gap-y-2 @min-[16rem]:flex-row @min-[16rem]:items-center @min-[16rem]:justify-between ${className}`}>
       {/* Closer on a card just wide enough, for 104°F beside its high and low. */}
@@ -163,6 +166,8 @@ function Now({ temperature, humidity, code, isDay, feelsLike, today, daysWide, u
         )}
         {feelsLike !== null && <span>Feels like {Math.round(feelsLike)}°</span>}
         {humidity !== null && <span>{Math.round(humidity)}% humidity</span>}
+        {/* In the place of those two, which a forecast hasn't. */}
+        {from && <span className="max-w-36">Forecast from {from}</span>}
       </span>
     </span>
   );

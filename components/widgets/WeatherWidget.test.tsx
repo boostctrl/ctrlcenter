@@ -154,6 +154,27 @@ describe("WeatherWidget", () => {
     expect(document.querySelector("ul")!.closest(".invisible")).not.toBeNull();
   });
 
+  // #1476: it went by a forecast hours old, and said nothing of it.
+  it("says when its forecast is from once a newer one can't be had", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503 })));
+    mount({ initial: { ...forecast, current: { ...forecast.current, time: "2026-12-22T09:15" } } });
+    const at = async (iso: string) => {
+      vi.setSystemTime(Date.parse(iso));
+      await act(async () => void vi.runOnlyPendingTimers());
+      return screen.getByRole("link").textContent;
+    };
+    // An old one that's about to be replaced isn't said to be.
+    expect(await at("2026-12-22T19:20:00Z")).not.toContain("Forecast from");
+    await act(() => poll.load!(new AbortController().signal));
+    expect(await at("2026-12-22T19:20:00Z")).toContain("Forecast from 9:15 AM");
+    expect(await at("2026-12-23T06:05:00Z")).toContain("Forecast from yesterday, 9:15 AM");
+    cleanup();
+    vi.setSystemTime(Date.parse(NOW));
+    mount({ initial: { ...forecast, current: { ...forecast.current, time: "2026-12-22T09:15" } } });
+    await act(() => poll.load!(new AbortController().signal));
+    expect(await at(NOW)).not.toContain("Forecast from");
+  });
+
   it("keeps to the hours and days it has while no newer reading comes", () => {
     mount({ show: "days", days: 3 });
     act(() => {

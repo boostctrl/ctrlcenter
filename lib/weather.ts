@@ -95,6 +95,8 @@ export async function fetchWeather(
 // uses the lean CurrentWeather above). uvIndex / precipProbability come from the
 // current hour of the hourly series (Open-Meteo has no "current" field for them).
 export type CurrentDetail = CurrentWeather & {
+  // When it was read, by the place's own clock ("2026-12-29T10:15").
+  time?: string;
   // Null when it's not reported.
   feelsLike: number | null;
   isDay: boolean;
@@ -148,14 +150,14 @@ export type Forecast = {
 export type CardDay = Pick<DayPoint, "date" | "code" | "max" | "min" | "precipProbabilityMax">;
 export type CardForecast = Pick<Forecast, "hourly" | "utcOffsetSeconds"> & {
   // No humidity or feels-like once it's an hour's forecast (cardForecastAt).
-  current: Omit<CurrentWeather, "humidity"> & Pick<CurrentDetail, "feelsLike"> & { humidity: number | null };
+  current: Omit<CurrentWeather, "humidity"> & Pick<CurrentDetail, "feelsLike" | "time"> & { humidity: number | null };
   daily: CardDay[];
 };
 
 export function cardForecast({ current, hourly, daily, utcOffsetSeconds }: Forecast): CardForecast {
-  const { temperature, humidity, code, isDay, feelsLike } = current;
+  const { time, temperature, humidity, code, isDay, feelsLike } = current;
   return {
-    current: { temperature, humidity, code, isDay, feelsLike },
+    current: { ...(time ? { time } : {}), temperature, humidity, code, isDay, feelsLike },
     hourly,
     daily: daily.map(({ date, code, max, min, precipProbabilityMax }) => ({ date, code, max, min, precipProbabilityMax })),
     utcOffsetSeconds,
@@ -183,6 +185,17 @@ export function cardForecastAt(f: CardForecast, now: number): CardForecast | nul
   if (!at || !hour || hour.time <= (f.hourly[1] ?? hour).time) return at;
   const { temperature, code, isDay } = hour;
   return { ...at, current: { temperature, code, isDay, humidity: null, feelsLike: null } };
+}
+
+// When a reading was made, by the place's clock ("10:15 AM", "yesterday,
+// 10:15 PM"), once it's over an hour old, as above: what to say where a newer
+// one can't be had (#1476). Null before that, or where it isn't known.
+export function readingFrom(f: Pick<CardForecast, "hourly" | "utcOffsetSeconds"> & { current: { time?: string } }, now: number, format: TimeFormat = "12h"): string | null {
+  const { time } = f.current;
+  if (!time || f.utcOffsetSeconds === null || f.hourly.length < 2) return null;
+  const there = new Date(now + f.utcOffsetSeconds * 1000).toISOString();
+  if (there.slice(0, 13) <= f.hourly[1].time.slice(0, 13)) return null;
+  return `${time.slice(0, 10) === there.slice(0, 10) ? "" : "yesterday, "}${formatClock(time, format)}`;
 }
 
 // The location's minute of the day at `now`, given its UTC offset. Sunrise
@@ -286,6 +299,7 @@ export async function fetchForecast(
 
     return {
       current: {
+        ...(typeof current.time === "string" ? { time: current.time } : {}),
         temperature: current.temperature_2m,
         humidity: num(current.relative_humidity_2m),
         code: current.weather_code,

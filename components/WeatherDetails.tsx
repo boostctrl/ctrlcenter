@@ -8,6 +8,7 @@ import WeatherEffects, { effectFor } from "./WeatherEffects";
 import { HEADING_FACE } from "@/lib/fonts";
 import {
   placeLine,
+  readingFrom,
   forecastAt,
   unitSymbol,
   windUnitLabel,
@@ -189,17 +190,19 @@ export default function WeatherDetails({
   if (!forecast) {
     return <p className="text-ink-50">{failed || read ? "Couldn't load the forecast." : "Loading the forecast…"}</p>;
   }
-  return <Details forecast={forecast} readIn={readIn} location={location} now={now} />;
+  return <Details forecast={forecast} read={read!} readIn={readIn} location={location} now={now} failed={failed} />;
 }
 
 // Apart from the above, so the strip's fade and Tab stop, which are found as
 // it mounts, are there for a forecast that comes after the page.
 function Details({
   forecast,
+  read,
   readIn,
   location,
   now,
-}: { forecast: Forecast; now: number | null } & Pick<ReturnType<typeof usePageForecast>, "readIn" | "location">) {
+  failed,
+}: { forecast: Forecast; read: Forecast; now: number | null } & Pick<ReturnType<typeof usePageForecast>, "readIn" | "location" | "failed">) {
   const { surfaceIsLight, motion } = useLookPrefs();
   // Fade the hourly strip's clipped edge like the app's other scrollers (#143).
   const {
@@ -216,6 +219,8 @@ function Details({
   const windUnit = windUnitLabel(readIn);
   const { current, hourly, daily } = forecast;
   const today = daily[0];
+  // How old it is, where a newer one couldn't be had.
+  const from = failed && now !== null ? readingFrom(read, now, timeFormat) : null;
   // In the location's time, like its sunrise and sunset (#486).
   const nowMin = now == null ? null : locationMinuteOfDay(now, forecast.utcOffsetSeconds);
 
@@ -255,6 +260,7 @@ function Details({
               {/* Where it's for (#741): the site's place or the visitor's,
                   a guess from their connection said to be one. */}
               {placeLine(location) && <p className="text-sm text-ink-45">{placeLine(location)}</p>}
+              {from && <p className="mt-1 text-sm text-ink-70">From {from}. A newer forecast couldn&apos;t be loaded.</p>}
             </div>
           </div>
         </div>

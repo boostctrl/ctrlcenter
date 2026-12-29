@@ -634,7 +634,7 @@ describe("loadHomeData: the weather", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0].searchParams.get("forecast_days")).toBe("7");
     expect(data.initialForecast).toEqual({
-      current: { ...current, feelsLike: 51 },
+      current: { ...current, time: "2026-12-22T10:15", feelsLike: 51 },
       hourly: [
         { time: "2026-12-22T10:00", temperature: 54, code: 3, precipProbability: 0, isDay: true },
         { time: "2026-12-22T11:00", temperature: 55, code: 3, precipProbability: 5, isDay: true },
