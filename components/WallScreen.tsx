@@ -6,6 +6,7 @@ import { LEFT_WALL_KEY, RETURN_MS, WALL_KEY, forgetWall, wallBoardId } from "@/l
 import { useCustomize } from "./Customize";
 import { useEditMode } from "./EditMode";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
+import { serverAnswers } from "./useRedraw";
 
 // A board a browser may have shown as its wall screen: its id and name,
 // and the apps its wall screen offers to pin, whose favorites it shows
@@ -81,20 +82,28 @@ export default function WallScreen({ boards, signedOut }: { boards: readonly Wal
   });
   useEffect(() => {
     if (!href || !signedOut) return;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const wait = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (busy.current || document.visibilityState !== "visible") wait();
+      const mine = setTimeout(async () => {
+        const away = busy.current || document.visibilityState !== "visible";
+        // Not to an error page while CtrlCenter is out (#1488): nobody would
+        // bring the screen back from it.
+        const there = !away && (await serverAnswers());
+        // Touched, or left, as it asked.
+        if (timer !== mine) return;
         // A page load, as the link is: the kiosk sets itself up anew.
-        else window.location.assign(href);
+        if (there) window.location.assign(href);
+        else wait();
       }, RETURN_MS);
+      timer = mine;
     };
     wait();
     const events = ["pointerdown", "keydown", "wheel", "scroll", "visibilitychange"] as const;
     for (const e of events) window.addEventListener(e, wait, { passive: true });
     return () => {
       clearTimeout(timer);
+      timer = undefined;
       for (const e of events) window.removeEventListener(e, wait);
     };
   }, [href, signedOut]);

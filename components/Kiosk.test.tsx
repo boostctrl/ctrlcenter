@@ -292,17 +292,17 @@ describe("the kiosk (#548)", () => {
 // without what hadn't answered by it.
 describe("a kiosk drawn without something slow", () => {
   const TEN_MINUTES = 10 * 60_000;
-  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-  it("is drawn again soon, less soon each time it's still missing, and then as ever", () => {
+  it("is drawn again soon, less soon each time it's still missing, and then as ever", async () => {
     const { rerender } = render(
       <Kiosk exit="/" waiting={1}>
         board
       </Kiosk>
     );
-    wait(LATE_MS - 1);
+    await wait(LATE_MS - 1);
     expect(router.refresh).not.toHaveBeenCalled();
-    wait(1);
+    await wait(1);
     expect(router.refresh).toHaveBeenCalledTimes(1);
     // Drawn again, and still without it: twice as long.
     rerender(
@@ -310,15 +310,15 @@ describe("a kiosk drawn without something slow", () => {
         board
       </Kiosk>
     );
-    wait(LATE_MS);
+    await wait(LATE_MS);
     expect(router.refresh).toHaveBeenCalledTimes(1);
-    wait(LATE_MS);
+    await wait(LATE_MS);
     expect(router.refresh).toHaveBeenCalledTimes(2);
     // With everything: only the ordinary ten minutes, from when it opened.
     rerender(<Kiosk exit="/">board</Kiosk>);
-    wait(8 * LATE_MS);
+    await wait(8 * LATE_MS);
     expect(router.refresh).toHaveBeenCalledTimes(2);
-    wait(TEN_MINUTES - 11 * LATE_MS);
+    await wait(TEN_MINUTES - 11 * LATE_MS);
     expect(router.refresh).toHaveBeenCalledTimes(3);
     // Late again another day, it starts from soon.
     rerender(
@@ -326,15 +326,15 @@ describe("a kiosk drawn without something slow", () => {
         board
       </Kiosk>
     );
-    wait(LATE_MS);
+    await wait(LATE_MS);
     expect(router.refresh).toHaveBeenCalledTimes(4);
   });
 
-  it("asks no sooner than ever of a page that had everything", () => {
+  it("asks no sooner than ever of a page that had everything", async () => {
     render(<Kiosk exit="/">board</Kiosk>);
-    wait(TEN_MINUTES - 1);
+    await wait(TEN_MINUTES - 1);
     expect(router.refresh).not.toHaveBeenCalled();
-    wait(1);
+    await wait(1);
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });

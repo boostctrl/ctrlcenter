@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { usePolling } from "@/components/usePolling";
 import { useNow } from "@/components/useNow";
+import { useRedraw } from "@/components/useRedraw";
 import { dayKeyAt } from "@/lib/calendar";
 
 // The Media page left open, as on a wall tablet nobody reloads (#840's
@@ -21,8 +21,7 @@ export const SAVING_REDRAW_MS = 10 * 60_000;
 const savingData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 export default function MediaRefresh({ zone, drawnAt }: { zone: string; drawnAt: number }) {
-  const router = useRouter();
-  const redraw = useCallback(() => router.refresh(), [router]);
+  const redraw = useRedraw();
   // Read once the page is up: the server can't know.
   const [every] = useState(() => (typeof navigator !== "undefined" && savingData() ? SAVING_REDRAW_MS : MEDIA_REDRAW_MS));
   usePolling(redraw, every, { immediate: false });
@@ -37,7 +36,7 @@ export default function MediaRefresh({ zone, drawnAt }: { zone: string; drawnAt:
     const day = dayKeyAt(now, zone);
     if (day === drawnDay || asked.current === day) return;
     asked.current = day;
-    router.refresh();
-  }, [now, zone, drawnDay, router]);
+    redraw();
+  }, [now, zone, drawnDay, redraw]);
   return null;
 }

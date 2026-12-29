@@ -56,6 +56,7 @@ what you changed under Permissions doesn't carry back.
 
 ### Fixed
 
+- **An open board stays on screen while CtrlCenter can't be reached** (#1488), as when it restarts for an update or the Wi-Fi drops. It left for the browser's own error page, and a wall tablet stayed there.
 - **My account says once, on a phone, that a change is saved** (#1393), and on a computer its sections stay in sight beside a long one.
 - **A changed check is marked at once** (#1342), on the Status page, a status card and a badge, where the old one's figures stayed beside the new one's state until it was next checked. An app's Outages say which an earlier check found.
 - **The keyboard keeps its place** when what you pressed goes away: the next app has it as one is unpinned, in Favorites and My account's list, and the next row of a settings list as one is removed or moved to an end of it.

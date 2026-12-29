@@ -57,19 +57,21 @@ describe("the calendar card", () => {
 });
 
 // #1248: "Still waiting" stayed for up to a minute after they'd come.
-it("asks again in a few seconds for what hadn't answered, but not under an editor", () => {
+it("asks again in a few seconds for what hadn't answered, but not under an editor", async () => {
   vi.useFakeTimers();
+  vi.stubGlobal("fetch", async () => Response.json({ started: 1 }));
   try {
     const sources: CalendarSource[] = [own, { id: "episodes", kind: "episodes", label: "Episodes", color: 7, late: true }];
     const card = <CalendarWidget entries={[]} sources={sources} now={NOW} enabled />;
     const { rerender } = render(<div inert>{card}</div>);
-    act(() => void vi.advanceTimersByTime(4_000));
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(refresh).not.toHaveBeenCalled();
     rerender(<section>{card}</section>);
-    act(() => void vi.advanceTimersByTime(4_000));
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(refresh).toHaveBeenCalledTimes(1);
   } finally {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   }
 });
 

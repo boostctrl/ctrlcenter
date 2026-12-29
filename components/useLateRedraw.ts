@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import { useRouter } from "next/navigation";
+import { useRedraw } from "./useRedraw";
 
 // A source that hadn't answered when the page was drawn is still being read
 // on the server: the page is drawn again a few seconds on to show it, a few
@@ -14,7 +14,7 @@ const LATE_REDRAWS = 4;
 // was. `mark` is something in the card it's for: one that's being arranged
 // (the editors make it inert) waits for its board's own redraw.
 export function useLateRedraw(late: string, drawnAt: number, mark?: RefObject<HTMLElement | null>): void {
-  const router = useRouter();
+  const redraw = useRedraw();
   const redraws = useRef({ late: "", count: 0 });
   useEffect(() => {
     if (redraws.current.late !== late) redraws.current = { late, count: 0 };
@@ -22,8 +22,8 @@ export function useLateRedraw(late: string, drawnAt: number, mark?: RefObject<HT
     const timer = setTimeout(() => {
       if (mark?.current?.closest("[inert]")) return;
       redraws.current.count += 1;
-      router.refresh();
+      redraw();
     }, LATE_REDRAW_MS);
     return () => clearTimeout(timer);
-  }, [late, drawnAt, mark, router]);
+  }, [late, drawnAt, mark, redraw]);
 }

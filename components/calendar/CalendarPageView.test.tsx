@@ -574,8 +574,9 @@ describe("the sources' chips (#839)", () => {
     expect(screen.getByRole("status").textContent).toBe("Couldn't read Family just now, so what's on it isn't here.");
   });
 
-  it("says one that's still loading, and draws the page again to show it, a few times at most", () => {
+  it("says one that's still loading, and draws the page again to show it, a few times at most", async () => {
     vi.useFakeTimers();
+    vi.stubGlobal("fetch", async () => Response.json({ started: 1 }));
     try {
       router.refresh.mockClear();
       const late = page({ sources: [SOURCES[0], { ...SOURCES[1], late: true }] });
@@ -583,7 +584,7 @@ describe("the sources' chips (#839)", () => {
       expect(within(screen.getByRole("group", { name: "Show on the calendar" })).getByRole("button", { name: /Family/ }).textContent).toContain("loading…");
       expect(router.refresh).not.toHaveBeenCalled();
       for (let i = 1; i <= 6; i++) {
-        act(() => vi.advanceTimersByTime(3_000));
+        await act(() => vi.advanceTimersByTimeAsync(3_000));
         // Each draw is the server's new page, still late.
         rerender(<CalendarPageView data={{ ...late, now: late.now + i }} admin={false} />);
       }
@@ -591,11 +592,11 @@ describe("the sources' chips (#839)", () => {
       // Once they're in, one late later, such as a calendar just added, is
       // drawn again for too.
       rerender(<CalendarPageView data={page({ now: late.now + 10 })} admin={false} />);
-      act(() => vi.advanceTimersByTime(10_000));
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
       expect(router.refresh).toHaveBeenCalledTimes(4);
       const added = page({ now: late.now + 11, sources: [...SOURCES, { id: "feed:new", kind: "feed", label: "Work", color: 6, late: true }] });
       rerender(<CalendarPageView data={added} admin={false} />);
-      act(() => vi.advanceTimersByTime(3_000));
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
       expect(router.refresh).toHaveBeenCalledTimes(5);
       cleanup();
       router.refresh.mockClear();
@@ -604,10 +605,11 @@ describe("the sources' chips (#839)", () => {
       cleanup();
       router.refresh.mockClear();
       render(<CalendarPageView data={page()} admin={false} />);
-      act(() => vi.advanceTimersByTime(10_000));
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
       expect(router.refresh).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
+      vi.unstubAllGlobals();
     }
   });
 });

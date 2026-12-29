@@ -22,6 +22,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   assigned = [];
   vi.stubGlobal("location", { ...window.location, assign: (to: string) => assigned.push(to) });
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ started: 1 })));
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -45,10 +46,10 @@ describe("the way back to the wall screen (#819)", () => {
 
   // The second try-out of #819: left for another board, Home, which the
   // pinning line itself sends them to, the way back wasn't there.
-  it("is on every board, going back to the wall's own", () => {
+  it("is on every board, going back to the wall's own", async () => {
     localStorage.setItem(WALL_KEY, "kitchen");
     render(<WallScreen boards={BOARDS} signedOut />);
-    act(() => void vi.advanceTimersByTime(RETURN_MS));
+    await act(() => vi.advanceTimersByTimeAsync(RETURN_MS));
     expect(assigned).toEqual(["/b/kitchen?kiosk"]);
   });
 
@@ -76,40 +77,63 @@ describe("the way back to the wall screen (#819)", () => {
     expect(screen.getByRole("link", { name: "Back to the wall screen" }).getAttribute("href")).toBe("/b/home?kiosk");
   });
 
-  it("goes back by itself after a while untouched, waiting again at a touch", () => {
+  it("goes back by itself after a while untouched, waiting again at a touch", async () => {
     localStorage.setItem(WALL_KEY, "kitchen");
     render(<WallScreen boards={BOARDS} signedOut />);
-    act(() => void vi.advanceTimersByTime(RETURN_MS - 1000));
+    await act(() => vi.advanceTimersByTimeAsync(RETURN_MS - 1000));
     fireEvent.pointerDown(window);
-    act(() => void vi.advanceTimersByTime(RETURN_MS - 1000));
+    await act(() => vi.advanceTimersByTimeAsync(RETURN_MS - 1000));
     expect(assigned).toEqual([]);
-    act(() => void vi.advanceTimersByTime(1000));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(assigned).toEqual(["/b/kitchen?kiosk"]);
   });
 
-  it("goes back by itself only where nobody is signed in", () => {
+  // It left for the browser's error page, where nobody would bring it back
+  // from (#1488).
+  it("stays where it is while CtrlCenter is out, and goes back once it answers", async () => {
+    localStorage.setItem(WALL_KEY, "kitchen");
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<WallScreen boards={BOARDS} signedOut />);
+    await act(() => vi.advanceTimersByTimeAsync(RETURN_MS));
+    expect(assigned).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(RETURN_MS));
+    expect(assigned).toEqual(["/b/kitchen?kiosk"]);
+  });
+
+  it("leaves the page to someone who touches it as it asks", async () => {
+    localStorage.setItem(WALL_KEY, "kitchen");
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(promise);
+    render(<WallScreen boards={BOARDS} signedOut />);
+    await act(() => vi.advanceTimersByTimeAsync(RETURN_MS));
+    fireEvent.pointerDown(window);
+    await act(async () => resolve(Response.json({ started: 1 })));
+    expect(assigned).toEqual([]);
+  });
+
+  it("goes back by itself only where nobody is signed in", async () => {
     localStorage.setItem(WALL_KEY, "kitchen");
     render(<WallScreen boards={BOARDS} signedOut={false} />);
     expect(screen.getByRole("link", { name: "Back to the wall screen" })).toBeTruthy();
     expect(screen.queryByText(/minutes untouched/)).toBeNull();
-    act(() => void vi.advanceTimersByTime(3 * RETURN_MS));
+    await act(() => vi.advanceTimersByTimeAsync(3 * RETURN_MS));
     expect(assigned).toEqual([]);
   });
 
-  it("doesn't take the board away while it's being edited", () => {
+  it("doesn't take the board away while it's being edited", async () => {
     localStorage.setItem(WALL_KEY, "kitchen");
     render(
       <EditModeProvider isAdmin initialEditing>
         <WallScreen boards={BOARDS} signedOut />
       </EditModeProvider>
     );
-    act(() => void vi.advanceTimersByTime(3 * RETURN_MS));
+    await act(() => vi.advanceTimersByTimeAsync(3 * RETURN_MS));
     expect(assigned).toEqual([]);
   });
 
   // The second try-out of #819: Forget said nothing, and the focus fell to
   // the page's body.
-  it("is forgotten when asked, says so, and gives the keyboard to the board's heading", () => {
+  it("is forgotten when asked, says so, and gives the keyboard to the board's heading", async () => {
     localStorage.setItem(WALL_KEY, "kitchen");
     render(
       <main id="main-content">
@@ -123,7 +147,7 @@ describe("the way back to the wall screen (#819)", () => {
     expect(screen.getByRole("status").textContent).toBe("This tablet no longer goes back to a wall screen.");
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Good afternoon!" }));
     expect(localStorage.getItem(WALL_KEY)).toBeNull();
-    act(() => void vi.advanceTimersByTime(2 * RETURN_MS));
+    await act(() => vi.advanceTimersByTimeAsync(2 * RETURN_MS));
     expect(assigned).toEqual([]);
   });
 

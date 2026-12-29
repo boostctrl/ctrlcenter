@@ -29,6 +29,7 @@ import { useIsLarge } from "./useIsLarge";
 import { ChipGroup } from "./ChipGroup";
 import { useEditMode } from "./EditMode";
 import { livePace, useLiveTiles } from "./useLiveTiles";
+import { useRedraw } from "./useRedraw";
 import { describeChange } from "./layoutChange";
 import { focusSiteMenu, handFocus } from "./handFocus";
 import { CardHide, CustomizeBanner, CustomizeSwitch, HiddenLine, forWhomLine, appsOn, cardHideable, customizingWords, focusCustomizeSwitch, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
@@ -761,7 +762,7 @@ export default function Dashboard({
   // Its integration tiles and the cards that read something on the server
   // drawn again while it's open (#1171, #822), but not under the admin's
   // editor or while someone is customizing it.
-  const redraw = useCallback(() => router.refresh(), [router]);
+  const redraw = useRedraw();
   useLiveTiles(editing || customizing ? null : livePace(layout.sections.filter((w) => !w.hidden).map((w) => w.type), Object.keys(data.appFigures).length > 0), redraw);
   // The look being chosen in the settings (#831), which the card wears at
   // once, before the choice is saved and the page's data comes back with it.

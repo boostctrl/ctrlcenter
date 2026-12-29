@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { OnWall } from "./useAppLink";
+import { useRedraw } from "./useRedraw";
 import { AsSignedOut, useChosenZone } from "./PrefsProvider";
 import { hourIn } from "@/lib/datetime";
 import { CORNER_CLEAR_PX, CORNER_PX, HOLD_MS, IDLE_MS, LEFT_WALL_KEY, WALL_KEY, driftAt, isNight } from "@/lib/kiosk";
@@ -45,7 +45,7 @@ export default function Kiosk(props: KioskProps) {
 }
 
 function KioskScreen({ exit, wall, waiting, children }: KioskProps) {
-  const router = useRouter();
+  const redraw = useRedraw();
   // The night is by the clock it shows (#1152): the zone chosen on this
   // browser, or else the tablet's own.
   const zone = useChosenZone();
@@ -69,12 +69,12 @@ function KioskScreen({ exit, wall, waiting, children }: KioskProps) {
     const timer = setTimeout(
       () => {
         tries.current += 1;
-        router.refresh();
+        redraw();
       },
       Math.min(LATE_MS * 2 ** tries.current, REFRESH_MS)
     );
     return () => clearTimeout(timer);
-  }, [waiting, router]);
+  }, [waiting, redraw]);
 
   // The page is a kiosk: the stylesheet hides the pointer while it rests.
   useEffect(() => {
@@ -118,7 +118,7 @@ function KioskScreen({ exit, wall, waiting, children }: KioskProps) {
   // Drawn again now and then; reloaded once the server has restarted.
   useEffect(() => {
     let started: number | null = null;
-    const refresh = setInterval(() => router.refresh(), REFRESH_MS);
+    const refresh = setInterval(redraw, REFRESH_MS);
     const health = setInterval(async () => {
       const res = await fetch("/api/health", { cache: "no-store" }).catch(() => null);
       const body = res?.ok ? ((await res.json().catch(() => null)) as { started?: number } | null) : null;
@@ -130,7 +130,7 @@ function KioskScreen({ exit, wall, waiting, children }: KioskProps) {
       clearInterval(refresh);
       clearInterval(health);
     };
-  }, [router]);
+  }, [redraw]);
 
   // Against burn-in: the drift, and the dimmer night. The lift stays on
   // until the dimming has faded out (#819: at 07:00 it went at once, under
