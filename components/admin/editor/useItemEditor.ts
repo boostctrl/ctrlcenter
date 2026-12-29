@@ -124,6 +124,8 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   const savedDraft = useRef<D | null>(null);
   const heldOf = (d: D): string | null => (savedDraft.current === null ? null : (opts.current.hold?.(d, savedDraft.current) ?? null));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The last change came from a field that saves once it's left (`typing`).
+  const typing = useRef(false);
   const inFlight = useRef(false);
   // An existing item's save while it's out, for leaving the page to wait on
   // (#1093).
@@ -207,6 +209,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
         }
         const { leave, closed, changed } = fx;
         if (timer.current) clearTimeout(timer.current);
+        typing.current = false;
         if (closed?.kind === "item" && changed) flash(closed.id);
         if (leave.to === "open") {
           const from = seed.current;
@@ -279,7 +282,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
         settle({ type: "saveSucceeded", dirty, held });
         // Typed on while the save was out: that goes after its own pause,
         // unless a leave is waiting (the machine asks for it at once).
-        if (dirty && !waiting && !held && mounted.current && sameTarget(stateRef.current.open, target)) {
+        if (dirty && !waiting && !held && !typing.current && mounted.current && sameTarget(stateRef.current.open, target)) {
           timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
         }
       },
@@ -297,7 +300,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
         // A refusal can end a hold (a key turned down isn't sent again).
         const held = now ? heldOf(now) : null;
         settle({ type: "saveFailed", message: e instanceof Error ? e.message : "try again", dirty, held });
-        if (dirty && !waiting && !held && mounted.current && sameTarget(stateRef.current.open, target)) {
+        if (dirty && !waiting && !held && !typing.current && mounted.current && sameTarget(stateRef.current.open, target)) {
           if (timer.current) clearTimeout(timer.current);
           timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
         }
@@ -316,9 +319,12 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   // Change the draft: to a value, or by a function of the latest one, so two
   // changes batched in one tick compose instead of the second starting from
   // the draft as rendered (#163). An existing item saves after a pause; a new
-  // one waits for Add.
+  // one waits for Add. `typing`: it's from a field where half of what's meant
+  // would be acted on, as an app's address is checked once it's saved, so it
+  // saves once the field is left (doneTyping, #1474). Closing the editor or
+  // leaving the page saves it all the same.
   const update = useCallback(
-    (change: D | ((prev: D) => D)) => {
+    (change: D | ((prev: D) => D), how?: { typing?: boolean }) => {
       const st = stateRef.current;
       if (!st.open) return;
       const prev = draftRef.current;
@@ -329,15 +335,28 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       const dirty = keyOf(next) !== savedKey.current && !(st.open.kind === "new" && opts.current.untouched?.(next));
       const invalid = opts.current.validate(next, st.open);
       const held = st.open.kind === "item" && dirty && !invalid ? heldOf(next) : null;
-      dispatch({ type: "edited", dirty, invalid, held });
+      typing.current = how?.typing ?? false;
+      dispatch({ type: "edited", dirty, invalid, held, typing: typing.current });
       if (timer.current) clearTimeout(timer.current);
-      if (st.open.kind === "item" && dirty && !invalid && !held) {
+      if (st.open.kind === "item" && dirty && !invalid && !held && !typing.current) {
         timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dispatch]
   );
+
+  // The field was left, or Enter pressed in it: what was typed saves as any
+  // other change does.
+  const doneTyping = useCallback(() => {
+    if (!typing.current) return;
+    typing.current = false;
+    dispatch({ type: "typed" });
+    const st = stateRef.current;
+    if (st.open?.kind !== "item" || !st.dirty || st.invalid || st.held) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
+  }, [dispatch]);
 
   // What's held can change with no edit: a key Test connection found turned
   // down isn't sent again, so isn't held (#1167). Said, and the pause's save
@@ -353,7 +372,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     if (held === st.held) return;
     dispatch({ type: "rechecked", held });
     if (timer.current) clearTimeout(timer.current);
-    if (dirty && !invalid && !held) timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
+    if (dirty && !invalid && !held && !typing.current) timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch]);
 
@@ -436,6 +455,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     (d: D) => {
       if (stateRef.current.open?.kind !== "item") return;
       if (timer.current) clearTimeout(timer.current);
+      typing.current = false;
       draftRef.current = d;
       setDraft(d);
       savedKey.current = keyOf(d);
@@ -744,6 +764,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     target: state.open,
     draft,
     update,
+    doneTyping,
     recheck,
     section,
     setSection,

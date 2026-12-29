@@ -338,6 +338,7 @@ export default function AppsManager({
         onSection={editor.setSection}
         onClose={editor.requestClose}
         onSaveNow={editor.saveNow}
+        onDoneTyping={editor.doneTyping}
         onAdd={() => void editor.addNow()}
         onDelete={target.kind === "item" ? () => void handleDelete(target.id) : undefined}
         onKeepEditing={editor.keepEditing}

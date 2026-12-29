@@ -83,6 +83,7 @@ export default function InPlaceEditor({
   note,
   onClose,
   onSaveNow,
+  onDoneTyping,
   onAdd,
   onDelete,
   onKeepEditing,
@@ -120,6 +121,8 @@ export default function InPlaceEditor({
   note?: string;
   onClose: () => void;
   onSaveNow: () => void;
+  // A field was left, or Enter pressed in it (useItemEditor's `typing`).
+  onDoneTyping?: () => void;
   onAdd: () => void;
   onDelete?: () => void;
   onKeepEditing: () => void;
@@ -182,6 +185,8 @@ export default function InPlaceEditor({
       // Enter in a one-line field adds it, as a form's would (#881).
       e.preventDefault();
       if (!adding) onAdd();
+    } else if (!isNew && e.key === "Enter" && !e.nativeEvent.isComposing && isLineField(e.target)) {
+      onDoneTyping?.();
     }
   }
 
@@ -206,6 +211,9 @@ export default function InPlaceEditor({
       aria-label={label}
       tabIndex={-1}
       onKeyDown={onKeyDown}
+      // Not as the window goes behind another, for the rest of an address to
+      // be looked up: the field still has the keyboard when it's back.
+      onBlur={(e) => e.target !== document.activeElement && onDoneTyping?.()}
       // A card like any other, so the text tokens tuned for a card's surface
       // keep their contrast (#273), with the accent on its border to mark it
       // as the row that is open.

@@ -34,13 +34,19 @@ export type EditorState = {
   // Why the draft waits for Save now, Close or Ctrl/⌘+S instead of saving
   // after a pause, said in the footer (#1164), or null.
   held: string | null;
+  // The last change was typed in a field that's still being typed in, one
+  // that saves once it's left: half an address was checked, and read as down
+  // (#1474).
+  typing: boolean;
 };
 
 export type EditorEvent =
   | { type: "leave"; leave: Leave }
   // The draft changed (or was checked again). `held`: it waits for an
-  // explicit save, and why.
-  | { type: "edited"; dirty: boolean; invalid: string | null; held?: string | null }
+  // explicit save, and why. `typing`: it waits for its field to be left.
+  | { type: "edited"; dirty: boolean; invalid: string | null; held?: string | null; typing?: boolean }
+  // That field was left.
+  | { type: "typed" }
   // What's held changed with no edit (a key a test found turned down):
   // only that, the footer's last word left as it was.
   | { type: "rechecked"; held: string | null }
@@ -77,6 +83,7 @@ export const CLOSED: EditorState = {
   asking: null,
   tried: false,
   held: null,
+  typing: false,
 };
 
 const opened = (target: Target): EditorState => ({ ...CLOSED, open: target });
@@ -125,6 +132,7 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
           dirty: event.dirty,
           invalid: event.invalid,
           held: event.held ?? null,
+          typing: event.typing ?? false,
           // A changed draft is a fresh attempt: the last failure no longer
           // describes it.
           save: state.save === "error" || state.save === "saved" ? "idle" : state.save,
@@ -137,6 +145,8 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
         [],
       ];
     }
+    case "typed":
+      return state.open ? [{ ...state, typing: false }, []] : [state, []];
     case "rechecked":
       return state.open ? [{ ...state, held: event.held }, []] : [state, []];
     case "addRefused":
@@ -200,7 +210,7 @@ export function saveLine(state: EditorState): { text: string; tone: "quiet" | "o
   if (state.dirty && state.invalid) return { text: `Not saved: ${state.invalid}`, tone: "warn" };
   if (state.save === "error") return { text: `Couldn't save: ${state.error ?? "try again"}`, tone: "down" };
   if (state.dirty && state.held) return { text: state.held, tone: "warn" };
-  if (state.dirty) return { text: "Saving…", tone: "quiet" };
+  if (state.dirty) return { text: state.typing ? "Saves once you leave the field" : "Saving…", tone: "quiet" };
   if (state.save === "saved") return { text: "Saved", tone: "ok" };
   return { text: "Changes save as you make them", tone: "quiet" };
 }

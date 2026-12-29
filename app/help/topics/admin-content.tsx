@@ -117,7 +117,8 @@ export function Apps() {
           <strong>Admin → Apps</strong> and <strong>Admin → Bookmarks</strong>{" "}
           hold the tiles on the dashboard. Click a row to edit it right
           there: it opens into an editor in the list, with its settings in
-          sections down the side. Changes save as you make them;{" "}
+          sections down the side. Changes save as you make them, what you
+          type about an app&apos;s check once you leave the field;{" "}
           <strong>Save now</strong> (or Ctrl/⌘+S) saves at once, and a change
           that can&apos;t be saved yet, such as a half-typed address, says
           what is missing and asks before you leave it. <strong>Add</strong>{" "}

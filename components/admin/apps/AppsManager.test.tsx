@@ -6,6 +6,7 @@ import { ToastProvider } from "../Toast";
 import { ConfirmProvider } from "../Confirm";
 import { useItems } from "../useAdminData";
 import { useGroups } from "../useGroups";
+import { SAVE_DELAY_MS } from "../editor/useItemEditor";
 
 vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
@@ -1059,6 +1060,26 @@ describe("Apps: a saved change to how an app is checked", () => {
     expect(histories).toBe(before + 1);
     expect(within(editor).queryByText(/HTTP 200 · 203 ms/)).toBeNull();
     expect(within(editor).getAllByText(/Waiting for its first check/).length).toBeGreaterThan(0);
+  });
+
+  // #1474: each pause saved and checked half an address.
+  it("saves an address, or a number, once its field is left or Enter is pressed", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/admin/apps?edit=plex");
+    mount([plex, nas], "plex", "monitoring");
+    const editor = await screen.findByRole("region", { name: "Edit Plex" });
+    await user.type(within(editor).getByLabelText(/^Address to check/), "192.168.1.2");
+    await new Promise((r) => setTimeout(r, SAVE_DELAY_MS + 200));
+    expect(puts()).toHaveLength(0);
+    expect(within(editor).queryByText("Saves once you leave the field")).not.toBeNull();
+    await user.keyboard("0");
+    await user.tab();
+    await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 2000 });
+    expect(puts()[0].body.checkUrl).toBe("http://192.168.1.20");
+    await user.clear(within(editor).getByLabelText(/^Address to check/));
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(puts()).toHaveLength(2), { timeout: 2000 });
+    expect(puts()[1].body.checkUrl).toBe("");
   });
 
   it("keeps the state for a change that leaves the check be", async () => {

@@ -25,7 +25,12 @@ import { JOB_RUNS, expectForMode, isBare, isHttps, stateDetail, stateWord, watch
 // The sections of an app's in-place editor (#585). Each edits the draft it
 // is handed; the editor decides when that is stored.
 
-type PaneProps = { d: AppDraft; set: (next: AppDraft) => void };
+type PaneProps = { d: AppDraft; set: (next: AppDraft, how?: { typing?: boolean }) => void };
+
+// What's typed about its check saves once the field is left (#1474): a pause
+// partway through an address saved and checked half of it, and the app read
+// as down until the rest was in.
+const TYPING = { typing: true };
 
 // The draft holds a check's numbers as typed, "" for the default.
 const numberOf = (v: string) => (v.trim() ? Number(v) : undefined);
@@ -50,7 +55,7 @@ function DraftNumber({
       {...props}
       optional
       value={numberOf(d[field]) ?? null}
-      onChange={(n: number | null) => set({ ...d, [field]: n === null ? "" : String(n) })}
+      onChange={(n: number | null) => set({ ...d, [field]: n === null ? "" : String(n) }, TYPING)}
     />
   );
 }
@@ -92,11 +97,11 @@ export function AppDetails({ d, set, groups, tags }: PaneProps & { groups: Group
         // page to open.
         required={d.checkType !== "push"}
         hint={d.checkType === "push" ? "Optional for a push check. Without one there's nothing to open, so no Applications card shows it." : undefined}
-        onChange={(url) => set({ ...d, url })}
+        onChange={(url) => set({ ...d, url }, TYPING)}
         // The check method is guessed from what was typed, before the scheme
         // is added.
         onBlur={(typed) =>
-          set({ ...d, url: withHttpScheme(typed), checkType: d.methodChosen ? d.checkType : guessCheckType(typed) })
+          set({ ...d, url: withHttpScheme(typed), checkType: d.methodChosen ? d.checkType : guessCheckType(typed) }, TYPING)
         }
       />
       <IconField value={d.icon} onChange={(icon) => set({ ...d, icon })} name={d.name} />
@@ -438,8 +443,8 @@ export function AppMonitoring({
               spellCheck={false}
               placeholder={withHttpScheme(d.url) || "The app's own"}
               value={d.checkUrl}
-              onChange={(e) => set({ ...d, checkUrl: e.target.value })}
-              onBlur={(e) => e.target.value.trim() && set({ ...d, checkUrl: withHttpScheme(e.target.value) })}
+              onChange={(e) => set({ ...d, checkUrl: e.target.value }, TYPING)}
+              onBlur={(e) => e.target.value.trim() && set({ ...d, checkUrl: withHttpScheme(e.target.value) }, TYPING)}
               hint="Empty checks where the app opens. Behind a proxy, give the app's address on your network, such as http://192.168.1.20:2283, to check the app and not the proxy. Only admins see it."
             />
           )}
@@ -464,7 +469,7 @@ export function AppMonitoring({
               autoCorrect="off"
               spellCheck={false}
               value={d.dnsName}
-              onChange={(e) => set({ ...d, dnsName: e.target.value })}
+              onChange={(e) => set({ ...d, dnsName: e.target.value }, TYPING)}
               hint={
                 d.dnsName.trim() && !isDnsName(d.dnsName.trim()) ? (
                   <span className="text-status-down">{dnsNameProblem(d.dnsName.trim())}</span>
@@ -510,7 +515,7 @@ export function AppMonitoring({
               label="JSON query"
               placeholder='$.status == "ok"'
               value={d.jsonQuery}
-              onChange={(e) => set({ ...d, jsonQuery: e.target.value })}
+              onChange={(e) => set({ ...d, jsonQuery: e.target.value }, TYPING)}
               hint={
                 d.jsonQuery.trim() && "error" in parseJsonQuery(d.jsonQuery) ? (
                   <span className="text-status-down">{(parseJsonQuery(d.jsonQuery) as { error: string }).error}</span>
@@ -526,7 +531,7 @@ export function AppMonitoring({
               label="Keyword in response"
               placeholder="e.g. Welcome"
               value={d.keyword}
-              onChange={(e) => set({ ...d, keyword: e.target.value })}
+              onChange={(e) => set({ ...d, keyword: e.target.value }, TYPING)}
             />
           )}
 
@@ -551,7 +556,7 @@ export function AppMonitoring({
                 <input
                   aria-label="Response codes that count as up"
                   value={d.expectStatus}
-                  onChange={(e) => set({ ...d, expectStatus: e.target.value })}
+                  onChange={(e) => set({ ...d, expectStatus: e.target.value }, TYPING)}
                   placeholder="e.g. 200-299, 401"
                   className={`${controlClasses} text-sm`}
                 />

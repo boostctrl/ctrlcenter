@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OPEN_AGAIN } from "@/lib/admin-search";
+import { saveLine } from "./editorMachine";
 import { SAVE_DELAY_MS, useItemEditor } from "./useItemEditor";
 
 vi.mock("next/navigation", () => ({
@@ -194,6 +195,81 @@ describe("useItemEditor, a held draft", () => {
     expect(hook.result.current.state.open).toBeNull();
     expect(sent).toEqual([{ name: "New Plex" }, { name: "New Plex" }]);
     hook.unmount();
+  });
+});
+
+// #1474: a pause partway through an address saved and checked that much of it.
+describe("useItemEditor, a field saved once it's left", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/admin/apps?edit=plex"));
+  afterEach(() => vi.useRealTimers());
+
+  const setup = () => {
+    const calls: string[] = [];
+    let release: (() => void) | null = null;
+    const hook = renderHook(() =>
+      useItemEditor<Draft>({
+        basePath: "/admin/apps",
+        initialEdit: "plex",
+        draftOf: () => ({ name: "Plex" }),
+        stored: (d) => d,
+        validate: () => null,
+        save: async (_id, draft) => {
+          calls.push(draft.name);
+          if (draft.name === "slow") await new Promise<void>((r) => (release = r));
+        },
+        add: async () => ({ id: "x" }),
+      })
+    );
+    const type = (name: string) => act(() => hook.result.current.update({ name }, { typing: true }));
+    const wait = () => act(async () => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 3));
+    return { hook, calls, type, wait, release: () => act(async () => release?.()) };
+  };
+
+  it("waits out any pause, says so, and goes once the field is left", async () => {
+    vi.useFakeTimers();
+    const { hook, calls, type, wait } = setup();
+    type("192.168.1.2");
+    await wait();
+    expect(calls).toEqual([]);
+    expect(saveLine(hook.result.current.state).text).toBe("Saves once you leave the field");
+    type("192.168.1.20");
+    act(() => hook.result.current.doneTyping());
+    expect(saveLine(hook.result.current.state).text).toBe("Saving…");
+    await wait();
+    expect(calls).toEqual(["192.168.1.20"]);
+    // Nothing typed since: leaving a field saves nothing.
+    act(() => hook.result.current.doneTyping());
+    await wait();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("is saved all the same by Save now, Close, and leaving the page", async () => {
+    vi.useFakeTimers();
+    const { hook, calls, type } = setup();
+    type("a");
+    await act(async () => hook.result.current.saveNow());
+    type("b");
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(false);
+    type("c");
+    await act(async () => hook.result.current.requestClose());
+    expect(calls).toEqual(["a", "b", "c"]);
+    expect(hook.result.current.state.open).toBeNull();
+  });
+
+  it("isn't sent half typed by a save that comes back meanwhile", async () => {
+    vi.useFakeTimers();
+    const { hook, calls, type, wait, release } = setup();
+    act(() => hook.result.current.update({ name: "slow" }));
+    await wait();
+    type("192.168.1.2");
+    await release();
+    await wait();
+    expect(calls).toEqual(["slow"]);
+    act(() => hook.result.current.doneTyping());
+    await wait();
+    expect(calls).toEqual(["slow", "192.168.1.2"]);
   });
 });
 
