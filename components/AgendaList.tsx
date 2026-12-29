@@ -37,7 +37,8 @@ export default function AgendaList({
   const { timezone, timeFormat } = useLocalePrefs();
   const by = new Map(sources.map((s) => [s.id, s]));
   const ahead = aheadRows(entries, now, timezone);
-  const { rows, more } = listPicks(ahead, count);
+  const { rows, more, moreFrom } = listPicks(ahead, count);
+  const unlisted = more === 1 ? "1 episode or film in between isn't listed." : `${more} episodes and films in between aren't listed.`;
   if (rows.length === 0) return <NothingUpcoming quiet={quiet} />;
   return (
     <>
@@ -88,7 +89,17 @@ export default function AgendaList({
       {/* Those passed over for the calendar's own: see listPicks. */}
       {more > 0 && (
         <p className="mt-3 text-xs text-ink-60" suppressHydrationWarning>
-          {more === 1 ? "1 episode or film in between isn't listed." : `${more} episodes and films in between aren't listed.`}
+          {pageOpen && moreFrom ? (
+            <SiteLink
+              href={dayHref(moreFrom)}
+              suppressHydrationWarning
+              className="accent-focus rounded underline underline-offset-2 outline-none hover:text-ink-90 on-phone:-my-3 on-phone:flex on-phone:min-h-11 on-phone:items-center pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+            >
+              {unlisted}
+            </SiteLink>
+          ) : (
+            unlisted
+          )}
         </p>
       )}
     </>
