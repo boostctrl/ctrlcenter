@@ -45,6 +45,9 @@ type CustomizeState = {
   canChoose: boolean;
   // Go to a side, closing the other: the editor ends as its Done ends it.
   choose: (to: CustomizeFor) => void;
+  // The editor asked before it closed for Just for me, and they stayed: its
+  // next Done is only that.
+  stay: () => void;
   // Whether the editor just closed for Just for me, whose switch then
   // takes the keyboard; asked once.
   takeSwitched: () => boolean;
@@ -57,12 +60,13 @@ const CustomizeContext = createContext<CustomizeState>({
   toggle: () => {},
   canChoose: false,
   choose: () => {},
+  stay: () => {},
   takeSwitched: () => false,
 });
 
 export const useCustomize = () => useContext(CustomizeContext);
 
-const LOCKED: CustomizeState = { on: false, set: () => {}, locked: true, open: false, toggle: () => {}, canChoose: false, choose: () => {}, takeSwitched: () => false };
+const LOCKED: CustomizeState = { on: false, set: () => {}, locked: true, open: false, toggle: () => {}, canChoose: false, choose: () => {}, stay: () => {}, takeSwitched: () => false };
 
 function lastFor(): CustomizeFor {
   try {
@@ -144,13 +148,17 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
     else if (on) set(false);
     else choose(canChoose ? lastFor() : "me");
   };
+  const stay = () => {
+    setMeNext(false);
+    switched.current = false;
+  };
   const takeSwitched = () => {
     const was = switched.current;
     switched.current = false;
     return was;
   };
   return (
-    <CustomizeContext.Provider value={{ on, set, open: on || editing, toggle, canChoose, choose, takeSwitched }}>{children}</CustomizeContext.Provider>
+    <CustomizeContext.Provider value={{ on, set, open: on || editing, toggle, canChoose, choose, stay, takeSwitched }}>{children}</CustomizeContext.Provider>
   );
 }
 

@@ -38,6 +38,7 @@ import { buttonClasses } from "@/lib/buttons";
 import { MoveButtons } from "./admin/ui";
 import { useConfirm } from "./admin/Confirm";
 import { SaveStatus, type SaveState } from "./admin/useAutosave";
+import { LeaveWithout, TryAgain } from "./Unsaved";
 import { BOARD_SHIFTED, bringIntoSight } from "./inSight";
 import { useSizedBox } from "./widgets/SizedCell";
 import { useIsLarge } from "./useIsLarge";
@@ -1476,6 +1477,7 @@ export function EditToolbar({
   words,
   status,
   error,
+  retry = null,
   elsewhere = null,
   unsaved = null,
   scale,
@@ -1502,6 +1504,8 @@ export function EditToolbar({
   words?: string;
   status: SaveState;
   error: string | null;
+  // Saves again what couldn't be (#1392), until it is.
+  retry?: (() => void) | null;
   // The board was changed elsewhere, in a way that can't be kept along with
   // the change just made here (#1314): which of the two it's to have.
   elsewhere?: { onNewer: () => void; onMine: () => void } | null;
@@ -1545,6 +1549,7 @@ export function EditToolbar({
       aria-label="Layout editor"
       data-editor-keep
       data-editor-bar
+      data-saves-here
       className="fixed inset-x-0 bottom-0 z-[45] flex flex-col gap-2 border-t border-fg/10 bg-[var(--background)] px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur-xl lg:bg-[var(--background)]/90 lg:inset-x-auto lg:bottom-5 lg:left-[calc(50%-var(--editor-panel,0px)/2)] lg:w-max lg:max-w-[calc(100vw-2rem-var(--editor-panel,0px))] lg:-translate-x-1/2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-center lg:gap-x-3 lg:gap-y-1 lg:rounded-full lg:border lg:py-2 lg:pr-2 lg:pl-4"
     >
       {/* The live region says it, so it's for the eye alone here. */}
@@ -1573,15 +1578,7 @@ export function EditToolbar({
         </div>
       )}
       {unsaved && !elsewhere && (
-        <div role="alert" className={ASKS}>
-          <p className="min-w-0 max-lg:basis-full">Your last changes couldn&apos;t be saved. Leaving now loses them.</p>
-          <button type="button" onClick={(e) => pick(e, unsaved.onStay)} className={buttonClasses("primary", "sm")}>
-            Keep editing
-          </button>
-          <button type="button" onClick={unsaved.onLeave} title="Put the board back as it was last saved, and leave" className={buttonClasses("ghost", "sm")}>
-            Leave without them
-          </button>
-        </div>
+        <LeaveWithout onStay={unsaved.onStay} onLeave={unsaved.onLeave} leaveTitle="Put the board back as it was last saved, and leave" className={ASKS} />
       )}
       {/* Where the selected card's controls dock on small screens (#313). */}
       <div id={SELECTION_SLOT_ID} className="empty:hidden lg:hidden" />
@@ -1664,8 +1661,9 @@ export function EditToolbar({
             onto a row of its own once "Saved" showed. The toolbar's own
             name says it, as it does on the narrowest phones. */}
         <span className="text-sm font-medium whitespace-nowrap text-ink-80 max-lg:@max-[22.5rem]:hidden lg:order-first lg:max-2xl:hidden lg:max-[122rem]:in-[[data-editor-panel]]:hidden">Editing layout</span>
-        <span className={status === "idle" ? "" : status === "error" ? "max-lg:order-first max-lg:basis-full" : "max-lg:@max-[17rem]:order-first max-lg:@max-[17rem]:basis-full"}>
+        <span className={status === "idle" ? "" : status === "error" || retry ? "flex items-center gap-2 max-lg:order-first max-lg:basis-full max-lg:justify-between" : "max-lg:@max-[17rem]:order-first max-lg:@max-[17rem]:basis-full"}>
           <SaveStatus status={status} error={elsewhere ? null : error} />
+          {retry && !elsewhere && <TryAgain saveNow={retry} />}
         </span>
         <span className="flex-1 lg:hidden" aria-hidden />
         <button
@@ -1698,6 +1696,7 @@ export function EditToolbar({
         </button>
         <button
           type="button"
+          data-done
           onClick={onDone}
           className={`${target} btn-accent shrink-0 rounded-full px-4 py-1.5 text-sm font-medium`}
         >

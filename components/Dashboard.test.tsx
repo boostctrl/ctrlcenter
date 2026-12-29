@@ -881,7 +881,7 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
     return { user, saves: vi.mocked(saveBoardLayout).mock.calls };
   };
-  const failed = () => screen.findByText(/Couldn't save — Failed to save layout/, {}, { timeout: 3000 });
+  const failed = () => screen.findByText("Couldn't save", {}, { timeout: 3000 });
   const editor = () => screen.queryByRole("toolbar", { name: "Layout editor" });
 
   it("saves it again first, and leaves once it's saved", async () => {
@@ -900,8 +900,11 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     await failed();
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Your last changes couldn't be saved. Leaving now loses them.");
-    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    // The keyboard goes to what's asked, and back to where it was (#1392).
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep editing" }));
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Done" }));
     expect(editor()).not.toBeNull();
     // The browser asks before a reload.
     const reload = new Event("beforeunload", { cancelable: true });
@@ -927,6 +930,33 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     await screen.findByRole("alert", {}, { timeout: 3000 });
     screen.getByRole("button", { name: "Leave without them" });
     expect(editor()).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep editing" }));
+  });
+
+  // #1392: only another change, or Done, tried it again.
+  it("saves it by Try again, and asks nothing", async () => {
+    const { user, saves } = await failing(2);
+    await failed();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(saves).toHaveLength(2));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await screen.findByText("Saved");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(saves[2][1].sections?.[0].span).toBe(23);
+  });
+
+  // Another change after one that failed: its save is waited for as well.
+  it("asks by a link while a change after one that failed is still to be saved", async () => {
+    const push = vi.spyOn(router, "push");
+    const { user, saves } = await failing(2);
+    await failed();
+    await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+    await user.click(screen.getByRole("button", { name: "Found" }));
+    await screen.findByRole("alert");
+    expect(saves[1][1].sections?.[0].span).toBe(22);
+    expect(push).not.toHaveBeenCalled();
+    push.mockRestore();
   });
 
   // #1392: another board from the menu, any link, or Back lost it without a
@@ -1059,6 +1089,19 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     // With the editor's Undo kept for coming back, as without the retry.
     await user.click(sideButton("For everyone"));
     expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", false);
+  });
+
+  // #1392: Done, long after, opened Just for me.
+  it("forgets Just for me once they've kept editing", async () => {
+    const { user } = await failing(2);
+    await failed();
+    await user.click(sideButton("Just for me"));
+    await user.click(await screen.findByRole("button", { name: "Keep editing" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("Saved");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(editor()).toBeNull();
+    expect(screen.queryByText("Customizing.")).toBeNull();
   });
 
   it("leaves Just for me's bar for the editor when the save fails just after it", async () => {

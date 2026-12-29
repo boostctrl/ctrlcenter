@@ -33,6 +33,7 @@ import { sameValue } from "@/lib/same-value";
 import { isLargeNow, isPhoneNow, useIsLarge, useIsPhone } from "./useIsLarge";
 import { useAutosave, type SaveOptions } from "./admin/useAutosave";
 import { useHeldPage } from "./useHeldPage";
+import { useFailing } from "./Unsaved";
 import { saveBoardLayout } from "./admin/settingsApi";
 import { dropEditorSession, keepEditorSession, takeEditorSession } from "./editorSession";
 import { useUndoHistory } from "./useUndoHistory";
@@ -372,12 +373,19 @@ export function useLayoutEditor({
     if (now?.layout || now?.page) takeIn(value, now);
   }
   const { status: saveStatus, error: saveError, saveNow, rebase } = useAutosave(gestureStart ?? layout, persist);
-  if (asked && saveStatus === "saved") setAsked(false);
+  // Saved, tried again from the bar, or changed again: it isn't asked, until
+  // they next leave.
+  const [wasStatus, setWasStatus] = useState(saveStatus);
+  if (wasStatus !== saveStatus) {
+    setWasStatus(saveStatus);
+    if (asked && (saveStatus === "saved" || wasStatus === "error")) setAsked(false);
+  }
+  const failing = useFailing(saveStatus);
   const failedRef = useRef(false);
   const leavingRef = useRef(false);
   const saveNowRef = useRef(saveNow);
   useEffect(() => {
-    failedRef.current = saveStatus === "error";
+    failedRef.current = failing;
     leavingRef.current = leaving;
     saveNowRef.current = saveNow;
   });
@@ -844,12 +852,14 @@ export function useLayoutEditor({
     setAsked(false);
     go();
   }, [doneEditing]);
-  const unsaved = editing && saveStatus === "error";
+  const unsaved = editing && failing;
   useHeldPage(unsaved || (editing && leaving), leaveFor);
   useEffect(() => {
     if (!unsaved) return;
     // The browser asks before a reload, or the tab's closing, loses it.
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    const ask = (e: BeforeUnloadEvent) => {
+      if (dirtyRef.current) e.preventDefault();
+    };
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
   }, [unsaved]);
@@ -891,6 +901,8 @@ export function useLayoutEditor({
         )
           return;
         if (document.querySelector('[role="alertdialog"]')) return;
+        // Nor on the question whether to leave, which it answers.
+        if (e.target instanceof Element && e.target.closest("[data-unsaved]")) return;
         // A section's title half typed (#829) goes back to what it was.
         if (e.target instanceof Element && e.target.matches("[data-typed]")) return;
         const selected = selectedRef.current;
@@ -959,6 +971,7 @@ export function useLayoutEditor({
     saveStatus,
     saveError,
     saveNow,
+    failing,
     unsaved: unsaved && asked && !leaving,
     stay: () => {
       setAsked(false);

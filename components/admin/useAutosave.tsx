@@ -193,12 +193,15 @@ export function SaveStatus({
   error: string | null;
 }) {
   if (status === "idle") return null;
+  // A save's own words for having failed are no reason: "Couldn't save —
+  // Failed to save layout" said it twice (#1392).
+  const why = error && !/^(Failed to|Couldn't) save/.test(error) ? ` — ${error}` : "";
   const text =
     status === "saving"
       ? "Saving…"
       : status === "saved"
         ? "Saved"
-        : `Couldn't save${error ? ` — ${error}` : ""}`;
+        : `Couldn't save${why}`;
   return (
     <span
       role="status"

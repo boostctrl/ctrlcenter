@@ -212,7 +212,7 @@ export default function Dashboard({
   const trayRef = useRef<HTMLDivElement>(null);
   const { favorites } = useFavorites();
   const { editing, setEditing, isAdmin: canEdit, setDone, setLeaveFor } = useEditMode();
-  const { on: customizing, locked, choose, takeSwitched } = useCustomize();
+  const { on: customizing, locked, choose, takeSwitched, stay: stayInCustomize } = useCustomize();
   const viewingAs = useViewingAs();
   const { canHide, hiddenApps, hiddenGroups } = useMyDashboard();
 
@@ -258,6 +258,7 @@ export default function Dashboard({
     saveStatus,
     saveError,
     saveNow,
+    failing,
     unsaved,
     stay,
     leaveFor,
@@ -888,6 +889,9 @@ export default function Dashboard({
       else focusSiteMenu();
       return;
     }
+    // Open again to ask about a change that couldn't be saved (#1392), it's on
+    // what's asked.
+    if (document.activeElement?.closest("[data-unsaved]")) return;
     if (focusCustomizeSwitch()) return;
     handFocus(
       gridRef.current?.querySelector<HTMLElement>("[data-widget-id]") ??
@@ -1736,6 +1740,7 @@ export default function Dashboard({
             words={words?.text}
             status={saveStatus}
             error={saveError}
+            retry={failing ? saveNow : null}
             elsewhere={
               newer
                 ? {
@@ -1750,7 +1755,17 @@ export default function Dashboard({
                   }
                 : null
             }
-            unsaved={unsaved ? { onStay: stay, onLeave: leaveUnsaved } : null}
+            unsaved={
+              unsaved
+                ? {
+                    onStay: () => {
+                      stay();
+                      stayInCustomize();
+                    },
+                    onLeave: leaveUnsaved,
+                  }
+                : null
+            }
             scale={layout.scale}
             onScale={setScale}
             gap={layout.gap}

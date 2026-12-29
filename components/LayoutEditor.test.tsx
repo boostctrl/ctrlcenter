@@ -27,12 +27,13 @@ function setup(overrides: Partial<Parameters<typeof EditToolbar>[0]> = {}) {
     onDone: vi.fn(),
     ...overrides,
   };
-  render(
+  const ui = (p: Parameters<typeof EditToolbar>[0]) => (
     <ConfirmProvider>
-      <EditToolbar {...props} />
+      <EditToolbar {...p} />
     </ConfirmProvider>
   );
-  return { props, toolbar: screen.getByRole("toolbar", { name: "Layout editor" }) };
+  const { rerender } = render(ui(props));
+  return { props, rerender: (p: Parameters<typeof EditToolbar>[0]) => rerender(ui(p)), toolbar: screen.getByRole("toolbar", { name: "Layout editor" }) };
 }
 
 describe("EditToolbar", () => {
@@ -108,8 +109,25 @@ describe("EditToolbar", () => {
     setup({ status: "error", error: "the disk is full" });
     const line = screen.getByRole("status").parentElement!;
     expect(line.textContent).toBe("Couldn't save — the disk is full");
-    expect(line.className).toBe("max-lg:order-first max-lg:basis-full");
+    expect(line.className).toContain("max-lg:order-first max-lg:basis-full");
     expect(line.parentElement!.contains(screen.getByRole("button", { name: "Done" }))).toBe(true);
+  });
+
+  // #1392: only another change, or Done, tried it again, and it said it twice.
+  it("offers to save again what couldn't be, and says it once", async () => {
+    const user = userEvent.setup();
+    const retry = vi.fn();
+    const { props, rerender } = setup({ status: "error", error: "Failed to save layout", retry });
+    expect(screen.getByRole("status").textContent).toBe("Couldn't save");
+    const again = screen.getByRole("button", { name: "Try again" });
+    await user.click(again);
+    expect(retry).toHaveBeenCalledOnce();
+    // There while it's tried, and once it's in, the keyboard goes to Done.
+    rerender({ ...props, status: "saving", error: null });
+    expect(document.activeElement).toBe(again);
+    rerender({ ...props, status: "saved", error: null, retry: null });
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Done" }));
   });
 
   it("resets only after the confirm dialog is accepted", async () => {

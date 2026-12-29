@@ -651,9 +651,10 @@ export function Boards() {
             settings.
           </li>
           <li>
-            Press <strong>Done</strong>. What you change is saved as you go,
-            and if something can&apos;t be, you&apos;re asked before you
-            leave without it.
+            Press <strong>Done</strong>. What you change is saved as you go.
+            If something can&apos;t be, <strong>Try again</strong> is
+            beside where it says so, and you&apos;re asked before you leave
+            without it.
           </li>
         </ol>
         <P>
