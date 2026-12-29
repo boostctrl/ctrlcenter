@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useLocalePrefs } from "./PrefsProvider";
-import { CARD_CALENDAR, WEEK_LISTED, cardDetail, cardTime, dayHref, formatDay, rowWords, weekPicks, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
+import { CARD_CALENDAR, WEEK_LISTED, aheadRows, cardDetail, cardTime, dayHref, formatDay, rowWords, weekPicks, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
 import { NothingOwn, NothingUpcoming } from "./AgendaList";
 import { SourceDot } from "./calendar/SourceDot";
 import { SiteLink } from "./SiteHref";
@@ -83,7 +83,8 @@ export default function CalendarWeek({
   const listed = useListed(list, counts.join(), Math.max(...counts));
   const { days, later } = weekPicks(entries, sources, now, timezone, listed);
   if (later.length === 0 && days.every((d) => d.picks.length === 0)) return <NothingUpcoming quiet={quiet} />;
-  const theirs = [...days.flatMap((d) => d.picks), ...later.map((r) => r.entry)].some((e) => e.source === CARD_CALENDAR);
+  // Any of its own ahead, listed here or not, as the narrow card has it.
+  const theirs = [...days.flatMap((d) => d.picks), ...aheadRows(entries, now, timezone).map((r) => r.entry)].some((e) => e.source === CARD_CALENDAR);
   // `alone`: the one thing on its day, with the column to itself.
   const item = (e: CalendarEntry, day: string, said: string[], alone = false) => {
     const inside = (

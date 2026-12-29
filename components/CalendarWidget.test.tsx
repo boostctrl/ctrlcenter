@@ -154,6 +154,15 @@ describe("the card's week", () => {
     within(friday).getByText("Public holiday, United States");
   });
 
+  it("doesn't say nothing's coming up on it where one of its own is past what it lists", () => {
+    const films = Array.from({ length: 8 }, (_, i): CalendarEntry => ({ id: `m${i}`, source: "movies", title: `Film ${i}`, start: Date.parse(`2027-01-0${i + 1}T00:00:00Z`), allDay: true }));
+    const { rerender } = render(<CalendarWeek entries={films} sources={[own]} now={NOW} own="Family" />);
+    screen.getByText("Nothing coming up on Family itself.");
+    rerender(<CalendarWeek entries={[...films, timed("t", "Swimming", "2027-01-12T09:00:00Z")]} sources={[own]} now={NOW} own="Family" />);
+    expect(screen.queryByText("Swimming")).toBeNull();
+    expect(screen.queryByText(/Nothing coming up/)).toBeNull();
+  });
+
   it("opens each thing's day on the calendar page, and the day of what it has no room for, where that page is theirs", () => {
     const busy = Array.from({ length: 6 }, (_, i) => timed(`b${i}`, `Call ${i}`, `2026-12-23T1${i}:00:00Z`));
     const { rerender } = render(<CalendarWeek entries={[...busy, holiday]} sources={[own, holidays]} now={NOW} pageOpen />);
