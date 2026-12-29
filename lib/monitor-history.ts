@@ -70,6 +70,15 @@ export function metricsOf(type: ServiceId, data: unknown): Record<string, number
       const n = liteStreams(data as LiteSnapshot);
       return n.streams === null ? null : pick({ streams: n.streams, transcodes: n.transcoding });
     }
+    // The lighter download clients' speeds, for the deck's Downloads trend
+    // (#1357).
+    case "transmission":
+    case "deluge":
+    case "sabnzbd":
+    case "nzbget": {
+      const speed = (label: string) => (data as LiteSnapshot).fields.find((f) => f.label === label)?.number;
+      return pick({ down: speed("Down"), up: speed("Up") });
+    }
     case "unifi": {
       const clients = d.clients as Record<string, unknown> | undefined;
       const internet = d.internet as Record<string, unknown> | undefined;

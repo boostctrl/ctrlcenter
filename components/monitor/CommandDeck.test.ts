@@ -375,9 +375,8 @@ describe("the totals with the lighter integrations", () => {
     const both = vital([qbit(1_000_000, 500_000, 1), deluge], "Downloads");
     expect(both).toMatchObject({ value: `↓ ${vital([qbit(3_000_000, 0, 0)], "Downloads")!.value.slice(2)}`, sums: ["qbittorrent", "deluge"] });
     expect(both!.sub).toMatch(/ · 3 downloading$/);
-    // Its trend is qBittorrent's alone, which would end somewhere else.
-    expect(both!.trend).toBeUndefined();
-    expect(vital([qbit(1, 1, 1)], "Downloads")!.trend).toEqual([1, 2]);
+    // Its trend is every client's, summed (#1357).
+    expect(both!.trend).toEqual([1, 2]);
   });
 
   // #1136: an AdGuard Home set to keep a week beside a Pi-hole's day.

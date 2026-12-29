@@ -51,6 +51,13 @@ describe("metricsOf", () => {
     });
     expect(metricsOf("emby", emby(3))).toEqual({ streams: 3, transcodes: 1 });
     expect(metricsOf("emby", emby(null))).toBeNull();
+    // A lighter download client's speed, for the Downloads trend (#1357):
+    // Usenet has no upload.
+    const down = { label: "Down", value: "1.9 MiB/s", number: 2_000_000 };
+    for (const type of ["transmission", "deluge"] as const)
+      expect(metricsOf(type, { fields: [down, { label: "Up", value: "0", number: 0 }] })).toEqual({ down: 2_000_000, up: 0 });
+    for (const type of ["sabnzbd", "nzbget"] as const) expect(metricsOf(type, { fields: [down] })).toEqual({ down: 2_000_000 });
+    expect(metricsOf("deluge", { fields: [{ label: "Down", value: null, number: null }] })).toBeNull();
     // Stopped, there's no reading of either: nothing is recorded.
     expect(metricsOf("unraid", unraid(false))).toBeNull();
     // Docker not answering isn't every container down.

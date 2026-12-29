@@ -73,6 +73,30 @@ describe("the deck's totals", () => {
   });
 });
 
+// #1357: Downloads had no trend with any client but qBittorrent.
+describe("the Downloads total's trend", () => {
+  it("adds up every download client's last hour", async () => {
+    const lite = (type: "sabnzbd" | "deluge") =>
+      ({ ...offline(1), id: type, type, label: type, error: null, data: { fields: [{ label: "Down", value: "2 MB/s", number: 2_000_000 }], share: null, trouble: [] } }) as unknown as MonitorEntry;
+    const fetchMock = vi.fn(async (url: string) => Response.json({ range: "hour", at: [0, 1, 2], series: { down: url.includes("deluge") ? [null, 1, 1] : [1, 1, 2] } }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { container } = render(<CommandDeck snapshot={[lite("sabnzbd"), lite("deluge")]} now={0} />);
+      const line = () => container.querySelector("li svg polyline")?.outerHTML;
+      await vi.waitFor(() => expect(line()).toBeTruthy());
+      const both = line();
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/monitor/sabnzbd/history?range=hour", "/api/monitor/deluge/history?range=hour"]);
+      cleanup();
+      // 1, 2 and 3 together, not the 1, 1 and 2 of one of them.
+      const alone = render(<CommandDeck snapshot={[lite("sabnzbd")]} now={0} />);
+      await vi.waitFor(() => expect(alone.container.querySelector("li svg")).toBeTruthy());
+      expect(alone.container.querySelector("li svg polyline")?.outerHTML).not.toBe(both);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // #936: "2 alerts · 11 problems" didn't say whose the alerts were.
 describe("the deck's verdict", () => {
   it("says whose its alerts are", () => {

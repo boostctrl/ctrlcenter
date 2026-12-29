@@ -160,9 +160,14 @@ type Vital = { label: string; value: string; sub?: string; tone?: Tone; href: st
 // summed across the integrations of its type (the fullest pool for TrueNAS,
 // and the fullest of those and Unraid's arrays, #1133).
 // `as` adds a type's reading to another's line: Jellyfin's streams (#545)
-// and Plex's own (#664) join Tautulli's in the one Streams total.
+// and Plex's own (#664) join Tautulli's in the one Streams total, and the
+// lighter download clients' speeds qBittorrent's in Downloads (#1357).
 const TREND: Partial<Record<MonitorEntry["type"], { key: string; combine: "sum" | "max"; as?: MonitorEntry["type"] }>> = {
   qbittorrent: { key: "down", combine: "sum" },
+  transmission: { key: "down", combine: "sum", as: "qbittorrent" },
+  deluge: { key: "down", combine: "sum", as: "qbittorrent" },
+  sabnzbd: { key: "down", combine: "sum", as: "qbittorrent" },
+  nzbget: { key: "down", combine: "sum", as: "qbittorrent" },
   tautulli: { key: "streams", combine: "sum" },
   jellyfin: { key: "streams", combine: "sum", as: "tautulli" },
   plex: { key: "streams", combine: "sum", as: "tautulli" },
@@ -485,9 +490,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
             ? `↑ ${formatSpeed(sum(qb.map((e) => e.data!.upSpeed)) + rate("Up"))}${downloading === null ? "" : ` · ${downloading} downloading`}`
             : `${queued} in the queue`) + unanswered(quietDownloads.length),
       ...opens(counted ? [...qb, ...lite] : quietDownloads),
-      // The trend is qBittorrent's history alone: with another client in
-      // the total, it would end somewhere else.
-      trend: lite.length ? undefined : trends.qbittorrent,
+      trend: trends.qbittorrent,
     });
   }
   return out;
