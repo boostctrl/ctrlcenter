@@ -147,8 +147,10 @@ export default function SizedCell({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const past = useSizedBox(ref);
+  // For a phone, where a card of tiles is no taller than they are (globals.css).
+  const sized = style?.height ? ({ ...style, "--set-height": `${style.height}px` } as CSSProperties) : style;
   return (
-    <div ref={ref} className={className} style={style} {...rest}>
+    <div ref={ref} className={className} style={sized} {...rest}>
       {children}
       <MoreMark end="top" />
       <MoreMark end="foot">{past > 0 && `${past} more`}</MoreMark>

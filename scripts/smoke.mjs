@@ -4103,6 +4103,18 @@ async function sizedCells(ctx) {
     await appsTiles("");
     const shown = await eventually(page, () => appsTiles(null), (b) => b.scrolls && b.marked, 5_000);
     if (!shown.ok) throw new Error(`with its rows back, the tile box has no fade: ${JSON.stringify(shown.state)}`);
+    // On a phone the apps card is 220px at most, and folded no taller than its
+    // heading (#1256).
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const fold = page.locator("main .grid > .widget-sized [data-phone-fold]");
+    const appsHeight = () => fold.evaluate((el) => Math.round(el.closest(".widget-sized").getBoundingClientRect().height));
+    const open = await eventually(page, appsHeight, (h) => h > 100 && h <= 220, 5_000);
+    if (!open.ok) throw new Error(`on a phone the apps card is ${open.state}px tall, not 220px at most`);
+    await fold.getByRole("button").first().click();
+    const folded = await eventually(page, appsHeight, (h) => h <= 80, 5_000);
+    if (!folded.ok) throw new Error(`folded on a phone, the apps card keeps ${folded.state}px`);
+    await page.setViewportSize(wide);
     // The editor's preview of the apps card is the same 220px.
     await page.goto(`${base}/b/infra?edit=1`);
     const frame = page.locator('main .grid > [data-widget-id="apps"]');

@@ -3092,6 +3092,21 @@ h3,
   .widget-sized > section > .widget-tiles[data-fits] {
     overflow: visible;
   }
+  /* On a phone it's no taller than the tiles in it: folded, an apps card kept
+     its height, a screen of nothing under its heading (#1256). The editor's
+     picture of a phone keeps the height its handle sets. */
+  @media (width < 48rem) {
+    .widget-sized[style*="--set-height"]:has(> section > .widget-tiles) {
+      display: flex;
+      height: auto !important;
+      max-height: var(--set-height);
+      flex-direction: column;
+    }
+    /* Its favorites there are icons, which don't scroll. */
+    .widget-sized[style*="--set-height"]:has(> section > .phone-favorites) {
+      max-height: none;
+    }
+  }
   /* The frosted designs can't fade what's cut off (below), and 2rem past the
      card's foot the cut ran right up against the next heading (#1319): there
      it's made at the foot, but for the room a tile's focus ring takes. Not

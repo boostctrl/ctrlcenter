@@ -166,6 +166,17 @@ describe("SizedCell", () => {
     });
   });
 
+  // #1256: on a phone a card of tiles is that tall at most (globals.css), and
+  // a group of apps folded there no taller than its heading.
+  it("gives its height for a phone to take less of", () => {
+    const { container } = render(
+      <SizedCell className="widget-sized" style={{ height: 260 }}>
+        <section />
+      </SizedCell>
+    );
+    expect((container.firstElementChild as HTMLElement).style.getPropertyValue("--set-height")).toBe("260px");
+  });
+
   // Whatever the rows do at that edge (#1256): one between two rows cut
   // nothing for the fade to show.
   describe("the edges there's more past", () => {

@@ -16,7 +16,7 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[];
   const Heading = useInSection() ? "h3" : "h2";
   const link = useAppLink();
   return (
-    <div className="off-phone:hidden">
+    <div className="phone-favorites off-phone:hidden">
       <div className="on-page mb-1 flex min-h-11 items-center justify-between gap-3">
         {showTitle ? <Heading className="card-title text-sm font-semibold tracking-[0.2em] text-ink-60 section-label">Favorites</Heading> : <span />}
         <CustomizeToggle />
