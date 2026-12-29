@@ -140,8 +140,13 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
       return state.open ? [{ ...state, held: event.held }, []] : [state, []];
     case "addRefused":
       return state.open ? [{ ...state, dirty: true, invalid: event.invalid, tried: true }, []] : [state, []];
-    case "saveStarted":
-      return state.open ? [{ ...state, save: "saving", error: null }, []] : [state, []];
+    case "saveStarted": {
+      if (!state.open) return [state, []];
+      // A new one added from the question about leaving it (#1393): on to
+      // where that was once it's in.
+      const leave = state.open.kind === "new" ? state.asking?.leave : undefined;
+      return [{ ...state, save: "saving", error: null, ...(leave ? { pending: leave, asking: null } : {}) }, []];
+    }
     case "saveSucceeded": {
       if (!state.open) return [state, []];
       const next: EditorState = { ...state, save: "saved", error: null, dirty: event.dirty, held: event.held ?? null, changed: true };

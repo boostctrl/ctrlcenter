@@ -429,6 +429,26 @@ describe("Apps: adding (#585)", () => {
     expect(document.activeElement).toBe(editor.getByRole("textbox", { name: "Name" }));
   });
 
+  it("adds a new app from the question about leaving it, once it could be", async () => {
+    const user = userEvent.setup();
+    respond = (_url, _method, body) => Response.json({ ...body, id: "a1", tags: [] });
+    mount();
+    await user.click(screen.getByRole("button", { name: "New app" }));
+    const editor = editorOf("New app");
+    await user.type(within(editor).getByLabelText("Name"), "Grafana");
+    await user.click(within(editor).getByRole("button", { name: "Close" }));
+    // Not yet: it needs a URL.
+    const asking = () => within(within(editor).getByRole("group", { name: "Not added yet" }));
+    expect(asking().queryByRole("button", { name: "Add app" })).toBeNull();
+    await user.click(asking().getByRole("button", { name: "Keep editing" }));
+    await user.type(within(editor).getByLabelText(/^URL/), "https://grafana.lan");
+    await user.click(within(editor).getByRole("button", { name: "Close" }));
+    await user.click(asking().getByRole("button", { name: "Add app" }));
+    expect(sent.at(-1)).toMatchObject({ url: "/api/apps", method: "POST", body: { name: "Grafana" } });
+    await waitFor(() => expect(screen.queryByRole("region", { name: "New app" })).toBeNull());
+    expect(rowOf("Grafana")).toBeTruthy();
+  });
+
   it("hands the keyboard to New app when one the address opened is closed", async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, "", "/admin/apps?add=check");

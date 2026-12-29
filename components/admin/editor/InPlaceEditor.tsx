@@ -145,6 +145,7 @@ export default function InPlaceEditor({
   // button that asked to leave. Only when it fell: Escape in a field, or
   // the header's Close, leaves it where it is.
   const asking = state.asking !== null;
+  const addable = isNew && state.asking?.reason === NOT_ADDED;
   const bar = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
   useClearOfFocus(bar, asking);
@@ -318,17 +319,24 @@ export default function InPlaceEditor({
           <p role="alert" className="min-w-0 flex-1 basis-60 text-sm text-ink-90">
             <strong className="font-semibold">{title}</strong>{" "}
             {isNew
-              ? state.asking.reason === NOT_ADDED
+              ? addable
                 ? "hasn't been added yet."
                 : `can't be added yet. ${state.asking.reason}`
               : `has changes that can't be saved. ${state.asking.reason}`}
           </p>
-          <button type="button" onClick={onKeepEditing} className={buttonClasses("primary", "sm")}>
+          <button type="button" onClick={onKeepEditing} className={buttonClasses(addable ? "ghost" : "primary", "sm")}>
             Keep editing
           </button>
           <button type="button" onClick={onDiscard} className={buttonClasses("ghost", "sm")}>
             Discard changes
           </button>
+          {/* One Add would take can be added from here (#1393's try-out),
+              and what was pressed goes on. */}
+          {addable && (
+            <button type="button" onClick={onAdd} className={buttonClasses("primary", "sm")}>
+              {addLabel ?? `Add ${noun}`}
+            </button>
+          )}
         </div>
       ) : (
         <div ref={footer} className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3 sm:px-5 ${wrong ? `glass-card-solid rounded-b-[inherit] ${STUCK}` : ""}`}>

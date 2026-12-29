@@ -132,6 +132,18 @@ describe("the in-place editor's rules (#585)", () => {
     expect(effects.at(-1)).toEqual({ type: "perform", leave: CLOSE, closed: NEW, changed: true });
   });
 
+  // #1393: named and ready, a new theme closed by accident could only be
+  // discarded or gone back to.
+  it("added from the question about leaving it, goes where the leave was headed", () => {
+    const asked = run([leave(open(NEW)), edited(), leave(open(item("b")))]);
+    const adding = run([{ type: "saveStarted" }], asked.state);
+    expect(adding.state).toMatchObject({ open: NEW, pending: open(item("b")), asking: null, save: "saving" });
+    expect(run([{ type: "added" }], adding.state).state.open).toEqual(item("b"));
+    // Turned down, it asks again, with why.
+    const failed = run([{ type: "saveFailed", message: "Offline" }], adding.state);
+    expect(failed.state.asking).toEqual({ leave: open(item("b")), reason: "Offline" });
+  });
+
   it("rule 4: the row is marked Saved only when something was stored", () => {
     const saved = run([leave(open(item("a"))), edited(), { type: "saveStarted" }, { type: "saveSucceeded", dirty: false }, leave(CLOSE)]);
     expect(saved.effects.at(-1)).toMatchObject({ type: "perform", changed: true });

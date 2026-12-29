@@ -395,9 +395,12 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       const added = await opts.current.add(d);
       inFlight.current = false;
       if (!mounted.current) return;
+      // Left for another, or for another page, meanwhile: it isn't opened again
+      // over that.
+      const { pending } = stateRef.current;
       dispatch({ type: "added" });
       flash(added.id);
-      if (added.reopen) {
+      if (added.reopen && (!pending || pending.to === "close")) {
         seed.current = { seed: d, section: added.reopen.section };
         dispatch({ type: "leave", leave: { to: "open", target: { kind: "item", id: added.id } } });
       } else if (stateRef.current.open === null) {
