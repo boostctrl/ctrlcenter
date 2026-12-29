@@ -15,18 +15,14 @@ const pub = { config, isAdmin: false, viewer: null } as unknown as PublicConfig;
 
 // #917: an app's own status page had no way back to the list.
 describe("an app's status page", () => {
-  it("leads back to the status list", () => {
-    render(<StatusDetailPage pub={pub} app={config.apps[0]} bar={null} />);
+  it("leads back to the status list", async () => {
+    render(await StatusDetailPage({ pub, app: config.apps[0], bar: null }));
     expect(screen.getByRole("link", { name: "Status" }).getAttribute("href")).toBe("/status");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("NAS");
   });
 
-  it("keeps the way back under View as", () => {
-    render(
-      <ViewAsAccount account="sam">
-        <StatusDetailPage pub={pub} app={config.apps[0]} bar={null} />
-      </ViewAsAccount>
-    );
+  it("keeps the way back under View as", async () => {
+    render(<ViewAsAccount account="sam">{await StatusDetailPage({ pub, app: config.apps[0], bar: null })}</ViewAsAccount>);
     expect(screen.getByRole("link", { name: "Status" }).getAttribute("href")).toMatch(/^\/admin\/view-as\/sam\/status/);
   });
 });
