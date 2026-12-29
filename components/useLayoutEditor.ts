@@ -223,6 +223,17 @@ export function useLayoutEditor({
   // What Revert restores: the layout as it was when edit mode was entered (the
   // last-saved value would trail the debounced autosave by a beat).
   const entryRef = useRef(layout);
+  // The same, for whether there's anything to revert (#1250).
+  const [entry, setEntry] = useState(layout);
+  const [wasEditing, setWasEditing] = useState(editing);
+  if (wasEditing !== editing) {
+    setWasEditing(editing);
+    if (editing) setEntry(layout);
+  }
+  const startFrom = useCallback((l: EditableLayout) => {
+    entryRef.current = l;
+    setEntry(l);
+  }, []);
   // The selected cards (#313, several since #830), in the order they were
   // picked: the last shows the controls, which are for them all. Cleared on
   // leaving edit mode.
@@ -248,6 +259,7 @@ export function useLayoutEditor({
     requestAnimationFrame(() => {
       // On the page before it's scrolled: a phone's is far taller.
       flushSync(() => {
+        setEntry(kept.entry);
         setSelectedId(kept.selected);
         if (kept.device) setPicked(kept.device);
       });
@@ -331,7 +343,7 @@ export function useLayoutEditor({
     latestRef.current = next;
     history.rewrite(withIt, next);
     // As far back as Undo goes, where Revert can't have both.
-    entryRef.current = withIt(entryRef.current) ?? history.snapshot().undo[0] ?? next;
+    startFrom(withIt(entryRef.current) ?? history.snapshot().undo[0] ?? next);
     setLayout(next);
     keepShown(next);
     // What a card new here shows.
@@ -507,7 +519,7 @@ export function useLayoutEditor({
     chosenRef.current += 1;
     loadedRef.current = { ...rearranged(loadedRef.current, now.layout), ...now.page };
     unsureRef.current = [];
-    entryRef.current = entry;
+    startFrom(entry);
     latestRef.current = next;
     offer(null);
     setLayout(next);
@@ -734,12 +746,12 @@ export function useLayoutEditor({
       loadedRef.current = without(loadedRef.current);
       const next = without(latestRef.current);
       latestRef.current = next;
-      entryRef.current = without(entryRef.current);
+      startFrom(without(entryRef.current));
       rewrite(without, next);
       setLayout(next);
       setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : s));
     },
-    [rewrite]
+    [rewrite, startFrom]
   );
 
   // A widget just created from the palette (#303), into the tray as a hidden
@@ -762,11 +774,11 @@ export function useLayoutEditor({
           : { ...l, sections: [...l.sections, { ...inArea(row, l.areas?.some((a) => a.id === row.area) ? row.area! : null), hidden: true }] };
       const next = withRow(latestRef.current);
       latestRef.current = next;
-      entryRef.current = withRow(entryRef.current);
+      startFrom(withRow(entryRef.current));
       rewrite(withRow, next);
       setLayout(next);
     },
-    [rewrite]
+    [rewrite, startFrom]
   );
 
   // Leaving for a look at the board as a visitor, to come back to this.
@@ -957,6 +969,7 @@ export function useLayoutEditor({
     dropArea,
     canUndo,
     canRedo,
+    canRevert: useMemo(() => !sameValue(layout, entry), [layout, entry]),
     undoLast,
     redoLast,
     gesture,

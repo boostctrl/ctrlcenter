@@ -48,6 +48,27 @@ describe("useAnnouncer", () => {
     expect(result.current.shown).toBeNull();
   });
 
+  // #1250: it lay over the corner a card is sized by, and outlasted what was
+  // done next.
+  it("takes what's shown away when something else is done", () => {
+    const { result } = setup();
+    document.body.innerHTML = `<button data-history="undo"></button><i></i>`;
+    const [undo, card] = document.body.children;
+    const still = (done: () => void) => {
+      act(() => result.current.show("Undid: Notes hidden"));
+      act(done);
+      return result.current.shown !== null;
+    };
+    expect(still(() => card.dispatchEvent(new Event("pointerdown", { bubbles: true })))).toBe(false);
+    expect(still(() => card.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })))).toBe(false);
+    expect(still(() => result.current.announce("Notes width 9 of 24 columns", "width"))).toBe(false);
+    // Another step back puts its own there, and so do its keys.
+    expect(still(() => undo.dispatchEvent(new Event("pointerdown", { bubbles: true })))).toBe(true);
+    for (const how of [{ key: "Control", ctrlKey: true }, { key: "z", ctrlKey: true }, { key: "Tab" }])
+      expect(still(() => card.dispatchEvent(new KeyboardEvent("keydown", { ...how, bubbles: true })))).toBe(true);
+    document.body.innerHTML = "";
+  });
+
   // "Undid: Notes height 200 pixels", then "Notes height 220 pixels".
   it("says nothing held after an undo", () => {
     const { result, now, later } = setup();

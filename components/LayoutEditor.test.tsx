@@ -21,6 +21,7 @@ function setup(overrides: Partial<Parameters<typeof EditToolbar>[0]> = {}) {
     onUndo: vi.fn(),
     canRedo: false,
     onRedo: vi.fn(),
+    canRevert: true,
     onRevert: vi.fn(),
     onReset: vi.fn(),
     resetsToEmpty: false,
@@ -117,6 +118,17 @@ describe("EditToolbar", () => {
     await user.click(more);
     await user.keyboard("{Escape}");
     expect(more.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  // #1250: it did nothing, and didn't say so.
+  it("holds Revert while there's nothing to go back on", async () => {
+    const { props, rerender } = setup({ canRevert: false });
+    const revert = screen.getByRole("button", { name: "Revert" });
+    expect([revert.getAttribute("aria-disabled"), revert.title]).toEqual(["true", "Nothing has changed since you started editing"]);
+    await userEvent.setup().click(revert);
+    expect(props.onRevert).not.toHaveBeenCalled();
+    rerender({ ...props, canRevert: true });
+    expect(revert.hasAttribute("aria-disabled")).toBe(false);
   });
 
   // #1250: "Saving…" and "Saved" moved the buttons after them as they came
@@ -338,6 +350,24 @@ describe("WidgetFrame", () => {
     expect([to({}), to({ span: 12 }), to({ span: 12 }), to({ span: 12, height: 300 })]).toEqual([0, 1, 0, 1]);
     // The others resized with it stay where they are.
     expect(to({ span: 9 }, false)).toBe(0);
+    into.mockRestore();
+  });
+
+  // #1250: on a phone it went past the foot of the screen.
+  it("comes into sight where its buttons move it, which keep the focus", () => {
+    const into = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    const props = frameProps({ selected: true });
+    const onMove = vi.fn(() => rerender(<WidgetFrame {...props} onMove={onMove} index={1} />));
+    const { rerender } = render(<WidgetFrame {...props} onMove={onMove} index={0} count={3} />);
+    const later = screen.getByRole("button", { name: /^Move Notes (later|down)$/ });
+    later.focus();
+    fireEvent.click(later);
+    expect(onMove).toHaveBeenCalledExactlyOnceWith(0, 1);
+    expect(into).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(later);
+    // Another card's move past it leaves the page where it is.
+    rerender(<WidgetFrame {...props} onMove={onMove} index={0} count={3} />);
+    expect(into).toHaveBeenCalledOnce();
     into.mockRestore();
   });
 

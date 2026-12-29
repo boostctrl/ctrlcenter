@@ -458,13 +458,14 @@ describe("useLayoutEditor, back from a look at the board as a visitor", () => {
     const left = leave();
     const { result } = open(left);
     await waitFor(() => expect(result.current.selectedId).toBe("notes-1"));
-    expect([result.current.canUndo, result.current.canRedo]).toEqual([true, true]);
+    expect([result.current.canUndo, result.current.canRedo, result.current.canRevert]).toEqual([true, true, true]);
     act(() => result.current.undoLast());
     expect(spanOf(result.current.layout, "notes-1")).toBe(24);
     act(() => result.current.redoLast());
     act(() => result.current.setWidgetSpan("apps-1", 6));
     act(() => result.current.revertLayout());
     expect(result.current.layout).toEqual(initial);
+    expect(result.current.canRevert).toBe(false);
   });
 
   it("starts afresh on another board, after a change made elsewhere, and once taken up", () => {

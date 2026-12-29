@@ -19,8 +19,11 @@ export function describeChange(
   labelFor: (w: LayoutWidget) => string,
   onPage: (w: LayoutWidget) => boolean = (w) => !w.hidden,
   // The cards selected, which one step past a single card reads as its move.
-  group: readonly string[] = []
+  group: readonly string[] = [],
+  // By Redo: what it did wasn't back (#1250).
+  redone = false
 ): string {
+  const swapped = `have swapped ${redone ? "again" : "back"}`;
   if (after.scale !== before.scale) return `the scale is ${after.scale}% again`;
   if (after.gap !== before.gap) return `the card gap is ${after.gap}px again`;
   if (after.topGap !== before.topGap) return `the top gap is ${after.topGap}px again`;
@@ -34,7 +37,7 @@ export function describeChange(
     const flips = now.filter((w) => was.find((x) => x.id === w.id)?.hidden !== w.hidden).length;
     const sorted = was.every((w, i) => w.id === now[i]?.id);
     if (!before.phone && flips + (sorted ? 0 : 1) > 1) return "phones have their own arrangement again";
-    return `on phones, ${describeChange(onPhone(before), onPhone(after), labelFor, onPage, group)}`;
+    return `on phones, ${describeChange(onPhone(before), onPhone(after), labelFor, onPage, group, redone)}`;
   }
   // A section (#829) made, gone, named or folded; then a card in or out of
   // one.
@@ -94,12 +97,12 @@ export function describeChange(
   const section = places.find((p, i) => has.has(p) && placesWas[i] !== p && sameValue(places.filter((x) => x !== p), placesWas.filter((x) => x !== p)));
   // One step past what's beside it could have been the other's.
   const off = places.filter((p, i) => placesWas[i] !== p);
-  if (section && off.length === 2) return `${off.map((p) => has.get(p)?.title ?? labelFor(live.find((w) => `/${w.id}` === p)!)).join(" and ")} have swapped back`;
+  if (section && off.length === 2) return `${off.map((p) => has.get(p)?.title ?? labelFor(live.find((w) => `/${w.id}` === p)!)).join(" and ")} ${swapped}`;
   if (section) return `${has.get(section)!.title} is at position ${places.indexOf(section) + 1} of ${places.length} again`;
   if (group.length > 1 && group.every((id) => moved.some((m) => m.w.id === id))) return `${group.length} cards are where they were`;
   // Two that changed places can't say which was moved; otherwise the one
   // that went furthest is.
-  if (moved.length === 2 && moved[0].d === moved[1].d) return `${labelFor(moved[0].w)} and ${labelFor(moved[1].w)} have swapped back`;
+  if (moved.length === 2 && moved[0].d === moved[1].d) return `${labelFor(moved[0].w)} and ${labelFor(moved[1].w)} ${swapped}`;
   if (moved.length > 0) {
     const { w } = moved.reduce((best, m) => (m.d > best.d ? m : best));
     // One card's move leaves the others in their order; several moved

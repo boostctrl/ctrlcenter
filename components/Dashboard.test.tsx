@@ -2208,6 +2208,13 @@ describe("sections (#829)", () => {
       expect(said()).toBe("Card a moved to position 1 of 3");
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
       expect(said()).toBe("Undid: Films and Card a have swapped back");
+      expect(screen.getByRole("button", { name: "Revert" }).hasAttribute("aria-disabled")).toBe(false);
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      // As it was when they started (#1250).
+      expect(screen.getByRole("button", { name: "Revert" }).getAttribute("aria-disabled")).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+      fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+      expect(said()).toBe("Redid: Card a and Films have swapped again");
     });
 
     it("keeps a card within it that's moved by its keys and buttons", () => {

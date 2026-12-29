@@ -20,10 +20,13 @@ export function useAnnouncer() {
     if (held.current) clearTimeout(held.current.timer);
     held.current = null;
   }, []);
+  // Said, and in sight for a while too, over the editor's bar.
+  const [shown, setShown] = useState<{ text: string; n: number } | null>(null);
   // Now, after anything held; or, with what it's of, once that has stopped
   // changing. What's held of something else is said first.
   const announce = useCallback(
     (text: string, of?: string) => {
+      setShown(null);
       const before = held.current;
       hush();
       if (of === undefined) return say(before ? `${before.text}. ${text}` : text);
@@ -39,8 +42,6 @@ export function useAnnouncer() {
     },
     [say, hush]
   );
-  // Said, and in sight for a while too, over the editor's bar.
-  const [shown, setShown] = useState<{ text: string; n: number } | null>(null);
   const show = useCallback(
     (text: string) => {
       announce(text);
@@ -50,8 +51,21 @@ export function useAnnouncer() {
   );
   useEffect(() => {
     if (!shown) return;
-    const timer = setTimeout(() => setShown(null), SHOW_FOR_MS);
-    return () => clearTimeout(timer);
+    const gone = () => setShown(null);
+    const timer = setTimeout(gone, SHOW_FOR_MS);
+    // Or until something else is done (#1250): it's over the corner a card at
+    // the foot of the screen is sized by. Another Undo or Redo has words of
+    // its own to put in their place.
+    const other = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.("[data-history]")) return;
+      if (e instanceof KeyboardEvent && (e.ctrlKey || e.metaKey || ["Control", "Meta", "Shift", "Alt", "Tab"].includes(e.key))) return;
+      gone();
+    };
+    for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, other, true);
+    return () => {
+      clearTimeout(timer);
+      for (const type of ["pointerdown", "keydown"]) window.removeEventListener(type, other, true);
+    };
   }, [shown]);
   const clear = useCallback(() => setSaid((a) => ({ ...a, text: "" })), []);
   useEffect(() => hush, [hush]);

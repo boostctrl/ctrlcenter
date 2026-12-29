@@ -246,6 +246,7 @@ export default function Dashboard({
     dropArea,
     canUndo,
     canRedo,
+    canRevert,
     undoLast,
     redoLast,
     gesture,
@@ -293,7 +294,7 @@ export default function Dashboard({
     // What an Undo or Redo did, said as a move or a resize is (#1209).
     onHistory: (kind, before, after, back) => {
       hush();
-      show(`${kind === "undo" ? "Undid" : "Redid"}: ${describeChange(before, after, labelFor, (w) => !w.hidden && !emptyIds.has(w.id), selection)}`);
+      show(`${kind === "undo" ? "Undid" : "Redid"}: ${describeChange(before, after, labelFor, (w) => !w.hidden && !emptyIds.has(w.id), selection, kind === "redo")}`);
       // The page is where they went to, in the tray: back to where they are.
       if (!back) return;
       landingSeq.current += 1;
@@ -1813,6 +1814,7 @@ export default function Dashboard({
             onUndo={undoLast}
             canRedo={canRedo}
             onRedo={redoLast}
+            canRevert={canRevert}
             onRevert={() => {
               show("The layout is as it was when you started editing");
               revertLayout();

@@ -13,6 +13,11 @@ describe("describeChange", () => {
   it("names a move by where the moved card is now", () => {
     expect(describeChange(base, at([w("clock"), w("news"), w("media"), w("notes", { hidden: true })]), name)).toBe("News and Media have swapped back");
     expect(describeChange(base, at([w("news"), w("clock"), w("media"), w("notes", { hidden: true })]), name)).toBe("News is at position 1 of 3 again");
+    // Redone, on a phone too (#1250).
+    const redone = at([w("clock"), w("news"), w("media"), w("notes", { hidden: true })]);
+    const phone = ["clock", "news", "media"].map((widget) => ({ widget, hidden: false }));
+    expect(describeChange(base, redone, name, undefined, [], true)).toBe("News and Media have swapped again");
+    expect(describeChange(base, { ...base, phone }, name, undefined, [], true)).toBe("on phones, News and Media have swapped again");
     // Counted as the live page counts: an empty card isn't on it.
     const empty = (x: LayoutWidget) => !x.hidden && x.id !== "clock";
     expect(describeChange(base, at([w("clock"), w("news"), w("notes", { hidden: true }), w("media")]), name, empty)).toBe("News and Media have swapped back");

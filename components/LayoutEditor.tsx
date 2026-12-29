@@ -526,14 +526,20 @@ export function WidgetFrame({
   };
   useLayoutEffect(measure);
   // A keyboard move re-inserts the cell in the DOM, which drops its focus;
-  // take it back once the move has rendered.
-  const refocus = useRef(false);
+  // take it back once the move has rendered. One by its buttons keeps theirs,
+  // and on a phone had gone past the foot of the screen (#1250).
+  const moved = useRef<"keys" | "buttons" | null>(null);
   useEffect(() => {
-    if (!refocus.current) return;
-    refocus.current = false;
-    frameRef.current?.focus({ preventScroll: true });
-    if (frameRef.current) bringIntoSight(frameRef.current);
+    const by = moved.current;
+    if (!by) return;
+    moved.current = null;
+    if (by === "keys") frameRef.current?.focus({ preventScroll: true });
+    if (frameRef.current) bringIntoSight(frameRef.current, by === "buttons");
   });
+  const step = (from: number, to: number) => {
+    moved.current = "buttons";
+    onMove(from, to);
+  };
 
   // Another width or height can put its foot behind the editor's bar (#1259).
   const size = `${widget.span}/${widget.height}`;
@@ -613,7 +619,7 @@ export function WidgetFrame({
         return;
       }
       if (to === undefined || to === index) return;
-      refocus.current = true;
+      moved.current = "keys";
       onMove(index, to);
       return;
     }
@@ -682,9 +688,9 @@ export function WidgetFrame({
     >
       {many ? (
         // Which are at an end is the board's to know, so neither is off.
-        <MoveButtons index={1} count={3} label={who} onMove={(from, to) => onMove(index, index + to - from)} flow={!onPhone} />
+        <MoveButtons index={1} count={3} label={who} onMove={(from, to) => step(index, index + to - from)} flow={!onPhone} />
       ) : (
-        <MoveButtons index={index} count={count} label={label} onMove={onMove} flow={!onPhone} />
+        <MoveButtons index={index} count={count} label={label} onMove={step} flow={!onPhone} />
       )}
       {widths && (
         <StepGroup
@@ -1569,6 +1575,7 @@ export function EditToolbar({
   onUndo,
   canRedo,
   onRedo,
+  canRevert,
   onRevert,
   onPhone = false,
   onReset,
@@ -1601,6 +1608,7 @@ export function EditToolbar({
   onUndo: () => void;
   canRedo: boolean;
   onRedo: () => void;
+  canRevert: boolean;
   onRevert: () => void;
   // A phone's view is being arranged, which has a reset of its own, and no
   // spacing: that's every board's, on every screen.
@@ -1628,12 +1636,15 @@ export function EditToolbar({
   const revert = (
     <button
       type="button"
+      // Held rather than off, so it can be found and says why (#1250).
+      aria-disabled={!canRevert || undefined}
       onClick={() => {
+        if (!canRevert) return;
         more.putAway();
         onRevert();
       }}
-      title="Go back to how the layout was when you started editing"
-      className={ghostBtn}
+      title={canRevert ? "Go back to how the layout was when you started editing" : "Nothing has changed since you started editing"}
+      className={`${ghostBtn} aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-fg/5`}
     >
       Revert
     </button>
