@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { putLocalPrefs, readLocalPrefs, readNotKept, tellOwnPrefs, waitsForSignIn, writeNotKept } from "@/lib/account-prefs-client";
+import { putLocalPrefs, readLocalPrefs, readNotKept, tellOwnPrefs, tellVisitorPrefs, waitsForSignIn, writeNotKept } from "@/lib/account-prefs-client";
 import { NOT_KEPT_KEY, OWN_PREFS_KEY, PENDING_KEY } from "@/lib/account-prefs-keys";
 import { OWN_PREFS_COOKIE } from "@/lib/own-prefs-cookie";
 import { fingerprint } from "@/lib/fingerprint";
@@ -89,6 +89,22 @@ describe("telling the server this browser keeps its own", () => {
     expect(JSON.parse(decodeURIComponent(cookie()!.split("=")[1]))).toEqual({ for: "m1", prefs: { units: "imperial" } });
     localStorage.removeItem(OWN_PREFS_KEY);
     tellOwnPrefs("sam", "m1");
+    expect(cookie()).toBeUndefined();
+  });
+
+  // #1473: signed out, the page was drawn with the site's, then changed.
+  it("says what a visitor chose, with nobody's name on it, and nothing once they've chosen nothing", () => {
+    tellVisitorPrefs();
+    expect(cookie()).toBeUndefined();
+    localStorage.setItem("ctrlcenter:prefs", '{"weekStart":"monday","greetingName":"Sam","location":{"latitude":1,"longitude":2,"source":"manual"}}');
+    tellVisitorPrefs();
+    expect(JSON.parse(decodeURIComponent(cookie()!.split("=")[1]))).toEqual({ for: "", prefs: { weekStart: "monday" } });
+    // Signing in to an account this browser follows takes it away.
+    tellOwnPrefs("sam", "m1");
+    expect(cookie()).toBeUndefined();
+    tellVisitorPrefs();
+    localStorage.setItem("ctrlcenter:prefs", '{"greetingName":"Sam"}');
+    tellVisitorPrefs();
     expect(cookie()).toBeUndefined();
   });
 });

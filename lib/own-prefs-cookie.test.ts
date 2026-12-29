@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fingerprint } from "./fingerprint";
-import { OWN_PREFS_COOKIE, ownPrefsCookie, readOwnPrefsCookie } from "./own-prefs-cookie";
+import { OWN_PREFS_COOKIE, VISITORS, ownPrefsCookie, readOwnPrefsCookie } from "./own-prefs-cookie";
 
 // What a browser keeping its own look and settings tells the server for the
 // first paint (#1108).
@@ -18,6 +18,14 @@ describe("the cookie of a browser that keeps its own", () => {
 
   it("is taken away once the browser follows the account", () => {
     expect(ownPrefsCookie("m1", null, false)).toBe(`${OWN_PREFS_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`);
+  });
+
+  it("is a visitor's or an account's, never read as the other's (#1473)", () => {
+    const visitors = valueOf(ownPrefsCookie(VISITORS, { timeFormat: "24h" }, false));
+    expect(readOwnPrefsCookie(visitors, VISITORS)).toEqual({ timeFormat: "24h" });
+    expect(readOwnPrefsCookie(visitors, "m1")).toBeNull();
+    expect(readOwnPrefsCookie(valueOf(ownPrefsCookie("m1", { timeFormat: "24h" }, false)), VISITORS)).toBeNull();
+    expect(readOwnPrefsCookie(JSON.stringify({ prefs: { timeFormat: "24h" } }), VISITORS)).toBeNull();
   });
 
   it("is only read for the account it's for, and only for what it may hold", () => {

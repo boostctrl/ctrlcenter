@@ -7,12 +7,16 @@
 // make (#1394, lib/own-prefs-mark.ts), which it hands to the account's own
 // pages, and the weather's place isn't there at all, nor anything of the
 // look, which the page-load script paints. Signing out takes the cookie away
-// (clearSessionCookie). Plain module: the browser writes it, and the server
-// reads it.
+// (clearSessionCookie). Signed out, what's chosen under Preferences is kept
+// in the browser too, and says so the same way (#1473): that one is for
+// nobody's account (VISITORS), and names none. Plain module: the browser
+// writes it, and the server reads it.
 import { firstShown, sanitizePrefs, type VisitorPrefs } from "./prefs";
 
 export const OWN_PREFS_COOKIE = "ctrlcenter_own_prefs";
 const YEAR = 365 * 24 * 60 * 60;
+// Whom it's for with nobody signed in: no account's mark is empty.
+export const VISITORS = "";
 
 // What `document.cookie` is set to: `prefs` for the account of that mark, or,
 // null, gone.

@@ -2,9 +2,9 @@
 // this browser's copy, send what changed, and finish sending before the
 // page goes or the person signs out. The page-load half, which brings the
 // account's copy before the first paint, is mirrorAccountPrefs.
-import { loadPrefs } from "./prefs";
+import { firstShown, loadPrefs } from "./prefs";
 import { fingerprint } from "./fingerprint";
-import { OWN_PREFS_COOKIE, ownPrefsCookie } from "./own-prefs-cookie";
+import { OWN_PREFS_COOKIE, VISITORS, ownPrefsCookie } from "./own-prefs-cookie";
 import {
   ACCOUNT_MARK_KEY,
   ACCOUNT_PREF_KEYS,
@@ -476,6 +476,15 @@ export function tellOwnPrefs(accountId: string, mark: string): void {
   const own = mark !== "" && keepsOwnPrefs(accountId);
   if (!own && !document.cookie.includes(`${OWN_PREFS_COOKIE}=`)) return;
   document.cookie = ownPrefsCookie(mark, own ? loadPrefs() : null, window.location.protocol === "https:");
+}
+
+// The same with nobody signed in (#1473), of what's chosen under Preferences
+// here: none of it, and there's no cookie.
+export function tellVisitorPrefs(): void {
+  const chosen = firstShown(loadPrefs());
+  const any = Object.keys(chosen).length > 0;
+  if (!any && !document.cookie.includes(`${OWN_PREFS_COOKIE}=`)) return;
+  document.cookie = ownPrefsCookie(VISITORS, any ? chosen : null, window.location.protocol === "https:");
 }
 
 // What of `values` a page that syncs `accountId` may send now (#1020): all

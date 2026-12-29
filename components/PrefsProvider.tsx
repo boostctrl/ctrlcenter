@@ -41,7 +41,7 @@ import type { SiteLook } from "./prefs/siteLook";
 import { NOTHING_WAITING, useAccountSync, type AccountSyncState, type Waiting } from "./prefs/useAccountSync";
 import { useOtherTabs } from "./prefs/useOtherTabs";
 import { PrefsTooLarge } from "./prefs/PrefsTooLarge";
-import { flushAccountPrefs, readLocalPrefs, sendPrefs, tellOwnPrefs } from "@/lib/account-prefs-client";
+import { flushAccountPrefs, readLocalPrefs, sendPrefs, tellOwnPrefs, tellVisitorPrefs } from "@/lib/account-prefs-client";
 import { NAME_SETTLED, nameWaits } from "@/lib/pending-name";
 import { reloadWhenShownAfterSignOut } from "@/lib/sign-out";
 import type { ReplacedChoices } from "@/lib/account-prefs-keys";
@@ -316,7 +316,8 @@ export function PrefsProvider({
   // `mark`: what this browser's own-settings cookie calls it (#1394).
   account?: { id: string; name: string; mark?: string; admin?: boolean } | null;
   // For a signed-in account, its own time zone, units and dashboard from
-  // the copy the server read (#1030), which the first render shows.
+  // the copy the server read (#1030), which the first render shows; for a
+  // visitor, the settings chosen in this browser (#1473).
   first?: FirstPrefs | null;
   children: ReactNode;
 }) {
@@ -382,6 +383,7 @@ export function PrefsProvider({
   const signedIn = useMemo<SignedInAs | null>(() => (signedInAs ? { id: signedInAs, admin } : null), [signedInAs, admin]);
   useEffect(() => {
     if (signedInAs) tellOwnPrefs(signedInAs, mark);
+    else tellVisitorPrefs();
   }, [signedInAs, mark, prefs]);
   useOtherTabs();
 
