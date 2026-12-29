@@ -123,7 +123,7 @@ export default function MediaWidget({
               aria-label={overflows ? title : undefined}
               className={`@lg:mx-[calc(-1*var(--card-pad,1.5rem))] @lg:overflow-x-auto @lg:overscroll-x-contain @lg:scroll-px-[var(--card-pad,1.5rem)] @lg:pb-2 @lg:[scrollbar-color:color-mix(in_srgb,var(--fg)_35%,transparent)_transparent] @lg:[scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 ${overflows && !atEnd ? "@lg:[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]" : ""}`}
             >
-              <ul className="flex flex-col gap-3 @lg:w-max @lg:flex-row @lg:gap-4 @lg:px-[var(--card-pad,1.5rem)] @max-lg:[:not(.widget-sized)>section_&>li:nth-child(n+6)]:hidden">
+              <ul data-rows className="flex flex-col gap-3 @lg:w-max @lg:flex-row @lg:gap-4 @lg:px-[var(--card-pad,1.5rem)] @max-lg:[:not(.widget-sized)>section_&>li:nth-child(n+6)]:hidden">
                 {cards.map((c) => (
                   <Title key={c.key} card={c} kind={kind} now={now} />
                 ))}
