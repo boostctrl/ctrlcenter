@@ -1188,6 +1188,26 @@ describe("checkIntegrationAlerts, the other types", () => {
       expect(await sent()).toEqual(["warning: 1 target is down"]);
     });
 
+    // The review of #1162: down once, out of reach for half an hour, and down
+    // once more as it came back was a problem that had lasted.
+    it("doesn't count the time it couldn't be read", async () => {
+      const unread = (m: number) => checkIntegrationAlerts(row(), [{ ...entry("irc", "autobrr", m * MIN + 1, null), error: "Timed out" } as MonitorEntry], m * MIN + 1);
+      await check(0, [false]);
+      for (const m of [1, 2, 15, 30]) await unread(m);
+      await restart();
+      await check(31, [false]);
+      expect(await sent()).toEqual([]);
+      await check(32, [false]);
+      expect(await sent()).toEqual(["warning: 1 IRC network is down: Alpha"]);
+      // A second one's wait the same, and what was told of stays told of.
+      await check(33, [false, false]);
+      for (const m of [34, 50]) await unread(m);
+      await check(51, [false, false]);
+      expect(await sent()).toEqual([]);
+      await check(52, [false, false]);
+      expect(await sent()).toEqual(["warning: 2 IRC networks are down: Alpha, Beta"]);
+    });
+
     // The review of #1162: it went by how many. A was down and told of; B
     // went down and A came back; B stayed down ten hours, unsaid, and then
     // "resolved: 1 target is down: B" was the first word on it.
@@ -1316,6 +1336,18 @@ describe("checkIntegrationAlerts, the other types", () => {
       queue([]);
       await check(16);
       expect(await sent()).toEqual(["cleared: The Office (US) S03E01; Severance S02E03 left the queue"]);
+    });
+
+    it("waits only while the queue is read", async () => {
+      queue([failed]);
+      for (const m of [0, 1]) await check(m);
+      queue(new Error("Timed out"));
+      for (const m of [2, 10, 20]) await check(m);
+      queue([failed]);
+      for (const m of [21, 33]) await check(m);
+      expect(await sent()).toEqual([]);
+      await check(34);
+      expect(await sent()).toHaveLength(1);
     });
 
     it("says nothing of one put right in time, nor clears one it can't see", async () => {

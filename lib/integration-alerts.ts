@@ -890,6 +890,7 @@ function readCondition(e: MonitorEntry, condition: string, ctx: ReaderContext): 
 // For an item that says which ones it counts (`which`): `told`, those a
 // warning has been sent for since it began, and `fresh`, those it hasn't,
 // each with when it was first read and how many readings in a row have it.
+// `unreadSince`: while a wait runs, when it could no longer be read.
 export type HealthState = {
   warned: boolean;
   streak: number;
@@ -900,6 +901,7 @@ export type HealthState = {
   grewSince?: number;
   told?: string[];
   fresh?: Record<string, [since: number, streak: number]>;
+  unreadSince?: number;
 };
 // `facts` are the report's rows (#534): the item's own, or, for one message
 // about several, each of theirs. `headline` is set on a merged one alone.
@@ -922,7 +924,8 @@ export type HealthEvent = {
   // The keys of the items one message about several names.
   covers?: string[];
 };
-export type HealthReading = { integration: string; condition: string; reading: ConditionReading };
+// `reading` is null when the condition couldn't be read this time.
+export type HealthReading = { integration: string; condition: string; reading: ConditionReading | null };
 
 // The book's key for one item of one condition of one integration.
 // Integration and condition ids hold no "|".
@@ -930,6 +933,24 @@ export const healthKey = (integration: string, condition: string, item: string) 
   `${integration}|${condition}|${item}`;
 
 const TEXT_MAX = 300;
+
+// A wait counts the time a problem was read, not the time nothing was: bad
+// once, out of reach for half an hour and bad once more is two readings of
+// it. So it stops at the first reading that fails, and goes on from the next
+// that doesn't.
+const paused = (s: HealthState, now: number): HealthState =>
+  s.unreadSince !== undefined || (s.warned && s.grewSince === undefined && !s.fresh) ? s : { ...s, unreadSince: now };
+function resumed(s: HealthState, now: number): HealthState {
+  const { unreadSince, ...rest } = s;
+  if (unreadSince === undefined) return s;
+  const later = (since: number) => since + Math.max(0, now - unreadSince);
+  return {
+    ...rest,
+    ...(rest.since !== undefined ? { since: later(rest.since) } : {}),
+    ...(rest.grewSince !== undefined ? { grewSince: later(rest.grewSince) } : {}),
+    ...(rest.fresh ? { fresh: Object.fromEntries(Object.entries(rest.fresh).map(([key, [since, streak]]) => [key, [later(since), streak]])) } : {}),
+  };
+}
 
 // How many an item remembers having told of, those that are over included:
 // one that's back is no news while the rest never cleared.
@@ -976,8 +997,15 @@ export function evaluateHealth(
   const next = new Map(prev);
   const events: HealthEvent[] = [];
   for (const { integration, condition, reading } of readings) {
-    const need = reading.atOnce ? 1 : Math.max(1, Math.floor(confirmations));
     const prefix = healthKey(integration, condition, "");
+    for (const [key, s] of next) {
+      if (!key.startsWith(prefix)) continue;
+      const item = key.slice(prefix.length);
+      const unread = !reading || (!reading.items.has(item) && reading.unread?.(item) === true);
+      next.set(key, unread ? paused(s, now) : resumed(s, now));
+    }
+    if (!reading) continue;
+    const need = reading.atOnce ? 1 : Math.max(1, Math.floor(confirmations));
     for (const [item, r] of reading.items) {
       if (r === "hold") continue;
       const holdMs = Math.max(0, r.holdMs ?? reading.holdMs ?? 0);
@@ -1119,6 +1147,7 @@ function isHealthState(v: unknown): v is HealthState {
     (h.goneSince === undefined || (typeof h.goneSince === "number" && Number.isFinite(h.goneSince))) &&
     (h.peak === undefined || (typeof h.peak === "number" && Number.isFinite(h.peak))) &&
     (h.grewSince === undefined || (typeof h.grewSince === "number" && Number.isFinite(h.grewSince))) &&
+    (h.unreadSince === undefined || (typeof h.unreadSince === "number" && Number.isFinite(h.unreadSince))) &&
     (h.told === undefined || (Array.isArray(h.told) && h.told.every((t) => typeof t === "string"))) &&
     (h.fresh === undefined ||
       (!!h.fresh && typeof h.fresh === "object" && Object.values(h.fresh).every((f) => Array.isArray(f) && f.length === 2 && f.every((n) => Number.isFinite(n)))))
@@ -1248,13 +1277,11 @@ export async function checkIntegrationAlerts(
     // A reading that failed is read only by a condition about failing (Home
     // Assistant's own, #651); every other keeps its items as they were.
     if (e.error !== null) {
-      const failing = FAILURE_READERS[e.type];
-      if (!failing) continue;
       counted.set(e.id, e.at);
       entries.set(e.id, e);
       for (const condition of conditions) {
-        const reading = failing[condition]?.(e.error, { integration, known: () => true, now });
-        if (reading) readings.push({ integration: e.id, condition, reading });
+        const reading = FAILURE_READERS[e.type]?.[condition]?.(e.error, { integration, known: () => true, now }) ?? null;
+        readings.push({ integration: e.id, condition, reading });
       }
       continue;
     }
@@ -1272,7 +1299,10 @@ export async function checkIntegrationAlerts(
         known: (item) => seen.has(prefix + item) || prev.has(prefix + item),
         ...(load ? { detail: await load(integration, e.data) } : {}),
       });
-      if (!reading) continue;
+      if (!reading) {
+        readings.push({ integration: e.id, condition, reading });
+        continue;
+      }
       for (const [item, r] of reading.items) if (r !== "hold" && !r.bad) seen.add(prefix + item);
       // What this reading no longer lists is no longer known: a host that
       // runs a job under a new name each night would otherwise be remembered
