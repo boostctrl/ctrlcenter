@@ -138,11 +138,13 @@ export async function saveWidget(widget: WidgetInstance, { keepalive }: { keepal
   await putJson(`/api/widgets/${encodeURIComponent(widget.id)}`, widget, "Failed to save the widget", keepalive);
 }
 
-// Delete a widget and its rows on every board (#318).
-export async function deleteWidget(id: string, { keepalive }: { keepalive?: boolean } = {}): Promise<void> {
+// Delete a widget and its rows on every board (#318). `onlyOn`: not when a
+// board other than that one shows it (#1313).
+export async function deleteWidget(id: string, { keepalive, onlyOn, as }: { keepalive?: boolean; onlyOn?: string; as?: string } = {}): Promise<void> {
+  const only = new URLSearchParams({ ...(onlyOn !== undefined && { onlyOn }), ...(as !== undefined && { as }) }).toString();
   let res: Response;
   try {
-    res = await fetchWithReauth(`/api/widgets/${encodeURIComponent(id)}`, { method: "DELETE", keepalive });
+    res = await fetchWithReauth(`/api/widgets/${encodeURIComponent(id)}${only && `?${only}`}`, { method: "DELETE", keepalive });
   } catch {
     throw new Error("Couldn't remove the widget");
   }

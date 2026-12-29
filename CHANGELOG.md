@@ -151,6 +151,7 @@ what you changed under Permissions doesn't carry back.
 - **During an outage, Unraid's page shows the newest figures there are** (#1484), not older ones than its card, and so do AdGuard Home's, Home Assistant's and Gluetun's.
 - **A change that couldn't be saved says so once in the admin** (#1371), and what to do about it: it read "Couldn't save: Failed to save boards".
 - **Reloading the board editor right after a change keeps the change** (#1481). The page came back without it, and the next one was said to clash with one made elsewhere.
+- **A card just added is in sight beside its settings** (#1490, #1491), not far down the page, and Undo takes it away, where each left a spare in every board's tray. A copy that's on another board by then stays there (#1313).
 
 ### Security
 

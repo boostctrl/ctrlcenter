@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import { useScratchConfig, request, adminSession, params, staleSession } from "@/lib/testing/routes";
-import { newInstance } from "@/lib/schema";
+import { newInstance, type WidgetInstance } from "@/lib/schema";
+import { widgetStamp } from "@/lib/widget-stamp";
+import { WIDGET_IDS } from "@/lib/widgets/defs";
 
 // One widget edited in place from the layout editor (#303).
 let route: typeof import("./route");
@@ -101,6 +103,40 @@ describe("/api/widgets/[id]", () => {
       expect(board.layout.sections.map((r) => r.widget), board.id).not.toContain("notes-1");
     expect(config.boards[0].layout.sections.map((r) => r.widget)).toEqual(["notes-2"]);
     expect((await del("notes-1")).status).toBe(404);
+  });
+
+  it("keeps one a board other than the one named shows, for who takes it back there (#1313)", async () => {
+    const { replaceWidgets, replaceBoards, readConfigInternal } = await import("@/lib/config");
+    const copy = newInstance("notes", "notes-copy");
+    await replaceWidgets([calendar, notes, copy]);
+    const boards = (hidden: boolean) =>
+      replaceBoards(["home", "media"].map((id) => ({ id, name: id, visibility: "public" as const, layout: { sections: [{ widget: "notes-copy", span: 8, hidden: hidden && id === "media" }] } })));
+    const undo = () => route.DELETE(request("/api/widgets/notes-copy?onlyOn=home", { method: "DELETE", session }), params({ id: "notes-copy" }));
+    await boards(false);
+    expect((await undo()).status).toBe(409);
+    expect((await readConfigInternal()).boards[1].layout.sections.map((r) => r.widget)).toEqual(["notes-copy"]);
+    await boards(true);
+    expect((await undo()).status).toBe(204);
+    expect((await undo()).status).toBe(404);
+  });
+
+  // #1490: Undo of a card just added took one filled in from another tab.
+  it("keeps one that's been set up since it was made, for who takes it back", async () => {
+    const all = await import("../route");
+    const { readConfigInternal } = await import("@/lib/config");
+    const make = async (body: unknown) => (await all.POST(request("/api/widgets", { method: "POST", body, session }))).json() as Promise<WidgetInstance>;
+    const undo = (made: WidgetInstance) =>
+      route.DELETE(request(`/api/widgets/${made.id}?onlyOn=home&as=${widgetStamp(made)}`, { method: "DELETE", session }), params({ id: made.id }));
+    // Every kind, and a copy of one with a secret in it.
+    for (const type of WIDGET_IDS) expect((await undo(await make({ type }))).status, type).toBe(204);
+    expect((await undo(await make({ copyOf: "cal-1" }))).status).toBe(204);
+
+    const made = await make({ type: "notes" });
+    expect((await put(made.id, { ...made, content: "Bins on Tuesday" })).status).toBe(200);
+    const kept = await undo(made);
+    expect(kept.status).toBe(409);
+    expect(await kept.json()).toEqual({ error: "It's been changed since" });
+    expect((await readConfigInternal()).widgets.map((w) => w.id)).toContain(made.id);
   });
 
   it("asks a stale session to confirm before re-pointing a calendar, not for other edits (#378)", async () => {

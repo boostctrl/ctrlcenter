@@ -1569,14 +1569,14 @@ describe("Dashboard's editor with several cards selected", () => {
     expect(selected()).toBe("a");
     expect(document.activeElement).toBe(card("a"));
     // At once: another board's editor could offer it otherwise.
-    expect(deleteWidget).toHaveBeenCalledExactlyOnceWith("e", { keepalive: true });
+    expect(deleteWidget).toHaveBeenCalledExactlyOnceWith("e", { keepalive: true, onlyOn: "home", as: expect.any(String) });
     // Nor is there a Redo to a card that's gone.
     expect(screen.getByRole("button", { name: "Redo" })).toHaveProperty("disabled", true);
     cleanup();
     const again = await copied();
     fireEvent.click(screen.getByRole("button", { name: "Revert" }));
     expect(order()).toBe("abcd");
-    expect(again.deleteWidget).toHaveBeenCalledExactlyOnceWith("e", { keepalive: true });
+    expect(again.deleteWidget).toHaveBeenCalledExactlyOnceWith("e", { keepalive: true, onlyOn: "home", as: expect.any(String) });
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(again.deleteWidget).toHaveBeenCalledTimes(1);
   });
@@ -1607,6 +1607,90 @@ describe("Dashboard's editor with several cards selected", () => {
     expect(order()).toBe("abcde");
     fireEvent.click(within(screen.getByRole("toolbar", { name: "Layout editor" })).getByRole("button", { name: "Done" }));
     expect(deleteWidget).not.toHaveBeenCalled();
+  });
+
+  // A card added, whose settings open with it.
+  async function added(d: HomeData = withCopy) {
+    const { createWidget, deleteWidget, fetchWidgetForEditing } = await import("./admin/settingsApi");
+    const made = { id: "e", type: "notes" as const, visibility: "public" as const, title: "Card e", content: "e" };
+    vi.mocked(createWidget).mockResolvedValue(made as never);
+    vi.mocked(fetchWidgetForEditing).mockResolvedValue({ widget: made, groups: [], tags: [], integrations: [], boards: [] } as never);
+    vi.mocked(deleteWidget).mockClear();
+    const { rerender } = render(ui(d));
+    fireEvent.click(card("a"));
+    fireEvent.click(screen.getByRole("button", { name: "Add widget" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Add a widget" })).getByRole("button", { name: /^Notes/ }));
+    const panel = await screen.findByRole("dialog", { name: /Card a 2|Notes/ });
+    return { deleteWidget, panel, rerender };
+  }
+  afterEach(async () => {
+    const { fetchWidgetForEditing } = await import("./admin/settingsApi");
+    vi.mocked(fetchWidgetForEditing).mockReset().mockImplementation(() => new Promise(() => {}));
+  });
+
+  // #1490: each one was a spare more in every board's tray.
+  it("deletes a card just added when it's undone, and closes its settings", async () => {
+    const { deleteWidget } = await added();
+    expect(order()).toBe("aebcd");
+    expect(selected()).toBe("e");
+    fireEvent.keyDown(document.activeElement!, { key: "z", ctrlKey: true });
+    await act(async () => void (await new Promise((r) => requestAnimationFrame(r))));
+    expect(order()).toBe("abcd");
+    expect(deleteWidget).toHaveBeenCalledExactlyOnceWith("e", { keepalive: true, onlyOn: "home", as: expect.any(String) });
+    expect(document.querySelector("[data-widget-panel]")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(card("a")));
+  });
+
+  // It was in neither the board nor the tray, and not deleted.
+  it("has it in the tray, undone after Customize's Just for me", async () => {
+    const { deleteWidget } = await added();
+    const who = (name: string) => within(screen.getByRole("group", { name: "Who sees your changes" })).getByRole("button", { name });
+    fireEvent.click(who("Just for me"));
+    await act(async () => {});
+    fireEvent.click(who("For everyone"));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await act(async () => {});
+    expect(order()).toBe("abcde");
+    screen.getByRole("button", { name: "Show Card a 2" });
+    expect(deleteWidget).not.toHaveBeenCalled();
+  });
+
+  it("is deleted once from its own settings", async () => {
+    const { deleteWidget, panel } = await added();
+    fireEvent.click(await within(panel).findByRole("button", { name: "Remove widget" }));
+    fireEvent.click(await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Remove widget" }));
+    await act(async () => {});
+    await act(async () => {});
+    expect(order()).toBe("abcd");
+    expect(deleteWidget).toHaveBeenCalledExactlyOnceWith("e");
+  });
+
+  it("leaves one with something set up in it in the tray", async () => {
+    const { deleteWidget, panel } = await added();
+    fireEvent.change(await within(panel).findByRole("textbox", { name: "Card title" }), { target: { value: "Bins" } });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await act(async () => {});
+    expect(order()).toBe("abcde");
+    screen.getByRole("button", { name: "Show Card a 2" });
+    expect(deleteWidget).not.toHaveBeenCalled();
+  });
+
+  // #1490: its settings opened, and the page stayed where it was.
+  it("brings a card just added into sight, and again when it goes from the tray to its place", async () => {
+    const seen: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(`${this.getAttribute("role") === "group" ? "board" : "tray"} ${(this as HTMLElement).dataset.widgetId}`);
+    };
+    const blank = { ...withCopy, instances: { ...withCopy.instances, e: { type: "notes", title: "", content: "" } } } as unknown as HomeData;
+    const { rerender } = await added(data);
+    expect(seen).toEqual([]);
+    rerender(ui(blank));
+    expect(seen).toEqual(["tray e"]);
+    rerender(ui(withCopy));
+    expect(seen).toEqual(["tray e", "board e"]);
+    // The keyboard is left in its settings.
+    expect(document.activeElement?.closest("[data-widget-panel]")).not.toBeNull();
   });
 
   it("selects the last card of a board, when its Hide is taken back", () => {

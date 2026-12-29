@@ -24,8 +24,9 @@ import {
   type PhoneRow,
   type WidgetType,
 } from "@/lib/layout";
-import { bringIntoSight } from "./inSight";
-import { useIsLarge } from "./useIsLarge";
+import { focusWhereLost } from "./focusWhereLost";
+import { bringIntoSight, showAbove } from "./inSight";
+import { isLargeNow, useIsLarge } from "./useIsLarge";
 import { ChipGroup } from "./ChipGroup";
 import { useEditMode } from "./EditMode";
 import { livePace, useLiveTiles } from "./useLiveTiles";
@@ -210,6 +211,9 @@ export default function Dashboard({
 }) {
   // Search is the site bar's now (#640), not a widget on the board.
   const { apps, bookmarks, statusEnabled, names } = data;
+  // A save in the settings panel refreshes the page's data so the card shows
+  // it.
+  const router = useRouter();
   const gridRef = useRef<HTMLDivElement>(null);
   // The tray of widgets not on the live page (edit mode), a drop target too.
   const trayRef = useRef<HTMLDivElement>(null);
@@ -341,7 +345,12 @@ export default function Dashboard({
     dragging,
   });
   const cardDrag = pointer.drag;
-  const copies = useCopies({ layout, editing, forgetWidget, adoptWidget });
+  const [takenBack, setTakenBack] = useState(0);
+  const copies = useCopies({ layout, boardId, editing, forgetWidget, adoptWidget, onStays: () => router.refresh(), onGone: () => setTakenBack((n) => n + 1) });
+  // The keyboard goes to the card before it, once Redo is off again.
+  useEffect(() => {
+    if (takenBack > 0) focusWhereLost(() => gridRef.current?.querySelector<HTMLElement>("[data-selected]") ?? document.querySelector<HTMLElement>("[data-editor-tools]"));
+  }, [takenBack]);
   const leave = () => {
     // Coming back, a step can still be to before one was made.
     copies.keepAll();
@@ -757,9 +766,6 @@ export default function Dashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flipKey]);
 
-  // A save in the settings panel refreshes the page's data so the card shows
-  // it.
-  const router = useRouter();
   // Its integration tiles and the cards that read something on the server
   // drawn again while it's open (#1171, #822), but not under the admin's
   // editor or while someone is customizing it.
@@ -774,9 +780,11 @@ export default function Dashboard({
     editing && choosing?.id === widget.id && !(choosing.failed && panelId !== widget.id)
       ? lookClass(widget.type, data.instances[widget.id], choosing.look ?? {}, widget.span)
       : lookClass(widget.type, data.instances[widget.id], undefined, widget.span);
-  const configure = (id: string) => {
+  // `added`: it was just made, with nothing in it of its own yet.
+  const configure = (id: string, added = false) => {
     const open = () => {
-      copies.keep(id);
+      if (!added) copies.keep(id);
+      setFresh(added ? id : null);
       setChoosing(null);
       setPanelId(id);
       select(id);
@@ -796,9 +804,36 @@ export default function Dashboard({
   }, [editing]);
 
   const panelWidget = panelId ? layout.sections.find((w) => w.id === panelId) : undefined;
+  // Something set up in one just added makes it a card like any other, which
+  // Undo leaves in the tray (useCopies).
+  const { keep: keepCopy } = copies;
+  const heldPanel = useCallback(
+    (held: boolean) => {
+      setPanelHeld(held);
+      if (held && panelId) keepCopy(panelId);
+    },
+    [panelId, keepCopy]
+  );
+  // Taken back, one just added goes with its settings.
+  if (panelId !== null && !panelWidget) setPanelId(null);
+  // The card just added, while its settings are open. It's brought into sight
+  // beside them once the page has it, and again when what's picked there takes
+  // it from the tray to its place (#1490): on a large screen the page stayed
+  // where it was, the card thousands of pixels down.
+  const [fresh, setFresh] = useState<string | null>(null);
+  const freshAt = fresh === null || panelId !== fresh || data.instances[fresh] === undefined ? null : liveIds.includes(fresh) ? "board" : "tray";
+  useEffect(() => {
+    if (!fresh || !freshAt) return;
+    const card = document.querySelector<HTMLElement>(`[data-widget-id="${CSS.escape(fresh)}"]`);
+    if (!card) return;
+    if (isLargeNow()) bringIntoSight(card, true);
+    else showAbove(card);
+  }, [fresh, freshAt]);
 
   // The add-widget palette (#303): create the widget, place it after the
-  // selected card (or at the end), select it and open its settings.
+  // selected card (or at the end), select it and open its settings. Undo right
+  // after deletes it, as it does a copy (useCopies): it was one spare more in
+  // every board's tray each time (#1490).
   async function addWidget(type: WidgetType): Promise<string | null> {
     let created;
     try {
@@ -807,13 +842,10 @@ export default function Dashboard({
       return e instanceof Error ? e.message : "Couldn't add the widget";
     }
     const row: LayoutWidget = { id: created.id, type, span: widgetDef(type).span, hidden: true };
-    // Into the tray first, outside the undo history, so that Undo right after
-    // takes back only the placement and leaves the widget where it can be
-    // reached (#400).
-    adoptWidget(row);
+    copies.add(row, created);
     placeNew(row, selectedId);
     announce(`${widgetDef(type).label} added`);
-    configure(created.id);
+    configure(created.id, true);
     router.refresh();
     return null;
   }
@@ -836,7 +868,7 @@ export default function Dashboard({
     }
     setCopyError(null);
     const row: LayoutWidget = { ...from, id: made.id };
-    copies.add(row);
+    copies.add(row, made);
     placeNew(row, id, true);
     announce(`Copy of ${labelFor(from)} added after it`);
     setAdding(false);
@@ -859,6 +891,7 @@ export default function Dashboard({
     const at = cards.findIndex((w) => w.id === widget.id);
     const near = [...cards.slice(at + 1), ...cards.slice(0, Math.max(at, 0)).reverse()];
     setPanelId(null);
+    copies.forget(widget.id);
     forgetWidget(widget.id);
     announce(`${labelFor(widget)} removed`);
     router.refresh();
@@ -890,11 +923,17 @@ export default function Dashboard({
     return () => clearTimeout(timer);
   }, [editing, announcement, clearAnnouncement]);
   // The menu's Customize, and its Just for me, end the editor as Done does
-  // (#1389).
+  // (#1389). Just for me keeps Undo, whose steps from before a card was made
+  // have it in the tray from then on: undone after it, the card was in neither.
+  const { keepAll } = copies;
   useEffect(() => {
-    setDone((keep) => (keep ? leaveEditing() : doneEditing()));
+    setDone((keep) => {
+      if (!keep) return doneEditing();
+      keepAll();
+      return leaveEditing();
+    });
     return () => setDone(null);
-  }, [setDone, doneEditing, leaveEditing]);
+  }, [setDone, doneEditing, leaveEditing, keepAll]);
   useEffect(() => {
     setLeaveFor(leaveFor);
     return () => setLeaveFor(null);
@@ -1091,7 +1130,8 @@ export default function Dashboard({
         onPointerDown={draggable ? (e) => pointer.begin(e, widget.id, null, null, { home: phoneView ? (widget.area ?? null) : null }) : undefined}
         onContextMenu={draggable ? (e) => e.preventDefault() : undefined}
         className={`flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-fg/5 px-2.5 py-1.5 text-xs text-ink-60 outline-none transition-colors select-none sm:max-w-md ${
-          hasLanded(widget.id) ? "border-violet-400 ring-2 ring-violet-400/60" : "border-fg/10"
+          // The one whose settings are open too, as on the board (#1491).
+          hasLanded(widget.id) || panelId === widget.id ? "border-violet-400 ring-2 ring-violet-400/60" : "border-fg/10"
         } ${draggable ? "cursor-grab" : ""} ${isHeld(widget.id) ? "opacity-40" : ""}`}
       >
         <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{label}</span>
@@ -1685,7 +1725,7 @@ export default function Dashboard({
             label={labelFor(panelWidget)}
             kept={panelWidget.hidden ? null : keptOf(panelWidget)}
             leaveRef={leaveRef}
-            onHeld={setPanelHeld}
+            onHeld={heldPanel}
             onStay={stay}
             onClose={() => {
               setPanelId(null);

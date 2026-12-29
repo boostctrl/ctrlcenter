@@ -9,7 +9,8 @@ import { widgetsChangeTarget } from "@/lib/reauth-targets";
 // (#303). GET answers with the instance as stored (secrets included) and what
 // its editor offers to pick from; PUT saves it, or adds it when the id is
 // new, leaving every other instance untouched; DELETE removes it and its rows
-// on every board (#318).
+// on every board (#318), or, with `?onlyOn=<board>`, refuses when another
+// board shows it (#1313), and with `&as=<widgetStamp>`, when it's been changed.
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, { params }: Params) {
@@ -55,7 +56,10 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!(await removeWidget((await params).id)))
-    return NextResponse.json({ error: "No such widget" }, { status: 404 });
+  const asked = request.nextUrl.searchParams;
+  const removed = await removeWidget((await params).id, { on: asked.get("onlyOn") ?? undefined, as: asked.get("as") ?? undefined });
+  if (removed === "changed") return NextResponse.json({ error: "It's been changed since" }, { status: 409 });
+  if (removed === "elsewhere") return NextResponse.json({ error: "It's on another board too" }, { status: 409 });
+  if (!removed) return NextResponse.json({ error: "No such widget" }, { status: 404 });
   return new NextResponse(null, { status: 204 });
 }

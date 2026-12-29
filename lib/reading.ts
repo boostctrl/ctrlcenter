@@ -7,6 +7,7 @@ import { dayKeyAt } from "./calendar";
 import { addDays, clock, formatDay } from "./calendar-page";
 import type { TimeFormat } from "./datetime";
 import type { Feed } from "./feed";
+import { shortId } from "./short-id";
 
 // How many stories each feed widget gives the page. A feed is parsed and
 // cached whole (up to MAX_FEED_ENTRIES), so asking for more than its card
@@ -382,20 +383,8 @@ const FEEDS_KEEP = 300;
 // What a look asks of a story, by its key: its feeds' names, and its date.
 export type StoryAbout = { feeds: readonly string[]; at: number | null };
 
-// A story's key as a short id for the lists above (cyrb53, in base 36): a
-// link can be long, and fifteen hundred of them needn't be kept whole.
-export function seenId(key: string): string {
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < key.length; i++) {
-    const ch = key.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-}
+// A story's key as a short id for the lists above.
+export const seenId = shortId;
 
 // The stored look, as it was written, or null for anything else.
 export function parseLook(raw: string | null): ReadingLook | null {

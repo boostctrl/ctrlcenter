@@ -22,6 +22,8 @@ import { ENV_CALENDAR_ID } from "../calendar-fetch";
 import { defaultSpanFor, withoutWidgets, type WidgetType } from "../layout";
 import { allTags } from "../groups";
 import { tileChoices, type TileChoice } from "../services/ids";
+import { widgetStamp } from "../widget-stamp";
+import { widgetForAdmin } from "./redact";
 import { mutate, readConfigInternal, unreadConfigEntries } from "./store";
 
 // A card whose look sets nothing (#831) is stored without one, so back to the
@@ -241,10 +243,18 @@ export async function addCalendarFeed(url: string, boardId?: string): Promise<{ 
 }
 
 // Delete one instance and its rows on every board (#318), so no board keeps
-// a row naming it. False when there's no such widget.
-export async function removeWidget(id: string): Promise<boolean> {
+// a row naming it. False when there's no such widget. `only`: for whoever
+// takes back one they just made. `on` is the one board they put it on: shown on
+// another by now, it stays (#1313). `as` is what was in it (`widgetStamp`): it
+// stays too with anything set up in it since, as from another tab (#1490). Not
+// told by it: one password put in place of another, as neither is sent.
+export async function removeWidget(id: string, only: { on?: string; as?: string } = {}): Promise<boolean | "elsewhere" | "changed"> {
+  const { on, as } = only;
   return mutate((config) => {
-    if (!config.widgets.some((w) => w.id === id)) return false;
+    const widget = config.widgets.find((w) => w.id === id);
+    if (!widget) return false;
+    if (on !== undefined && config.boards.some((b) => b.id !== on && b.layout.sections.some((r) => r.widget === id && !r.hidden))) return "elsewhere";
+    if (as !== undefined && widgetStamp(widgetForAdmin(widget)) !== as) return "changed";
     config.widgets = config.widgets.filter((w) => w.id !== id);
     for (const board of config.boards)
       board.layout = withoutWidgets(board.layout, new Set([id]));
