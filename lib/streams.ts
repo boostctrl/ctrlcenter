@@ -1,8 +1,9 @@
 // Every stream playing now, across Plex, Tautulli and Jellyfin (#721): the
 // Streams page lists them, and the Integrations deck's Streams tile counts
 // them and opens it. A server that several of them read counts once, by Plex
-// before Tautulli (#664, #1357). Emby's, a lighter integration's, are counted too, but not
-// listed: its card reads how many, not what (#1116).
+// before Tautulli (#664, #1357). Emby's, a lighter integration's, are counted
+// too, but not listed: it reads what's playing, not who's watching (#1116,
+// #1177).
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot } from "./services/lite";
 import { answeredWrong, serviceTrouble } from "./service-errors";

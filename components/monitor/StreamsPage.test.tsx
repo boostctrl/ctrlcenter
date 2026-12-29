@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import StreamsPage, { unreadSaid } from "./StreamsPage";
 import type { StreamsView } from "@/lib/streams";
 
-// #1116: Emby, a lighter integration, says how many it plays and not what,
+// #1116: Emby, a lighter integration, says what it plays and not to whom,
 // so its streams are counted here and said to be, first, not listed.
 const view = (over: Partial<StreamsView>): StreamsView => ({ streams: [], total: 0, transcoding: 0, unread: [], counted: [], any: true, ...over });
 const emby = (id: string, label: string, streams: number, transcoding = 0, paused = 0) => ({ id, label, streams, transcoding, paused });
@@ -22,9 +22,9 @@ const LEGEND = /^Direct Play sends the file as it is/;
 describe("the Streams page with Emby", () => {
   it("says what each Emby plays, transcodes and has paused, and opens it, when it alone plays", () => {
     render(<StreamsPage initial={view({ total: 4, transcoding: 1, counted: [emby("emby", "Emby", 3, 1, 3), emby("den", "Den Emby", 1)] })} />);
-    const note = screen.getByText(/^Counted, not listed, as Emby says how many play and not what:/);
+    const note = screen.getByText(/^Counted, not listed, as who's watching isn't read from Emby:/);
     expect(note.textContent).toBe(
-      "Counted, not listed, as Emby says how many play and not what: Emby (opens in a new tab) 3, 1 transcoding, 3 paused · Den Emby (opens in a new tab) 1."
+      "Counted, not listed, as who's watching isn't read from Emby: Emby (opens in a new tab) 3, 1 transcoding, 3 paused · Den Emby (opens in a new tab) 1."
     );
     const link = screen.getByRole("link", { name: /^Emby\s*\(opens in a new tab\)$/ });
     expect(link.getAttribute("href")).toBe("/admin/integrations/emby");

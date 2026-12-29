@@ -436,10 +436,10 @@ export function Integrations() {
           everything playing now on Plex, Tautulli and Jellyfin together:
           what&apos;s on, who&apos;s watching, from which server, on which
           player and how far in. A server that two integrations read, such as
-          Plex and the Tautulli watching it, counts once. Emby&apos;s streams count too, but aren&apos;t
-          listed: its card reads how many play, not what. Each stream says
-          how it plays, here and on its
-          service&apos;s own page: <strong>Direct Play</strong> sends the
+          Plex and the Tautulli watching it, counts once. Emby&apos;s streams
+          count too, but aren&apos;t listed, as who&apos;s watching isn&apos;t
+          read from it: its card says what&apos;s playing. Each stream says
+          how it plays, here and on its service&apos;s own page: <strong>Direct Play</strong> sends the
           file as it is; <strong>Direct Stream</strong> copies its video and
           audio into a container the player takes; <strong>Transcode</strong>{" "}
           has the server convert it, and says why: the video, the audio,

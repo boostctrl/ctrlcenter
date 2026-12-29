@@ -151,7 +151,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
                     opening it, with what it plays. */}
                 {playing.length > 0 && (
                   <p className="border-b border-fg/10 px-5 py-3 text-sm text-ink-70">
-                    Counted, not listed, as Emby says how many play and not what:{" "}
+                    Counted, not listed, as who&apos;s watching isn&apos;t read from Emby:{" "}
                     {playing.map((c, i) => (
                       <span key={c.id} className="whitespace-nowrap">
                         <a
