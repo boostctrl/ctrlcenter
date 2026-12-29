@@ -2047,6 +2047,43 @@ describe("the Media page's feeds", () => {
     expect(saved).toContain("integrationOrder: [ sonarr ]");
   });
 
+  // Its figures are back once the row is right.
+  it("leaves the figures of an app that names one, whichever app is edited", async () => {
+    const text = (type: string) =>
+      [
+        "schemaVersion: 3",
+        "integrations:",
+        `  - { id: sonarr, type: ${type}, url: http://sonarr.lan }`,
+        "groups: [{ id: g, name: G }]",
+        "apps:",
+        "  - { id: a, name: A, url: http://a.lan, group: g }",
+        "  - { id: tv, name: TV, url: http://tv.lan, group: g, integration: sonarr, figures: [upcoming], figuresFor: members }",
+        "",
+      ].join("\n");
+    await fs.writeFile(configPath, text("sonar"), "utf8");
+    await config.updateApp("a", { name: "Another" });
+    await config.updateApp("tv", { name: "Shows" });
+    const saved = await fs.readFile(configPath, "utf8");
+    expect(saved).toContain("{ id: tv, name: Shows, url: http://tv.lan, group: g, integration: sonarr, figures: [ upcoming ], figuresFor: members }");
+    // One the admin gives it instead takes their place.
+    await config.updateApp("tv", { integration: "plex", figures: ["streams"], figuresFor: "admin" });
+    expect(await fs.readFile(configPath, "utf8")).not.toContain("upcoming");
+    // And nothing naming no row at all is kept.
+    await fs.writeFile(configPath, text("sonar").replace(/^  - \{ id: sonarr.*$/m, "  []"), "utf8");
+    await config.updateApp("a", { name: "Another" });
+    expect(await fs.readFile(configPath, "utf8")).not.toMatch(/integration: |figures/);
+  });
+
+  it("says a word for an app's figures it doesn't know, and keeps it in the file", async () => {
+    await fs.writeFile(
+      configPath,
+      "schemaVersion: 3\ngroups: [{ id: g, name: G }]\nintegrations: [{ id: plex, type: plex, url: http://p.lan }]\napps:\n  - { id: tv, name: TV, url: http://tv.lan, group: g, integration: plex, figures: streams, figuresFor: member }\n",
+      "utf8"
+    );
+    expect((await config.unreadConfigEntries()).map((e) => e.what)).toEqual(['app "tv".figures', 'app "tv".figuresFor']);
+    await config.updateApp("tv", { name: "Shows" });
+    expect(await fs.readFile(configPath, "utf8")).toContain("figures: streams, figuresFor: member");
+  });
 
   it("drops a removed integration a settings save sends back", async () => {
     await fs.writeFile(configPath, YAML.dump({ integrations: [sonarr] }), "utf8");

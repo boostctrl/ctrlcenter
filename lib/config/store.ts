@@ -165,7 +165,7 @@ async function loadMigrated(): Promise<{
 // Overview (#885).
 // `asWritten` leaves in the ids that name no integration, for a save to see
 // them in the file it's changing, and take them out (#1148).
-function readText(raw: string, asWritten = false): { config: Config; changed: boolean; unread: UnreadEntry[] } {
+function readText(raw: string, asWritten = false): { config: Config; changed: boolean; unread: UnreadEntry[]; waiting: (string | number)[][] } {
   const { value, changed } = migrateConfig(parseConfigYaml(raw));
   const unread: UnreadEntry[] = [];
   const settled = settleSettings(value, unread);
@@ -176,18 +176,32 @@ function readText(raw: string, asWritten = false): { config: Config; changed: bo
   // Who opens the Media page is Everyone's set to say, once there is one
   // (#1183): a save writes the setting 3.9 reads in step with it.
   if (!asWritten) keepMediaWho(config);
-  return { config, changed, unread };
+  return { config, changed, unread, waiting: waitingFigures(settled, config) };
 }
 
-// Whether the Media page's feeds, the cards' order or an app names an integration whose
-// row is in the file but couldn't be read (a typo in its type, say): its id is
-// no leftover, so a save leaves those lists as they're written.
-function namesUnread(file: unknown, config: Config): boolean {
+// The integrations whose row is in the file but couldn't be read (a typo in
+// its type, say), by id: what names one is no leftover.
+function unreadIntegrations(file: unknown, config: Config): Set<unknown> {
   const rows = (file as { integrations?: unknown } | null)?.integrations;
-  if (!Array.isArray(rows)) return false;
+  if (!Array.isArray(rows)) return new Set();
   const read = new Set<unknown>(config.integrations.map((i) => i.id));
-  const unread = new Set(rows.map((r) => (r as { id?: unknown } | null)?.id).filter((id) => !read.has(id)));
+  return new Set(rows.map((r) => (r as { id?: unknown } | null)?.id).filter((id) => !read.has(id)));
+}
+
+// Whether the Media page's feeds, the cards' order or an app names one of
+// those: a save leaves those lists as they're written.
+function namesUnread(file: unknown, config: Config): boolean {
+  const unread = unreadIntegrations(file, config);
   return [...config.settings.media.integrations, ...config.settings.integrationOrder, ...config.apps.flatMap((a) => a.integration ?? [])].some((id) => unread.has(id));
+}
+
+// Where the file has the figures of an app that names one of those (#1231).
+// The read gives it none, and a save of any app would take them out.
+function waitingFigures(file: unknown, config: Config): (string | number)[][] {
+  const apps = (file as { apps?: unknown } | null)?.apps;
+  const unread = unreadIntegrations(file, config);
+  if (!Array.isArray(apps) || unread.size === 0) return [];
+  return apps.flatMap((a, i) => (unread.has((a as { integration?: unknown } | null)?.integration) ? ["integration", "figures", "figuresFor"].map((k) => ["apps", i, k]) : []));
 }
 
 function logUnread(unread: UnreadEntry[]): void {
@@ -351,7 +365,7 @@ async function writeConfig(config: Config, previous?: { raw: string; changed?: b
     // What the file holds that the read couldn't take stays in it (#885),
     // unless this write is also the file's shape migration, whose rows
     // aren't the file's own.
-    const keep = { keepUnread: !previous.changed, unreadAt: read.unread.flatMap((e) => (e.at ? [e.at] : [])) };
+    const keep = { keepUnread: !previous.changed, unreadAt: [...read.unread.flatMap((e) => (e.at ? [e.at] : [])), ...read.waiting] };
     text = updateYamlText(previous.raw, onDisk, readConfigText, before, keep);
     if (text === null && keep.keepUnread && read.unread.length > 0) {
       // The file can't be edited in place (anchors, merge keys), and a plain
