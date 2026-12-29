@@ -8,11 +8,9 @@ import { checkAddresses } from "@/lib/check-address";
 import { monitoredApps } from "@/lib/schema";
 import { groupName } from "@/lib/groups";
 import { originOf } from "@/lib/public-origin";
-import type { StatusRangeKey } from "@/lib/status";
 
-// `bar` is the site bar, or View as's (#948) with `pub` read as the member;
-// `range` the one its address asks for, over the site's own.
-export default async function StatusRoutePage({ pub, range, bar }: { pub: PublicConfig; range?: StatusRangeKey | null; bar: ReactNode }) {
+// `bar` is the site bar, or View as's (#948) with `pub` read as the member.
+export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig; bar: ReactNode }) {
   // readPublicConfig already filtered private apps out of the server-rendered
   // list for guests — same visibility rule as the home page.
   const { config, viewer } = pub;
@@ -45,7 +43,7 @@ export default async function StatusRoutePage({ pub, range, bar }: { pub: Public
           // and the per-app rows (the Statuspage pattern, per #118).
           <StatusPage
             apps={items}
-            defaultRange={range ?? settings.statusDefaultRange}
+            defaultRange={settings.statusDefaultRange}
             groups={config.groups.map((g) => g.name)}
             announcements={settings.statusAnnouncements}
             isAdmin={pub.isAdmin}

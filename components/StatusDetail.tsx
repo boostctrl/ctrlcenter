@@ -10,6 +10,7 @@ import { focusWhereLost } from "./focusWhereLost";
 import { useLocalePrefs } from "./PrefsProvider";
 import { usePolling } from "./usePolling";
 import { useNow } from "./useNow";
+import { useStatusRange } from "./useStatusRange";
 import {
   StatusTimeline,
   StateDot,
@@ -311,7 +312,7 @@ export default function StatusDetail({
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
   // The last time it was asked, /api/status didn't answer.
   const [failing, setFailing] = useState(false);
-  const [range, setRange] = useState<StatusRangeKey>(defaultRange);
+  const [range, setRange] = useStatusRange(defaultRange);
   // Times in the visitor's zone, named where it isn't the site's (#747).
   const { timezone, zoneTag, timeFormat } = useLocalePrefs();
 

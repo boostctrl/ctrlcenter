@@ -63,6 +63,17 @@ describe("lastAnswer", () => {
   });
 });
 
+// #1256: an app's page opened on the site's range, whatever this one was on.
+it("opens an app's page over the range picked", async () => {
+  render(<StatusPage apps={APPS} defaultRange="d1" announcements={[]} groups={["Media", "Tools"]} />);
+  const links = () => screen.getAllByRole("link", { name: /Plex/ }).map((a) => a.getAttribute("href"));
+  expect(links()).toEqual(["/status/plex", "/status/plex"]);
+  fireEvent.click(within(screen.getByRole("group", { name: "Uptime range" })).getByRole("button", { name: "7d" }));
+  expect(links()).toEqual(["/status/plex?range=d7", "/status/plex?range=d7"]);
+  expect(window.location.search).toBe("?range=d7");
+  window.history.replaceState(null, "", "/");
+});
+
 describe("the status page on a phone (#645)", () => {
   // #1222: "0.0%" over 90 days for an app first checked minutes ago.
   it("says since when a figure counts, when it's not the whole range, as from sm up", async () => {

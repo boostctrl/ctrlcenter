@@ -2134,6 +2134,24 @@ async function statusCards(run, apps) {
       if (tiny.length) failures.push(`/status at 390px (${scheme}): tap targets under 44px: ${tiny.join(", ")}`);
       const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (spill > 0) failures.push(`/status at 390px (${scheme}): it scrolls ${spill}px sideways`);
+      // The days picked stay (#1256): on an app opened from it, there and
+      // back, and through a reload.
+      const ranges = page.getByRole("group", { name: "Uptime range" });
+      const on = async (at) => {
+        const picked = await ranges.getByRole("button", { pressed: true }).textContent();
+        if (picked !== "7d") failures.push(`/status at 390px (${scheme}): 7d was picked, and ${at} is over ${picked}`);
+      };
+      await ranges.getByRole("button", { name: "7d", exact: true }).click();
+      await page.waitForURL((u) => u.pathname === "/status" && u.searchParams.get("range") === "d7");
+      await page.getByRole("link", { name: /Smoke Up/ }).filter({ visible: true }).click();
+      await page.waitForURL((u) => u.pathname === "/status/smoke-up");
+      await page.getByRole("heading", { level: 1, name: "Smoke Up" }).waitFor();
+      await on("the app's page");
+      await page.goBack();
+      await page.getByRole("heading", { level: 1, name: "Status", exact: true }).waitFor();
+      await on("the page gone Back to");
+      await page.reload();
+      await on("the page reloaded");
     });
     // And over a bright wallpaper (#1367): its cards, its ranges and its headings.
     const walled = await overWall(browser, scheme, { viewport: { width: 1280, height: 800 } });

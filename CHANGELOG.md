@@ -25,7 +25,7 @@ what you changed under Permissions doesn't carry back.
 - **Start on My board** (#1219): once you've made one, it's among the choices for *Start board*, under My account → Your dashboard, and the site's address opens it.
 - **Hear when a day passes with no backup** (#1357): a Proxmox VE integration can alert you when none has run, as after a job was switched off. It's under *Alerts*, off until you turn it on.
 - **Hear when a download gets stuck** (#1398): Sonarr and Radarr can alert you to one that failed or can't be imported, once it has stayed that way for 15 minutes, or as long as you say.
-- **The Status page has 7 days** (#1256), beside 24 hours and 30, as an app's own page and a badge do. A row of a status card opens its app's page over the card's own days.
+- **The Status page has 7 days** (#1256), beside 24 hours and 30, as an app's own page and a badge do. The days you pick there stay through a reload and on the app's pages it opens, and a status card's row opens one over the card's own.
 - **Keep a library off the Media page** (#1151): *Choose libraries*, under each Plex and Jellyfin that feeds it in Admin → General, leaves out the ones you untick, such as home videos.
 
 ### Changed

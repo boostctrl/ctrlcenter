@@ -8,6 +8,7 @@ import { ChipGroup } from "./ChipGroup";
 import { useLocalePrefs } from "./PrefsProvider";
 import { usePolling } from "./usePolling";
 import { useNow } from "./useNow";
+import { useStatusRange } from "./useStatusRange";
 import {
   StatusTimeline,
   StateDot,
@@ -90,7 +91,9 @@ export default function StatusPage({
   const [loading, setLoading] = useState(false);
   // The last time it was asked, /api/status didn't answer.
   const [failing, setFailing] = useState(false);
-  const [range, setRange] = useState<StatusRangeKey>(defaultRange);
+  const [range, setRange] = useStatusRange(defaultRange);
+  // An app's page opens over the same one.
+  const over = range === defaultRange ? "" : `?range=${range}`;
   // Render timeline times in the visitor's effective time zone, like the rest of
   // the app (the header clock, greeting), rather than UTC, and name it where
   // it isn't the site's (#747).
@@ -284,6 +287,7 @@ export default function StatusPage({
             loaded={checkedAt !== null}
             history={history}
             range={range}
+            over={over}
             from={(h) => countsFrom(h, range, now, timezone, zoneTag, timeFormat)}
             isAdmin={isAdmin}
             style={style}
@@ -461,7 +465,7 @@ export default function StatusPage({
                               so it stays quiet while a visitor works the strip. */}
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <SiteLink
-                              href={`/status/${app.id}`}
+                              href={`/status/${app.id}${over}`}
                               aria-label={`${app.name} — uptime details`}
                               className="group/name accent-focus min-w-0 rounded-sm outline-none after:absolute after:inset-0"
                             >
@@ -579,6 +583,7 @@ function PhoneList({
   loaded,
   history,
   range,
+  over,
   from,
   isAdmin,
   style,
@@ -591,6 +596,8 @@ function PhoneList({
   loaded: boolean;
   history: Map<string, AppHistory>;
   range: StatusRangeKey;
+  // What that adds to a link to an app's page.
+  over: string;
   // Where an app's figure counts from, when that's not the whole range
   // (#1222), as the cards say it.
   from: (h: AppHistory) => string | null;
@@ -622,7 +629,7 @@ function PhoneList({
               return (
                 <li key={app.id}>
                   <SiteLink
-                    href={`/status/${app.id}`}
+                    href={`/status/${app.id}${over}`}
                     className={`accent-focus relative flex min-h-13 items-center gap-3 px-4 py-2 outline-none hover:bg-fg/[0.04] ${style === "bar" && live ? `[--state-bar-at:0.3125rem] state-bar state-is-${live}` : ""}`}
                   >
                     {style === "dot" && <StateDot status={s} />}
