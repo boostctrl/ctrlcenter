@@ -3118,6 +3118,11 @@ h3,
       --bleed-bottom: 6px;
     }
   }
+  /* A tile's link is only its name, which was in sight with half the tile and
+     its focus ring still in the fade (#1256). */
+  .widget-sized > section > .widget-tiles .app-name > a {
+    scroll-margin-block: 2rem 3.5rem;
+  }
   /* A card with neither fill nor border is such a box too (#831): what's cut
      off at its ends is cut off in the open, so it fades there. */
   .widget-sized.look-fill-none.look-borderless > section > .glass-card {

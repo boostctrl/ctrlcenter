@@ -63,7 +63,7 @@ what you changed under Permissions doesn't carry back.
 - **An integration's Alerts say again when its inbound webhook passes on the same news** (#1398).
 - **A message with a long name in it stays on a phone's screen** (#1096), rather than running off its edge.
 - **A long app name is read whole on the Status page** (#1343), on a tablet and a phone, and View as has its boards and pages on rows of about the same width.
-- **A card of apps or bookmarks with a set height** (#1256): folded on a phone, it takes only its heading's room, and its tiles' shadows aren't cut to a gray box.
+- **A card of apps or bookmarks with a set height** (#1256): folded on a phone, it takes only its heading's room, its tiles' shadows aren't cut to a gray box, and Tab brings a whole tile into sight.
 - **The Status page answers when you ask it** (#1395, #1222): Refresh says whether anything is newer and when the next check is, and a phone's list says since when an app's uptime counts.
 - **An import puts Uptime Kuma's checks on the apps you already have** (#1396). With Homepage's file read first, most were left behind, and the note after adding didn't say so.
 - **A maintenance window with no apps chosen says it holds no alerts** (#1397), and an outage still going on has *Post an incident* on its app's status page.
