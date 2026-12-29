@@ -57,6 +57,20 @@ describe("GET /api/status/badge/[id]", () => {
     expect(await (await badge("pub")).text()).toContain('aria-label="Public App: down"');
   });
 
+  // Its own address to check (#1406) is in no visitor's copy of the config, so
+  // the check never matched, and the badge said unknown for good.
+  it("shows the state of an app checked at an address of its own", async () => {
+    const app = { ...base.apps[0], checkUrl: "http://pub.internal:8080" };
+    await fs.writeFile(configPath, YAML.dump({ ...base, apps: [app] }), "utf8");
+    const signature = checkSignature({ ...configured[0], checkUrl: app.checkUrl });
+    publishChecks([{ result: { id: "pub", up: true, status: 200, ms: 20 }, at: Date.now(), signature }], ["pub"]);
+    for (const auth of [false, true]) {
+      const svg = await (await badge("pub.svg", "", auth)).text();
+      expect(svg).toContain(": up");
+      expect(svg).not.toContain("pub.internal");
+    }
+  });
+
   it("says unknown before the poller has checked", async () => {
     expect(await (await badge("pub.svg")).text()).toContain(": unknown");
   });

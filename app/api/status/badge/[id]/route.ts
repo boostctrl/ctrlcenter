@@ -65,11 +65,12 @@ export async function GET(
   const range = askedRange(q.get("range")) ?? "d30";
   const custom = q.get("label")?.trim().slice(0, 40);
   const minutes = checkMinutes(app, settings.statusInterval);
+  // What it's checked for now, which only the whole config has: a visitor's
+  // copy leaves out an address of its own to check (#1406).
+  const whole = (await readConfigInternal()).apps.find((a) => a.id === app.id);
 
   if (type === "uptime" || type === "response") {
     await loadHistory();
-    // What it's checked for now, which only the whole config has.
-    const whole = (await readConfigInternal()).apps.find((a) => a.id === app.id);
     const h = getHistory([app.id], "UTC", minutes, () => whole && checkQuestion(whole)).apps[0];
     if (type === "uptime") {
       const pct = h.uptime[range];
@@ -97,7 +98,7 @@ export async function GET(
   const c = latestCheck(app.id);
   const now = Date.now();
   const current =
-    c && c.signature === checkSignature(app) && now - c.at <= 2 * minutes * 60_000 + POLL_SLACK_MS;
+    c && whole && c.signature === checkSignature(whole) && now - c.at <= 2 * minutes * 60_000 + POLL_SLACK_MS;
   const label = custom || app.name.slice(0, 40);
   if (!current) return svg(renderBadge(label, "unknown", BADGE_COLORS.unknown), app.private);
   const r = c.result;
