@@ -183,6 +183,8 @@ const SiteLookContext = createContext<(look: SiteLook) => void>(() => {});
 export const useShowSiteLook = () => useContext(SiteLookContext);
 
 const LocaleContext = createContext<LocaleValue | null>(null);
+// The same with nobody signed in, where someone is (AsSignedOut).
+const SignedOutLocaleContext = createContext<LocaleValue | null>(null);
 // Whom this page was drawn for, to sign back in where it is and to tell when
 // they're no longer an admin (#1403); null for a visitor, or on its own in a
 // test.
@@ -242,6 +244,8 @@ export function useViewerZone(): Pick<LocaleValue, "timezone" | "zoneTag" | "tim
   const locale = useContext(LocaleContext);
   return locale ? { timezone: locale.timezone, zoneTag: locale.zoneTag, timeFormat: locale.timeFormat } : { timezone: localZone(), zoneTag: "", timeFormat: "12h" };
 }
+// The zone chosen in Preferences, or "" while the clock goes by the device's.
+export const useChosenZone = (): string => useContext(LocaleContext)?.chosenTimezone ?? "";
 // Where an app opens (#1407), for a list that's also drawn on its own in
 // tests: there, outside the provider, in a new tab.
 export const useOpenApps = (): OpenApps => useContext(LocaleContext)?.openApps ?? "new-tab";
@@ -273,6 +277,7 @@ type Defaults = {
 };
 
 const NO_PACKS: ThemePack[] = [];
+const NO_CHOICES: VisitorPrefs = {};
 
 export function PrefsProvider({
   defaults,
@@ -557,7 +562,7 @@ export function PrefsProvider({
   // with nobody signed in, keeps the page that takes it there (#1407).
   const goesBack = useSyncExternalStore(onWallChange, hasWall, () => false) && !account;
 
-  const locale = useMemo<LocaleValue>(() => {
+  const localeOf = useCallback((prefs: VisitorPrefs, account: { name: string } | null): LocaleValue => {
     const location: EffectiveLocation = prefs.location
       ? {
           latitude: prefs.location.latitude,
@@ -612,14 +617,12 @@ export function PrefsProvider({
       clearLocation,
     };
   }, [
-    prefs,
     goesBack,
     detectedTz,
     defaults,
     detecting,
     locationError,
     weatherEnabled,
-    account,
     setTimezone,
     setTimeFormat,
     setWeekStart,
@@ -630,6 +633,10 @@ export function PrefsProvider({
     setManualLocation,
     clearLocation,
   ]);
+  const locale = useMemo(() => localeOf(prefs, account), [localeOf, prefs, account]);
+  // What a wall screen opened by someone signed in goes by (#1260): this
+  // browser with nobody signed in, as it will hang.
+  const signedOutLocale = useMemo(() => (account ? localeOf(NO_CHOICES, null) : null), [localeOf, account]);
 
   // The visitor's schedule switch, as one stable value per phase and
   // setting, so the look memo below holds across unrelated renders (#290).
@@ -691,6 +698,7 @@ export function PrefsProvider({
   return (
     <SiteLookContext.Provider value={showSiteLook}>
     {account && <Redraw byRef={redrawRef} />}
+    <SignedOutLocaleContext.Provider value={signedOutLocale}>
     <LocaleContext.Provider value={locale}>
       <BoardThemeContext.Provider value={setBoardTheme}>
       <LookContext.Provider value={lookValue}>
@@ -705,6 +713,7 @@ export function PrefsProvider({
       </LookContext.Provider>
       </BoardThemeContext.Provider>
     </LocaleContext.Provider>
+    </SignedOutLocaleContext.Provider>
     </SiteLookContext.Provider>
   );
 }
@@ -737,6 +746,13 @@ const NO_DASHBOARD: MyDashboardValue = {
   mine: null,
   setMine: async () => false,
 };
+
+// A wall screen (#1260): a signed-in person's own clock, units and time zone
+// stay off it, so trying one out shows what the tablet will.
+export function AsSignedOut({ children }: { children: ReactNode }) {
+  const own = useContext(LocaleContext);
+  return <LocaleContext.Provider value={useContext(SignedOutLocaleContext) ?? own}>{children}</LocaleContext.Provider>;
+}
 
 // View as (#786): a member's board, seen by the admin, with neither's own
 // choices on it. The admin's pins and what they hid stay off it, and the

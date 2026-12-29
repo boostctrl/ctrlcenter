@@ -996,7 +996,7 @@ export function Stage({
       {clock.held ? (
         <p
           data-ambient-held
-          className="absolute top-full left-1/2 mt-[calc((var(--amb-gap)+min(var(--surface-foot),0.5rem))/2)] hidden -translate-x-1/2 -translate-y-1/2 text-[length:clamp(0.85rem,1.9vmin,1.1rem)] leading-none font-medium whitespace-nowrap text-ink-80 wall:block"
+          className="absolute top-full left-1/2 mt-[calc((var(--amb-gap)+min(var(--surface-foot),0.5rem))/2)] hidden -translate-x-1/2 -translate-y-1/2 text-[length:clamp(0.75rem,1.5vmin,1rem)] leading-none font-medium whitespace-nowrap text-ink-80 wall:block"
         >
           Held for {HOLD_WORDS} · tap to let go
         </p>

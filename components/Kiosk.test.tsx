@@ -9,6 +9,8 @@ vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => router,
 }));
+const chosenZone = vi.hoisted(() => ({ zone: "" }));
+vi.mock("./PrefsProvider", async (original) => ({ ...(await original<typeof import("./PrefsProvider")>()), useChosenZone: () => chosenZone.zone }));
 const { default: Kiosk, DIM_FADE_MS, LATE_MS } = await import("./Kiosk");
 const { LEFT_WALL_KEY, WALL_KEY } = await import("@/lib/kiosk");
 
@@ -196,6 +198,35 @@ describe("the kiosk (#548)", () => {
     render(<Kiosk exit="/">board</Kiosk>);
     expect("night" in document.documentElement.dataset).toBe(false);
     expect(screen.queryByText("Dimmed for the night")).toBeNull();
+  });
+
+  // #1152: a tablet set to another zone dimmed at the wrong hours for the
+  // clock it showed.
+  it("goes dim by the zone its clock was set to, and by the tablet's own without one", () => {
+    vi.setSystemTime(new Date("2026-12-17T12:00:00Z"));
+    chosenZone.zone = "Asia/Tokyo";
+    try {
+      const { rerender } = render(<Kiosk exit="/">board</Kiosk>);
+      expect(screen.queryByText("Dimmed for the night")).toBeNull();
+      // Read once the page is up: 23:00 there.
+      vi.setSystemTime(new Date("2026-12-17T14:00:00Z"));
+      act(() => void vi.advanceTimersByTime(60_000));
+      act(() => void vi.advanceTimersByTime(DIM_FADE_MS));
+      expect(screen.getByText("Dimmed for the night")).toBeTruthy();
+      // Set back to a zone where it's day, it isn't dim at all.
+      chosenZone.zone = "UTC";
+      rerender(<Kiosk exit="/">board</Kiosk>);
+      expect(screen.queryByText("Dimmed for the night")).toBeNull();
+      expect("night" in document.documentElement.dataset).toBe(false);
+    } finally {
+      chosenZone.zone = "";
+    }
+  });
+
+  // At the top left, its ring was drawn over the clock's first digit.
+  it("gives the keyboard the bottom left corner", () => {
+    render(<Kiosk exit="/">board</Kiosk>);
+    expect(screen.getByRole("button", { name: NAME }).className).toContain("bottom-0 left-0");
   });
 
   // The review of #819: at 07:00 the lift and the line went at once, while

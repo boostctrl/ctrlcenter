@@ -464,14 +464,15 @@ export function Boards() {
         </ol>
         <P>
           Any board for everyone opens on a wall tablet as a kiosk.
-          It shows the board as a signed-out visitor sees it, with no site
+          It shows the board as a signed-out visitor sees it, on the
+          site&apos;s clock and units whoever opened it, with no site
           bar or bottom bar and no editing. The pointer hides while it
           rests, the screen is kept awake where the browser allows it,
           what the server drew (a calendar, a feed) is drawn again every
           minute, as on any open board (every ten as{" "}
           <strong>Ambient</strong>, a change to its settings too), and the page reloads itself after CtrlCenter is upgraded
           or restarted. Against burn-in, the layout drifts a few pixels now
-          and then, and the screen dims from 10 PM to 7 AM, saying{" "}
+          and then, and the screen dims from 10 PM to 7 AM by the clock it shows, saying{" "}
           <em>Dimmed for the night</em> at the top, with its paler text
           made stronger so it still reads.
         </P>

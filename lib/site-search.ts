@@ -30,6 +30,16 @@ export const lookPlace = (all: boolean): SearchPlace => ({
   asked: ["text size", "motion", "animations", ...(all ? ["font", "fonts", "typeface", "heading font", "density", "scene", "scenes", "background", "card design", "icon style"] : [])],
 });
 
+// Preferences, which a member who looked for "clock" or "24-hour" wasn't
+// offered (#1260): an admin's search finds the site's own as well.
+export const PREFERENCES_PLACE: SearchPlace = {
+  id: "preferences",
+  name: "Preferences",
+  href: "/account?section=preferences",
+  words: "24-hour 12-hour",
+  asked: ["clock", "timezone", "24 hour", "12 hour", "24 hour clock", "24h", "time", "time zone", "time format", "clock format", "units", "celsius", "fahrenheit", "metric", "imperial", "week start", "first day of the week", "new tab", "same tab", "location"],
+};
+
 // The menu's Customize, on a board (#1392): neither its name nor what people
 // call it found it. `edits`: the layout editor is there too, among an admin's
 // settings, and is what "edit" and "layout" mean for them.

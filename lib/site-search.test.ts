@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lookPlace, siteSearch, type SearchIndex } from "./site-search";
+import { PREFERENCES_PLACE, lookPlace, siteSearch, type SearchIndex } from "./site-search";
 import { ownTargets } from "./admin-search";
 
 // The site bar's search (#640).
@@ -53,6 +53,13 @@ describe("siteSearch", () => {
     // Not for part of its name, nor over an app with the word in its own.
     expect(search("readin")[0][0]).toBe("Bookmarks");
     expect(search("reading", { apps: [{ id: "r", name: "Reading list", subtitle: "", url: "https://r.example", icon: "", tags: [] }] })[0][0]).toBe("Apps");
+  });
+
+  // #1260: a member was offered only a search of the web.
+  it("finds Preferences by what's chosen there", () => {
+    const go = (q: string) => siteSearch(q, { ...index, pages: [...index.pages, PREFERENCES_PLACE] }).find((g) => g.name === "Go to")?.results[0].href;
+    for (const q of ["preferences", "Clock", "24-hour", "24 hour", "time zone", "timezone", "units"]) expect(go(q), q).toBe("/account?section=preferences");
+    expect(go("tim")).toBeUndefined();
   });
 
   // #937: none of these found the theme builder.

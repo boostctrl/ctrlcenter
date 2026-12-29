@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { OnWall } from "./useAppLink";
+import { AsSignedOut, useChosenZone } from "./PrefsProvider";
+import { hourIn } from "@/lib/datetime";
 import { CORNER_CLEAR_PX, CORNER_PX, HOLD_MS, IDLE_MS, LEFT_WALL_KEY, WALL_KEY, driftAt, isNight } from "@/lib/kiosk";
 
 // How often the server-rendered parts (a calendar, a feed) are drawn again,
@@ -33,8 +35,20 @@ export const LATE_MS = 3_000;
 // signed in, to try it out on their own computer (the second try-out of
 // #819 and its review). A family tablet is set up signed out, as the Help
 // asks, and is remembered.
-export default function Kiosk({ exit, wall, waiting, children }: { exit: string; wall?: string; waiting?: number; children: ReactNode }) {
+type KioskProps = { exit: string; wall?: string; waiting?: number; children: ReactNode };
+export default function Kiosk(props: KioskProps) {
+  return (
+    <AsSignedOut>
+      <KioskScreen {...props} />
+    </AsSignedOut>
+  );
+}
+
+function KioskScreen({ exit, wall, waiting, children }: KioskProps) {
   const router = useRouter();
+  // The night is by the clock it shows (#1152): the zone chosen on this
+  // browser, or else the tablet's own.
+  const zone = useChosenZone();
   const [step, setStep] = useState(0);
   const [night, setNight] = useState(false);
   // The night's lift of the paler text, and the line that says why it's
@@ -128,7 +142,8 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
     let dimming: ReturnType<typeof setTimeout> | undefined;
     let first = true;
     const tick = () => {
-      const dark = isNight(new Date().getHours());
+      const now = new Date();
+      const dark = isNight(zone ? hourIn(now, zone) : now.getHours());
       setNight(dark);
       if (dark) {
         clearTimeout(fading);
@@ -139,7 +154,10 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
         if (first) {
           setAtOnce(true);
           setDimmed(true);
-        } else if (!up) dimming = setTimeout(() => setDimmed(true), DIM_FADE_MS);
+        } else if (!up) {
+          setAtOnce(false);
+          dimming = setTimeout(() => setDimmed(true), DIM_FADE_MS);
+        }
         up = true;
         setLifted(true);
       } else if (up && fading === undefined) {
@@ -151,6 +169,11 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
         }, DIM_FADE_MS);
         clearTimeout(dimming);
         setAtOnce(false);
+      } else if (first) {
+        // Day from the start, or once its zone was read: nothing to fade.
+        setAtOnce(true);
+        setLifted(false);
+        setDimmed(false);
       }
       first = false;
     };
@@ -163,7 +186,7 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
       clearTimeout(fading);
       clearTimeout(dimming);
     };
-  }, []);
+  }, [zone]);
   const [dx, dy] = driftAt(step);
   // At night the stylesheet lifts the secondary text, so what the dimming
   // leaves of it still reads (#819: "Overcast", the date and a city's name
@@ -250,11 +273,13 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
         className="pointer-events-none fixed inset-0 z-40 bg-black"
         style={{ opacity: night ? 0.35 : 0, transition: atOnce ? "none" : `opacity ${DIM_FADE_MS}ms ease` }}
       />
-      {/* One way out for a keyboard and a screen reader, the first corner;
-          every corner for a finger and a mouse (#819: four buttons of the
-          same name were read out, each "to leave the kiosk"). */}
-      {PLACES.map((corner, i) => (
-        <Corner key={corner} place={corner} exit={exit} wall={wall} pointerHeld={held === corner} only={i > 0} />
+      {/* One way out for a keyboard and a screen reader, the bottom left
+          corner, where neither view has its clock or a heading (#1152: at the
+          top left it covered the first digit); every corner for a finger and
+          a mouse (#819: four buttons of the same name were read out, each "to
+          leave the kiosk"). */}
+      {PLACES.map((corner) => (
+        <Corner key={corner} place={corner} exit={exit} wall={wall} pointerHeld={held === corner} only={corner !== "bottom-0 left-0"} />
       ))}
     </>
   );
