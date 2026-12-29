@@ -102,6 +102,13 @@ describe("what's coming up", () => {
     expect(admin("radarr", { upcoming: [item(1)], recent: [], health: [] }).rows[0].whole).toBe(true);
     expect(admin("radarr", { upcoming: [], recent: [], health: [] })).toEqual({ rows: [], empty: "Nothing scheduled in the next two weeks" });
   });
+  it("says how many more there are, and when it couldn't be read", () => {
+    const upcoming = [1, 2, 3, 4, 5, 6].map(item);
+    expect(admin("sonarr", { upcoming, coming: 20, recent: [], health: [] }).foot).toBe("and 15 more in the next two weeks");
+    expect(admin("sonarr", { upcoming, recent: [], health: [] }).foot).toBe("and 1 more in the next two weeks");
+    expect(admin("sonarr", { upcoming: upcoming.slice(0, 5), recent: [], health: [] }).foot).toBeUndefined();
+    expect(admin("sonarr", { upcoming: [], recent: [], health: [], unread: ["calendar"] })).toEqual({ rows: [], empty: "Couldn't read its calendar" });
+  });
   it("says first what stops its downloads", () => {
     const l = admin("sonarr", { upcoming: [], recent: [], health: [{ type: "warning", message: "No indexers available" }] });
     expect(l.notice).toEqual({ tone: "warn", text: "No indexers available" });

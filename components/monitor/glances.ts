@@ -745,6 +745,11 @@ export function arrHealthLine(d: Pick<ServiceSnapshotMap["sonarr"], "health" | "
   return errors > 0 ? [plural(errors, "error")] : warnings > 0 ? [plural(warnings, "warning")] : [];
 }
 
+// How many episodes or films are due in the next two weeks, or null when that
+// couldn't be read: the list has only the soonest few.
+export const arrComing = (d: Pick<ServiceSnapshotMap["sonarr"], "upcoming" | "coming" | "unread">): number | null =>
+  d.unread?.includes("calendar") ? null : (d.coming ?? d.upcoming.length);
+
 // Sonarr and Radarr share a glance oriented around what actually landed: recent
 // grabs/imports over the last week (a "calendar" of upcoming releases isn't much
 // use when you don't grab everything it lists). The headline is this week's
@@ -785,6 +790,7 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
   // Nothing has landed recently — fall back to what's scheduled, if anything.
   // Not nothing, when what landed couldn't be read.
   const unread = d.unread?.includes("history");
+  const coming = arrComing(d);
   return {
     center: unread ? "–" : "0",
     caption: "this week",
@@ -792,7 +798,7 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
     calm: true,
     trouble: arrTrouble(d),
     lines: [
-      unread ? "Couldn't read its history" : d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "No recent activity",
+      unread ? "Couldn't read its history" : coming ? `${coming} upcoming` : "No recent activity",
       ...arrHealthLine(d),
     ],
     visual,
@@ -854,6 +860,7 @@ const howStreamed = (d: { streamCount: number; transcodeCount: number }): { line
 const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone?: string): Glance => {
   const { thisWeek, values, days, grabbed, imported } = arrWeek(d, now, timeZone);
   const unread = d.unread?.includes("history");
+  const coming = arrComing(d);
   return {
     center: unread ? "–" : String(thisWeek),
     caption: "this week",
@@ -864,7 +871,7 @@ const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
       unread
         ? "Couldn't read its history"
         : [imported > 0 ? `${imported} imported` : null, grabbed > 0 ? `${grabbed} grabbed` : null].filter(Boolean).join(" · ") || "Nothing grabbed or imported",
-      d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "Nothing upcoming",
+      coming === null ? "Couldn't read its calendar" : coming > 0 ? `${coming} upcoming` : "Nothing upcoming",
     ],
     counts: "grabbed or imported",
     visual: { kind: "days", values, days },

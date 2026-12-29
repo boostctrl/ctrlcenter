@@ -103,6 +103,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   const film = kind === "radarr";
   const dayZone = film ? "UTC" : timezone;
   const from = now !== null && film ? Date.parse(dayKeyAt(now, timezone)) : now;
+  const unscheduled = data.unread?.includes("calendar");
   const next = data.upcoming.find((u) => u.at !== null && (from === null || u.at >= from)) ?? data.upcoming[0];
 
   const count = (type: ArrHealthItem["type"]) => data.health.filter((h) => h.type === type).length;
@@ -180,7 +181,8 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
         <Stat
           label="Next up"
           value={next?.at != null && from !== null ? dayName(next.at, from, dayZone) : "—"}
-          hint={next ? [next.title, next.subtitle].filter(Boolean).join(" · ") : "Nothing in the next two weeks"}
+          tone={unscheduled ? "warn" : undefined}
+          hint={next ? [next.title, next.subtitle].filter(Boolean).join(" · ") : unscheduled ? "Couldn't be read" : "Nothing in the next two weeks"}
         />
         {data.unread?.includes("history") ? (
           <Stat label="This week" value="—" tone="warn" hint="Couldn't be read" />
@@ -291,7 +293,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
           "Coming up" and "Disk space" ran on with a large empty space under
           their lists (#918). */}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <Section title="Coming up" count={data.upcoming.length} description="The next two weeks of the calendar." flush>
+        <Section title="Coming up" count={unscheduled ? undefined : (data.coming ?? data.upcoming.length)} description="The next two weeks of the calendar." flush>
           {data.upcoming.length > 0 ? (
             <List>
               {(allUpcoming ? data.upcoming : data.upcoming.slice(0, UPCOMING_SHOWN)).map((u, i) => (
@@ -307,10 +309,10 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
               ))}
             </List>
           ) : (
-            <EmptyRow>Nothing scheduled in the next two weeks.</EmptyRow>
+            <EmptyRow>{unscheduled ? "Its calendar couldn't be read." : "Nothing scheduled in the next two weeks."}</EmptyRow>
           )}
           {data.upcoming.length > UPCOMING_SHOWN && (
-            <MoreButton expanded={allUpcoming} total={data.upcoming.length} onToggle={() => setAllUpcoming((v) => !v)} />
+            <MoreButton expanded={allUpcoming} total={data.upcoming.length} of={data.coming} onToggle={() => setAllUpcoming((v) => !v)} />
           )}
         </Section>
 

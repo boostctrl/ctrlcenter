@@ -53,7 +53,10 @@ export type ArrHealthItem = { type: "notice" | "warning" | "error"; message: str
 export type ArrActivity = { event: "grabbed" | "imported"; at: number };
 
 export type ArrSnapshot = {
+  // The soonest few of what's due in the next two weeks, and how many are due
+  // in all, where that's more.
   upcoming: ArrUpcomingItem[];
+  coming?: number;
   recent: ArrRecentItem[];
   // Every grab and import of the last ARR_WEEK_DAYS days, which "this week"
   // counts (#702): the list above keeps only its newest rows, so a busy
@@ -68,7 +71,8 @@ export type ArrSnapshot = {
   // that watches it: empty would look like every problem passing at once.
   // Its page adds the queue and what's missing (#1398). `history`: neither
   // the week nor the list above, so what landed isn't known at all.
-  unread?: ("health" | "history" | "queue" | "missing")[];
+  // `calendar`: what's coming up.
+  unread?: ("health" | "history" | "calendar" | "queue" | "missing")[];
 };
 
 export const ARR_UPCOMING_CAP = 6;
@@ -368,13 +372,19 @@ export async function getArrSnapshot(
         ? mapSonarrCalendar(calR.value, base, upcomingCap)
         : mapRadarrCalendar(calR.value, base, upcomingCap)
       : [];
+  const coming = calR.status === "fulfilled" && Array.isArray(calR.value) ? calR.value.length : 0;
   const recent =
     histR.status === "fulfilled" ? mapHistory(kind, histR.value, recentCap, base) : [];
   const health = healthR.status === "fulfilled" ? mapHealth(healthR.value) : [];
   const week = weekR.status === "fulfilled" && Array.isArray(weekR.value) ? mapActivity(weekR.value) : null;
-  const unread = [...(healthR.status === "rejected" ? ["health" as const] : []), ...(histR.status === "rejected" && week === null ? ["history" as const] : [])];
+  const unread = [
+    ...(healthR.status === "rejected" ? ["health" as const] : []),
+    ...(histR.status === "rejected" && week === null ? ["history" as const] : []),
+    ...(calR.status === "rejected" ? ["calendar" as const] : []),
+  ];
   return {
     upcoming,
+    ...(coming > upcoming.length ? { coming } : {}),
     recent,
     ...(week ? { week } : {}),
     health,

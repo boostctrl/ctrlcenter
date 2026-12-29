@@ -22,7 +22,7 @@ import type { ContainerHealth } from "@/lib/services/portainer";
 import type { UnraidDisk } from "@/lib/services/unraid";
 import { OPERATION_NAMES, arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, parityTimeLeft } from "@/lib/services/unraid-health";
 import { METHOD_LABELS, type StreamMethod } from "@/lib/stream-method";
-import { seesPlaying, tileContent, type TileView } from "./glances";
+import { arrComing, seesPlaying, tileContent, type TileView } from "./glances";
 import type { GlyphName } from "./kit/glyphs";
 import type { Tone } from "./kit/tone";
 import { integrationTrouble } from "./trouble";
@@ -147,6 +147,8 @@ function lightPlaying(d: LiteSnapshot, admin: boolean): ListContent {
 // --- What's coming up ---
 
 function upcoming(d: ServiceSnapshotMap["sonarr"], film: boolean): ListContent {
+  const coming = arrComing(d);
+  const more = (coming ?? 0) - UPCOMING_LISTED;
   return {
     rows: d.upcoming.slice(0, UPCOMING_LISTED).map((u, i) => ({
       key: `${i}-${u.title}-${u.subtitle}`,
@@ -157,7 +159,8 @@ function upcoming(d: ServiceSnapshotMap["sonarr"], film: boolean): ListContent {
       ...(film ? { whole: true } : {}),
       ...(u.href ? { href: u.href } : {}),
     })),
-    empty: "Nothing scheduled in the next two weeks",
+    empty: coming === null ? "Couldn't read its calendar" : "Nothing scheduled in the next two weeks",
+    ...(more > 0 ? { foot: `and ${more} more in the next two weeks` } : {}),
   };
 }
 

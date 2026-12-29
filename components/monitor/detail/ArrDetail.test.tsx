@@ -68,6 +68,12 @@ describe("ArrDetail", () => {
     screen.getByText("What's missing couldn't be read.");
   });
 
+  it("doesn't say nothing is scheduled when its calendar couldn't be read", () => {
+    render(<ArrDetail kind="sonarr" data={{ ...data, upcoming: [], unread: ["calendar"] }} />);
+    screen.getByText("Its calendar couldn't be read.");
+    expect(screen.queryByText(/in the next two weeks/)).toBeNull();
+  });
+
   it("doesn't say nothing landed when its history couldn't be read", () => {
     render(<ArrDetail kind="sonarr" data={{ ...data, recent: [], unread: ["history"] }} />);
     expect(screen.getByText("This week", { selector: "span" }).parentElement!.textContent).toBe("This week—Couldn't be read");

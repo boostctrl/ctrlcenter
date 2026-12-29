@@ -39,6 +39,10 @@ describe("Sonarr and Radarr glance health line", () => {
     const d = { ...quiet([]), upcoming: Array.from({ length: 6 }, () => ({})) } as unknown as Parameters<typeof GLANCES.sonarr>[0];
     expect(GLANCES.sonarr(d, NOW).lines).toEqual(["6 upcoming"]);
     expect(PUBLIC_GLANCES.sonarr(d, NOW).lines).toContain("6 upcoming");
+    // The list has the soonest six of them.
+    expect(GLANCES.sonarr({ ...d, coming: 20 }, NOW).lines).toEqual(["20 upcoming"]);
+    expect(PUBLIC_GLANCES.sonarr({ ...d, coming: 20 }, NOW).lines).toContain("20 upcoming");
+    expect(PUBLIC_GLANCES.sonarr({ ...quiet([]), unread: ["calendar"] }, NOW).lines).toContain("Couldn't read its calendar");
   });
 });
 

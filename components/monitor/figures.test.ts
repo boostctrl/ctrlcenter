@@ -147,6 +147,8 @@ describe("an app's figures", () => {
     const read = (data: unknown, type: ServiceId, key: string) => readFigures(entry(type, data), [key], "admin", NOW)[0].value;
     expect(read({ ...of("sonarr"), unread: ["history", "health"] }, "sonarr", "week")).toBeNull();
     expect(read({ ...of("sonarr"), unread: ["history", "health"] }, "sonarr", "errors")).toBeNull();
+    expect(read({ ...of("sonarr"), upcoming: [], unread: ["calendar"] }, "sonarr", "upcoming")).toBeNull();
+    expect(read({ ...of("sonarr"), coming: 20 }, "sonarr", "upcoming")).toBe("20");
     expect(read({ ...of("truenas"), apps: [], unread: ["apps"] }, "truenas", "apps")).toBeNull();
     expect(read({ ...of("homeassistant"), held: "starting", entities: { total: 0, unavailable: 0, unknown: 0 } }, "homeassistant", "entities")).toBeNull();
     expect(read({ ...of("proxmox"), unread: ["guests"] }, "proxmox", "guests")).toBeNull();

@@ -18,7 +18,7 @@ import { isLiteType, type FullServiceId, type ServiceId } from "@/lib/services/i
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
 import { clusterUse, proxmoxProblemList } from "@/lib/services/proxmox-health";
 import { RESPONSE_FIGURE } from "@/lib/schema";
-import { arrWeek, entitiesCenter, seesHealth, type TileView } from "./glances";
+import { arrComing, arrWeek, entitiesCenter, seesHealth, type TileView } from "./glances";
 import { formatCount } from "./kit/format";
 
 type FigureFor = "counts" | "health" | "admin";
@@ -52,7 +52,7 @@ const landed = (of: (w: ReturnType<typeof arrWeek>) => number) => (d: Arr, now: 
 const arrProblems = (level: "error" | "warning") => (d: Arr) => (d.unread?.includes("health") ? null : String(d.health.filter((h) => h.type === level).length));
 const arr: Figure<Arr>[] = [
   { key: "week", label: "Grabbed or imported this week", short: "this week", read: landed((w) => w.thisWeek) },
-  { key: "upcoming", label: "Upcoming", short: "upcoming", read: (d) => String(d.upcoming.length) },
+  { key: "upcoming", label: "Upcoming", short: "upcoming", read: (d) => arrComing(d)?.toString() ?? null },
   { key: "imported", label: "Imported this week", short: "imported", read: landed((w) => w.imported) },
   { key: "grabbed", label: "Grabbed this week", short: "grabbed", read: landed((w) => w.grabbed) },
   { key: "errors", label: "Health errors", short: "errors", one: "error", for: "health", read: arrProblems("error") },

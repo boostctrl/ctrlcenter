@@ -205,6 +205,20 @@ describe("getArrSnapshot (sonarr)", () => {
     expect((await getArrSnapshot("sonarr", CFG)).unread).toEqual(["health"]);
   });
 
+  // The list keeps the soonest few, and a card counted those: "6 upcoming"
+  // of twenty.
+  it("counts all that's coming up, and says when that couldn't be read", async () => {
+    const calendar = Array.from({ length: 20 }, (_, i) => ({ airDateUtc: iso((i + 1) * 3_600_000), seasonNumber: 1, episodeNumber: i + 1, series: { title: "Show" } }));
+    stubEndpoints({ calendar });
+    const snap = await getArrSnapshot("sonarr", CFG);
+    expect(snap.upcoming).toHaveLength(ARR_UPCOMING_CAP);
+    expect(snap.coming).toBe(20);
+    stubEndpoints({ calendar: calendar.slice(0, 2) });
+    expect((await getArrSnapshot("sonarr", CFG)).coming).toBeUndefined();
+    stubEndpoints({ fail: (url) => (url.includes("/calendar") ? 500 : null) });
+    expect(await getArrSnapshot("sonarr", CFG)).toMatchObject({ upcoming: [], unread: ["calendar"] });
+  });
+
   it("throws when every endpoint fails (bad key / unreachable)", async () => {
     stubEndpoints({ fail: () => 401 });
     await expect(getArrSnapshot("sonarr", CFG)).rejects.toThrow("Invalid API key");
