@@ -11,7 +11,7 @@ import { anyoneSignedIn, readConfigAs, readPublicConfig, type PublicConfig } fro
 import { adminsOnly, emptyNote, forOthers, visibleTo } from "@/lib/visibility";
 import { nothingOnWall } from "@/lib/board-notes";
 import { wallWords } from "@/lib/wall-words";
-import { boardsWithCards, homeBoard, navPages, pickBoard, startWorthOpening, visibleBoards, waitsForCards } from "@/lib/nav";
+import { boardsWithCards, editorInstead, homeBoard, navPages, pickBoard, startWorthOpening, visibleBoards, waitsForCards } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME, myBoardChoices, myBoardSections } from "@/lib/my-board";
 import { boardApps, boardLayoutSchema, boardName, capReached, monitoredApps, type Board } from "@/lib/schema";
@@ -86,7 +86,9 @@ export default async function BoardPage({
   const { who } = access;
   const start = startWorthOpening(config, access, dashboard?.start ?? null);
   const startsOnMine = start === MY_BOARD_ID;
-  if (atMine && startsOnMine) redirect("/");
+  if (atMine && startsOnMine) redirect(customize ? "/?customize=1" : "/");
+  const editor = edit && isAdmin && boardId === null ? editorInstead(config.boards, start) : null;
+  if (editor) redirect(editor);
   const mine = atMine || (boardId === null && startsOnMine);
   let board: Board;
   if (mine) {

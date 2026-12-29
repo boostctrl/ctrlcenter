@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { activeCalendars, activeCountdowns, activeFeeds, boardsWithCards, homeBoard, navBoards, navPages, pickBoard, readingFeeds, startWorthOpening, visibleBoards } from "./nav";
+import { activeCalendars, activeCountdowns, activeFeeds, boardsWithCards, editorInstead, homeBoard, navBoards, navPages, pickBoard, readingFeeds, startWorthOpening, visibleBoards } from "./nav";
+import { MY_BOARD_ID } from "./my-board-ids";
 import { boardsSchema, newInstance, settingsSchema } from "./schema";
 import { ADMIN_VIEW } from "./visibility";
 import { seenBy } from "./testing/access";
@@ -57,6 +58,14 @@ describe("boardsWithCards", () => {
   it("has no board to keep for someone who could open none", () => {
     const none = boardsSchema.parse([{ id: "mine", visibility: "private" }]);
     expect(ids(boardsWithCards(none, widgets, null))).toEqual(["mine"]);
+  });
+});
+
+// #1392: the menu's and the search's ways into the editor opened My board.
+describe("editorInstead", () => {
+  it("is the site's first board for an admin who starts on My board, and nobody else", () => {
+    expect(editorInstead(boards, MY_BOARD_ID)).toBe("/b/home?edit=1");
+    expect([editorInstead(boards, null), editorInstead(boards, "media")]).toEqual([null, null]);
   });
 });
 

@@ -124,6 +124,11 @@ export function pickBoard<B extends Pick<Board, "id" | "visibility" | "audience"
   return board === home ? { kind: "home" } : { kind: "board", board };
 }
 
+// Where `/?edit=1` leads an admin who starts on My board (#1219), which has no
+// layout editor: to the site's first board, at the address it has for them.
+export const editorInstead = (boards: readonly Pick<Board, "id">[], start: string | null): string | null =>
+  start === MY_BOARD_ID && boards.length > 0 ? `/b/${encodeURIComponent(boards[0].id)}?edit=1` : null;
+
 // The widgets shown on a board this visitor can open, by id: a card placed
 // only on a private board is nobody else's.
 function shownWidgets(source: NavSource, viewer: Viewing | null): Set<string> {
