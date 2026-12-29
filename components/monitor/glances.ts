@@ -15,7 +15,7 @@ import { NAMED, listNames, lowerFirst, namedRule } from "@/lib/services/catalog/
 import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState, type ServiceState } from "@/lib/monitor-state";
 import { sinceLabel } from "./state";
-import { formatBytes, formatDecimalBytes, formatEta, formatSpeed } from "@/lib/format";
+import { formatBytes, formatEta, formatSpeed, formatUnraidUse } from "@/lib/format";
 import { guardVerdict } from "@/lib/vpn-guard";
 import { sayError, serviceTrouble, TIMED_OUT } from "@/lib/service-errors";
 import { daysBetween, localZone, weekdayBefore } from "@/lib/datetime";
@@ -632,7 +632,7 @@ function unraidGlance(d: ServiceSnapshotMap["unraid"]): Glance {
   const containers = t.total > 0 ? `${t.running}/${t.total} containers up` : null;
   const notices = [n.alert > 0 ? plural(n.alert, "alert") : null, n.warning > 0 ? plural(n.warning, "warning") : null].filter(Boolean).join(" · ");
   const updates = d.containers.filter((c) => c.updateAvailable).length;
-  const space = a.started ? `${a.free !== null ? `${formatDecimalBytes(a.free)} free · ` : ""}${plural(dataDisks, "data disk")}` : null;
+  const space = a.started ? `${a.free !== null ? `${formatUnraidUse(a.free)} free · ` : ""}${plural(dataDisks, "data disk")}` : null;
   // First what's wrong (a red card names it): the problems, else the unread
   // alerts, then what wasn't read (#1138). Then its space, a check under way
   // or else the containers, and what's unread, else the containers the check
@@ -1040,7 +1040,7 @@ export const PUBLIC_GLANCES: {
       ...(g.calm ? { calm: true } : {}),
       ...(n.alert > 0 ? { wrong: plural(n.alert, "alert") } : {}),
       lines: [
-        d.array.started ? (d.array.free !== null ? `${formatDecimalBytes(d.array.free)} free` : "Array started") : arraySetUp(d) ? "Array stopped" : "No array yet",
+        d.array.started ? (d.array.free !== null ? `${formatUnraidUse(d.array.free)} free` : "Array started") : arraySetUp(d) ? "Array stopped" : "No array yet",
         ...(t.total > 0 ? [`${t.running}/${t.total} containers up`] : []),
         ...(n.alert > 0 ? [plural(n.alert, "alert")] : []),
       ],

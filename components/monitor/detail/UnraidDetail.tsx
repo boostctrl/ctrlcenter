@@ -13,7 +13,7 @@ import {
   parityTimeLeft,
   unraidProblemList,
 } from "@/lib/services/unraid-health";
-import { formatDecimalBytes } from "@/lib/format";
+import { formatUnraidSize, formatUnraidUse } from "@/lib/format";
 import { useNow } from "@/components/useNow";
 import { useConfirm } from "@/components/admin/Confirm";
 import { diskHeat, durationLabel, fullness, parityPill, stoppedAt } from "../unraid-words";
@@ -52,7 +52,8 @@ const plural = (n: number, w: string) => `${grouped(n)} ${w}${n === 1 ? "" : "s"
 // Kept on one line: "26h 0m" wrapped between its parts on a phone, and
 // "4.4 TB" between its figure and its unit.
 const NBSP = "\u00a0";
-const bytes = (n: number) => formatDecimalBytes(n).replace(" ", NBSP);
+const size = (n: number) => formatUnraidSize(n).replace(" ", NBSP);
+const bytes = (n: number) => formatUnraidUse(n).replace(" ", NBSP);
 // "9h ago", kept together the same way.
 const since = (at: number, now: number) => ago(at, now).replace(" ", NBSP);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -85,7 +86,7 @@ function DiskRow({ disk: d, parity }: { disk: UnraidDisk; parity: UnraidParity }
   const issue = diskIssue(d, parity);
   const state = diskState(d, parity);
   const usedRatio = d.fsSize && d.fsUsed !== null ? d.fsUsed / d.fsSize : null;
-  // The drive's size, then its file system's use: "1.0 TB SSD", "btrfs:
+  // The drive's size, then its file system's use: "1 TB SSD", "btrfs:
   // 58% used, 420 GB free".
   const space =
     usedRatio !== null && d.fsSize
@@ -107,7 +108,7 @@ function DiskRow({ disk: d, parity }: { disk: UnraidDisk; parity: UnraidParity }
         </>
       }
       title={d.label}
-      secondary={[d.size !== null ? `${bytes(d.size)} ${d.ssd ? "SSD" : "HDD"}` : d.ssd ? "SSD" : "HDD", space].filter(Boolean).join(" · ")}
+      secondary={[d.size !== null ? `${size(d.size)} ${d.ssd ? "SSD" : "HDD"}` : d.ssd ? "SSD" : "HDD", space].filter(Boolean).join(" · ")}
       trailing={
         <>
           {state ? <Pill tone="down">{state.pill}</Pill> : null}
@@ -221,7 +222,7 @@ export default function UnraidDetail({
         <Stat
           label="Free space"
           value={a.free !== null ? bytes(a.free) : "—"}
-          hint={a.usedRatio !== null && a.size !== null ? `${Math.round(a.usedRatio * 100)}% used of ${bytes(a.size)}` : "Counted while the array is started"}
+          hint={a.usedRatio !== null && a.size !== null ? `${Math.round(a.usedRatio * 100)}% used of ${size(a.size)}` : "Counted while the array is started"}
           visual={a.usedRatio !== null ? <UsageBar ratio={a.usedRatio} tone={fullness(a.usedRatio)} /> : undefined}
         />
         <Stat
@@ -352,7 +353,7 @@ export default function UnraidDetail({
           title="Capacity"
           description={
             a.size !== null && a.used !== null
-              ? `${bytes(a.used)} used of ${bytes(a.size)}${
+              ? `${bytes(a.used)} used of ${size(a.size)}${
                   listUnread("data")
                     ? ""
                     : ` across ${filled.length === dataDisks.length ? `${plural(filled.length, "data disk")}` : `the ${filled.length} of ${plural(dataDisks.length, "data disk")} reporting their space`}`
@@ -433,7 +434,7 @@ export default function UnraidDetail({
                   key={d.id}
                   leading={<GlyphBubble name="disk" tone="muted" />}
                   primary={`${d.label} pool`}
-                  secondary={[`${Math.round(ratio * 100)}% used`, d.fsFree !== null ? `${bytes(d.fsFree)} free of ${bytes(d.fsSize ?? 0)} usable` : null, d.fsType]
+                  secondary={[`${Math.round(ratio * 100)}% used`, d.fsFree !== null ? `${bytes(d.fsFree)} free of ${size(d.fsSize ?? 0)} usable` : null, d.fsType]
                     .filter(Boolean)
                     .join(" · ")}
                   below={<UsageBar ratio={ratio} tone={fullness(ratio)} />}

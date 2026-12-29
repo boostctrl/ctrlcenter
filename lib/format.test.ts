@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatDecimalBytes, formatSpeed, sizesWhole } from "./format";
+import { formatBytes, formatDecimalBytes, formatSpeed, formatUnraidSize, formatUnraidUse, sizesWhole } from "./format";
 
 // #1134: sizes counted in 1,024s had GB's and TB's names, so an 18 TB disk
 // read 16 TB, and a 1 TB one 931 GB.
@@ -15,6 +15,15 @@ describe("a size", () => {
     // A pool a little short of 1 TB.
     expect(formatDecimalBytes(999.7e9)).toBe("1.0 TB");
     expect([9.94e12, 9.96e12].map(formatDecimalBytes)).toEqual(["9.9 TB", "10 TB"]);
+  });
+  // #1484: as Unraid's own pages have it, checked against the web UI's code.
+  it("of an Unraid's disk is Unraid's own", () => {
+    expect([8001563222016, 18000207937536, 22.4e12, 1.5e12, 500107862016, 1000204886016, 0].map(formatUnraidSize)).toEqual([
+      "8 TB", "18 TB", "22.4 TB", "1.5 TB", "500 GB", "1 TB", "0 B",
+    ]);
+    expect([14.8e12, 15.02e12, 8.231e12, 8.001e12, 4.4e12, 420.4e9, 999.7e9].map(formatUnraidUse)).toEqual([
+      "14.8 TB", "15.0 TB", "8.23 TB", "8 TB", "4.40 TB", "420 GB", "1 TB",
+    ]);
   });
   it("stays with its unit where its line ends", () => {
     expect(sizesWhole("48 GiB this session · 18 TiB in all")).toBe("48\u00a0GiB this session · 18\u00a0TiB in all");

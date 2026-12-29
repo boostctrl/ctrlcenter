@@ -352,9 +352,9 @@ describe("UnraidDetail (#1133)", () => {
     const { container } = mount(data());
     // No size anywhere breaks from its unit on a phone.
     expect(container.textContent!.match(/.{20}\d (B|[KMGTP]B)\b.{10}/g)).toBeNull();
-    expect(container.textContent).toContain("4.0\u00a0TB");
+    expect(container.textContent).toContain("4\u00a0TB");
     // The drive's size, then its file system's use; a pool's usable space.
-    expect(within(section("Disks")).getAllByText("8.0 TB HDD · xfs: 75% used, 2.0 TB free").length).toBeGreaterThan(0);
+    expect(within(section("Disks")).getAllByText("8 TB HDD · xfs: 75% used, 2 TB free").length).toBeGreaterThan(0);
     expect(within(section("Array")).getByText(/free of .* usable/)).toBeTruthy();
   });
 });

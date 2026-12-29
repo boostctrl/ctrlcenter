@@ -148,6 +148,7 @@ what you changed under Permissions doesn't carry back.
 - **A lighter integration's card says what's missing** (#1482), as "No recipes yet" on an empty Mealie. A Gatus with no endpoints isn't taken for something else.
 - **The Security checklist's line about a TrueNAS on plain http opens its settings** (#1482), not the whole list of integrations.
 - **During an outage, Unraid's page shows the newest figures there are** (#1484), not older ones than its card, and so do AdGuard Home's, Home Assistant's and Gluetun's.
+- **Unraid's sizes read as Unraid gives them** (#1484): "8 TB", not "8.0 TB", and "14.8 TB", not "15 TB". Storage's total beside TrueNAS says what Unraid's TB come to in TiB.
 
 ### Security
 

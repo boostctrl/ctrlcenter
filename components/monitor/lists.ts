@@ -13,7 +13,7 @@
 // No "use client": the server builds these, and only the rows reach a page.
 import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState } from "@/lib/monitor-state";
-import { formatBytes, formatDecimalBytes } from "@/lib/format";
+import { formatBytes, formatUnraidSize, formatUnraidUse } from "@/lib/format";
 import { LISTING_IDS, PLAYING_IDS, type ServiceId } from "@/lib/services/ids";
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
 import type { ArrUpcomingItem } from "@/lib/services/arr";
@@ -249,7 +249,7 @@ function diskRow(d: UnraidDisk, parity: ServiceSnapshotMap["unraid"]["parity"]):
     title: d.label,
     lead: { glyph: "disk", tone: issue ? "down" : (heat.tone ?? "muted") },
     facts: words([
-      used !== null ? `${percent(used)} used${d.fsFree !== null ? `, ${together(formatDecimalBytes(d.fsFree))} free` : ""}` : d.size !== null && together(`${formatDecimalBytes(d.size)} ${d.ssd ? "SSD" : "HDD"}`),
+      used !== null ? `${percent(used)} used${d.fsFree !== null ? `, ${together(formatUnraidUse(d.fsFree))} free` : ""}` : d.size !== null && together(`${formatUnraidSize(d.size)} ${d.ssd ? "SSD" : "HDD"}`),
       d.temperature !== null ? `${d.temperature}°C` : d.spunDown && d.device ? "spun down" : null,
     ]),
     ...(state ? { pill: { tone: "down", label: state.pill } } : d.errors > 0 ? { pill: { tone: "down", label: plural(d.errors, "error") } } : heat.tone ? { pill: { tone: heat.tone, label: heat.tone === "down" ? "Hot" : "Warm" } } : {}),
@@ -272,7 +272,7 @@ function storage(d: ServiceSnapshotMap["unraid"], now: number): ListContent {
     title: "Array",
     lead: { glyph: "server", tone: arrayIssue(d) || fullness(a.usedRatio ?? 0) === "down" ? "down" : "muted" },
     facts: a.started
-      ? words([a.used !== null && a.size !== null && together(`${formatDecimalBytes(a.used)} of ${formatDecimalBytes(a.size)}`), a.free !== null && together(`${formatDecimalBytes(a.free)} free`)])
+      ? words([a.used !== null && a.size !== null && together(`${formatUnraidUse(a.used)} of ${formatUnraidSize(a.size)}`), a.free !== null && together(`${formatUnraidUse(a.free)} free`)])
       : [arrayStateWords(a.state)],
     ...(a.started ? (a.usedRatio !== null ? { end: percent(a.usedRatio), bars: [{ ratio: a.usedRatio, tone: fullness(a.usedRatio) }] } : {}) : { pill: { tone: setUp ? ("down" as const) : ("muted" as const), label: setUp ? "Stopped" : "Not set up" } }),
   };

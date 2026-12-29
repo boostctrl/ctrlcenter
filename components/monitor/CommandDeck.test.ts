@@ -542,8 +542,8 @@ describe("Unraid on the deck", () => {
 
   // Unraid counts its own in TB, TrueNAS in TiB (#1134).
   it("adds its free space to TrueNAS's, and the fullest of both", () => {
-    expect(storage([truenas(2 * TB, 0.85), unraid()])).toMatchObject({ value: "6.0 TiB free", sub: "Fullest 85%", tone: "warn", sums: ["truenas", "unraid"] });
-    expect(storage([unraid()])).toMatchObject({ value: "4.4 TB free", sub: "Array 60% used", href: "/admin/integrations/unraid" });
+    expect(storage([truenas(2 * TB, 0.85), unraid()])).toMatchObject({ value: "6.0 TiB free", sub: "Fullest 85% · Unraid's 4.40 TB is 4.0 TiB", tone: "warn", sums: ["truenas", "unraid"] });
+    expect(storage([unraid()])).toMatchObject({ value: "4.40 TB free", sub: "Array 60% used", href: "/admin/integrations/unraid" });
     expect(storage([truenas(2 * TB, 0.5)])).toMatchObject({ sub: "Fullest pool 50%" });
   });
 

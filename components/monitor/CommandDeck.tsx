@@ -7,7 +7,7 @@ import type { History } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import type { LiteSnapshot } from "@/lib/services/registry";
-import { formatBytes, formatDecimalBytes, formatSpeed } from "@/lib/format";
+import { formatBytes, formatSpeed, formatUnraidUse } from "@/lib/format";
 import { INTEGRATIONS_PATH, integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
 import { countedElsewhere, liteStreams } from "@/lib/streams";
 import { guardVerdict } from "@/lib/vpn-guard";
@@ -391,16 +391,25 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     // "Fullest pool" with TrueNAS's alone, "Array" with one Unraid's.
     const what = arrays.length === 0 ? "Fullest pool" : pools.length === 0 && arrays.length === 1 ? "Array" : "Fullest";
     // As its service shows it: Unraid's alone in TB, any of TrueNAS's in TiB.
-    const size = pools.length === 0 ? formatDecimalBytes : formatBytes;
+    // With both, Unraid's is said in each, as its own card says TB and the
+    // two didn't add up to the total (#1484).
+    const size = pools.length === 0 ? formatUnraidUse : formatBytes;
+    const arraysFree = sum(arrays.map((a) => a.free ?? 0));
+    const both = pools.length > 0 && arraysFree > 0 ? `Unraid's ${formatUnraidUse(arraysFree)} is ${formatBytes(arraysFree)}` : null;
     out.push({
       label: "Storage",
-      value: `${size(sum(pools.map((p) => p.free ?? 0)) + sum(arrays.map((a) => a.free ?? 0)))} free`,
+      value: `${size(sum(pools.map((p) => p.free ?? 0)) + arraysFree)} free`,
       sub:
-        stopped > 0
-          ? `${stopped === 1 ? "An array" : `${stopped} arrays`} not started`
-          : fullest !== null
-            ? `${what} ${Math.round(fullest * 100)}%${what === "Array" ? " used" : ""}`
-            : undefined,
+        [
+          stopped > 0
+            ? `${stopped === 1 ? "An array" : `${stopped} arrays`} not started`
+            : fullest !== null
+              ? `${what} ${Math.round(fullest * 100)}%${what === "Array" ? " used" : ""}`
+              : null,
+          both,
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
       tone: stopped > 0 || (fullest !== null && fullest >= 0.9) ? "down" : fullest !== null && fullest >= 0.8 ? "warn" : undefined,
       ...opens([...tn, ...ur]),
       trend: trends.truenas,

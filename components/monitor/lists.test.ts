@@ -187,10 +187,10 @@ describe("Unraid's array, parity and disks", () => {
   it("are a row each, the parity disk under the parity's", () => {
     const l = admin("unraid", unraid());
     expect(titles(l)).toEqual(["Array", "Parity", "Disk 1", "Disk 2"]);
-    expect(facts(l)).toEqual(["6.0 TB of 10 TB", "4.0 TB free"]);
+    expect(facts(l)).toEqual(["6 TB of 10 TB", "4 TB free"]);
     expect(l.rows[1]).toMatchObject({ pill: { tone: "up", label: "No errors" } });
     expect(facts(l, 1)).toEqual(["Checked 3d ago, took 14h 5m"]);
-    expect(facts(l, 2)).toEqual(["60% used, 4.0 TB free", "33°C"]);
+    expect(facts(l, 2)).toEqual(["60% used, 4 TB free", "33°C"]);
     expect(l.notice).toBeUndefined();
   });
   it("say how far a check has come", () => {

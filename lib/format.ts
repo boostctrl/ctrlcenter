@@ -20,9 +20,28 @@ function inUnits(bytes: number, step: number, units: readonly string[]): string 
 // an 18 TB disk read 16 TB (#1134).
 export const formatBytes = (bytes: number): string => inUnits(bytes, 1024, ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]);
 
-// "18 TB": counted in 1,000s, for what's sold or shown so where it comes
-// from: Unraid's array and its disks, and a file as most computers list it.
+// "1.2 MB": counted in 1,000s, for a file, as most computers list one.
 export const formatDecimalBytes = (bytes: number): string => inUnits(bytes, 1000, ["B", "KB", "MB", "GB", "TB", "PB"]);
+
+// Unraid's array and its disks, in the figures its own pages give (#1484), so
+// one can be told from the other: its my_scale, with the scale left to it.
+// "8 TB", "22.4 TB": how big a disk or an array is, without a needless ".0".
+export const formatUnraidSize = (bytes: number): string => unraidScale(bytes, (v) => (Math.round(v * 10) % 10 === 0 ? 0 : 1));
+
+// "8.23 TB", "14.8 TB": what's used or free, to two decimals under 10.
+export const formatUnraidUse = (bytes: number): string => unraidScale(bytes, (v) => (v >= 10 ? 1 : Math.round(v * 100) % 100 === 0 ? 0 : 2));
+
+function unraidScale(bytes: number, decimals: (value: number) => number): string {
+  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+  let value = bytes;
+  let u = 0;
+  // From 995 on it's one of the next, as Unraid has it.
+  while (value >= 995 && u < units.length - 1) {
+    value = value < 1000 ? 1 : value / 1000;
+    u++;
+  }
+  return `${value.toFixed(value >= 100 ? 0 : decimals(value))} ${units[u]}`;
+}
 
 // Words with each size's figure kept on its unit's line: "18" ended one, and
 // "TiB in all" began the next.

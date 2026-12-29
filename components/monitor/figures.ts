@@ -10,7 +10,7 @@
 //
 // No "use client": a board's cards are built on the server, and the app's
 // editor lists these in the browser.
-import { formatBytes, formatDecimalBytes, formatSpeed } from "@/lib/format";
+import { formatBytes, formatSpeed, formatUnraidUse } from "@/lib/format";
 import type { MonitorEntry } from "@/lib/monitor";
 import { LITE_CATALOG } from "@/lib/services/catalog";
 import { lowerFirst } from "@/lib/services/catalog/schema";
@@ -100,7 +100,7 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
   ],
   unraid: [
     { key: "used", label: "Array used", short: "used", read: (d) => (d.array.started ? percent(d.array.usedRatio) : null) },
-    { key: "free", label: "Free space", short: "free", read: (d) => (d.array.started && d.array.free !== null ? formatDecimalBytes(d.array.free) : null) },
+    { key: "free", label: "Free space", short: "free", read: (d) => (d.array.started && d.array.free !== null ? formatUnraidUse(d.array.free) : null) },
     { key: "containers", label: "Containers running", short: "containers", read: (d) => (d.unread?.includes("containers") ? null : upOf(d.containerTotals.running, d.containerTotals.total)) },
     { key: "alerts", label: "Unread alerts", short: "alerts", one: "alert", wrong: true, read: (d) => (d.unread?.includes("notifications") ? null : String(d.notifications.unread.alert)) },
     { key: "warnings", label: "Unread warnings", short: "warnings", one: "warning", for: "admin", wrong: true, read: (d) => (d.unread?.includes("notifications") ? null : String(d.notifications.unread.warning)) },
