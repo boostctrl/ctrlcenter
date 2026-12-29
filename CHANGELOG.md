@@ -133,7 +133,7 @@ what you changed under Permissions doesn't carry back.
 - **A name on My account has no pale box behind it** (#1425), nor has an integration's title: their glow fades out as other pages' does.
 - **The Status page's group names line up with its cards** (#1457).
 - **An app isn't checked at an address you're still typing** (#1474): what you type about its check is saved once you leave the field.
-- **Monitors no longer counts an app still waiting for its first check** (#1479) among those checked.
+- **Monitors no longer counts an app still waiting for its first check** (#1479) among those checked, and an app's editor gives its uptime as the Status page does: "99.9%", not "99.94%".
 
 ### Security
 

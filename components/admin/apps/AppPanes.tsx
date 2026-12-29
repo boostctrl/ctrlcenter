@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type Group } from "@/lib/schema";
 import { alertDelay, delayWords, failuresNeeded } from "@/lib/alert-delay";
-import { countsFrom, CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, downOnSignIn, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
+import { countsFrom, CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, downOnSignIn, isDnsName, passingOnGateway, uptimeWords, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { DNS_REASONS, PING_REASONS, PORT_REFUSED } from "@/lib/check-failure";
 import { ChipGroup } from "@/components/ChipGroup";
@@ -317,7 +317,7 @@ function Uptime({ id, status, loaded, checkType, asks }: { id: string; status: A
           {stateDetail(status) && <span className="font-normal text-ink-50">· {stateDetail(status)}</span>}
         </span>
         <span className="text-xs text-ink-50">
-          {history?.uptime != null ? `${history.uptime.toFixed(history.uptime === 100 ? 0 : 2)}% up over 30 days` : "Last 30 days"}
+          {history?.uptime != null ? `${uptimeWords(history.uptime)} up over 30 days` : "Last 30 days"}
           {/* It counts from there (#1196). */}
           {history?.changed != null && countsFrom(history, "d30", now, timezone, zoneTag, timeFormat) && ` · ${countsFrom(history, "d30", now, timezone, zoneTag, timeFormat)}`}
         </span>
