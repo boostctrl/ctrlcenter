@@ -38,7 +38,7 @@ import { buttonClasses } from "@/lib/buttons";
 import { MoveButtons } from "./admin/ui";
 import { useConfirm } from "./admin/Confirm";
 import { SaveStatus, type SaveState } from "./admin/useAutosave";
-import { bringIntoSight } from "./inSight";
+import { BOARD_SHIFTED, bringIntoSight } from "./inSight";
 import { useSizedBox } from "./widgets/SizedCell";
 import { useIsLarge } from "./useIsLarge";
 import { useDragResize, fillSpan, levelHeights, naturalHeight, stepHeight, CORNERS, type Corner, type ResizeDrag } from "./useDragResize";
@@ -370,6 +370,7 @@ export function WidgetFrame({
   titled,
   sizedOnPhones = true,
   yours,
+  kept = null,
   onPhone = false,
   offPhone = false,
   previewStyle,
@@ -424,6 +425,8 @@ export function WidgetFrame({
   // What it shows is the admin's own, not everyone's (#1206: their favorites):
   // its tag says so, and its toolbar this about it.
   yours?: ReactNode;
+  // What of it isn't for a visitor (#1250), which its tag says.
+  kept?: string | null;
   // It's a phone's view being arranged (#828): its place there, and whether
   // it's there. What else its toolbar has is the card's on every screen.
   onPhone?: boolean;
@@ -530,6 +533,15 @@ export function WidgetFrame({
     frameRef.current?.focus({ preventScroll: true });
     if (frameRef.current) bringIntoSight(frameRef.current);
   });
+
+  // Another width or height can put its foot behind the editor's bar (#1259).
+  const size = `${widget.span}/${widget.height}`;
+  const sizeBefore = useRef(size);
+  useEffect(() => {
+    if (sizeBefore.current === size || drag) return;
+    sizeBefore.current = size;
+    if (lead && frameRef.current) bringIntoSight(frameRef.current, true);
+  }, [size, drag, lead, frameRef]);
 
   type Say = (text: string) => void;
   const sayHeight: Say = (text) => onAnnounce(text, `height:${key}`);
@@ -849,7 +861,7 @@ export function WidgetFrame({
       role="group"
       aria-label={label}
       aria-roledescription="widget"
-      aria-describedby={`${yours ? "layout-yours-help " : ""}${selected ? (widths ? "layout-selected-help" : sizes ? "layout-selected-height-help" : "layout-selected-sizeless-help") : "layout-card-help"}`}
+      aria-describedby={`${yours ? "layout-yours-help " : ""}${kept && !away ? `kept-${key} ` : ""}${selected ? (widths ? "layout-selected-help" : sizes ? "layout-selected-height-help" : "layout-selected-sizeless-help") : "layout-card-help"}`}
       tabIndex={0}
       onKeyDown={onKeyDown}
       onPointerDown={onGrab}
@@ -907,6 +919,7 @@ export function WidgetFrame({
         <span aria-hidden>⠿</span>
         <span className="truncate">{label}</span>
         {yours && <span>· your own</span>}
+        {kept && <span id={away ? undefined : `kept-${key}`}>· {kept}</span>}
         {offPhone && <span>· not on phones</span>}
       </span>
       {/* What the keys do, in sight while the card has the keyboard (#796),
@@ -1166,6 +1179,7 @@ function FrameToolbar({
     bar.dataset.beside = "false";
     const b = bar.getBoundingClientRect();
     const f = frame.getBoundingClientRect();
+    const panel = document.querySelector("[data-widget-panel]");
     const foot = document.querySelector("[data-editor-bar]")?.getBoundingClientRect().top ?? window.innerHeight;
     const phone = frame.closest("[data-phone-outline]")?.getBoundingClientRect();
     if (phone && phone.left - 20 >= MIN_BESIDE) {
@@ -1180,7 +1194,9 @@ function FrameToolbar({
     // off the left: a tablet's is wider than a card in the middle leaves.
     // With room for Fill row, which a new width can bring: pushed along by
     // it, the bar's other buttons weren't where they'd been pressed.
-    const most = window.innerWidth - 8 - b.width;
+    // Beside a card's settings, clear of them too: they covered its last
+    // buttons (#1259).
+    const most = Math.min(window.innerWidth, panel?.getBoundingClientRect().left ?? Infinity) - 8 - b.width;
     const room = bar.querySelector("[data-fill-row]") ? 0 : 5 * parseFloat(getComputedStyle(document.documentElement).fontSize || "16");
     const left = f.left > most ? f.right - b.width : f.left;
     const x = Math.max(8, Math.min(left, most - room));
@@ -1212,7 +1228,11 @@ function FrameToolbar({
   useEffect(() => {
     const again = () => place();
     window.addEventListener("resize", again);
-    return () => window.removeEventListener("resize", again);
+    window.addEventListener(BOARD_SHIFTED, again);
+    return () => {
+      window.removeEventListener("resize", again);
+      window.removeEventListener(BOARD_SHIFTED, again);
+    };
   });
   const hold = () => {
     if (docked || held.current || !ref.current) return;
@@ -1252,7 +1272,7 @@ function FrameToolbar({
       className={
         docked
           ? "flex flex-col gap-1.5 text-xs text-ink-60"
-          : "group/bar absolute bottom-full left-0 z-30 mb-6 flex w-max max-w-[calc(100vw-1rem)] flex-col gap-1.5 rounded-xl border border-fg/10 bg-[var(--background)] p-1.5 text-xs text-ink-60 shadow-lg data-[below=true]:top-full data-[below=true]:bottom-auto data-[below=true]:mt-3 data-[below=true]:mb-0 data-[below=true]:group-focus-visible/frame:mt-9 data-[below=true]:data-[hinted=true]:mt-9"
+          : "group/bar absolute bottom-full left-0 z-30 mb-6 flex w-max max-w-[calc(100vw-1rem-var(--editor-panel,0px))] flex-col gap-1.5 rounded-xl border border-fg/10 bg-[var(--background)] p-1.5 text-xs text-ink-60 shadow-lg data-[below=true]:top-full data-[below=true]:bottom-auto data-[below=true]:mt-3 data-[below=true]:mb-0 data-[below=true]:group-focus-visible/frame:mt-9 data-[below=true]:data-[hinted=true]:mt-9"
       }
     >
       {/* The next card is past every one of the controls, up to 17 Tab presses
@@ -1353,7 +1373,8 @@ function ToolbarStepper({
 
 // The toolbar's three page steppers (UI scale, card gap, top gap). On a
 // phone they sit in the scrolling row and from xl up they flow into the pill,
-// as they always did. Between lg and xl the pill can't hold them beside
+// as they always did. Between lg and xl, and wider while a card's settings are
+// open beside it (#1259), the pill can't hold them beside
 // everything else without pushing Done onto a row of its own (#746), so a
 // Size and spacing button opens them above it, with the app's popover
 // manners: an outside press or Escape closes it. One set of steppers serves
@@ -1381,14 +1402,14 @@ function PageSteppers({ buttonClass, children }: { buttonClass: string; children
     };
   }, [open]);
   return (
-    <div ref={ref} className="contents md:max-xl:relative md:max-xl:block md:max-xl:shrink-0">
+    <div ref={ref} className="contents bar-tight:relative bar-tight:block bar-tight:shrink-0">
       <button
         ref={buttonRef}
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className={`${buttonClass} hidden whitespace-nowrap md:max-xl:inline-block`}
+        className={`${buttonClass} hidden whitespace-nowrap bar-tight:inline-block`}
       >
         Size and spacing
       </button>
@@ -1398,8 +1419,8 @@ function PageSteppers({ buttonClass, children }: { buttonClass: string; children
         data-editor-sizes={open ? "" : undefined}
         className={`flex shrink-0 items-center gap-2 xl:contents ${
           open
-            ? "md:max-xl:absolute md:max-xl:bottom-[calc(100%+1.25rem)] md:max-xl:left-0 md:max-xl:w-56 md:max-xl:flex-col md:max-xl:items-stretch md:max-xl:rounded-2xl md:max-xl:border md:max-xl:border-fg/10 md:max-xl:bg-[var(--background)] md:max-xl:p-3 md:max-xl:shadow-lg"
-            : "md:max-xl:hidden"
+            ? "bar-tight:absolute bar-tight:flex bar-tight:bottom-[calc(100%+1.25rem)] bar-tight:left-0 bar-tight:w-56 bar-tight:flex-col bar-tight:items-stretch bar-tight:rounded-2xl bar-tight:border bar-tight:border-fg/10 bar-tight:bg-[var(--background)] bar-tight:p-3 bar-tight:shadow-lg"
+            : "bar-tight:hidden"
         }`}
       >
         {children}
@@ -1452,6 +1473,7 @@ const ASKS =
 // z-[45]: above the floating gear (z-40), which otherwise sat on the phone
 // bar's second row, and below dialogs (z-50).
 export function EditToolbar({
+  words,
   status,
   error,
   elsewhere = null,
@@ -1475,6 +1497,9 @@ export function EditToolbar({
   onDone,
   leading,
 }: {
+  // What Undo, Redo, Revert or Reset just did, for a few seconds (#1259): only
+  // a screen reader had it.
+  words?: string;
   status: SaveState;
   error: string | null;
   // The board was changed elsewhere, in a way that can't be kept along with
@@ -1522,6 +1547,16 @@ export function EditToolbar({
       data-editor-bar
       className="fixed inset-x-0 bottom-0 z-[45] flex flex-col gap-2 border-t border-fg/10 bg-[var(--background)] px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur-xl lg:bg-[var(--background)]/90 lg:inset-x-auto lg:bottom-5 lg:left-[calc(50%-var(--editor-panel,0px)/2)] lg:w-max lg:max-w-[calc(100vw-2rem-var(--editor-panel,0px))] lg:-translate-x-1/2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-center lg:gap-x-3 lg:gap-y-1 lg:rounded-full lg:border lg:py-2 lg:pr-2 lg:pl-4"
     >
+      {/* The live region says it, so it's for the eye alone here. */}
+      {words && (
+        <p
+          aria-hidden
+          data-editor-words
+          className="pointer-events-none absolute bottom-[calc(100%+0.5rem)] left-1/2 w-max max-w-[min(36rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-xl border border-fg/10 bg-[var(--background)] px-3 py-1.5 text-center text-sm text-ink-80 shadow-lg [overflow-wrap:anywhere]"
+        >
+          {words}
+        </p>
+      )}
       {elsewhere && (
         <div
           role="alert"
@@ -1628,7 +1663,7 @@ export function EditToolbar({
         {/* Left out of the pill below 2xl (#738): at 1280px it pushed Done
             onto a row of its own once "Saved" showed. The toolbar's own
             name says it, as it does on the narrowest phones. */}
-        <span className="text-sm font-medium whitespace-nowrap text-ink-80 max-lg:@max-[22.5rem]:hidden lg:order-first lg:max-2xl:hidden">Editing layout</span>
+        <span className="text-sm font-medium whitespace-nowrap text-ink-80 max-lg:@max-[22.5rem]:hidden lg:order-first lg:max-2xl:hidden lg:max-[122rem]:in-[[data-editor-panel]]:hidden">Editing layout</span>
         <span className={status === "idle" ? "" : status === "error" ? "max-lg:order-first max-lg:basis-full" : "max-lg:@max-[17rem]:order-first max-lg:@max-[17rem]:basis-full"}>
           <SaveStatus status={status} error={elsewhere ? null : error} />
         </span>

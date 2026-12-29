@@ -8,6 +8,7 @@ import SignedInNote from "./SignedInNote";
 import { oidcButtonLabel, oidcReady } from "@/lib/oidc";
 import { forwardIdentity } from "@/lib/forward-auth";
 import { headers } from "next/headers";
+import { pickBoard } from "@/lib/nav";
 
 // The sign-in screen: at /login for everyone (#450) and at /admin/login,
 // where the proxy sends a signed-out visit to an admin page. Rendered per
@@ -16,7 +17,7 @@ import { headers } from "next/headers";
 // with no `next` lands: the portal from the admin address, the dashboard
 // from the plain one.
 export default async function LoginScreen({ fallback }: { fallback: string }) {
-  const { auth, settings } = await readConfigInternal();
+  const { auth, settings, boards } = await readConfigInternal();
   // Signing in through a provider (#504), when it's set up.
   const o = settings.signIn.oidc;
   // Already signed in (#1048): the page says who, above the form.
@@ -36,7 +37,9 @@ export default async function LoginScreen({ fallback }: { fallback: string }) {
         forwardUser={forwardIdentity(await headers(), settings.signIn.forwardAuth)?.raw ?? null}
         signedIn={Boolean(viewer)}
       />
-      <BackHome />
+      {/* Only where it leads somewhere: with no board open to everyone, home
+          sends a visitor back here (#1250). */}
+      {(viewer || pickBoard(boards, null, null).kind !== "signIn") && <BackHome />}
     </main>
   );
 }

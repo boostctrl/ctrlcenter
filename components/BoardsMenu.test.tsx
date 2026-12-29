@@ -109,5 +109,8 @@ describe("BoardsMenu: who can open the board", () => {
     const select = screen.getByRole("combobox", { name: "Who can open this board" }) as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent)).toEqual([name, "Everyone"]);
     expect(select.selectedOptions[0].textContent).toBe(name);
+    // #1250: nothing said why there was none.
+    expect(screen.queryByRole("link", { name: "View as a visitor" })).toBeNull();
+    expect(screen.getByText("A visitor can't open it, so there's no View as a visitor here.")).toBeTruthy();
   });
 });

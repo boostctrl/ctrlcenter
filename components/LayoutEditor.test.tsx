@@ -71,10 +71,10 @@ describe("EditToolbar", () => {
     const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
     expect(panel?.contains(screen.getByRole("button", { name: "Larger UI" }))).toBe(true);
     expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(panel?.className).toMatch(/md:max-xl:hidden/);
+    expect(panel?.className).toMatch(/bar-tight:hidden/);
     await user.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(panel?.className).toMatch(/md:max-xl:absolute/);
+    expect(panel?.className).toMatch(/bar-tight:absolute/);
     // Using a stepper keeps it open; Escape closes it and returns focus.
     await user.click(screen.getByRole("button", { name: "Larger UI" }));
     expect(button.getAttribute("aria-expanded")).toBe("true");
@@ -257,6 +257,29 @@ describe("WidgetFrame", () => {
     expect(bar.style.position).toBe("");
   });
 
+  // #1259: a wider card's foot could end up behind the editor's bar.
+  it("comes into sight as it's made another size, once it's let go", () => {
+    const into = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    const props = frameProps({ selected: true });
+    const { rerender } = render(<WidgetFrame {...props} />);
+    const to = (more: object, lead = true) => {
+      into.mockClear();
+      rerender(<WidgetFrame {...props} lead={lead} widget={{ ...props.widget, ...more }} />);
+      return into.mock.calls.length;
+    };
+    expect([to({}), to({ span: 12 }), to({ span: 12 }), to({ span: 12, height: 300 })]).toEqual([0, 1, 0, 1]);
+    // The others resized with it stay where they are.
+    expect(to({ span: 9 }, false)).toBe(0);
+    into.mockRestore();
+  });
+
+  // #1250: an app only for members looked like any other.
+  it("says on its tag what a visitor doesn't get, and to a screen reader", () => {
+    const { card } = frame({ kept: "2 not for visitors" });
+    expect(card.textContent).toContain("Notes· 2 not for visitors");
+    expect(card.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)?.textContent)).toContain("· 2 not for visitors");
+  });
+
   describe("puts its toolbar", () => {
     const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
     const own = Element.prototype.getBoundingClientRect;
@@ -272,6 +295,24 @@ describe("WidgetFrame", () => {
       rerender(wrap(<WidgetFrame {...frameProps({ selected: true })} />));
       return screen.getByRole("toolbar", { name: "Notes controls" });
     };
+
+    // #1259: its last buttons were under the settings beside it.
+    it("clear of a card's settings, open beside the board", () => {
+      const left = (panel: boolean) => {
+        const bar = at({ "[role=toolbar]": rect(500, 236, 500, 40), "[data-widget-panel]": rect(608, 0, 416, 768), "[data-widget-id]": rect(300, 300, 280, 100) }, (f) => (
+          <>
+            {f}
+            {panel && <div data-widget-panel />}
+          </>
+        ));
+        const at0 = parseFloat(bar.style.left) + 300;
+        cleanup();
+        return at0;
+      };
+      // jsdom's window is 1024px: by the card's right edge, with 8px to spare.
+      expect(left(false)).toBe(300);
+      expect(left(true)).toBeLessThanOrEqual(608 - 8 - 500);
+    });
 
     // #1295: it opened over the card above, which was selected too.
     it("clear of the other cards selected", () => {

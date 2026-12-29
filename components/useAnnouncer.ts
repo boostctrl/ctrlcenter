@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // How long after a button's last step what it did is said: one held down
 // steps some ten times a second (#1211).
 export const SAY_AFTER_MS = 400;
+// How long what Undo, Redo, Revert or Reset did stays in sight (#1259).
+export const SHOW_FOR_MS = 5000;
 
 // What the layout editor's live region says (#313). `n` changes with every
 // announcement, so a repeat of the same words is said again.
@@ -37,7 +39,21 @@ export function useAnnouncer() {
     },
     [say, hush]
   );
+  // Said, and in sight for a while too, over the editor's bar.
+  const [shown, setShown] = useState<{ text: string; n: number } | null>(null);
+  const show = useCallback(
+    (text: string) => {
+      announce(text);
+      setShown((s) => ({ text, n: (s?.n ?? 0) + 1 }));
+    },
+    [announce]
+  );
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => setShown(null), SHOW_FOR_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
   const clear = useCallback(() => setSaid((a) => ({ ...a, text: "" })), []);
   useEffect(() => hush, [hush]);
-  return { said, say, announce, hush, clear };
+  return { said, shown, say, announce, show, hush, clear };
 }

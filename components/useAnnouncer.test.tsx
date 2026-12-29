@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { SAY_AFTER_MS, useAnnouncer } from "./useAnnouncer";
+import { SAY_AFTER_MS, SHOW_FOR_MS, useAnnouncer } from "./useAnnouncer";
 
 // What the layout editor says, and when (#1211).
 describe("useAnnouncer", () => {
@@ -32,6 +32,20 @@ describe("useAnnouncer", () => {
     expect(now("Notes height 220 pixels", "height")).toBe("Notes width 9 of 24 columns");
     expect(now("Notes moved to position 2 of 2")).toBe("Notes height 220 pixels. Notes moved to position 2 of 2");
     expect(later()).toBe("Notes height 220 pixels. Notes moved to position 2 of 2");
+  });
+
+  // #1259: only a screen reader had what Undo took back.
+  it("keeps what's shown in sight for a while, and starts again with the next", () => {
+    const { result } = setup();
+    const show = (text: string) => act(() => result.current.show(text));
+    show("Undid: Notes hidden");
+    expect([result.current.said.text, result.current.shown?.text]).toEqual(["Undid: Notes hidden", "Undid: Notes hidden"]);
+    act(() => vi.advanceTimersByTime(SHOW_FOR_MS - 1));
+    show("Undid: Notes hidden");
+    act(() => vi.advanceTimersByTime(SHOW_FOR_MS - 1));
+    expect(result.current.shown?.text).toBe("Undid: Notes hidden");
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.shown).toBeNull();
   });
 
   // "Undid: Notes height 200 pixels", then "Notes height 220 pixels".

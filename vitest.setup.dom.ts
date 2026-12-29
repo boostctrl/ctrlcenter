@@ -12,6 +12,8 @@ afterEach(() => {
 // `silent`. Doing nothing quietly is the same to every test; one that cares
 // spies on it (SetupWizard.test.tsx).
 window.scrollBy = () => {};
+// Nor has it this one at all, which any card made another size calls.
+Element.prototype.scrollIntoView ??= () => {};
 
 // Frames on the real clock, whatever a test does to setTimeout. jsdom times
 // its own with the global one: a frame waiting when a test put the real

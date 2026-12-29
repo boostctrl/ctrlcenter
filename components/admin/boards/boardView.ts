@@ -1,11 +1,13 @@
 export { onlyOn, shownElsewhere } from "@/lib/board-widgets";
-import { type Board, type WidgetInstance } from "@/lib/schema";
+import { type AppItem, type Board, type BookmarkItem, type WidgetInstance } from "@/lib/schema";
 import { GRID_COLUMNS, WIDTH_PRESETS, defaultSpanFor, resolveLayout, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { NO_MEDIA_CARDS, isMediaCard, type MediaCardAudiences } from "@/lib/media-access";
 import { fewer, reachOf, type Reach, type ResolvedSets } from "@/lib/permissions";
 import { sameValue } from "@/lib/same-value";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { cardRange } from "@/lib/status";
+import { appMatches } from "@/lib/groups";
+import type { PublicInstance } from "@/lib/widgets/public";
 
 // A board as the Boards & widgets page lists it (#588): its widgets in page
 // order, then the ones it doesn't show. Plain functions over the stored
@@ -125,6 +127,23 @@ export function visibilityOf(w: WidgetInstance | undefined, media: MediaCardAudi
 // the layout editor's tray (#1182).
 export const forWhom = (w: { type: string; visibility?: string } | undefined): string | null =>
   w && (w.type === "integration" || w.type === "api") ? (FOR[(w.visibility ?? "admin") as keyof typeof FOR] ?? "for admins") : null;
+
+// What of a card a visitor doesn't get, for its tag in the layout editor
+// (#1250): the whole of a tile only for members or admins, or how many of its
+// apps or bookmarks. Nothing for one that's the same for everyone.
+export function keptFromVisitors(
+  w: PublicInstance | undefined,
+  { apps, bookmarks }: { apps: readonly Pick<AppItem, "private" | "group" | "tags" | "onBoards" | "url">[]; bookmarks: readonly Pick<BookmarkItem, "private" | "group">[] }
+): string | null {
+  if (w?.type === "integration" || w?.type === "api") {
+    const who = forWhom(w);
+    return who === FOR.public ? null : who;
+  }
+  const shown = w?.type === "apps" ? apps.filter((a) => appMatches(a, w.filter)) : w?.type === "bookmarks" ? bookmarks.filter((b) => !w.filter.group || b.group === w.filter.group) : [];
+  const kept = shown.filter((i) => i.private).length;
+  if (kept === 0) return null;
+  return kept === shown.length ? "not for visitors" : `${kept} not for visitors`;
+}
 
 // What a weather card has with the weather now (#1226), which tells two of
 // them apart: "next 12 hours, and 5 days where wide", as a wide one has room

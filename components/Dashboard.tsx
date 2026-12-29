@@ -43,7 +43,7 @@ import ViewAsVisitor from "./ViewAsVisitor";
 import { useViewingAs } from "./SiteHref";
 import { VISITOR_ID } from "@/lib/what-they-see";
 import { createWidget, duplicateWidget } from "./admin/settingsApi";
-import { forWhom } from "./admin/boards/boardView";
+import { forWhom, keptFromVisitors } from "./admin/boards/boardView";
 import { gatherAt, placeAmong, stepTogether } from "./moveTogether";
 import { MAX_AREAS, flowOf, gathered, type Area, type FlowItem } from "@/lib/areas";
 import { AreaFrame } from "./AreaFrame";
@@ -273,7 +273,7 @@ export default function Dashboard({
     // What an Undo or Redo did, said as a move or a resize is (#1209).
     onHistory: (kind, before, after, back) => {
       hush();
-      announce(`${kind === "undo" ? "Undid" : "Redid"}: ${describeChange(before, after, labelFor, (w) => !w.hidden && !emptyIds.has(w.id), selection)}`);
+      show(`${kind === "undo" ? "Undid" : "Redid"}: ${describeChange(before, after, labelFor, (w) => !w.hidden && !emptyIds.has(w.id), selection)}`);
       // The page is where they went to, in the tray: back to where they are.
       if (!back) return;
       landingSeq.current += 1;
@@ -837,7 +837,7 @@ export default function Dashboard({
 
   // The editor's live region (#313): moves, resizes and selection, said out
   // loud. A repeat of the same words still re-announces (the key changes).
-  const { said: announcement, say, announce, hush, clear: clearAnnouncement } = useAnnouncer();
+  const { said: announcement, shown: words, say, announce, show, hush, clear: clearAnnouncement } = useAnnouncer();
   // Leaving the editor is said (#796): a second Escape left it without a
   // word. Not for Customize's Just for me, whose bar says itself, where this
   // named an editor the switch calls For everyone (#1389's try-out).
@@ -1057,7 +1057,8 @@ export default function Dashboard({
           {/* Two tiles of one service, told apart as Boards & widgets does. */}
           {forWhom(data.instances[widget.id]) && <span>{forWhom(data.instances[widget.id])}</span>}
         <span className="rounded bg-fg/10 px-1.5 py-0.5 text-[10px] text-ink-60">
-          {!widget.hidden ? "Empty" : widget.area && !trayAreas.includes(widget.area) ? `Hidden in ${titleOf(widget.area)}` : phoneView ? "Wide screens only" : (elsewhere[widget.id]?.length ?? 0) > 0 ? `On ${elsewhere[widget.id].join(", ")}` : "Hidden"}
+          {/* Theirs alone: someone with pins has it on the page (#1250). */}
+          {!widget.hidden ? (widget.type === "favorites" ? "Empty for you" : "Empty") : widget.area && !trayAreas.includes(widget.area) ? `Hidden in ${titleOf(widget.area)}` : phoneView ? "Wide screens only" : (elsewhere[widget.id]?.length ?? 0) > 0 ? `On ${elsewhere[widget.id].join(", ")}` : "Hidden"}
         </span>
         <span className="ml-auto flex gap-1">
           <button
@@ -1082,7 +1083,7 @@ export default function Dashboard({
             rather than truncating, so the hint stays readable. */}
         {!widget.hidden && (
           <span className="basis-full text-ink-55">
-            Shown when it has content. {emptyReason(widget)}
+            {widget.type === "favorites" ? "" : "Shown when it has content. "}{emptyReason(widget)}
           </span>
         )}
       </div>
@@ -1219,6 +1220,7 @@ export default function Dashboard({
         sizedOnPhones={sizedOnPhones(widget.type, data.instances[widget.id])}
         onPhone={phoneView}
         offPhone={!phoneView && onPhone.get(widget.id)?.hidden}
+        kept={keptFromVisitors(data.instances[widget.id], data)}
         yours={
           widget.type === "favorites" ? (
             <>
@@ -1412,7 +1414,7 @@ export default function Dashboard({
           trayHere.length + trayAreas.length === 0 ? (
             "What you hide on this board goes here, to show again."
           ) : (
-            "Nobody sees these on this board: the hidden ones by choice, the empty ones until they have something to show. Show a hidden one, or drag it into place."
+            "The page leaves these out: the hidden ones by choice, the empty ones until they have something to show. Show a hidden one, or drag it into place."
           )
         )}
       </p>
@@ -1725,6 +1727,7 @@ export default function Dashboard({
       {editing && (
         <ConfirmProvider>
           <EditToolbar
+            words={words?.text}
             status={saveStatus}
             error={saveError}
             elsewhere={
@@ -1753,12 +1756,12 @@ export default function Dashboard({
             canRedo={canRedo}
             onRedo={redoLast}
             onRevert={() => {
-              announce("The layout is as it was when you started editing");
+              show("The layout is as it was when you started editing");
               revertLayout();
             }}
             onPhone={phoneView}
             onReset={() => {
-              announce(isHome ? "The layout is back to its defaults" : "The board is cleared. Its cards are in the tray");
+              show(isHome ? "The layout is back to its defaults" : "The board is cleared. Its cards are in the tray");
               resetLayout();
             }}
             resetsToEmpty={!isHome}

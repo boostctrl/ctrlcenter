@@ -27,6 +27,7 @@ what you changed under Permissions doesn't carry back.
 
 ### Changed
 
+- **The board editor says what a visitor won't see** (#1250): a card's tag counts the apps and bookmarks that aren't for them. *View as a visitor* is in Boards & widgets too.
 - **An admin's search finds a kind of card** (#1256): *status card* leads to what the Help says of it.
 - **An integration's Open leads to your app for it** (#1409), and so do the links on its page, not to the address CtrlCenter reads, which may be a container's name. *Address to open*, in its settings, sends them anywhere else.
 - **What needs a look comes first** (#1398): an errored or stalled torrent on qBittorrent's page, where a phone now shows the list above the charts, and a stuck download on Sonarr's and Radarr's.
@@ -72,6 +73,8 @@ what you changed under Permissions doesn't carry back.
 - **A light page no longer opens with a flash of black** (#1386) on a slow device or connection.
 - **An assistant reading `app_status` gets an app's address where its account's pages show one.**
 - **Customize's *Just for me* says what a board lets you do** (#1392), and what's waiting to reach your account. *Done* stays in reach as you scroll, *Back to the site's layout* has an *Undo*, and what you hide isn't faded in *For everyone*.
+- **The board editor's bar stays on one line, clear of a card's controls** (#1259), while its settings are open. What Undo, Redo or Revert did is said on the screen, and a card made wider or taller stays above the bar.
+- **The sign-in page has no *Back to dashboard* where a visitor has none** (#1250).
 - **The board editor asks before you lose a change that couldn't be saved** (#1392, #1386), by a link, its Board menu or Back, as it did by *Done*.
 - **The search finds Customize and the layout editor** (#1392), by “customize”, “layout” or “edit this dashboard”.
 - **The board editor fits an upright tablet, and starts an empty board** (#1392, #1386): its bar shows every button there, and *Add widget* is where the cards go. A card has one name on both sides of Customize, and stays wide enough to read.

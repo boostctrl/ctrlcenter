@@ -53,4 +53,20 @@ describe("the sign-in page (#1048)", () => {
     expect(find(page, SignedInNote)).toBeNull();
     expect(find(page, LoginForm)?.props.signedIn).toBe(false);
   });
+
+  // #1250: with no board open to everyone, home sent a visitor straight back.
+  it("leads back to the dashboard only where there's one to see", async () => {
+    const { default: LoginScreen } = await import("./LoginScreen");
+    const { default: BackHome } = await import("@/components/BackHome");
+    const { readConfigInternal, replaceBoards } = await import("@/lib/config");
+    const shown = async (session: string) => {
+      jar.session = session;
+      return find(await LoginScreen({ fallback: "/" }), BackHome) !== null;
+    };
+    expect(await shown("")).toBe(true);
+    const { boards } = await readConfigInternal();
+    await replaceBoards(boards.map((b) => ({ ...b, visibility: "private" as const })));
+    expect(await shown("")).toBe(false);
+    expect(await shown(await memberSession("alex"))).toBe(true);
+  });
 });

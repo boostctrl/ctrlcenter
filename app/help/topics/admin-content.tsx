@@ -706,7 +706,9 @@ export function Boards() {
             it, and what&apos;s in the card stays readable. The look goes with the widget to
             every board it&apos;s on; hiding its heading is for the board
             you&apos;re on. <strong>As themed</strong> gives a part back to
-            the theme.
+            the theme. <strong>Undo</strong> and <strong>Revert</strong> are
+            for the layout, and leave a widget&apos;s settings and look as
+            you made them.
           </li>
           <li>
             <strong>Boards.</strong> The <strong>Board</strong> menu in the
@@ -714,9 +716,9 @@ export function Boards() {
             reorders or deletes this one, sets who can open it or pins a
             theme on it; and starts a new board, empty or from a template. Deleting a board keeps its
             widgets, unless you tick to delete the ones on no other board. On a board open to everyone,{" "}
-            <strong>View as a visitor</strong> there shows it as someone
-            who isn&apos;t signed in gets it, read-only, with{" "}
-            <strong>Done</strong> to come back.
+            <strong>View as a visitor</strong> there, as in Boards &amp;
+            widgets, shows it as someone who isn&apos;t signed in gets it,
+            read-only, with <strong>Done</strong> to come back.
           </li>
           <li>
             <strong>Hide or place from the tray.</strong> Drag a card onto
@@ -816,8 +818,9 @@ export function Boards() {
           order you place them. Others may see it differently: favorites are
           each person&apos;s own, with no row on a larger screen for someone
           who hasn&apos;t pinned any, and a card or an app that&apos;s only
-          for members or admins isn&apos;t there for a visitor. What&apos;s
-          below then moves up to fill the gap, at times in another column, so
+          for members or admins isn&apos;t there for a visitor: the
+          card&apos;s name tag says so (&ldquo;2 not for visitors&rdquo;).
+          What&apos;s below then moves up to fill the gap, at times in another column, so
           check a board open to everyone with{" "}
           <strong>View as a visitor</strong>.
         </P>

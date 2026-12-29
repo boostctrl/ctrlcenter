@@ -15,6 +15,7 @@ import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids
 import Icon from "@/components/Icon";
 import { allTags } from "@/lib/groups";
 import { packByRef, packKey } from "@/lib/theme";
+import { VISITOR_ID, rememberViewAsFrom, viewAsHref } from "@/lib/what-they-see";
 import { buttonClasses } from "@/lib/buttons";
 import { ChipGroup } from "@/components/ChipGroup";
 import { useAdmin } from "../AdminContext";
@@ -484,9 +485,15 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
         {/* The board on a wall tablet (#548): its address to open there,
             and only a public board, since a kiosk shows what a visitor sees. */}
         {savedBoardIds.has(board.id) && board.visibility === "public" && (
-          <a href={`${href}?kiosk`} target="_blank" rel="noreferrer" className={buttonClasses("ghost", "sm")}>
-            Open as a kiosk
-          </a>
+          <>
+            <a href={`${href}?kiosk`} target="_blank" rel="noreferrer" className={buttonClasses("ghost", "sm")}>
+              Open as a kiosk
+            </a>
+            {/* Looked for beside it too (#1250); Done there comes back here. */}
+            <Link href={viewAsHref(VISITOR_ID, href)} onClick={() => rememberViewAsFrom(`/admin/boards?board=${encodeURIComponent(board.id)}`)} className={buttonClasses("ghost", "sm")}>
+              View as a visitor
+            </Link>
+          </>
         )}
         <RowMenu
           text="Add widget"

@@ -246,7 +246,7 @@ export const WIDGET_DEFS = [
     cards: true,
     titled: true,
     sized: true,
-    empty: "No favorites pinned; on a phone it offers Customize to pin some.",
+    empty: "You haven't pinned any. Someone who has sees theirs here, and the cards after it lower down. A phone has it either way, to pin some from.",
   },
   {
     id: "apps",

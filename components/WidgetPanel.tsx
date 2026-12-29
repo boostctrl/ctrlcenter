@@ -100,19 +100,21 @@ export default function WidgetPanel({
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty("--editor-panel", "26rem");
+    root.dataset.editorPanel = "";
     return () => {
       root.style.removeProperty("--editor-panel");
+      delete root.dataset.editorPanel;
     };
   }, []);
 
-  // Escape closes it, wherever focus is — unless a menu inside it, or a
-  // dialog over it, is open.
+  // Escape closes it, wherever focus is — unless a menu inside it, a dialog
+  // over it, or the bar's Size and spacing is open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
         e.key !== "Escape" ||
         document.querySelector(
-          "[data-widget-panel] details[open], [role='alertdialog'], [data-reauth-host] [role='dialog']"
+          "[data-widget-panel] details[open], [data-editor-sizes], [role='alertdialog'], [data-reauth-host] [role='dialog']"
         )
       )
         return;
@@ -264,6 +266,8 @@ function WidgetEditor({
           Save now
         </button>
       </div>
+      {/* They stayed gray after a new fill, border and accent (#1250). */}
+      <p className="text-xs text-ink-55">Undo and Revert are for the layout: they leave what you change here as it is.</p>
     </div>
   );
 }

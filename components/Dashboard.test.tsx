@@ -614,7 +614,7 @@ describe("Dashboard's editor with nothing pinned", () => {
     );
     expect(document.body.textContent).toContain("Plex");
     expect(screen.queryByRole("region", { name: "Favorites" })).toBeNull();
-    expect(document.body.textContent).toContain("No favorites pinned; on a phone it offers Customize");
+    expect(document.body.textContent).toContain("You haven't pinned any. Someone who has sees theirs here");
   });
 });
 
@@ -1232,6 +1232,8 @@ describe("Dashboard's editor with several cards selected", () => {
     await act(async () => void (await new Promise((r) => requestAnimationFrame(r))));
     expect(order()).toBe("abcd");
     expect(said()).toBe("Undid: Card a 2 is gone");
+    // In sight too, for a while (#1259).
+    expect(document.querySelector("[data-editor-words]")?.textContent).toBe("Undid: Card a 2 is gone");
     // Back to the card it was of.
     expect(selected()).toBe("a");
     expect(document.activeElement).toBe(card("a"));
@@ -2356,7 +2358,7 @@ describe("Just for me and For everyone, each about its own (#1392)", () => {
     await user.click(screen.getByRole("button", { name: "Hide" }));
     expect(empty()!.textContent).toContain("Add a widget, or show one from the list below.");
     // Not only visitors: the board may not be one they can open.
-    screen.getByText(/^Nobody sees these on this board: the hidden ones by choice/);
+    screen.getByText(/^The page leaves these out: the hidden ones by choice/);
   });
 
   it("says an empty board is, without pointing to the switch beside it", async () => {

@@ -401,6 +401,7 @@ export default function BoardsMenu({
                   everyone instead.
                 </p>
               )}
+              {current.visibility === "private" && <p className="text-xs text-ink-55">A visitor can&apos;t open it, so there&apos;s no View as a visitor here.</p>}
               {current.visibility === "public" && (
                 <>
                   {/* A change made in this menu is waited for too. */}

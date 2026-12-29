@@ -3829,6 +3829,19 @@ html[data-kiosk] .skip-link:focus {
     }
   }
 }
+/* The layout editor's bar with too little room for its page steppers (#746):
+   from a tablet's width to 80rem, and as much more as a card's settings take
+   while they're open beside it (#1259: Done went onto a row of its own). */
+@custom-variant bar-tight {
+  @media (width >= 48rem) and (width < 80rem) {
+    @slot;
+  }
+  @media (width >= 80rem) and (width < 106rem) {
+    &:where([data-editor-panel] *) {
+      @slot;
+    }
+  }
+}
 @custom-variant wall-wide (@media (min-width: 768px) and (min-height: 480px) and (min-aspect-ratio: 5/4));
 @custom-variant wall-tall (@media (min-width: 768px) and (min-height: 480px) and (max-aspect-ratio: 1249/1000));
 

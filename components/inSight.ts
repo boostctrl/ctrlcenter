@@ -14,6 +14,10 @@ export function showAbove(el: HTMLElement) {
   el.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
 }
 
+// Said on the window once the board has been slid, or put back: what's placed
+// by hand on it goes by where it is now.
+export const BOARD_SHIFTED = "ctrlcenter:board-shifted";
+
 // Slide the board left by as much as a card is under the panel on a large
 // screen (WidgetPanel), so the one being changed is beside it, whole where it
 // fits. The board itself stays as it's laid out: narrowed to what the panel
@@ -29,12 +33,14 @@ export function keepBeside(el: HTMLElement, panel: HTMLElement): () => void {
     const card = el.getBoundingClientRect();
     const by = Math.min(card.right + gap - panel.getBoundingClientRect().left, card.left - gap);
     if (by > 0) root.setProperty("--board-shift", `${Math.round(by)}px`);
+    window.dispatchEvent(new Event(BOARD_SHIFTED));
   };
   place();
   window.addEventListener("resize", place);
   return () => {
     window.removeEventListener("resize", place);
     root.removeProperty("--board-shift");
+    window.dispatchEvent(new Event(BOARD_SHIFTED));
   };
 }
 
