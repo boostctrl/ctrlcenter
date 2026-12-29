@@ -204,16 +204,22 @@ export function fitReport(
 // A report made here, not relayed: an alert's.
 export const madeHere = (c: WebhookNotification) => !!c.sheet && !c.report;
 
+// About how much of a title a phone's lock screen shows.
+const LOCK_SCREEN = 40;
+
 // What an alert's body says under a title of its own. The title says what
 // happened, so the body opens on how it stands, and says what happened once
-// more only where the title had to cut it short.
+// more only where the title had to cut it short, or where a lock screen may
+// and nothing else under it says what the alert is about (#1475: a cleared
+// warning's had only its link).
 export function alertOpening(c: WebhookNotification, ctx: NotificationContext): { status: string; said?: string } {
   const r = sheetOf(c);
   const prefix = ctx.options?.subjectPrefix;
   const whole = cleanHeader(`${cleanHeader(prefix ?? "")} ${r.summary}`);
+  const bare = ctx.options?.facts === false || r.facts.length === 0;
   return {
     status: r.event,
-    ...(buildSubject(c, prefix) === whole ? {} : { said: r.summary }),
+    ...(buildSubject(c, prefix) !== whole ? { said: r.summary } : bare && size(whole) > LOCK_SCREEN ? { said: r.headline } : {}),
   };
 }
 

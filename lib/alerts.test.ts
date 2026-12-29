@@ -1371,6 +1371,14 @@ describe("Apprise (#532)", () => {
     expect(m.body).toBe("🟠 **Warning**\n\n**Pool tank:** DEGRADED\n\nCtrlCenter · Home · Jun 30, 2026, 12:00 PM UTC");
   });
 
+  // #1475: a phone's lock screen cuts a long title, and under it a cleared
+  // warning had only its link.
+  it("says under a long title what it's about, where no fact does", () => {
+    const cleared = (detail: string) => alert({ id: "a", type: "cleared", detail }, { name: "Sonarr", url: "https://sonarr.test/" }).body.split("\n\n").slice(0, 2);
+    expect(cleared("Slow Horses S04E02 left the queue")).toEqual(["🟢 **Cleared**  \nSlow Horses S04E02 left the queue", "[Open Sonarr](https://sonarr.test/)"]);
+    expect(cleared("the disk is fine")).toEqual(["🟢 **Cleared**", "[Open Sonarr](https://sonarr.test/)"]);
+  });
+
   it("keeps a service named to page a channel from paging it (#533, #535)", () => {
     const m = alert({ id: "a", type: "down" }, { name: "@everyone <@&42>", url: "" });
     expect(m.title).toBe("@\u200beveryone <\u200b@&42> is down");
