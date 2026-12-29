@@ -316,7 +316,8 @@ export type AmbientPanel =
 // An event of the week's: a calendar's, or an announcement that's on until
 // it's taken down (#1224), which is never over. `detail` is what it is,
 // where its name doesn't say: "S02E03", "digital release", "maintenance".
-export type WeekEvent = CalendarEvent & { untilRemoved?: boolean; detail?: string };
+// `color` is the calendar page's for where it's from (--cal-1 …).
+export type WeekEvent = CalendarEvent & { untilRemoved?: boolean; detail?: string; color?: number };
 
 // The view's data, drawn by the server and read by components/Ambient.
 export type AmbientData = {
@@ -414,6 +415,8 @@ export type AmbientEvent = {
   time: string;
   // What it is, where its name doesn't say (WeekEvent).
   detail?: string;
+  // Its calendar's colour, for one that takes the day.
+  color?: number;
 };
 export type AmbientDay = {
   iso: string;
@@ -476,6 +479,7 @@ export function ambientWeek(events: readonly WeekEvent[], now: number, tz: strin
         summary: x.e.summary.trim() || "(untitled)",
         time: when(x),
         ...(x.e.detail ? { detail: x.e.detail } : {}),
+        ...(x.e.color && whole(x) ? { color: x.e.color } : {}),
       })),
       more: Math.max(0, list.length - AMBIENT_DAY_EVENTS),
     };

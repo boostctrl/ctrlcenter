@@ -33,6 +33,7 @@ import TodayHeader from "./TodayHeader";
 import WeekView from "./WeekView";
 import { CalendarProvider, SourceDot, focusFirst, type CalendarShared } from "./parts";
 import { useCalendarMemory, usePhone } from "./useCalendarMemory";
+import { useLateRedraw } from "../useLateRedraw";
 
 const VIEW_NAMES: Record<CalendarViewId, string> = { month: "Month", week: "Week", agenda: "Agenda" };
 const STEP_NAMES: Record<CalendarViewId, string> = { month: "month", week: "week", agenda: "week" };
@@ -41,12 +42,6 @@ const CHIPS_ID = "calendar-chips";
 // The admin's card for this page's settings, on Admin → General
 // (components/admin/settings/CalendarPageSettings.tsx names it the same).
 const CALENDAR_SETTINGS_CARD = "Calendar page";
-// A source that hadn't answered when the page was drawn is still being read
-// on the server: the page is drawn again a few seconds on to show it, a few
-// times at most for the same ones late (a calendar that hangs is given up on
-// after twelve). Others late later, such as one just added, get as many.
-const LATE_REDRAW_MS = 3_000;
-const LATE_REDRAWS = 4;
 // The day the views are turned to, in the address: Back from an app opened
 // in this tab forgot the month (#1244), and it can be sent to someone.
 const DAY_PARAM = "day";
@@ -80,16 +75,7 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
     .filter((s) => s.late)
     .map((s) => s.id)
     .join(" ");
-  const redraws = useRef({ late: "", count: 0 });
-  useEffect(() => {
-    if (redraws.current.late !== late) redraws.current = { late, count: 0 };
-    if (!late || redraws.current.count >= LATE_REDRAWS) return;
-    const timer = setTimeout(() => {
-      redraws.current.count += 1;
-      router.refresh();
-    }, LATE_REDRAW_MS);
-    return () => clearTimeout(timer);
-  }, [late, data.now, router]);
+  useLateRedraw(late, data.now);
   // Left open, it's drawn again as a board with a calendar on it is: it kept
   // the events, and the site's settings, it was opened with (#1244).
   useLiveTiles(LIVE_CARD_MS, useCallback(() => router.refresh(), [router]));

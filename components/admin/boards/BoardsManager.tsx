@@ -341,6 +341,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   tiles={boardApps(items.apps)}
                   checksOn={d.settings.statusChecks}
                   holidaysOn={d.settings.calendarPage.holidays !== ""}
+                  mediaOn={d.settings.media.enabled}
                   integrations={integrationOptions}
                   permissions={permissions}
                   boards={shownElsewhere(w.id, boards, "")}

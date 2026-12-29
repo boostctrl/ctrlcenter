@@ -273,6 +273,24 @@ export async function readCalendarExtras(
   return { sources, entries };
 }
 
+// One read for each address: the same calendar on two boards, or as an
+// agenda card and a month card, is one calendar on the page.
+function calendarsByAddress(site: SiteConfig, viewer: Viewing | null): ReturnType<typeof activeCalendars>[] {
+  const byAddress = new Map<string, ReturnType<typeof activeCalendars>>();
+  for (const c of activeCalendars(site, viewer)) {
+    const key = JSON.stringify([c.url.trim(), c.username, c.password]);
+    byAddress.set(key, [...(byAddress.get(key) ?? []), c]);
+  }
+  return [...byAddress.values()];
+}
+const feedColor = (i: number) => FEED_COLORS[i % FEED_COLORS.length];
+
+// The colour each calendar has on this viewer's page, by its card's id, for
+// the card to have it too: every one was the first's blue (#1248).
+export async function calendarColors(viewer: Viewing | null): Promise<Map<string, number>> {
+  return new Map(calendarsByAddress(await getSiteConfig(), viewer).flatMap((group, i) => group.map((c) => [c.id, feedColor(i)] as const)));
+}
+
 export async function loadCalendarPage(
   pub: Pick<PublicConfig, "viewer" | "access">,
   now: number,
@@ -293,15 +311,7 @@ export async function loadCalendarPage(
   const toMs = utc(to) + 2 * DAY_MS;
   const inRange = (start: number, end?: number) => (end ?? start) >= fromMs && start <= toMs;
 
-  // One read for each address: the same calendar on two boards, or as an
-  // agenda card and a month card, is one calendar here.
-  const calendars = activeCalendars(site, viewer);
-  const byAddress = new Map<string, (typeof calendars)[number][]>();
-  for (const c of calendars) {
-    const key = JSON.stringify([c.url.trim(), c.username, c.password]);
-    byAddress.set(key, [...(byAddress.get(key) ?? []), c]);
-  }
-  const feeds = [...byAddress.values()];
+  const feeds = calendarsByAddress(site, viewer);
   const { weather } = settings;
 
   const [reads, releases, forecast] = await Promise.all([
@@ -352,7 +362,7 @@ export async function loadCalendarPage(
   feeds.forEach(([c], i) => {
     const id = `feed:${c.id}`;
     const read = reads[i];
-    sources.push({ id, kind: "feed", label: feedLabels[i], color: FEED_COLORS[i % FEED_COLORS.length], ...(read === null ? { unread: true } : read === undefined ? { late: true } : {}) });
+    sources.push({ id, kind: "feed", label: feedLabels[i], color: feedColor(i), ...(read === null ? { unread: true } : read === undefined ? { late: true } : {}) });
     add(
       id,
       `f${i}-`,

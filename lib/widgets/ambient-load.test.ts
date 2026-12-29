@@ -268,6 +268,9 @@ describe("loadAmbient", () => {
     const beside = await load([row("home-cal", "calendar"), row("down-cal", "calendar")]);
     expect(beside.events?.map((e) => e.summary)).toEqual(["Dinner", "Shared"]);
     expect(beside.troubles).toEqual(["Can't read one of the calendars"]);
+    // By its name, where it has one (#1248).
+    const named = await load([row("home-cal", "calendar"), row("down-cal", "calendar")], { instances: [home, { ...down, name: "Bins" }] });
+    expect(named.troubles).toEqual(["Can't read Bins"]);
     // A week with nothing known on it isn't called quiet then.
     expect(beside.eventsUnsure).toBe(true);
     expect(alone.eventsUnsure).toBeUndefined();
@@ -342,8 +345,8 @@ describe("loadAmbient", () => {
       const data = await load([row("home-cal", "calendar")]);
       expect(data.events).toEqual([
         // On until it's taken down, so on today wherever the tablet is.
-        { summary: "Slow uploads", start: Date.parse("2098-12-01T09:00:00Z"), allDay: false, untilRemoved: true, detail: "incident" },
-        { summary: "Router swap", start: Date.parse("2099-01-01T09:00:00Z"), allDay: false, end: Date.parse("2099-01-01T10:00:00Z"), detail: "maintenance" },
+        { summary: "Slow uploads", start: Date.parse("2098-12-01T09:00:00Z"), allDay: false, untilRemoved: true, detail: "incident", color: 3 },
+        { summary: "Router swap", start: Date.parse("2099-01-01T09:00:00Z"), allDay: false, end: Date.parse("2099-01-01T10:00:00Z"), detail: "maintenance", color: 3 },
         { summary: "Dinner", start: Date.parse("2099-01-01T18:00:00Z"), allDay: false },
         { summary: "Shared", start: Date.parse("2099-01-02T18:00:00Z"), allDay: false },
       ]);

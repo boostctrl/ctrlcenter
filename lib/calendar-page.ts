@@ -373,6 +373,9 @@ export function rowWords({ entry, iso }: AheadRow, now: number, timeZone: string
 
 // ---- A calendar's card on a board (#1224) -----------------------------------
 
+// The calendar's own source on its card, beside the page's kinds.
+export const CARD_CALENDAR = "calendar";
+
 // What it calls Sonarr's and Radarr's when it can't read them.
 export const RELEASE_WORDS: Record<string, string> = { episodes: "the episodes coming", movies: "the films coming" };
 
@@ -427,14 +430,16 @@ export function listPicks(rows: readonly AheadRow[], count: number): { rows: Ahe
 }
 
 // The seven days a wide card shows, from the reader's today: what each lists
-// and how many it leaves out. Then what's next after them, episodes aside,
-// which are the week's alone: a busy Sonarr's would be all of it.
-const WEEK_LISTED = 4;
+// and how many it leaves out: `listed` to a day at most. Then what's next
+// after them, episodes aside, which are the week's alone: a busy Sonarr's
+// would be all of it.
+export const WEEK_LISTED = 4;
 export function weekPicks(
   entries: readonly CalendarEntry[],
   sources: readonly CalendarSource[],
   now: number,
-  timeZone: string
+  timeZone: string,
+  listed = WEEK_LISTED
 ): { days: { day: string; picks: CalendarEntry[]; more: number }[]; later: AheadRow[] } {
   const today = dayKeyAt(now, timeZone);
   const last = addDays(today, 6);
@@ -443,7 +448,7 @@ export function weekPicks(
   const days = Array.from({ length: 7 }, (_, i) => {
     const day = addDays(today, i);
     const list = byDay.get(day) ?? [];
-    const picks = dayPicks(list, WEEK_LISTED);
+    const picks = dayPicks(list, listed);
     return { day, picks, more: list.length - picks.length };
   });
   return { days, later: ahead.filter((r) => r.iso > last && r.entry.source !== "episodes").slice(0, LATER_LISTED) };

@@ -17,8 +17,8 @@ import FeedWidget from "@/components/widgets/FeedWidget";
 import MediaWidget, { MediaWidgetOff } from "@/components/widgets/MediaWidget";
 import SectionTitle from "@/components/SectionTitle";
 import { asCalendar, lastReadFailed, readCalendar, readCalendarRange } from "../calendar-fetch";
-import { FEED_COLORS, LATER_LISTED, aheadRows, entryOver, entrySpan, eventEntries, listPicks, weekPicks, type CalendarEntry, type CalendarSource } from "../calendar-page";
-import { readCalendarExtras } from "../calendar-page-load";
+import { CARD_CALENDAR, FEED_COLORS, LATER_LISTED, aheadRows, entryOver, entrySpan, eventEntries, listPicks, weekPicks, type CalendarEntry, type CalendarSource } from "../calendar-page";
+import { calendarColors, readCalendarExtras } from "../calendar-page-load";
 import { buildMonthGrid, dayKeyAt } from "../calendar";
 import { fetchFeeds, knownFeedTitle } from "../feed";
 import { pictureSrc } from "../feed-picture";
@@ -131,18 +131,16 @@ function shownOf<T extends WidgetInstance["type"]>(
   return ctx.instances.filter((i): i is InstanceOf<T> => i.type === type && visible.has(i.id));
 }
 
-// The most of a calendar's coming events its card is made from, and the
-// source they're from: the first colour, as the calendar page's first is.
+// The most of a calendar's coming events its card is made from.
 const CARD_EVENTS = 150;
-const CARD_SOURCE: CalendarSource = { id: "calendar", kind: "feed", label: "Calendar", color: FEED_COLORS[0] };
 // What a card is sent: the next seven days whole, a day more for a reader's
 // zone, and past them as many as it lists, whatever else is coming: its own
 // aren't cut short by a month of films.
 function cardEntries(entries: CalendarEntry[], now: number, count: number): CalendarEntry[] {
   const soon = entries.filter((e) => e.start < now + 8 * DAY);
   const after = entries.slice(soon.length);
-  const own = after.filter((e) => e.source === CARD_SOURCE.id).slice(0, Math.max(count, LATER_LISTED));
-  return [...soon.slice(0, CARD_EVENTS), ...after.filter((e) => e.source !== CARD_SOURCE.id || own.includes(e)).slice(0, CARD_EVENTS)];
+  const own = after.filter((e) => e.source === CARD_CALENDAR).slice(0, Math.max(count, LATER_LISTED));
+  return [...soon.slice(0, CARD_EVENTS), ...after.filter((e) => e.source !== CARD_CALENDAR || own.includes(e)).slice(0, CARD_EVENTS)];
 }
 
 // What a card has room for, as it's drawn from two thirds of the board's
@@ -180,6 +178,8 @@ const LOADERS: Loader[] = [
     const calendars = onShow
       .filter((cal) => addressed(cal) || cal.sources.some((s) => !theirs.has(s)))
       .sort((a, b) => Number(addressed(b)) - Number(addressed(a)) || place(a.id) - place(b.id));
+    // Each in the calendar page's colour for it.
+    const colors = calendars.length > 0 ? await calendarColors(ctx.viewer ?? null).catch(() => new Map<string, number>()) : new Map<string, number>();
     const answers = await Promise.all(
       calendars.map(async (cal) => {
         const month = cal.homeView === "month";
@@ -222,13 +222,15 @@ const LOADERS: Loader[] = [
       const title = cal.name?.trim() ?? "";
       const made = ([events, extras]: Awaited<typeof read>) => {
         const beside = month ? extras.entries : extras.entries.filter((e) => !listed.has(keyOf(e)) && (addressed(cal) || !left.has(e.source)));
-        const all = [...eventEntries(events ?? [], CARD_SOURCE.id), ...beside].sort((a, b) => a.start - b.start);
-        return { unreadable: events === null, sources: [CARD_SOURCE, ...extras.sources], entries: month ? all : cardEntries(all, t, cal.count) };
+        const all = [...eventEntries(events ?? [], CARD_CALENDAR), ...beside].sort((a, b) => a.start - b.start);
+        const source: CalendarSource = { id: CARD_CALENDAR, kind: "feed", label: title || "Calendar", color: colors.get(cal.id) ?? FEED_COLORS[0] };
+        return { unreadable: events === null, sources: [source, ...extras.sources], entries: month ? all : cardEntries(all, t, cal.count) };
       };
       const card = (value: ReturnType<typeof made>, showTitle?: boolean) => (
         <CalendarWidget
           {...value}
           title={title}
+          named={title !== "" && addressed(cal)}
           now={t}
           enabled
           pageOpen={ctx.access.can.has("calendarPage")}
@@ -271,7 +273,7 @@ const LOADERS: Loader[] = [
       // over: a holiday a month off, or a month ago in a month's view,
       // would never let it hide. One that can't be read isn't known to be
       // empty: the admin, who can put it right, is told (#1322).
-      const counts = (e: CalendarEntry) => e.source === CARD_SOURCE.id || (e.start < t + 7 * DAY && !entryOver(e, t, zone));
+      const counts = (e: CalendarEntry) => e.source === CARD_CALENDAR || (e.start < t + 7 * DAY && !entryOver(e, t, zone));
       if (cal.hideWhenEmpty && !value.entries.some(counts) && !(ctx.isAdmin && value.unreadable)) return;
       // With no address, one has nothing but these: not a holiday that's past,
       // in the days read behind for other zones and for a month's view.
@@ -286,7 +288,7 @@ const LOADERS: Loader[] = [
       nodes[cal.id] = card(value);
       const row = ctx.widgets[place(cal.id)];
       if (month || row.hidden) return;
-      for (const e of cardShows(value.entries, value.sources, t, zone, cal.count, row.span)) if (e.source !== CARD_SOURCE.id) listed.add(keyOf(e));
+      for (const e of cardShows(value.entries, value.sources, t, zone, cal.count, row.span)) if (e.source !== CARD_CALENDAR) listed.add(keyOf(e));
     });
     return { nodes, ...(ctx.isAdmin && unanswered.length > 0 ? { unanswered } : {}) };
   },

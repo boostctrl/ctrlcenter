@@ -1,21 +1,26 @@
 "use client";
 
 import { useLocalePrefs } from "./PrefsProvider";
-import { aheadRows, listPicks, rowWords, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
+import { CARD_CALENDAR, aheadRows, listPicks, rowWords, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
 import { SourceDot } from "./calendar/SourceDot";
+import { SiteLink } from "./SiteHref";
 
 // The next `count` things on a calendar's card, each with its day and time.
 // Times are the visitor's own zone's (it starts as the admin default so
 // hydration matches SSR, then switches on mount, like TimeWeather), and so
 // is the last cut: an all-day event stays until its day ends here, which
 // the server can't know (#849). `now` is passed in (computed at the request
-// boundary) so the first render is pure.
+// boundary) so the first render is pure. Each opens its day on the calendar
+// page, where that's theirs to open: its details are there, and its name in
+// full (#1248).
 export default function AgendaList({
   entries,
   sources,
   now,
   count,
   quiet = true,
+  own = "",
+  pageOpen = false,
 }: {
   entries: CalendarEntry[];
   sources: CalendarSource[];
@@ -23,20 +28,25 @@ export default function AgendaList({
   count: number;
   // Everything it shows was read, so nothing on it is nothing on.
   quiet?: boolean;
+  // The calendar's name, when it's to say so with none of its own coming.
+  own?: string;
+  pageOpen?: boolean;
 }) {
   const { timezone, timeFormat } = useLocalePrefs();
   const by = new Map(sources.map((s) => [s.id, s]));
-  const { rows, more } = listPicks(aheadRows(entries, now, timezone), count);
+  const ahead = aheadRows(entries, now, timezone);
+  const { rows, more } = listPicks(ahead, count);
   if (rows.length === 0) return <NothingUpcoming quiet={quiet} />;
   return (
     <>
+      {own && !ahead.some((r) => r.entry.source === CARD_CALENDAR) && <NothingOwn name={own} />}
       <ul className="flex flex-col gap-3">
         {rows.map((row) => {
           const e = row.entry;
           const { day, time } = rowWords(row, now, timezone, timeFormat);
           const said = [e.detail, e.where].filter(Boolean).join(" · ");
-          return (
-            <li key={e.id} className="flex items-baseline gap-4">
+          const inside = (
+            <>
               <div className="w-24 shrink-0">
                 <span className="block text-sm font-medium text-ink-80" suppressHydrationWarning>
                   {day}
@@ -55,6 +65,18 @@ export default function AgendaList({
                 </p>
                 {said && <p className={`truncate text-xs text-ink-45 type-wrap ${sources.length > 1 ? "pl-4" : ""}`}>{said}</p>}
               </div>
+            </>
+          );
+          return (
+            <li key={e.id} className={pageOpen ? "" : "flex items-baseline gap-4"}>
+              {pageOpen ? (
+                // Its room reaches half of the gap to the next, for a finger.
+                <SiteLink href={dayHref(row.iso)} className="accent-focus -mx-2 -my-1.5 flex min-h-11 items-baseline gap-4 rounded-lg px-2 py-1.5 outline-none hover:bg-fg/[0.04]">
+                  {inside}
+                </SiteLink>
+              ) : (
+                inside
+              )}
             </li>
           );
         })}
@@ -67,6 +89,14 @@ export default function AgendaList({
       )}
     </>
   );
+}
+
+// A day on the calendar page, which opens on it.
+export const dayHref = (iso: string) => `/calendar?day=${iso}`;
+
+// Over a list of nothing but holidays and the like, on a card headed "Bins".
+export function NothingOwn({ name }: { name: string }) {
+  return <p className="mb-4 text-sm text-ink-60 [overflow-wrap:anywhere]">Nothing coming up on {name} itself.</p>;
 }
 
 // Said in place of a list with nothing on it, but not beside a calendar that

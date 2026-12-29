@@ -33,6 +33,7 @@ what you changed under Permissions doesn't carry back.
 - **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.
 - **Empty boards are easier to spot** (#1343): an admin's menu marks them, and those only admins see. A wall screen says so in the middle, an ambient one under the date, and a new My board says what goes on it.
 - **A card with a set height says there's more in it** (#1256): its rows fade at the edge there's more past, rather than stop halfway through one.
+- **A calendar's card leads to the day** (#1248): press anything on it to open its day on the calendar page. Each calendar has its colour from there, a month's dots too, and a taller card lists more to a day.
 - **Sizes say what they're counted in** (#1134): GiB and TiB where the figure is counted in 1,024s, as it always was, and Unraid's array and disks in GB and TB as Unraid shows them. An 18 TB disk read 16 TB there.
 
 ### Fixed
@@ -73,6 +74,7 @@ what you changed under Permissions doesn't carry back.
 - **The board editor asks before you lose a change that couldn't be saved** (#1392, #1386), by a link, its Board menu or Back, as it did by *Done*.
 - **The search finds Customize and the layout editor** (#1392), by “customize”, “layout” or “edit this dashboard”.
 - **The board editor fits an upright tablet, and starts an empty board** (#1392, #1386): its bar shows every button there, and *Add widget* is where the cards go. A card has one name on both sides of Customize, and stays wide enough to read.
+- **A calendar's settings say why a switch shows nothing** (#1248): no country for the holidays, or the Media page off. A kiosk names the calendar it can't read, and what's slow to answer appears within seconds.
 - **Seerr's Available counts the requests it has finished** (#1355), which a current Seerr counts apart: it could say 1 of 41. The bar shows the declined and failed ones too, so its parts come to the total.
 - **More can be read on a tablet** (#1355): a news card's headlines and an integration's lines take two lines on a touch screen, AdGuard Home's chart says what it's of, and turning the tablet keeps the card you were reading in view.
 

@@ -3,6 +3,7 @@
 import { useMemo, type ReactNode } from "react";
 import { useLocalePrefs } from "./PrefsProvider";
 import { buildMonthGrid } from "@/lib/calendar";
+import { SourceDot } from "./calendar/SourceDot";
 import { entriesByDay, weekdayNames, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
 
 // The day flags use the visitor's effective time zone, which starts as the
@@ -11,8 +12,8 @@ import { entriesByDay, weekdayNames, type CalendarEntry, type CalendarSource } f
 // `now` is passed in so the first render is pure. The calendar page's own
 // month is components/calendar/MonthView.tsx (#839).
 
-// Compact current-month grid for the home widget: day numbers with an accent dot
-// on days that have events. Rendered inside a link to /calendar by CalendarWidget;
+// Compact current-month grid for the home widget: day numbers with a dot for
+// each source with something that day, in its colour, three at most (#1248). Rendered inside a link to /calendar by CalendarWidget;
 // `hint` is an optional right-aligned affordance in the header (e.g. "View calendar").
 export function MiniMonth({
   entries,
@@ -32,6 +33,8 @@ export function MiniMonth({
     const cells = grid.weeks.flat();
     return entriesByDay(entries, sources, timezone, cells[0].iso, cells[cells.length - 1].iso, now);
   }, [entries, sources, timezone, grid, now]);
+
+  const by = new Map(sources.map((s) => [s.id, s]));
 
   return (
     <div className="flex flex-col gap-2">
@@ -54,7 +57,7 @@ export function MiniMonth({
           </div>
         ))}
         {grid.weeks.flat().map((cell) => {
-          const has = (byDay.get(cell.iso)?.length ?? 0) > 0;
+          const on = [...new Set((byDay.get(cell.iso) ?? []).map((e) => e.source))].slice(0, 3);
           return (
             <div
               key={cell.iso}
@@ -72,11 +75,12 @@ export function MiniMonth({
               >
                 {cell.day}
               </span>
-              {has && (
-                <span
-                  className="absolute bottom-0 h-1 w-1 rounded-full bg-[color:var(--accent-from)]"
-                  aria-hidden
-                />
+              {on.length > 0 && (
+                <span className="absolute bottom-0 flex gap-0.5" aria-hidden>
+                  {on.map((id) => (
+                    <SourceDot key={id} source={by.get(id)} className="h-1 w-1" />
+                  ))}
+                </span>
               )}
             </div>
           );

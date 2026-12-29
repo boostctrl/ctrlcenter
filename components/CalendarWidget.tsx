@@ -4,6 +4,7 @@ import AgendaList from "./AgendaList";
 import CalendarWeek from "./CalendarWeek";
 import { MiniMonth } from "./CalendarMonth";
 import SectionTitle from "./SectionTitle";
+import LateRedraw from "./LateRedraw";
 import { RELEASE_WORDS, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
 
 // A calendar on a board: what's next on it, with what its settings show
@@ -26,6 +27,7 @@ const missingWords = (sources: readonly CalendarSource[]): string =>
 
 export default function CalendarWidget({
   title = "",
+  named = false,
   entries,
   sources = [],
   now,
@@ -39,6 +41,9 @@ export default function CalendarWidget({
 }: {
   // What the calendar is called, "" when it hasn't been.
   title?: string;
+  // Whether that's a calendar's own name, which the card then says has
+  // nothing coming up, over what's beside it (#1248).
+  named?: boolean;
   entries: CalendarEntry[];
   // Where they come from: the calendar, then what's shown beside it. One of
   // those that couldn't be read, or hasn't answered yet, is said.
@@ -62,6 +67,8 @@ export default function CalendarWidget({
   if (hideWhenEmpty && !unreadable && entries.length === 0) return null;
   const missing = missingWords(sources);
   const quiet = !unreadable && !missing;
+  const late = sources.filter((s) => s.late).map((s) => s.id).join(" ");
+  const own = named && !unreadable ? title : "";
   // A finger's 44px on a phone (#819: 16px of 12px text).
   const toPage = pageOpen && (
     <SiteLink
@@ -77,6 +84,7 @@ export default function CalendarWidget({
       <>
         <MiniMonth entries={entries} sources={sources} now={now} />
         {!quiet && <p className="mt-3 text-xs text-ink-60">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}
+        {late && <LateRedraw late={late} drawnAt={now} />}
       </>
     );
     return (
@@ -113,12 +121,13 @@ export default function CalendarWidget({
           {/* By the card's own width, so the board editor shows what the board
               will, whatever width it's dragged to. */}
           <div className="@2xl:hidden">
-            <AgendaList entries={entries} sources={sources} now={now} count={count} quiet={quiet} />
+            <AgendaList entries={entries} sources={sources} now={now} count={count} quiet={quiet} own={own} pageOpen={pageOpen} />
           </div>
           <div className="hidden @2xl:block">
-            <CalendarWeek entries={entries} sources={sources} now={now} quiet={quiet} />
+            <CalendarWeek entries={entries} sources={sources} now={now} quiet={quiet} own={own} pageOpen={pageOpen} />
           </div>
           {missing && <p className={`text-sm text-ink-60 ${entries.length > 0 ? "mt-4" : unreadable ? "mt-2" : ""}`}>{missing}</p>}
+          {late && <LateRedraw late={late} drawnAt={now} />}
         </CardScroll>
       </div>
     </section>

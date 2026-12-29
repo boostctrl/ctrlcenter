@@ -1022,8 +1022,10 @@ export function CalendarFeeds() {
           next, episodes and films at most half of it while there&apos;s
           enough else. From about two thirds it&apos;s the next seven days,
           in two rows or, on a wide screen, side by side: four things to a
-          day, episodes and films the first left out, then the next three
-          things after them.{" "}
+          day, or more where a card you made taller has room, episodes and
+          films the first left out, then the next three things after them.
+          Pressing one opens its day on the calendar page, and each
+          calendar has the same colour in both.{" "}
           <em>Hide when no upcoming events</em> leaves the card out while
           the calendar has none and there&apos;s nothing beside them this
           week. If the calendar can&apos;t be read, admins still see the

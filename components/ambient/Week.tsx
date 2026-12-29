@@ -422,11 +422,13 @@ export default function Week({
                         {day.events.slice(from, to).map((e, n) => (
                           // One that takes the day is marked by its edge,
                           // which hangs outside the column so its name
-                          // starts where the others do (#892).
+                          // starts where the others do (#892), in the colour
+                          // the calendar page has for where it's from.
                           <li
                             key={n}
                             data-event={`${i}:${from + n}`}
                             className={`flex gap-[0.7em] ${EVENT_LINES[lines]} ${e.time ? "" : "-ml-[calc(0.32em+2px)] border-l-2 border-[var(--accent-from)] pl-[0.32em]"}`}
+                            style={!e.time && e.color ? { borderColor: `var(--cal-${e.color})` } : undefined}
                           >
                             <span className={`min-w-[4.4em] shrink-0 whitespace-nowrap text-ink-60 wall-wide:mr-[0.4em] wall-wide:min-w-0 wall-wide:text-[0.88em] ${e.time ? "tabular-nums" : "wall-wide:sr-only"}`}>
                               {e.time || "All day"}

@@ -1,10 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import CalendarWidget from "./CalendarWidget";
 import AgendaList from "./AgendaList";
 import CalendarWeek from "./CalendarWeek";
 import { SOURCE_COLORS, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
 
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("./PrefsProvider", () => ({ useLocalePrefs: () => ({ timezone: "UTC", units: "imperial", zoneTag: "" }) }));
 
 // A Tuesday, noon.
@@ -52,6 +54,39 @@ describe("the calendar card", () => {
     screen.getByText("Still waiting for the episodes coming.");
     expect(screen.queryByText("No upcoming events.")).toBeNull();
   });
+});
+
+// #1248: "Still waiting" stayed for up to a minute after they'd come.
+it("asks again in a few seconds for what hadn't answered, but not under an editor", () => {
+  vi.useFakeTimers();
+  try {
+    const sources: CalendarSource[] = [own, { id: "episodes", kind: "episodes", label: "Episodes", color: 7, late: true }];
+    const card = <CalendarWidget entries={[]} sources={sources} now={NOW} enabled />;
+    const { rerender } = render(<div inert>{card}</div>);
+    act(() => void vi.advanceTimersByTime(4_000));
+    expect(refresh).not.toHaveBeenCalled();
+    rerender(<section>{card}</section>);
+    act(() => void vi.advanceTimersByTime(4_000));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("says a calendar with a name has nothing coming up, over what's beside it", () => {
+  const { rerender } = render(<CalendarWidget title="Bins" named entries={[holiday]} sources={[own, holidays]} now={NOW} enabled />);
+  expect(screen.getAllByText("Nothing coming up on Bins itself.")).toHaveLength(2);
+  rerender(<CalendarWidget title="Bins" named entries={[holiday, timed("a", "Recycling", "2026-12-23T08:00:00Z")]} sources={[own, holidays]} now={NOW} enabled />);
+  expect(screen.queryByText(/Nothing coming up/)).toBeNull();
+  // Nor of one that couldn't be read, which isn't known.
+  rerender(<CalendarWidget title="Bins" named unreadable entries={[holiday]} sources={[own, holidays]} now={NOW} enabled />);
+  expect(screen.queryByText(/Nothing coming up/)).toBeNull();
+});
+
+it("marks a month's day with a dot for each source, in its colour", () => {
+  const blue = timed("a", "Dentist", "2026-12-25T15:00:00Z");
+  const { container } = render(<CalendarWidget view="month" entries={[blue, { ...blue, id: "b" }, holiday]} sources={[{ ...own, color: 6 }, holidays]} now={NOW} enabled />);
+  expect([...container.querySelectorAll<HTMLElement>("[aria-hidden] > [style]")].map((d) => d.style.background).sort()).toEqual(["var(--cal-4)", "var(--cal-6)"]);
 });
 
 describe("the card's list", () => {
@@ -104,6 +139,43 @@ describe("the card's week", () => {
     within(wednesday).getByText("+2 more");
     // What takes the day says what it is, in place of a time.
     within(friday).getByText("Public holiday, United States");
+  });
+
+  it("opens each thing's day on the calendar page, and the day of what it has no room for, where that page is theirs", () => {
+    const busy = Array.from({ length: 6 }, (_, i) => timed(`b${i}`, `Call ${i}`, `2026-12-23T1${i}:00:00Z`));
+    const { rerender } = render(<CalendarWeek entries={[...busy, holiday]} sources={[own, holidays]} now={NOW} pageOpen />);
+    expect(screen.getByRole("link", { name: /Christmas Day/ }).getAttribute("href")).toBe("/calendar?day=2026-12-25");
+    expect(screen.getByRole("link", { name: "+2 more on Wednesday, December 23" }).getAttribute("href")).toBe("/calendar?day=2026-12-23");
+    rerender(<CalendarWeek entries={[...busy, holiday]} sources={[own, holidays]} now={NOW} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    rerender(<AgendaList entries={[holiday]} sources={[own]} now={NOW} count={5} pageOpen />);
+    expect(screen.getByRole("link", { name: /Christmas Day/ }).getAttribute("href")).toBe("/calendar?day=2026-12-25");
+  });
+
+  it("lists as many to a day as a card given a height has room for", () => {
+    const busy = Array.from({ length: 8 }, (_, i) => timed(`b${i}`, `Call ${i}`, `2026-12-23T1${i}:00:00Z`));
+    // Room for six.
+    const sized = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    const drawn = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.querySelectorAll("li li").length * 100;
+    });
+    const shown = vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    try {
+      const card = (sizes: string) => (
+        <div className={sizes}>
+          <div className="card-scroll">
+            <CalendarWeek entries={busy} sources={[own]} now={NOW} />
+          </div>
+        </div>
+      );
+      const { unmount } = render(card("widget-sized"));
+      screen.getByText("+2 more");
+      unmount();
+      render(card(""));
+      screen.getByText("+4 more");
+    } finally {
+      for (const spy of [sized, drawn, shown]) spy.mockRestore();
+    }
   });
 
   it("says where something is", () => {

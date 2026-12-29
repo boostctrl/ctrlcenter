@@ -51,6 +51,8 @@ export type InstanceEditorProps<T extends WidgetType> = {
   checksOn?: boolean;
   // Whether a country is chosen for the site's public holidays (#1229).
   holidaysOn?: boolean;
+  // Whether the Media page is on, for a calendar's episodes and films.
+  mediaOn?: boolean;
   // The integrations, for the integration tiles (#301).
   integrations: TileChoice[];
   // The boards showing it, by name, for a Who sees it to say it changes on

@@ -20,8 +20,8 @@ import { WIDGET_LABELS } from "../layout";
 import { readMediaCard, type MediaRow } from "../media";
 import type { Access } from "../permissions";
 import { isMediaCard, mediaCardAudiences, mediaCardShownTo, type MediaCardType } from "../media-access";
-import { RELEASE_WORDS, addDays, cardDetail, isRelease, type CalendarEntry } from "../calendar-page";
-import { EXTRAS_AHEAD_DAYS, readCalendarExtras } from "../calendar-page-load";
+import { RELEASE_WORDS, SOURCE_COLORS, addDays, cardDetail, isRelease, type CalendarEntry } from "../calendar-page";
+import { EXTRAS_AHEAD_DAYS, calendarColors, readCalendarExtras } from "../calendar-page-load";
 import { fetchFeeds } from "../feed";
 import { skyShown, skyTitle } from "../sky";
 import { readSky } from "../sky-load";
@@ -112,20 +112,17 @@ async function inTime<T>(key: string, read: () => Promise<T>, ms: number): Promi
   return { late, answer: mine.last as { value: T } | undefined };
 }
 
-// "Can't read the calendar", or how many of several.
-function calendarTrouble(unread: number, of: number): string | null {
-  if (unread === 0) return null;
-  if (unread === of) return of === 1 ? "Can't read the calendar" : "Can't read the calendars";
-  return unread === 1 ? "Can't read one of the calendars" : `Can't read ${unread} of the calendars`;
-}
-
-// What's still being read, the same way: "the calendar", or "one of the
+// Which of the board's calendars can't be read, or are still being read, by
+// the names on their cards: "Bins", "Bins and Family" (#1248). By how many
+// where one has none, or there are more: "the calendar", or "one of the
 // calendars" where the rest have answered (#903: with one of two late, the
 // week listed the other's events over "Reading the calendar…").
-function calendarReading(pending: number, of: number): string | null {
-  if (pending === 0) return null;
-  if (pending === of) return of === 1 ? "the calendar" : "the calendars";
-  return pending === 1 ? "one of the calendars" : `${pending} of the calendars`;
+function calendarWords(which: readonly { name?: string }[], of: number): string | null {
+  const names = which.map((c) => c.name?.trim() ?? "");
+  if (names.length === 0) return null;
+  if (names.length <= 2 && names.every(Boolean)) return [...new Set(names)].join(" and ");
+  if (names.length === of) return of === 1 ? "the calendar" : "the calendars";
+  return names.length === 1 ? "one of the calendars" : `${names.length} of the calendars`;
 }
 
 // The Media page's cards on the board (#1202), as a visitor gets them: none
@@ -149,7 +146,8 @@ async function readMedia(types: readonly MediaCardType[], access: Access, deadli
 // countdown's. It follows the name after a comma, so in small letters.
 const weekEvent = (e: CalendarEntry): WeekEvent => {
   const detail = isRelease(e) || e.source === "notices" ? cardDetail(e)?.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) : undefined;
-  return { summary: e.title, start: e.start, allDay: e.allDay, ...(e.end === undefined ? {} : { end: e.end }), ...(e.untilRemoved ? { untilRemoved: true } : {}), ...(detail ? { detail } : {}) };
+  const color = SOURCE_COLORS[e.source as keyof typeof SOURCE_COLORS];
+  return { summary: e.title, start: e.start, allDay: e.allDay, color, ...(e.end === undefined ? {} : { end: e.end }), ...(e.untilRemoved ? { untilRemoved: true } : {}), ...(detail ? { detail } : {}) };
 };
 
 // Theirs in turn, a show's episodes that air together as one: "Shōgun, 3
@@ -291,22 +289,23 @@ export async function loadAmbient({
 
   // The board's calendars as one, an event two of them share listed once.
   // One that hasn't answered yet is neither read nor unreadable.
-  const read = lists.flatMap((l) => (l?.value ? [l.value] : []));
+  const colors = calendars.length > 0 ? await calendarColors(null).catch(() => new Map<string, number>()) : new Map<string, number>();
+  const read = lists.flatMap((l, i) => (l?.value ? [l.value.map((e): WeekEvent => ({ ...e, color: colors.get(calendars[i].id) }))] : []));
   const seen = new Set<string>();
   const events: WeekEvent[] = [];
-  for (const e of [...(read.flat() as WeekEvent[]), ...weekEvents(extras.entries)].sort((a, b) => a.start - b.start)) {
+  for (const e of [...read.flat(), ...weekEvents(extras.entries)].sort((a, b) => a.start - b.start)) {
     const key = `${e.start}|${e.allDay}|${e.summary}`;
     if (seen.has(key)) continue;
     seen.add(key);
     // What the view draws of it, and nothing else it came with.
-    events.push({ summary: e.summary, start: e.start, allDay: e.allDay, ...(e.end === undefined ? {} : { end: e.end }), ...(e.untilRemoved ? { untilRemoved: true } : {}), ...(e.detail ? { detail: e.detail } : {}) });
+    events.push({ summary: e.summary, start: e.start, allDay: e.allDay, ...(e.end === undefined ? {} : { end: e.end }), ...(e.untilRemoved ? { untilRemoved: true } : {}), ...(e.detail ? { detail: e.detail } : {}), ...(e.color ? { color: e.color } : {}) });
     if (events.length >= MAX_EVENTS) break;
   }
   const troubles: string[] = [];
-  const unread = calendarTrouble(lists.filter((l) => l && l.value === null).length, lists.length);
-  if (unread) troubles.push(unread);
+  const unread = calendarWords(calendars.filter((_, i) => lists[i]?.value === null), calendars.length);
+  if (unread) troubles.push(`Can't read ${unread}`);
   for (const s of extras.sources) if (s.unread && RELEASE_WORDS[s.id]) troubles.push(`Can't read ${RELEASE_WORDS[s.id]}`);
-  const reading = calendarReading(lists.filter((l) => l === undefined).length, lists.length);
+  const reading = calendarWords(calendars.filter((_, i) => lists[i] === undefined), calendars.length);
 
   const countdowns: AmbientCountdown[] = of("countdown", parts.countdowns).flatMap((c) => c.items.map(({ label, date }) => ({ label, date })));
   const clocks = of("worldClocks", parts.worldClocks)

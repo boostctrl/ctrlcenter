@@ -223,6 +223,7 @@ function WidgetEditor({
             tiles={context.tiles}
             checksOn={context.checksOn}
             holidaysOn={context.holidaysOn}
+            mediaOn={context.mediaOn}
             integrations={context.integrations}
             boards={context.boards}
             permissions={context.permissions}
