@@ -4,6 +4,7 @@
 // scale, spacing, surfaces and status colors, in every design and scheme.
 import { useId, useState, type ReactNode } from "react";
 import { formatInZone } from "@/lib/datetime";
+import { sizesWhole } from "@/lib/format";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { Glyph, type GlyphName } from "./glyphs";
 import { TONE_DOT, TONE_SOFT, TONE_TEXT, type Tone } from "./tone";
@@ -47,9 +48,10 @@ export function Stat({
         {value}
         {unit && <span className="text-sm font-medium text-ink-50">{unit}</span>}
       </span>
-      {/* Two lines on a phone's narrow tiles rather than one cut short, as a
-          list's rows do (#772, #870). */}
-      {hint && <span className="text-xs text-ink-50 max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] sm:truncate">{hint}</span>}
+      {/* Two lines where it's narrow rather than one cut short, as a list's
+          rows do (#772, #870): a phone's tiles, and a tablet's, which cut a
+          speed's unit off (#1134). */}
+      {hint && <span className="text-xs text-ink-50 line-clamp-2 [overflow-wrap:anywhere]">{typeof hint === "string" ? sizesWhole(hint) : hint}</span>}
       {visual && <div className="mt-1.5">{visual}</div>}
     </div>
   );

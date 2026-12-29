@@ -3,7 +3,7 @@
 // #301). No React, no "use client", so a server module can call these.
 
 // A figure in the largest unit it's at least one of, once rounded (999.6 GB
-// is 1.0 TB, not 1000 GB), one decimal under 10.
+// is 1.0 TB, not 1000 GB), one decimal under 10 (9.96 is 10, not 10.0).
 function inUnits(bytes: number, step: number, units: readonly string[]): string {
   let value = bytes;
   let u = 0;
@@ -11,7 +11,7 @@ function inUnits(bytes: number, step: number, units: readonly string[]): string 
     value /= step;
     u++;
   }
-  const rounded = value >= 10 || u === 0 ? Math.round(value) : value.toFixed(1);
+  const rounded = value >= 9.95 || u === 0 ? Math.round(value) : value.toFixed(1);
   return `${rounded} ${units[u]}`;
 }
 
@@ -23,6 +23,10 @@ export const formatBytes = (bytes: number): string => inUnits(bytes, 1024, ["B",
 // "18 TB": counted in 1,000s, for what's sold or shown so where it comes
 // from: Unraid's array and its disks, and a file as most computers list it.
 export const formatDecimalBytes = (bytes: number): string => inUnits(bytes, 1000, ["B", "KB", "MB", "GB", "TB", "PB"]);
+
+// Words with each size's figure kept on its unit's line: "18" ended one, and
+// "TiB in all" began the next.
+export const sizesWhole = (words: string): string => words.replace(/(\d) (?=[KMGTP]?i?B\b)/g, "$1\u00a0");
 
 // "1.2 MiB/s".
 export function formatSpeed(bytesPerSecond: number): string {

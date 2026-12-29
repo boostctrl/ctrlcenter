@@ -41,7 +41,7 @@ Only `ADMIN_PASSWORD` is required.
 | `CONFIG_PATH` | Where the config file is. Everything else CtrlCenter stores goes beside it. Default: `/config/config.yaml`. |
 | `CTRLCENTER_WEATHER_API` | Where the server gets the weather. Point it at your own [Open-Meteo](https://open-meteo.com/en/docs) if you run one. Default: `https://api.open-meteo.com`. |
 | `CTRLCENTER_HOST_PROC` | Where the [System stats card](/guide/boards/#system-stats-card) looks for the host's `/proc`. Default: `/host/proc`. |
-| `CTRLCENTER_ICON_CACHE_MAX_BYTES` | How much space saved icons may take. Default: `67108864` (64 MB). |
+| `CTRLCENTER_ICON_CACHE_MAX_BYTES` | How much space saved icons may take. Default: `67108864` (64 MiB). |
 | `PORT` | The port CtrlCenter listens on inside the container. The healthcheck follows it. Default: `3000`. |
 | `LOG_LEVEL` | How much goes in the log: `debug`, `info`, `warn` or `error`. Default: `info`. |
 
