@@ -3,6 +3,8 @@ import { calendarSchema } from "./schema/widgets";
 import {
   addDays,
   aheadRows,
+  isDay,
+  weekKeyDay,
   canPage,
   clampDay,
   dayBounds,
@@ -258,6 +260,18 @@ describe("a day's entries (#839)", () => {
     expect(entryDays(notice, "Pacific/Auckland", FROM, TO, now).at(-1)).toBe("2026-12-18");
   });
 
+  // A season out at once was every line of a board's card (#1386).
+  it("lists a show's episodes on a day as one, on a card as on the page", () => {
+    const now = at("2026-12-17T12:00Z");
+    const ep = (id: string, start: string, show: number, episode: number) => entry({ id, source: "episodes", title: `Show ${show}`, start: at(start), detail: `S01E0${episode}`, show, season: 1, episode });
+    const rows = aheadRows([ep("a", "2026-12-18T01:00Z", 0, 1), ep("b", "2026-12-18T02:00Z", 0, 2), ep("c", "2026-12-18T03:00Z", 1, 1), ep("d", "2026-12-19T01:00Z", 0, 3)], now, "UTC");
+    expect(rows.map((r) => [r.iso, r.entry.title, r.entry.detail])).toEqual([
+      ["2026-12-18", "Show 0", "2 episodes · S01E01–\u2060E02"],
+      ["2026-12-18", "Show 1", "S01E01"],
+      ["2026-12-19", "Show 0", "S01E03"],
+    ]);
+  });
+
   // Its start is the site's today, which is yesterday or tomorrow elsewhere.
   it("puts one with no start on the reader's today, in any zone", () => {
     const notice = entry({ id: "slow", source: "notices", title: "Slow uploads", start: at("2026-12-17T00:00Z"), allDay: true, untilRemoved: true });
@@ -344,12 +358,27 @@ describe("paging the views (#839)", () => {
     expect(canPage("week", "2027-01-18", 1, first, last, "monday")).toBe(false);
   });
 
+  it("goes to the ends of a week, as far as its month goes (#1244)", () => {
+    expect(weekKeyDay("Home", "2026-12-17")).toBe("2026-12-13");
+    expect(weekKeyDay("End", "2026-12-17", "monday")).toBe("2026-12-20");
+    expect(weekKeyDay("Home", "2026-12-02")).toBe("2026-12-01");
+    expect(weekKeyDay("End", "2026-12-30")).toBe("2026-12-31");
+    expect(weekKeyDay("ArrowLeft", "2026-12-17")).toBeNull();
+  });
+
+  it("knows a real date from what else an address may hold", () => {
+    expect(["2026-12-17", "2028-02-29"].every(isDay)).toBe(true);
+    expect(["2026-02-29", "2026-13-01", "2026-1-1", "", "today", "2026-12-17T00:00"].some(isDay)).toBe(false);
+  });
+
   it("heads each view with what it shows", () => {
+    // A date is kept on one line (#1244).
+    const label = (...of: Parameters<typeof viewLabel>) => viewLabel(...of).replaceAll("\u00a0", "~");
     expect(viewLabel("month", "2026-12-17")).toBe("December 2026");
-    expect(viewLabel("week", "2026-12-17")).toBe("Dec 13 – 19, 2026");
-    expect(viewLabel("week", "2026-12-31")).toBe("Dec 27, 2026 – Jan 2, 2027");
-    expect(viewLabel("week", "2026-12-17", "monday")).toBe("Dec 14 – 20, 2026");
-    expect(viewLabel("week", "2026-11-30")).toBe("Nov 29 – Dec 5, 2026");
+    expect(label("week", "2026-12-17")).toBe("Dec~13 – 19,~2026");
+    expect(label("week", "2026-12-31")).toBe("Dec~27,~2026 – Jan~2,~2027");
+    expect(label("week", "2026-12-17", "monday")).toBe("Dec~14 – 20,~2026");
+    expect(label("week", "2026-11-30")).toBe("Nov~29 – Dec~5,~2026");
     expect(viewLabel("agenda", "2026-12-17")).toBe("From Thursday, December 17");
   });
 });

@@ -145,6 +145,17 @@ describe("an event's notes and its calendar's name (#839)", () => {
     expect(event.description).toBe("Bring the form.\nAsk about, and book; the next one.");
   });
 
+  it("puts an event's own address at the top of its notes, unless they have it (#1244)", () => {
+    const notes = (...lines: string[]) => parseICS(feed("BEGIN:VEVENT", "SUMMARY:Call", "DTSTART:20260630T120000Z", ...lines, "END:VEVENT"))[0].description;
+    expect(notes("URL:https://meet.example/abc", "DESCRIPTION:Bring tea")).toBe("https://meet.example/abc\n\nBring tea");
+    expect(notes("URL;VALUE=URI:https://meet.example/abc")).toBe("https://meet.example/abc");
+    expect(notes("DESCRIPTION:Join at https://meet.example/abc", "URL:https://meet.example/abc")).toBe("Join at https://meet.example/abc");
+    // Only an address a browser opens, and none with a sign-in in it.
+    expect(notes("URL:message:%3Cabc%3E", "DESCRIPTION:Bring tea")).toBe("Bring tea");
+    expect(notes("URL:javascript:alert(1)")).toBeUndefined();
+    expect(notes(`URL:https://meet.example/${"a".repeat(600)}`)).toBeUndefined();
+  });
+
   it("takes the markup out of notes written as HTML", () => {
     expect(descriptionText("<p>Agenda:</p><ul><li>Budget &amp; rota</li><li>3 &lt; 4</li></ul>See <a href=\"https://example.com\">the doc</a><br>Thanks")).toBe(
       "Agenda:\nBudget & rota\n3 < 4\nSee the doc (https://example.com)\nThanks"

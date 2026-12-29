@@ -61,6 +61,15 @@ export default function CalendarWidget({
   if (hideWhenEmpty && !unreadable && entries.length === 0) return null;
   const missing = missingWords(sources);
   const quiet = !unreadable && !missing;
+  // A finger's 44px on a phone (#819: 16px of 12px text).
+  const toPage = pageOpen && (
+    <SiteLink
+      href="/calendar"
+      className="inline-flex shrink-0 items-center text-xs text-ink-45 transition-colors hover:text-ink-80 on-phone:min-h-11 on-phone:text-sm off-phone:pointer-coarse:-my-3.5 off-phone:pointer-coarse:min-h-11"
+    >
+      View calendar
+    </SiteLink>
+  );
 
   if (view === "month") {
     const month = (
@@ -71,7 +80,7 @@ export default function CalendarWidget({
     );
     return (
       <section>
-        {showTitle && <SectionTitle>{title || "Calendar"}</SectionTitle>}
+        {showTitle && <SectionTitle action={toPage}>{title || "Calendar"}</SectionTitle>}
         {pageOpen ? (
           <SiteLink href="/calendar" className="glass-card card-wash block p-6 transition-colors hover:bg-fg/[0.03]">
             {month}
@@ -86,19 +95,7 @@ export default function CalendarWidget({
   return (
     <section>
       {showTitle && (
-        <SectionTitle
-          action={
-            // A finger's 44px on a phone (#819: 16px of 12px text).
-            pageOpen && <SiteLink
-              href="/calendar"
-              className="inline-flex shrink-0 items-center text-xs text-ink-45 transition-colors hover:text-ink-80 on-phone:min-h-11 on-phone:text-sm off-phone:pointer-coarse:-my-3.5 off-phone:pointer-coarse:min-h-11"
-            >
-              View calendar
-            </SiteLink>
-          }
-        >
-          {title || "Upcoming"}
-        </SectionTitle>
+        <SectionTitle action={toPage}>{title || "Upcoming"}</SectionTitle>
       )}
       <div className="glass-card @container p-6">
         {/* First, so the days under it aren't taken for free ones. */}

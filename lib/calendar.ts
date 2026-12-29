@@ -9,6 +9,7 @@
 // RFC 5545 recurrence parts.
 
 import type { WeekStart } from "./datetime";
+import { isWebAddress } from "./urls";
 
 export type CalendarEvent = {
   summary: string;
@@ -549,10 +550,13 @@ export function expandRecurring(
   return out;
 }
 
+// A longer one than this is more tracking than address.
+const MAX_URL = 500;
+
 // Parse every VEVENT in an .ics document into events (unsorted, unfiltered).
 export function parseICS(text: string): CalendarEvent[] {
   const events: CalendarEvent[] = [];
-  let cur: Partial<CalendarEvent> | null = null;
+  let cur: (Partial<CalendarEvent> & { url?: string }) | null = null;
   for (const line of unfold(text)) {
     if (line === "BEGIN:VEVENT") {
       cur = {};
@@ -570,7 +574,10 @@ export function parseICS(text: string): CalendarEvent[] {
           allDay: cur.allDay ?? false,
           location: cur.location,
         };
-        if (cur.description) ev.description = cur.description;
+        // The event's own web address (URL) goes with its notes, unless
+        // they give it already (#1244).
+        const notes = cur.url && !cur.description?.includes(cur.url) ? [cur.url, cur.description].filter(Boolean).join("\n\n") : cur.description;
+        if (notes) ev.description = notes;
         if (cur.cancelled) ev.cancelled = true;
         if (cur.rrule) {
           ev.rrule = cur.rrule;
@@ -593,6 +600,7 @@ export function parseICS(text: string): CalendarEvent[] {
     if (p.name === "SUMMARY") cur.summary = unescapeText(p.value);
     else if (p.name === "LOCATION") cur.location = unescapeText(p.value) || undefined;
     else if (p.name === "DESCRIPTION") cur.description = descriptionText(p.value) || undefined;
+    else if (p.name === "URL") cur.url = isWebAddress(p.value) && p.value.length <= MAX_URL ? p.value.trim() : undefined;
     else if (p.name === "UID") cur.uid = p.value.trim();
     else if (p.name === "STATUS") cur.cancelled = p.value.trim().toUpperCase() === "CANCELLED";
     else if (p.name === "RRULE") {

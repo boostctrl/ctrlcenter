@@ -201,6 +201,12 @@ export function monthWeeks(day: string, starts: WeekStart = "sunday"): string[][
   return weeks;
 }
 
+// Whether text from outside (the page's address) is a real date.
+export function isDay(text: string): boolean {
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : NaN;
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === text;
+}
+
 // A date held inside a range.
 export function clampDay(iso: string, from: string, to: string): string {
   return iso < from ? from : iso > to ? to : iso;
@@ -300,24 +306,29 @@ export function entriesByDay(
         a.title.localeCompare(b.title)
     );
 
-    // Group after sorting in the reader's zone. A single episode keeps
-    // its own title and time. Never mutate entries shared with another view.
-    const shows = new Map<number, CalendarEntry[]>();
-    for (const e of list) {
-      if (e.show === undefined) continue;
-      const group = shows.get(e.show);
-      if (group) group.push(e);
-      else shows.set(e.show, [e]);
-    }
-    if (shows.size) {
-      days.set(day, list.flatMap((e) => {
-        const group = e.show === undefined ? undefined : shows.get(e.show);
-        if (!group || group.length === 1) return [e];
-        return e === group[0] ? [{ ...e, detail: episodeGroupDetail(group), lastStart: group[group.length - 1].start }] : [];
-      }));
-    }
+    // Group after sorting in the reader's zone.
+    days.set(day, joinEpisodes(list));
   }
   return days;
+}
+
+// A day's entries with each show's episodes as one, in the first's place. A
+// single episode keeps its own title and time. Never mutates entries shared
+// with another view.
+function joinEpisodes(list: CalendarEntry[]): CalendarEntry[] {
+  const shows = new Map<number, CalendarEntry[]>();
+  for (const e of list) {
+    if (e.show === undefined) continue;
+    const group = shows.get(e.show);
+    if (group) group.push(e);
+    else shows.set(e.show, [e]);
+  }
+  if (shows.size === 0) return list;
+  return list.flatMap((e) => {
+    const group = e.show === undefined ? undefined : shows.get(e.show);
+    if (!group || group.length === 1) return [e];
+    return e === group[0] ? [{ ...e, detail: episodeGroupDetail(group), lastStart: group[group.length - 1].start }] : [];
+  });
 }
 
 // Whether an entry is over at `now`, for a reader in `timeZone`: a timed one
@@ -337,15 +348,18 @@ export type AheadRow = { entry: CalendarEntry; iso: string };
 export function aheadRows(entries: readonly CalendarEntry[], now: number, timeZone: string): AheadRow[] {
   const zone = isValidTimeZone(timeZone) ? timeZone : "UTC";
   const today = dayKeyAt(now, zone);
-  return entries
+  const rows = entries
     .filter((e) => !entryOver(e, now, zone))
     .map((entry) => {
       const [first] = entrySpan(entry, zone, now);
       const iso = first < today ? today : first;
       return { entry, iso, whole: entry.allDay || first < iso };
     })
-    .sort((a, b) => a.iso.localeCompare(b.iso) || Number(b.whole) - Number(a.whole) || (a.whole ? 0 : a.entry.start - b.entry.start))
-    .map(({ entry, iso }) => ({ entry, iso }));
+    .sort((a, b) => a.iso.localeCompare(b.iso) || Number(b.whole) - Number(a.whole) || (a.whole ? 0 : a.entry.start - b.entry.start));
+  // A season out in a day is one of the few a card lists, not all of them.
+  const days = new Map<string, CalendarEntry[]>();
+  for (const { entry, iso } of rows) days.set(iso, [...(days.get(iso) ?? []), entry]);
+  return [...days].flatMap(([iso, list]) => joinEpisodes(list).map((entry) => ({ entry, iso })));
 }
 
 // A row's day as a list says it ("Today", "Tomorrow", "Wed, Jul 1"), and its
@@ -459,6 +473,14 @@ export function monthKeyDay(key: string, day: string): string | null {
   return same < last ? same : last;
 }
 
+// The day Home or End goes to from `day` in a month's grid: its week's first
+// or last, as far as the month goes (#1244).
+export function weekKeyDay(key: string, day: string, starts: WeekStart = "sunday"): string | null {
+  if (key !== "Home" && key !== "End") return null;
+  const within = weekOf(day, starts).filter((d) => d.slice(0, 7) === day.slice(0, 7));
+  return key === "Home" ? within[0] : within[within.length - 1];
+}
+
 // A time of day in a zone: "3:00 PM".
 export const clock = (ms: number, timeZone: string, format: TimeFormat = "12h") => normalizeIntlSpaces(formatInZone(new Date(ms), timeZone, timeOpts(format)));
 
@@ -559,6 +581,10 @@ export function pageDay(view: CalendarViewId, day: string, step: -1 | 1, from: s
   return view === "month" ? monthStart(day, step) : addDays(day, 7 * step);
 }
 
+// The words of a date kept on one line: a phone's heading broke "Jan 3, 2027"
+// after "Jan" (#1244).
+const together = (s: string) => s.replace(/ /g, "\u00a0");
+
 // What a view is showing, as its heading says it: "December 2026",
 // "Dec 13 – 19, 2026", "From Thursday, December 17".
 export function viewLabel(view: CalendarViewId, day: string, starts: WeekStart = "sunday"): string {
@@ -568,7 +594,7 @@ export function viewLabel(view: CalendarViewId, day: string, starts: WeekStart =
   const [a, b] = [week[0], week[6]];
   const year = a.slice(0, 4) === b.slice(0, 4) ? {} : ({ year: "numeric" } as const);
   const to = a.slice(0, 7) === b.slice(0, 7) ? formatDay(b, { day: "numeric" }) : formatDay(b, { month: "short", day: "numeric" });
-  return `${formatDay(a, { month: "short", day: "numeric", ...year })} – ${to}, ${b.slice(0, 4)}`;
+  return `${together(formatDay(a, { month: "short", day: "numeric", ...year }))} – ${together(`${to}, ${b.slice(0, 4)}`)}`;
 }
 
 // ---- What the device remembers ----------------------------------------------

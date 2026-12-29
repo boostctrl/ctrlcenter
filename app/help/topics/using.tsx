@@ -654,17 +654,20 @@ export function Pages() {
             its week starts from today, with the days before it under{" "}
             <strong>Earlier this week</strong>. In
             the month, pick a day for everything on it, with that day&apos;s
-            sun and moon; on a phone each day shows a dot for each of its
+            sun and moon, or one of the next month&apos;s to turn to it; on a phone each day shows a dot for each of its
             first three events, and the day you press is listed under the
             month. With the keyboard the
             month is one stop: the arrow keys move between its days, on
-            into the months either side, <Kbd>Page Up</Kbd> and{" "}
+            into the months either side, <Kbd>Home</Kbd> and <Kbd>End</Kbd>{" "}
+            go to the ends of a week, <Kbd>Page Up</Kbd> and{" "}
             <Kbd>Page Down</Kbd> go a month at a time, and{" "}
             <Kbd>Enter</Kbd> picks a day. Each calendar and each kind of date
             has a color and a chip: press a chip to hide it or show it
             again (on a phone, the chips fold under a <strong>Showing</strong> button). Press an event for its details: its time in your own time
             zone, its place, its notes, with any links in them, and which calendar it&apos;s from. The
-            view and what you hid are remembered in this browser.
+            view and what you hid are remembered in this browser, and the day
+            you turned to is in the page&apos;s address, so Back comes back to
+            it. Left open, the page brings itself up to date.
           </li>
           <li>
             <A href="/media">Media</A> shows what&apos;s new to watch and

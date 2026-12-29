@@ -2,7 +2,7 @@
 
 import { useRef, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
-import { canPage, formatDay, monthKeyDay, monthWeeks, weekdayNames, type CalendarEntry } from "@/lib/calendar-page";
+import { canPage, entryTimeOn, formatDay, monthKeyDay, monthWeeks, weekKeyDay, weekdayNames, type CalendarEntry } from "@/lib/calendar-page";
 import { footPadding } from "@/components/inSight";
 import { useLocalePrefs } from "@/components/PrefsProvider";
 import { useRovingFocus } from "@/components/useRovingFocus";
@@ -46,8 +46,8 @@ export default function MonthView({
   // it there, with the focus on its list.
   onTurn: (day: string, pick?: boolean) => void;
 }) {
-  const { data, byDay, today, sources, open } = useCalendar();
-  const rove = useRovingFocus<HTMLDivElement>({ grid: true, hint: "Arrow keys move between the days, Page Up and Page Down between months." });
+  const { data, byDay, today, sources, open, timezone, timeFormat } = useCalendar();
+  const rove = useRovingFocus<HTMLDivElement>({ grid: true, hint: "Arrow keys move between the days, Home and End to the week's ends, Page Up and Page Down between months." });
   const { weekStart } = useLocalePrefs();
   const weeks = monthWeeks(month, weekStart);
   const inMonth = (day: string) => day.slice(0, 7) === month.slice(0, 7);
@@ -62,7 +62,14 @@ export default function MonthView({
   // scroll instead.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const from = (e.target as HTMLElement).dataset.calendarDay;
-    const to = from && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey ? monthKeyDay(e.key, from) : null;
+    const plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+    const end = from && plain ? weekKeyDay(e.key, from, weekStart) : null;
+    if (end) {
+      e.preventDefault();
+      grid.current?.querySelector<HTMLElement>(`[data-calendar-day="${end}"]`)?.focus();
+      return;
+    }
+    const to = from && plain ? monthKeyDay(e.key, from) : null;
     if (!to || inMonth(to)) return rove.props.onKeyDown(e);
     e.preventDefault();
     if (canTurn(to)) onTurn(to);
@@ -70,7 +77,8 @@ export default function MonthView({
 
   const canTurn = (to: string) => canPage("month", month, to < month ? -1 : 1, data.from, data.to);
   const count = (n: number) => (n === 0 ? "" : n === 1 ? ", 1 event" : `, ${n} events`);
-  const chip = (e: CalendarEntry) => (
+  // Two of the same name on a day are told apart by their times (#1244).
+  const chip = (e: CalendarEntry, day: string, twice: boolean) => (
     <li key={e.id} className="min-w-0">
       {/* Reached from the day's own list by the keyboard, so a month isn't
           a hundred Tab stops. */}
@@ -86,7 +94,10 @@ export default function MonthView({
             line of its own, and the day's panel goes beside the month
             only where its cells stay wide enough for that to be rare. */}
         <SourceDot source={sources.get(e.source)} className="mt-[0.3em] h-1.5 w-1.5" />
-        <span className="line-clamp-2 min-w-0 hyphens-auto break-words">{e.title}</span>
+        <span className="line-clamp-2 min-w-0 hyphens-auto break-words" suppressHydrationWarning>
+          {twice && !e.allDay && <span className="text-ink-60">{entryTimeOn(e, day, timezone, timeFormat)} </span>}
+          {e.title}
+        </span>
       </button>
     </li>
   );
@@ -117,13 +128,15 @@ export default function MonthView({
                 <div className="flex items-center justify-between gap-1 max-sm:h-full type-cell">
                   <button
                     type="button"
-                    data-rove-item
+                    {...(within ? { "data-rove-item": "" } : { tabIndex: -1 })}
                     data-calendar-day={day}
-                    disabled={!within}
+                    disabled={!within && !canTurn(day)}
                     aria-pressed={isSelected}
                     aria-current={isToday ? "date" : undefined}
                     aria-label={`${formatDay(day)}${count(entries.length)}`}
                     onClick={() => {
+                      // A day of the month before or after turns to it.
+                      if (!within) return onTurn(day, true);
                       flushSync(() => onPick(day));
                       bringIntoView(panel.current, grid.current);
                     }}
@@ -163,7 +176,7 @@ export default function MonthView({
                     Year's Day isn't blank at December's end (#1150). */}
                 {entries.length > 0 && (
                   <ul className="hidden min-w-0 flex-col gap-0.5 sm:flex type-cell" suppressHydrationWarning>
-                    {entries.slice(0, CELL_LISTED).map(chip)}
+                    {entries.slice(0, CELL_LISTED).map((e) => chip(e, day, entries.some((o) => o !== e && o.title === e.title)))}
                     {/* Past the last month there is, a day can't be opened. */}
                     {entries.length > CELL_LISTED && !within && !canTurn(day) && (
                       <li className="px-1.5 py-0.5 text-xs text-ink-60 @max-[5.5rem]:px-0">+{entries.length - CELL_LISTED} more</li>

@@ -51,7 +51,7 @@ export default function AgendaList({
                       beside the title's first line, which the day beside it
                       is level with, where large text gives it two. */}
                   {sources.length > 1 && <SourceDot source={by.get(e.source)} className="mt-[calc(0.5lh-0.25rem)] h-2 w-2 self-start" />}
-                  <span className="self-baseline truncate type-wrap">{e.title}</span>
+                  <span className="line-clamp-2 min-w-0 self-baseline [overflow-wrap:anywhere] type-wrap">{e.title}</span>
                 </p>
                 {said && <p className={`truncate text-xs text-ink-45 type-wrap ${sources.length > 1 ? "pl-4" : ""}`}>{said}</p>}
               </div>

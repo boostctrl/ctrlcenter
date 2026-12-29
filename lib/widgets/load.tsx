@@ -19,7 +19,7 @@ import SectionTitle from "@/components/SectionTitle";
 import { asCalendar, lastReadFailed, readCalendar, readCalendarRange } from "../calendar-fetch";
 import { FEED_COLORS, LATER_LISTED, aheadRows, entryOver, entrySpan, eventEntries, listPicks, weekPicks, type CalendarEntry, type CalendarSource } from "../calendar-page";
 import { readCalendarExtras } from "../calendar-page-load";
-import { dayKeyAt } from "../calendar";
+import { buildMonthGrid, dayKeyAt } from "../calendar";
 import { fetchFeeds, knownFeedTitle } from "../feed";
 import { pictureSrc } from "../feed-picture";
 import { cardForecast, fetchForecast, fetchWeather } from "../weather";
@@ -211,7 +211,8 @@ const LOADERS: Loader[] = [
     // address has is left to it.
     const listed = new Set<string>();
     const left = new Set<string>();
-    const keyOf = (e: CalendarEntry) => `${e.source}|${e.start}|${e.title}|${e.detail ?? ""}`;
+    // A show's episodes on a day are one thing, joined or not.
+    const keyOf = (e: CalendarEntry) => (e.show === undefined ? `${e.source}|${e.start}|${e.title}|${e.detail ?? ""}` : `${e.source}|${dayKeyAt(e.start, zone)}|${e.title}`);
     calendars.forEach((cal, i) => {
       const { read, answer, hides } = answers[i];
       const month = cal.homeView === "month";
@@ -239,6 +240,9 @@ const LOADERS: Loader[] = [
       if (answer.late) {
         if (hides) return void unanswered.push(cal.id);
         const showTitle = showsTitle(ctx, cal.id);
+        // A month's rows are as tall as its days are wide, up to 3.5rem.
+        const weeks = month ? buildMonthGrid(t, zone, 0, ctx.settings.weekStart).weeks.length : 0;
+        const monthHeight = (day: number) => `${7 + weeks * day + (weeks - 1) * 0.25}rem`;
         nodes[cal.id] = (
           <Suspense
             fallback={
@@ -247,7 +251,8 @@ const LOADERS: Loader[] = [
               <Pending
                 title={title || (month ? "Calendar" : "Upcoming")}
                 showTitle={showTitle}
-                height={month ? "19rem" : `${3 + cal.count * 3.4}rem`}
+                height={month ? monthHeight(2.5) : `${3 + cal.count * 3.4}rem`}
+                mid={month ? monthHeight(3.5) : undefined}
                 wide={month ? undefined : "14rem"}
               />
             }

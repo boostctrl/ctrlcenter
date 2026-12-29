@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { dayKeyAt } from "@/lib/calendar";
 import {
   CALENDAR_VIEWS,
   canPage,
   clampDay,
   entriesByDay,
+  isDay,
   monthStart,
   pageDay,
   viewDay,
@@ -23,6 +24,7 @@ import { buttonClasses } from "@/lib/buttons";
 import { settingsCardId } from "@/lib/nav";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
 import { useLocalePrefs } from "@/components/PrefsProvider";
+import { LIVE_CARD_MS, useLiveTiles } from "@/components/useLiveTiles";
 import AddCalendar from "./AddCalendar";
 import AgendaView from "./AgendaView";
 import EntryDetails from "./EntryDetails";
@@ -45,6 +47,15 @@ const CALENDAR_SETTINGS_CARD = "Calendar page";
 // after twelve). Others late later, such as one just added, get as many.
 const LATE_REDRAW_MS = 3_000;
 const LATE_REDRAWS = 4;
+// The day the views are turned to, in the address: Back from an app opened
+// in this tab forgot the month (#1244), and it can be sent to someone.
+const DAY_PARAM = "day";
+function sayDay(day: string | null) {
+  const url = new URL(window.location.href);
+  if (day) url.searchParams.set(DAY_PARAM, day);
+  else url.searchParams.delete(DAY_PARAM);
+  window.history.replaceState(null, "", url);
+}
 
 // The calendar page (#839), under its heading: today's header, then the
 // month, the week or the agenda of everything the page was sent, with a
@@ -79,11 +90,23 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
     }, LATE_REDRAW_MS);
     return () => clearTimeout(timer);
   }, [late, data.now, router]);
+  // Left open, it's drawn again as a board with a calendar on it is: it kept
+  // the events, and the site's settings, it was opened with (#1244).
+  useLiveTiles(LIVE_CARD_MS, useCallback(() => router.refresh(), [router]));
 
   // The day the views are turned to (today until they're paged), the day
   // picked in the month, and the entry whose details are open.
-  const [turned, setTurned] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  const asked = useSearchParams().get(DAY_PARAM);
+  const [turned, setTurnedTo] = useState<string | null>(asked && isDay(asked) ? clampDay(asked, data.from, data.to) : null);
+  const setTurned = (day: string | null) => {
+    setTurnedTo(day);
+    sayDay(day);
+  };
+  const [picked, setPicked] = useState<string | null>(turned);
+  const pick = (day: string) => {
+    setPicked(day);
+    sayDay(day);
+  };
   const [opened, setOpened] = useState<CalendarEntry | null>(null);
   const turnedTo = turned ?? today;
   // An admin with no calendar is offered to add one, onto a board they
@@ -271,7 +294,7 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
         {view !== "agenda" && !canPage(view, day, 1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further than this {view}.</p>}
         {view !== "agenda" && !canPage(view, day, -1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further back than this {view}.</p>}
 
-        {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={setPicked} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day, weekStart)[0]} day={day} /> : <AgendaView key={day} from={day} />}
+        {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={pick} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day, weekStart)[0]} day={day} /> : <AgendaView key={day} from={day} />}
       </div>
     );
   };

@@ -206,6 +206,19 @@ function onceADay(rows: readonly ArrRelease[]): ArrRelease[] {
   return [...byDay.values()];
 }
 
+// Each episode with a number for its show, by which a day's are joined into
+// one: the reader's clock decides which share a day. The numbers are the
+// page's own, so no service's identifiers leave the server.
+function episodeRows(rows: readonly ArrRelease[]): EntryRow[] {
+  const shows = new Map<string, number>();
+  return rows.map((r) => {
+    const key = r.series ?? r.title;
+    if (!shows.has(key)) shows.set(key, shows.size);
+    return { ...releaseRow(r), show: shows.get(key), season: r.season, episode: r.episode };
+  });
+}
+const releaseRow = (r: ArrRelease): EntryRow => ({ title: r.title, start: r.at, allDay: r.allDay, ...(r.detail ? { detail: r.detail } : {}) });
+
 // What the page shows beside its calendars, for a calendar's card on a
 // board and a kiosk's week (#1224): the kinds the card is set to, from
 // today on, each to the people the page shows it to and nobody else.
@@ -250,9 +263,10 @@ export async function readCalendarExtras(
       const read = releases[kind];
       if (!read) continue;
       const until = kind === "episodes" && opts.aheadDays === undefined ? utc(addDays(today, EPISODES_AHEAD_DAYS + 1)) : toMs;
+      const due = (r: ArrRelease) => inRange(r.at) && r.at <= until;
       add(
         { ...builtIn(kind), ...(read.unread ? { unread: true } : read.late ? { late: true } : {}) },
-        (kind === "movies" ? onceADay(read.rows) : read.rows).filter((r) => inRange(r.at) && r.at <= until).map((r) => ({ title: r.title, start: r.at, allDay: r.allDay, ...(r.detail ? { detail: r.detail } : {}) }))
+        kind === "movies" ? onceADay(read.rows).filter(due).map(releaseRow) : episodeRows(read.rows.filter(due))
       );
     }
   }
@@ -369,28 +383,16 @@ export async function loadCalendarPage(
   }
 
   // What Sonarr and Radarr have coming.
-  const release = (r: ArrRelease) => ({ title: r.title, start: r.at, allDay: r.allDay, ...(r.detail ? { detail: r.detail } : {}) });
   // One that couldn't be read, or hadn't answered, is marked so, as a
   // calendar is.
   const unread = (r: Releases) => (r.unread ? { unread: true } : r.late ? { late: true } : {});
   if (releases.episodes) {
     sources.push({ id: "episodes", kind: "episodes", label: "Episodes", color: SOURCE_COLORS.episodes, ...unread(releases.episodes) });
-    // The viewer's clock decides which episodes share a day. Give each
-    // show a page-local number so no service identifiers leave the server.
-    const shows = new Map<string, number>();
-    add(
-      "episodes",
-      "e",
-      releases.episodes.rows.filter((r) => inRange(r.at)).map((r) => {
-        const key = r.series ?? r.title;
-        if (!shows.has(key)) shows.set(key, shows.size);
-        return { ...release(r), show: shows.get(key), season: r.season, episode: r.episode };
-      })
-    );
+    add("episodes", "e", episodeRows(releases.episodes.rows.filter((r) => inRange(r.at))));
   }
   if (releases.movies) {
     sources.push({ id: "movies", kind: "movies", label: "Films", color: SOURCE_COLORS.movies, ...unread(releases.movies) });
-    add("movies", "m", onceADay(releases.movies.rows).filter((r) => inRange(r.at)).map(release));
+    add("movies", "m", onceADay(releases.movies.rows).filter((r) => inRange(r.at)).map(releaseRow));
   }
 
   // The sun and the moon on each date, at the site's place, by its clock:

@@ -23,8 +23,21 @@ describe("the addresses in an event's notes (#1150)", () => {
       expect(links(text), text).toEqual(["https://a.example/x"]);
     }
   });
-  it("links nothing but the web, and no address that was cut", () => {
-    expect(links("javascript:alert(1) ftp://a.example mailto:a@a.example https://")).toEqual([]);
+  it("links an address written without its https://, and an email address (#1244)", () => {
+    expect(linkParts("See www.example.com/a, or write to anna.b+tea@mail.example.org.")).toEqual([
+      { text: "See " },
+      { text: "www.example.com/a", href: "https://www.example.com/a" },
+      { text: ", or write to " },
+      { text: "anna.b+tea@mail.example.org", href: "mailto:anna.b+tea@mail.example.org" },
+      { text: "." },
+    ]);
+    expect(links("mailto:a@a.example")).toEqual(["mailto:a@a.example"]);
+    // One address, not a second inside it.
+    expect(links("https://www.example.com/@anna@social.example")).toEqual(["https://www.example.com/@anna@social.example"]);
+    expect(links("www. nothing, @anna, 3 @ 4.50, a@b")).toEqual([]);
+  });
+  it("links nothing but the web and email, and no address that was cut", () => {
+    expect(links("javascript:alert(1) ftp://a.example https://")).toEqual([]);
     expect(links("https://a.example/very-lo…")).toEqual([]);
   });
 });

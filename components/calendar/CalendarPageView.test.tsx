@@ -7,7 +7,7 @@ import { CALENDAR_MEMORY_KEY, addDays, type CalendarEntry, type CalendarPageData
 // chips, an entry's details, and what an admin with no calendar is offered.
 vi.mock("@/components/PrefsProvider", () => ({ useLocalePrefs: () => ({ timezone: "UTC", units: "imperial", zoneTag: "" }) }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams(window.location.search) }));
 const { default: CalendarPageView } = await import("./CalendarPageView");
 
 const TODAY = "2026-12-17";
@@ -61,6 +61,7 @@ const views = () => within(document.getElementById("calendar-views")!);
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.history.replaceState(null, "", "/calendar");
   screenIs(false);
   Element.prototype.scrollIntoView = () => {};
 });
@@ -162,8 +163,14 @@ describe("the views (#839)", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Friday, December 18, 1 event");
     await user.keyboard("{Enter}");
     expect(views().getByRole("heading", { level: 3 }).textContent).toBe("Tomorrow, Friday, December 18");
-    // A day of the months either side isn't one to land on.
-    expect(within(month).getByRole("button", { name: "Monday, November 30" }).hasAttribute("disabled")).toBe(true);
+    // Home and End go to the week's ends, as far as the month goes (#1244).
+    const on = () => (document.activeElement as HTMLElement).dataset.calendarDay;
+    await user.keyboard("{Home}");
+    expect(on()).toBe("2026-12-13");
+    await user.keyboard("{End}");
+    expect(on()).toBe("2026-12-19");
+    // A day of the months either side isn't one to land on, only to press.
+    expect(within(month).getByRole("button", { name: "Monday, November 30" }).tabIndex).toBe(-1);
   });
 
   it("pages the month and comes back with Today", async () => {
@@ -198,14 +205,14 @@ describe("the views (#839)", () => {
     expect(screen.getByRole("heading", { level: 2, name: "March 2027" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Next month" }).hasAttribute("disabled")).toBe(true);
     await user.click(within(view()).getByRole("button", { name: "Week" }));
-    expect(screen.getByRole("heading", { level: 2, name: "Apr 18 – 24, 2027" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Apr\u00a018 – 24,\u00a02027" })).toBeTruthy();
   });
 
   it("lists the week's seven days, each with what's on it", async () => {
     const user = userEvent.setup();
     render(<CalendarPageView data={page()} admin={false} />);
     await user.click(within(view()).getByRole("button", { name: "Week" }));
-    expect(screen.getByRole("heading", { level: 2, name: "Dec 13 – 19, 2026" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Dec\u00a013 – 19,\u00a02026" })).toBeTruthy();
     const days = views().getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(days).toEqual(["Sun13Sunday, December 13", "Mon14Monday, December 14", "Tue15Tuesday, December 15", "Wed16Wednesday, December 16", "Thu17Today, Thursday, December 17", "Fri18Friday, December 18", "Sat19Saturday, December 19"]);
     const friday = views().getByRole("heading", { level: 3, name: /Fri/ }).closest("li")!;
@@ -217,7 +224,7 @@ describe("the views (#839)", () => {
     expect(friday.textContent).toContain("Sunrise 1:13 PM, Sunset 10:21 PM");
     expect(friday.textContent).not.toMatch(/Sun \d/);
     await user.click(screen.getByRole("button", { name: "Next week" }));
-    expect(screen.getByRole("heading", { level: 2, name: "Dec 20 – 26, 2026" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Dec\u00a020 – 26,\u00a02026" })).toBeTruthy();
     expect(views().getByRole("heading", { level: 3, name: /Fri/ }).closest("li")!.textContent).toContain("Christmas Day");
   });
 
@@ -272,13 +279,55 @@ describe("the views (#839)", () => {
     await user.keyboard("{PageDown}");
     expect(on()).toBe("2027-01-17");
     expect(screen.getByRole("heading", { level: 2, name: "January 2027" })).toBeTruthy();
-    await user.keyboard("{Home}{ArrowLeft}");
+    within(screen.getByRole("group", { name: "January 2027" })).getByRole("button", { name: "Friday, January 1" }).focus();
+    await user.keyboard("{ArrowLeft}");
     expect(on()).toBe("2026-12-31");
     await user.keyboard("{ArrowRight}{ArrowRight}{ArrowUp}");
     expect(on()).toBe("2026-12-26");
     await user.keyboard("{PageDown}{PageDown}{PageDown}{PageDown}{PageDown}{PageDown}");
     expect(on()).toBe("2027-03-26");
     expect(document.getElementById("calendar-views")!.textContent).toContain("The calendar goes no further than this month.");
+  });
+
+  it("turns to the month before or after with a press on one of its days (#1244)", async () => {
+    const user = userEvent.setup();
+    render(<CalendarPageView data={page()} admin={false} />);
+    await user.click(screen.getByRole("button", { name: "Friday, January 1" }));
+    expect(screen.getByRole("heading", { level: 2, name: "January 2027" })).toBeTruthy();
+    expect(views().getByRole("heading", { level: 3 }).textContent).toBe("Friday, January 1");
+    // Not to one the page wasn't sent whole: it ends on April 26.
+    await user.click(screen.getByRole("button", { name: "Next month" }));
+    await user.click(screen.getByRole("button", { name: "Next month" }));
+    expect(screen.getByRole("button", { name: "Thursday, April 1" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("keeps the day it's turned to in the address, for Back (#1244)", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<CalendarPageView data={page()} admin={false} />);
+    await user.click(screen.getByRole("button", { name: "Next month" }));
+    const said = window.location.search;
+    expect(said).toMatch(/^\?day=2027-01-/);
+    unmount();
+    render(<CalendarPageView data={page()} admin={false} />);
+    expect(screen.getByRole("heading", { level: 2, name: "January 2027" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Thursday, January 14" }));
+    cleanup();
+    render(<CalendarPageView data={page()} admin={false} />);
+    expect(views().getByRole("heading", { level: 3 }).textContent).toBe("Thursday, January 14");
+    await user.click(screen.getByRole("button", { name: "Today" }));
+    expect(window.location.search).toBe("");
+    cleanup();
+    window.history.replaceState(null, "", "/calendar?day=2027-02-31");
+    render(<CalendarPageView data={page()} admin={false} />);
+    expect(screen.getByRole("heading", { level: 2, name: "December 2026" })).toBeTruthy();
+  });
+
+  it("tells two of the same name on a day apart by their times (#1244)", () => {
+    const run = (id: string, time: string): CalendarEntry => ({ id, source: "feed:family", title: "School run", start: at("2026-12-18", time), allDay: false });
+    render(<CalendarPageView data={page({ entries: [...ENTRIES, run("a", "08:30"), run("b", "15:15")] })} admin={false} />);
+    const cell = within(screen.getByRole("group", { name: "December 2026" }));
+    expect(cell.getAllByText(/School run/).map((e) => e.textContent)).toEqual(["8:30 AM School run", "3:15 PM School run"]);
+    expect(cell.getByText("Dentist").textContent).toBe("Dentist");
   });
 
   it("shows what's on in the days either side of the month (#1150)", () => {

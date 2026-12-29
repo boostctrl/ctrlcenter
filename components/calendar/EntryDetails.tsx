@@ -103,11 +103,11 @@ export default function EntryDetails({ entry, onClose }: { entry: CalendarEntry;
   );
 }
 
-// Text with its web addresses as links.
+// Text with its web and email addresses as links.
 function Linked({ text }: { text: string }) {
   return linkParts(text).map((p, i) =>
     p.href ? (
-      <a key={i} href={p.href} target="_blank" rel="noreferrer" className="underline decoration-fg/40 underline-offset-2 hover:decoration-fg">
+      <a key={i} href={p.href} {...(p.href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noreferrer" })} className="underline decoration-fg/40 underline-offset-2 hover:decoration-fg">
         {p.text}
       </a>
     ) : (
