@@ -23,6 +23,32 @@ const onThisSite = (src: string): string => {
   return src.toLowerCase().startsWith(own) ? src.slice(own.length - 1) : src;
 };
 
+const LET_GO = ["mouseup", "dragend", "pointercancel"] as const;
+
+// Whether a mouse button, or a finger as it's tapped, is down.
+function useMouseDown() {
+  const down = useRef(false);
+  useEffect(() => {
+    const press = () => void (down.current = true);
+    const release = () => void (down.current = false);
+    window.addEventListener("mousedown", press, true);
+    for (const e of LET_GO) window.addEventListener(e, release, true);
+    return () => {
+      window.removeEventListener("mousedown", press, true);
+      for (const e of LET_GO) window.removeEventListener(e, release, true);
+    };
+  }, []);
+  return down;
+}
+
+function onceLetGo(then: () => void) {
+  const go = () => {
+    for (const e of LET_GO) window.removeEventListener(e, go, true);
+    then();
+  };
+  for (const e of LET_GO) window.addEventListener(e, go, true);
+}
+
 // The wallpaper controls (#333), shared by the theme builder's Scene tab, the
 // admin pack editor and Settings → General. In the order a choice is made: a
 // row of tiles — None, then the bundled backgrounds (#348) — an image of your
@@ -111,6 +137,11 @@ export function WallpaperFields({
       onChange({ ...wp, src: next, fit: fitAfterLeavingBundled(value) });
     }
   };
+  // Left by a press on something else, it goes in as that's let go: Blur, Dim
+  // and Fit came in under the pointer, and moved Save as my theme out from
+  // under it (#1393's try-out).
+  const pressing = useMouseDown();
+  const leaveSrc = () => (pressing.current ? onceLetGo(commitSrc) : commitSrc());
   const patch = (p: Partial<Wallpaper>) => {
     if (!value) return;
     onChange({ ...value, ...p });
@@ -208,7 +239,7 @@ export function WallpaperFields({
             type="url"
             value={src}
             onChange={(e) => setSrc(e.target.value)}
-            onBlur={commitSrc}
+            onBlur={leaveSrc}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();

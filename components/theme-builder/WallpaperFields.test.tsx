@@ -38,6 +38,28 @@ describe("WallpaperFields' own image", () => {
     expect(box.hasAttribute("data-text-kept")).toBe(false);
   });
 
+  // #1393's try-out: Blur, Dim and Fit came in as the press began, and moved
+  // what was pressed from under the pointer.
+  it("takes an address left by a press once that's let go, before the click it makes", async () => {
+    const user = userEvent.setup();
+    const seen: boolean[] = [];
+    const blur = () => screen.queryByLabelText(/^Blur/) !== null;
+    render(
+      <>
+        <Fields />
+        <button type="button" onMouseDown={() => setTimeout(() => seen.push(blur()))} onClick={() => seen.push(blur())}>
+          Save as my theme
+        </button>
+      </>
+    );
+    await user.type(screen.getByLabelText("Your own image"), "https://img.example/sky.jpg");
+    const save = screen.getByRole("button", { name: "Save as my theme" });
+    await user.pointer({ keys: "[MouseLeft>]", target: save });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    await user.pointer({ keys: "[/MouseLeft]", target: save });
+    expect(seen).toEqual([false, true]);
+  });
+
   // #1292: an http one was taken, and nothing appeared.
   it("says an http address won't do, and takes one on this site by its path", async () => {
     const user = userEvent.setup();

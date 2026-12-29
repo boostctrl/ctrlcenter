@@ -48,7 +48,7 @@ what you changed under Permissions doesn't carry back.
 - **A calendar's card leads to the day** (#1248): press anything on it to open its day on the calendar page. Each calendar has its colour from there, a month's dots too, and a taller card lists more to a day.
 - **A weather card's days have their chance of rain** (#1252), and today's high and low are said once. Several cards for one place ask for its forecast together.
 - **Sizes say what they're counted in** (#1134): GiB and TiB where the figure is counted in 1,024s, as it always was, and Unraid's array and disks in GB and TB as Unraid shows them. An 18 TB disk read 16 TB there.
-- **Closing a new theme offers to save it** (#1393), and so does pressing another. Saved, its editor stays where it is, with the preview beside it. A wallpaper's address that has no picture says so, and a new site theme needs a name before it's added.
+- **Closing a new theme offers to save it** (#1393), and so does pressing another; saved, its editor stays where it is. A wallpaper's address with no picture says so. In Admin, anything new can be added from the question about leaving it, and a new theme needs a name.
 
 ### Fixed
 

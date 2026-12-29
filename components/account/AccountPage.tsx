@@ -191,6 +191,12 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
     const url = new URL(window.location.href);
     url.searchParams.set("section", id);
     window.history.replaceState(window.history.state, "", url);
+    // At its top (#1393's try-out): pressed from far down another, with the
+    // sections in sight there, it opened part-way through.
+    requestAnimationFrame(() => {
+      const panel = document.getElementById(`you-panel-${id}`);
+      if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: "start", behavior: "instant" });
+    });
     if (focus === "heading" && window.matchMedia?.("(max-width: 767px)").matches) {
       requestAnimationFrame(() => headingRefs.current.get(id)?.focus());
     } else if (focus === "tab") {

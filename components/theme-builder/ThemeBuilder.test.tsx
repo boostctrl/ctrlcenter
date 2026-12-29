@@ -1955,7 +1955,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     await user.click(newTheme());
     await user.click(within(editor()).getByRole("button", { name: "Navy" }));
     await close(user);
-    (await ask()).getByText("Discard the new theme?");
+    (await ask()).getByText("Save “My theme”?");
     await user.click((await ask()).getByRole("button", { name: "Discard it" }));
     expect(mariana().getAttribute("aria-pressed")).toBe("true");
   });
@@ -2123,8 +2123,8 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     await user.click(newTheme());
     fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
     await user.keyboard("{Escape}");
-    (await ask()).getByText("Discard the new theme?");
-    (await ask()).getByText("It isn't saved as a theme, so it can't be recovered once it's gone. Your dark look goes back to Mariana, and your light look to the site's look.");
+    (await ask()).getByText("Save “My theme”?");
+    (await ask()).getByText("It isn't one of your themes yet. Save it, and it stays on. Discard it, and it can't be recovered. Your dark look goes back to Mariana, and your light look to the site's look.");
     await user.click((await ask()).getByRole("button", { name: "Cancel" }));
     // Still there, as it was.
     expect(stored("activeTheme").dark.background).toBe("#203040");
@@ -2205,10 +2205,10 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     await user.click(within(editor()).getByRole("button", { name: "Mono" }));
     expect(stored("activeTheme").dark).toEqual(mono.dark);
     await user.click(mariana());
-    (await ask()).getByText("Discard the new theme?");
+    (await ask()).getByText("Save “My theme”?");
     await user.click((await ask()).getByRole("button", { name: "Cancel" }));
     await close(user);
-    (await ask()).getByText("Discard the new theme?");
+    (await ask()).getByText("Save “My theme”?");
   });
 
   // Its review (2): with one of yours that has another scene and colors,
@@ -2228,7 +2228,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     expect(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: /^Paper/ }).textContent).not.toMatch(/Mono/);
     screen.getByText(/^Dark and light: My theme, not saved yet\./);
     await user.keyboard("{Escape}");
-    (await ask()).getByText("Discard the new theme?");
+    (await ask()).getByText("Save “My theme”?");
   });
 
   // Its review (3): the theme each look was put back alone, and Ledger came
@@ -2316,7 +2316,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
       fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
       await user.click(screen.getByRole("button", { name: "Deleted elsewhere" }));
       await close(user);
-      (await ask()).getByText("It isn't saved as a theme, so it can't be recovered once it's gone. Your look goes back to the site's look, as Lagoon has been deleted since.");
+      (await ask()).getByText("It isn't one of your themes yet. Save it, and it stays on. Discard it, and it can't be recovered. Your look goes back to the site's look, as Lagoon has been deleted since.");
       await user.click((await ask()).getByRole("button", { name: "Discard it" }));
       screen.getByText(/^Dark and light: the site's look\./);
     });
@@ -2333,7 +2333,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     await user.click(newTheme());
     fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
     await user.click(mariana());
-    (await ask()).getByText("Discard the new theme?");
+    (await ask()).getByText("Save “My theme”?");
   });
 
   // #1393: a theme pressed over it left the other look the blank one's, and
@@ -2359,7 +2359,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
       await start(user);
       await user.click(within(editor()).getByRole("button", { name: "Navy" }));
       await user.click(mariana());
-      (await ask()).getByText("It isn't saved as a theme, so it can't be recovered once it's gone. Mariana goes on in dark. Your light look goes back to the site's look.");
+      (await ask()).getByText("It isn't one of your themes yet. Mariana goes on in dark. Save it, and your light look keeps it. Discard it, and it can't be recovered. Your light look goes back to the site's look.");
       await user.click((await ask()).getByRole("button", { name: "Discard it" }));
       screen.getByText(/^Dark: Mariana · Light: the site's look\./);
       screen.getByRole("region", { name: "Editing Mariana" });

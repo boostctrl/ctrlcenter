@@ -93,9 +93,9 @@ const openOf = (w: Base | null): Open =>
 // be made (#826): a theme with a density of its own draws what's above its
 // tile shorter or taller, which moved the tile by up to 240px on a phone.
 // Once the change is drawn, and again once a font it brought has loaded,
-// unless the page has been scrolled in between.
-function holdInPlace(el: HTMLElement) {
-  const top = el.getBoundingClientRect().top;
+// unless the page has been scrolled in between. `top`: where it was, for one
+// asked about first.
+function holdInPlace(el: HTMLElement, top = el.getBoundingClientRect().top) {
   const hold = () => {
     const moved = el.getBoundingClientRect().top - top;
     if (el.isConnected && Math.abs(moved) >= 1) window.scrollBy({ top: moved, behavior: "instant" });
@@ -235,15 +235,17 @@ export default function ThemeBuilder({
     // What was on before it, where that was no theme's, and won't be back.
     const before = (open.own ?? []).filter((m) => next?.on.includes(m) && d.isNew(m));
     const changed = modes.some(d.changedNew);
+    const name = themeName(open.typed ?? "") || open.name;
+    const saving = !next ? "it stays on" : first ? `your ${first} look keeps it` : "it's one to go back to";
     const asked = changed || before.length > 0;
     let save = false;
     if (asked) {
       const ok = await d.confirm({
-        title: changed ? "Discard the new theme?" : `Use ${next!.name}?`,
+        title: changed ? `Save “${name}”?` : `Use ${next!.name}?`,
         message: [
-          changed && "It isn't saved as a theme, so it can't be recovered once it's gone.",
-          before.length > 0 && `The ${before.length === 2 ? "look" : `${before[0]} look`} you had before the new theme isn't saved as one, so it goes too.`,
-          `${goesOn}${to}`.trim(),
+          changed && `It isn't one of your themes yet.${goesOn} Save it, and ${saving}. Discard it, and it can't be recovered.${to}`,
+          before.length > 0 && `The ${before.length === 2 ? "look" : `${before[0]} look`} you had before the new theme isn't saved as one, so it goes${changed ? " either way" : " too"}.`,
+          !changed && `${goesOn}${to}`.trim(),
         ]
           .filter(Boolean)
           .join(" "),
@@ -254,7 +256,7 @@ export default function ThemeBuilder({
       if (!ok && !save) return false;
     }
     if (save) {
-      const kept = d.saveNamedTheme(uniquePackName(themeName(open.typed ?? "") || open.name, customThemes.map((t) => t.name), THEME_NAME_MAX));
+      const kept = d.saveNamedTheme(uniquePackName(name, customThemes.map((t) => t.name), THEME_NAME_MAX));
       if (!kept) {
         d.say("Couldn't save it: your browser is blocking storage (private mode, or full).", true);
         return false;
@@ -399,13 +401,15 @@ export default function ThemeBuilder({
     // that go: it comes with the update's cards (#1371).
     const newer = o.kind === "pack" && from?.before && packKey(from.pack!) === o.key ? ` ${from.pack!.name} now comes with ${newParts(from.pack!)}.` : "";
     const both = bothLooks || o.kind === "saved";
+    const tile = tileOf(tileKey(o));
+    const top = tile?.getBoundingClientRect().top;
     // Over a new theme, that's let go first (#1393): it was replaced with
-    // nothing asked where only a palette had been picked for it.
+    // nothing asked where only a palette had been picked for it. Its editor
+    // above the tiles goes with it, and saving it adds a tile.
     if (open?.kind === "new") {
       if (!(await dropNew({ name: nameOf(o) ?? "This theme", on: both ? BOTH : [editMode] }))) return;
     } else if (!(await askFirst(nameOf(o) ?? "this theme", both, "", newer))) return;
-    const tile = tileOf(tileKey(o));
-    if (tile) holdInPlace(tile);
+    if (tile) holdInPlace(tile, top);
     apply();
     if (!packsOnly && open && !isOpen(o)) {
       setOpen(o);
