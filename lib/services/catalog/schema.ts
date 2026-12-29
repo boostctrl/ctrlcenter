@@ -292,11 +292,14 @@ export const liteDefinitionSchema = z
     // `host`: a label naming the machine it's about, said beside the version
     // (#1160). `caution`: a metric it reports only when it's been set up so
     // that a figure is missing or not what it seems, and what to do about it.
+    // `server`: the server's own id, so two integrations connected to one
+    // media server count its streams once (lib/streams.ts, #1357).
     probe: z.object({
       from: z.string(),
       expect: z.union([jsonPath, z.array(jsonPath).min(1).max(3), metricSelector]),
       version: z.union([jsonPath, z.object({ metric: metricSelector, label: z.string().min(1) })]).optional(),
       signedIn: z.string().optional(),
+      server: jsonPath.optional(),
       host: z.object({ metric: metricSelector, label: z.string().min(1) }).optional(),
       caution: z.object({ metric: z.array(metricSelector).min(1).max(3), says: z.string().min(1).max(200) }).optional(),
     }),

@@ -52,12 +52,12 @@ const tautulli = (id: string, server: string, state: "playing" | "paused" | "buf
     ],
   },
 });
-const jellyfin = (id: string, sessions: ReturnType<typeof session>[]): MonitorEntry => ({
+const jellyfin = (id: string, sessions: ReturnType<typeof session>[], server = ""): MonitorEntry => ({
   id,
   type: "jellyfin",
   label: `Jellyfin ${id}`,
   ...status,
-  data: { version: "", streamCount: sessions.length, transcodeCount: 0, sessions },
+  data: { version: "", server, streamCount: sessions.length, transcodeCount: 0, sessions },
 });
 
 describe("combinedStreams", () => {
@@ -77,6 +77,14 @@ describe("combinedStreams", () => {
     const snapshot = [plex("p", "abc", [session("Ana")]), tautulli("t", "abc", "paused")];
     expect(streamSources(snapshot).map((e) => e.id)).toEqual(["p"]);
     expect(combinedStreams(snapshot)).toMatchObject({ total: 1, transcoding: 0 });
+  });
+
+  it("lists a server once that two integrations read, and counts it once (#1357)", () => {
+    const two = [jellyfin("j", [session("Ana")], "abc"), jellyfin("k", [session("Ana")], "abc")];
+    expect(combinedStreams(two)).toMatchObject({ total: 1, streams: [{ source: { id: "j" } }] });
+    const emby = (id: string) =>
+      ({ id, type: "emby", label: id, ...status, data: { server: "abc", fields: [{ label: "Streams", value: "2", number: 2 }], share: null, trouble: [] } }) as unknown as MonitorEntry;
+    expect(combinedStreams([emby("e"), emby("f")])).toMatchObject({ total: 2, counted: [{ id: "e" }] });
   });
 
   it("counts every stream, though each server lists only its first few", () => {

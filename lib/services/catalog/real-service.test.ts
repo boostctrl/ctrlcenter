@@ -35,6 +35,7 @@ describe.skipIf(!id)("a catalogue service, run for real", () => {
     const snapshot = mapLiteSnapshot(def, replies, liteRateBook("real"));
     console.log(`REAL ${JSON.stringify({ probe, snapshot })}`);
     expect(probe.ok, JSON.stringify(probe)).toBe(true);
+    if (def.probe.server) expect(snapshot.server, "the server's own id").toBeTruthy();
     if (def.probe.host) expect(probe.detail, "Test connection names the machine").toMatch(/ on nas$/);
     expect(probe.warning).toBeUndefined();
     // A wrong key, or password, is told apart from the right one (#1368).

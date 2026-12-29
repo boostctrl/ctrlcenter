@@ -102,7 +102,7 @@ describe("reading Jellyfin's answers", () => {
 
 describe("against the sample Jellyfin", () => {
   it("reads the tile's snapshot", async () => {
-    expect(await getJellyfinSnapshot(cfg)).toMatchObject({ version: "10.10.3", streamCount: 2, transcodeCount: 1 });
+    expect(await getJellyfinSnapshot(cfg)).toMatchObject({ version: "10.10.3", server: expect.stringMatching(/^[0-9a-f]{32}$/), streamCount: 2, transcodeCount: 1 });
   });
 
   it("reads the page: libraries with counts, recent additions, failed tasks", async () => {

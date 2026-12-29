@@ -1,7 +1,7 @@
 // Every stream playing now, across Plex, Tautulli and Jellyfin (#721): the
 // Streams page lists them, and the Integrations deck's Streams tile counts
-// them and opens it. A server Plex and a Tautulli both watch counts once,
-// by Plex (#664). Emby's, a lighter integration's, are counted too, but not
+// them and opens it. A server that several of them read counts once, by Plex
+// before Tautulli (#664, #1357). Emby's, a lighter integration's, are counted too, but not
 // listed: its card reads how many, not what (#1116).
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot } from "./services/lite";
@@ -38,25 +38,40 @@ export type CombinedStream = {
   href?: string;
 };
 
-// The Tautullis whose streams a Plex integration counts already (#664):
-// each watching a server, by its machine identifier, that a Plex
-// integration is connected to.
-export function shadowedTautullis(snapshot: MonitorSnapshot): Set<string> {
-  const servers = new Set(
-    snapshot.flatMap((e) => (e.type === "plex" && e.data !== null && e.data.server ? [e.data.server] : []))
-  );
-  return new Set(
-    snapshot.flatMap((e) => (e.type === "tautulli" && e.data !== null && e.data.server && servers.has(e.data.server) ? [e.id] : []))
-  );
+// The media server an integration reads, by the server's own id: Plex's
+// machine identifier, which Tautulli gives too, or Jellyfin's or Emby's.
+// Null when it hasn't said.
+function serverOf(e: MonitorEntry): string | null {
+  if (e.data === null) return null;
+  if (e.type === "plex" || e.type === "tautulli") return e.data.server ? `plex:${e.data.server}` : null;
+  if (e.type === "jellyfin") return e.data.server ? `jellyfin:${e.data.server}` : null;
+  if (e.type === "emby") return e.data.server ? `emby:${e.data.server}` : null;
+  return null;
 }
 
-// The integrations streams are counted from, in the snapshot's order: each
-// Plex and Jellyfin, and each Tautulli no Plex stands in for.
+// The integrations whose streams another counts already: a Tautulli watching
+// a Plex that's connected too (#664), or a second integration for a server
+// (#1357). One that answers counts them rather than one that doesn't, then a
+// Plex rather than a Tautulli, then the first.
+export function countedElsewhere(snapshot: MonitorSnapshot): Set<string> {
+  const rank = (e: MonitorEntry) => (e.error === null ? 0 : 2) + (e.type === "tautulli" ? 1 : 0);
+  const servers = new Set<string>();
+  const elsewhere = new Set<string>();
+  for (const e of [...snapshot].sort((a, b) => rank(a) - rank(b))) {
+    const server = serverOf(e);
+    if (server === null) continue;
+    if (servers.has(server)) elsewhere.add(e.id);
+    else servers.add(server);
+  }
+  return elsewhere;
+}
+
+// The integrations streams are listed from, in the snapshot's order: each
+// Plex, Jellyfin and Tautulli whose streams no other counts.
 export function streamSources(snapshot: MonitorSnapshot): Extract<MonitorEntry, { type: StreamService }>[] {
-  const shadowed = shadowedTautullis(snapshot);
+  const elsewhere = countedElsewhere(snapshot);
   return snapshot.filter(
-    (e): e is Extract<MonitorEntry, { type: StreamService }> =>
-      (STREAM_SERVICES as readonly string[]).includes(e.type) && !(e.type === "tautulli" && shadowed.has(e.id))
+    (e): e is Extract<MonitorEntry, { type: StreamService }> => (STREAM_SERVICES as readonly string[]).includes(e.type) && !elsewhere.has(e.id)
   );
 }
 
@@ -92,7 +107,8 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   let transcoding = 0;
   const unread: StreamsView["unread"] = [];
   const counted: StreamsView["counted"] = [];
-  const lighter = snapshot.filter((e) => (COUNTED_STREAM_SERVICES as readonly string[]).includes(e.type));
+  const elsewhere = countedElsewhere(snapshot);
+  const lighter = snapshot.filter((e) => (COUNTED_STREAM_SERVICES as readonly string[]).includes(e.type) && !elsewhere.has(e.id));
   for (const e of lighter) {
     const n = e.data ? liteStreams(e.data as LiteSnapshot) : null;
     if (n === null || n.streams === null) {

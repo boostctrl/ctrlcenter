@@ -34,6 +34,9 @@ export type JellyfinSession = {
 
 export type JellyfinSnapshot = {
   version: string;
+  // The server's own id, so two integrations connected to one server count
+  // its streams once (#1357); "" unread.
+  server: string;
   streamCount: number;
   transcodeCount: number;
   sessions: JellyfinSession[];
@@ -61,7 +64,7 @@ export const JELLYFIN_RECENT_CAP = 12;
 
 // --- Raw API shapes (only the fields read) ---
 
-type RawInfo = { ServerName?: unknown; Version?: unknown };
+type RawInfo = { ServerName?: unknown; Version?: unknown; Id?: unknown };
 type RawItem = {
   Id?: unknown;
   Name?: unknown;
@@ -242,7 +245,7 @@ export async function getJellyfinSnapshot(cfg: JellyfinConfig): Promise<Jellyfin
     jellyfinJson<RawInfo>(cfg, "/System/Info"),
     jellyfinJson<unknown>(cfg, "/Sessions?activeWithinSeconds=960"),
   ]);
-  return { version: str(info?.Version, 40), ...mapJellyfinSessions(sessions) };
+  return { version: str(info?.Version, 40), server: str(info?.Id, 80), ...mapJellyfinSessions(sessions) };
 }
 
 // The item kinds a library of each type counts.
@@ -371,6 +374,7 @@ export async function getJellyfinDetail(cfg: JellyfinConfig): Promise<JellyfinDe
   const version = str(slow.info?.Version, 40);
   return {
     version,
+    server: str(slow.info?.Id, 80),
     serverName: str(slow.info?.ServerName, 60),
     latest,
     updateAvailable: isBehind(version, latest),

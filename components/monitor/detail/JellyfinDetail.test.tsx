@@ -16,6 +16,7 @@ const session = (i: number): JellyfinSession => ({
 });
 const data = (streams: number, listed: number): JellyfinDetailData => ({
   version: "10.10.7",
+  server: "",
   serverName: "media-box",
   latest: "10.10.7",
   updateAvailable: false,

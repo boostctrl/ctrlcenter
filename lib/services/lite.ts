@@ -50,6 +50,8 @@ export type LiteSnapshot = {
   // What a media server is playing (#1177), by title; absent when it didn't
   // say. Only an admin and those with What's playing are told it.
   playing?: { title: string; paused?: true }[];
+  // The server's own id, where the definition reads one (#1357).
+  server?: string;
   // The health rules whose request didn't answer this time: neither
   // tripped nor clear.
   unread?: number[];
@@ -346,7 +348,9 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
       ? null
       : Math.min(1, Math.max(0, head.format === "percent" ? headNumber / 100 : headNumber));
   const playing = readPlaying(def, replies);
-  return { fields, share, trouble, ...(playing ? { playing } : {}), ...(unread.length > 0 ? { unread } : {}) };
+  const id = def.probe.server === undefined ? undefined : readMeasure({ from: def.probe.from, path: def.probe.server }, replies);
+  const server = typeof id === "string" ? id.trim().slice(0, 80) : "";
+  return { fields, share, trouble, ...(playing ? { playing } : {}), ...(server ? { server } : {}), ...(unread.length > 0 ? { unread } : {}) };
 }
 
 // --- Counters read as rates (#818) -----------------------------------------

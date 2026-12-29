@@ -411,8 +411,7 @@ export function Integrations() {
           version and any update waiting for Plex, which connects with the
           server owner&apos;s Plex token (in Plex Web, an item&apos;s{" "}
           <strong>Get Info → View XML</strong> shows it at the end of the
-          address), and whose streams the totals count once when a
-          Tautulli watches the same server; who&apos;s streaming for
+          address); who&apos;s streaming for
           Tautulli; who&apos;s streaming, the libraries, what was
           added lately with its artwork, the version (and whether a newer
           one is out) and any scheduled task that failed for Jellyfin;
@@ -436,8 +435,8 @@ export function Integrations() {
           The deck&apos;s <strong>Streams</strong> number opens one page of
           everything playing now on Plex, Tautulli and Jellyfin together:
           what&apos;s on, who&apos;s watching, from which server, on which
-          player and how far in. A server that both Plex and a Tautulli
-          watch counts once. Emby&apos;s streams count too, but aren&apos;t
+          player and how far in. A server that two integrations read, such as
+          Plex and the Tautulli watching it, counts once. Emby&apos;s streams count too, but aren&apos;t
           listed: its card reads how many play, not what. Each stream says
           how it plays, here and on its
           service&apos;s own page: <strong>Direct Play</strong> sends the

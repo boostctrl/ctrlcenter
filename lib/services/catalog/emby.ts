@@ -23,7 +23,7 @@ export const emby = defineLite({
     sessions: { path: "/emby/Sessions?ActiveWithinSeconds=960" },
     counts: { path: "/emby/Items/Counts" },
   },
-  probe: { from: "info", expect: "$.Version", version: "$.Version" },
+  probe: { from: "info", expect: "$.Version", version: "$.Version", server: "$.Id" },
   playing: {
     from: "sessions",
     path: "$[*]",

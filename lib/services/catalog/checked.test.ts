@@ -65,6 +65,12 @@ describe("the catalogue, checked against the real services", () => {
     ]);
   });
 
+  // #1357: the id that tells one server's streams from another's.
+  it("reads a real Emby's own id, the one its sessions give", () => {
+    const { info, sessions } = recordings.find((r) => r.service === "emby").replies;
+    expect(mapLiteSnapshot(LITE_CATALOG.emby, { info, sessions }).server).toBe(sessions[0].ServerId);
+  });
+
   it("would catch a definition that reads from the wrong place", () => {
     const r = recordings.find((x) => x.service === "audiobookshelf");
     const def = LITE_CATALOG.audiobookshelf;

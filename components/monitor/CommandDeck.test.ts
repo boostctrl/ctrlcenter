@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import { deckTrouble, listedProblems, needFixing, vitalColumns, vitalsOf } from "./CommandDeck";
-import { shadowedTautullis } from "@/lib/streams";
+import { countedElsewhere } from "@/lib/streams";
 import { STREAMS_PATH } from "@/lib/admin-nav";
 import { LITE_CATALOG } from "@/lib/services/catalog";
 import type { LiteSnapshot } from "@/lib/services/registry";
@@ -18,13 +18,21 @@ const tautulli = (id: string, server: string | undefined, streams: number): Moni
   ...status,
   data: { streamCount: streams, transcodeCount: 0, totalBandwidthKbps: null, sessions: [], ...(server ? { server } : {}) },
 });
-const jellyfin = (id: string, streams: number): MonitorEntry => ({ id, type: "jellyfin", label: id, ...status, data: media(streams, 0) });
+const jellyfin = (id: string, streams: number, server = ""): MonitorEntry => ({ id, type: "jellyfin", label: id, ...status, data: { ...media(streams, 0), server } });
+const emby = (id: string, count: number, server?: string): MonitorEntry =>
+  ({
+    id,
+    type: "emby",
+    label: id,
+    ...status,
+    data: { fields: [{ label: "Streams", value: String(count), number: count }], share: null, trouble: [], ...(server ? { server } : {}) },
+  }) as unknown as MonitorEntry;
 const streams = (snapshot: MonitorSnapshot) => vitalsOf(snapshot, 0).find((v) => v.label === "Streams");
 
 describe("the Streams total", () => {
   it("counts a server Plex and a Tautulli both watch once, by Plex", () => {
     const snapshot = [plex("plex", "abc", 3), tautulli("tautulli", "abc", 3), jellyfin("jellyfin", 2)];
-    expect(shadowedTautullis(snapshot)).toEqual(new Set(["tautulli"]));
+    expect(countedElsewhere(snapshot)).toEqual(new Set(["tautulli"]));
     // Opening every stream together (#721).
     expect(streams(snapshot)).toMatchObject({ value: "5", sub: "1 transcoding", href: STREAMS_PATH });
   });
@@ -33,6 +41,20 @@ describe("the Streams total", () => {
     expect(streams([plex("plex", "abc", 3), tautulli("t2", "xyz", 2)])?.value).toBe("5");
     expect(streams([plex("plex", "abc", 3), tautulli("t3", undefined, 2)])?.value).toBe("5");
     expect(streams([tautulli("t4", "abc", 2)])?.value).toBe("2");
+  });
+
+  // #1357: two Embys, or two Jellyfins, on one server each counted it.
+  it("counts a server once however many integrations read it, by one that answers", () => {
+    expect(streams([jellyfin("j", 2, "abc"), jellyfin("k", 2, "abc"), jellyfin("other", 1, "def")])?.value).toBe("3");
+    expect(streams([emby("e", 2, "abc"), emby("f", 2, "abc"), emby("g", 1)])?.value).toBe("3");
+    expect(streams([plex("p", "abc", 3), plex("q", "abc", 3)])?.value).toBe("3");
+    // An id is its own kind of server's.
+    expect(streams([jellyfin("j", 2, "abc"), emby("e", 2, "abc")])?.value).toBe("4");
+    // Two that don't say aren't taken for one.
+    expect(streams([jellyfin("j", 2), jellyfin("k", 2)])?.value).toBe("4");
+    // The first isn't answering, so the second counts it, and it isn't missed.
+    const down = { ...jellyfin("j", 2, "abc"), error: "Timed out" } as MonitorEntry;
+    expect(streams([down, jellyfin("k", 1, "abc")])).toMatchObject({ value: "1", sub: "All direct" });
   });
 
   it("isn't there with nothing to count", () => {

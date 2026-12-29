@@ -9,7 +9,7 @@ import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import type { LiteSnapshot } from "@/lib/services/registry";
 import { formatBytes, formatDecimalBytes, formatSpeed } from "@/lib/format";
 import { INTEGRATIONS_PATH, integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
-import { liteStreams, shadowedTautullis } from "@/lib/streams";
+import { countedElsewhere, liteStreams } from "@/lib/streams";
 import { guardVerdict } from "@/lib/vpn-guard";
 import { isLiteType, SERVICE_LABELS } from "@/lib/services/ids";
 import { arraySetUp } from "@/lib/services/unraid-health";
@@ -187,9 +187,9 @@ const liteNumber = (d: LiteSnapshot, label: string): number | null => d.fields.f
 // two readings.
 function useTrends(snapshot: MonitorSnapshot): Trends {
   const [trends, setTrends] = useState<Trends>({});
-  const shadowed = shadowedTautullis(snapshot);
+  const elsewhere = countedElsewhere(snapshot);
   const wanted = snapshot
-    .filter((e) => TREND[e.type] && e.data !== null && !shadowed.has(e.id))
+    .filter((e) => TREND[e.type] && e.data !== null && !elsewhere.has(e.id))
     .map((e) => `${e.type}:${e.id}`)
     .join(",");
   const load = useCallback(
@@ -268,26 +268,18 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   const unanswered = (n: number) => (n > 0 ? ` · ${n} not answering` : "");
 
   // Plex's streams, read directly (#664) or through Tautulli, and
-  // Jellyfin's (#545) and Emby's (#1116), as one total; a server Plex and a
-  // Tautulli both watch counts once, by Plex.
-  // Only a Plex that answered stands in for a Tautulli watching its server.
-  const shadowed = shadowedTautullis(snapshot.filter((e) => e.type !== "plex" || e.error === null));
-  const px = answered(ofType("plex"));
-  const tt = answered(ofType("tautulli")).filter((e) => !shadowed.has(e.id));
-  const jf = answered(ofType("jellyfin"));
-  const embys = answered(ofType("emby")).map((e) => liteStreams(e.data!));
+  // Jellyfin's (#545) and Emby's (#1116), as one total; a server that several
+  // of them read counts once, by one that answered.
+  const elsewhere = countedElsewhere(snapshot);
+  const px = answered(ofType("plex")).filter((e) => !elsewhere.has(e.id));
+  const tt = answered(ofType("tautulli")).filter((e) => !elsewhere.has(e.id));
+  const jf = answered(ofType("jellyfin")).filter((e) => !elsewhere.has(e.id));
+  const embys = answered(ofType("emby")).filter((e) => !elsewhere.has(e.id)).map((e) => liteStreams(e.data!));
   const emby = embys.filter((n): n is ReturnType<typeof liteStreams> & { streams: number } => n.streams !== null);
-  // Missed only where no other counts its streams: a Tautulli watching a
-  // Plex that answers isn't (one with nothing read is taken to, while a
-  // Plex answers, as one usually watches it), nor a Plex whose Tautulli
-  // answered for its server.
-  const watched = new Set(tt.flatMap((e) => (e.data!.server ? [e.data!.server] : [])));
-  const quietStreams = quiet(["plex", "jellyfin", "emby", "tautulli"]).filter((e) =>
-    e.type === "tautulli"
-      ? !shadowed.has(e.id) && !(e.data === null && px.length > 0)
-      : e.type === "plex"
-        ? !(e.data?.server && watched.has(e.data.server))
-        : true
+  // Missed only where no other counts its streams. A Tautulli with nothing
+  // read is taken to watch a Plex that answers, as one usually does.
+  const quietStreams = quiet(["plex", "jellyfin", "emby", "tautulli"]).filter(
+    (e) => !elsewhere.has(e.id) && !(e.type === "tautulli" && e.data === null && px.length > 0)
   ).length + (embys.length - emby.length); // One whose sessions couldn't be read, too.
   if (px.length || tt.length || jf.length || emby.length || quietStreams) {
     const media = [...px, ...tt, ...jf];
