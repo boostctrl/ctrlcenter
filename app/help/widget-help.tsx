@@ -91,7 +91,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           took. What&apos;s down comes first, then what&apos;s under
           maintenance, then what needs a look. A list holds 12 apps, and
           says how many more there are on the{" "}
-          <A href="/status">Status page</A>; press an app for its history.
+          <A href="/status">Status page</A>; press an app for its history
+          over the same time.
         </P>
         <P>
           Where the card is wide enough (half the board on a large screen)

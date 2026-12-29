@@ -41,9 +41,9 @@ function dayEdgesFor(now: number, timeZone: string, bars: number): DayEdges {
 
 // One app's history payload: uptime/latency windows (h1 from the raw ring, the
 // rest from the hourly buckets) plus one `bars`-long strip per range. The 1h
-// strip is a rolling window ending now, and the 24h one runs to now from the
-// hour its figure counts from (#1258), so neither shows an outage the other
-// leaves out. The 30d and 90d strips are whole calendar days in `timeZone`
+// strip is a rolling window ending now, and the 24h and 7d ones run to now
+// from the hour their figures count from (#1258), so neither the strip nor the
+// figure has an outage the other leaves out. The 30d and 90d strips are whole calendar days in `timeZone`
 // (#401), so a bar reads as the date it is labelled with — a rolling 24 h span
 // labelled by its start date put an outage at 08:00 on the 12th under the
 // 11th. `intervalMinutes` is the poller cadence: a 1h reading holds for up to
@@ -71,8 +71,11 @@ function appHistory(
   // is one check's.
   const parts = stretches(buckets, readings, changes);
   const counted = parts[changes.length];
-  const dayFrom = windowStart(nowHour, 24) * HOUR_MS;
   const even = (from: number) => Array.from({ length: bars + 1 }, (_, i) => from + (i * (now - from)) / bars);
+  const hourly = (hours: number) => {
+    const from = windowStart(nowHour, hours) * HOUR_MS;
+    return barsByCheck(parts, changes, even(from), (p) => fixedBarsFromBuckets(p.buckets, from, now, bars, minuteStr));
+  };
   return {
     id,
     uptime: {
@@ -87,7 +90,8 @@ function appHistory(
     },
     series: {
       h1: barsByCheck(parts, changes, even(recentSince), (p) => fixedBarsFromReadings(p.readings, recentSince, now, bars, holdMs)),
-      d1: barsByCheck(parts, changes, even(dayFrom), (p) => fixedBarsFromBuckets(p.buckets, dayFrom, now, bars, minuteStr)),
+      d1: hourly(24),
+      d7: hourly(24 * 7),
       d30: barsByCheck(parts, changes, dayEdges.d30, (p) => barsFromBuckets(p.buckets, dayEdges.d30, dayLabel(30))),
       d90: barsByCheck(parts, changes, dayEdges.d90, (p) => barsFromBuckets(p.buckets, dayEdges.d90, dayLabel(90))),
     },
@@ -103,7 +107,7 @@ function appHistory(
 
 // Read history for the given app ids (preserving order) as the API payload.
 // Every strip is TIMELINE_BARS long — the 1h view resamples the raw ring, the
-// day-scale views resample the hourly buckets — so all four ranges draw an
+// day-scale views resample the hourly buckets — so every range draws an
 // identically-sized heartbeat.
 // `intervalMinutes` may vary per app (#292).
 export function getHistory(

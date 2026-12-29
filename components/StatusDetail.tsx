@@ -455,13 +455,14 @@ export default function StatusDetail({
 
       {/* Uptime per range — every window at once, each with its own honesty
           note when the data doesn't reach back that far (#112). */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {STATUS_RANGES.map((r) => {
           const pct = detail ? detail.uptime[r.key as keyof UptimeWindows] : null;
           const lat = detail ? detail.latency[r.key as keyof LatencyWindows] : null;
           const from = detail ? countsFrom(detail, r.key, now, timezone, zoneTag, timeFormat) : null;
           return (
-            <div key={r.key} className="glass-card px-4 py-3">
+            // Two across on a phone, the last of the five under them all.
+            <div key={r.key} className="glass-card px-4 py-3 max-sm:last:col-span-2">
               <p className="text-xs text-ink-45">{r.label}</p>
               <p className="text-lg font-semibold tabular-nums">{uptimeWords(pct)}</p>
               {/* Figures with their units, in the theme's font for

@@ -557,11 +557,11 @@ describe("where an app's check changed (#1196)", () => {
   it("counts the uptime and latency from the change, in its own hour too, and keeps every result in the strips", () => {
     mistaken();
     const { apps } = getHistory(["a"]);
-    expect(apps[0].uptime).toEqual({ h1: 100, d1: 100, d30: 100, d90: 100 });
+    expect(apps[0].uptime).toEqual({ h1: 100, d1: 100, d7: 100, d30: 100, d90: 100 });
     expect(apps[0].latency.d1).toEqual({ avg: 40, max: 50 });
     expect(apps[0].changed).toBe(now - 20 * MIN);
     expect(apps[0].since).toBeLessThanOrEqual(now - 2 * HOUR);
-    for (const range of ["h1", "d1", "d30", "d90"] as const) {
+    for (const range of ["h1", "d1", "d7", "d30", "d90"] as const) {
       const marked = apps[0].series[range].filter((p) => p.changed !== undefined);
       expect(marked.map((p) => p.changed)).toEqual([now - 20 * MIN]);
       // From the change on, only what was checked since.
@@ -572,7 +572,7 @@ describe("where an app's check changed (#1196)", () => {
       const before = apps[0].series[range].slice(0, bar).filter((p) => p.uptime !== null);
       expect(before.every((p) => p.uptime === 0)).toBe(true);
       // Nothing's lost: the bar it changed in carries what came earlier in it.
-      if (range === "d30" || range === "d90") expect(after[0].before).toMatchObject({ uptime: 0 });
+      if (range !== "h1" && range !== "d1") expect(after[0].before).toMatchObject({ uptime: 0 });
       else expect(before.length).toBeGreaterThan(0);
     }
     const card = getUptime(["a"], "d1").apps[0];
@@ -597,7 +597,7 @@ describe("where an app's check changed (#1196)", () => {
     ask("push", now);
     // So a push check waits for its first ping, as a new app's does.
     expect(hasHistory("a")).toBe(false);
-    expect(getHistory(["a"]).apps[0].uptime).toEqual({ h1: null, d1: null, d30: null, d90: null });
+    expect(getHistory(["a"]).apps[0].uptime).toEqual({ h1: null, d1: null, d7: null, d30: null, d90: null });
     expect(getUptime(["a"], "d1").apps[0]).toMatchObject({ uptime: null, since: null });
   });
 
@@ -717,7 +717,7 @@ describe("getUptime", () => {
     expect(card.bars.every((b) => b === 100)).toBe(true);
     expect(card.uptime).toBe(100);
     const page = getHistory(["a"]).apps[0];
-    expect(page.uptime).toEqual({ h1: 100, d1: 100, d30: expect.closeTo(96.6, 1), d90: expect.closeTo(96.6, 1) });
+    expect(page.uptime).toEqual({ h1: 100, d1: 100, d7: expect.closeTo(96.6, 1), d30: expect.closeTo(96.6, 1), d90: expect.closeTo(96.6, 1) });
     // Its strip is of the same hours, so no bar of it is short either.
     expect(page.series.d1.every((b) => b.uptime === 100)).toBe(true);
     expect(getAppDetail("a").series.d1.every((b) => b.uptime === 100)).toBe(true);
@@ -739,12 +739,30 @@ describe("getUptime", () => {
       const last = now - days * 24 * HOUR;
       recordResults([{ id: "a", up: false, status: null, ms: 0 }, { id: "a", up: true, status: 200, ms: 900 }], last);
       check("a", true, now);
-      expect(getUptime(["a"], days === 7 ? "d7" : "d30").apps[0].uptime).toBe(100);
-      if (days === 30) {
-        expect(getHistory(["a"]).apps[0].uptime.d30).toBe(100);
-        expect(getHistory(["a"]).apps[0].latency.d30).toEqual({ avg: 20, max: 20 });
-      }
+      const range = days === 7 ? "d7" : "d30";
+      expect(getUptime(["a"], range).apps[0].uptime).toBe(100);
+      expect(getHistory(["a"]).apps[0].uptime[range]).toBe(100);
+      expect(getHistory(["a"]).apps[0].latency[range]).toEqual({ avg: 20, max: 20 });
     }
+  });
+
+  // #1256: a 7-day card's figure wasn't on the pages its rows open.
+  it("has the same week on the Status page, whose strip starts on the hour the figure does", () => {
+    const now = Date.UTC(2026, 11, 22, 17, 37);
+    vi.useFakeTimers({ now });
+    const first = Date.UTC(2026, 11, 15, 18);
+    check("a", false, first + MIN);
+    for (let t = first + 6 * HOUR; t <= now; t += 6 * HOUR) check("a", true, t);
+    const page = getHistory(["a"]).apps[0];
+    expect(page.uptime.d7).toBe(getUptime(["a"], "d7").apps[0].uptime);
+    expect(page.uptime.d7).toBeLessThan(100);
+    expect(page.series.d7).toHaveLength(30);
+    expect(page.series.d7[0]).toMatchObject({ at: "2026-12-15T18:00", uptime: 0 });
+    expect(getAppDetail("a").series.d7).toHaveLength(90);
+    // An hour later it's a week and more ago, to both.
+    vi.setSystemTime(now + HOUR);
+    expect(getHistory(["a"]).apps[0].uptime.d7).toBe(100);
+    expect(getHistory(["a"]).apps[0].series.d7.every((b) => b.uptime === null || b.uptime === 100)).toBe(true);
   });
 });
 

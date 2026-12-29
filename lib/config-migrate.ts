@@ -24,8 +24,9 @@
 // - layout spans on the 12-grid  → doubled onto 24 columns (superseded 1.3)
 // - layout section `width` enum  → mapped to a 24-col span (superseded 1.3)
 // - layout section `spaceBelow`  → moved to `space.bottom` (superseded 1.8.1)
-// The deprecated d7 status windows (#117) are API payload, not config — they
-// were removed from lib/status.ts outright with no migration to run.
+// The d7 status windows deprecated in #117 were API payload, not config, and
+// went with no migration to run. #1256 brought them back, as a range of the
+// Status page.
 
 import { GRID_COLUMNS, MAX_WIDGET_SPACE } from "./layout";
 import { CONFIG_SCHEMA_VERSION } from "./schema/config";

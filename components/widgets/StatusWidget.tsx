@@ -67,6 +67,8 @@ function StatusList({ apps, title, range, showTitle }: { apps: Listed[]; title: 
   const more = apps.length - listed.length;
   const history = new Map(uptime?.apps.map((a) => [a.id, a]));
   const { label, ms: windowMs } = cardRange(range);
+  // What a row opens, and the foot, is over the card's own window (#1256).
+  const over = `?range=${range}`;
   // Since when each has been checked, where that's less than the window
   // (#112: a check five minutes old has 100% of any): the time today, else
   // the date. Where it's the same for every row, as on a new install, the
@@ -108,7 +110,7 @@ function StatusList({ apps, title, range, showTitle }: { apps: Listed[]; title: 
             return (
               <li key={app.id} className="min-w-0">
                 <SiteLink
-                  href={`/status/${app.id}`}
+                  href={`/status/${app.id}${over}`}
                   // On the narrowest card the figures go under the name.
                   className={`accent-focus relative -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 outline-none hover:bg-fg/[0.04] off-phone:not-pointer-coarse:min-h-9 @max-[11rem]:flex-wrap @max-[11rem]:gap-y-0 ${style === "bar" ? `pl-4 [--state-bar-at:0.125rem] ${state ? `state-bar state-is-${state}` : ""}` : ""}`}
                 >
@@ -167,7 +169,7 @@ function StatusList({ apps, title, range, showTitle }: { apps: Listed[]; title: 
                 ? "Can’t read the uptime right now"
                 : `Uptime over ${label}${allSince ? ` (checked since ${allSince})` : ""}${responses ? ", last response time" : ""}`}
           </span>
-          <SiteLink href="/status" className="accent-focus inline-flex min-h-11 items-center rounded-sm underline decoration-fg/25 underline-offset-4 outline-none hover:text-ink-90 hover:decoration-current off-phone:not-pointer-coarse:min-h-0">
+          <SiteLink href={`/status${over}`} className="accent-focus inline-flex min-h-11 items-center rounded-sm underline decoration-fg/25 underline-offset-4 outline-none hover:text-ink-90 hover:decoration-current off-phone:not-pointer-coarse:min-h-0">
             {more > 0 ? `${more} more ${more === 1 ? "app" : "apps"}${moreDown > 0 ? `, ${moreDown} down` : ""}` : "Uptime & outages"}
           </SiteLink>
         </div>

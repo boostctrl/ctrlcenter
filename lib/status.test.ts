@@ -26,6 +26,7 @@ import {
   inPlainWords,
   outageForHousehold,
   reasonInPlainWords,
+  askedRange,
   type BarPoint,
 } from "./status";
 
@@ -348,6 +349,14 @@ describe("formatBarLabel", () => {
   });
 });
 
+// #1256: a status card's row opens its app's page over the card's own days.
+describe("the range an address asks for", () => {
+  it("is taken by its key or its label, and is none otherwise", () => {
+    expect([askedRange("d7"), askedRange("7d"), askedRange("24h")]).toEqual(["d7", "d7", "d1"]);
+    expect([askedRange(null), askedRange(undefined), askedRange(""), askedRange("d8"), askedRange(["d7", "d30"])]).toEqual([null, null, null, null, null]);
+  });
+});
+
 describe("timelineSummary", () => {
   const bar = (at: string, uptime: number | null, ms: number | null = null): BarPoint => ({
     at,
@@ -373,6 +382,13 @@ describe("timelineSummary", () => {
     );
     expect(points[6].at).toBe("2026-07-06T22:43");
     expect(timelineSummary(points, "UTC", "d1")).toBe("24h uptime timeline: 96.7% up, worst Jul 6, 9:56 – 10:43 PM at 0.0% up");
+  });
+
+  it("does on the 7d strip too, which starts on the hour (#1256)", () => {
+    const from = Date.UTC(2026, 6, 6, 18);
+    // 167 hours and 30 minutes, at 5:30 PM a week later.
+    const points = Array.from({ length: 30 }, (_, i) => bar(new Date(from + i * 335 * 60_000).toISOString().slice(0, 16), i === 1 ? 0 : 100));
+    expect(timelineSummary(points, "UTC", "d7")).toBe("7d uptime timeline: 96.7% up, worst Jul 6, 11:35 PM – Jul 7, 5:10 AM at 0.0% up");
   });
 
   it("calls out a day-scale bar by its calendar date, or dates (#401)", () => {

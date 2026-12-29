@@ -128,7 +128,7 @@ describe("status detail's figures", () => {
   it("are said once, in the ranges' tiles", async () => {
     vi.doUnmock("./usePolling");
     vi.resetModules();
-    const w = (v: number) => ({ h1: v, d1: v, d30: v, d90: v });
+    const w = (v: number) => ({ h1: v, d1: v, d7: v, d30: v, d90: v });
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
@@ -137,9 +137,9 @@ describe("status detail's figures", () => {
               generatedAt: Date.now(),
               app: {
                 id: "nas",
-                uptime: { h1: 100, d1: 99.5, d30: 98.25, d90: 97.5 },
-                latency: { ...w(0), h1: { avg: 12, max: 40 }, d1: { avg: 15, max: 60 }, d30: { avg: 18, max: 90 }, d90: { avg: 21, max: 120 } },
-                series: { h1: [], d1: [{ at: "2026-12-14T10", uptime: 99.5, ms: 15 }], d30: [], d90: [] },
+                uptime: { h1: 100, d1: 99.5, d7: 99, d30: 98.25, d90: 97.5 },
+                latency: { ...w(0), h1: { avg: 12, max: 40 }, d1: { avg: 15, max: 60 }, d7: { avg: 16, max: 70 }, d30: { avg: 18, max: 90 }, d90: { avg: 21, max: 120 } },
+                series: { h1: [], d1: [{ at: "2026-12-14T10", uptime: 99.5, ms: 15 }], d7: [], d30: [], d90: [] },
                 since: 0,
                 downSince: null,
                 outages: [],
@@ -166,7 +166,7 @@ describe("an outage still going on", () => {
   it("leads an admin to post an incident, and no one else", async () => {
     vi.doUnmock("./usePolling");
     vi.resetModules();
-    const w = (v: number | null) => ({ h1: v, d1: v, d30: v, d90: v });
+    const w = (v: number | null) => ({ h1: v, d1: v, d7: v, d30: v, d90: v });
     const start = Date.now() - 3_600_000;
     const ended = { startMs: start - 86_400_000, endMs: start - 80_000_000, downMs: 6_400_000, recorded: true };
     vi.stubGlobal(
@@ -175,7 +175,7 @@ describe("an outage still going on", () => {
         url.startsWith("/api/status/history")
           ? Response.json({
               generatedAt: Date.now(),
-              app: { id: "nas", uptime: w(99), latency: w(null), series: { h1: [], d1: [], d30: [], d90: [] }, since: 0, downSince: start, outages: [{ startMs: start, endMs: null, downMs: 3_600_000, exact: true }, ended] },
+              app: { id: "nas", uptime: w(99), latency: w(null), series: { h1: [], d1: [], d7: [], d30: [], d90: [] }, since: 0, downSince: start, outages: [{ startMs: start, endMs: null, downMs: 3_600_000, exact: true }, ended] },
             })
           : Response.json({ checkedAt: Date.now(), results: [{ id: "nas", up: false, status: 503, ms: 9 }] })
       )
@@ -207,7 +207,7 @@ describe("an outage's note", () => {
     if (busy) vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => (queueMicrotask(() => f(0)), 0));
     vi.doUnmock("./usePolling");
     vi.resetModules();
-    const w = (v: number) => ({ h1: v, d1: v, d30: v, d90: v });
+    const w = (v: number) => ({ h1: v, d1: v, d7: v, d30: v, d90: v });
     const start = Date.now() - 3_600_000;
     let note: string | undefined;
     vi.stubGlobal(
@@ -220,7 +220,7 @@ describe("an outage's note", () => {
         return url.startsWith("/api/status/history")
           ? Response.json({
               generatedAt: Date.now(),
-              app: { id: "nas", uptime: w(99), latency: { ...w(0), h1: null, d1: null, d30: null, d90: null }, series: { h1: [], d1: [], d30: [], d90: [] }, since: 0, downSince: null, outages: [{ startMs: start, endMs: start + 600_000, downMs: 600_000, recorded: true, note }] },
+              app: { id: "nas", uptime: w(99), latency: { ...w(0), h1: null, d1: null, d7: null, d30: null, d90: null }, series: { h1: [], d1: [], d7: [], d30: [], d90: [] }, since: 0, downSince: null, outages: [{ startMs: start, endMs: start + 600_000, downMs: 600_000, recorded: true, note }] },
             })
           : Response.json({ checkedAt: Date.now(), results: [{ id: "nas", up: true, status: 200, ms: 9 }] });
       })

@@ -68,7 +68,7 @@ describe("a status card's list", () => {
       "Plexupuptime 99.9%23 ms",
       "Pushup—no uptime yet",
     ]);
-    expect(within(rows()[0]).getByRole("link").getAttribute("href")).toBe("/status/Wiki");
+    expect(within(rows()[0]).getByRole("link").getAttribute("href")).toBe("/status/Wiki?range=d1");
     expect(screen.getByRole("heading", { name: "Status" })).toBeTruthy();
     expect(screen.getByText("Uptime over 24 hours, last response time")).toBeTruthy();
   });
@@ -121,7 +121,9 @@ describe("a status card's list", () => {
     expect(await screen.findByText("Down")).toBeTruthy();
     expect(rows()).toHaveLength(12);
     expect(words(rows()[0])).toMatch(/^last/);
-    expect(screen.getByRole("link", { name: "3 more apps" }).getAttribute("href")).toBe("/status");
+    expect(screen.getByRole("link", { name: "3 more apps" }).getAttribute("href")).toBe("/status?range=d7");
+    // On the card's own range (#1256).
+    expect(within(rows()[0]).getByRole("link").getAttribute("href")).toBe("/status/last?range=d7");
     expect(screen.getByRole("heading", { name: "Everything" })).toBeTruthy();
     expect(asked).toContain("/api/status/uptime?range=d7");
   });

@@ -368,7 +368,7 @@ settings:
 | `siteUrl` | Where you open CtrlCenter, for links in alerts |
 | `statusChecks` | `true` checks your apps |
 | `statusInterval` | Minutes between checks, 1 to 60 |
-| `statusDefaultRange` | What the status page opens on: `h1`, `d1`, `d30` or `d90` |
+| `statusDefaultRange` | What the status page opens on: `h1`, `d1`, `d7`, `d30` or `d90` |
 | `statusStyle` | How it shows that an app is up or down. `boards`: `dot` (unless you say), `border`, `ring`, `pill`, `bar` or `glow`. `page`, for the Status page: `dot` (unless you say), `pill` or `bar` |
 | `visitorTheming` | What people can change about the look: `all`, `packs` (pick a theme) or `none` |
 | `siteBar` | The bar at the top: `backdrop` (`fade` or `toolbar`) and `searchAlign` (`left`, `center` or `right`) |

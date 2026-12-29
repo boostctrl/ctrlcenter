@@ -70,7 +70,7 @@ export const settingsSchema = z.object({
   // How often (minutes) the background poller records uptime history while
   // status checks are on.
   statusInterval: z.number().int().min(1).max(60).default(5),
-  // Which time range the /status page opens on (1h / 24h / 30d / 90d).
+  // Which time range the /status page opens on (1h / 24h / 7d / 30d / 90d).
   statusDefaultRange: z.enum(STATUS_RANGE_KEYS).default("d1"),
   // How an app's status shows (#833): the boards' way and the page's.
   statusStyle: statusStyleSchema.default(statusStyleSchema.parse({})),

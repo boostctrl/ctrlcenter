@@ -2100,7 +2100,7 @@ async function statusCards(run, apps) {
       await lists.first().getByText(/^Down/).waitFor({ timeout: 10_000 });
       await lists.first().getByText("%").first().waitFor({ timeout: 10_000 });
       await page.getByText("Smoke Up is up").waitFor({ timeout: 5_000 });
-      const order = await lists.first().getByRole("listitem").evaluateAll((els) => els.map((e) => e.querySelector("a").getAttribute("href").split("/").pop()));
+      const order = await lists.first().getByRole("listitem").evaluateAll((els) => els.map((e) => new URL(e.querySelector("a").href).pathname.split("/").pop()));
       if (order.join() !== wanted.join()) failures.push(`/b/smoke-uptime (${scheme}): the status list is in the order ${order.join(", ")}, not ${wanted.join(", ")}`);
       return lists.evaluateAll((els) => els.map((el) => [...el.querySelectorAll("[data-uptime-strip] > *")].filter((s) => s.getClientRects().length > 0).length));
     };

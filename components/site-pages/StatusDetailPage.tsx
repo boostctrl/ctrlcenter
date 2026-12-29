@@ -4,13 +4,15 @@ import type { PublicConfig } from "@/lib/api-auth";
 import StatusDetail from "@/components/StatusDetail";
 import { SiteLink } from "@/components/SiteHref";
 import { checkAddresses } from "@/lib/check-address";
+import type { StatusRangeKey } from "@/lib/status";
 
 // Per-service status detail (#150): a large uptime graph, latency analytics,
 // the windowed percentages for every range, the outage log, and the check's
 // read-only configuration. Deep-linkable; the /status rows link here.
 // `app` is a monitored app the viewer can see; `bar` the site bar, or View
-// as's (#948) with `pub` read as the member.
-export default async function StatusDetailPage({ pub, app, bar }: { pub: PublicConfig; app: PublicConfig["config"]["apps"][number]; bar: ReactNode }) {
+// as's (#948) with `pub` read as the member; `range` the one its address asks
+// for, over the site's own.
+export default async function StatusDetailPage({ pub, app, range, bar }: { pub: PublicConfig; app: PublicConfig["config"]["apps"][number]; range?: StatusRangeKey | null; bar: ReactNode }) {
   // `isAdmin` only unlocks the incident-note editor UI (#176) — presentation-
   // only trust, same as the home-page layout editor; the note API re-checks
   // the session on every write.
@@ -55,7 +57,7 @@ export default async function StatusDetailPage({ pub, app, bar }: { pub: PublicC
               port: isAdmin ? (app.port ?? null) : null,
               dnsName: isAdmin ? (app.dnsName ?? "") : "",
             }}
-            defaultRange={settings.statusDefaultRange}
+            defaultRange={range ?? settings.statusDefaultRange}
             isAdmin={isAdmin}
             style={settings.statusStyle.page}
           />

@@ -23,6 +23,7 @@ what you changed under Permissions doesn't carry back.
 - **Check an app at an address of its own** (#1406): open it through your proxy, and check it where it runs. Set *Address to check* under an app's Monitoring; Homepage's, Dashy's and Uptime Kuma's come in with an import.
 - **Apps can open in the same tab** (#1407), with bookmarks and searches of the web: for the site, in Admin → General, and for yourself, in Preferences.
 - **Hear when a download gets stuck** (#1398): Sonarr and Radarr can alert you to one that failed or can't be imported, once it has stayed that way for 15 minutes, or as long as you say.
+- **The Status page has 7 days** (#1256), beside 24 hours and 30, as an app's own page and a badge do. A row of a status card opens its app's page over the card's own days.
 
 ### Changed
 

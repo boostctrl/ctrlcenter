@@ -16,12 +16,12 @@ const { default: StatusPage, lastAnswer } = await import("./StatusPage");
 
 const app = (id: string, name: string, group: string) => ({ id, name, icon: "", subtitle: "", url: `https://${id}.test`, group });
 const APPS = [app("wiki", "Wiki", "Tools"), app("plex", "Plex", "Media"), app("nas", "NAS", "Media"), app("misc", "Misc", "Other")];
-const windows = (v: number | null) => ({ h1: v, d1: v, d30: v, d90: v });
+const windows = (v: number | null) => ({ h1: v, d1: v, d7: v, d30: v, d90: v });
 const history = (id: string, d1: number | null) => ({
   id,
   uptime: { ...windows(null), d1 },
   latency: windows(null),
-  series: { h1: [], d1: d1 == null ? [] : [{ at: "2026-12-14T10", uptime: d1, ms: null }], d30: [], d90: [] },
+  series: { h1: [], d1: d1 == null ? [] : [{ at: "2026-12-14T10", uptime: d1, ms: null }], d7: [], d30: [], d90: [] },
   since: null,
   downSince: null,
 });

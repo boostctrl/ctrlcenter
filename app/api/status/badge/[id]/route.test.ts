@@ -83,6 +83,7 @@ describe("GET /api/status/badge/[id]", () => {
     expect(await (await badge("pub.svg", "?type=uptime&range=24h")).text()).toContain(
       'aria-label="uptime 24h: 50.00%"'
     );
+    expect(await (await badge("pub.svg", "?type=uptime&range=7d")).text()).toContain('aria-label="uptime 7d: ');
     expect(await (await badge("pub.svg", "?type=response&range=d1&label=ping")).text()).toContain(
       'aria-label="ping: 120 ms"'
     );

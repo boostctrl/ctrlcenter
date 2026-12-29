@@ -12,14 +12,15 @@ import StatusRoutePage from "@/components/site-pages/StatusRoutePage";
 import WeatherPage from "@/components/site-pages/WeatherPage";
 import { readConfigAs, requireAdminPage } from "@/lib/api-auth";
 import { monitoredApps } from "@/lib/schema";
+import { askedRange } from "@/lib/status";
 import { viewAsHref, viewedAs } from "@/lib/what-they-see";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ account: string; path?: string[] }> };
+type Props = { params: Promise<{ account: string; path?: string[] }>; searchParams: Promise<{ range?: string | string[] }> };
 
 // Named as the page names them (#786's try-out), for an admin only.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { account } = await params;
   const as = await readConfigAs(account);
   return { title: `Viewing as ${as ? viewedAs(as.viewer).label : account}` };
@@ -32,8 +33,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // reading (#841), weather and status pages. Under /admin, so the proxy
 // keeps everyone else out; the page checks again, and readConfigAs reads
 // the config as them only for an admin.
-export default async function ViewAs({ params }: Props) {
+export default async function ViewAs({ params, searchParams }: Props) {
   const { account, path = [] } = await params;
+  const range = askedRange((await searchParams).range);
   const sitePath = `/${path.join("/")}`;
   await requireAdminPage(viewAsHref(account, sitePath));
   const [page, id, ...rest] = path;
@@ -57,10 +59,10 @@ export default async function ViewAs({ params }: Props) {
     if (page === "media") return canSeeMedia(pub.config.settings.media, pub.access) ? frame(<MediaRoutePage pub={pub} bar={null} />) : <NotTheirs pub={pub} current={sitePath} />;
     if (page === "reading" && pub.access.can.has("readingPage")) return frame(<ReadingPage pub={pub} bar={null} />);
     if (page === "weather") return frame(<WeatherPage pub={pub} bar={null} />);
-    if (page === "status") return frame(<StatusRoutePage pub={pub} bar={null} />);
+    if (page === "status") return frame(<StatusRoutePage pub={pub} range={range} bar={null} />);
   } else if (page === "status") {
     const app = monitoredApps(pub.config.apps).find((a) => a.id === id);
-    if (app) return frame(<StatusDetailPage pub={pub} app={app} bar={null} />);
+    if (app) return frame(<StatusDetailPage pub={pub} app={app} range={range} bar={null} />);
   }
   return <NotTheirs pub={pub} current={sitePath} />;
 }

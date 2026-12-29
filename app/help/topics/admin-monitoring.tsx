@@ -1549,7 +1549,7 @@ export function Badges() {
           the app&apos;s status page address). It shows whether the app is up,
           or with <code>?type=uptime</code> or <code>?type=response</code> its
           uptime or average response time; add <code>&amp;range=1h</code>,{" "}
-          <code>24h</code>, <code>30d</code> (the default) or <code>90d</code>,
+          <code>24h</code>, <code>7d</code>, <code>30d</code> (the default) or <code>90d</code>,
           and <code>&amp;label=</code> to change the
           left-hand text. A private app&apos;s badge only works while signed
           in.

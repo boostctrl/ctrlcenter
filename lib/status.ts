@@ -263,6 +263,7 @@ export const CHECK_TYPE_KEYS = CHECK_TYPES.map((c) => c.key) as [
 export type UptimeWindows = {
   h1: number | null;
   d1: number | null;
+  d7: number | null;
   d30: number | null;
   d90: number | null;
 };
@@ -281,6 +282,7 @@ export type LatencyStat = { avg: number; max: number };
 export type LatencyWindows = {
   h1: LatencyStat | null;
   d1: LatencyStat | null;
+  d7: LatencyStat | null;
   d30: LatencyStat | null;
   d90: LatencyStat | null;
 };
@@ -291,6 +293,7 @@ export type LatencyWindows = {
 export const STATUS_RANGES = [
   { key: "h1", label: "1h" },
   { key: "d1", label: "24h" },
+  { key: "d7", label: "7d" },
   { key: "d30", label: "30d" },
   { key: "d90", label: "90d" },
 ] as const;
@@ -299,6 +302,12 @@ export const STATUS_RANGE_KEYS = STATUS_RANGES.map((r) => r.key) as [
   StatusRangeKey,
   ...StatusRangeKey[],
 ];
+
+// The range an address asks for (`?range=`), by its label or its key: a
+// badge's, and the page a status card's row opens (#1256). Null when it's
+// none of them, and the reader's own default holds.
+export const askedRange = (asked: string | string[] | null | undefined): StatusRangeKey | null =>
+  STATUS_RANGES.find((r) => r.key === asked || r.label === asked)?.key ?? null;
 
 // The window length in milliseconds each range's toggle covers, keyed like
 // STATUS_RANGES. It lives beside the ranges on purpose: the /status page reads
@@ -309,24 +318,26 @@ export const STATUS_RANGE_KEYS = STATUS_RANGES.map((r) => r.key) as [
 export const STATUS_RANGE_MS: Record<StatusRangeKey, number> = {
   h1: 60 * 60 * 1000, // 1 hour
   d1: 24 * 60 * 60 * 1000, // 24 hours
+  d7: 7 * 24 * 60 * 60 * 1000, // 7 days
   d30: 30 * 24 * 60 * 60 * 1000, // 30 days
   d90: 90 * 24 * 60 * 60 * 1000, // 90 days
 };
 
 // The windows a board's status card gives uptime over (#1227), each with its
 // strip of bars: an hour each over a day, 7 over a week, 30 over a month.
+// Each is among the Status page's own too, which its rows open (#1256).
 export const CARD_RANGES = [
   { key: "d1", label: "24 hours", ms: STATUS_RANGE_MS.d1 },
-  { key: "d7", label: "7 days", ms: 7 * STATUS_RANGE_MS.d1 },
+  { key: "d7", label: "7 days", ms: STATUS_RANGE_MS.d7 },
   { key: "d30", label: "30 days", ms: STATUS_RANGE_MS.d30 },
-] as const;
+] as const satisfies readonly { key: StatusRangeKey; label: string; ms: number }[];
 export type CardRangeKey = (typeof CARD_RANGES)[number]["key"];
 export const CARD_RANGE_KEYS = CARD_RANGES.map((r) => r.key) as [CardRangeKey, ...CardRangeKey[]];
 export const cardRange = (key: CardRangeKey) => CARD_RANGES.find((r) => r.key === key)!;
 export const CARD_BARS = 24;
 
 // Every timeline renders this many bars, whatever the range: the server buckets
-// each range's window into the same fixed count so all four views draw an
+// each range's window into the same fixed count so every view draws an
 // identically-sized heartbeat strip instead of a different length (and pill
 // size) per range. The pills are flex-1 within a fixed-width strip, so this
 // count sets how many/how wide the pills are without changing the strip's
@@ -433,11 +444,11 @@ function calendarDay(ms: number, timeZone: string): number {
 }
 
 // How long each bar of a strip lasts: its range's window shared out. A 24h
-// strip starts on the hour its figure counts from (#1258), up to an hour less
-// than a day ago, so its bars go by their own starts.
+// or a 7d strip starts on the hour its figure counts from (#1258), up to an
+// hour short of the whole window, so its bars go by their own starts.
 export function barSpan(points: readonly Pick<BarPoint, "at">[], range: StatusRangeKey): number {
   const even = STATUS_RANGE_MS[range] / points.length;
-  if (range !== "d1" || points.length < 2) return even;
+  if ((range !== "d1" && range !== "d7") || points.length < 2) return even;
   const start = (p: Pick<BarPoint, "at">) => Date.parse(`${p.at}:00Z`);
   const own = (start(points[points.length - 1]) - start(points[0])) / (points.length - 1);
   return own > 0 ? own : even;
@@ -549,7 +560,7 @@ export type AppHistory = {
   latency: LatencyWindows;
   // One fixed-length bar strip per range (each TIMELINE_BARS long), so switching
   // ranges swaps the data under a strip that keeps its size. Built server-side
-  // by resampling the raw ring (1h) or the hourly buckets (24h/30d/90d) into
+  // by resampling the raw ring (1h) or the hourly buckets (the rest) into
   // equal time buckets — see fixedBars* in status-history/aggregate.ts.
   series: Record<StatusRangeKey, BarPoint[]>;
   // Epoch ms of the app's oldest recorded sample, or null when it has none. It

@@ -6,7 +6,7 @@ import { latestCheck } from "@/lib/status-latest";
 import { checkSignature } from "@/lib/status-check";
 import { getHistory, loadHistory } from "@/lib/status-history";
 import { maintenanceApps } from "@/lib/status-announcements";
-import { STATUS_RANGES, type StatusRangeKey } from "@/lib/status";
+import { STATUS_RANGES, askedRange, type StatusRangeKey } from "@/lib/status";
 import {
   BADGE_COLORS,
   formatUptime,
@@ -17,7 +17,7 @@ import {
 
 // Public SVG badge for one app (#295): /api/status/badge/<id>.svg, with
 // ?type=status (default), uptime or response, and for the last two ?range=
-// 1h/24h/30d/90d (h1/d1/d30/d90, default 30d). ?label= overrides the left
+// 1h/24h/7d/30d/90d (h1/d1/d7/d30/d90, default 30d). ?label= overrides the left
 // text. Visibility follows the status page: an id that is unknown, private to
 // a guest, unmonitored, or with checks off 404s identically. Served from the
 // poller's latest check and the recorded history, never by probing, so a
@@ -61,9 +61,7 @@ export async function GET(
 
   const q = request.nextUrl.searchParams;
   const type = q.get("type") ?? "status";
-  const rangeParam = q.get("range") ?? "d30";
-  const range: StatusRangeKey =
-    STATUS_RANGES.find((r) => r.key === rangeParam || r.label === rangeParam)?.key ?? "d30";
+  const range = askedRange(q.get("range")) ?? "d30";
   const custom = q.get("label")?.trim().slice(0, 40);
   const minutes = checkMinutes(app, settings.statusInterval);
 
