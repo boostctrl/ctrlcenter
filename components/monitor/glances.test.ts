@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { ArrHealthItem } from "@/lib/services/arr";
 import { GLANCES, PUBLIC_GLANCES, arrWeek, liteGlance } from "./glances";
+import { listNames } from "@/lib/services/catalog/schema";
 import type { LiteSnapshot } from "@/lib/services/registry";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
@@ -277,12 +278,24 @@ describe("a lighter integration's tile", () => {
     expect(lines([...two, { rule: 2, text: "Blocking is off" }], "admin")).toEqual(["2 servers are down behind it", "Its last config reload failed", "Blocking is off"]);
     // In full on the deck and the Overview.
     expect(liteGlance({ fields, share: null, trouble: two }, "admin").trouble).toBe("2 servers are down behind it: api@file, web@docker; its last config reload failed");
-    // A headline that says the problem already is followed by which.
+    // Named under a headline that counts them, what they are is said again:
+    // "sdd" alone was all Scrutiny's card had (#1482).
     const failing = [{ label: "Failing", value: "2", number: 2 }, { label: "Drives", value: "6", number: 6 }];
-    expect(liteGlance({ fields: failing, share: null, trouble: [{ rule: 0, text: "2 drives are failing SMART checks", names: "sda, sdc" }] }, "admin").lines).toEqual(["sda, sdc", "Drives 6"]);
+    expect(liteGlance({ fields: failing, share: null, trouble: [{ rule: 0, text: "2 drives are failing SMART checks", names: "sda, sdc" }] }, "admin").lines).toEqual(["2 drives are failing SMART checks", "sda, sdc", "Drives 6"]);
     for (const audience of ["member", "public", undefined] as const) {
       expect(JSON.stringify(liteGlance({ fields, share: null, trouble: two }, audience))).not.toMatch(/api@file|web@docker/);
     }
+  });
+  // #1482: "Home/Router, Home/NAS web UI, Med…", and no "2 more".
+  it("names as many as fit whole, and counts the rest", () => {
+    const which = (...found: string[]) =>
+      liteGlance({ fields, share: null, trouble: [{ rule: 0, text: `${found.length} endpoints are failing`, names: listNames(found)!, found }] }, "admin").lines[1];
+    expect(which("Home/Router", "Home/NAS web UI", "Media/Plex")).toBe("Home/Router and 2 more");
+    expect(which("Home/Router", "Media/Plex", "Home/NAS web UI", "Lab/Git")).toBe("Home/Router, Media/Plex and 2 more");
+    expect(which("Router", "Plex", "NAS", "Git")).toBe("Router, Plex, NAS and 1 more");
+    // Nor when one alone is too long.
+    expect(which("Home/The rather long name of a thing", "Home/Router")).toBe("Home/The rather long n… and 1 more");
+    expect(which("Home/The rather long name of a thing")).toBe("Home/The rather long name of a th…");
   });
   // #1116's try-out: "1 target is down (and 1 more)" hid a critical alert.
   it("says two red problems in full, and counts the rest", () => {

@@ -11,7 +11,7 @@ import { devicesDown } from "@/lib/services/unifi-devices";
 import { PLAYING_IDS, isLiteType, type ServiceId } from "@/lib/services/ids";
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
 import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
-import { lowerFirst, namedRule } from "@/lib/services/catalog/schema";
+import { NAMED, listNames, lowerFirst, namedRule } from "@/lib/services/catalog/schema";
 import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState, type ServiceState } from "@/lib/monitor-state";
 import { sinceLabel } from "./state";
@@ -491,6 +491,22 @@ function fitted(figures: string[], room: number): string[] {
   return lines;
 }
 
+// Which ones a rule found, on a line of a card: as many as fit whole, and how
+// many more. Cut at its end, it lost the count ("Home/Router, Home/NAS web
+// UI, Med…", #1482). Past what a snapshot keeps apart, only what it says.
+function namesLine(t: LiteSnapshot["trouble"][number]): string {
+  const { found, names = "" } = t;
+  if (!found || names === line(names)) return line(names);
+  for (let most = NAMED - 1; most > 0; most--) {
+    const some = listNames(found, most)!;
+    if (some === line(some)) return some;
+  }
+  // One name that's too long by itself gives way to the count.
+  const [first] = found.filter(Boolean);
+  const more = listNames(found, 1)!.slice(first.length);
+  return `${first.slice(0, 33 - more.length)}…${more}`;
+}
+
 // A lite integration's tile (#755): its first field as the headline, with a
 // ring when that's a percentage, the rest as lines, and what its health
 // rules found ahead of them. The fields are what the definition chose to
@@ -552,7 +568,11 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     if (own.length > 0 && together === line(together)) return [together];
     if (room <= 0) return own;
     room -= 1;
-    return [...own, line(t.names)];
+    // Named, a problem is said even under a headline that counts it: a name
+    // alone ("sdd", #1482) doesn't say what it's the name of.
+    if (own.length > 0 || room <= 0) return [...own, namesLine(t)];
+    room -= 1;
+    return [line(t.text), namesLine(t)];
   }).slice(0, 3);
   const lines = [...problems, ...first, ...fitted(figures, 3 - problems.length - first.length)];
   // The headline's unit goes to its caption, so the number fits its badge:

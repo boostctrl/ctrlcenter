@@ -420,9 +420,9 @@ export const NAMED = 3;
 // web@docker and 3 more". Several of one name (a service's servers) are
 // named once, and names with a comma in them, a health check's message, are
 // kept apart by more than one. An empty one has no name; undefined when none
-// has.
-export function listNames(found: readonly string[]): string | undefined {
-  const named = [...new Set(found.filter((n) => n !== ""))].slice(0, NAMED);
+// has. `most`: how many it names, where there's less room.
+export function listNames(found: readonly string[], most = NAMED): string | undefined {
+  const named = [...new Set(found.filter((n) => n !== ""))].slice(0, most);
   if (named.length === 0) return undefined;
   const rest = found.filter((n) => !named.includes(n)).length;
   return `${named.join(named.some((n) => n.includes(", ")) ? "; " : ", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
