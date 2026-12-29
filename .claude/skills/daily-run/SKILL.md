@@ -31,7 +31,9 @@ the repository and on GitHub: issues, labels, milestones, comments.
   contact anyone, don't: label it `needs-maintainer` and say why in the
   report.
 - Leave alone an issue labelled `needs-maintainer`, and one that's held
-  (CLAUDE.md, Outside contributors).
+  (CLAUDE.md, Outside contributors). The one thing done to a held issue is
+  step 3's last part: checking whether other work fixed it, and closing it.
+  Its claim is never ended before that.
 
 ## When usage is short
 
@@ -114,6 +116,92 @@ in has had its first answer. Catch what it missed, by that skill: whatever
 was opened or commented on since yesterday
 (`gh api "repos/boostctrl/ctrlcenter/issues?state=all&since=<yesterday>T00:00:00Z&per_page=100"`,
 pull requests included).
+
+### Claimed issues that other work fixed (#1492)
+
+Nothing else closes these. Step 4 takes only the week's milestone and the
+pool's bugs and leaves a held issue alone; triage writes no code and has no
+build to check with; and the Claims workflow would, after two weeks of
+quiet, free a fixed `good first issue` for a newcomer to take up again.
+This run builds the app, so it confirms the fix and closes the issue, every
+night, Sundays too: it's a build and a comment, not new work. The first
+run to find one (#1317, claimed on December 26, fixed by #1256's work on
+December 28) is the case this was written for.
+
+**Which.** Open issues someone outside holds by an assignment (an open pull
+request of theirs that closes one is the contributions skill's):
+
+```sh
+R=repos/boostctrl/ctrlcenter
+gh api "$R/issues?assignee=*&state=open&per_page=100" --jq '.[] | select(.pull_request | not) | select([.assignees[].login] | any(. != "boostctrl")) | "\(.number) \(.created_at) \(.title)"'
+```
+
+Take each that has a sign it may be fixed: a comment, theirs or ours, saying
+other work covers it (triage leaves one, below), or a commit on `develop`
+since it was filed that looks like it. Find those by the files the issue
+names, `git log --since=<created_at> --format='%h %s' origin/develop -- <paths>`,
+and judge by what each subject says it changes: the files only narrow the
+list. Search for the issue's number last: a fix for another issue closes it
+without a word, and #1317's commit says only "Part of #1256". The rest wait
+for their contributors.
+
+**Check it against a real build of `develop`'s head**, never by a diff, a
+changelog line or the issue's own description: the smoke check that covers it,
+if `scripts/smoke.mjs` has one (read it to see it tests what the issue
+expects, and `node scripts/wait-ci.mjs $(git rev-parse origin/develop)
+--branch develop` says CI's smoke ran green on that head), or else
+`npm run build` and the issue's "To see it" steps in a browser (`npm run
+look`, or Playwright), looking at what comes out. Compare it with the issue's
+**Expected** line by line, including what it says must stay as it is. Not
+fixed, or only partly: say in one comment what is still wrong and how to
+see it, and leave it theirs.
+
+**Fixed.** The run remembers nothing, so the issue's comments say what comes
+next. Our confirmation is the comment that starts with
+`<!-- fixed-elsewhere -->`:
+
+1. **No confirmation yet.** Comment, with that marker first: the commit that
+   fixed it and the release it ships in, what you checked and how (the smoke
+   check by name, `develop` at its first seven characters), and thanks. Ask
+   them to push any fix or test of theirs to their fork and link it, without
+   opening a pull request, because whatever it covers that ours doesn't is
+   added with their name on it; and say it closes as completed in seven days
+   without a word, and that they can reopen it. Don't say "there's nothing
+   left for you" before comparing their work with ours: #1317 was told so on
+   a comparison of its description with the changelog, and corrected.
+   Their claim stands until it's closed.
+2. **Confirmed, and they've answered since** (triage has replied to them
+   already, within four hours):
+   - *They linked a branch or a test.* Read all of its diff before running
+     any of it, and run nothing from `.github/`, `scripts/`, a `package.json`
+     or a config file (the triage skill's list). Compare what it tests with
+     what ours does. Port what ours lacks as our own test, through the land
+     skill, with their `Co-authored-by` trailer (the name and address are on
+     their commit) and `Changelog: none (a test)`: a test is no changelog
+     entry, so the trailer and the comment are the credit. Then close.
+   - *They say there's nothing more, or that it works for them.* Close.
+   - *They say it's still wrong for them.* It isn't fixed: leave it open and
+     theirs; triage answers.
+3. **Confirmed, and no word from them.** Wait, and close when seven days
+   have passed since the confirmation, or when the Claims workflow's
+   check-in (`<!-- claim-check-in -->`) is six days old, whichever comes
+   first: it frees the issue a day later, after this run starts. Silence is
+   no objection, and the closing comment says so. If `develop` has changed
+   the files the check read since the commit it names
+   (`git log <that commit>..origin/develop -- <paths>`), check again before
+   closing; otherwise it stands.
+
+**Close it** as completed, with the milestone of the release the fixing
+commit ships in (`git tag --contains <commit>`, else the week's):
+
+```sh
+gh api -X PATCH $R/issues/N -f state=closed -f state_reason=completed -F milestone=<number>
+```
+
+and a closing comment: thanks, the commit, what of theirs was added where
+there was something, and that `/assign` or a reopen is open to them. Leave
+the assignee and the labels as they are. Put each one in the report under
+**Decided**, with the commit that fixed it and what the check was.
 
 ## 4. The week's work (any night but Sunday)
 
