@@ -166,8 +166,9 @@ export function readMeasure(m: Measure, replies: Record<string, unknown>, rates?
     // has its first reading taken with the value's.
     const { per } = m;
     const divisor = asNumber(readMeasure({ ...per, from: per.from ?? m.from }, replies, rates));
-    // Nothing of nothing is none: no request failed when none came.
-    n = n === null || divisor === null ? null : divisor === 0 ? (n === 0 ? 0 : null) : n / divisor;
+    // Nothing of nothing is none: no request failed when none came. What's
+    // left of nothing isn't all of it: a disk that isn't there isn't full.
+    n = n === null || divisor === null ? null : divisor === 0 ? (n === 0 && !m.complement ? 0 : null) : n / divisor;
   }
   if (n !== null && m.complement) n = 1 - n;
   return n ?? undefined;

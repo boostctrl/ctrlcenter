@@ -79,6 +79,7 @@ what you changed under Permissions doesn't carry back.
 - **Two Embys, or two Jellyfins, connected to one server count its streams once** (#1357), as Plex and a Tautulli watching it do.
 - **An alert says so when something else goes down** (#1162): a server behind Traefik, or a check, that failed as the one you'd heard of came back went unsaid.
 - **An alert's wait stops while the service can't be read** (#1162): a download stalled just before an outage, and again just after it, was alerted on as if it had stalled throughout.
+- **A node exporter in a container no longer reads as a full disk** (#1160): one that can't see the host's root disk showed it 100% full, in red, and sent an alert.
 - **An Emby stream that has stopped isn't counted as transcoding** or paused, on its card, the deck and the Streams page.
 - **The status feed's links open from anywhere** (#1399, #1386): they used the server's own address, which a feed reader elsewhere can't reach. Its times are in your site's time zone. The Status page now shows the address to add to your reader.
 - **Escape ends Customize** (#1215), as Done does, and Tab skips what's in a card you've hidden, stopping only at its Show.
