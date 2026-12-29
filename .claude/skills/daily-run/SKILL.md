@@ -165,8 +165,10 @@ next. Our confirmation is the comment that starts with
    check by name, `develop` at its first seven characters), and thanks. Ask
    them to push any fix or test of theirs to their fork and link it, without
    opening a pull request, because whatever it covers that ours doesn't is
-   added with their name on it; and say it closes as completed in seven days
-   without a word, and that they can reopen it. Don't say "there's nothing
+   added with their name on it. Say that the issue closes as completed on a
+   date seven days on, if there's nothing to add, that it's closing because
+   it's done and not for any silence, and that they can keep it open for
+   anything that's left. Don't say "there's nothing
    left for you" before comparing their work with ours: #1317 was told so on
    a comparison of its description with the changelog, and corrected.
    Their claim stands until it's closed.
@@ -190,6 +192,26 @@ next. Our confirmation is the comment that starts with
    the files the check read since the commit it names
    (`git log <that commit>..origin/develop -- <paths>`), check again before
    closing; otherwise it stands.
+
+**How it reads to them.** Someone who claimed an issue has spent time on it,
+and what we write must not read as that time wasted or the claim taken
+away. In every comment of this step:
+
+- Start with what they did that mattered and name it: their reproduction,
+  their check against `develop`, a fix they prepared, holding back a
+  duplicate pull request. Say the order of events plainly (ours landed on the
+  28th, before they'd pushed), so no one wonders whether it was a race. No
+  "unfortunately", no "duplicated effort", no "nothing left for you".
+- Say what happens next and what's theirs to decide: the date, that they can
+  keep it open for anything left, that it closes because it's done.
+- Offer the next thing: up to three of the open `good first issue`s nobody
+  has claimed (the query in the triage skill), and that the slot they held is
+  theirs to use on one the moment this closes (CLAUDE.md, How much one
+  person holds).
+- Credit what's theirs, specifically: the test added, or the finding that
+  helped.
+- Write it as one person to another, short, not a template. If you wouldn't
+  be glad to receive it after a week's work, rewrite it.
 
 **Close it** as completed, with the milestone of the release the fixing
 commit ships in (`git tag --contains <commit>`, else the week's):
