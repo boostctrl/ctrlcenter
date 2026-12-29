@@ -12,6 +12,8 @@ import {
 import { createPortal, flushSync } from "react-dom";
 import {
   GRID_COLUMNS,
+  leastSpan,
+  spanWithin,
   MAX_CARD_COLUMNS,
   MIN_WIDGET_HEIGHT,
   MAX_WIDGET_HEIGHT,
@@ -529,11 +531,10 @@ export function WidgetFrame({
     if (frameRef.current) bringIntoSight(frameRef.current);
   });
 
-  const clampSpan = (n: number) => Math.min(GRID_COLUMNS, Math.max(1, n));
   type Say = (text: string) => void;
   const sayHeight: Say = (text) => onAnnounce(text, `height:${key}`);
   const spanTo = (n: number, say: Say = (text) => onAnnounce(text, `width:${key}`)) => {
-    const next = clampSpan(n);
+    const next = spanWithin(n, widget.span);
     if (next === widget.span && !mixed?.span) return;
     onSpan(key, next);
     say(`${who} width ${next} of ${GRID_COLUMNS} columns`);
@@ -607,7 +608,7 @@ export function WidgetFrame({
         if (!onPhone) onAnnounce("Set widths on a larger screen");
         return;
       }
-      if (!many && clampSpan(widget.span + dir) === widget.span) return;
+      if (!many && spanWithin(widget.span + dir, widget.span) === widget.span) return;
       gesture.group(`span:${key}`);
       spanBy(dir, onAnnounce);
     } else {
@@ -678,7 +679,7 @@ export function WidgetFrame({
           incLabel={`Widen ${who}`}
           onDec={() => spanBy(-1)}
           onInc={() => spanBy(1)}
-          canDec={many || widget.span > 1}
+          canDec={many || widget.span > leastSpan(widget.span)}
           canInc={many || widget.span < GRID_COLUMNS}
         />
       )}
@@ -968,7 +969,7 @@ export function WidgetFrame({
           tabIndex={lead ? 0 : -1}
           aria-label={`${lead ? who : label} width`}
           aria-valuenow={widget.span}
-          aria-valuemin={1}
+          aria-valuemin={leastSpan(widget.span)}
           aria-valuemax={GRID_COLUMNS}
           aria-valuetext={`${widget.span} of ${GRID_COLUMNS} columns`}
           onKeyDown={(e) => {
@@ -978,7 +979,7 @@ export function WidgetFrame({
                 : e.key === "ArrowLeft" || e.key === "ArrowDown"
                   ? widget.span - 1
                   : e.key === "Home"
-                    ? 1
+                    ? leastSpan(widget.span)
                     : e.key === "End"
                       ? GRID_COLUMNS
                       : null;
@@ -1380,14 +1381,14 @@ function PageSteppers({ buttonClass, children }: { buttonClass: string; children
     };
   }, [open]);
   return (
-    <div ref={ref} className="contents lg:max-xl:relative lg:max-xl:block lg:max-xl:shrink-0">
+    <div ref={ref} className="contents md:max-xl:relative md:max-xl:block md:max-xl:shrink-0">
       <button
         ref={buttonRef}
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className={`${buttonClass} hidden whitespace-nowrap lg:max-xl:inline-block`}
+        className={`${buttonClass} hidden whitespace-nowrap md:max-xl:inline-block`}
       >
         Size and spacing
       </button>
@@ -1397,8 +1398,8 @@ function PageSteppers({ buttonClass, children }: { buttonClass: string; children
         data-editor-sizes={open ? "" : undefined}
         className={`flex shrink-0 items-center gap-2 xl:contents ${
           open
-            ? "lg:max-xl:absolute lg:max-xl:bottom-[calc(100%+1.25rem)] lg:max-xl:left-0 lg:max-xl:w-56 lg:max-xl:flex-col lg:max-xl:items-stretch lg:max-xl:rounded-2xl lg:max-xl:border lg:max-xl:border-fg/10 lg:max-xl:bg-[var(--background)] lg:max-xl:p-3 lg:max-xl:shadow-lg"
-            : "lg:max-xl:hidden"
+            ? "md:max-xl:absolute md:max-xl:bottom-[calc(100%+1.25rem)] md:max-xl:left-0 md:max-xl:w-56 md:max-xl:flex-col md:max-xl:items-stretch md:max-xl:rounded-2xl md:max-xl:border md:max-xl:border-fg/10 md:max-xl:bg-[var(--background)] md:max-xl:p-3 md:max-xl:shadow-lg"
+            : "md:max-xl:hidden"
         }`}
       >
         {children}
@@ -1436,17 +1437,18 @@ const ASKS =
 // Large screens get one floating pill. Small screens get a full-width bar
 // pinned to the bottom edge (#271): a centered pill that wraps turned into a
 // tall circle running off-screen, hiding Done. There, a row that scrolls
-// sideways holds the board, the steppers, Revert and Reset, and the row
-// under it, at the screen's edge, the essentials (status, Undo, Done),
-// always in reach. The rows are `lg:contents`, so on large screens their
+// sideways on a phone holds the board, the steppers, Revert and Reset, and
+// the row under it, at the screen's edge, the essentials (status, Undo,
+// Done), always in reach. The rows are `lg:contents`, so on large screens their
 // children flow into the single pill row in the same order, Done last: the
 // Tab order is the order on screen at every width (#796), where `lg:order-*`
 // had drawn Done last but left it third in Tab order. Only the label, which
 // takes no focus, is moved to the front.
 // `lg:w-max`: centered with left-1/2, a fixed box's shrink-to-fit width is
 // capped at the right half of the screen, which wrapped the pill in two.
-// Between lg and xl the three steppers don't fit the pill beside everything
-// else (#746): they open from a Size and spacing button instead.
+// Between md and xl the three steppers don't fit beside everything else
+// (#746): they open from a Size and spacing button instead. On a tablet held
+// upright they pushed Revert off the row's edge (#1392).
 // z-[45]: above the floating gear (z-40), which otherwise sat on the phone
 // bar's second row, and below dialogs (z-50).
 export function EditToolbar({
@@ -1548,7 +1550,7 @@ export function EditToolbar({
       )}
       {/* Where the selected card's controls dock on small screens (#313). */}
       <div id={SELECTION_SLOT_ID} className="empty:hidden lg:hidden" />
-      <div className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 lg:contents">
+      <div className="-mx-3 flex items-center gap-2 px-3 pb-0.5 max-md:overflow-x-auto md:max-lg:flex-wrap lg:contents">
         {leading}
         {!onPhone && (
         <>

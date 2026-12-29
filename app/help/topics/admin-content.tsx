@@ -723,6 +723,7 @@ export function Boards() {
             <strong>width</strong> in columns (the columns show while you
             drag), its bottom edge to set its <strong>height</strong>, or any
             corner for both; <Kbd>Esc</Kbd> while you drag puts it back.
+            The narrowest a card goes is an eighth of the board.
             Heights snap to 20px steps, to end level with a card beside it
             (a line shows it), and back to automatic when you drag near the
             content&apos;s own height. A height is a number, so if the card
@@ -788,8 +789,8 @@ export function Boards() {
             <strong>top gap</strong> above the first row, and the{" "}
             <strong>UI scale</strong> that sizes the whole dashboard up or
             down. Scaled down, the page keeps its full width. These apply to
-            every board. On a screen 1024–1279px wide, such as a tablet held
-            sideways, they open from <strong>Size and spacing</strong>.
+            every board. On a screen 768–1279px wide, such as a tablet, they
+            open from <strong>Size and spacing</strong>.
           </li>
           <li>
             <strong>Undo any misstep.</strong> <strong>Undo</strong> (

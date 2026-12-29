@@ -76,7 +76,7 @@ const data = {
     bookmarks: newInstance("bookmarks", "bookmarks"),
   },
   statusApps: {},
-  labels: {},
+  names: {},
   nodes: {
     calendar: <CalendarWidget entries={[]} now={Date.UTC(2026, 9, 11)} enabled />,
     feed: <FeedWidget feed={{ title: "News", items: [] }} titleOverride="" readingCard="news" />,

@@ -54,7 +54,6 @@ const DATA = {
   statusEnabled: false,
   statusApps: {},
   instances: { "notes-1": { type: "notes", title: "House rules", content: "Be kind." } },
-  labels: { "notes-1": "House rules" },
   names: { "notes-1": "House rules" },
   nodes: {},
   systemStats: {},
@@ -369,7 +368,7 @@ describe("Customize's two sides, for an admin", () => {
     const user = userEvent.setup();
     mount();
     await edit(user);
-    expect(side().closest("[data-customize-for]")?.parentElement?.nextElementSibling?.textContent).toBe("Board: this board");
+    expect(side().closest("[data-customize-for]")?.nextElementSibling?.textContent).toBe("Board: this board");
   });
 });
 
@@ -430,7 +429,8 @@ describe("Customize (#794)", () => {
 
 // #1220: Customize named the card above "Upcoming" "Calendar", its type.
 describe("Customize's names for the cards", () => {
-  it("are what each is headed, with the editor's kept for the editor", async () => {
+  // #1392: the editor said "Calendar" still, so one card had two names.
+  it("are what each is headed, on both its sides", async () => {
     const user = userEvent.setup();
     render(
       <PrefsProvider
@@ -447,7 +447,7 @@ describe("Customize's names for the cards", () => {
               isHome
               ownHome
               widgets={[{ id: "cal", type: "calendar", span: 24, hidden: false }]}
-              data={{ ...DATA, labels: { cal: "Calendar" }, names: { cal: "Upcoming" }, nodes: { cal: <p>Bin day</p> } } as unknown as HomeData}
+              data={{ ...DATA, names: { cal: "Upcoming" }, nodes: { cal: <p>Bin day</p> } } as unknown as HomeData}
             />
           </CustomizeProvider>
         </EditModeProvider>
@@ -456,7 +456,7 @@ describe("Customize's names for the cards", () => {
     await choose(user, "Customize");
     screen.getByRole("button", { name: "Hide Upcoming" });
     await user.click(sideButton("For everyone"));
-    screen.getByRole("group", { name: "Calendar" });
+    screen.getByRole("group", { name: "Upcoming" });
   });
 });
 
@@ -508,7 +508,7 @@ describe("Dashboard's editor, a calendar that isn't on show", () => {
     ["https://calendar.test/a.ics", "Shown when it has content. It hadn’t answered when this page opened, and it’s set to hide when nothing’s coming up.", ["cal"]],
   ])("says why, its address being %j", async (url, why, unanswered: string[] | undefined = undefined, sources: string[] = []) => {
     const user = userEvent.setup();
-    const data = { ...DATA, instances: { cal: { type: "calendar", url, sources } }, labels: { cal: "Calendar" }, names: { cal: "Upcoming" }, unanswered } as unknown as HomeData;
+    const data = { ...DATA, instances: { cal: { type: "calendar", url, sources } }, names: { cal: "Upcoming" }, unanswered } as unknown as HomeData;
     render(
       <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
         <EditModeProvider isAdmin>
@@ -1070,7 +1070,7 @@ describe("Dashboard's editor, what's not on the live page", () => {
                 { id: "t1", type: "integration", span: 8, hidden: true },
                 { id: "t2", type: "integration", span: 8, hidden: true },
               ]}
-              data={{ ...DATA, instances: { ...DATA.instances, t1: tile("admin"), t2: tile("public") }, labels: { ...DATA.labels, t1: "Pi-hole", t2: "Pi-hole" } } as unknown as HomeData}
+              data={{ ...DATA, instances: { ...DATA.instances, t1: tile("admin"), t2: tile("public") }, names: { ...DATA.names, t1: "Pi-hole", t2: "Pi-hole" } } as unknown as HomeData}
             />
           </CustomizeProvider>
         </EditModeProvider>
@@ -1092,7 +1092,7 @@ describe("Dashboard's editor with several cards selected", () => {
   const data = {
     ...DATA,
     instances: Object.fromEntries(ids.map((id) => [id, { type: "notes", title: `Card ${id}`, content: id }])),
-    labels: Object.fromEntries(ids.map((id) => [id, `Card ${id}`])),
+    names: Object.fromEntries(ids.map((id) => [id, `Card ${id}`])),
   } as unknown as HomeData;
   const rows = () => ids.map((id) => ({ id, type: "notes" as const, span: 6, hidden: false }));
   const ui = (d: HomeData = data) => (
@@ -1174,13 +1174,13 @@ describe("Dashboard's editor with several cards selected", () => {
     fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     await act(async () => {});
     expect(duplicateWidget).toHaveBeenCalledWith("a");
-    rerender(ui({ ...data, instances: { ...data.instances, e: { type: "notes", title: "Card a", content: "a" } }, labels: { ...data.labels, e: "Card a 2" } } as unknown as HomeData));
+    rerender(ui({ ...data, instances: { ...data.instances, e: { type: "notes", title: "Card a", content: "a" } }, names: { ...data.names, e: "Card a 2" } } as unknown as HomeData));
     expect(order()).toBe("aebcd");
     expect(selected()).toBe("e");
     expect(document.activeElement?.getAttribute("data-widget-id")).toBe("e");
   });
 
-  const withCopy = { ...data, instances: { ...data.instances, e: { type: "notes", title: "Card a", content: "a" } }, labels: { ...data.labels, e: "Card a 2" } } as unknown as HomeData;
+  const withCopy = { ...data, instances: { ...data.instances, e: { type: "notes", title: "Card a", content: "a" } }, names: { ...data.names, e: "Card a 2" } } as unknown as HomeData;
   const said = () => document.querySelector("[aria-live='polite']")?.textContent;
   async function copied() {
     const { duplicateWidget, deleteWidget } = await import("./admin/settingsApi");
@@ -1359,7 +1359,7 @@ describe("a phone's own arrangement (#828)", () => {
   const data = {
     ...DATA,
     instances: Object.fromEntries(ids.map((id) => [id, { type: "notes", title: `Card ${id}`, content: `Words of ${id}` }])),
-    labels: Object.fromEntries(ids.map((id) => [id, `Card ${id}`])),
+    names: Object.fromEntries(ids.map((id) => [id, `Card ${id}`])),
   } as unknown as HomeData;
   const ui = (phone?: { widget: string; hidden?: true }[], { editing = false, admin = true, off = "" } = {}) => (
     <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
@@ -1575,7 +1575,7 @@ describe("sections (#829)", () => {
   const data = {
     ...DATA,
     instances: Object.fromEntries(ids.map((id) => [id, { type: "notes", title: `Card ${id}`, content: `Words of ${id}` }])),
-    labels: Object.fromEntries(ids.map((id) => [id, `Card ${id}`])),
+    names: Object.fromEntries(ids.map((id) => [id, `Card ${id}`])),
   } as unknown as HomeData;
   const films = [{ id: "s", title: "Films" }];
   type Over = { editing?: boolean; areas?: { id: string; title: string; collapsed?: boolean }[]; inIt?: string; off?: string; blank?: string; phone?: { widget: string; hidden?: true }[]; kiosk?: boolean; elsewhere?: Record<string, string[]> };
@@ -2120,7 +2120,7 @@ describe("sections (#829)", () => {
 describe("Dashboard's cards with a look of their own", () => {
   const look = { fill: "none", accent: "sky" } as const;
   const notes = (id: string, own?: object) => ({ id, type: "notes", title: `Card ${id}`, content: id, ...(own ? { look: own } : {}) });
-  const data = { ...DATA, instances: { a: notes("a", look), b: notes("b") }, labels: { a: "Card a", b: "Card b" }, names: { a: "Card a", b: "Card b" } } as unknown as HomeData;
+  const data = { ...DATA, instances: { a: notes("a", look), b: notes("b") }, names: { a: "Card a", b: "Card b" } } as unknown as HomeData;
   const ui = (editing = false) => (
     <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
       <EditModeProvider isAdmin initialEditing={editing}>
@@ -2287,6 +2287,45 @@ describe("Just for me and For everyone, each about its own (#1392)", () => {
       expect(later()).toBeNull();
       unmount();
     }
+  });
+
+  // The page is headed with the board's name where nothing greets on it.
+  it.each([
+    ["with a greeting", "greeting", "H1"],
+    ["without one", "notes", "H2"],
+  ] as const)("names the editor under the page's one heading, %s", (_, type, tag) => {
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <EditModeProvider isAdmin initialEditing>
+          <CustomizeProvider>
+            <Dashboard boardId="home" isHome widgets={[{ id: "notes-1", type, span: 24, hidden: false }]} data={DATA} />
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+    expect(screen.getByRole("heading", { name: "Editing the layout" }).tagName).toBe(tag);
+  });
+
+  it("starts an empty board with Add widget, and says where what's hidden goes", async () => {
+    const user = userEvent.setup();
+    const { unmount } = show([], { ownHome: false });
+    await edit(user);
+    const empty = () => document.querySelector<HTMLElement>("[data-empty-editor]");
+    expect(empty()!.textContent).toBe("Nothing on Kitchen yet. Add a widget to start.Add widget");
+    // The script that lays the grid out takes what follows it for the grid.
+    expect(empty()!.nextElementSibling?.tagName).toBe("SCRIPT");
+    await user.click(within(empty()!).getByRole("button", { name: "Add widget" }));
+    screen.getByRole("dialog", { name: "Add a widget" });
+    unmount();
+    window.localStorage.clear();
+    show([{ id: "notes-1", type: "notes" }], { ownHome: false });
+    await edit(user);
+    expect(empty()).toBeNull();
+    await user.click(screen.getByRole("group", { name: "House rules" }));
+    await user.click(screen.getByRole("button", { name: "Hide" }));
+    expect(empty()!.textContent).toContain("Add a widget, or show one from the list below.");
+    // Not only visitors: the board may not be one they can open.
+    screen.getByText(/^Nobody sees these on this board: the hidden ones by choice/);
   });
 
   it("says an empty board is, without pointing to the switch beside it", async () => {

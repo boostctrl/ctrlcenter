@@ -9,7 +9,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  GRID_COLUMNS,
   MAX_WIDGET_HEIGHT,
   MIN_WIDGET_HEIGHT,
   WIDGET_HEIGHT_STEP,
@@ -22,6 +21,7 @@ import {
   phoneWidgets,
   resolveLayout,
   smallScreenTopGap,
+  spanWithin,
   toSections,
   type LayoutWidget,
   type PhoneRow,
@@ -625,7 +625,7 @@ export function useLayoutEditor({
       selection.map((id) => {
         const w = latestRef.current.sections.find((x) => x.id === id);
         if (!w) return [id, {}];
-        if (kind === "span") return [id, { span: Math.min(GRID_COLUMNS, Math.max(1, w.span + dir)) }];
+        if (kind === "span") return [id, { span: spanWithin(w.span + dir, w.span) }];
         const from = (w.height ?? sizeOf(id)) / WIDGET_HEIGHT_STEP;
         const to = (dir > 0 ? Math.floor(from + 0.01) + 1 : Math.ceil(from - 0.01) - 1) * WIDGET_HEIGHT_STEP;
         return [id, { height: Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, to)) }];
@@ -634,7 +634,7 @@ export function useLayoutEditor({
     mutateSections((sections) => sections.map((w) => ({ ...w, ...next.get(w.id) })));
   };
   const setWidgetSpan = (key: string, span: number) =>
-    editSelected(key, (w) => ({ ...w, span: Math.min(GRID_COLUMNS, Math.max(1, span)) }));
+    editSelected(key, (w) => ({ ...w, span: spanWithin(span, w.span) }));
   // Cards per row for the card-grid widgets; undefined returns to auto.
   const setWidgetCards = (key: string, cards: number | undefined) =>
     editWidget(key, (w) => withOptional(w, "cards", cards));

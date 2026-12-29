@@ -2,6 +2,7 @@
 
 import IconTile from "../IconTile";
 import { useCustomize } from "../Customize";
+import { useEditMode } from "../EditMode";
 import { useInSection } from "../SectionTitle";
 import { useAppLink } from "../useAppLink";
 import { nameLines } from "@/lib/name-lines";
@@ -42,10 +43,12 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[];
 }
 
 // Customize, beside the Favorites title: on a phone here, on a larger
-// screen in the title's place for an action (#643).
+// screen in the title's place for an action (#643). Not in the layout editor,
+// where the card is a picture and it did nothing (#1392).
 export function CustomizeToggle() {
   const { on, set, locked } = useCustomize();
-  if (locked) return null;
+  const { editing } = useEditMode();
+  if (locked || editing) return null;
   return (
     <button
       type="button"

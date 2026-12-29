@@ -44,10 +44,9 @@ export type HomeData = {
   // (lib/widgets/public.ts, #380), never the settings behind it; the admin's
   // are whole.
   instances: Record<string, PublicInstance>;
-  // What the editor calls each instance (lib/widgets/labels.ts).
-  labels: Record<string, string>;
-  // What each is called for the people looking at it, in Customize: as it's
-  // headed ("Upcoming", where the editor says "Calendar"; #1220).
+  // What each is called on both of Customize's sides (lib/widgets/labels.ts):
+  // as it's headed ("Upcoming", #1220). The editor said "Calendar", by its
+  // type, as Boards & widgets does: two names for one card (#1392).
   names: Record<string, string>;
   // Widgets rendered server-side (calendar, feed, the Media page's cards), by instance id. A missing
   // entry means off or empty, and its layout cell renders nothing.

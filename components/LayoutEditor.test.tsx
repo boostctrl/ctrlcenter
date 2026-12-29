@@ -71,10 +71,10 @@ describe("EditToolbar", () => {
     const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
     expect(panel?.contains(screen.getByRole("button", { name: "Larger UI" }))).toBe(true);
     expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(panel?.className).toMatch(/lg:max-xl:hidden/);
+    expect(panel?.className).toMatch(/md:max-xl:hidden/);
     await user.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(panel?.className).toMatch(/lg:max-xl:absolute/);
+    expect(panel?.className).toMatch(/md:max-xl:absolute/);
     // Using a stepper keeps it open; Escape closes it and returns focus.
     await user.click(screen.getByRole("button", { name: "Larger UI" }));
     expect(button.getAttribute("aria-expanded")).toBe("true");
@@ -346,6 +346,26 @@ describe("WidgetFrame", () => {
     expect(props.onAnnounce).toHaveBeenCalledWith("Notes width 9 of 24 columns");
     fireEvent.keyDown(card, { key: "ArrowDown", shiftKey: true });
     expect(props.onHeight).toHaveBeenCalled();
+  });
+
+  // #1386: at a column wide nothing in a card could be read.
+  it("makes a card no narrower than an eighth of the board, and leaves one that is as it was", () => {
+    const at = (span: number) => {
+      const onSpan = vi.fn<(key: string, to: number) => void>();
+      const { card } = frame({ selected: true, onSpan, widget: { id: "notes-1", type: "notes", span, hidden: false } });
+      const narrow = screen.getByRole("button", { name: "Narrow Notes" }) as HTMLButtonElement;
+      const slider = screen.getByRole("slider", { name: "Notes width" });
+      fireEvent.keyDown(card, { key: "ArrowLeft", shiftKey: true });
+      const stepped = onSpan.mock.calls.map(([, to]) => to);
+      onSpan.mockClear();
+      fireEvent.keyDown(slider, { key: "Home" });
+      const out = { off: narrow.disabled, least: slider.getAttribute("aria-valuemin"), stepped, home: onSpan.mock.calls.map(([, to]) => to) };
+      cleanup();
+      return out;
+    };
+    expect(at(4)).toEqual({ off: false, least: "3", stepped: [3], home: [3] });
+    expect(at(3)).toEqual({ off: true, least: "3", stepped: [], home: [3] });
+    expect(at(2)).toEqual({ off: true, least: "2", stepped: [], home: [2] });
   });
 
   // #1173's try-out: on a tablet, Shift and the right arrow did nothing, and

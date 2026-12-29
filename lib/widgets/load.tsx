@@ -48,7 +48,7 @@ import { WIDGET_LABELS, type LayoutWidget } from "../layout";
 import { readMediaCard, type MediaRow } from "../media";
 import { MEDIA_CARD_TYPES, mediaCardAudiences, mediaCardShownTo, type MediaCardType } from "../media-access";
 import type { HomeData } from "./data";
-import { cardNames, instanceLabels } from "./labels";
+import { cardNames } from "./labels";
 import { publicApp, publicBookmark, publicInstance, withoutNames } from "./public";
 import { within } from "../within";
 import { isValidTimeZone } from "../datetime";
@@ -79,7 +79,9 @@ type LoadContext = {
   now: Date;
 };
 
-type Loader = (ctx: LoadContext) => Promise<Partial<HomeData>>;
+// `tileNames`: the integration's name on each tile, by the card's id.
+type Loaded = Partial<HomeData> & { tileNames?: Record<string, string> };
+type Loader = (ctx: LoadContext) => Promise<Loaded>;
 
 // How long the board waits for a calendar or a feed before it's drawn
 // without it (#955). One on the same network answers well inside it; a slow
@@ -444,7 +446,7 @@ function PendingTile({ label }: { label: string }) {
 // its failure). Each is read alone, so one slow service holds only its
 // own tile; the cache shares the reads with the Monitor. The kiosk's
 // ambient view waits for them all (loadIntegrationTiles).
-async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Partial<HomeData>> {
+async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Loaded> {
   const { access } = ctx;
   const widgets = shownOf(ctx, "integration").filter((w) => tileShownTo(w, access));
   if (widgets.length === 0) return {};
@@ -453,7 +455,7 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Partial<H
   const opts = { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" };
   const tiles: Record<string, IntegrationTile> = {};
   const nodes: Record<string, ReactNode> = {};
-  const labels: Record<string, string> = {};
+  const tileNames: Record<string, string> = {};
   await Promise.all(
     widgets.map(async (w) => {
       // A read that throws loses its tile, not the board, as a feed's does.
@@ -464,13 +466,13 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Partial<H
       if (!answer.late) {
         if (answer.value) {
           tiles[w.id] = answer.value;
-          labels[w.id] = answer.value.label;
+          tileNames[w.id] = answer.value.label;
         }
         return;
       }
       const label = names[w.integration];
       if (label === undefined) return;
-      labels[w.id] = label;
+      tileNames[w.id] = label;
       nodes[w.id] = (
         <Suspense fallback={<PendingTile label={label} />}>
           <Arrives read={read}>{(tile) => (tile ? tileOf(tile) : null)}</Arrives>
@@ -478,7 +480,7 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Partial<H
       );
     })
   );
-  return { integrationTiles: tiles, nodes, labels };
+  return { integrationTiles: tiles, nodes, tileNames };
 }
 
 // The Media page's rows as cards (#1202), read through the page's cache,
@@ -570,7 +572,6 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
     // widget's request (#302). The loaders below read ctx.instances, so the
     // fetches still have them.
     instances: Object.fromEntries(named.map((i) => [i.id, ctx.isAdmin ? i : publicInstance(i)])),
-    labels: instanceLabels(named),
     names: {},
     nodes: {},
     systemStats: {},
@@ -582,24 +583,20 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
   // Merge, combining the per-instance maps rather than letting one loader's
   // map replace another's.
   for (const part of parts) {
-    const { nodes, systemStats, labels, ...rest } = part;
+    const { nodes, systemStats, tileNames, ...rest } = part;
     Object.assign(base, rest);
     if (nodes) Object.assign(base.nodes, nodes);
     if (systemStats) Object.assign(base.systemStats, systemStats);
-    // An integration tile goes by its integration's name in the editor,
-    // a late one too.
-    if (labels) {
-      Object.assign(base.labels, labels);
-      Object.assign(tiles, labels);
-    }
+    // An integration tile goes by its integration's name, a late one too.
+    if (tileNames) Object.assign(tiles, tileNames);
   }
-  // Two tiles of one integration are numbered in the editor, as the rest are.
-  base.labels = instanceLabels(named, Object.fromEntries(instances.flatMap((w) => (w.type === "integration" && tiles[w.id] ? [[w.integration, tiles[w.id]]] : []))));
+  // Another of the same integration too, hidden in the editor's tray.
+  const byIntegration = Object.fromEntries(instances.flatMap((w) => (w.type === "integration" && tiles[w.id] ? [[w.integration, tiles[w.id]]] : [])));
   // Once the feeds are read, whose own titles head a card without one.
   base.names = cardNames(named, {
     weather: settings.weather.enabled,
     holidays: settings.calendarPage.holidays !== "",
-    tile: (w) => tiles[w.id],
+    tile: (w) => byIntegration[w.integration],
     feed: (w) => knownFeedTitle(feedUrls(w)),
   });
   return base;

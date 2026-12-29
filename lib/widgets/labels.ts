@@ -1,4 +1,4 @@
-// What the layout editor and the admin call each widget instance (#297): its
+// What the admin's lists call each widget instance (#297): its
 // own title when it has one, else its type's label, numbered when several
 // share it ("Notes", "Notes 2") so they stay tell-apart-able. A number is
 // skipped when its label is already another instance's own or an earlier
@@ -27,10 +27,10 @@ export function instanceLabels(instances: readonly WidgetInstance[], integration
   });
 }
 
-// What each card is called for the people looking at it (#1220), in
-// Customize and on My account: as it's headed, where the admin's lists and
-// the editor go by its type. "Header card" above the weather, and "Calendar"
-// above one headed Upcoming, were names nobody had seen.
+// What each card is called on the board itself (#1220), in Customize, for one
+// person or for everyone (#1392), and on My account: as it's headed, where the
+// admin's lists go by its type. "Header card" above the weather, and
+// "Calendar" above one headed Upcoming, were names nobody had seen.
 export function cardNames(
   instances: readonly WidgetInstance[],
   shown: {

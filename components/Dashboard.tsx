@@ -116,6 +116,19 @@ function SignInHere({ here, className }: { here: string; className: string }) {
   );
 }
 
+// The editor's board with no card on it (#1392): it was blank down to the
+// tray, with Add widget only in the bar at the screen's foot, which this is.
+function EmptyBoard({ children }: { children: React.ReactNode }) {
+  return (
+    <div data-empty-editor className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-fg/15 px-5 py-8 text-center text-sm text-ink-70">
+      <p className="max-w-prose text-balance [overflow-wrap:anywhere]">{children}</p>
+      <button type="button" onClick={() => document.querySelector<HTMLElement>("[data-widget-palette-button]")?.click()} className={buttonClasses("primary", "sm")}>
+        Add widget
+      </button>
+    </div>
+  );
+}
+
 // How many of a tablet's two columns, held upright (#1173, lib/layout.ts).
 const TABLET_SPAN = { 1: "md:max-lg:col-span-1", 2: "md:max-lg:col-span-2" } as const;
 
@@ -198,7 +211,7 @@ export default function Dashboard({
   kiosk?: boolean;
 }) {
   // Search is the site bar's now (#640), not a widget on the board.
-  const { apps, bookmarks, statusEnabled, labels } = data;
+  const { apps, bookmarks, statusEnabled, names } = data;
   const gridRef = useRef<HTMLDivElement>(null);
   // The tray of widgets not on the live page (edit mode), a drop target too.
   const trayRef = useRef<HTMLDivElement>(null);
@@ -285,6 +298,10 @@ export default function Dashboard({
   const own = (layout.phone?.length ?? 0) > 0;
   const isLarge = useIsLarge(!own);
   const phoneCards = phoneWidgets(layout.sections, layout.phone);
+  // Whether the page is headed with the board's name (BoardPage), as one
+  // without a greeting on this screen is.
+  const greets = (list: readonly LayoutWidget[]) => list.some((w) => w.type === "greeting" && !w.hidden);
+  const EditorHeading = greets(phoneWidgets(widgets, phone)) || (isLarge && greets(widgets)) ? "h1" : "h2";
   // The editor's picture of a phone, a phone's width wide on a larger screen.
   const phoneView = editing && device === "phone";
   // Moving cards by dragging them (#312): nothing changes until the drop.
@@ -341,9 +358,10 @@ export default function Dashboard({
   useGridLayout(gridRef, layout.gap, gridSignature, phoneView);
 
 
-  // An instance's label (its title, else the type's) for the editor frame/tray.
+  // What a card is called on both of Customize's sides (#1392): the type's
+  // name until the page has one just added.
   const labelFor = (widget: LayoutWidget): string =>
-    labels[widget.id] ?? WIDGET_LABELS[widget.type];
+    names[widget.id] ?? WIDGET_LABELS[widget.type];
 
 
   // Pinned apps, in pin order, dropping any that no longer exist or are
@@ -1164,7 +1182,7 @@ export default function Dashboard({
       if (customizing && cardHideable(widget.type, ownHome)) {
         return (
           <div key={widget.id} className={`${cellClass} flex flex-col gap-2`} style={place} {...space} suppressHydrationWarning>
-            <CardHide id={widget.id} name={data.names[widget.id] ?? labelFor(widget)} />
+            <CardHide id={widget.id} name={labelFor(widget)} />
             {/* Hidden, only its Show is a stop for Tab (#1215). */}
             <Cell className={`${cardClass} ${cardHidden(widget) ? "opacity-50" : ""}`} style={heightStyle} inert={cardHidden(widget)}>
               {content}
@@ -1391,12 +1409,11 @@ export default function Dashboard({
             "Phones and most upright tablets leave these out; a wide screen still has them. Show one, or drag it into place."
           )
         ) : (
-          <>
-            These widgets don&apos;t render for visitors right now — hidden ones
-            by choice, empty ones until they have something to show. The grid
-            above packs as your own page does. Show a hidden widget, or
-            drag it into place.
-          </>
+          trayHere.length + trayAreas.length === 0 ? (
+            "What you hide on this board goes here, to show again."
+          ) : (
+            "Nobody sees these on this board: the hidden ones by choice, the empty ones until they have something to show. Show a hidden one, or drag it into place."
+          )
         )}
       </p>
       {trayAreas.length + trayHere.length > 0 && (
@@ -1443,8 +1460,9 @@ export default function Dashboard({
   return (
     <UndoGestureContext.Provider value={gesture}>
       {/* The cards' content is inert while editing (#313), the greeting's
-          heading with it, so the editor names the page itself. */}
-      {editing && <h1 className="sr-only">Editing the layout</h1>}
+          heading with it, so the editor names the page itself: under the
+          board's own name, where the page is headed with it (#1392). */}
+      {editing && <EditorHeading className="sr-only">Editing the layout</EditorHeading>}
       {!editing && (
         <CustomizeBanner
           apps={renderContext.hasApps}
@@ -1460,17 +1478,15 @@ export default function Dashboard({
           name, where the board's own layout begins, under the site bar,
           which the editor shows as locked (#640). */}
       {editing && (
-        <div className="relative -mb-6 flex flex-wrap items-center gap-x-3 gap-y-2">
-          {/* Over the line where there is one, as the device's choice
-              under it is, over the page. */}
-          <span className="rounded-lg md:bg-[var(--background)]">
-            <CustomizeSwitch who={who} />
-          </span>
-          <span className="rounded-full border border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-[var(--background)] px-2.5 py-0.5 text-xs text-ink-80 [overflow-wrap:anywhere]">
+        <div className="relative -mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap">
+          <CustomizeSwitch who={who} />
+          {/* One line, a long name cut to keep the rule through it on a
+              tablet: the page is headed with it whole. */}
+          <span className="max-w-full truncate rounded-full border border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-[var(--background)] px-2.5 py-0.5 text-xs text-ink-80 md:min-w-0">
             <span className="sr-only">Board: </span>
             {boardName || "this board"}
           </span>
-          <span className="rounded text-xs text-ink-70 md:bg-[var(--background)] md:px-1.5">{forWhomLine(who ?? { level: "everyone", named: 0 })}</span>
+          <span className="rounded text-xs text-ink-70 md:shrink-0 md:bg-[var(--background)] md:px-1.5">{forWhomLine(who ?? { level: "everyone", named: 0 })}</span>
           <span aria-hidden className="absolute inset-x-0 top-1/2 -z-[1] hidden border-t border-dashed border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] md:block" />
         </div>
       )}
@@ -1490,19 +1506,22 @@ export default function Dashboard({
       {/* Which screen is being arranged (#828). */}
       {editing && (
         <div data-editor-keep data-editor-device className="-mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <ChipGroup
-            label="Screen to arrange"
-            size="md"
-            fit
-            options={DEVICES}
-            value={device}
-            onChange={(next) => {
-              if (next === device) return;
-              setAdding(false);
-              setDevice(next);
-              announce(next === "phone" ? "Arranging the phone view" : "Arranging the wide screen");
-            }}
-          />
+          {/* Over the page's own colour, as the switch above it is (#1392). */}
+          <div className="rounded-lg bg-[var(--background)]">
+            <ChipGroup
+              label="Screen to arrange"
+              size="md"
+              fit
+              options={DEVICES}
+              value={device}
+              onChange={(next) => {
+                if (next === device) return;
+                setAdding(false);
+                setDevice(next);
+                announce(next === "phone" ? "Arranging the phone view" : "Arranging the wide screen");
+              }}
+            />
+          </div>
           <p className="max-w-prose min-w-0 text-sm text-ink-70">
             {phoneView
               ? own
@@ -1532,6 +1551,13 @@ export default function Dashboard({
           )}
         </div>
       )}
+      {/* Over the grid, which one dragged from the tray is let go of on, and
+          over the grid's script, which takes what follows it for the grid. */}
+      {editing && !phoneView && displayCells.length === 0 && (
+        <EmptyBoard>
+          Nothing on {boardName || "this board"} yet. {trayCells.length > 0 ? "Add a widget, or show one from the list below." : "Add a widget to start."}
+        </EmptyBoard>
+      )}
       {/* The grid's first layout, as its cards arrive, so they're painted
           where they'll stay rather than in source order until this has loaded
           (#957). Before the grid, which can be painted with only some of them
@@ -1545,11 +1571,12 @@ export default function Dashboard({
         // are beside both where there's room (#1313).
         <div data-drag-room className={`flex flex-col gap-12 lg:flex-row lg:items-start lg:gap-10 ${panelWidget ? "max-xl:lg:justify-center xl:justify-end xl:pr-[26rem]" : "lg:justify-center"}`}>
           <div data-phone-outline className="md:mx-auto md:w-[390px] md:shrink-0 md:rounded-[2.5rem] md:border md:border-fg/20 md:px-6 md:py-8 lg:mx-0">
-            {displayCells.length === 0 && (
-              <p className="text-sm text-ink-60">
-                {trayHere.length + trayAreas.length > 0 ? "Phones have no cards from this board. Show one, or drag it here." : "This board has no cards to show. Add a widget, or show one under Wide screen."}
-              </p>
-            )}
+            {displayCells.length === 0 &&
+              (trayHere.length + trayAreas.length > 0 ? (
+                <p className="text-sm text-ink-60">Phones have no cards from this board. Show one, or drag it here.</p>
+              ) : (
+                <EmptyBoard>This board has no cards to show. Add a widget, or show one under Wide screen.</EmptyBoard>
+              ))}
             {grid}
           </div>
           {/* A long one scrolls, clear of the editor's bar. */}

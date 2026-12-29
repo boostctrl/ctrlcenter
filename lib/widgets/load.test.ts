@@ -113,10 +113,9 @@ describe("loadHomeData: API widgets", () => {
 });
 
 describe("loadHomeData: what each card is called (#1220)", () => {
-  it("is what it's headed for the people looking, and its type in the editor", async () => {
+  it("is what it's headed", async () => {
     const { data } = await load(false);
     expect(data.names).toMatchObject({ nas: "NAS", cal: "Upcoming", news: "News", stats: "Server" });
-    expect(data.labels.cal).toBe("Calendar");
   });
 });
 
@@ -540,7 +539,7 @@ describe("loadHomeData: a slow integration's tile (#1171)", () => {
     const late = data.nodes.slowtile as ReactElement<{ fallback: ReactElement<{ label: string }>; children: ReactElement<Record<string, unknown>> }>;
     expect(late.type).toBe(Suspense);
     expect(late.props.fallback.props.label).toBe("Den Sonarr");
-    expect(data.labels.slowtile).toBe("Den Sonarr");
+    expect(data.names.slowtile).toBe("Den Sonarr");
     expect(data.integrationTiles.slowtile).toBeUndefined();
     // A tile the visitor doesn't get has no place kept for it either.
     expect(data.nodes.admintile).toBeUndefined();
@@ -663,7 +662,7 @@ describe("loadHomeData: a card with nothing on it for the viewer", () => {
     const apps = [appItemSchema.parse({ id: "x", name: "Jellyfin", url: "https://x.example", group: "media" })];
     const as = (isAdmin: boolean) => loadHomeData({ settings, instances, apps, bookmarks: [], groups: [], widgets: [], isAdmin, access: asWho(isAdmin ? "admin" : "visitor"), now: new Date() });
     const data = await as(false);
-    expect(JSON.stringify([data.instances, data.labels, data.names])).not.toMatch(/therapy|clinic/i);
+    expect(JSON.stringify([data.instances, data.names])).not.toMatch(/therapy|clinic/i);
     expect(data.instances.m).toMatchObject({ title: "Media", filter: { group: "media" } });
     // And it still shows nothing, rather than everything.
     const { appMatches } = await import("@/lib/groups");

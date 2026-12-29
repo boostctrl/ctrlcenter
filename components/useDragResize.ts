@@ -8,6 +8,7 @@ import {
   MIN_WIDGET_HEIGHT,
   MAX_WIDGET_HEIGHT,
   WIDGET_HEIGHT_STEP,
+  spanWithin,
 } from "@/lib/layout";
 
 // Direct-manipulation resize for a widget cell in the layout editor (#312):
@@ -188,7 +189,7 @@ export function useDragResize({
     // A card grown or widened moves the ones after it, so one it was level
     // with can be gone: then that height's let go of, and it's sized again.
     const size = (ev: PointerEvent, tries = 8) => {
-      const nextSpan = kind === "height" ? curSpan : clamp(span + Math.round((signX * (ev.clientX - startX)) / stride), 1, GRID_COLUMNS);
+      const nextSpan = kind === "height" ? curSpan : spanWithin(span + Math.round((signX * (ev.clientX - startX)) / stride), span);
       const nextHeight = kind === "width" ? curHeight : snapHeight(startHeight + signY * (ev.clientY - startY), natural, level);
       if (nextSpan === curSpan && nextHeight === curHeight) return;
       // Drawn and laid out at once (useGridLayout), to be measured.

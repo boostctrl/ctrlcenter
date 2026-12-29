@@ -46,6 +46,13 @@ export const WIDTH_PRESETS = [
   { span: 24, label: "Full", short: "Full" },
 ] as const;
 
+// The least the editor makes a card (#1386): an eighth of the board, as
+// nothing could be read in one a column wide. One stored narrower, as a board
+// may have it, keeps its width until it's changed.
+export const MIN_WIDGET_SPAN = 3;
+export const leastSpan = (span: number): number => Math.min(MIN_WIDGET_SPAN, span);
+export const spanWithin = (to: number, from: number): number => Math.min(GRID_COLUMNS, Math.max(leastSpan(from), to));
+
 // Per-widget explicit height (px): the card is exactly this tall — taller than
 // its content (breathing room / a header band) or shorter (content scrolls or
 // is clipped). Absent = auto (content height). Available on every widget.
