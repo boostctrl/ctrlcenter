@@ -69,6 +69,8 @@ describe("the fake services (#507)", () => {
     expect(await read("scrutiny")).toEqual(["1 drive is failing SMART checks"]);
     expect(await read("uptimekuma")).toEqual(["1 monitor is down"]);
     expect(await read("prowlarr")).toEqual(["1 indexer is failing"]);
+    // By its source, as a real one's (#1081): "IndexerCheck" is nobody's.
+    expect(await read("lidarr")).toEqual(["Downloads may be held up"]);
     expect(await read("pihole")).toEqual([]);
     // Scrutiny: a drive passed by override (flag 8) isn't failing, and an
     // archived one isn't counted.

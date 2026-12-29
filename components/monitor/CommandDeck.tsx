@@ -440,17 +440,22 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       trend: trends.seerr,
     });
   }
+  // Lidarr's too (#1081), once it has told its week: a lighter one, whose
+  // count is its service's last seven days rather than the viewer's.
+  const ld = ofType("lidarr").filter((e) => liteNumber(e.data!, "Activity this week") !== null);
   const arrs = [...ofType("sonarr"), ...ofType("radarr")];
+  const counted = [...arrs, ...ld];
   // The week's count keeps one's last reading, but one with none isn't in
   // it, and is said not to be (#1100: three Radarrs down, without a word).
-  const unreadArrs = snapshot.filter((e) => (e.type === "sonarr" || e.type === "radarr") && e.configured && e.data === null);
-  if (arrs.length || unreadArrs.length) {
+  const unreadArrs = snapshot.filter((e) => (e.type === "sonarr" || e.type === "radarr" || e.type === "lidarr") && e.configured && e.data === null);
+  if (counted.length || unreadArrs.length) {
+    const week = (at: number) => sum(arrs.map((e) => arrWeek(e.data!, at, timeZone).thisWeek)) + sum(ld.map((e) => liteNumber(e.data!, "Activity this week") ?? 0));
     out.push({
       label: "Library",
       // Empty until mounted: the week is counted in the viewer's zone.
-      value: arrs.length === 0 || now === null ? "–" : String(sum(arrs.map((e) => arrWeek(e.data!, now, timeZone).thisWeek))),
-      sub: arrs.length === 0 ? "Not answering" : `grabbed or imported this week${unanswered(unreadArrs.length)}`,
-      ...opens(arrs.length ? arrs : unreadArrs),
+      value: counted.length === 0 || now === null ? "–" : String(week(now)),
+      sub: counted.length === 0 ? "Not answering" : `grabbed or imported this week${unanswered(unreadArrs.length)}`,
+      ...opens(counted.length ? counted : unreadArrs),
     });
   }
   // Last, as downloads are among the cards (#876). qBittorrent's,

@@ -103,6 +103,14 @@ describe("a lite integration's health", () => {
     expect(reading.gone!("1 check is late: Backup")).toBe("resolved: 1 check is late: Backup, though 2 servers are down behind it: api@file, web@docker");
   });
 
+  // #1081: a Lidarr's warnings are shown, as Sonarr's are, and not sent.
+  it("leaves out what's only shown", () => {
+    const failing = { rule: 0, text: "1 health check is failing", level: 1 };
+    const held = { rule: 1, text: "Downloads may be held up", names: "No download client is available", warn: true as const, alerts: false as const };
+    expect([...read(snap({ trouble: [failing, held] }), ctx)!.items.keys()]).toEqual(["rule-0"]);
+    expect(read(snap({ trouble: [held] }), ctx)!.items.size).toBe(0);
+  });
+
   it("is no reading when none of its rules could be read", () => {
     expect(read(snap({ unread: [0, 1] }), ctx)).toBeNull();
   });

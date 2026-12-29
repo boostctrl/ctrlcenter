@@ -215,7 +215,7 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
   const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => lowerFirst(namedRule(t))).join("; ")}` : "";
   return {
     items: new Map(
-      d.trouble.map((t): [string, ItemReading] => [
+      d.trouble.filter((t) => t.alerts !== false).map((t): [string, ItemReading] => [
         `rule-${t.rule}`,
         // Which ones it found, too: alerts are an admin's (#1160).
         { bad: true, text: namedRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...(t.pressing ? { holdMs: 0 } : {}) },

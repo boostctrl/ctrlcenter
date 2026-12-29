@@ -697,15 +697,17 @@ function liteMeta(id: LiteServiceId): ServiceMeta {
     noWebUi: d.noWebUi,
     liveMs: d.liveMs,
   };
-  if (d.health.length > 0) {
+  // Not those it only shows (#1081).
+  const rules = d.health.filter((h) => h.alerts);
+  if (rules.length > 0) {
     // "Health warnings", where it only names them: "some health warnings" of
     // a rule that says no more read oddly.
     // One that doesn't wait, beside ones that do, says so (#1162).
     const waits = d.alertAfter !== undefined;
-    const watched = d.health
+    const watched = rules
       .map((h) => lowerFirst(sayRule(h.says, null)).replace(/^some ((?:[a-z]+ )?(?:warnings|alerts))$/, "$1") + (waits && h.pressing ? " (at once)" : ""))
       .join("; ");
-    const one = d.health.length === 1;
+    const one = rules.length === 1;
     meta.alertConditions = [
       {
         id: LITE_HEALTH_CONDITION,

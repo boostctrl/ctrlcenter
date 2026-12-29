@@ -453,6 +453,18 @@ describe("where a total leads", () => {
     expect(library([arr("sonarr", "sonarr"), off])!.sub).toBe("grabbed or imported this week");
     expect(library([off])).toBeUndefined();
   });
+
+  // #1081: a lighter one's week is a number, already counted.
+  it("counts Lidarr's week with the others', and opens Lidarr itself when it's alone", () => {
+    const lidarr = (number: number | null) =>
+      ({ id: "lidarr", type: "lidarr", label: "Lidarr", ...status, data: { fields: [{ label: "Activity this week", value: number === null ? null : String(number), number }], share: null, trouble: [] } }) as unknown as MonitorEntry;
+    const grabbed = { ...arr("sonarr", "sonarr"), data: { upcoming: [], recent: [], health: [], week: [{ event: "grabbed", at: 0 }] } } as unknown as MonitorEntry;
+    expect(library([grabbed, lidarr(5)])).toMatchObject({ value: "6", sums: ["sonarr", "lidarr"] });
+    expect(library([lidarr(5)])).toMatchObject({ value: "5", newTab: true, sub: "grabbed or imported this week" });
+    // One that didn't say isn't in it, and isn't said to be.
+    expect(library([grabbed, lidarr(null)])).toMatchObject({ value: "1", href: "/admin/integrations/sonarr" });
+    expect(library([lidarr(null)])).toBeUndefined();
+  });
 });
 
 // #1133: Unraid's free space joins TrueNAS's in the Storage total, and its

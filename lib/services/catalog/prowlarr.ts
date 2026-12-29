@@ -1,5 +1,9 @@
 // Prowlarr (#755): the Servarr API (v1), as a lite integration: its
-// indexers and the ones it has had to set aside.
+// indexers and the ones it has had to set aside. It sets one aside for a
+// minute after a failure, five after a second, and longer each time after
+// (its IndexerStatus list is those set aside now), and goes on with the
+// rest: worth a look rather than red (#1081), and an alert once it has
+// lasted. All of them failing is one of its checks at error, which is red.
 import { defineLite } from "./schema";
 
 export const prowlarr = defineLite({
@@ -28,8 +32,9 @@ export const prowlarr = defineLite({
     { label: "Failing", from: "failing", path: "$[*]", reduce: "count" },
     { label: "Warnings", from: "health", path: "$[*].type", reduce: "count", where: '!= "ok"' },
   ],
+  alertAfter: 10,
   health: [
-    { from: "failing", path: "$[*]", reduce: "count", test: "> 0", says: "{n} {indexer is|indexers are} failing" },
-    { from: "health", path: "$[*].type", reduce: "count", where: '== "error"', test: "> 0", says: "{n} health {check is|checks are} failing" },
+    { from: "failing", path: "$[*]", reduce: "count", test: "> 0", says: "{n} {indexer is|indexers are} failing", warn: true },
+    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", names: "{message}" },
   ],
 });

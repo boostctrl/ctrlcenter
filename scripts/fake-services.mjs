@@ -1405,7 +1405,16 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
         return { photos: 48_302, videos: 2_117, usage: 812 * GB, usageByUser: [{ userName: "a" }, { userName: "b" }, { userName: "c" }] };
       return undefined;
     case "lidarr":
-      return servarrLite(bare, "2.9.6.4552", 3, 128, [{ source: "IndexerCheck", type: "warning", message: "No indexers available with RSS sync enabled" }]);
+      // An import is listed for its album, and again for each of its tracks.
+      if (bare === "/api/v1/history/since")
+        return since(
+          `${bare}?${query}`,
+          Array.from({ length: 24 }, (_, i) => ({ id: 900 - i, albumId: 40 + (i >> 3), eventType: ["downloadImported", "trackFileImported", "trackFileImported", "grabbed"][i % 4], date: iso(now - (i * 9 + 2) * HOUR) }))
+        );
+      return servarrLite(bare, "3.1.6.5079", 3, 128, [
+        { id: 1, source: "IndexerRssCheck", type: "warning", message: "All rss-capable indexers are temporarily unavailable due to recent indexer errors", wikiUrl: "https://wiki.servarr.com/lidarr/system#indexers-are-unavailable-due-to-failures" },
+        { id: 2, source: "UpdateCheck", type: "warning", message: "New update is available: 3.2.0.5120", wikiUrl: "https://wiki.servarr.com/lidarr/system#new-update-is-available" },
+      ]);
     case "sabnzbd":
       if (bare === "/api" && query.get("mode") === "queue")
         return {
@@ -1656,7 +1665,7 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       if (bare === "/api/v1/system/status") return { version: "1.30.2.4939" };
       if (bare === "/api/v1/indexer") return Array.from({ length: 9 }, (_, i) => ({ id: i + 1, enable: i !== 8 }));
       if (bare === "/api/v1/indexerstatus") return [{ indexerId: 4, disabledTill: new Date(now + HOUR).toISOString() }];
-      if (bare === "/api/v1/health") return [{ type: "warning", message: "Indexers unavailable due to failures: Nyaa" }];
+      if (bare === "/api/v1/health") return [{ source: "IndexerStatusCheck", type: "warning", message: "Indexers unavailable due to failures: Nyaa" }];
       return undefined;
     case "transmission": {
       // Transmission 4.1's JSON-RPC 2.0 (RPC 6.0.0), and the RPC before it,

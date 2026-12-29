@@ -339,9 +339,11 @@ export function Integrations() {
           <strong>Alerts</strong> settings. Where a problem can pass by
           itself, such as a check that failed once or a server that&apos;s
           restarting, the alert waits until it has lasted two minutes (ten
-          for Pi-hole, whose own pause is five), or as long as you set
-          under <strong>Alert after</strong> there; the card is red at
-          once. If it gets worse while the
+          for Pi-hole, whose own pause is five, and for Prowlarr, which sets
+          an indexer aside for a few minutes at a time), or as long as you
+          set under <strong>Alert after</strong> there; the card says so at
+          once. Lidarr&apos;s warnings that may hold up downloads are shown
+          and not sent, as Sonarr&apos;s and Radarr&apos;s are. If it gets worse while the
           alert stands, as when a second check goes down, the alert is sent
           again with the new count; when one problem clears beside another,
           the message says what&apos;s still wrong. Where the service names

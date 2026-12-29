@@ -236,6 +236,16 @@ describe("requests", () => {
     expect(() => requestUrl("ftp://h", "/x", false)).toThrow("Set a valid http(s) URL");
   });
 
+  // #1081: what's new in a Lidarr since a week ago.
+  it("asks for what's new since a week ago", () => {
+    vi.useFakeTimers({ now: new Date("2027-01-08T12:30:00Z") });
+    try {
+      expect(requestUrl("http://l.lan", "/api/v1/history/since?date={weekAgo}", false)).toBe("http://l.lan/api/v1/history/since?date=2027-01-01T12%3A30%3A00.000Z");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("leaves an optional request's fields empty when it fails, and fails on a required one", async () => {
     answer = (call) => (call.url.endsWith("/opt") ? new Response("", { status: 500 }) : ok({ n: 1 }));
     const d = def({
@@ -387,7 +397,9 @@ describe("naming what a rule found", () => {
   it("takes the first pattern whose every part is there, on one line of a fair length", () => {
     const d = rule({ names: ["{group.name}/{name}", "{name}", "{id}"] });
     expect(names(d, [{ up: false, name: "api", group: { name: "Lab" } }, { up: false, name: "web" }, { up: false, id: 7 }])).toBe("Lab/api, web, 7");
-    expect(names(rule(), down("two\nlines\u0007here", "x".repeat(200)))).toBe(`two lines here, ${"x".repeat(59)}…`);
+    expect(names(rule(), down("two\nlines\u0007here", "x".repeat(200)))).toBe(`two lines here, ${"x".repeat(99)}…`);
+    // A health check's message has commas of its own.
+    expect(names(rule(), down("No indexers, nothing found", "No client"))).toBe("No indexers, nothing found; No client");
   });
 
   it("reads a metric's labels, of the series its test counts", () => {
@@ -694,7 +706,17 @@ describe("tests on values", () => {
     expect([{ archived: true }, { archived: false }, {}].filter((v) => passes(kept, v))).toHaveLength(2);
   });
 
-  // #854: a failed drive that was pulled and archived kept Scrutiny red.
+  // #1081: Lidarr's checks that stop its downloads, by their source.
+  it("read one of several values, exactly", () => {
+    const source = parseTest('.source in ["IndexerRssCheck", "DownloadClientCheck", 3]');
+    if ("error" in source) throw new Error(source.error);
+    const kept = ["IndexerRssCheck", "indexerrsscheck", "IndexerCheck", "DownloadClientCheck", 3, "3", null].filter((s) => passes(source, { source: s }));
+    expect(kept).toEqual(["IndexerRssCheck", "DownloadClientCheck", 3]);
+    expect(passes(source, {})).toBe(false);
+    for (const wrong of ["in []", "in [", 'in "a"', "in [{}]", "in [null]"]) expect(parseTest(wrong), wrong).toHaveProperty("error");
+    expect(() => def({ health: [{ from: "main", path: "$[*]", reduce: "count", where: ".a in b", test: "> 0", says: "x" }] })).toThrow(/a test/);
+  });
+
   // Gatus's latest result, for a rule that names its endpoint (#1160).
   it("read an item of a list inside each value", () => {
     const last = parseTest(".results[-1].success == false");
@@ -704,6 +726,7 @@ describe("tests on values", () => {
     expect(passes(last, { results: [] })).toBe(false);
   });
 
+  // #854: a failed drive that was pulled and archived kept Scrutiny red.
   it("count a value only when it passes every test", () => {
     const drive = (device_status: number, archived: boolean) => ({ device: { device_status, archived }, smart: { temp: 30 } });
     const summary = { data: { summary: { a: drive(1, true), b: drive(0, false), c: drive(2, false) } } };

@@ -47,8 +47,9 @@ const reduce = z.enum(["count", "sum", "max", "min", "first"]);
 
 // A comparison on a value, written as an operator and a JSON value:
 // `== "error"`, `> 0`, `!= 1`; or `& 3`, which passes when any of those
-// bits is set (a status that is a set of flags).
-const TEST = /^\s*((==|!=|<=|>=|<|>)\s*\S|&\s*\d+\s*$)/;
+// bits is set (a status that is a set of flags); or `in ["a", "b"]`, one of
+// several (#1081).
+const TEST = /^\s*((==|!=|<=|>=|<|>)\s*\S|&\s*\d+\s*$|in\s*\[.+\]\s*$)/;
 const test = z.string().regex(TEST, "a test is an operator and a value, e.g. > 0");
 // What each of several values is counted by: a test on the value, or on a
 // path inside it (`.device.archived != true`). A value without that path
@@ -72,7 +73,8 @@ const isMetricSource = (s: string) => !s.trimStart().startsWith("$");
 // One request to the service. `path` is joined to the address the admin
 // saved (or to its origin, with `fromOrigin`), and may hold `{slug}`: the
 // part of the saved address after `/<slugAfter>/` (an Uptime Kuma status
-// page's name, after /status/). `body` is sent as JSON with a POST.
+// page's name, after /status/), and `{weekAgo}`: the time a week before it's
+// asked, for what's new since (#1081). `body` is sent as JSON with a POST.
 // `alternates` are tried in turn when the path answers 404 (an older
 // version's API), and the one that answers is kept.
 const request = z.object({
@@ -149,7 +151,9 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*\}[
 // picks by it ("{n} {drive is|drives are} failing"). `warn` makes it amber,
 // worth a look, rather than red, needing fixing: what's often chosen or
 // passes by itself (downloads paused, a provider resting), as an *arr's
-// warnings are (#1131's try-out). Its alert goes out the same. `pressing`
+// warnings are (#1131's try-out). Its alert goes out the same, unless
+// `alerts` is false: shown, and never sent, as Sonarr's and Radarr's
+// warnings aren't (#1081). `pressing`
 // puts a red one first on the deck's list, with a NAS's own alerts: a drive
 // failing, an alert the service calls critical (#1136). `names` says which
 // ones a counting rule found, "2 servers are down behind it: api@file,
@@ -161,6 +165,7 @@ const health = z.object({
   says: z.string().min(1).max(80),
   names: z.union([nameParts, z.array(nameParts).min(1).max(3)]).optional(),
   warn: z.boolean().default(false),
+  alerts: z.boolean().default(true),
   pressing: z.boolean().default(false),
 });
 
@@ -310,7 +315,7 @@ export const liteDefinitionSchema = z
     d.health.forEach((h, i) => {
       if (h.names !== undefined && h.reduce !== "count") ctx.addIssue({ code: "custom", message: "only a rule that counts can name what it found", path: ["health", i, "names"] });
     });
-    if (d.alertAfter !== undefined && !d.health.some((h) => !h.pressing)) {
+    if (d.alertAfter !== undefined && !d.health.some((h) => h.alerts && !h.pressing)) {
       ctx.addIssue({ code: "custom", message: "alertAfter needs a health rule that waits", path: ["alertAfter"] });
     }
     // A path reads JSON and a metric reads Prometheus's format: each from a

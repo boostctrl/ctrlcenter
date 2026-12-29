@@ -3,6 +3,20 @@
 // with it, #1129). Not a definition of its own.
 import type { LiteDefinitionInput } from "./schema";
 
+// The checks whose warning means nothing is found or fetched, by the name
+// each gives as its `source`: an indexer or a download client set aside, or
+// none to use. Its message is in the language it's set to, so it isn't gone
+// by. The rest are routine (an update, a sorting setting), and a missing
+// root folder is always at error.
+const STOPS_DOWNLOADS = [
+  "IndexerRssCheck",
+  "IndexerSearchCheck",
+  "IndexerStatusCheck",
+  "IndexerLongTermStatusCheck",
+  "DownloadClientCheck",
+  "DownloadClientStatusCheck",
+];
+
 export const servarr = {
   group: "Downloads",
   intro: "The download queue, what's missing, and its health warnings.",
@@ -14,14 +28,30 @@ export const servarr = {
     queue: { path: "/api/v1/queue?pageSize=1" },
     missing: { path: "/api/v1/wanted/missing?pageSize=1", optional: true },
     health: { path: "/api/v1/health" },
+    week: { path: "/api/v1/history/since?date={weekAgo}", optional: true },
   },
   probe: { from: "status", expect: "$.version", version: "$.version" },
   fields: [
     { label: "In the queue", from: "queue", path: "$.totalRecords" },
     { label: "Missing", from: "missing", path: "$.totalRecords" },
     { label: "Warnings", from: "health", path: "$[*].type", reduce: "count", where: '!= "ok"' },
+    // Albums grabbed and albums imported, for the deck's Library (#1081): an
+    // import is also listed track by track, which isn't counted.
+    { label: "Activity this week", from: "week", path: "$[*]", reduce: "count", where: '.eventType in ["grabbed", "downloadImported"]' },
   ],
   health: [
-    { from: "health", path: "$[*].type", reduce: "count", where: '== "error"', test: "> 0", says: "{n} health {check is|checks are} failing" },
+    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", names: "{message}" },
+    // Amber, and not sent, as Sonarr's and Radarr's are (#804, #1081).
+    {
+      from: "health",
+      path: "$[*]",
+      reduce: "count",
+      where: ['.type == "warning"', `.source in ${JSON.stringify(STOPS_DOWNLOADS)}`],
+      test: "> 0",
+      says: "Downloads may be held up",
+      names: "{message}",
+      warn: true,
+      alerts: false,
+    },
   ],
 } satisfies Partial<LiteDefinitionInput>;

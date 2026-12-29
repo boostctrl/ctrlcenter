@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { LITE_CATALOG, LITE_IDS } from ".";
 import { liteDefinitionSchema, sayRule } from "./schema";
+import { mapLiteSnapshot } from "../lite";
 import { parseLitePath, parseTest } from "../lite-path";
 import { parseSelector } from "../prometheus";
 import { SERVICE_IDS, SERVICE_META, serviceOfImage, FULL_SERVICE_IDS, type LiteServiceId } from "../ids";
@@ -77,6 +78,7 @@ describe("the catalogue of lite integrations", () => {
       pihole: 10,
       uptimekuma: 2,
       beszel: 2,
+      prowlarr: 10,
       deluge: 2,
       traefik: 2,
       caddy: 2,
@@ -89,6 +91,30 @@ describe("the catalogue of lite integrations", () => {
     // Not for one with nothing that waits.
     expect(liteDefinitionSchema.safeParse({ ...LITE_CATALOG.immich, alertAfter: 2 }).success).toBe(false);
     expect(liteDefinitionSchema.safeParse({ ...LITE_CATALOG.netdata, alertAfter: 2 }).success).toBe(false);
+  });
+
+  // #1081: the checks as Lidarr's source names them, their messages in
+  // whatever language it's set to.
+  it("tells Lidarr's warnings that stop downloads from its routine ones, and never sends them", () => {
+    const read = (health: unknown[]) =>
+      mapLiteSnapshot(LITE_CATALOG.lidarr, { status: { version: "3" }, queue: { totalRecords: 0 }, missing: { totalRecords: 0 }, health, week: [] }).trouble;
+    const check = (source: string, type = "warning") => ({ source, type, message: `${source} says so` });
+    expect(read([check("IndexerRssCheck"), check("UpdateCheck"), check("DownloadClientSortingCheck")])).toEqual([
+      { rule: 1, text: "Downloads may be held up", names: "IndexerRssCheck says so", warn: true, alerts: false, level: 1 },
+    ]);
+    for (const s of ["IndexerSearchCheck", "IndexerStatusCheck", "IndexerLongTermStatusCheck", "DownloadClientCheck", "DownloadClientStatusCheck"]) expect(read([check(s)]), s).toHaveLength(1);
+    expect(read([check("UpdateCheck"), check("IndexerCheck")])).toEqual([]);
+    expect(read([check("IndexerRssCheck", "error")])).toEqual([{ rule: 0, text: "1 health check is failing", names: "IndexerRssCheck says so", level: 1 }]);
+    // Its Alerts tab doesn't promise one.
+    expect(SERVICE_META.lidarr.alertConditions?.[0].hint).toBe("It watches for this: some health checks are failing. Cleared when it's well again.");
+    expect(SERVICE_META.prowlarr.alertConditions?.[0].hint).toMatch(/^It watches for any of these, and alerts once one has lasted the time you set: some indexers are failing; some health checks are failing\./);
+  });
+
+  it("counts Lidarr's week by the album, not by the track", () => {
+    const week = ["grabbed", "downloadImported", "trackFileImported", "trackFileImported", "trackFileRenamed", "downloadFailed"].map((eventType) => ({ eventType }));
+    const fields = (replies: Record<string, unknown>) => mapLiteSnapshot(LITE_CATALOG.lidarr, replies).fields.find((f) => f.label === "Activity this week");
+    expect(fields({ week })).toMatchObject({ value: "2", number: 2 });
+    expect(fields({ week: undefined })).toMatchObject({ value: null, number: null });
   });
 
   it("refuses a definition that reads from a request it doesn't make, or sends a key it doesn't take", () => {

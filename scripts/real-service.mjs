@@ -62,6 +62,17 @@ const servarr = (image, port) => ({
   setup: (name) => ({ key: sh("docker", ["exec", name, "sh", "-c", "grep -o '<ApiKey>[^<]*' /config/config.xml | cut -d'>' -f2"]) }),
 });
 
+// A Servarr's health checks run now, and what they said.
+async function checksRun(url, headers) {
+  const { id } = await post(`${url}/api/v1/command`, { name: "CheckHealth" }, headers);
+  for (let i = 0; i < 60; i++) {
+    const { status } = await call(`${url}/api/v1/command/${id}`, { headers });
+    if (status === "completed") return call(`${url}/api/v1/health`, { headers });
+    await sleep(1_000);
+  }
+  throw new Error("its health checks never finished");
+}
+
 // Each service CtrlCenter's catalogue knows that can be started and set up
 // here: its image, the port it answers on, a path that answers once it's
 // up, what its container needs (`env`, `files` copied in before it starts,
@@ -84,10 +95,23 @@ export const RECIPES = {
       const { id } = await post(`${url}/api/v1/indexer`, { ...plain, fields, name: "Nothing there", enable: false, appProfileId: 1, priority: 25 }, headers);
       const on = await fetch(`${url}/api/v1/indexer/bulk`, { method: "PUT", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ ids: [id], enable: true }) });
       if (!on.ok) throw new Error(`Prowlarr's indexer/bulk: HTTP ${on.status} ${(await on.text()).slice(0, 200)}`);
+      // Searched, it fails, and Prowlarr sets it aside for a minute.
+      await fetch(`${url}/api/v1/search?query=anything&type=search&indexerIds=${id}`, { headers });
+      const aside = await checksRun(url, headers).then(() => call(`${url}/api/v1/indexerstatus`, { headers }));
+      if (aside.length !== 1) throw new Error("Prowlarr set no indexer aside");
       return login;
     },
   },
-  lidarr: servarr("ghcr.io/linuxserver/lidarr:latest", 8686),
+  // New, it has no indexer and no download client, which its health checks
+  // say once they've run: that's how they're recorded.
+  lidarr: {
+    ...servarr("ghcr.io/linuxserver/lidarr:latest", 8686),
+    setup: async (name, url) => {
+      const login = servarr().setup(name);
+      await checksRun(url, { "X-Api-Key": login.key });
+      return login;
+    },
+  },
   transmission: {
     image: "ghcr.io/linuxserver/transmission:latest",
     port: 9091,

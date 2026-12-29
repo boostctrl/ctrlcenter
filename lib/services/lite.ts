@@ -45,7 +45,8 @@ export type LiteSnapshot = {
   // definition reads them (#1160). They come from the service, and can be
   // internal addresses: an admin's alone, so they're kept out of `text`,
   // which a tile shows anyone it's for (components/monitor/glances.ts).
-  trouble: { rule: number; text: string; names?: string; warn?: true; level?: number; pressing?: true }[];
+  // `alerts: false`: shown, and never sent (#1081).
+  trouble: { rule: number; text: string; names?: string; warn?: true; alerts?: false; level?: number; pressing?: true }[];
   // The health rules whose request didn't answer this time: neither
   // tripped nor clear.
   unread?: number[];
@@ -221,7 +222,7 @@ function readMetric(metric: string | string[], reduce: NonNullable<Source["reduc
 // How many a rule names before it counts the rest, and how long a name may
 // be: one from the service is cut, and kept to a line.
 const NAMED = 3;
-const NAME_MAX = 60;
+const NAME_MAX = 100;
 
 // What names one thing a rule counted: the first pattern whose every part
 // it has, as text or a number.
@@ -242,7 +243,8 @@ function nameOf(patterns: string[], part: (path: string) => unknown): string | n
 
 // Which ones a counting rule found (#1160), the first few and how many more:
 // "api@file, web@docker and 3 more". Several of one name (a service's
-// servers) are named once. Undefined when none has a name.
+// servers) are named once, and names with a comma in them, a health check's
+// message, are kept apart by more than one. Undefined when none has a name.
 function readNames(rule: Measure & { names?: string | string[] }, replies: Record<string, unknown>): string | undefined {
   const where = testsOf(rule);
   if (rule.names === undefined || where === null || !answered(rule, replies)) return undefined;
@@ -274,7 +276,7 @@ function readNames(rule: Measure & { names?: string | string[] }, replies: Recor
   const named = [...new Set(found.filter((n): n is string => n !== null))].slice(0, NAMED);
   if (named.length === 0) return undefined;
   const rest = found.filter((n) => n === null || !named.includes(n)).length;
-  return `${named.join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+  return `${named.join(named.some((n) => n.includes(", ")) ? "; " : ", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
 }
 
 // Fold the replies (by request name; undefined for an optional one that
@@ -313,6 +315,7 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
       text: sayRule(rule.says, n !== null ? grouped.format(n) : String(value)),
       ...(names ? { names } : {}),
       ...(rule.warn ? { warn: true as const } : {}),
+      ...(rule.alerts ? {} : { alerts: false as const }),
       ...(rule.pressing ? { pressing: true as const } : {}),
       ...(rule.reduce === "count" && n !== null ? { level: n } : {}),
     });
@@ -429,7 +432,7 @@ async function send(
 // before `/<slugAfter>/` (a service behind a proxy's subpath,
 // https://proxy.lan/kuma/status/home). `{slug}` is the part after
 // `/<slugAfter>/`; an address that names none is refused in the
-// definition's words.
+// definition's words. `{weekAgo}` is the time seven days ago.
 export function requestUrl(saved: string, path: string, fromOrigin: boolean, def?: Pick<LiteDefinition, "slugAfter" | "slugMissing">): string {
   const base = serviceBase(saved);
   const parsed = new URL(base);
@@ -448,6 +451,7 @@ export function requestUrl(saved: string, path: string, fromOrigin: boolean, def
     }
     filled = path.replaceAll("{slug}", encodeURIComponent(slug));
   }
+  if (path.includes("{weekAgo}")) filled = filled.replaceAll("{weekAgo}", encodeURIComponent(new Date(Date.now() - 7 * 86_400_000).toISOString()));
   const root = at > 0 ? `${parsed.origin}/${parts.slice(0, at).join("/")}` : parsed.origin;
   return `${fromOrigin ? root : base}${filled}`;
 }

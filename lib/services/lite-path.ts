@@ -75,10 +75,12 @@ export const hasWildcard = (steps: readonly PathStep[]) => steps.includes(EVERY)
 
 // A test written as an operator and a value (`> 0`, `== "error"`), parsed
 // once into lib/json-query's comparison on the value itself; or `& 3`, any
-// of those bits set (a status made of flags). A `.path` before it tests
+// of those bits set (a status made of flags); or `in ["a", "b"]`, one of
+// several (#1081), which is a definition's own: `==` is the API widget's
+// too, and means there what it always has. A `.path` before it tests
 // that path inside the value (`.device.archived != true`, for `where`),
 // an item of a list in it included (`.results[-1].success == false`).
-export type Test = { sub: PathStep[] | null } & ({ kind: "compare"; query: JsonQuery } | { kind: "mask"; bits: number });
+export type Test = { sub: PathStep[] | null } & ({ kind: "compare"; query: JsonQuery } | { kind: "mask"; bits: number } | { kind: "in"; values: (string | number)[] });
 
 export const INSIDE = /^\.[A-Za-z0-9_$-]+(?:\.[A-Za-z0-9_$-]+|\[-?\d+\])*/;
 export function parseTest(source: string): Test | { error: string } {
@@ -93,10 +95,24 @@ export function parseTest(source: string): Test | { error: string } {
   }
   const mask = /^&\s*(\d+)$/.exec(rest);
   if (mask) return { sub, kind: "mask", bits: Number(mask[1]) };
+  const list = /^in\s*(\[.*\])$/.exec(rest);
+  if (list) {
+    const values = jsonList(list[1]);
+    return values ? { sub, kind: "in", values } : { error: 'Say what it can be: in ["a", "b"]' };
+  }
   const q = parseJsonQuery(`$ ${rest}`);
   if ("error" in q) return q;
   if (q.op === null) return { error: "A test needs an operator" };
   return { sub, kind: "compare", query: q };
+}
+
+function jsonList(source: string): (string | number)[] | null {
+  try {
+    const values: unknown = JSON.parse(source);
+    return Array.isArray(values) && values.length > 0 && values.every((v) => typeof v === "string" || typeof v === "number") ? values : null;
+  } catch {
+    return null;
+  }
 }
 
 export function passes(test: Test, value: unknown): boolean {
@@ -111,6 +127,7 @@ export function passes(test: Test, value: unknown): boolean {
     const n = asNumber(v);
     return n !== null && Number.isInteger(n) && (n & test.bits) !== 0;
   }
+  if (test.kind === "in") return (test.values as unknown[]).includes(v);
   return evaluateJsonQuery(test.query, v);
 }
 

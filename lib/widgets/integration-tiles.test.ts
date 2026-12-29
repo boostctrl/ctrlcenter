@@ -534,7 +534,7 @@ describe("integrationTiles", () => {
         return data.trouble.some((t) => t.names) ? [[id, { ...data, trouble: data.trouble.map((t) => (t.names ? { ...t, names: L(t.names) } : t)) }] as const] : [];
       })
     );
-    expect([...snaps.keys()].sort()).toEqual(["autobrr", "beszel", "caddy", "gatus", "grafana", "healthchecks", "prometheus", "traefik"]);
+    expect([...snaps.keys()].sort()).toEqual(["autobrr", "beszel", "caddy", "gatus", "grafana", "healthchecks", "lidarr", "prometheus", "prowlarr", "traefik"]);
     const list = [...snaps.keys()].map((type) => integrationSchema.parse({ id: type, type, url: "http://x", apiKey: "k" }));
     getMonitorSnapshot.mockImplementation(async (wanted: typeof list) => wanted.map((i) => ({ ...entry(i as typeof sonarr), data: snaps.get(i.type as LiteServiceId) })));
     const tiles = list.flatMap((i) => (["public", "members"] as const).map((v) => tile(`${i.id}-${v}`, i.id, v)));

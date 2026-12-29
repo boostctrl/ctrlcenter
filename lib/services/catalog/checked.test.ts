@@ -56,6 +56,13 @@ describe("the catalogue, checked against the real services", () => {
     // Its second counts pushes, which have no name.
     expect(names("autobrr")).toEqual(["Offline network", undefined]);
     expect(names("beszel")).toEqual(["nas"]);
+    // What an *arr's checks say (#1081), an indexer having no name in the
+    // list of those set aside.
+    expect(names("prowlarr")).toEqual([undefined, "All indexers are unavailable due to failures"]);
+    expect(names("lidarr")).toEqual([
+      "No indexers available with RSS sync enabled, Lidarr will not grab new releases automatically",
+      expect.stringMatching(/^No download client is available; No indexers available with Automatic Search enabled, /),
+    ]);
   });
 
   it("would catch a definition that reads from the wrong place", () => {

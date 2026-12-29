@@ -3,11 +3,44 @@
   "version": "3.1.6.5079",
   "image": "ghcr.io/linuxserver/lidarr:latest",
   "on": "container",
-  "date": "2026-12-16",
+  "date": "2026-12-29",
   "untried": [
-    "Warnings"
+    "Activity this week"
   ],
   "replies": {
+    "status": {
+      "appName": "Lidarr",
+      "instanceName": "Lidarr",
+      "version": "3.1.6.5079",
+      "buildTime": "2026-09-14T15:55:45Z",
+      "isDebug": false,
+      "isProduction": true,
+      "isAdmin": false,
+      "isUserInteractive": true,
+      "startupPath": "/app/lidarr/bin",
+      "appData": "/config",
+      "osName": "alpine",
+      "osVersion": "3.24.4",
+      "isNetCore": true,
+      "isLinux": true,
+      "isOsx": false,
+      "isWindows": false,
+      "isDocker": true,
+      "isContainerized": true,
+      "mode": "console",
+      "branch": "master",
+      "databaseType": "sqLite",
+      "databaseVersion": "3.53.4",
+      "authentication": "none",
+      "migrationVersion": 81,
+      "urlBase": "",
+      "runtimeVersion": "8.0.27",
+      "runtimeName": "netcore",
+      "startTime": "2026-12-29T02:16:14Z",
+      "packageVersion": "3.1.6.5079-ls54",
+      "packageAuthor": "[linuxserver.io](https://linuxserver.io)",
+      "packageUpdateMechanism": "docker"
+    },
     "queue": {
       "page": 1,
       "pageSize": 1,
@@ -24,6 +57,26 @@
       "totalRecords": 0,
       "records": []
     },
-    "health": []
+    "health": [
+      {
+        "source": "IndexerRssCheck",
+        "type": "error",
+        "message": "No indexers available with RSS sync enabled, Lidarr will not grab new releases automatically",
+        "wikiUrl": "https://wiki.servarr.com/lidarr/system#no-indexers-available-with-rss-sync-enabled-lidarr-will-not-grab-new-releases-automatically"
+      },
+      {
+        "source": "DownloadClientCheck",
+        "type": "warning",
+        "message": "No download client is available",
+        "wikiUrl": "https://wiki.servarr.com/lidarr/system#no-download-client-is-available"
+      },
+      {
+        "source": "IndexerSearchCheck",
+        "type": "warning",
+        "message": "No indexers available with Automatic Search enabled, Lidarr will not provide any automatic search results",
+        "wikiUrl": "https://wiki.servarr.com/lidarr/system#no-indexers-available-with-automatic-search-enabled-lidarr-will-not-provide-any-automatic-search-results"
+      }
+    ],
+    "week": []
   }
 }
