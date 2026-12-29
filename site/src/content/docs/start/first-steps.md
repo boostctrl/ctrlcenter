@@ -53,7 +53,7 @@ The weather and the calendar are in the menu from the start, and Reading joins t
 
 ### 7. Invite your household
 
-People don't need an account to open the dashboard, only to see what's shared with them. To add someone, open **Admin → Accounts & groups**, press **New account**, fill it in, press **Add account**, and send them the link. To check what they get, open their account and press **View as**; for someone who isn't signed in, **View as a visitor** is in the layout editor's **Board** menu. [More about accounts](/guide/accounts/).
+People don't need an account to open the dashboard, only to see what's shared with them. To add someone, open **Admin → Accounts & groups**, press **New account**, fill it in, press **Add account**, and send them the link. To check what they get, open their account and press **View as**; for someone who isn't signed in, press **View as a visitor** beside the board in **Admin → Boards & widgets**, or in the layout editor's **Board** menu. [More about accounts](/guide/accounts/).
 
 ## Find things quickly
 
