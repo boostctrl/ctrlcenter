@@ -15,8 +15,10 @@ import {
   type Board,
   type Group,
   type InstanceOf,
+  type MediaSource,
   type WidgetInstance,
 } from "../schema";
+import { mediaKinds } from "../media-access";
 import { ENV_CALENDAR_ID } from "../calendar-fetch";
 import { defaultSpanFor, withoutWidgets, type WidgetType } from "../layout";
 import { allTags } from "../groups";
@@ -75,6 +77,8 @@ export type WidgetEditContext = {
   // Whether the Media page is on, whose episodes and films a calendar's card
   // can show (#1248).
   mediaOn: boolean;
+  // The kinds of integration that feed it.
+  mediaFrom: MediaSource[];
   integrations: TileChoice[];
   // The boards showing it (a row that isn't hidden), by name, for the
   // Remove step's confirmation (#318).
@@ -95,6 +99,7 @@ export async function widgetForEditing(id: string): Promise<WidgetEditContext | 
     checksOn: config.settings.statusChecks,
     holidaysOn: config.settings.calendarPage.holidays !== "",
     mediaOn: config.settings.media.enabled,
+    mediaFrom: mediaKinds(config.settings.media, config.integrations),
     integrations: tileChoices(config.integrations),
     boards: config.boards
       .filter((b) => b.layout.sections.some((r) => r.widget === id && !r.hidden))

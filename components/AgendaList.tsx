@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocalePrefs } from "./PrefsProvider";
-import { CARD_CALENDAR, aheadRows, listPicks, rowWords, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
+import { CARD_CALENDAR, aheadRows, dayHref, listPicks, rowWords, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
 import { SourceDot } from "./calendar/SourceDot";
 import { SiteLink } from "./SiteHref";
 
@@ -90,9 +90,6 @@ export default function AgendaList({
     </>
   );
 }
-
-// A day on the calendar page, which opens on it.
-export const dayHref = (iso: string) => `/calendar?day=${iso}`;
 
 // Over a list of nothing but holidays and the like, on a card headed "Bins".
 export function NothingOwn({ name }: { name: string }) {

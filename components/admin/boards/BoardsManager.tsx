@@ -9,7 +9,7 @@ import { ambientPlan } from "@/lib/ambient";
 import { BOARD_TEMPLATES, blurbOf, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
 import { defaultSpanFor, withoutWidgets, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
-import { isMediaCard, mediaCardAudiences } from "@/lib/media-access";
+import { isMediaCard, mediaCardAudiences, mediaKinds } from "@/lib/media-access";
 import { instanceLabels } from "@/lib/widgets/labels";
 import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
 import Icon from "@/components/Icon";
@@ -343,6 +343,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   checksOn={d.settings.statusChecks}
                   holidaysOn={d.settings.calendarPage.holidays !== ""}
                   mediaOn={d.settings.media.enabled}
+                  mediaFrom={mediaKinds(d.settings.media, d.integrations)}
                   integrations={integrationOptions}
                   permissions={permissions}
                   boards={shownElsewhere(w.id, boards, "")}

@@ -2,11 +2,11 @@ import { useState } from "react";
 import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { newInstance } from "@/lib/schema";
+import { newInstance, type MediaSource } from "@/lib/schema";
 import CalendarSettings from "./CalendarSettings";
 
 // What a calendar's card shows beside its calendar (#1224).
-function setup(site: { holidaysOn?: boolean; mediaOn?: boolean } = {}) {
+function setup(site: { holidaysOn?: boolean; mediaOn?: boolean; mediaFrom?: MediaSource[] } = {}) {
   let latest = newInstance("calendar", "cal");
   function Harness() {
     const [w, setW] = useState(latest);
@@ -30,6 +30,8 @@ function setup(site: { holidaysOn?: boolean; mediaOn?: boolean } = {}) {
 }
 
 describe("CalendarSettings: what's shown beside its events", () => {
+  // Beside its own switch.
+  const said = (name: string) => within(screen.getByRole("switch", { name }).closest("label")!).getByRole("status").textContent;
   it("starts with the holidays and the announcements, and turns each on and off", async () => {
     const { user, stored } = setup();
     const group = screen.getByRole("group", { name: "Shown beside its events" });
@@ -46,12 +48,19 @@ describe("CalendarSettings: what's shown beside its events", () => {
   // #1248: a switch was on, and nothing said why it showed nothing.
   it("says what the holidays, the episodes and the films wait for", async () => {
     const { user } = setup({ holidaysOn: false, mediaOn: false });
-    const said = () => within(screen.getByRole("group", { name: "Shown beside its events" })).getByRole("status").textContent;
-    expect(said()).toBe("The holidays wait for a country.");
+    expect(said("Public holidays")).toBe("Nothing shows yet: no country is chosen.");
+    expect(said("Films from Radarr")).toBe("");
     await user.click(screen.getByRole("switch", { name: /Films from Radarr/ }));
-    expect(said()).toBe("The holidays wait for a country. The films wait for the Media page, which is off.");
-    await user.click(screen.getByRole("switch", { name: /Episodes from Sonarr/ }));
+    expect(said("Films from Radarr")).toBe("Nothing shows yet: the Media page is off.");
     await user.click(screen.getByRole("switch", { name: /Public holidays/ }));
-    expect(said()).toBe("The episodes and films wait for the Media page, which is off.");
+    expect(said("Public holidays")).toBe("");
+  });
+
+  it("says when no Sonarr or Radarr feeds the Media page", async () => {
+    const { user } = setup({ mediaFrom: ["plex", "radarr"] });
+    await user.click(screen.getByRole("switch", { name: /Episodes from Sonarr/ }));
+    await user.click(screen.getByRole("switch", { name: /Films from Radarr/ }));
+    expect(said("Episodes from Sonarr")).toBe("Nothing shows yet: no Sonarr feeds the Media page.");
+    expect(said("Films from Radarr")).toBe("");
   });
 });

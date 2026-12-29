@@ -322,6 +322,35 @@ describe("the views (#839)", () => {
     expect(screen.getByRole("heading", { level: 2, name: "December 2026" })).toBeTruthy();
   });
 
+  // #1248's try-out: a day pressed on a board's card opened off the screen, and
+  // on a phone not at all where it had nothing on.
+  it("opens on the day in the address, with it on the screen", () => {
+    window.innerHeight = 800;
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.id || this.getAttribute("data-day-card"));
+    };
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = () => ({ top: 900, bottom: 1100, height: 200, left: 0, right: 390, width: 390, x: 0, y: 900, toJSON: () => ({}) }) as DOMRect;
+    try {
+      window.history.replaceState(null, "", "/calendar?day=2026-12-29");
+      const { unmount } = render(<CalendarPageView data={page()} admin={false} />);
+      expect(scrolled.mock.calls.flat()).toEqual(["calendar-views", "2026-12-29"]);
+      unmount();
+      screenIs(true);
+      render(<CalendarPageView data={page()} admin={false} />);
+      expect(views().getAllByRole("heading", { level: 3 })[0].textContent).toBe("Tuesday, December 29");
+      expect(views().getByText("Nothing on.")).toBeTruthy();
+      cleanup();
+      scrolled.mockClear();
+      window.history.replaceState(null, "", "/calendar");
+      render(<CalendarPageView data={page()} admin={false} />);
+      expect(scrolled).not.toHaveBeenCalled();
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = rect;
+    }
+  });
+
   it("tells two of the same name on a day apart by their times (#1244)", () => {
     const run = (id: string, time: string): CalendarEntry => ({ id, source: "feed:family", title: "School run", start: at("2026-12-18", time), allDay: false });
     render(<CalendarPageView data={page({ entries: [...ENTRIES, run("a", "08:30"), run("b", "15:15")] })} admin={false} />);

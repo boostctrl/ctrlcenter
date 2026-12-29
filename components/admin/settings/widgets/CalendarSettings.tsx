@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Hint, NumberRow, SelectField, TextField, ToggleRow } from "../../ui";
 import CalendarTest from "../../CalendarTest";
-import { CALENDAR_EXTRAS, type CalendarExtra } from "@/lib/schema";
+import { CALENDAR_EXTRAS, type CalendarExtra, type MediaSource } from "@/lib/schema";
 import type { InstanceEditorProps } from "./index";
 
 // What it can show beside its calendar (#1224): what the calendar page has.
@@ -16,14 +16,15 @@ const EXTRAS: Record<CalendarExtra, { label: string; hint: string }> = {
 };
 
 // A Calendar widget's fields in its editor (Admin → Boards & widgets) (#285, #297).
-export default function CalendarSettings({ w, onChange, holidaysOn = true, mediaOn = true }: InstanceEditorProps<"calendar">) {
-  // Those that are on and show nothing until something on General is set
-  // (#1248: they looked as they do when all is well).
-  const waiting = [
-    w.sources.includes("holidays") && !holidaysOn && "The holidays wait for a country.",
-    !mediaOn && w.sources.includes("episodes") && w.sources.includes("movies") && "The episodes and films wait for the Media page, which is off.",
-    !mediaOn && w.sources.includes("episodes") !== w.sources.includes("movies") && `The ${w.sources.includes("episodes") ? "episodes" : "films"} wait for the Media page, which is off.`,
-  ].filter(Boolean);
+export default function CalendarSettings({ w, onChange, holidaysOn = true, mediaOn = true, mediaFrom }: InstanceEditorProps<"calendar">) {
+  // Why one that's on shows nothing until something on General is set, beside
+  // its own switch (#1248: it looked as it does when all is well).
+  const fed = (from: MediaSource, name: string) => (!mediaOn ? "the Media page is off." : mediaFrom && !mediaFrom.includes(from) ? `no ${name} feeds the Media page.` : null);
+  const lacks: Partial<Record<CalendarExtra, string | null>> = {
+    holidays: holidaysOn ? null : "no country is chosen.",
+    episodes: fed("sonarr", "Sonarr"),
+    movies: fed("radarr", "Radarr"),
+  };
   return (
     <>
       <TextField
@@ -80,14 +81,18 @@ export default function CalendarSettings({ w, onChange, holidaysOn = true, media
           <ToggleRow
             key={k}
             label={EXTRAS[k].label}
-            hint={EXTRAS[k].hint}
+            hint={
+              <>
+                {EXTRAS[k].hint}{" "}
+                <span role="status" className="block text-ink-70 empty:hidden">
+                  {w.sources.includes(k) && lacks[k] && `Nothing shows yet: ${lacks[k]}`}
+                </span>
+              </>
+            }
             checked={w.sources.includes(k)}
             onChange={(on) => onChange({ sources: CALENDAR_EXTRAS.filter((s) => (s === k ? on : w.sources.includes(s))) })}
           />
         ))}
-        <p role="status" className="text-sm text-ink-70 empty:hidden">
-          {waiting.join(" ")}
-        </p>
         <Hint>
           The holidays&apos; country and the Media page are set on{" "}
           <Link href="/admin/general#settings-card-calendar-page" className="underline underline-offset-2 hover:text-ink-80">

@@ -31,7 +31,7 @@ import EntryDetails from "./EntryDetails";
 import MonthView from "./MonthView";
 import TodayHeader from "./TodayHeader";
 import WeekView from "./WeekView";
-import { CalendarProvider, SourceDot, focusFirst, type CalendarShared } from "./parts";
+import { CalendarProvider, SourceDot, bringIntoView, focusFirst, type CalendarShared } from "./parts";
 import { useCalendarMemory, usePhone } from "./useCalendarMemory";
 import { useLateRedraw } from "../useLateRedraw";
 
@@ -129,6 +129,23 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
   );
 
   const chosen: CalendarViewId | null = memory.view ?? (phone === null ? null : phone ? "agenda" : "month");
+  // Opened on a day, from a card on a board or from the address, it has that
+  // day on the screen: under today and the sources it was a phone's screen
+  // and a half down, and a tablet's month has it under the grid.
+  const opening = useRef(turned);
+  useEffect(() => {
+    const day = opening.current;
+    if (!day || !chosen) return;
+    opening.current = null;
+    // The view's own bar at the top, then as much further as the day needs.
+    const views = document.getElementById(VIEWS_ID);
+    const card = views?.querySelector<HTMLElement>(`[data-day-card="${day}"]`);
+    if (!views || !card) return;
+    const box = card.getBoundingClientRect();
+    if (box.top >= 0 && box.bottom <= window.innerHeight) return;
+    views.scrollIntoView({ block: "start", behavior: "instant" });
+    bringIntoView(card, true);
+  }, [chosen]);
   const setView = (view: CalendarViewId) => remember({ ...memory, view });
   // From the month's keyboard, over its edge: that day, in its month. Or
   // picked there, from the day's "+2 more".
@@ -280,7 +297,7 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
         {view !== "agenda" && !canPage(view, day, 1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further than this {view}.</p>}
         {view !== "agenda" && !canPage(view, day, -1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further back than this {view}.</p>}
 
-        {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={pick} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day, weekStart)[0]} day={day} /> : <AgendaView key={day} from={day} />}
+        {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={pick} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day, weekStart)[0]} day={day} /> : <AgendaView key={day} from={day} picked={picked} />}
       </div>
     );
   };

@@ -9,8 +9,8 @@ import { RELEASE_WORDS, type CalendarEntry, type CalendarSource } from "@/lib/ca
 
 // A calendar on a board: what's next on it, with what its settings show
 // beside it (#1224). A list where the card is narrow and the next seven days
-// side by side where it's wide; or, with view="month", a compact month that
-// links to /calendar. Its heading is the calendar's own name, when an admin
+// side by side where it's wide; or, with view="month", a compact month whose
+// days open on /calendar. Its heading is the calendar's own name, when an admin
 // gave it one. With nothing on it says so, unless `hideWhenEmpty` leaves it
 // out, which it doesn't when it couldn't be read; a disabled calendar always
 // renders nothing.
@@ -80,29 +80,14 @@ export default function CalendarWidget({
   );
 
   if (view === "month") {
-    const month = (
-      <>
-        <MiniMonth entries={entries} sources={sources} now={now} />
-        {!quiet && <p className="mt-3 text-xs text-ink-60">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}
-        {late && <LateRedraw late={late} drawnAt={now} />}
-      </>
-    );
     return (
       <section>
         {showTitle && <SectionTitle action={toPage}>{title || "Calendar"}</SectionTitle>}
         <div className="glass-card p-6">
           <CardScroll className="relative">
-            {pageOpen ? (
-              // Over the whole card, its padding too.
-              <SiteLink
-                href="/calendar"
-                className="card-wash block outline-none after:absolute after:inset-[calc(-1*var(--card-pad,1.5rem))] after:rounded-[var(--surface-radius)] after:transition-colors hover:after:bg-fg/[0.03] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[color:var(--scene-from)]"
-              >
-                {month}
-              </SiteLink>
-            ) : (
-              month
-            )}
+            <MiniMonth entries={entries} sources={sources} now={now} pageOpen={pageOpen} />
+            {!quiet && <p className="mt-3 text-xs text-ink-60">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}
+            {late && <LateRedraw late={late} drawnAt={now} />}
           </CardScroll>
         </div>
       </section>

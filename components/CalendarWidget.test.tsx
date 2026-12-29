@@ -89,6 +89,19 @@ it("marks a month's day with a dot for each source, in its colour", () => {
   expect([...container.querySelectorAll<HTMLElement>("[aria-hidden] > [style]")].map((d) => d.style.background).sort()).toEqual(["var(--cal-4)", "var(--cal-6)"]);
 });
 
+// Its try-out: the whole month was one link, to today.
+it("opens a month's day on that day, with one Tab stop for them all, and has its days read out", () => {
+  const { rerender } = render(<CalendarWidget view="month" entries={[holiday, timed("a", "Dentist", "2026-12-25T15:00:00Z")]} sources={[own, holidays]} now={NOW} enabled />);
+  const days = within(screen.getByRole("group", { name: "Days of December 2026" })).getAllByRole("link");
+  expect(days.length % 7).toBe(0);
+  expect(screen.getByRole("link", { name: "Friday, December 25, 2 events" }).getAttribute("href")).toBe("/calendar?day=2026-12-25");
+  expect(days.filter((d) => d.tabIndex === 0).map((d) => d.getAttribute("aria-current"))).toEqual(["date"]);
+  screen.getByRole("link", { name: "December 2026" });
+  // Not where the page isn't theirs to open.
+  rerender(<CalendarWidget view="month" entries={[]} now={NOW} enabled pageOpen={false} />);
+  expect(screen.queryAllByRole("link")).toEqual([]);
+});
+
 describe("the card's list", () => {
   it("lists the next few, what's beside the calendar among them, and leaves out what's over", () => {
     const entries = [

@@ -45,6 +45,7 @@ export default function WeekView({ day }: { day: string }) {
           return (
             <li
               key={d}
+              data-day-card={d}
               aria-current={isToday ? "date" : undefined}
               className={`glass-card flex min-w-0 flex-col gap-2 p-3 lg:min-h-[18rem] lg:p-2 xl:p-3 ${
                 folded ? "max-lg:hidden" : "sm:max-lg:grid sm:max-lg:grid-cols-[14rem_minmax(0,1fr)] sm:max-lg:grid-rows-[auto_1fr] sm:max-lg:gap-x-6"

@@ -13,13 +13,14 @@ const AGENDA_DAYS = 14;
 // The agenda (#839): what's on from a day onward, day by day. The days the
 // forecast reaches are listed with their weather whether or not anything is
 // on, so with no events at all it's still the week ahead; today is always
-// listed, so the list starts from where the reader is.
-export default function AgendaView({ from }: { from: string }) {
+// listed, so the list starts from where the reader is, and so is a day it was
+// opened on (`picked`), which can have nothing on it.
+export default function AgendaView({ from, picked }: { from: string; picked: string | null }) {
   const { data, byDay, today, hiding } = useCalendar();
   const [extra, setExtra] = useState(0);
   const header = useHeaderEntries();
   const list = useRef<HTMLOListElement>(null);
-  const listed = new Set([...byDay.keys(), ...Object.keys(data.weather?.days ?? {}), today]);
+  const listed = new Set([...byDay.keys(), ...Object.keys(data.weather?.days ?? {}), today, ...(picked ? [picked] : [])]);
   const all = [...listed].filter((d) => d >= from && d <= data.to).sort();
   const days = all.slice(0, AGENDA_DAYS + extra);
   const left = all.length - days.length;
@@ -52,7 +53,7 @@ export default function AgendaView({ from }: { from: string }) {
           const above = d === today ? header.length : 0;
           const rest = above ? entries.filter((e) => !header.includes(e)) : entries;
           return (
-            <li key={d} className="glass-card p-4 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-x-6 lg:grid-cols-[17rem_minmax(0,1fr)]" suppressHydrationWarning>
+            <li key={d} data-day-card={d} className="glass-card p-4 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-x-6 lg:grid-cols-[17rem_minmax(0,1fr)]" suppressHydrationWarning>
               {/* The day's name gives way first, down to a word a line.
                   Past that the moon and the forecast go under it, rather
                   than push the page sideways (320px, large text in a wide

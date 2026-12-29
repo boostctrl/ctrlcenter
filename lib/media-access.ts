@@ -2,7 +2,7 @@
 // Media page, and any other page that shows it (#839). Kept apart from
 // lib/media.ts, which reads the services, so the public config and the
 // navigation can ask without loading them.
-import { isMediaSource, type MediaAudience, type MediaSettings, type MediaSource } from "./schema/media";
+import { MEDIA_SOURCES, isMediaSource, type MediaAudience, type MediaSettings, type MediaSource } from "./schema/media";
 import type { Integration } from "./schema/integrations";
 import type { Access } from "./permissions";
 
@@ -16,6 +16,10 @@ export const canSeeMedia = (media: Pick<MediaSettings, "enabled">, access: Acces
 export function feedsMedia(media: Pick<MediaSettings, "integrations">, i: Pick<Integration, "id" | "type" | "enabled" | "url">): boolean {
   return media.integrations.includes(i.id) && isMediaSource(i.type) && i.enabled && i.url.trim() !== "";
 }
+
+// The kinds of integration that feed it, for what else shows theirs.
+export const mediaKinds = (media: Pick<MediaSettings, "integrations">, integrations: readonly Pick<Integration, "id" | "type" | "enabled" | "url">[]): MediaSource[] =>
+  MEDIA_SOURCES.filter((kind) => integrations.some((i) => i.type === kind && feedsMedia(media, i)));
 
 // Whether anyone but an admin may open the page: it's on for them, and
 // something feeds it. With nothing, "Nothing feeds this page yet" was all

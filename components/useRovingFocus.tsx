@@ -6,7 +6,8 @@ import { useId, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent } f
 // roving tabindex. Each of the group's items is a button marked
 // `data-rove-item`; the one with the keyboard holds the group's Tab stop,
 // and when the keyboard is elsewhere the chosen one (aria-pressed,
-// aria-checked or a tab's aria-selected) holds it, else the one last used, else the first. Tiles,
+// aria-checked or a tab's aria-selected) holds it, else the one last used,
+// else the current one (today, in a month), else the first. Tiles,
 // swatches and segmented choices were a Tab stop each, so getting past a
 // gallery of 25 scenes took 25 presses.
 //
@@ -35,7 +36,7 @@ export function roveItems(group: HTMLElement): HTMLElement[] {
 const chosen = (el: HTMLElement) => ["aria-pressed", "aria-checked", "aria-selected"].some((a) => el.getAttribute(a) === "true");
 
 // Which item holds the Tab stop: the focused one, else the chosen one, else
-// the last one used, else the first.
+// the last one used, else the current one, else the first.
 function sync(group: HTMLElement, last: HTMLElement | null, active: Element | null) {
   const items = roveItems(group);
   if (items.length === 0) return;
@@ -43,6 +44,7 @@ function sync(group: HTMLElement, last: HTMLElement | null, active: Element | nu
     items.find((el) => el === active) ??
     items.find(chosen) ??
     (last && items.includes(last) ? last : undefined) ??
+    items.find((el) => el.hasAttribute("aria-current")) ??
     items[0];
   for (const el of items) el.tabIndex = el === stop ? 0 : -1;
 }

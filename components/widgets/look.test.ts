@@ -178,7 +178,7 @@ describe("a look's rules", () => {
     expect(wash!.body).toMatch(/background-color: transparent;/);
     // Whole cards and whole rows of one: the calendar's, the weather's and
     // the header card's two.
-    for (const file of ["CalendarWidget", "widgets/WeatherWidget", "TimeWeather", "StatusProvider"]) {
+    for (const file of ["CalendarMonth", "widgets/WeatherWidget", "TimeWeather", "StatusProvider"]) {
       const washed = readFileSync(`components/${file}.tsx`, "utf8").split("\n").filter((l) => /hover:(after:)?bg-fg\/\[0\.03\]/.test(l));
       expect(washed.length, file).toBeGreaterThan(0);
       for (const line of washed) expect(line, file).toContain("card-wash");

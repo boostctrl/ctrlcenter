@@ -10,7 +10,7 @@
 import type { ComponentType } from "react";
 import type { WidgetType } from "@/lib/layout";
 import type { ResolvedSets } from "@/lib/permissions";
-import type { AppItem, Group, InstanceOf } from "@/lib/schema";
+import type { AppItem, Group, InstanceOf, MediaSource } from "@/lib/schema";
 import type { FeedHealth } from "@/lib/feed";
 import type { TileChoice } from "@/lib/services/ids";
 import type { InstancePatch } from "../instancePatch";
@@ -53,6 +53,8 @@ export type InstanceEditorProps<T extends WidgetType> = {
   holidaysOn?: boolean;
   // Whether the Media page is on, for a calendar's episodes and films.
   mediaOn?: boolean;
+  // The kinds of integration that feed it.
+  mediaFrom?: MediaSource[];
   // The integrations, for the integration tiles (#301).
   integrations: TileChoice[];
   // The boards showing it, by name, for a Who sees it to say it changes on

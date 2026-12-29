@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useLocalePrefs } from "./PrefsProvider";
-import { CARD_CALENDAR, WEEK_LISTED, cardDetail, cardTime, formatDay, rowWords, weekPicks, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
-import { NothingOwn, NothingUpcoming, dayHref } from "./AgendaList";
+import { CARD_CALENDAR, WEEK_LISTED, cardDetail, cardTime, dayHref, formatDay, rowWords, weekPicks, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
+import { NothingOwn, NothingUpcoming } from "./AgendaList";
 import { SourceDot } from "./calendar/SourceDot";
 import { SiteLink } from "./SiteHref";
 

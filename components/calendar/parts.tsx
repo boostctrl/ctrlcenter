@@ -4,6 +4,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { clock, entryOver, headerEntries, entryTimeOn, type CalendarEntry, type CalendarPageData, type CalendarSource } from "@/lib/calendar-page";
 import { zoneTag, type TimeFormat } from "@/lib/datetime";
 import { MOON_PHASES } from "@/lib/moon";
+import { footPadding } from "@/components/inSight";
 import { temperatureIn, weatherCodeLabel, weatherCodeToIcon, type Units } from "@/lib/weather";
 import MoonGlyph from "./MoonGlyph";
 import { SourceDot, sourceColor } from "./SourceDot";
@@ -45,6 +46,18 @@ export const shownOnly = (hiding: boolean) => (hiding ? " among the calendars sh
 export function focusFirst(selector: string, within: ParentNode = document): void {
   const all = [...within.querySelectorAll<HTMLElement>(selector)];
   (all.find((el) => el.getClientRects().length > 0) ?? all[0])?.focus();
+}
+
+// A day's card onto the screen, where it's off it or under a phone's bottom
+// bar: smoothly, unless motion is off, on the device or in the site's look,
+// or it's to be there from the start (`at once`).
+export function bringIntoView(card: HTMLElement, atOnce = false): void {
+  const box = card.getBoundingClientRect();
+  const bar = document.querySelector("[data-bottom-bar]")?.getBoundingClientRect().height ?? 0;
+  if (box.top >= 0 && box.bottom <= window.innerHeight - bar) return;
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
+  card.style.scrollMarginBottom = `${Math.max(0, bar + 12 - footPadding())}px`;
+  card.scrollIntoView({ block: "nearest", behavior: atOnce ? "instant" : still ? "auto" : "smooth" });
 }
 
 // A temperature in the reader's units, from the site's.
