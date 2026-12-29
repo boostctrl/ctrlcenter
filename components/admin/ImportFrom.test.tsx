@@ -28,6 +28,7 @@ const PREVIEW: ImportPreview = {
 let previewed: ImportPreview = PREVIEW;
 
 let sent: { url: string; body: unknown }[];
+const timers: number[] = [];
 beforeEach(() => {
   sent = [];
   previewed = PREVIEW;
@@ -40,8 +41,17 @@ beforeEach(() => {
     })
   );
   vi.stubGlobal("location", { ...window.location, reload: vi.fn() });
+  // The reload comes a moment after Add: the last test's was due once its
+  // page was gone, and failed the run.
+  const later = window.setTimeout.bind(window);
+  vi.stubGlobal("setTimeout", (fn: () => void, ms?: number) => {
+    const t = later(fn, ms);
+    timers.push(t);
+    return t;
+  });
 });
 afterEach(() => {
+  for (const t of timers.splice(0)) clearTimeout(t);
   vi.unstubAllGlobals();
   sessionStorage.clear();
 });
