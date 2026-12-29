@@ -162,6 +162,8 @@ describe("the words for a row", () => {
     expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
     // A Needs a look card goes by its own Who sees it (#1230).
     expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("attention", "l"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
+    // And one of Home Assistant's sensors (#1233).
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("sensors", "s"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
     expect([kept(newInstance("notes", "n")), kept(undefined)]).toEqual([null, null]);
     // The others that list apps: a status card's are checked alone too.
     const status = (view: "list" | "summary") => ({ ...newInstance("status", "s"), view });

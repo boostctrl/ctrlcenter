@@ -323,6 +323,39 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       </>
     ),
   },
+  sensors: {
+    title: "Home Assistant sensors card",
+    body: (
+      <>
+        <P>
+          What up to 12 things in your Home Assistant say just now: a
+          temperature, a door, a lock, who&apos;s home. Connect it on{" "}
+          <A href="/admin/integrations">Admin → Integrations</A> first, then
+          add the card and, in its settings, search for each entity and tick
+          it. Under <strong>On the card</strong> you can put them in order and
+          give any of them a name of your own; one without goes by Home
+          Assistant&apos;s.
+        </P>
+        <P>
+          They&apos;re in Home Assistant&apos;s own words (<em>Open</em>,{" "}
+          <em>Locked</em>, <em>Wet</em>), with a figure to as many decimals as
+          it shows there. One it has lost touch with reads{" "}
+          <em>Unavailable</em>. When Home Assistant itself can&apos;t be read
+          the card says so and when its states are from, and stops showing
+          them after half an hour. The card only reads: nothing on it can
+          switch, lock or open anything.
+        </P>
+        <P>
+          Only admins get the card until its <strong>Who sees it</strong> says
+          more. Whoever that is sees every state on it as it is, so think
+          before you put a lock or a door on one for <strong>Everyone</strong>.
+          Like a tile, it takes <strong>Counts and states</strong> under
+          Permissions. What you didn&apos;t pick, Home Assistant&apos;s address
+          and its token stay on the server.
+        </P>
+      </>
+    ),
+  },
   api: {
     title: "API widgets",
     body: (

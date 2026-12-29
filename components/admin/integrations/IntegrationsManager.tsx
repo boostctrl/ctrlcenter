@@ -625,7 +625,9 @@ export default function IntegrationsManager({
   async function disconnect(id: string) {
     const label = labels[id] ?? "this service";
     const tiles = tilesOfAny(settings.widgets, new Set([id]));
-    const onBoards = tiles.size > 0 ? " Its tile goes from your boards." : "";
+    // A card of its sensors stays, with what was picked for it (#1233).
+    const sensors = settings.widgets.some((w) => w.type === "sensors" && w.integration === id);
+    const onBoards = `${tiles.size > 0 ? " Its tile goes from your boards." : ""}${sensors ? " A card of its sensors shows nothing until you connect it again." : ""}`;
     const ok = await confirm({
       title: `Disconnect ${label}?`,
       // Its own inbound webhook goes too (#801).

@@ -214,6 +214,19 @@ export const WIDGET_DEFS = [
     empty:
       "No integration picked, or it's off — choose one in this tile's settings (Admin → Boards & widgets), and set it up under Admin → Integrations.",
   },
+  // The entities picked from a Home Assistant (#1233). No stock instance:
+  // it's empty until some are.
+  {
+    id: "sensors",
+    label: "Home Assistant sensors",
+    blurb: "What the sensors, doors and locks you pick say just now.",
+    span: 8,
+    hidden: true,
+    titled: true,
+    sized: true,
+    noStock: true,
+    empty: "Nothing picked yet — choose what it shows in its settings (Admin → Boards & widgets), once Home Assistant is connected under Admin → Integrations.",
+  },
   // Any JSON endpoint as a stat, gauge, rows or a list (#302). No stock
   // instance: it needs a URL first.
   {

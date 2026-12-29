@@ -14,6 +14,7 @@
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import CalendarWidget from "@/components/CalendarWidget";
 import AttentionWidget from "@/components/widgets/AttentionWidget";
+import SensorsWidget from "@/components/widgets/SensorsWidget";
 import FeedWidget from "@/components/widgets/FeedWidget";
 import MediaWidget, { MediaWidgetOff } from "@/components/widgets/MediaWidget";
 import SectionTitle from "@/components/SectionTitle";
@@ -31,6 +32,7 @@ import { getCalendarAuth, getSiteConfig } from "../config";
 import { attentionIntegrations, attentionLines, readForAttention } from "./attention";
 import type { AttentionIntegrations } from "./attention-shape";
 import { integrationTiles, tileShownTo, type IntegrationTile } from "./integration-tiles";
+import { homeAssistantOf, readSensors, sensorsView, sensorsWaiting, type SensorsView } from "./sensors";
 import type { Access } from "../permissions";
 import Complication from "@/components/monitor/Complication";
 import { integrationLabels } from "../services/ids";
@@ -368,6 +370,7 @@ const LOADERS: Loader[] = [
   loadApiViews,
   loadBoardIntegrationTiles,
   loadAttention,
+  loadSensors,
   loadMediaCards,
 ];
 
@@ -488,6 +491,43 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Loaded> {
     })
   );
   return { integrationTiles: tiles, nodes, tileNames };
+}
+
+// Cards of a Home Assistant's sensors (#1233), each cut down to what it's set
+// to show to whoever may see it. What's read has every entity, and stays here.
+const sensorCards = (ctx: NumbersContext) => shownOf(ctx, "sensors").filter((w) => tileShownTo(w, ctx.access) && w.entities.length > 0);
+async function sensorReads(ctx: NumbersContext): Promise<{ w: InstanceOf<"sensors">; view: Promise<SensorsView | null> }[]> {
+  const cards = sensorCards(ctx);
+  if (cards.length === 0) return [];
+  const { integrations } = await getSiteConfig();
+  const at = { access: ctx.access, now: ctx.now.getTime() };
+  return cards.map((w) => {
+    const integration = homeAssistantOf(w.integration, integrations);
+    const read = integration ? readSensors(integration, integrations) : Promise.resolve(null);
+    return { w, view: read.then((r) => sensorsView(w, r, at)).catch(() => null) };
+  });
+}
+export async function loadSensorViews(ctx: NumbersContext): Promise<Record<string, SensorsView>> {
+  const views = await Promise.all((await sensorReads(ctx)).map(async ({ w, view }) => [w.id, await view] as const));
+  return Object.fromEntries(views.flatMap(([id, view]) => (view ? [[id, view]] : [])));
+}
+async function loadSensors(ctx: LoadContext): Promise<Loaded> {
+  const nodes: Record<string, ReactNode> = {};
+  await Promise.all(
+    (await sensorReads(ctx)).map(async ({ w, view }) => {
+      const answer = await within(view, BOARD_WAIT_MS);
+      if (!answer.late) {
+        if (answer.value) nodes[w.id] = <SensorsWidget title={w.title} view={answer.value} />;
+        return;
+      }
+      nodes[w.id] = (
+        <Suspense fallback={<SensorsWidget title={w.title} view={sensorsWaiting(w)} />}>
+          <Arrives read={view}>{(v) => (v ? <SensorsWidget title={w.title} view={v} /> : null)}</Arrives>
+        </Suspense>
+      );
+    })
+  );
+  return { nodes };
 }
 
 // The Needs a look cards (#1230): what the integrations have to say, each

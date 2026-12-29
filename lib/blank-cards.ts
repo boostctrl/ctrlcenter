@@ -17,6 +17,8 @@ export function whyBlank(w: WidgetInstance): string | null {
       return w.items.some((i) => isValidTimeZone(i.timeZone.trim())) ? null : "It has no time zones yet.";
     case "integration":
       return w.integration === "" ? "No integration is picked for it yet." : null;
+    case "sensors":
+      return w.entities.length === 0 ? "No sensors are picked for it yet." : null;
     case "api":
       return w.url.trim() === "" ? "It has no address yet." : null;
     case "sky":

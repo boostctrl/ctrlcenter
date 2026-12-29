@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { mapHomeAssistant, probeHomeAssistant, readHomeAssistantReplies } from "./homeassistant";
-import { readings, trimmed } from "./__tests__/homeassistant-recorded";
+import { SAID, readings, said, stateWords, trimmed } from "./__tests__/homeassistant-recorded";
+import { openHaSession } from "./homeassistant-ws";
 
 // Home Assistant run for real (#651): scripts/real-service.mjs starts its
 // image, onboards it, gives it something to say and sets these. Its client
@@ -22,6 +23,15 @@ describe.skipIf(!run)("Home Assistant, run for real", () => {
     expect(probe.ok, JSON.stringify(probe)).toBe(true);
     expect(snapshot.unread ?? [], JSON.stringify(snapshot.unreadWhy)).toEqual([]);
     for (const [what, value] of Object.entries(read)) expect(value, `${what} read nothing`).not.toBeNull();
+
+    // What a card of the entities picked says of them (#1233), and Home
+    // Assistant's own words for every state it has any for.
+    expect(said(replies)).toEqual(SAID);
+    const session = await openHaSession(`${cfg.url.replace(/^http/, "ws")}/api/websocket`, cfg.apiKey);
+    const { resources } = await session.call<{ resources: Record<string, unknown> }>("frontend/get_translations", { language: "en", category: "entity_component" });
+    session.close();
+    const words = stateWords(resources);
+    expect(Object.keys(words).length).toBeGreaterThan(100);
 
     // Against an earlier recording: what read something then reads
     // something now.
@@ -47,6 +57,7 @@ describe.skipIf(!run)("Home Assistant, run for real", () => {
             on: "container",
             date: new Date().toISOString().slice(0, 10),
             replies: trimmed(replies),
+            words,
           },
           null,
           2

@@ -34,8 +34,9 @@ describe("widget registry", () => {
   it("has an instance schema for every widget type, and no other (#297)", () => {
     // One stock instance per type, but the types a config has to set up
     // first (an integration tile, #301; an API widget, #302; the Media
-    // page's cards, #1202), and the sky's card, which is one to add (#1229).
-    expect(DEFAULT_INSTANCES.map((w) => w.type)).toEqual(WIDGET_IDS.filter((id) => id !== "integration" && id !== "api" && id !== "sky" && id !== "attention" && !isMediaCard(id)));
+    // page's cards, #1202; Home Assistant's sensors, #1233), and the sky's
+    // card and what needs a look, which are ones to add (#1229, #1230).
+    expect(DEFAULT_INSTANCES.map((w) => w.type)).toEqual(WIDGET_IDS.filter((id) => !["integration", "sensors", "api", "sky", "attention"].includes(id) && !isMediaCard(id)));
     for (const type of WIDGET_IDS) {
       expect(widgetInstanceSchema.safeParse({ id: "x", type }).success, type).toBe(true);
     }

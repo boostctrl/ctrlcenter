@@ -306,8 +306,9 @@ export function NotePanel({ id, label, title, content }: { id: string; label: st
 }
 
 const TONE = { warn: "text-status-warning", critical: "text-status-down" } as const;
-// A short figure is large; words in its place (a state, a version) less so.
-const sizeOf = (value: string) => (value.length <= 5 ? "text-[2.5em]" : value.length <= 9 ? "text-[1.8em]" : "text-[1.25em]");
+// A short figure is large; words in its place (a state, a version) less so,
+// and the longest (a day and its time) go over two lines (#1233).
+const sizeOf = (value: string) => (value.length <= 5 ? "text-[2.5em]" : value.length <= 8 ? "text-[1.8em]" : "text-[1.25em]");
 
 // Integrations, API cards and system stats: each a large number with its
 // name, under one heading. The name comes first for a screen reader; the
@@ -330,7 +331,8 @@ export function NumbersPanel({ id, label, items }: { id: string; label: string; 
           <p
             className={`flex max-w-[65%] min-w-0 shrink-0 flex-wrap items-baseline justify-end gap-x-[0.14em] leading-none font-semibold tabular-nums wall:order-first wall:max-w-full wall:justify-start ${sizeOf(n.value)} ${n.tone ? TONE[n.tone] : ""}`}
           >
-            <span className="max-w-full truncate">{n.value}</span>
+            {/* Room for a letter's tail ("Dry") within what's cut. */}
+            <span className={`max-w-full ${n.value.length <= 8 ? "-my-[0.14em] truncate py-[0.14em]" : "line-clamp-2 leading-[1.2] [overflow-wrap:anywhere]"}`}>{n.value}</span>
             {/* A space of its own, small as the unit is: without one a
                 screen reader said "20this week" (#883). */}
             {n.unit && (

@@ -26,6 +26,7 @@ import {
 } from "./http";
 import { HaCommandError, HaSocketUnavailable, HaTokenRefused, openHaSession, type HaSession } from "./homeassistant-ws";
 import { HA_BATTERY_LOW } from "./homeassistant-health";
+import { STATELESS, isFigure, type HaReading } from "./homeassistant-words";
 import { log, hostOf, errorReason } from "../log";
 import { globalSingleton } from "../singleton";
 import { isPlainHttp } from "../urls";
@@ -269,10 +270,6 @@ function withoutTags(s: string): string {
   return out.replace(/[<>]/g, "");
 }
 
-// Domains whose entities have no state of their own until they're used: a
-// button never pressed, a scene never run, an event never fired read
-// "unknown", and that's how they're meant to be.
-const STATELESS = new Set(["button", "input_button", "event", "notify", "scene", "stt", "tts", "conversation", "wake_word", "ai_task"]);
 // How an entity stands: unknown only where a value is missing, which in
 // those domains it isn't (#651's review).
 function standing(domain: string, state: string): HaEntityNow {
@@ -481,6 +478,41 @@ export function mapHaEntries(raw: unknown, titles: HaTexts = {}): HomeAssistantS
   return { total: list.length, failed: of("failed"), retrying: of("retrying"), unloadFailed: of("unloadFailed"), troubled: troubled.slice(0, HA_LIST_CAP) };
 }
 
+// Exported for the unit tests: how many decimals each entity's figure is
+// shown with (config/entity_registry/list_for_display), by Home Assistant's
+// own rule for its kind or as someone set it.
+export function mapHaPrecisions(raw: unknown): Record<string, number> {
+  const list = Array.isArray(obj(raw).entities) ? (obj(raw).entities as unknown[]) : [];
+  return Object.fromEntries(
+    list.map(obj).flatMap((e) => (typeof e.ei === "string" && Number.isInteger(e.dp) && (e.dp as number) >= 0 && (e.dp as number) <= 10 ? [[e.ei, e.dp as number]] : []))
+  );
+}
+
+// Exported for the unit tests: every entity by its id, as it stands
+// (/api/states), for a card of the few an admin picks (#1233). One whose text is a password isn't read at all.
+export function mapHaReadings(raw: unknown): Map<string, HaReading> {
+  const out = new Map<string, HaReading>();
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const e = obj(x);
+    const id = rawText(e.entity_id, 255);
+    if (!id) continue;
+    const domain = id.split(".")[0];
+    const a = obj(e.attributes);
+    const unit = text(a.unit_of_measurement, 20);
+    const secret = a.mode === "password" && (domain === "text" || domain === "input_text");
+    const state = text(e.state, 255);
+    out.set(id, {
+      state: secret && standing(domain, state) === "reporting" ? "" : state,
+      name: text(a.friendly_name, 120),
+      unit,
+      deviceClass: rawText(a.device_class, 40),
+      figure: isFigure(domain, unit, rawText(a.state_class, 40)),
+      ...(secret ? { secret } : {}),
+    });
+  }
+  return out;
+}
+
 // --- The reads ---
 
 // Everything as it came back, for the snapshot to be made from: what the
@@ -493,6 +525,8 @@ export type HaReplies = {
   entries?: unknown;
   issueTexts?: HaTexts;
   titles?: HaTexts;
+  // The decimals it shows each figure with, by entity, where any are set.
+  precisions?: Record<string, number>;
   // The parts that couldn't be read, and why.
   unreadWhy?: Partial<Record<HaPart, string>>;
 };
@@ -543,7 +577,7 @@ async function texts(session: HaSession, category: string, domains: string[] | n
 // name the names of those the parts are about that it hadn't loaded: one
 // that failed to set up, as Z-Wave JS does without its requirement, isn't
 // among the loaded ones, and would read "Zwave js".
-async function readSocket(cfg: HomeAssistantConfig, at: string): Promise<Omit<HaReplies, "config" | "states">> {
+async function readSocket(cfg: HomeAssistantConfig, at: string, precisions: boolean): Promise<Omit<HaReplies, "config" | "states">> {
   let session: HaSession;
   try {
     session = await openHaSession(socketUrl(at), cfg.apiKey, { timeoutMs: 8_000 });
@@ -574,12 +608,16 @@ async function readSocket(cfg: HomeAssistantConfig, at: string): Promise<Omit<Ha
     const unnamed = [...new Set([...repairDomains, ...troubled])].filter((d) => d && loaded[`component.${d}.title`] === undefined).slice(0, HA_LIST_CAP);
     const [issueTexts, named] = await Promise.all([issuesRead, texts(session, "title", unnamed)]);
     const titles = { ...loaded, ...named };
+    // Last, with the rest in hand: on a home of many thousands of entities
+    // the answer may be more than a session takes, which ends it.
+    const decimals = precisions ? await session.call<unknown>("config/entity_registry/list_for_display").then(mapHaPrecisions, () => undefined) : undefined;
     return {
       repairs: value("repairs"),
       notifications: value("notifications"),
       entries: value("integrations"),
       issueTexts,
       titles,
+      ...(decimals ? { precisions: decimals } : {}),
       ...(Object.keys(unreadWhy).length > 0 ? { unreadWhy } : {}),
     };
   } finally {
@@ -608,13 +646,14 @@ export function forgetHaRefusals(): void {
 // Everything the card and the page read, as Home Assistant answered it.
 // The configuration and the states must answer; the WebSocket API's parts
 // are each best effort. `ask`: send a token that was refused all the same
-// (Test connection), and forget its refusal if it's taken now.
-export async function readHomeAssistantReplies(cfg: HomeAssistantConfig, { ask = false } = {}): Promise<HaReplies> {
+// (Test connection), and forget its refusal if it's taken now. `precisions`:
+// ask for its figures' decimals too.
+export async function readHomeAssistantReplies(cfg: HomeAssistantConfig, { ask = false, precisions = true } = {}): Promise<HaReplies> {
   const key = refusalOf(cfg);
   if (!ask && refused.has(key)) throw new ServiceError(INVALID_TOKEN);
   try {
     const config = await rest(cfg, "/api/config");
-    const [states, socket] = await Promise.all([rest(cfg, "/api/states", HA_STATES_MAX_BYTES, STATES_TIMEOUT_MS), readSocket(cfg, config.at)]);
+    const [states, socket] = await Promise.all([rest(cfg, "/api/states", HA_STATES_MAX_BYTES, STATES_TIMEOUT_MS), readSocket(cfg, config.at, precisions)]);
     refused.delete(key);
     return { config: config.body, states: states.body, ...socket };
   } catch (e) {
@@ -678,7 +717,8 @@ export function mapHomeAssistant(r: HaReplies): HomeAssistantSnapshot {
 // few at most, in memory (a restart of CtrlCenter starts afresh): since
 // when it has been running as itself, its last such reading, and what that
 // reading listed (every entity, as it stood, and integration entry), so an
-// alert can tell one gone from Home Assistant from one back to normal.
+// alert can tell one gone from Home Assistant from one back to normal, and a
+// card can say how the few it's about are (#1233).
 // Each is the Home Assistant it was read from, at its address with its
 // token: repointed, what was kept of another is dropped (#651's review).
 export type HaEntityNow = "reporting" | "unknown" | "unavailable";
@@ -686,8 +726,9 @@ type Kept = {
   target: string;
   runningSince: number | null;
   last: { snapshot: HomeAssistantSnapshot; at: number } | null;
-  entities: Map<string, HaEntityNow> | null;
+  entities: Map<string, HaReading> | null;
   entries: Set<string> | null;
+  precisions: { of: Record<string, number>; at: number } | null;
 };
 const KEPT_MAX = 16;
 const kept = globalSingleton("__ctrlcenterHaKept", () => new Map<string, Kept>());
@@ -723,11 +764,22 @@ export function haListed(integration: string, id: string): boolean | null {
 export function haEntityNow(integration: string, id: string): HaEntityNow | "absent" | null {
   const k = kept.get(integration);
   if (!k?.entities || k.runningSince === null) return null;
-  return k.entities.get(id) ?? "absent";
+  const e = k.entities.get(id);
+  return e ? standing(id.split(".")[0], e.state) : "absent";
+}
+
+// Every entity as of its last reading as itself, for the server to take the
+// few an admin picked from (lib/widgets/sensors.ts), and when that was; null
+// when there's been none. Never sent anywhere whole, but to the admin who's
+// picking.
+export type HaReadings = { entities: ReadonlyMap<string, HaReading>; precisions: Readonly<Record<string, number>>; at: number };
+export function haReadings(cfg: HomeAssistantConfig): HaReadings | null {
+  const k = cfg.id ? keptFor(cfg) : undefined;
+  return k?.entities && k.last ? { entities: k.entities, precisions: k.precisions?.of ?? {}, at: k.last.at } : null;
 }
 
 // How long a carried reading stays shown while Home Assistant restarts.
-const CARRIED_MS = 30 * 60_000;
+export const CARRIED_MS = 30 * 60_000;
 // How long a clear waits for what it's about to stay gone
 // (lib/integration-alerts.ts), and so the longest gap between readings a
 // run lasts across: a reading that fails now and then (a states read
@@ -744,11 +796,19 @@ export const HA_GONE_AFTER_MS = 5 * 60_000;
 const DOWN = /^(Connection refused|Connection dropped|Connection closed)\b/;
 export const wasDown = (e: unknown) => e instanceof ServiceError && DOWN.test(e.message);
 
+// How long its figures' decimals are taken to stay as they are: they change
+// when someone sets one, and are the longest answer after the states.
+const PRECISIONS_MS = 60 * 60_000;
+// And how long before they're asked for again when they couldn't be read.
+const PRECISIONS_AGAIN_MS = 10 * 60_000;
+
 export async function getHomeAssistantSnapshot(cfg: HomeAssistantConfig, o: { ask?: boolean; now?: number } = {}): Promise<HomeAssistantSnapshot> {
   const now = o.now ?? Date.now();
   let replies: HaReplies;
+  const said = cfg.id ? keptFor(cfg)?.precisions : undefined;
+  const asksPrecisions = Boolean(cfg.id) && (!said || now - said.at >= PRECISIONS_MS);
   try {
-    replies = await readHomeAssistantReplies(cfg, o);
+    replies = await readHomeAssistantReplies(cfg, { ask: o.ask, precisions: asksPrecisions });
   } catch (e) {
     // Down, not merely slow: it restarted, whether or not a reading saw it
     // start, so its run starts afresh at the next one (#651's review). A
@@ -762,7 +822,7 @@ export async function getHomeAssistantSnapshot(cfg: HomeAssistantConfig, o: { as
   }
   const snapshot = mapHomeAssistant(replies);
   if (!cfg.id) return snapshot;
-  const k: Kept = keptFor(cfg) ?? { target: refusalOf(cfg), runningSince: null, last: null, entities: null, entries: null };
+  const k: Kept = keptFor(cfg) ?? { target: refusalOf(cfg), runningSince: null, last: null, entities: null, entries: null, precisions: null };
   if (snapshot.held) {
     k.runningSince = null;
     keep(cfg.id, k);
@@ -778,13 +838,9 @@ export async function getHomeAssistantSnapshot(cfg: HomeAssistantConfig, o: { as
   // (above), or after longer without a reading than a clear waits.
   if (k.last && now - k.last.at > HA_GONE_AFTER_MS) k.runningSince = null;
   k.runningSince ??= now;
-  const entities = new Map<string, HaEntityNow>();
-  for (const raw of Array.isArray(replies.states) ? replies.states : []) {
-    const e = obj(raw);
-    const id = rawText(e.entity_id, 255);
-    if (id) entities.set(id, standing(id.split(".")[0], rawText(e.state, 255)));
-  }
-  k.entities = entities;
+  k.entities = mapHaReadings(replies.states);
+  if (replies.precisions) k.precisions = { of: replies.precisions, at: now };
+  else if (asksPrecisions) k.precisions = { of: k.precisions?.of ?? {}, at: now - PRECISIONS_MS + PRECISIONS_AGAIN_MS };
   k.entries = snapshot.unread?.includes("integrations")
     ? null
     : new Set((Array.isArray(replies.entries) ? replies.entries : []).map((x) => rawText(obj(x).entry_id, 255)).filter(Boolean));

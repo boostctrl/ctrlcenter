@@ -155,7 +155,7 @@ auth:
 
 | Permission | What it gives | Who has it unless you change it |
 | --- | --- | --- |
-| `counts` | A service's counts and states, on an integration tile they get | Everyone |
+| `counts` | A service's counts and states, on an integration tile or a card of Home Assistant's sensors they get | Everyone |
 | `calendarPage` | The calendar page | Everyone |
 | `readingPage` | The reading page | Everyone |
 | `mediaPage` | [The Media page](#the-media-page), its cards, and what's coming on the calendar | Members |
@@ -239,6 +239,13 @@ widgets:
       - { label: Berlin, timeZone: Europe/Berlin }
   - { id: media, type: apps, title: Media, filter: { group: media } }
   - { id: jellyfin-tile, type: integration, integration: jellyfin }
+  - id: house
+    type: sensors
+    title: Around the house
+    integration: homeassistant
+    entities:
+      - { id: lock.front_door }
+      - { id: sensor.living_room_temperature, name: Living room }
   - id: nas
     type: api
     title: NAS
@@ -271,9 +278,10 @@ widgets:
 | `systemStats` | `title`, `disks` with a `label` and a `path` |
 | `mediaAdded`, `mediaEpisodes`, `mediaFilms` ([the Media page's](#the-media-page) rows as cards) | None |
 | `integration` | `integration` (its `id`), `visibility` (`admin`, `members` or `public`) |
+| `sensors` (what entities of a Home Assistant say) | `title`, `integration` (its `id`), `entities` (up to 12, in order: each an `id`, such as `lock.front_door`, and a `name` of your own if you like), `visibility` (`admin`, unless you say `members` or `public`: whoever sees the card sees every state on it, a lock's too) |
 | `api` | `title`, `url`, `method`, `headers`, `body`, `display` (`stat`, `gauge`, `kv` or `list`), `fields`, `list`, `max`, `refresh`, `thresholds`, `alerts`, `visibility` |
 
-A `title` can be 60 characters on `sky`, `status`, `attention`, `apps`, `bookmarks` and `api`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
+A `title` can be 60 characters on `sky`, `status`, `attention`, `sensors`, `apps`, `bookmarks` and `api`, and so can a sensor's `name`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
 
 ### A card's look
 

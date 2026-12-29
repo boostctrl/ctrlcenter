@@ -961,6 +961,24 @@ template:
         unique_id: ctrlcenter_garage_door
         state: "{{ 1 }}"
         availability: "{{ false }}"
+      - name: "Cellar temperature"
+        unique_id: ctrlcenter_cellar
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ 17.456789 }}"
+      - name: "Next bin day"
+        unique_id: ctrlcenter_bins
+        device_class: timestamp
+        state: "2030-01-02T06:30:00+00:00"
+      - name: "Well level"
+        unique_id: ctrlcenter_well
+        unit_of_measurement: "m"
+        state: "{{ none }}"
+  - binary_sensor:
+      - name: "Back door"
+        unique_id: ctrlcenter_back_door
+        device_class: door
+        state: "{{ true }}"
 automation:
   - id: ctrlcenter_porch
     alias: "Porch light at sunset"

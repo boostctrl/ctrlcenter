@@ -36,6 +36,7 @@ import {
   NUMBERS_ID,
   ambientParts,
   apiNumbers,
+  sensorNumbers,
   statNumbers,
   tileNumber,
   type AmbientCountdown,
@@ -47,7 +48,7 @@ import {
 } from "../ambient";
 import type { LayoutWidget } from "../layout";
 import { CALENDAR_EXTRAS, boardApps, feedUrls, monitoredApps, type AppItem, type InstanceOf, type Settings, type WidgetInstance } from "../schema";
-import { loadApiViews, loadIntegrationTiles, loadSystemStats, statusAppsOf } from "./load";
+import { loadApiViews, loadIntegrationTiles, loadSensorViews, loadSystemStats, statusAppsOf } from "./load";
 
 // How far ahead the calendars are read: this week, and what's coming up past
 // it.
@@ -229,10 +230,11 @@ export async function loadAmbient({
 
   // The widgets that become numbers, each read through the board's own
   // loader for its kind, on its own, so one that's slow holds up no other.
-  type Numbered = InstanceOf<"systemStats"> | InstanceOf<"integration"> | InstanceOf<"api">;
+  type Numbered = InstanceOf<"systemStats"> | InstanceOf<"integration"> | InstanceOf<"sensors"> | InstanceOf<"api">;
+  const isNumbered = (w: WidgetInstance): w is Numbered => w.type === "systemStats" || w.type === "integration" || w.type === "sensors" || w.type === "api";
   const numbered = widgets.flatMap((row) => {
     const w = row.hidden ? undefined : byId.get(row.id);
-    return w && (w.type === "systemStats" || w.type === "integration" || w.type === "api") ? [{ row, w: w as Numbered }] : [];
+    return w && isNumbered(w) ? [{ row, w }] : [];
   });
   const readNumbers = async (row: LayoutWidget, w: Numbered): Promise<AmbientNumber[]> => {
     const alone = { ...asVisitor, widgets: [row] };
@@ -240,6 +242,10 @@ export async function loadAmbient({
     if (w.type === "api") {
       const view = (await loadApiViews(alone)).apiViews?.[w.id];
       return view ? apiNumbers(w.title, view) : [];
+    }
+    if (w.type === "sensors") {
+      const view = (await loadSensorViews(alone))[w.id];
+      return view ? sensorNumbers(w.title, view, { now: t, timeZone: settings.timezone || "UTC", timeFormat: settings.timeFormat }) : [];
     }
     const tile = (await loadIntegrationTiles(alone)).integrationTiles?.[w.id];
     return tile ? [tileNumber(tile)] : [];
@@ -394,7 +400,7 @@ export async function loadAmbient({
       const any = w.type === "calendar" ? calendars.includes(w) || (w.sources.length > 0 && extras.entries.length > 0) : w.items.some((i) => isCalendarDate(i.date));
       if (any && !comingUp) panels.push({ kind: "comingUp", id: COMING_UP_ID });
       comingUp ||= any;
-    } else if (w.type === "systemStats" || w.type === "integration" || w.type === "api") {
+    } else if (isNumbered(w)) {
       const items = numbersOf.get(w.id) ?? [];
       if (items.length === 0) continue;
       if (!numbers) {

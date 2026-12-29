@@ -77,6 +77,28 @@ const integrationContent = {
   visibility: z.enum(TILE_VISIBILITIES).catch("admin").default("admin"),
 };
 
+// A card of the entities picked from a Home Assistant (#1233): which
+// integration, and each entity by its id, in order, under a name of its own
+// or Home Assistant's. For anyone signed in unless it's set to more or fewer;
+// a word that isn't one of those is admins alone. Optional, so a widget a
+// script saves without them still saves.
+export const MAX_SENSORS = 12;
+export const MAX_SENSOR_NAME = 60;
+const sensorsContent = {
+  title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).optional().catch("").default(""),
+  integration: z.string().max(64).optional().catch("").default(""),
+  // "lock.front_door".
+  entities: lenientArray(
+    z.object({
+      id: z.string().max(255).regex(/^[a-z0-9_]+\.[a-z0-9_]+$/),
+      name: z.string().max(MAX_SENSOR_NAME).optional().catch("").default(""),
+    })
+  )
+    .optional()
+    .default([]),
+  visibility: z.enum(TILE_VISIBILITIES).optional().catch("admin").default("admin"),
+};
+
 // The generic API widget (#302): fetch a JSON endpoint on the server, map
 // fields out of it with JSONPath (lib/json-query.ts), and show them as a
 // stat, a gauge, key/value rows or a list. Header values may hold `${ENV}`
@@ -229,6 +251,7 @@ export const widgetInstanceSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("worldClocks"), ...worldClocksSchema.shape, ...clockContent }),
   z.object({ ...base, type: z.literal("systemStats"), ...systemStatsSchema.shape }),
   z.object({ ...base, type: z.literal("integration"), ...integrationContent }),
+  z.object({ ...base, type: z.literal("sensors"), ...sensorsContent }),
   z.object({ ...base, type: z.literal("api"), ...apiContent }),
   // The Media page's rows as cards (#1202): who sees them and what feeds
   // them are the page's settings, so they have none.
@@ -321,6 +344,8 @@ export function widgetInstancesUpdateSchemaFor(stored: readonly { type: string }
         ids.add(w.id);
         if (w.type === "status" && w.filter.apps.length > MAX_STATUS_PICKS)
           ctx.addIssue({ code: "custom", message: "Too many apps picked", path: [i, "filter", "apps"] });
+        if (w.type === "sensors" && w.entities.length > MAX_SENSORS)
+          ctx.addIssue({ code: "custom", message: `At most ${MAX_SENSORS} sensors on a card`, path: [i, "entities"] });
         if (w.type === "feed") {
           if (w.urls.length > MAX_FEED_URLS)
             ctx.addIssue({ code: "custom", message: "Too many feed URLs", path: [i, "urls"] });

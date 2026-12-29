@@ -7,7 +7,7 @@ import { sameValue } from "@/lib/same-value";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { cardRange } from "@/lib/status";
 import { appMatches } from "@/lib/groups";
-import { hasOwnAudience, type Openers } from "@/lib/visibility";
+import { hasOwnAudience, hasWhoSees, isTile, type Openers } from "@/lib/visibility";
 import type { PublicInstance } from "@/lib/widgets/public";
 
 // A board as the Boards & widgets page lists it (#588): its widgets in page
@@ -105,7 +105,7 @@ export const alsoTheirCards = (count: number) => (count === 1 ? "Also delete its
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Who an integration or API tile, or a card with a Who sees it, is for, when that's more than admins, as
+// Who an integration tile, or a card with a Who sees it, is for, when that's more than admins, as
 // its Who sees it says (#1165's try-out: "Plex 2" and "Plex 3" read the
 // same until each was opened). Admins only, the default, goes unsaid, but
 // not where it's set to more and nobody else has what it takes (#1183).
@@ -115,9 +115,9 @@ const level = (r: Reach): For => (r === "everyone" ? "public" : r);
 // A card of the Media page's is for the page's audience (#1202): `media`.
 // `sets`: who has what a tile or a card takes to see.
 export function visibilityOf(w: WidgetInstance | undefined, media: MediaCardAudiences = NO_MEDIA_CARDS, sets: ResolvedSets | null = null): For | undefined {
-  if (w?.type === "integration" && sets && w.visibility !== "admin")
+  if (w && isTile(w) && sets && w.visibility !== "admin")
     return level(fewer(w.visibility === "public" ? "everyone" : "members", reachOf(sets, "counts")));
-  if (w && (w.type === "integration" || hasOwnAudience(w))) return w.visibility;
+  if (w && (isTile(w) || hasOwnAudience(w))) return w.visibility;
   if (!w || !isMediaCard(w.type)) return undefined;
   const audience = media[w.type];
   if (audience === "off" || audience === "unfed") return "nobody";
@@ -134,7 +134,7 @@ export const visitorsHome = (boards: readonly Pick<Board, "visibility">[]): stri
 // The same for one widget, or nothing where there's nothing to choose, for
 // the layout editor's tray (#1182).
 export const forWhom = (w: { type: string; visibility?: string } | undefined): string | null =>
-  w && (w.type === "integration" || hasOwnAudience(w)) ? (FOR[(w.visibility ?? "admin") as keyof typeof FOR] ?? "for admins") : null;
+  w && hasWhoSees(w) ? (FOR[(w.visibility ?? "admin") as keyof typeof FOR] ?? "for admins") : null;
 
 // What of a card isn't for those its board is open to, for its tag in the
 // layout editor (#1250): visitors on a public one, members on one of theirs.
@@ -151,7 +151,7 @@ export function keptBack(
   if (level !== "everyone" && level !== "members") return null;
   const members = level === "members";
   const words = members ? "not for members" : "not for visitors";
-  if (w && (w.type === "integration" || hasOwnAudience(w))) {
+  if (w && hasWhoSees(w)) {
     // An admin's page has it as stored.
     const { visibility }: { type: string; visibility?: string } = w;
     return visibility === "public" || (members && visibility === "members") ? null : words;

@@ -47,6 +47,8 @@ export const PUBLIC_FIELDS = {
   systemStats: ["title"],
   // The tile comes from data.integrationTiles.
   integration: [],
+  // Rendered on the server (data.nodes): what's picked says what's read.
+  sensors: [],
   // The values come from data.apiViews; the request stays on the server.
   api: ["title"],
   // Rendered on the server (data.nodes).

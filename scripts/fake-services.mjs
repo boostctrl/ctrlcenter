@@ -1933,6 +1933,10 @@ const HA_ENTITIES = [
   haEntity("sensor.kitchen_leak_battery", "71", { friendly_name: "Kitchen leak sensor battery", device_class: "battery", unit_of_measurement: "%" }),
   haEntity("binary_sensor.garden_gate_battery", "on", { friendly_name: "Garden gate sensor battery", device_class: "battery" }),
   haEntity("lock.front_door", "locked", { friendly_name: "Front door" }),
+  haEntity("binary_sensor.back_door", "on", { friendly_name: "Back door", device_class: "door" }, 12 * MIN),
+  haEntity("binary_sensor.laundry_leak", "off", { friendly_name: "Laundry leak", device_class: "moisture" }, 9 * HOUR),
+  haEntity("sensor.outside_temperature", "3.8461", { friendly_name: "Outside temperature", device_class: "temperature", unit_of_measurement: "°C", state_class: "measurement" }),
+  haEntity("sensor.next_bin_day", "bins", { friendly_name: "Next bin day", device_class: "timestamp" }),
   haEntity("climate.living_room", "heat", { friendly_name: "Living room thermostat" }),
   haEntity("person.alex", "home", { friendly_name: "Alex" }),
   haEntity("person.sam", "not_home", { friendly_name: "Sam" }),
@@ -1953,7 +1957,8 @@ const HA_ENTITIES = [
 function homeAssistantStates(now) {
   return HA_ENTITIES.map((e) => ({
     entity_id: e.entity_id,
-    state: e.state,
+    // The bins go out at seven tomorrow.
+    state: e.state === "bins" ? new Date(Math.ceil(now / DAY) * DAY + 13 * HOUR).toISOString().replace(".000Z", "+00:00") : e.state,
     attributes: e.attributes,
     last_changed: iso(now - e.changed),
     last_updated: iso(now - e.changed),
@@ -2033,6 +2038,8 @@ export function homeAssistantSocketReply(type, msg, now = Date.now()) {
       },
     ];
   }
+  // The decimals it shows a figure with (#1233).
+  if (type === "config/entity_registry/list_for_display") return { entity_categories: { 0: "config", 1: "diagnostic" }, entities: [{ ei: "sensor.outside_temperature", pl: "demo", lb: [], dp: 1 }] };
   if (type === "config_entries/get") return HA_ENTRIES.map((e) => ({ ...e, source: "user", supports_options: false }));
   if (type === "frontend/get_translations") {
     // Those of the integrations asked about, or of every one loaded.

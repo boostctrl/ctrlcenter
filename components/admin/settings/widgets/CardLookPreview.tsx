@@ -117,6 +117,8 @@ function Sample({ w, small, surface }: { w: WidgetInstance; small: boolean; surf
       return one({ title: "Tokyo, 2:45 AM", rest: "Tomorrow, the 26th" });
     case "systemStats":
       return one({ title: "Memory 62%", rest: "9.9 of 16 GiB" });
+    case "sensors":
+      return one({ title: "Front door locked", rest: "Living room 21.3 °C" });
     case "api":
       return one({ title: "Queue 14", rest: "Updated a minute ago" });
     case "mediaAdded":

@@ -16,6 +16,7 @@ import {
   getHomeAssistantSnapshot,
   haEntityNow,
   haListed,
+  haReadings,
   heldOf,
   mapHomeAssistant,
   mapHaConfig,
@@ -624,6 +625,55 @@ describe("talking to it", () => {
     expect(haListed("ha", "entry-1")).toBeNull();
     // Without an id (a test before saving), nothing is kept.
     expect((await getHomeAssistantSnapshot({ url: s.url, apiKey: "k" })).runningSince).toBeUndefined();
+    await s.close();
+  });
+
+  // #1233: what a card of sensors takes the few it's about from, and the
+  // decimals it shows them with, which aren't asked for at every reading.
+  it("keeps every entity as it stood, and asks how many decimals each has once an hour", async () => {
+    forgetHaReadings();
+    let asked = 0;
+    let answers = true;
+    const s = await server(
+      (req, res) => {
+        if (req.url === "/api/config") return json(res, 200, { version: "2026.12.2", location_name: "Home", state: "RUNNING" });
+        return json(res, 200, [state("sensor.hall", "20.5501", { friendly_name: "Hall", device_class: "temperature", unit_of_measurement: "°C" }), state("input_text.code", "1234", { mode: "password" })]);
+      },
+      (req, socket) => {
+        const ws = acceptWebSocket(req, socket, (text: string, ws: { send: (t: string) => void }) => {
+          const m = JSON.parse(text);
+          if (m.type === "auth") return ws.send(JSON.stringify({ type: "auth_ok", ha_version: "2026.12.2" }));
+          if (m.type !== "config/entity_registry/list_for_display") return ws.send(JSON.stringify({ id: m.id, type: "result", success: true, result: [] }));
+          asked++;
+          ws.send(JSON.stringify(answers ? { id: m.id, type: "result", success: true, result: { entities: [{ ei: "sensor.hall", dp: 1 }, { ei: "light.kitchen" }] } } : { id: m.id, type: "result", success: false, error: { code: "unknown_command" } }));
+        });
+        ws?.send(JSON.stringify({ type: "auth_required", ha_version: "2026.12.2" }));
+      }
+    );
+    const MIN = 60_000;
+    const cfg = { url: s.url, apiKey: "k", id: "ha" };
+    const at = async (now: number) => {
+      await getHomeAssistantSnapshot(cfg, { now });
+      return asked;
+    };
+    expect(haReadings(cfg)).toBeNull();
+    expect(await at(0)).toBe(1);
+    const kept = haReadings(cfg)!;
+    expect([kept.at, kept.precisions]).toEqual([0, { "sensor.hall": 1 }]);
+    expect(kept.entities.get("sensor.hall")).toEqual({ state: "20.5501", name: "Hall", unit: "°C", deviceClass: "temperature", figure: true });
+    // What someone typed as a password isn't kept at all.
+    expect(kept.entities.get("input_text.code")).toMatchObject({ state: "", secret: true });
+    expect([await at(1 * MIN), await at(59 * MIN)]).toEqual([1, 1]);
+    // One that couldn't be read keeps the last, and is asked again sooner.
+    answers = false;
+    expect([await at(60 * MIN), await at(61 * MIN), await at(70 * MIN)]).toEqual([2, 2, 3]);
+    expect(haReadings(cfg)?.precisions).toEqual({ "sensor.hall": 1 });
+    // Without an id (a test before saving), there's nothing to keep them for.
+    await getHomeAssistantSnapshot({ url: s.url, apiKey: "k" });
+    expect(asked).toBe(3);
+    expect(haReadings({ url: s.url, apiKey: "k" })).toBeNull();
+    // And another Home Assistant than the one they were read from has none.
+    expect(haReadings({ ...cfg, apiKey: "other" })).toBeNull();
     await s.close();
   });
 

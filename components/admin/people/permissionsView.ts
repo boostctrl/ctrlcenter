@@ -8,7 +8,7 @@ import { DEFAULT_MEMBERS, PERMISSION_LABELS, defaultEveryone, ownSet, type Resol
 // A line each, beside its ticks. The pages' say what stays: a card on a
 // board has a Who sees it of its own, but for the Media page's cards.
 export const PERMISSION_HINTS: Record<Permission, string> = {
-  counts: "On a service’s tile: 3 streams",
+  counts: "On a service’s tile or sensors card",
   calendarPage: "The page, not the cards on boards",
   readingPage: "The page, not the cards on boards",
   mediaPage: "Its cards and releases too",

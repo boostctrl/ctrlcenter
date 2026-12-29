@@ -24,6 +24,7 @@ import SystemStatsSettings from "./SystemStatsSettings";
 import AppsSettings from "./AppsSettings";
 import BookmarksSettings from "./BookmarksSettings";
 import IntegrationTileSettings from "./IntegrationTileSettings";
+import SensorsSettings from "./SensorsSettings";
 import ApiSettings from "./ApiSettings";
 import WeatherCardSettings from "./WeatherCardSettings";
 import SkySettings from "./SkySettings";
@@ -132,6 +133,12 @@ export const INSTANCE_GROUPS: InstanceGroup[] = [
     intro:
       "A service from Admin → Integrations as a tile on a board. Only admins get it unless you set it to Members or Everyone, and each sees it at their level: an admin all of it, anyone signed in a little less, a visitor counts and states. Its editor says what that comes to for the one you pick.",
     Editor: IntegrationTileSettings,
+  }),
+  group({
+    type: "sensors",
+    title: "Home Assistant sensors",
+    intro: "What the sensors, doors, locks and other entities you pick from your Home Assistant say just now. It only reads them: nothing on the card can switch or open anything.",
+    Editor: SensorsSettings,
   }),
   group({
     type: "api",

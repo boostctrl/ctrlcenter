@@ -62,6 +62,16 @@ describe("rowsFor", () => {
     expect(onlyForOthers(rows.slice(0, 1), looks, asWho("member"))).toBe(true);
   });
 
+  // #1233: as a tile is, whoever it's set for, with Counts and states.
+  it("gives a card of sensors to who it's set for and has their states", () => {
+    const cards = (["admin", "members", "public"] as const).map((visibility) => widgetInstanceSchema.parse({ id: visibility, type: "sensors", integration: "ha", visibility }));
+    const rows = resolveLayout(cards.map((w) => ({ widget: w.id, span: 8 })), cards);
+    expect(ids(rowsFor(rows, cards, [], asWho("visitor")))).toEqual(["public"]);
+    expect(ids(rowsFor(rows, cards, [], asWho("member")))).toEqual(["members", "public"]);
+    expect(ids(rowsFor(rows, cards, [], { who: "member", can: new Set() }))).toEqual([]);
+    expect(ids(rowsFor(rows, cards, [], asWho("admin")))).toEqual(["admin", "members", "public"]);
+  });
+
   it("drops hidden rows and admin-only widgets for everyone but an admin, who gets every row", () => {
     expect(ids(rowsFor(resolved, instances, [{ private: true }], asWho("member")))).not.toContain("health");
     expect(ids(rowsFor(resolved, instances, [], asWho("admin")))).toEqual(["greeting", "apps", "apps-private", "health"]);

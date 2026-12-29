@@ -426,6 +426,11 @@ async function publicPages(scheme, run) {
       if (!media.includes("What needs a look")) failures.push("/b/media: the Needs a look card is missing");
       else if (media.includes("Radarr")) failures.push("/b/media: an integration with no public tile reached a signed-out page");
       else console.log("ok    /b/media shows what needs a look, and names no other integration");
+      // The sensors picked, and nothing else of that Home Assistant's: not
+      // another entity, nor the ids of these (#1233).
+      if (!["Around the house", "Kitchen door", "Outside temperature"].every((t) => media.includes(t))) failures.push("/b/media: the card of sensors is missing");
+      else if (["Living room thermostat", "Laundry leak", "lock.front_door", "sensor.outside_temperature"].some((t) => media.includes(t))) failures.push("/b/media: more of Home Assistant than the sensors picked reached a signed-out page");
+      else console.log("ok    /b/media shows the sensors picked, and no other entity");
       if (!media.includes("App health")) failures.push("/b/media: the public API widget is missing");
       else if (media.includes("/api/health")) failures.push("/b/media: an API widget URL reached a signed-out page");
       else console.log("ok    /b/media shows the public API widget and not its URL");
@@ -2505,6 +2510,20 @@ async function addBoards() {
       { id: "skies", type: "sky", title: "", parts: ["sun", "moon", "holidays"] },
       // What needs a look (#1230), for everyone.
       { id: "looks", type: "attention", title: "What needs a look", visibility: "public" },
+      // A few of Home Assistant's sensors (#1233), for everyone.
+      {
+        id: "house",
+        type: "sensors",
+        title: "Around the house",
+        integration: "homeassistant",
+        entities: [
+          { id: "lock.front_door", name: "" },
+          { id: "binary_sensor.back_door", name: "Kitchen door" },
+          { id: "sensor.outside_temperature", name: "" },
+          { id: "sensor.next_bin_day", name: "" },
+        ],
+        visibility: "public",
+      },
       // A tile only the admin sees: a kiosk is signed out, and never
       // carries it.
       { id: "hall-private", type: "integration", integration: "radarr", view: "glance", visibility: "admin" },
@@ -2520,7 +2539,7 @@ async function addBoards() {
   if (!widgets.ok()) throw new Error(`adding the board widgets failed: HTTP ${widgets.status()} ${await widgets.text()}`);
   const media = await ctx.request.put(`${base}/api/boards/media/layout`, {
     headers: { Origin: base },
-    data: { sections: [{ widget: "favorites" }, { widget: "sonarr-tile", span: 8 }, { widget: "health-api", span: 8 }, { widget: "bookmarks" }, { widget: "ahead", span: 16 }, { widget: "skies", span: 8 }, { widget: "looks", span: 8 }] },
+    data: { sections: [{ widget: "favorites" }, { widget: "sonarr-tile", span: 8 }, { widget: "health-api", span: 8 }, { widget: "bookmarks" }, { widget: "ahead", span: 16 }, { widget: "skies", span: 8 }, { widget: "looks", span: 8 }, { widget: "house", span: 16 }] },
   });
   if (!media.ok()) throw new Error(`placing the integration tile failed: HTTP ${media.status()}`);
   // The hallway board holds one of everything the ambient view draws, and

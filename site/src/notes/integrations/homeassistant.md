@@ -1,4 +1,4 @@
-CtrlCenter reads Home Assistant's REST API, and its WebSocket API for what REST doesn't have: the Repairs page, the notifications it shows, and whether each integration set up. It only reads: it never turns anything on or off, runs an automation or calls a service.
+CtrlCenter reads Home Assistant's REST API, and its WebSocket API for what REST doesn't have: the Repairs page, the notifications it shows, whether each integration set up, and how many decimals each figure is shown with. It only reads: it never turns anything on or off, runs an automation or calls a service.
 
 ## The token
 
@@ -19,6 +19,12 @@ Its card turns red, and says why, when Home Assistant raises a repair at error o
 
 A visitor's tile counts the entities and what needs fixing, and names nothing. It doesn't say what's on, which would say whether anyone's home.
 
+## Its sensors on a board
+
+A **Home Assistant sensors** card shows what up to 12 entities you pick say now, in Home Assistant's own words: a temperature, a door, a lock, who's home. Add it on **Admin → Boards & widgets**, search for the entities in its settings, and put them in order under names of your own if you like. It's read with the rest, every half a minute while a board with it is open, and nothing on it can be pressed.
+
+Anyone signed in who can open a board with it sees every state on it, a lock's too, unless its **Who sees it** says **Admins only** or **Everyone**. The page gets each entity's name and what it says: never the entities you didn't pick, the address or the token.
+
 While Home Assistant starts or stops, or runs in recovery mode (its configuration didn't load) or safe mode, its page and card say so, and nothing it says then is taken as it stands: its alerts wait, none of them clears, and its history pauses until it's running as itself again.
 
 Each alert says what it is ("Repair (critical): …", "Notification: …", "Shed hub (Try tools) didn't set up: …"), the worst first where several arrive together. Repairs and notifications are sent at the first reading that sees them. Each is over once it has stayed gone five minutes, or fifteen just after Home Assistant has started, when its integrations raise their repairs again as they set up. A reading that fails now and then (slow, an error page, or a hiccup on CtrlCenter's side of the network) changes nothing, but a connection its server refused or dropped, as while it restarts, or more than five minutes without a reading, is taken as a start: the time then counts from when it's read again. The clear says only what it can know: "no longer on Home Assistant's Repairs page", an entity "no longer in Home Assistant", "available again" or, with no value yet, "no longer unavailable, but hasn't reported a value yet". Home Assistant keeps no notification across a restart, so one that's gone is said to be no longer shown: dismissed, or dropped by a restart. An entity already unavailable when you turn its switch on waits the whole time you set from then.
@@ -35,4 +41,4 @@ Each alert says what it is ("Repair (critical): …", "Notification: …", "Shed
 
 ## How it was checked
 
-Home Assistant runs from its own image, so each week CtrlCenter starts the latest one, onboards it, gives it a few things to say (the demo integration's entities and updates, a low battery, an unavailable sensor, an automation that can't set up and a notification) and reads it as it would yours.
+Home Assistant runs from its own image, so each week CtrlCenter starts the latest one, onboards it, gives it a few things to say (the demo integration's entities and updates, a low battery, an unavailable sensor, a door that's open, an automation that can't set up and a notification) and reads it as it would yours. What a card of sensors says of each state is held to Home Assistant's own words for it.

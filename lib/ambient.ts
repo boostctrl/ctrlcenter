@@ -17,6 +17,9 @@ import type { WidgetType } from "./layout";
 import type { AppItem, CalendarExtra, SkyPart, WidgetInstance } from "./schema";
 import { whyBlank } from "./blank-cards";
 import { statusMatches } from "./groups";
+import { isTile } from "./visibility";
+import { saidWords, type Clock } from "./services/homeassistant-words";
+import type { SensorsView } from "./widgets/sensors";
 import type { ApiResult } from "./api-widget";
 import type { SkyData } from "./sky";
 import type { SystemStats } from "./system-stats";
@@ -58,6 +61,7 @@ export const AMBIENT_FORMS: Record<WidgetType, { draws: string } | { leavesOut: 
   worldClocks: { draws: "Its first six clocks, beside the large one." },
   systemStats: { draws: "Each figure as a large number." },
   integration: { draws: "Its headline as a large number." },
+  sensors: { draws: "Each state as a large number or word." },
   api: { draws: "Each value as a large number." },
   mediaAdded: { draws: MEDIA_FORM },
   mediaEpisodes: { draws: MEDIA_FORM },
@@ -196,11 +200,11 @@ export function ambientPlan(
     const form = AMBIENT_FORMS[r.type];
     const empty = whyBlank(w);
     const beside = unaddressedShows(w);
-    if ((w.type === "integration" || w.type === "api") && w.visibility !== "public")
+    if ((isTile(w) || w.type === "api") && w.visibility !== "public")
       out(
         `Only ${w.visibility === "members" ? "those signed in" : "admins"} see it, and a kiosk is signed out. Set it to Everyone to show ${w.type === "integration" ? "its counts" : "it"} there.`
       );
-    else if (w.type === "integration" && site.counts === false) out("Visitors don't have Counts and states, under Permissions, and a kiosk is signed out.");
+    else if (isTile(w) && site.counts === false) out("Visitors don't have Counts and states, under Permissions, and a kiosk is signed out.");
     else if (w.type === "apps" && w.filter.private === "only") out("Private apps aren't shown on a kiosk, which is signed out.");
     else if (beside.length > 0) {
       const all = beside.length === 1 ? beside[0] : `${beside.slice(0, -1).join(", ")} and ${beside.at(-1)}`;
@@ -723,6 +727,18 @@ export function apiNumbers(title: string, result: ApiResult): AmbientNumber[] {
     return [{ name, value: String(view.rows.length), detail: names.join(", ") + (view.rows.length > names.length ? "…" : "") }];
   }
   return view.rows.slice(0, API_ROWS).map((r) => ({ name, value: r.value || "—", detail: r.label }));
+}
+
+// A card of sensors' (#1233): each with what it says, and when that's from
+// while Home Assistant can't be read. With nothing known of any, the card says
+// so once.
+export function sensorNumbers(title: string, { rows, note }: SensorsView, clock: Clock): AmbientNumber[] {
+  if (note && note.from === undefined) return [{ name: title.trim() || "Home Assistant", ...UNREAD }];
+  const from = note?.from === undefined ? {} : { detail: `From ${saidWords({ at: note.from }, clock).value}` };
+  return rows.map(({ name, says }) => {
+    const { value, unit } = saidWords(says, clock);
+    return { name, value, ...(unit ? { unit } : {}), ...from };
+  });
 }
 
 // The system stats' numbers: the CPU, the memory and each disk as a share

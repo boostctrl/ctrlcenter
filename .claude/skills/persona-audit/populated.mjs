@@ -100,6 +100,25 @@ export function populatedConfig(base) {
     { id: "uptime", type: "status", title: "Uptime", view: "list", range: "d7" },
     // What's down or worth a look (#1230), in a member's words for Sam.
     { id: "attention", type: "attention", visibility: "members" },
+    // What's picked from Home Assistant (#1233), for Sam as well: one with a
+    // long name, and one that isn't answering.
+    {
+      id: "house",
+      type: "sensors",
+      title: "Around the house",
+      visibility: "members",
+      integration: "homeassistant",
+      entities: [
+        { id: "lock.front_door" },
+        { id: "binary_sensor.back_door" },
+        { id: "sensor.outside_temperature", name: "Outside" },
+        { id: "sensor.living_room_temperature" },
+        { id: "sensor.bathroom_humidity" },
+        { id: "binary_sensor.laundry_leak" },
+        { id: "sensor.next_bin_day" },
+        { id: "sensor.upstairs_bathroom_extractor_fan_humidity" },
+      ],
+    },
     { id: "family", type: "calendar", url: sources.calendar.ordinary },
     { id: "news", type: "feed", title: "Local news", urls: [sources.news.ordinary], pictures: true },
     { id: "server", type: "systemStats", title: "This server", look: { accent: "emerald", title: "large" } },

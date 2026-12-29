@@ -3,7 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { mapHomeAssistant, probeSummary } from "./homeassistant";
 import { GLANCES } from "@/components/monitor/glances";
-import { RECORDING, readings } from "./__tests__/homeassistant-recorded";
+import { RECORDING, SAID, readings, said } from "./__tests__/homeassistant-recorded";
+import { haSays } from "./homeassistant-words";
 import { RECIPES } from "../../scripts/real-service.mjs";
 
 // What a real Home Assistant answered (scripts/real-service.mjs
@@ -32,5 +33,20 @@ describe("Home Assistant, checked against the real one", () => {
     expect(s.entities.total).toBe((recorded.replies.states as unknown[]).length);
     expect(GLANCES.homeassistant(s, null).center).toBe(String(s.entities.total));
     expect(probeSummary(s)).toContain(`${s.entities.total} entities, ${s.repairCounts.red + s.repairCounts.amber} repairs, ${s.notificationCount} notifications`);
+  });
+
+  // #1233: a card of the entities an admin picks says what Home Assistant's
+  // own pages do.
+  it("says what the entities picked say, in Home Assistant's own words", () => {
+    expect(said(recorded.replies)).toEqual(SAID);
+    const words = Object.entries(recorded.words as Record<string, string>);
+    expect(words.length).toBeGreaterThan(100);
+    const ours = words.map(([key]) => {
+      const [domain, ...rest] = key.split(".");
+      const state = rest.pop()!;
+      const says = haSays(`${domain}.it`, { state, name: "", unit: "", deviceClass: rest[0] ?? "", figure: false });
+      return [key, "value" in says ? says.value : null];
+    });
+    expect(Object.fromEntries(ours)).toEqual(recorded.words);
   });
 });

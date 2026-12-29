@@ -21,6 +21,7 @@ import {
   refitWeek,
   ringArcs,
   ringCounts,
+  sensorNumbers,
   statNumbers,
   tileNumber,
   uniqueNames,
@@ -194,6 +195,17 @@ describe("what the board's settings say it shows (#847)", () => {
     const why = (counts?: boolean) => ambientPlan([{ id: "media", type: "integration", hidden: false }], media, instanceLabels(media), { weather: true, status: [], counts }).leavesOut.map((o) => o.why);
     expect(why(false)).toEqual(["Visitors don't have Counts and states, under Permissions, and a kiosk is signed out."]);
     expect([why(true), why()]).toEqual([[], []]);
+  });
+
+  // #1233: as a tile is, one for members (as it's added) isn't on a kiosk.
+  it("draws a card of sensors that's for everyone, once some are picked", () => {
+    const rows = [{ id: "house", type: "sensors" as const, hidden: false }];
+    const plan = (more: object, counts?: boolean) => ambientPlan(rows, [{ ...newInstance("sensors", "house"), ...more }], {}, { weather: true, status: [], counts });
+    const picked = { integration: "ha", entities: [{ id: "sensor.hall", name: "" }] };
+    expect(plan({ ...picked, visibility: "public" }).shows.map((s) => s.how)).toEqual(["Each state as a large number or word."]);
+    expect(plan(picked).leavesOut[0].why).toBe("Only admins see it, and a kiosk is signed out. Set it to Everyone to show it there.");
+    expect(plan({ ...picked, visibility: "public" }, false).leavesOut[0].why).toMatch(/^Visitors don't have Counts and states/);
+    expect(plan({ visibility: "public" }).shows).toEqual([]);
   });
 
   // The review of #892: two tiles of one integration both read "Sonarr 4K."
@@ -477,6 +489,20 @@ describe("a headline's age", () => {
 });
 
 describe("large numbers", () => {
+  // #1233
+  it("says each sensor's state, and when it's from while it can't be read", () => {
+    const clock = { now: NOW, timeZone: TZ };
+    const rows = [{ name: "Hall", says: { value: "21.3", unit: "°C" } }, { name: "Front door", says: { value: "Locked" } }, { name: "Bins", says: { at: Date.parse("2026-12-05T18:00:00Z") } }];
+    expect(sensorNumbers("House", { rows }, clock)).toEqual([
+      { name: "Hall", value: "21.3", unit: "°C" },
+      { name: "Front door", value: "Locked" },
+      { name: "Bins", value: "12:00 PM" },
+    ]);
+    expect(sensorNumbers("House", { rows: rows.slice(1, 2), note: { says: "Can’t be read right now", from: NOW - 5 * 60_000 } }, clock)).toEqual([{ name: "Front door", value: "Locked", detail: "From 9:55 AM" }]);
+    // With none known, once for the card.
+    expect(sensorNumbers(" ", { rows, note: { says: "Can’t be read right now" } }, clock)).toEqual([expect.objectContaining({ name: "Home Assistant" })]);
+  });
+
   it("doesn't repeat a headline of one, said in the singular", () => {
     expect(tileNumber({ label: "Plex", center: "1", caption: "streams", lines: ["1 stream active", "Direct play"] }).detail).toBe("Direct play");
     // With no line but what its ring's arc is.

@@ -186,6 +186,8 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
 
   attention: serverCard,
 
+  sensors: serverCard,
+
   calendar: serverCard,
 
   notes: (widget, { data }) => {

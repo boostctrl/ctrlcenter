@@ -50,6 +50,7 @@ describe("useLiveTiles", () => {
     expect(livePace(["clock", "integration", "weather"])).toBe(LIVE_TILE_MS);
     expect(livePace(["api"])).toBe(LIVE_TILE_MS);
     expect(livePace(["attention"])).toBe(LIVE_TILE_MS);
+    expect(livePace(["sensors"])).toBe(LIVE_TILE_MS);
     for (const t of ["weather", "headerCard", "calendar", "feed", "systemStats", "mediaAdded", "mediaEpisodes", "mediaFilms"]) expect(livePace(["notes", t])).toBe(LIVE_CARD_MS);
     expect(livePace(["clock", "notes", "apps", "bookmarks", "favorites", "countdown", "worldClocks", "greeting", "status"])).toBeNull();
     // Nothing on it yet: a wall screen can be waiting for its first card.

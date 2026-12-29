@@ -3,7 +3,8 @@
 // readings for a run against the real one (../homeassistant.real.test.ts)
 // and for its recording, read back in `npm test`
 // (../homeassistant.checked.test.ts).
-import type { HaReplies, HomeAssistantSnapshot } from "../homeassistant";
+import { mapHaReadings, type HaReplies, type HomeAssistantSnapshot } from "../homeassistant";
+import { haSays, saidWords, unitGap } from "../homeassistant-words";
 
 export const RECORDING = "lib/services/checked/homeassistant.json";
 
@@ -36,7 +37,7 @@ export function readings(s: HomeAssistantSnapshot): Record<string, string | numb
 
 // The attributes the client reads; the rest of each entity's is left out
 // of the recording, which would otherwise run to hundreds of kilobytes.
-const KEPT = ["friendly_name", "device_class", "unit_of_measurement", "installed_version", "latest_version", "in_progress", "title"];
+const KEPT = ["friendly_name", "device_class", "unit_of_measurement", "installed_version", "latest_version", "in_progress", "title", "state_class", "mode"];
 
 // What's recorded of what Home Assistant answered: every entity, with the
 // attributes read, and the translations the repairs and integrations used.
@@ -71,6 +72,48 @@ export function trimmed(r: HaReplies): HaReplies {
     entries: r.entries,
     issueTexts: used(r.issueTexts, (k) => k.endsWith(".title")),
     titles: used(r.titles, (k) => domains.has(k.split(".")[1])),
+    ...(r.precisions ? { precisions: r.precisions } : {}),
     ...(r.unreadWhy ? { unreadWhy: r.unreadWhy } : {}),
   };
+}
+
+// Home Assistant's own words for its entities' states ("entity_component" of
+// frontend/get_translations), as "lock.locked" and, for those with a device
+// class, "binary_sensor.door.on".
+export function stateWords(resources: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, word] of Object.entries(resources)) {
+    const m = /^component\.(\w+)\.entity_component\.(\w+)\.state\.([\w-]+)$/.exec(k);
+    if (m && typeof word === "string") out[[m[1], ...(m[2] === "_" ? [] : [m[2]]), m[3]].join(".")] = word;
+  }
+  return out;
+}
+
+// What some of the entities say, as a card of them has it (#1233): what the
+// recipe set up, and a few of the demo integration's.
+export const SAID: Record<string, string> = {
+  "sensor.cellar_temperature": "17.5 °C",
+  "sensor.hallway_sensor_battery": "12.0%",
+  "sensor.garage_door_sensor": "Unavailable",
+  "sensor.well_level": "Unknown",
+  "sensor.next_bin_day": "Jan 2, 2030, 6:30 AM",
+  "binary_sensor.back_door": "Open",
+  "binary_sensor.basement_floor_wet": "Dry",
+  "binary_sensor.movement_backyard": "Detected",
+  "lock.front_door": "Locked",
+  "lock.kitchen_door": "Unlocked",
+  "climate.ecobee": "Heat/Cool",
+  "sensor.total_energy_kwh": "0.00 kWh",
+  "sensor.thermostat": "Eco",
+};
+export function said(r: HaReplies): Record<string, string | null> {
+  const entities = mapHaReadings(r.states);
+  return Object.fromEntries(
+    Object.keys(SAID).map((id) => {
+      const e = entities.get(id);
+      if (!e) return [id, null];
+      const { value, unit } = saidWords(haSays(id, e, r.precisions?.[id]), { now: Date.parse("2026-12-28T12:00:00Z"), timeZone: "UTC" });
+      return [id, unit ? value + unitGap(unit) + unit : value];
+    })
+  );
 }

@@ -159,7 +159,8 @@ export function Accounts() {
         </ol>
         <P>
           <strong>Counts and states</strong> are what an integration&apos;s
-          tile says; without them, its tiles aren&apos;t shown.{" "}
+          tile says, and a card of Home Assistant&apos;s sensors; without
+          them, neither is shown.{" "}
           <strong>What&apos;s playing</strong> adds the titles on a Plex,
           Jellyfin, Emby, Tautulli or Audiobookshelf tile, and <strong>Health</strong> how many
           problems a service such as Sonarr reports, with its tile in amber
