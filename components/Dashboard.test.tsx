@@ -283,6 +283,41 @@ describe("Customize's two sides, for an admin", () => {
     screen.getByText(line);
   });
 
+  // #1250: a card's tag spoke of visitors on a board none can open, and an
+  // Uptime card's counted nothing.
+  it.each<["public" | "private", Audience | undefined, string | null]>([
+    ["public", undefined, "2 not for visitors"],
+    ["private", { members: true }, "1 not for members"],
+    ["private", { users: ["sam"] }, null],
+    ["private", undefined, null],
+  ])("counts what isn't for those a %s board (%o) is open to: %s", async (visibility, audience, kept) => {
+    const user = userEvent.setup();
+    const app = (id: string, more: object) => ({ id, name: id, url: `http://${id}.lan`, icon: "", group: "", tags: [], onBoards: true, monitor: true, private: true, ...more });
+    const data = {
+      ...DATA,
+      apps: [app("a", { private: false }), app("b", { audience: { members: true } }), app("c", {}), app("d", {})],
+      statusEnabled: true,
+      statusApps: { "status-1": ["a", "b", "c"] },
+      instances: { "status-1": { type: "status", id: "status-1", title: "Uptime", view: "list", range: "d1" } },
+      names: { "status-1": "Uptime" },
+    } as unknown as HomeData;
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <EditModeProvider isAdmin>
+          <CustomizeProvider>
+            <Menu />
+            <main>
+              <Dashboard boardId="lab" isHome={false} boards={[{ id: "lab", name: "Lab", visibility, audience }]} widgets={[{ id: "status-1", type: "status", span: 24, hidden: false }]} data={data} />
+            </main>
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+    await choose(user, "Customize");
+    await user.click(within(screen.getByRole("group", { name: "Who sees your changes" })).getAllByRole("button")[1]);
+    expect(document.getElementById("kept-status-1")?.textContent ?? null).toBe(kept && `· ${kept}`);
+  });
+
   it("lets the editor's Undo go once Customize is closed from Just for me", async () => {
     const user = userEvent.setup();
     mount();

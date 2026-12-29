@@ -7,6 +7,7 @@ import { sameValue } from "@/lib/same-value";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { cardRange } from "@/lib/status";
 import { appMatches } from "@/lib/groups";
+import type { Openers } from "@/lib/visibility";
 import type { PublicInstance } from "@/lib/widgets/public";
 
 // A board as the Boards & widgets page lists it (#588): its widgets in page
@@ -128,21 +129,36 @@ export function visibilityOf(w: WidgetInstance | undefined, media: MediaCardAudi
 export const forWhom = (w: { type: string; visibility?: string } | undefined): string | null =>
   w && (w.type === "integration" || w.type === "api") ? (FOR[(w.visibility ?? "admin") as keyof typeof FOR] ?? "for admins") : null;
 
-// What of a card a visitor doesn't get, for its tag in the layout editor
-// (#1250): the whole of a tile only for members or admins, or how many of its
-// apps or bookmarks. Nothing for one that's the same for everyone.
-export function keptFromVisitors(
+// What of a card isn't for those its board is open to, for its tag in the
+// layout editor (#1250): visitors on a public one, members on one of theirs.
+// The whole of a tile, or how many of the apps or bookmarks it lists. Nothing
+// where they get all of it, nor on a board only admins and those they've named
+// open. `pins`: the apps on Favorites; `checked`: the ids of those a status
+// card is about.
+type Kept = Pick<AppItem, "private" | "audience">;
+export function keptBack(
   w: PublicInstance | undefined,
-  { apps, bookmarks }: { apps: readonly Pick<AppItem, "private" | "group" | "tags" | "onBoards" | "url">[]; bookmarks: readonly Pick<BookmarkItem, "private" | "group">[] }
+  { apps, bookmarks, pins = [], checked = [] }: { apps: readonly (Kept & Pick<AppItem, "id" | "group" | "tags" | "onBoards" | "url">)[]; bookmarks: readonly (Kept & Pick<BookmarkItem, "group">)[]; pins?: readonly Kept[]; checked?: readonly string[] },
+  { level }: Openers
 ): string | null {
+  if (level !== "everyone" && level !== "members") return null;
+  const members = level === "members";
+  const words = members ? "not for members" : "not for visitors";
   if (w?.type === "integration" || w?.type === "api") {
-    const who = forWhom(w);
-    return who === FOR.public ? null : who;
+    // An admin's page has it as stored.
+    const { visibility }: { type: string; visibility?: string } = w;
+    return visibility === "public" || (members && visibility === "members") ? null : words;
   }
-  const shown = w?.type === "apps" ? apps.filter((a) => appMatches(a, w.filter)) : w?.type === "bookmarks" ? bookmarks.filter((b) => !w.filter.group || b.group === w.filter.group) : [];
-  const kept = shown.filter((i) => i.private).length;
-  if (kept === 0) return null;
-  return kept === shown.length ? "not for visitors" : `${kept} not for visitors`;
+  const kept = (items: readonly Kept[]) => {
+    const count = items.filter((i) => i.private && !(members && i.audience?.members)).length;
+    return count === 0 ? null : count === items.length ? words : `${count} ${words}`;
+  };
+  if (w?.type === "apps") return kept(apps.filter((a) => appMatches(a, w.filter)));
+  if (w?.type === "bookmarks") return kept(bookmarks.filter((b) => !w.filter.group || b.group === w.filter.group));
+  if (w?.type === "favorites") return kept(pins);
+  // As a line it only names the ones that are down.
+  if (w?.type === "status" && w.view === "list") return kept(apps.filter((a) => checked.includes(a.id)));
+  return null;
 }
 
 // What a weather card has with the weather now (#1226), which tells two of

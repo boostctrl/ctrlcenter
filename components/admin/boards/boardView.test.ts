@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { configSchema, newInstance, type Board, type WidgetInstance } from "@/lib/schema";
 import type { ResolvedSets } from "@/lib/permissions";
-import { WIDTHS, boardRows, boardsNow, landing, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, keptFromVisitors } from "./boardView";
+import type { Audience } from "@/lib/schema/audience";
+import type { Openers } from "@/lib/visibility";
+import { WIDTHS, boardRows, boardsNow, landing, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, keptBack } from "./boardView";
 
 // A board as the Boards & widgets page lists it (#588).
 const config = configSchema.parse({});
@@ -142,22 +144,30 @@ describe("the words for a row", () => {
   });
 
   // #1250: in the layout editor an app only for members looked like any other.
-  it("says what of a card a visitor doesn't get", () => {
-    const app = (id: string, group: string, more = {}) => ({ id, group, tags: [], private: false, url: "http://a.lan", onBoards: true, ...more });
+  it("says what of a card isn't for those the board is open to", () => {
+    const app = (id: string, group: string, more: { private?: boolean; onBoards?: boolean; audience?: Audience } = {}) => ({ id, group, tags: [], private: false, url: "http://a.lan", onBoards: true, ...more });
     const items = {
-      apps: [app("a", "media"), app("b", "media", { private: true }), app("c", "lab", { private: true }), app("d", "media", { private: true, onBoards: false })],
+      apps: [app("a", "media"), app("b", "media", { private: true, audience: { members: true, users: [], groups: [] } }), app("c", "lab", { private: true, audience: { members: false, users: [], groups: ["ops"] } }), app("d", "media", { private: true, onBoards: false })],
       bookmarks: [{ group: "", private: true }, { group: "docs", private: false }],
     };
     const apps = (filter: object) => ({ ...newInstance("apps", "apps"), filter: { group: "", tag: "", private: "any" as const, ...filter } });
-    const kept = (w: WidgetInstance | undefined) => keptFromVisitors(w, items);
+    const kept = (w: WidgetInstance | undefined, level: Openers["level"] = "everyone") => keptBack(w, { ...items, pins: items.apps.slice(0, 3), checked: ["a", "c", "d"] }, { level, named: 0 });
     // One that's only checked is on no card, so it isn't counted.
     expect(kept(apps({}))).toBe("2 not for visitors");
     expect(kept(apps({ group: "media" }))).toBe("1 not for visitors");
     expect(kept(apps({ group: "lab" }))).toBe("not for visitors");
     expect(kept(apps({ private: "hide" }))).toBeNull();
     expect(kept(newInstance("bookmarks", "b"))).toBe("1 not for visitors");
-    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }))).toEqual(["for admins", "for members", null]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
     expect([kept(newInstance("notes", "n")), kept(undefined)]).toEqual([null, null]);
+    // The others that list apps: a status card's are checked alone too.
+    const status = (view: "list" | "summary") => ({ ...newInstance("status", "s"), view });
+    expect([kept(status("list")), kept(status("summary")), kept(newInstance("favorites", "f"))]).toEqual(["2 not for visitors", null, "2 not for visitors"]);
+    // On a board of members', what they miss; nothing on one that's private.
+    expect([kept(apps({}), "members"), kept(apps({ group: "media" }), "members"), kept(apps({ group: "lab" }), "members")]).toEqual(["1 not for members", null, "not for members"]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }, "members"))).toEqual(["not for members", null, null]);
+    expect((["admin", "public"] as const).map((visibility) => kept({ ...newInstance("api", "a"), visibility }))).toEqual(["not for visitors", null]);
+    for (const level of ["some", "admins"] as const) expect([kept(apps({}), level), kept({ ...newInstance("integration", "p"), visibility: "admin" }, level)]).toEqual([null, null]);
   });
 
   // #1183: set to Everyone, a tile still takes Counts and states to see.

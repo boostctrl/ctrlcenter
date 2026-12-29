@@ -45,7 +45,7 @@ import type { LeaveSettings } from "./WidgetPanel";
 import { useViewingAs } from "./SiteHref";
 import { VISITOR_ID } from "@/lib/what-they-see";
 import { createWidget, duplicateWidget } from "./admin/settingsApi";
-import { forWhom, keptFromVisitors } from "./admin/boards/boardView";
+import { forWhom, keptBack } from "./admin/boards/boardView";
 import { gatherAt, placeAmong, stepTogether } from "./moveTogether";
 import { MAX_AREAS, flowOf, gathered, type Area, type FlowItem } from "@/lib/areas";
 import { AreaFrame } from "./AreaFrame";
@@ -435,6 +435,7 @@ export default function Dashboard({
   // Who opens it, whom Customize's side that isn't Just for me is for.
   const editorBoard = boards.find((b) => b.id === boardId);
   const who = editorBoard ? boardOpeners(editorBoard) : undefined;
+  const keptOf = ({ id }: LayoutWidget) => (who ? keptBack(data.instances[id], { ...data, pins: favoriteApps, checked: data.statusApps[id] }, who) : null);
 
   // Why a widget's cell is empty right now — shown in its edit-mode placeholder.
   const emptyReason = ({ id, type }: LayoutWidget): string => {
@@ -1256,7 +1257,7 @@ export default function Dashboard({
         sizedOnPhones={sizedOnPhones(widget.type, data.instances[widget.id])}
         onPhone={phoneView}
         offPhone={!phoneView && onPhone.get(widget.id)?.hidden}
-        kept={keptFromVisitors(data.instances[widget.id], data)}
+        kept={keptOf(widget)}
         yours={
           widget.type === "favorites" ? (
             <>

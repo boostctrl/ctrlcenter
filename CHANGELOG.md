@@ -31,7 +31,7 @@ what you changed under Permissions doesn't carry back.
 ### Changed
 
 - **Monitors can add a check** (#1359): *Add a check* opens a new app on how it's checked, as a push check needs no tile or address.
-- **The board editor says what a visitor won't see** (#1250): a card's tag counts the apps and bookmarks that aren't for them. *View as a visitor* is in Boards & widgets too.
+- **The board editor says what a visitor won't see** (#1250): a card's tag counts the apps and bookmarks that aren't for them, or for members on a board of theirs. *View as a visitor* is in Boards & widgets too.
 - **An admin's search finds a kind of card** (#1256): *status card*, or *uptime card*, leads to what the Help says of it. For anyone who signs in, *my board* leads to where they make one.
 - **An integration's Open leads to your app for it** (#1409), and so do the links on its page, not to the address CtrlCenter reads, which may be a container's name. *Address to open*, in its settings, sends them anywhere else.
 - **A lighter integration's alert waits out what passes by itself** (#1162), such as a check that failed once or a server restarting: two minutes, or as long as you set under *Alert after*. Its card is red at once, as before.
