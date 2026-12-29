@@ -641,7 +641,9 @@ export function Boards() {
             settings.
           </li>
           <li>
-            Press <strong>Done</strong>. What you change is saved as you go.
+            Press <strong>Done</strong>. What you change is saved as you go,
+            and if something can&apos;t be, you&apos;re asked before you
+            leave without it.
           </li>
         </ol>
         <P>

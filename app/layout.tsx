@@ -33,6 +33,7 @@ import { UploadedFontsProvider } from "@/components/UploadedFonts";
 import IconTones from "@/components/IconTones";
 import SceneLayer from "@/components/scenes/SceneLayer";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
+import { HeldBack } from "@/components/useHeldPage";
 import { fontVariables } from "./fonts";
 import "./font-letters.css";
 import "./globals.css";
@@ -195,6 +196,7 @@ export default async function RootLayout({
         >
           Skip to content
         </a>
+        <HeldBack />
         <PrefsProvider
           weatherEnabled={weather.enabled}
           ipLocation={weather.ipLocation}

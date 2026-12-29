@@ -203,7 +203,7 @@ export default function Dashboard({
   // The tray of widgets not on the live page (edit mode), a drop target too.
   const trayRef = useRef<HTMLDivElement>(null);
   const { favorites } = useFavorites();
-  const { editing, setEditing, isAdmin: canEdit, setDone } = useEditMode();
+  const { editing, setEditing, isAdmin: canEdit, setDone, setLeaveFor } = useEditMode();
   const { on: customizing, locked, choose, takeSwitched } = useCustomize();
   const viewingAs = useViewingAs();
   const { canHide, hiddenApps, hiddenGroups } = useMyDashboard();
@@ -252,6 +252,7 @@ export default function Dashboard({
     saveNow,
     unsaved,
     stay,
+    leaveFor,
     leaveUnsaved,
     newer,
     takeNewer,
@@ -840,6 +841,10 @@ export default function Dashboard({
     setDone((keep) => (keep ? leaveEditing() : doneEditing()));
     return () => setDone(null);
   }, [setDone, doneEditing, leaveEditing]);
+  useEffect(() => {
+    setLeaveFor(leaveFor);
+    return () => setLeaveFor(null);
+  }, [setLeaveFor, leaveFor]);
   // Where the keyboard goes as the editor opens and closes (#794): the menu
   // item that opened it went with the menu, and Done and Escape went with
   // the editor, so the focus fell to the page with no ring anywhere. Opened,
@@ -1756,7 +1761,7 @@ export default function Dashboard({
             onDone={doneEditing}
             leading={
               <>
-                {boards.length > 0 && <BoardsMenu boards={boards} currentId={boardId} packs={packs} save={saveStatus} saveNow={saveNow} onLeave={leave} onSwitch={switchBoard} mediaPage={!notOffered?.includes("mediaAdded")} own={layout.sections.filter((w) => !w.hidden && !elsewhere[w.id]).map((w) => w.id)} />}
+                {boards.length > 0 && <BoardsMenu boards={boards} currentId={boardId} packs={packs} save={saveStatus} saveNow={saveNow} onLeave={leave} onSwitch={switchBoard} leaveFor={leaveFor} mediaPage={!notOffered?.includes("mediaAdded")} own={layout.sections.filter((w) => !w.hidden && !elsewhere[w.id]).map((w) => w.id)} />}
                 <WidgetPalette onAdd={addWidget} full={full} notOffered={notOffered} className="shrink-0" />
               </>
             }

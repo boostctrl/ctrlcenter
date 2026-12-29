@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MY_BOARD_ID } from "@/lib/my-board-ids";
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -5,18 +7,21 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { NoPrefsOfTheirs, PrefsProvider, type DefaultTheme } from "./PrefsProvider";
 import { ViewAsAccount } from "./SiteHref";
-import { EditModeProvider } from "./EditMode";
+import { EditModeProvider, useEditMode } from "./EditMode";
 import { CUSTOMIZE_FOR_KEY, CustomizeProvider, useCustomize } from "./Customize";
 import { CustomizeToggle } from "./widgets/PhoneFavorites";
 import { FOLDS_KEY } from "./areaFolds";
+import { HeldBack } from "./useHeldPage";
 import { StatusProvider } from "./StatusProvider";
 import type { HomeData } from "@/lib/widgets/data";
 import type { Audience } from "@/lib/schema/audience";
 
-const router = vi.hoisted(() => ({ push: () => {}, refresh: () => {}, replace: () => {} }));
+const router = vi.hoisted(() => ({ push: (href: string) => void href, refresh: () => {}, replace: () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/" }));
 vi.mock("./admin/settingsApi", () => ({
   saveBoardLayout: vi.fn(async () => {}),
+  saveBoards: vi.fn(async () => {}),
+  createBoard: vi.fn(),
   createWidget: vi.fn(),
   duplicateWidget: vi.fn(),
   deleteWidget: vi.fn(async () => {}),
@@ -63,8 +68,13 @@ const DATA = {
 function Menu() {
   const [open, setOpen] = useState(false);
   const customize = useCustomize();
+  const { leaveFor } = useEditMode();
   return (
     <>
+      {/* As a result of the site's search goes somewhere (#1392). */}
+      <button type="button" onClick={() => leaveFor(() => router.push("/found"))}>
+        Found
+      </button>
       <button type="button" data-site-menu aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         Menu
       </button>
@@ -113,7 +123,7 @@ function mount() {
         <CustomizeProvider>
           <Menu />
           <main>
-            <Dashboard boardId="home" isHome widgets={[{ id: "notes-1", type: "notes", span: 24, hidden: false }]} data={DATA} />
+            <Dashboard boardId="home" isHome boards={[{ id: "home", name: "", visibility: "public" }]} widgets={[{ id: "notes-1", type: "notes", span: 24, hidden: false }]} data={DATA} />
           </main>
         </CustomizeProvider>
       </EditModeProvider>
@@ -878,6 +888,124 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     await screen.findByRole("alert", {}, { timeout: 3000 });
     screen.getByRole("button", { name: "Leave without them" });
     expect(editor()).not.toBeNull();
+  });
+
+  // #1392: another board from the menu, any link, or Back lost it without a
+  // word.
+  describe("going to another page", () => {
+    const link = (href: string, more: Partial<HTMLAnchorElement> = {}) => {
+      const a = Object.assign(document.createElement("a"), { href, textContent: href, ...more });
+      document.querySelector("main")!.append(a);
+      return a;
+    };
+    // Whether the page would have been left for it.
+    const press = (a: HTMLElement, init: MouseEventInit = {}) => {
+      let left = false;
+      const see = (e: Event) => {
+        left = !e.defaultPrevented;
+        e.preventDefault();
+      };
+      document.addEventListener("click", see, { once: true });
+      act(() => void a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init })));
+      document.removeEventListener("click", see);
+      return left;
+    };
+
+    it("asks by a link, once it can't be saved, and goes there without it", async () => {
+      const push = vi.spyOn(router, "push");
+      const { user, saves } = await failing(3);
+      // Until one has failed, a link is the router's.
+      expect(press(link("/calendar"))).toBe(true);
+      await failed();
+      expect(press(link("/calendar?month=1"))).toBe(false);
+      expect((await screen.findByRole("alert")).textContent).toContain("Leaving now loses them.");
+      expect(saves).toHaveLength(2);
+      expect(push).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "Keep editing" }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      press(link("/calendar"));
+      await user.click(await screen.findByRole("button", { name: "Leave without them" }));
+      expect(push.mock.calls).toEqual([["/calendar"]]);
+      push.mockRestore();
+    });
+
+    it("goes there once what failed is saved, without asking", async () => {
+      const push = vi.spyOn(router, "push");
+      const { saves } = await failing(1);
+      await failed();
+      expect(press(link("/calendar"))).toBe(false);
+      await waitFor(() => expect(push.mock.calls).toEqual([["/calendar"]]));
+      expect(saves).toHaveLength(2);
+      expect(screen.queryByRole("alert")).toBeNull();
+      push.mockRestore();
+    });
+
+    it("leaves a new tab, another site, this page and what asks for itself alone", async () => {
+      await failing(1);
+      await failed();
+      expect(press(link("/calendar"), { ctrlKey: true })).toBe(true);
+      expect(press(link("/calendar", { target: "_blank" }))).toBe(true);
+      expect(press(link("https://plex.example/"))).toBe(true);
+      expect(press(link("#cards"))).toBe(true);
+      const own = link("/view-as/visitor");
+      own.setAttribute("data-saves-first", "");
+      expect(press(own)).toBe(true);
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("asks by a result of the site's search", async () => {
+      const push = vi.spyOn(router, "push");
+      const { user } = await failing(2);
+      await failed();
+      await user.click(screen.getByRole("button", { name: "Found" }));
+      await user.click(await screen.findByRole("button", { name: "Leave without them" }));
+      expect(push.mock.calls).toEqual([["/found"]]);
+      push.mockRestore();
+    });
+
+    // jsdom has listeners that capture hear first, and a browser doesn't: only
+    // one in the root layout, over every page, is there before the router's.
+    it("hears of Back from the root layout", () => {
+      expect(readFileSync(join(__dirname, "..", "app/layout.tsx"), "utf8")).toContain("<HeldBack />");
+    });
+
+    it("asks by Back, with this page put back, and goes back without it", async () => {
+      window.history.replaceState({ from: "before" }, "", "/calendar");
+      window.history.pushState({ at: "editor" }, "", "/");
+      const heard = vi.fn();
+      // `heard` stands in for the router.
+      render(<HeldBack />);
+      const { user } = await failing(2);
+      window.addEventListener("popstate", heard);
+      try {
+        await failed();
+        act(() => window.history.back());
+        await screen.findByRole("alert");
+        expect(heard).not.toHaveBeenCalled();
+        expect([window.location.pathname, window.history.state]).toEqual(["/", { at: "editor" }]);
+        await user.click(screen.getByRole("button", { name: "Leave without them" }));
+        await waitFor(() => expect(heard).toHaveBeenCalledTimes(1));
+        expect([window.location.pathname, window.history.state]).toEqual(["/calendar", { from: "before" }]);
+      } finally {
+        window.removeEventListener("popstate", heard);
+        window.history.replaceState(null, "", "/");
+      }
+    });
+
+    it("goes on to a board made meanwhile only once it's asked", async () => {
+      const push = vi.spyOn(router, "push");
+      const api = await import("./admin/settingsApi");
+      vi.mocked(api.createBoard).mockResolvedValue({ board: { id: "den", name: "Den" } } as never);
+      const { user } = await failing(2);
+      await failed();
+      await user.click(screen.getByRole("button", { name: /^Board: / }));
+      await user.type(screen.getByLabelText("New board's name"), "Den{Enter}");
+      await screen.findByRole("alert");
+      expect(push).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "Leave without them" }));
+      expect(push.mock.calls).toEqual([["/b/den?edit=1"]]);
+      push.mockRestore();
+    });
   });
 
   // #1389's review: Just for me ends the editor as Done does.

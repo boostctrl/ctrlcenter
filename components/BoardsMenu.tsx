@@ -64,6 +64,7 @@ export default function BoardsMenu({
   saveNow,
   onLeave,
   onSwitch,
+  leaveFor = (go) => (go(), true),
   own = [],
   mediaPage = true,
 }: {
@@ -78,6 +79,9 @@ export default function BoardsMenu({
   onLeave?: () => void;
   // Another board's editor is opened from this one.
   onSwitch?: () => void;
+  // Goes on to it, now or once a change that couldn't be saved is, or is let
+  // go of (#1392). Whether it went. The links are the editor's to hold.
+  leaveFor?: (go: () => void) => boolean;
   // The cards on this board and no other, which can go with it (#827).
   own?: readonly string[];
   // Whether the Media page is on, which the Media template adds its rows of.
@@ -163,8 +167,12 @@ export default function BoardsMenu({
     // Becoming (or leaving) the first board may change this board's
     // address: its own sends it on to `/` when that's where it is.
     save(next, () => {
-      if (index === 0 || to === 0) onSwitch?.();
-      router.replace(editorHref(currentId), { scroll: false });
+      const go = () => router.replace(editorHref(currentId), { scroll: false });
+      if (index !== 0 && to !== 0) return go();
+      leaveFor(() => {
+        onSwitch?.();
+        go();
+      });
     });
   }
 
@@ -225,8 +233,12 @@ export default function BoardsMenu({
       setNewName("");
       setTemplate("empty");
       setOpen(false);
-      onSwitch?.();
-      router.push(editorHref(board.id));
+      const went = leaveFor(() => {
+        onSwitch?.();
+        router.push(editorHref(board.id));
+      });
+      // Listed here too, should they stay.
+      if (!went) router.refresh();
     } catch (e) {
       setNewError(e instanceof Error ? e.message : "Couldn't add the board");
     } finally {

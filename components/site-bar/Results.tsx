@@ -7,6 +7,7 @@ import IconTile from "@/components/IconTile";
 import { fetchWithReauth } from "@/components/admin/reauth";
 import { openApp } from "@/lib/open-apps";
 import { useAppsOpen } from "@/components/useAppLink";
+import { useEditMode } from "@/components/EditMode";
 import { siteSearch, type SearchGroup, type SearchIndex, type SearchResult } from "@/lib/site-search";
 import type { PaletteAction } from "@/lib/palette";
 import { Glyph } from "./glyphs";
@@ -42,6 +43,7 @@ export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) =
   const router = useRouter();
   const navigate = useSiteNavigate();
   const appsOpen = useAppsOpen();
+  const { leaveFor } = useEditMode();
   const [query, setQueryState] = useState("");
   const [active, setActiveState] = useState(0);
   const [actions, setActions] = useState<PaletteAction[]>([]);
@@ -153,7 +155,7 @@ export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) =
     } else {
       // From outside the admin, a setting's card rides in the address,
       // for the admin's frame to land on once it's up.
-      router.push(r.card ? `${r.href}#${r.card}` : r.href);
+      leaveFor(() => router.push(r.card ? `${r.href}#${r.card}` : r.href));
     }
   }
 

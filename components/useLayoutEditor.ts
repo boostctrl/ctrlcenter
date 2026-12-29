@@ -32,6 +32,7 @@ import { MAX_HAD, PAGE_KEYS, keepOver, mergeArrangements, over, pageKept, pageNe
 import { sameValue } from "@/lib/same-value";
 import { isLargeNow, isPhoneNow, useIsLarge, useIsPhone } from "./useIsLarge";
 import { useAutosave, type SaveOptions } from "./admin/useAutosave";
+import { useHeldPage } from "./useHeldPage";
 import { saveBoardLayout } from "./admin/settingsApi";
 import { dropEditorSession, keepEditorSession, takeEditorSession } from "./editorSession";
 import { useUndoHistory } from "./useUndoHistory";
@@ -52,6 +53,13 @@ export type EditableLayout = {
 // Which screen the editor arranges (#828): a wide one, which a phone follows
 // until it's given an arrangement of its own, or the phone.
 export type Device = "wide" | "phone";
+
+// A change made elsewhere waits for a choice, and leaving would lose it: to
+// the choice, which is by the button.
+function toChoice(): false {
+  document.querySelector<HTMLElement>("[data-changed-elsewhere] button")?.focus();
+  return false;
+}
 
 // A phone's view, when another board's editor is opened from it (#1313): that
 // one opens on it too.
@@ -329,6 +337,9 @@ export function useLayoutEditor({
   // Whether that leaving was for Just for me, which keeps Undo (#1389's
   // review: once the save was heard, it closed as Done, letting it go).
   const leavingKeepsRef = useRef(false);
+  // Whether it was to go to another page (#1392), and how; else the editor
+  // closes.
+  const goingRef = useRef<(() => void) | null>(null);
   const [asked, setAsked] = useState(false);
   const editingRef = useRef(editing);
   useEffect(() => {
@@ -363,9 +374,11 @@ export function useLayoutEditor({
   const { status: saveStatus, error: saveError, saveNow, rebase } = useAutosave(gestureStart ?? layout, persist);
   if (asked && saveStatus === "saved") setAsked(false);
   const failedRef = useRef(false);
+  const leavingRef = useRef(false);
   const saveNowRef = useRef(saveNow);
   useEffect(() => {
     failedRef.current = saveStatus === "error";
+    leavingRef.current = leaving;
     saveNowRef.current = saveNow;
   });
 
@@ -752,11 +765,8 @@ export function useLayoutEditor({
   // to: Undo, Redo and what Revert goes back to are kept for it, as for a
   // look as a visitor (#1206), where Done lets them go (#1389's try-out).
   const finishEditing = useCallback((keep: boolean): boolean => {
-    // Its change would be lost: to the choice, which is by the button.
-    if (newerRef.current) {
-      document.querySelector<HTMLElement>("[data-changed-elsewhere] button")?.focus();
-      return false;
-    }
+    goingRef.current = null;
+    if (newerRef.current) return toChoice();
     if (failedRef.current) {
       leavingKeepsRef.current = keep;
       setLeaving(true);
@@ -785,6 +795,22 @@ export function useLayoutEditor({
       router.replace(window.location.pathname, { scroll: false });
     return true;
   }, [setEditing, router, clearHistory, setSelectedId, boardId, snapshot, device]);
+  // To another page: another board from the menu, a link, or Back. As Done
+  // does, what failed to save is tried again first, and it's asked whether to
+  // go without it; it was lost without a word (#1392). Whether it went.
+  const leaveFor = useCallback((go: () => void): boolean => {
+    if (editingRef.current && newerRef.current) return toChoice();
+    if (!editingRef.current || (!failedRef.current && !leavingRef.current)) {
+      go();
+      return true;
+    }
+    goingRef.current = go;
+    if (!leavingRef.current) {
+      setLeaving(true);
+      saveNowRef.current();
+    }
+    return false;
+  }, []);
   const doneEditing = useCallback(() => finishEditing(false), [finishEditing]);
   const leaveEditing = useCallback(() => finishEditing(true), [finishEditing]);
 
@@ -794,7 +820,10 @@ export function useLayoutEditor({
     if (!heard) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLeaving(false);
-    if (saveStatus === "error") setAsked(true);
+    if (saveStatus === "error") return setAsked(true);
+    const go = goingRef.current;
+    goingRef.current = null;
+    if (go) go();
     else finishEditing(leavingKeepsRef.current);
   }, [heard, saveStatus, finishEditing]);
   // The board as it's stored, without what couldn't be saved. A card made
@@ -809,9 +838,14 @@ export function useLayoutEditor({
     const next = made.length > 0 ? { ...stored, sections: [...stored.sections, ...made] } : stored;
     latestRef.current = next;
     setLayout(next);
-    doneEditing();
+    const go = goingRef.current;
+    goingRef.current = null;
+    if (!go) return void doneEditing();
+    setAsked(false);
+    go();
   }, [doneEditing]);
   const unsaved = editing && saveStatus === "error";
+  useHeldPage(unsaved || (editing && leaving), leaveFor);
   useEffect(() => {
     if (!unsaved) return;
     // The browser asks before a reload, or the tab's closing, loses it.
@@ -926,7 +960,12 @@ export function useLayoutEditor({
     saveError,
     saveNow,
     unsaved: unsaved && asked && !leaving,
-    stay: () => setAsked(false),
+    stay: () => {
+      setAsked(false);
+      goingRef.current = null;
+      nextOnPhone = false;
+    },
+    leaveFor,
     leaveUnsaved,
     newer: newer !== null,
     takeNewer,
