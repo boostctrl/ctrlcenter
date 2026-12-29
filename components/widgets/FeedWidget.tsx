@@ -61,7 +61,7 @@ export default function FeedWidget({
       <div className="glass-card p-6">
         <CardScroll>
           {feed && feed.items.length > 0 ? (
-            <ul className="divide-y divide-fg/10">
+            <ul className="divide-y divide-fg/10" data-rows>
               {feed.items.map((item, i) => (
                 <FeedStory
                   key={`${item.url}-${i}`}

@@ -40,7 +40,7 @@ export default function AgendaList({
   return (
     <>
       {own && !ahead.some((r) => r.entry.source === CARD_CALENDAR) && <NothingOwn name={own} />}
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-3" data-rows>
         {rows.map((row) => {
           const e = row.entry;
           const { day, time } = rowWords(row, now, timezone, timeFormat);

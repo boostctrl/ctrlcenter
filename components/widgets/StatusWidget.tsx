@@ -103,7 +103,7 @@ function StatusList({ apps, title, range, showTitle }: { apps: Listed[]; title: 
             </SiteLink>
           ))}
           {/* Two columns where the card is as wide as a large screen's board. */}
-          <ul className="-mt-1.5 grid grid-cols-1 gap-x-12 @5xl:grid-cols-2">
+          <ul className="-mt-1.5 grid grid-cols-1 gap-x-12 @5xl:grid-cols-2" data-rows>
             {listed.map((app) => {
               const s = statuses?.get(app.id);
               const h = history.get(app.id);

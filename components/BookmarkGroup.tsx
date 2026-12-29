@@ -34,7 +34,7 @@ export default function BookmarkGroup({
         {/* The accent gradient unless the group has its own color. */}
         <span className={`min-w-0 truncate ${color ? "" : "accent-label"}`}>{name}</span>
       </Heading>
-      <ul className="space-y-1">
+      <ul className="space-y-1" data-rows>
         {items.map((b) => (
           <li key={b.id}>
             <a

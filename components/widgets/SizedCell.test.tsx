@@ -3,6 +3,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render } from "@testing-library/react";
 import CardScroll from "./CardScroll";
 import SizedCell from "./SizedCell";
+import { OnWall } from "../useAppLink";
+
+// Where an element is laid out: its top and its height.
+function at(el: Element, top: number, height: number) {
+  el.getBoundingClientRect = () => ({ top, bottom: top + height, height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) });
+}
 
 // A sized cell's scrolling box becomes a named Tab stop only while it
 // overflows and holds nothing focusable (#355).
@@ -116,27 +122,6 @@ describe("SizedCell", () => {
   // What scrolls in a card is a box inside it, so its rows can fade where
   // they're cut off and the card itself doesn't (#1256).
   describe("a card whose content scrolls inside it", () => {
-    let ends: { root: Element; seen: (seen: { target: Element; isIntersecting: boolean }[]) => void; observed: Element[]; stopped: boolean }[] = [];
-    beforeEach(() => {
-      ends = [];
-      vi.stubGlobal(
-        "IntersectionObserver",
-        class {
-          watch: (typeof ends)[number];
-          constructor(seen: (typeof ends)[number]["seen"], { root }: { root: Element }) {
-            this.watch = { root, seen, observed: [], stopped: false };
-            ends.push(this.watch);
-          }
-          observe(el: Element) {
-            this.watch.observed.push(el);
-          }
-          disconnect() {
-            this.watch.stopped = true;
-          }
-        }
-      );
-    });
-
     const rules = (display: string) => (
       <SizedCell className="widget-sized" style={{ height: 200 }}>
         <style>{`.card-scroll { display: ${display} }`}</style>
@@ -162,29 +147,6 @@ describe("SizedCell", () => {
       expect(card.hasAttribute("data-overflow")).toBe(true);
     });
 
-    it("marks the ends there's more past, from what's in sight and not from scrolling", () => {
-      const { container, unmount } = render(rules("flex"));
-      const box = container.querySelector(".card-scroll")!;
-      const listens = vi.spyOn(box, "addEventListener");
-      expect(ends).toHaveLength(1);
-      expect(ends[0].root).toBe(box);
-      const [top, foot] = ends[0].observed;
-      const more = () => [box.hasAttribute("data-more-top"), box.hasAttribute("data-more-foot")];
-
-      ends[0].seen([
-        { target: top, isIntersecting: true },
-        { target: foot, isIntersecting: false },
-      ]);
-      expect(more()).toEqual([false, true]);
-      ends[0].seen([{ target: top, isIntersecting: false }]);
-      expect(more()).toEqual([true, true]);
-      ends[0].seen([{ target: foot, isIntersecting: true }]);
-      expect(more()).toEqual([true, false]);
-      expect(listens).not.toHaveBeenCalled();
-      unmount();
-      expect(ends[0].stopped).toBe(true);
-    });
-
     it("leaves the scrolling to a card with neither fill nor border, where the box is none", () => {
       const { container } = render(rules("contents"));
       const card = container.querySelector(".glass-card")!;
@@ -192,7 +154,6 @@ describe("SizedCell", () => {
       act(() => resize[0]());
       expect(card.getAttribute("tabindex")).toBe("0");
       expect(container.querySelector(".card-scroll")!.hasAttribute("tabindex")).toBe(false);
-      expect(ends).toHaveLength(0);
     });
 
     // A clock, a header card and an API one are centered in their place, and
@@ -202,6 +163,80 @@ describe("SizedCell", () => {
     )("is every card of rows: %s", (file) => {
       const code = readFileSync(file, "utf8");
       if (code.includes('className="glass-card')) expect(code).toContain("<CardScroll");
+    });
+  });
+
+  // Whatever the rows do at that edge (#1256): one between two rows cut
+  // nothing for the fade to show.
+  describe("the edges there's more past", () => {
+    const tiles = (
+      <SizedCell className="widget-sized" style={{ height: 220 }}>
+        <section>
+          <h2>Media</h2>
+          <div className="widget-tiles" style={{ paddingTop: 20, paddingBottom: 32 }}>
+            <div data-rows>
+              {["Plex", "Jellyfin", "Immich", "Seerr"].map((name) => (
+                <a key={name} href="#">
+                  {name}
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+      </SizedCell>
+    );
+    // Four rows of 90px in a card of 180, 40px down its cell: its box takes the
+    // shadows' room too.
+    const scrolled = (container: HTMLElement, by: number) => {
+      const box = container.querySelector(".widget-tiles")!;
+      at(container.firstElementChild!, 0, 220);
+      at(box, 20, 232);
+      at(box.firstElementChild!, 40 - by, 360);
+      [...box.querySelectorAll("a")].forEach((row, i) => at(row, 40 - by + i * 90, 80));
+      act(() => void box.dispatchEvent(new Event("scroll")));
+      act(() => resize[0]());
+    };
+    const marks = (container: HTMLElement) => ["top", "foot"].filter((end) => container.querySelector(".widget-sized")!.hasAttribute(`data-more-${end}`)).join();
+
+    it("marks the foot at rest, both ends on the way, and the top at the end", () => {
+      const { container } = render(tiles);
+      scrolled(container, 0);
+      expect(marks(container)).toBe("foot");
+      scrolled(container, 90);
+      expect(marks(container)).toBe("top,foot");
+      scrolled(container, 180);
+      expect(marks(container)).toBe("top");
+      expect((container.firstElementChild as HTMLElement).style.getPropertyValue("--card-top")).toBe("40px");
+      // For the eye alone: a screen reader has the rows.
+      for (const mark of container.querySelectorAll(".more-mark")) expect(mark.getAttribute("aria-hidden")).toBe("true");
+      expect(container.querySelector(".more-mark button, button.more-mark")).toBeNull();
+    });
+
+    it("has none on a group that's folded away", () => {
+      const { container } = render(tiles);
+      scrolled(container, 0);
+      const box = container.querySelector(".widget-tiles")!;
+      for (const el of [box, box.firstElementChild!, ...box.querySelectorAll("a")]) at(el, 0, 0);
+      act(() => resize[0]());
+      expect(marks(container)).toBe("");
+    });
+
+    it("counts the rows past the foot on a wall screen, where nobody scrolls", () => {
+      const { container } = render(<OnWall>{tiles}</OnWall>);
+      const foot = () => container.querySelector('.more-mark[data-end="foot"]')!.textContent;
+      scrolled(container, 0);
+      expect(foot()).toBe("2 more");
+      // One with its middle in sight can be read.
+      scrolled(container, 50);
+      expect(foot()).toBe("1 more");
+      scrolled(container, 180);
+      expect(foot()).toBe("");
+    });
+
+    it("counts none elsewhere", () => {
+      const { container } = render(tiles);
+      scrolled(container, 0);
+      expect(container.querySelector('.more-mark[data-end="foot"]')!.textContent).toBe("");
     });
   });
 });

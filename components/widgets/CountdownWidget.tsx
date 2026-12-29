@@ -104,7 +104,7 @@ export default function CountdownWidget({
       {showTitle && title.trim() !== "" && <SectionTitle>{title}</SectionTitle>}
       <div className="glass-card p-6">
         <CardScroll>
-          <ul className="divide-y divide-fg/10">
+          <ul className="divide-y divide-fg/10" data-rows>
             {rows.map(({ item, days }, i) => {
               const past = days !== null && days < 0;
               return (

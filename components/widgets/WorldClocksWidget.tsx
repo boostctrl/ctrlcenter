@@ -62,7 +62,7 @@ export default function WorldClocksWidget({
       {showTitle && title.trim() !== "" && <SectionTitle>{title}</SectionTitle>}
       <div className="glass-card p-6">
         <CardScroll>
-          <ul className="divide-y divide-fg/10">
+          <ul className="divide-y divide-fg/10" data-rows>
             {clocks.map((item, i) => {
               const zone = item.timeZone.trim();
               return (

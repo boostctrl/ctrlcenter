@@ -3991,6 +3991,7 @@ async function sizedCells(ctx) {
           bleed,
           sized: cell.classList.contains("widget-sized"),
           ...rect(cell),
+          marks: ["top", "foot"].filter((end) => cell.querySelector(`:scope > .more-mark[data-end="${end}"]`)?.checkVisibility()).join(),
           cardRect: card ? rect(card) : null,
           headingBottom: heading ? rect(heading).bottom : null,
           overflow: cs.overflowY,
@@ -4002,7 +4003,7 @@ async function sizedCells(ctx) {
                 tabindex: box.getAttribute("tabindex"),
                 role: box.getAttribute("role"),
                 label: box.getAttribute("aria-label"),
-                more: [box.hasAttribute("data-more-top"), box.hasAttribute("data-more-foot")].join(),
+                more: [cell.hasAttribute("data-more-top"), cell.hasAttribute("data-more-foot")].join(),
                 mask: getComputedStyle(box).maskImage,
               }
             : null,
@@ -4043,11 +4044,14 @@ async function sizedCells(ctx) {
     // it's scrolled to its end, the top.
     if (notes.card.more !== "false,true" || notes.card.mask === "none") throw new Error(`the cut-off notes card doesn't fade at its foot: ${JSON.stringify(notes.card)}`);
     if (parking.card.more !== "false,false" || parking.card.mask !== "none") throw new Error(`the short notes card fades with nothing past its edges: ${JSON.stringify(parking.card)}`);
+    // And has a mark there, whatever the rows do at that edge; so has the
+    // tile box.
+    if ([notes.marks, apps.marks, parking.marks].join("|") !== "foot|foot|") throw new Error(`the sized cards' marks for more are at ${JSON.stringify([notes.marks, apps.marks, parking.marks])}, not the notes' and the apps' foot`);
     const notesEnds = (to) =>
       page.evaluate((to) => {
-        const box = document.querySelector("main .grid").children[1].querySelector(":scope > section > .glass-card > .card-scroll");
-        if (to !== null) box.scrollTop = to;
-        return [box.hasAttribute("data-more-top"), box.hasAttribute("data-more-foot")].join();
+        const cell = document.querySelector("main .grid").children[1];
+        if (to !== null) cell.querySelector(":scope > section > .glass-card > .card-scroll").scrollTop = to;
+        return [cell.hasAttribute("data-more-top"), cell.hasAttribute("data-more-foot")].join();
       }, to);
     await notesEnds(10_000);
     const ended = await eventually(page, () => notesEnds(null), (more) => more === "true,false", 5_000);
@@ -4406,7 +4410,7 @@ function measureCells(page) {
               tabindex: box.getAttribute("tabindex"),
               role: box.getAttribute("role"),
               label: box.getAttribute("aria-label"),
-              more: [box.hasAttribute("data-more-top"), box.hasAttribute("data-more-foot")].join(),
+              more: [cell.hasAttribute("data-more-top"), cell.hasAttribute("data-more-foot")].join(),
             }
           : null,
         tiles: tiles ? { scrolls: tiles.scrollHeight > tiles.clientHeight, tabindex: tiles.getAttribute("tabindex") } : null,

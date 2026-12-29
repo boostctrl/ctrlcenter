@@ -44,7 +44,7 @@ what you changed under Permissions doesn't carry back.
 - **What needs a look comes first** (#1398): an errored or stalled torrent on qBittorrent's page, where a phone now shows the list above the charts, and a stuck download on Sonarr's and Radarr's.
 - **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.
 - **Empty boards are easier to spot** (#1343): an admin's menu marks them, and those only admins see. A wall screen says so in the middle, an ambient one under the date, and a new My board says what goes on it.
-- **A card with a set height says there's more in it** (#1256): its rows fade at the edge there's more past, rather than stop halfway through one.
+- **A card with a set height says there's more in it** (#1256): its rows fade at an edge there's more past, which has a small arrow on it. A wall screen says how many more.
 - **A calendar's card leads to the day** (#1248): press anything on it to open its day on the calendar page. Each calendar has its colour from there, a month's dots too, and a taller card lists more to a day.
 - **A weather card's days have their chance of rain** (#1252), and today's high and low are said once. Several cards for one place ask for its forecast together.
 - **Sizes say what they're counted in** (#1134): GiB and TiB where the figure is counted in 1,024s, as it always was, and Unraid's array and disks in GB and TB as Unraid shows them. An 18 TB disk read 16 TB there.

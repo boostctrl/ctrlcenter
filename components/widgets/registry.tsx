@@ -281,7 +281,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
               </SectionTitle>
             )}
             <TilesBox className="on-phone:hidden">
-              <div className={cardGridClass(widget, "gap-4")}>
+              <div className={cardGridClass(widget, "gap-4")} data-rows>
                 {favoriteApps.map((app) => (
                   <AppCard key={app.id} app={app} />
                 ))}
@@ -311,7 +311,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     const hide = editing ? null : <GroupHide id={widget.id} name={title} />;
     const grid = (box: { id?: string; className?: string } = {}) => (
       <TilesBox id={box.id} className={`${box.className ?? ""} ${groupHidden ? "opacity-50" : ""}`}>
-        <div className={appGridClass(widget, customizing)}>
+        <div className={appGridClass(widget, customizing)} data-rows>
           {list.map((app) => (
             <AppCard key={app.id} app={app} hideable />
           ))}

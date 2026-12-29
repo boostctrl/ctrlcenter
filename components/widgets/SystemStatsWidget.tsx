@@ -96,7 +96,7 @@ export default function SystemStatsWidget({
       {showTitle && title.trim() !== "" && <SectionTitle>{title}</SectionTitle>}
       <div className="glass-card p-6">
         <CardScroll>
-          <ul className="divide-y divide-fg/10">
+          <ul className="divide-y divide-fg/10" data-rows>
             {rows.map((row, i) => (
               <StatRow key={`${row.label}-${i}`} {...row} />
             ))}

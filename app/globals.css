@@ -2995,10 +2995,7 @@ h3,
   .card-scroll {
     display: contents;
   }
-  .card-scroll > [data-end] {
-    display: none;
-  }
-  .card-scroll > :not([data-end]) {
+  .card-scroll > * {
     flex: 1 0 auto;
   }
   .widget-sized:not(.look-fill-none.look-borderless) > section > .glass-card:has(> .card-scroll) {
@@ -3007,8 +3004,6 @@ h3,
     overflow: hidden;
     > .card-scroll {
       --fade: min(2.5rem, 30%);
-      --fade-top: #000;
-      --fade-foot: #000;
       display: flex;
       min-height: 0;
       flex: 1 1 auto;
@@ -3020,24 +3015,60 @@ h3,
       scrollbar-width: thin;
       scroll-padding-block: var(--fade);
     }
-    > .card-scroll > [data-end] {
-      display: block;
-    }
     /* The card shows the keyboard's ring (below), which would be cut here. */
     > .card-scroll:focus-visible {
       outline: none;
     }
-    > .card-scroll[data-more-top] {
-      --fade-top: transparent;
-    }
-    > .card-scroll[data-more-foot] {
-      --fade-foot: transparent;
-    }
-    > .card-scroll:is([data-more-top], [data-more-foot]) {
-      --fade-rows: linear-gradient(to bottom, var(--fade-top), #000 var(--fade), #000 calc(100% - var(--fade)), var(--fade-foot));
-      -webkit-mask: linear-gradient(#000, #000) 100% 0 / 0.75rem 100% no-repeat, var(--fade-rows);
-      mask: linear-gradient(#000, #000) 100% 0 / 0.75rem 100% no-repeat, var(--fade-rows);
-    }
+  }
+  .widget-sized[data-more-top] {
+    --fade-top: transparent;
+  }
+  .widget-sized[data-more-foot] {
+    --fade-foot: transparent;
+  }
+  .widget-sized:is([data-more-top], [data-more-foot]) > section > .glass-card > .card-scroll {
+    --fade-rows: linear-gradient(to bottom, var(--fade-top, #000), #000 var(--fade), #000 calc(100% - var(--fade)), var(--fade-foot, #000));
+    -webkit-mask: linear-gradient(#000, #000) 100% 0 / 0.75rem 100% no-repeat, var(--fade-rows);
+    mask: linear-gradient(#000, #000) 100% 0 / 0.75rem 100% no-repeat, var(--fade-rows);
+  }
+  /* The mark on the edge there's more past (widgets/SizedCell.tsx): what the
+     fade cuts shows it, and a card cut between two rows has nothing to fade.
+     Half over the edge, so it covers little, of the page's own color to be
+     read over any row and any design. */
+  .widget-sized {
+    position: relative;
+  }
+  .more-mark {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    display: none;
+    height: 1.125rem;
+    min-width: 2rem;
+    translate: -50% -50%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding-inline: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
+    border-radius: 999px;
+    background: var(--background);
+    color: color-mix(in srgb, var(--fg) 70%, var(--background));
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .more-mark[data-end="top"] {
+    top: var(--card-top, 0);
+  }
+  .more-mark[data-end="foot"] {
+    top: 100%;
+  }
+  .widget-sized[data-more-top] > .more-mark[data-end="top"],
+  .widget-sized[data-more-foot] > .more-mark[data-end="foot"] {
+    display: flex;
   }
   .widget-sized > section > .widget-tiles,
   .widget-sized.look-fill-none.look-borderless > section > .glass-card {
