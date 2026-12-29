@@ -2739,8 +2739,10 @@ async function sectionsPhase(run) {
     const frame = page.getByRole("group", { name: "Films, section" });
     await frame.waitFor({ timeout: 5_000 });
     // The fourth card, by a mouse, to the end of the section's row, past its
-    // second. The page has settled where the new title was brought into sight.
+    // second. The page has settled where the new title was brought into sight,
+    // and is scrolled until the card is clear of the editor's bar.
     await page.waitForTimeout(700);
+    await page.evaluate(() => window.scrollBy({ top: 200, behavior: "instant" }));
     const from = await card("sec-d").boundingBox();
     const to = await card("sec-c").boundingBox();
     const row = await frame.boundingBox();
