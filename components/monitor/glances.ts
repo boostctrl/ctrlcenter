@@ -25,17 +25,23 @@ import { clusterUse, proxmoxBackupsUnsure, proxmoxPartsNotRead, proxmoxProblemLi
 import { HELD_CARD, counted, grouped, haLead, haTrouble } from "@/lib/services/homeassistant-health";
 
 // A service's tile visual — chosen so it always means something:
-//   spark    — a line sparkline over a per-unit series (AdGuard query volume)
+//   spark    — a line sparkline over a per-unit series (AdGuard query volume),
+//              and `said`, what it's of
 //   days     — a 7-day activity strip, normalized, each day's initial under
 //              its bar (Sonarr/Radarr recent grabs); `days` are "Mon", "Tue"
-//   segments — a stacked breakdown bar (Seerr pending/processing/available);
+//   segments — a stacked breakdown bar (Seerr pending/processing/available,
+//              and the rest, so its parts come to its total, #1355);
 //              `said`, the part whose count is the tile's headline
 export type GlanceVisual =
-  | { kind: "spark"; values: number[] }
+  | { kind: "spark"; values: number[]; said: string }
   | { kind: "days"; values: number[]; days: string[] }
   | { kind: "segments"; parts: { value: number; tone: SegmentTone }[]; said?: SegmentTone };
 
-export type SegmentTone = "pending" | "processing" | "available";
+export type SegmentTone = "pending" | "processing" | "available" | "closed" | "other";
+
+// Seerr's requests that are none of its three: declined, or failed.
+export const seerrRest = (d: Pick<ServiceSnapshotMap["seerr"], "pending" | "processing" | "available" | "totalRequests">): number =>
+  Math.max(0, d.totalRequests - d.pending - d.processing - d.available);
 
 // A service's glance:
 //   center  — the headline token (the ring center, or the badge number)
@@ -218,6 +224,7 @@ export const GLANCES: {
       { value: d.pending, tone: "pending" },
       { value: d.processing, tone: "processing" },
       { value: d.available, tone: "available" },
+      { value: seerrRest(d), tone: "closed" },
     ];
     // Requests waiting for approval are the ones to act on, so they lead
     // when there are any (#868): "3 waiting", with the first of them. With
@@ -351,7 +358,7 @@ export const GLANCES: {
           ? [line(d.topBlocked[0].domain)]
           : []),
     ],
-    visual: d.series.length > 1 ? { kind: "spark", values: d.series } : undefined,
+    visual: d.series.length > 1 ? { kind: "spark", values: d.series, said: `Queries${d.windowLabel ? `, ${d.windowLabel}` : ""}` } : undefined,
   }),
   unifi: (d) => {
     const { total, wireless } = d.clients;
@@ -863,6 +870,8 @@ export const PUBLIC_GLANCES: {
         { value: d.pending, tone: "pending" },
         { value: d.processing, tone: "processing" },
         { value: d.available, tone: "available" },
+        // Not what became of them, to anyone who isn't an admin.
+        { value: seerrRest(d), tone: "other" },
       ],
       said: d.pending > 0 ? "pending" : "processing",
     },
@@ -916,7 +925,7 @@ export const PUBLIC_GLANCES: {
       d.protectionEnabled ? `${formatCount(d.totalQueries)} queries` : "Protection off",
       ...(d.avgProcessingMs != null ? [`${d.avgProcessingMs.toFixed(0)} ms avg`] : []),
     ],
-    visual: d.series.length > 1 ? { kind: "spark", values: d.series } : undefined,
+    visual: d.series.length > 1 ? { kind: "spark", values: d.series, said: "Queries over time" } : undefined,
   }),
   unifi: (d) => {
     const { total, wireless } = d.clients;

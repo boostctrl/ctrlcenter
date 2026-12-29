@@ -73,6 +73,8 @@ what you changed under Permissions doesn't carry back.
 - **The board editor asks before you lose a change that couldn't be saved** (#1392, #1386), by a link, its Board menu or Back, as it did by *Done*.
 - **The search finds Customize and the layout editor** (#1392), by “customize”, “layout” or “edit this dashboard”.
 - **The board editor fits an upright tablet, and starts an empty board** (#1392, #1386): its bar shows every button there, and *Add widget* is where the cards go. A card has one name on both sides of Customize, and stays wide enough to read.
+- **Seerr's Available counts the requests it has finished** (#1355), which a current Seerr counts apart: it could say 1 of 41. The bar shows the declined and failed ones too, so its parts come to the total.
+- **More can be read on a tablet** (#1355): a news card's headlines and an integration's lines take two lines on a touch screen, AdGuard Home's chart says what it's of, and turning the tablet keeps the card you were reading in view.
 
 ### Security
 

@@ -29,7 +29,8 @@ export type SeerrRequestStatus =
   | "declined"
   | "approved"
   | "processing"
-  | "available";
+  | "available"
+  | "failed";
 
 export type SeerrRequest = {
   // The request's id — what the approve/decline actions target (#202). A row
@@ -54,6 +55,7 @@ export type SeerrSnapshot = {
   pending: number;
   processing: number;
   available: number;
+  // All of them: what's none of the three was declined, or failed.
   totalRequests: number;
   requests: SeerrRequest[];
 };
@@ -73,12 +75,17 @@ type RawCount = {
   approved?: number;
   processing?: number;
   available?: number;
+  completed?: number;
   total?: number;
 };
+// Seerr turns a request into a completed one once what it asked for is there,
+// and counts only the others as available: "Available" said 1 of 41.
+const availableOf = (c: RawCount) => num(c.available) + num(c.completed);
 type RawRequestPage = { results?: RawRequest[] };
 type RawRequest = {
   id?: number;
-  // 1 = pending approval, 2 = approved, 3 = declined.
+  // 1 = pending approval, 2 = approved, 3 = declined, 4 = failed,
+  // 5 = completed: what it asked for is there.
   status?: number;
   type?: string;
   createdAt?: string;
@@ -120,6 +127,8 @@ const toMs = (s?: string): number | null => {
 export function requestStatus(raw: RawRequest): SeerrRequestStatus {
   if (raw.status === 3) return "declined";
   if (raw.status === 1) return "pending";
+  if (raw.status === 4) return "failed";
+  if (raw.status === 5) return "available";
   const media = raw.is4k === true ? (raw.media?.status4k ?? raw.media?.status) : raw.media?.status;
   if (media === 5) return "available";
   if (raw.status === 2 || media === 4 || media === 3) return "processing";
@@ -210,7 +219,7 @@ export async function getSeerrSnapshot(cfg: SeerrConfig): Promise<SeerrSnapshot>
   return {
     pending: num(count.pending),
     processing: num(count.processing),
-    available: num(count.available),
+    available: availableOf(count),
     totalRequests: num(count.total),
     requests,
   };
@@ -258,7 +267,7 @@ export async function getSeerrDetail(cfg: SeerrConfig): Promise<SeerrDetail> {
   return {
     pending: num(count.pending),
     processing: num(count.processing),
-    available: num(count.available),
+    available: availableOf(count),
     totalRequests: num(count.total),
     requests,
     waiting,

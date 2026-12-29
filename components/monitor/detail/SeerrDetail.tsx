@@ -25,7 +25,7 @@ import {
   type Tone,
 } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
-import type { SegmentTone } from "../glances";
+import { seerrRest, type SegmentTone } from "../glances";
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
@@ -40,6 +40,7 @@ const STATUS: Record<SeerrRequestStatus, { tone: Tone; label: string }> = {
   processing: { tone: "info", label: "Processing" },
   available: { tone: "up", label: "Available" },
   declined: { tone: "muted", label: "Declined" },
+  failed: { tone: "down", label: "Failed" },
 };
 
 // A series' seasons in a few words (#800): "Season 2", "Seasons 1–3",
@@ -112,6 +113,7 @@ export default function SeerrDetail({
     { value: data.pending, tone: "pending" },
     { value: data.processing, tone: "processing" },
     { value: data.available, tone: "available" },
+    { value: seerrRest(data), tone: "closed" },
   ];
   // The latest requests, less those already listed as waiting.
   const waitingIds = new Set(data.waiting.map((r) => r.id));

@@ -322,7 +322,9 @@ function seerr(path, now, actions = actionState()) {
     // which the rows say too: from the list, so an approval here moves it
     // (#868: it stayed at 2 while the rows said 3, and 5 after two).
     const processing = requests.filter((r) => r.status === 2 && r.mediaStatus !== 5).length;
-    return { pending: n(1), approved: n(2), processing, available: 41, total: 52 };
+    // One it has finished is completed, and no longer counted as available.
+    const [available, completed] = [n(2) - processing, 38];
+    return { pending: n(1), approved: n(2), declined: n(3), processing, available, completed, total: requests.length + completed + 4 };
   }
   if (path.startsWith("/api/v1/request?")) {
     const filter = new URL(path, "http://x").searchParams.get("filter");

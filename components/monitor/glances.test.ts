@@ -377,6 +377,14 @@ describe("Seerr's glance", () => {
     expect(PUBLIC_GLANCES.seerr(seerr(0), NOW)).toMatchObject({ center: "2", caption: "processing", lines: ["None waiting", "52 requests"] });
   });
 
+  // #1355: "52 requests" over parts that came to 45, with nothing of the rest.
+  it("has the rest of the requests in its bar, named for the admin alone", () => {
+    const rest = (g: { visual?: unknown }) => (g.visual as { parts: { value: number; tone: string }[] }).parts.at(-1);
+    expect(rest(GLANCES.seerr(seerr(3), NOW))).toEqual({ value: 7, tone: "closed" });
+    expect(rest(PUBLIC_GLANCES.seerr(seerr(3), NOW))).toEqual({ value: 7, tone: "other" });
+    expect(rest(GLANCES.seerr({ ...seerr(3), totalRequests: 0 }, NOW))).toEqual({ value: 0, tone: "closed" });
+  });
+
   // #1355: "3 waiting" was the headline, and in the bar's key.
   it("says which part of its bar the headline has counted", () => {
     for (const g of [GLANCES, PUBLIC_GLANCES]) {

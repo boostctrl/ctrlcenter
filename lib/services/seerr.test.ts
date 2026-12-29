@@ -121,6 +121,14 @@ describe("getSeerrSnapshot", () => {
     expect(snap.requests[1].title).toBe("Show 95396");
   });
 
+  // #1355: Seerr leaves a request out of `available` once it's completed.
+  it("counts the requests Seerr has completed as available", async () => {
+    stubApi({ count: { pending: 3, approved: 5, processing: 4, declined: 2, available: 1, completed: 40, total: 52 } });
+    expect(await getSeerrSnapshot(CFG)).toMatchObject({ processing: 4, available: 41, totalRequests: 52 });
+    const { getSeerrDetail } = await import("./seerr");
+    expect((await getSeerrDetail(CFG)).available).toBe(41);
+  });
+
   it("maps a 403 to an invalid-key message", async () => {
     stubApi({ fail: (url) => (url.includes("/request/count") ? 403 : null) });
     await expect(getSeerrSnapshot(CFG)).rejects.toThrow("Invalid API key");
@@ -163,6 +171,11 @@ describe("requestStatus", () => {
     expect(requestStatus({ status: 1 })).toBe("pending");
     expect(requestStatus({ status: 2, media: { status: 5 } })).toBe("available");
     expect(requestStatus({ status: 2, media: { status: 3 } })).toBe("processing");
+  });
+
+  it("says what became of one that failed, or is completed", () => {
+    expect(requestStatus({ status: 4, media: { status: 3 } })).toBe("failed");
+    expect(requestStatus({ status: 5, media: { status: 7 } })).toBe("available");
   });
 
   // #1072: Seerr's count calls every approved request processing until its

@@ -233,8 +233,16 @@ describe("Complication", () => {
     expect(screen.queryByRole("group")).toBeNull();
   });
 
+  // #1355: nothing said what AdGuard Home's line was of.
+  it("says what its line is of", () => {
+    const { container } = render(<Complication label="AdGuard Home" state="live" center="13%" caption="blocked" lines={["51k queries"]} visual={{ kind: "spark", values: [1, 4, 2], said: "Queries, last 24 hours" }} />);
+    expect(container.textContent).toContain("Queries, last 24 hours");
+  });
+
   it("still keeps a live tile's lines to their room", () => {
     render(<Complication label="Sonarr" state="live" center="14" caption="this week" lines={["Severance"]} />);
-    expect(screen.getByText("Severance").className).toMatch(/\boff-small:truncate\b/);
+    expect(screen.getByText("Severance").className).toMatch(/\boff-small:not-pointer-coarse:truncate\b/);
+    // A finger can't ask for the rest (#1355).
+    expect(screen.getByText("Severance").className).toMatch(/\boff-small:pointer-coarse:line-clamp-2\b/);
   });
 });

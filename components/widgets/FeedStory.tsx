@@ -30,8 +30,10 @@ export default function FeedStory({ story, pictures }: { story: CardStory; pictu
     <>
       <span className="min-w-0 flex-1">
         {/* `relative` holds the unseen word in the line: past a cut title's
-            end it made the card scroll sideways. */}
-        <span className={`relative block truncate text-sm type-wrap ${pictures ? "@md:line-clamp-2 @md:whitespace-normal" : ""} ${read ? "text-ink-55" : "text-ink-80"}`}>
+            end it made the card scroll sideways. On a phone, and any screen
+            that's touched, a headline takes two lines: half a tablet's width
+            cut five of six to one (#1355), with no tooltip to read. */}
+        <span className={`relative block truncate text-sm type-wrap on-phone:line-clamp-2 on-phone:whitespace-normal pointer-coarse:line-clamp-2 pointer-coarse:whitespace-normal ${pictures ? "@md:line-clamp-2 @md:whitespace-normal" : ""} ${read ? "text-ink-55" : "text-ink-80"}`}>
           {story.title}
           {read && <span className="sr-only">, read</span>}
         </span>

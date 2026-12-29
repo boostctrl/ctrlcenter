@@ -54,6 +54,7 @@ import { FOLDS_KEY, foldKey, setFold, useFolds } from "./areaFolds";
 // visitors never download the editors.
 const WidgetPanel = dynamic(() => import("./WidgetPanel"), { ssr: false });
 import { PackFirst, useGridLayout } from "./useGridLayout";
+import { useKeepPlace } from "./useKeepPlace";
 import { PREPACKED_SCRIPT, prepackScript } from "./packGrid";
 import { useAnnouncer } from "./useAnnouncer";
 import { useCopies } from "./useCopies";
@@ -347,6 +348,7 @@ export default function Dashboard({
     // And a section folded or opened (#829).
     `|${(layout.areas ?? []).map((a) => (heldOpen(a.id) || isOpen(a) ? 1 : 0)).join("")}`;
   useGridLayout(gridRef, layout.gap, gridSignature, phoneView);
+  useKeepPlace(gridRef, editing || kiosk);
 
 
   // What a card is called on both of Customize's sides (#1392): the type's

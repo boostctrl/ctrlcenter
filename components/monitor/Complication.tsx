@@ -132,12 +132,14 @@ export default function Complication({
         {lines.map((text, i) => (
           <span
             key={i}
-            // Two lines on a phone rather than one cut short (#772). Why it
+            // Two lines on a phone rather than one cut short (#772), and on
+            // any screen that's touched, which never shows the tooltip with
+            // the rest (#1355). Why it
             // can't be reached is said whole, at any width (#916: "Use a
             // status page's address, …/st…" ended there, with the rest only
             // in a tooltip).
             className={`${
-              state === "unreachable" ? "[overflow-wrap:anywhere]" : "on-small:line-clamp-2 on-small:[overflow-wrap:anywhere] off-small:truncate"
+              state === "unreachable" ? "[overflow-wrap:anywhere]" : "on-small:line-clamp-2 on-small:[overflow-wrap:anywhere] off-small:pointer-coarse:line-clamp-2 off-small:pointer-coarse:[overflow-wrap:anywhere] off-small:not-pointer-coarse:truncate"
             } ${lineInk(i === 0)}`}
             title={text}
           >
@@ -309,7 +311,14 @@ function NumberBadge({
 }
 
 function Visual({ visual }: { visual: GlanceVisual }) {
-  if (visual.kind === "spark") return <Sparkline data={visual.values} className="mt-1.5 h-4 w-full" />;
+  // What the line is of (#1355): nothing said AdGuard's was its queries.
+  if (visual.kind === "spark")
+    return (
+      <>
+        <Sparkline data={visual.values} className="mt-1.5 h-4 w-full" />
+        <span className="text-[11px] leading-4 text-ink-45">{visual.said}</span>
+      </>
+    );
   if (visual.kind === "days") return <DayStrip values={visual.values} days={visual.days} className="mt-1.5 h-5 gap-1" />;
   // Its key under it, so its colours say what they are (#1173).
   return (
