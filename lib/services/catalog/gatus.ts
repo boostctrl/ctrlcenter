@@ -1,7 +1,8 @@
 // Gatus: its API's endpoint statuses, each with its latest result only
 // (pageSize=1); an endpoint is failing when that result failed its
 // conditions. Open unless its configuration sets security.basic, which it
-// then asks for as basic auth. Its answers don't say its version.
+// then asks for as basic auth. Its answers don't say its version. Until its
+// first check is done, or with suites alone, it lists no endpoints.
 import { defineLite } from "./schema";
 
 export const gatus = defineLite({
@@ -22,7 +23,7 @@ export const gatus = defineLite({
   requests: {
     statuses: { path: "/api/v1/endpoints/statuses?pageSize=1" },
   },
-  probe: { from: "statuses", expect: "$[0].key" },
+  probe: { from: "statuses", expect: "$[0].key", emptyList: true },
   fields: [
     { label: "Up", from: "statuses", path: "$[*].results[-1].success", reduce: "count", where: "== true" },
     { label: "Endpoints", from: "statuses", path: "$[*]", reduce: "count" },

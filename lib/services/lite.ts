@@ -37,8 +37,9 @@ import type { ResolvedIntegration } from "./resolve";
 // proportion, 0 to 1, when it is a percentage: the tile's ring.
 export type LiteSnapshot = {
   // `one`: the label for one of it, where that differs; `of`, the field
-  // it's a part of (the definition's).
-  fields: { label: string; one?: string; of?: string; value: string | null; number: number | null }[];
+  // it's a part of (the definition's). `note`: what's said where there's none
+  // of it, or it isn't reported (the definition's `none` and `missing`).
+  fields: { label: string; one?: string; of?: string; value: string | null; number: number | null; note?: string }[];
   share: number | null;
   // `warn`: an amber rule's (the definition's `warn`), worth a look.
   // `level`: how many a counting rule found, so an alert can say when it
@@ -312,22 +313,29 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
   const fields = def.fields.map((f) => {
     const value = readMeasure(f, replies, rates);
     const number = asNumber(value);
+    const note = number === 0 ? f.none : number === null ? f.missing : undefined;
     return {
       label: f.label,
       ...(f.one ? { one: f.one } : {}),
       ...(f.of ? { of: f.of } : {}),
       value: formatLiteValue(value, f.format, f.decimals, f.scale),
       number: number === null ? null : number * (f.scale ?? 1),
+      ...(note ? { note } : {}),
     };
   });
   const trouble: LiteSnapshot["trouble"] = [];
   const unread: number[] = [];
+  // A list that's empty while the service starts (Gatus, before its first
+  // check) says nothing of what was failing in it: a warning would be called
+  // resolved, and sent again.
+  const nothingYet = isEmptyList(def, replies[def.probe.from]);
   for (const [index, rule] of def.health.entries()) {
     // Unread: its request didn't answer, or the reply doesn't hold what it
     // reads (Deluge's `result: null` beside an error). Neither tripped nor
     // clear, so a warning on it isn't called resolved. A count of nothing
     // is 0, which is a reading.
-    const value = answered(rule, replies) && (!rule.per || answered({ from: rule.per.from ?? rule.from }, replies)) ? readMeasure(rule, replies, rates) : undefined;
+    const there = !(nothingYet && rule.from === def.probe.from);
+    const value = there && answered(rule, replies) && (!rule.per || answered({ from: rule.per.from ?? rule.from }, replies)) ? readMeasure(rule, replies, rates) : undefined;
     if (value === undefined) {
       unread.push(index);
       continue;
@@ -870,6 +878,11 @@ function probeMeasure(def: LiteDefinition, from: string): Measure {
   return typeof expect === "string" && !expect.trimStart().startsWith("$") ? { from, metric: expect, reduce: "first" } : { from, path: expect };
 }
 
+// Whether an answer is the service's: what it expects is there, or it's an
+// empty list where that's one too.
+const isEmptyList = (def: LiteDefinition, data: unknown): boolean => def.probe.emptyList === true && Array.isArray(data) && data.length === 0;
+const isIts = (def: LiteDefinition, data: unknown): boolean => readMeasure(probeMeasure(def, "p"), { p: data }) !== undefined || isEmptyList(def, data);
+
 function firstSeries(metric: string, data: unknown) {
   const selector = parseSelector(metric);
   return "error" in selector ? undefined : selectSeries(data, selector)?.[0];
@@ -934,7 +947,7 @@ async function readAll(type: LiteServiceId, def: LiteDefinition, cfg: LiteConfig
     })
   );
   const replies = Object.fromEntries(results);
-  if (readMeasure(probeMeasure(def, def.probe.from), replies) === undefined) throw new ServiceError(notThis(def));
+  if (!isIts(def, replies[def.probe.from])) throw new ServiceError(notThis(def));
   return replies;
 }
 
@@ -975,7 +988,7 @@ export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<P
   try {
     const result = await runProbe(type, async () => {
       const data = await fetchRequest(def, cfg, def.probe.from, holder);
-      if (readMeasure(probeMeasure(def, "p"), { p: data }) === undefined) {
+      if (!isIts(def, data)) {
         throw new ServiceError(notThis(def) + foundInstead(type, def, data));
       }
       if (def.probe.signedIn) await fetchRequest(def, cfg, def.probe.signedIn, holder);

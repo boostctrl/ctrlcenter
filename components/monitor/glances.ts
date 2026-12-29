@@ -541,9 +541,11 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   const told = d.trouble.filter((t) => audience !== "public" || !t.warn);
   const said = told.filter((t) => !isHead(t.text)).map((t) => t.text);
   const wrong = red.find((text) => !isHead(text));
-  // The three a card has room for; a fifth field is read beside them.
+  // The three a card has room for; a fifth field is read beside them. Ahead
+  // of them, that there's none of what the headline counts.
+  const none = head?.number === 0 && head.note ? [head.note] : [];
   const figures = rest.slice(0, 3).flatMap((f) => {
-    if (f.value === null) return [];
+    if (f.value === null) return admin && f.note ? [f.note] : [];
     // Not a second time: "Down 1" under "1 monitor is down", "Servers down
     // 1" under "1 server is down behind it" (#1159).
     if (said.some((t) => saysFigure(t, f.value!, f.label))) return [];
@@ -575,7 +577,7 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     room -= 1;
     return [line(t.text), namesLine(t)];
   }).slice(0, 3);
-  const lines = [...problems, ...playing, ...fitted(figures, Math.max(playing.length > 0 ? 1 : 0, 3 - problems.length - playing.length))];
+  const lines = [...problems, ...playing, ...fitted([...none, ...figures], Math.max(playing.length > 0 ? 1 : 0, 3 - problems.length - playing.length))];
   // The headline's unit goes to its caption, so the number fits its badge:
   // "912 Mbps" reads 912 over "Mbps download", and "8.7k/s" 8.7k over
   // "requests a second" (#818's try-out: "8.8k…").

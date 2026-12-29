@@ -138,6 +138,12 @@ const field = z.object({
   // Multiplied in before formatting (a kilobyte figure to bytes: 1024).
   scale: z.number().positive().optional(),
   decimals: z.number().int().min(0).max(3).optional(),
+  // What its card says first when a headline of what's kept is 0: "No recipes
+  // yet", where the next figure led, "Categories 0" (#1482).
+  none: z.string().min(1).max(34).optional(),
+  // What its line says to an admin when the service doesn't report it, where
+  // that's how it was set up: left out, nothing said it was missing (#1482).
+  missing: z.string().min(1).max(34).optional(),
 });
 
 // What names each thing a rule counts (#1160), read from inside it: a path in
@@ -298,8 +304,10 @@ export const liteDefinitionSchema = z
     // but for one that also reports `unless`, the figure itself.
     // `server`: the server's own id, so two integrations connected to one
     // media server count its streams once (lib/streams.ts, #1357).
+    // `emptyList`: a list with nothing in it is its answer too (#1482).
     probe: z.object({
       from: z.string(),
+      emptyList: z.boolean().optional(),
       expect: z.union([jsonPath, z.array(jsonPath).min(1).max(3), metricSelector]),
       version: z.union([jsonPath, z.object({ metric: metricSelector, label: z.string().min(1) })]).optional(),
       signedIn: z.string().optional(),

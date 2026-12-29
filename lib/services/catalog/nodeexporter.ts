@@ -56,7 +56,7 @@ export const nodeexporter = defineLite({
     },
     { label: "Memory", from: "metrics", metric: "node_memory_MemAvailable_bytes", per: { metric: "node_memory_MemTotal_bytes" }, complement: true, format: "ratio", decimals: 0 },
     { label: "Load (5 min)", from: "metrics", metric: "node_load5", decimals: 2 },
-    { label: "Root disk", ...ROOT_USED, format: "ratio", decimals: 0 },
+    { label: "Root disk", ...ROOT_USED, format: "ratio", decimals: 0, missing: "Can't see the root disk" },
   ],
   health: [{ ...ROOT_USED, test: ">= 0.95", says: "The root disk is over 95% full" }],
 });

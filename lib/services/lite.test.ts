@@ -275,6 +275,21 @@ describe("requests", () => {
     await expect(run(d)).rejects.toThrow("Is the URL an Immich?");
   });
 
+  // #1482: Gatus lists no endpoints until its first check is done, or with
+  // suites alone, and read as something else.
+  it("takes an empty list for a Gatus with nothing to show, and nothing else for one", async () => {
+    answer = () => ok([]);
+    expect(await probeLite("gatus", cfg)).toEqual({ ok: true, detail: "Gatus" });
+    const empty = await getLiteSnapshot("gatus", cfg);
+    expect(empty.fields.map((f) => f.value)).toEqual(["0", "0"]);
+    // It says nothing of one that was failing: that's neither over nor new.
+    expect([empty.trouble, empty.unread]).toEqual([[], [0]]);
+    for (const other of [{}, [{ id: 1 }], null]) {
+      answer = () => ok(other);
+      expect(await probeLite("gatus", cfg)).toEqual({ ok: false, error: "Is the URL a Gatus?" });
+    }
+  });
+
   // #1368: Tdarr gives its status to anyone, so a wrong key passed.
   it("probes what wants the key too, where the service answers the rest to anyone", async () => {
     const saved = LITE_CATALOG.immich;
@@ -982,7 +997,7 @@ app_build_info{version="1.8.2"} 1
     const own = `node_filesystem_size_bytes{mountpoint="/etc/hosts"} 100\nnode_filesystem_avail_bytes{mountpoint="/etc/hosts"} 40\n`;
     const read = mapLiteSnapshot(LITE_CATALOG.nodeexporter, { metrics: parsePrometheus(own) });
     expect(read.trouble).toEqual([]);
-    expect(read.fields.find((f) => f.label === "Root disk")).toMatchObject({ value: null });
+    expect(read.fields.find((f) => f.label === "Root disk")).toMatchObject({ value: null, note: "Can't see the root disk" });
     // The host's root mounted, without its PIDs: the container's files show
     // beside a root disk that is the host's.
     expect(await exporter("nas", root, inContainer)).toEqual({ ok: true, detail: "Node exporter 1.13.1 on nas" });

@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import type { ArrHealthItem } from "@/lib/services/arr";
 import { GLANCES, PUBLIC_GLANCES, arrWeek, liteGlance } from "./glances";
+import { LITE_CATALOG } from "@/lib/services/catalog";
 import { listNames } from "@/lib/services/catalog/schema";
+import { mapLiteSnapshot } from "@/lib/services/lite";
 import type { LiteSnapshot } from "@/lib/services/registry";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
@@ -285,6 +287,20 @@ describe("a lighter integration's tile", () => {
     for (const audience of ["member", "public", undefined] as const) {
       expect(JSON.stringify(liteGlance({ fields, share: null, trouble: two }, audience))).not.toMatch(/api@file|web@docker/);
     }
+  });
+  // #1482: an empty Mealie was headed "Categories 0", and a node exporter that
+  // can't see the host's disk left it out without a word.
+  it("says there's none of what it counts, and to an admin what it isn't told", () => {
+    const mealie = (n: number) => ({ fields: mapLiteSnapshot(LITE_CATALOG.mealie, { stats: { totalRecipes: n, totalCategories: 0, totalTags: 0, totalUsers: 1 } }).fields, share: null, trouble: [] });
+    expect(liteGlance(mealie(0), "public").lines).toEqual(["No recipes yet", "Categories 0", "Tags 0 · Users 1"]);
+    expect(liteGlance(mealie(3)).lines).toEqual(["Categories 0", "Tags 0", "Users 1"]);
+    const host = {
+      fields: [{ label: "CPU", value: "4%", number: 0.04 }, { label: "Memory", value: "41%", number: 0.41 }, { label: "Root disk", value: null, number: null, note: "Can't see the root disk" }],
+      share: null,
+      trouble: [],
+    };
+    expect(liteGlance(host, "admin").lines).toEqual(["Memory 41%", "Can't see the root disk"]);
+    expect(liteGlance(host, "member").lines).toEqual(["Memory 41%"]);
   });
   // #1482: "Home/Router, Home/NAS web UI, Med…", and no "2 more".
   it("names as many as fit whole, and counts the rest", () => {

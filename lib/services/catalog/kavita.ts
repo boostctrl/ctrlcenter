@@ -25,7 +25,7 @@ export const kavita = defineLite({
   },
   probe: { from: "info", expect: "$.kavitaVersion", version: "$.kavitaVersion" },
   fields: [
-    { label: "Series", from: "stats", path: "$.seriesCount", format: "compact" },
+    { label: "Series", from: "stats", path: "$.seriesCount", format: "compact", none: "No series yet" },
     { label: "Volumes", from: "stats", path: "$.volumeCount", format: "compact" },
     { label: "Files", from: "stats", path: "$.totalFiles", format: "compact" },
     { label: "Size", from: "stats", path: "$.totalSize", format: "bytes" },
