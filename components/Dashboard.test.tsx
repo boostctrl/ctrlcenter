@@ -2260,7 +2260,7 @@ describe("Just for me and For everyone, each about its own (#1392)", () => {
       instances: { ...DATA.instances, favorites: { type: "favorites" }, apps: { type: "apps", title: "Media", filter: { group: "", tag: "", private: "show" } } },
     }) as unknown as HomeData;
   type Row = { id: string; type: "favorites" | "apps" | "notes"; area?: string };
-  const show = (rows: Row[], { data = some(), ownHome = true }: { data?: HomeData; ownHome?: boolean } = {}) =>
+  const show = (rows: Row[], { data = some(), ownHome = true, homeIsMine }: { data?: HomeData; ownHome?: boolean; homeIsMine?: boolean } = {}) =>
     render(
       <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} account={{ id: "sam", name: "Sam" }}>
         <EditModeProvider isAdmin>
@@ -2271,6 +2271,7 @@ describe("Just for me and For everyone, each about its own (#1392)", () => {
               boardName="Kitchen"
               isHome={ownHome}
               ownHome={ownHome}
+              homeIsMine={homeIsMine}
               widgets={rows.map((w) => ({ span: 24, hidden: false, ...w }))}
               areas={rows.some((w) => w.area) ? [{ id: "s", title: "Later", collapsed: true }] : undefined}
               data={data}
@@ -2377,5 +2378,13 @@ describe("Just for me and For everyone, each about its own (#1392)", () => {
     await choose(user, "Customize");
     expect(bar().textContent).toContain("There's nothing to pin or hide on Kitchen. Any card can be hidden on your home board.");
     expect(line()).toBe("Nothing on Kitchen yet.");
+  });
+
+  it("sends nobody to their home board to hide a card when that's My board", async () => {
+    const user = userEvent.setup();
+    show([], { ownHome: false, homeIsMine: true });
+    await choose(user, "Customize");
+    expect(bar().textContent).toContain("There's nothing to pin or hide on Kitchen.");
+    expect(bar().textContent).not.toContain("home board");
   });
 });

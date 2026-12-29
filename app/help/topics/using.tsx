@@ -233,9 +233,10 @@ export function Favorites() {
           <strong>Start board</strong>: the board the site&apos;s address
           opens for you, and where Home takes you, one of the site&apos;s or
           My board, once you&apos;ve made it. The site&apos;s first
-          board stays in the menu, at an address of its own. If nothing on
-          the one you chose is for you any more, the site&apos;s first opens
-          instead until something is. The same page
+          board stays in the menu, at an address of its own. If you chose one
+          of the site&apos;s and nothing on it is for you any more, the
+          first opens instead until something is; My board opens whatever
+          is on it. The same page
           lists what you hid with Customize, each with{" "}
           <strong>Show</strong>.
         </P>

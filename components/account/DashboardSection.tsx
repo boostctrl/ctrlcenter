@@ -179,7 +179,7 @@ export default function DashboardSection({
 // My board (#643): made here, then filled with the site's widgets, in
 // order. The menus list it once it's made, so the page loads again then.
 function MyBoardRow({ widgets, hiddenGroups }: { widgets: AccountWidget[]; hiddenGroups: string[] }) {
-  const { mine, setMine } = useMyDashboard();
+  const { mine, setMine, start } = useMyDashboard();
   const router = useRouter();
   const confirm = useConfirm();
   const [adding, setAdding] = useState("");
@@ -201,7 +201,10 @@ function MyBoardRow({ widgets, hiddenGroups }: { widgets: AccountWidget[]; hidde
   const hint = "A board only you see: your favorites first, then the widgets you choose from the site's boards. It is listed with the boards, marked Only you.";
   // Make my board goes once it's pressed, which left the keyboard on
   // nothing (#1102): it goes to what takes its place, the widget to add.
+  // Remove My board hands it back the same way.
   const made = useRef(false);
+  const removed = useRef(false);
+  const maker = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLSelectElement>(null);
   const empty = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -209,12 +212,17 @@ function MyBoardRow({ widgets, hiddenGroups }: { widgets: AccountWidget[]; hidde
       made.current = false;
       (picker.current ?? empty.current)?.focus();
     }
+    if (!mine && removed.current) {
+      removed.current = false;
+      maker.current?.focus();
+    }
   }, [mine]);
 
   if (!mine) {
     return (
       <Row label="My board" hint={hint}>
         <button
+          ref={maker}
           type="button"
           onClick={async () => {
             // The menus list it once the account has it.
@@ -296,16 +304,18 @@ function MyBoardRow({ widgets, hiddenGroups }: { widgets: AccountWidget[]; hidde
             onClick={async () => {
               const ok = await confirm({
                 title: "Remove My board?",
-                message: "Its list of widgets goes. The widgets stay on the site's boards, and your favorites stay yours.",
-                confirmLabel: "Remove my board",
+                message: `Its list of widgets goes. The widgets stay on the site's boards, and your favorites stay yours.${start === MY_BOARD_ID ? " It's your start board, so the site's first opens for you instead." : ""}`,
+                confirmLabel: "Remove My board",
                 danger: true,
               });
               if (!ok) return;
+              removed.current = true;
               if (await track(setMine(null))) router.refresh();
+              else removed.current = false;
             }}
             className={buttonClasses("ghost", "sm")}
           >
-            Remove my board
+            Remove My board
           </button>
         </div>
         <SaveNote note={note} />

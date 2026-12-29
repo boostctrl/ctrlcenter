@@ -973,10 +973,10 @@ describe("My account: one page for your own settings (#638)", () => {
     await user.click(dash.getByRole("button", { name: "Take World clocks off My board" }));
     expect(stored()).toEqual(["media"]);
     expect(dash.getByRole("link", { name: "Open My board" }).getAttribute("href")).toBe("/mine");
-    await user.click(dash.getByRole("button", { name: "Remove my board" }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove my board" }));
+    await user.click(dash.getByRole("button", { name: "Remove My board" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove My board" }));
     expect(stored()).toBeUndefined();
-    dash.getByRole("button", { name: "Make my board" });
+    await waitFor(() => expect(document.activeElement).toBe(dash.getByRole("button", { name: "Make my board" })));
   });
 
   // #1219: the board they arranged wasn't one they could start on.
@@ -990,8 +990,9 @@ describe("My account: one page for your own settings (#638)", () => {
     await user.click(dash.getByRole("button", { name: "Make my board" }));
     await user.selectOptions(start(), "My board (only you)");
     expect(stored()).toBe("@mine");
-    await user.click(dash.getByRole("button", { name: "Remove my board" }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove my board" }));
+    await user.click(dash.getByRole("button", { name: "Remove My board" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("It's your start board, so the site's first opens for you instead.");
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove My board" }));
     expect(stored()).toBeUndefined();
     expect((start() as HTMLSelectElement).value).toBe("");
   });

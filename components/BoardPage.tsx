@@ -294,6 +294,7 @@ export default async function BoardPage({
         boardId={board.id}
         isHome={!mine && board.id === config.boards[0].id}
         ownHome={!viewing && !mine && here === "/"}
+        homeIsMine={startsOnMine}
         boardName={boardName(board)}
         widgets={inKnownAreas(widgets, areas)}
         phone={phone}

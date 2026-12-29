@@ -132,6 +132,7 @@ export default function Dashboard({
   boardId,
   isHome,
   ownHome = false,
+  homeIsMine = false,
   boardName = "",
   boards = [],
   elsewhere = NOWHERE,
@@ -160,6 +161,8 @@ export default function Dashboard({
   // The board this account's / opens: its home, where Customize can hide
   // any card (#716).
   ownHome?: boolean;
+  // They start on My board (#1219), so no home board has cards to hide.
+  homeIsMine?: boolean;
   // Its name: a board other than the first shows it where the greeting goes
   // (#640), the site bar no longer saying which board this is.
   boardName?: string;
@@ -1469,7 +1472,7 @@ export default function Dashboard({
         <CustomizeBanner
           apps={renderContext.hasApps}
           cards={liveWidgets.some((w) => cardHideable(w.type, ownHome))}
-          home={ownHome}
+          home={ownHome || homeIsMine}
           boardName={boardName}
           who={who}
           onMyBoard={boardId === MY_BOARD_ID}
