@@ -196,11 +196,20 @@ describe("a name that says nothing of where it is", () => {
   });
 
   it("goes by the redirect of the server on their network, not of one the name reached before", async () => {
-    // The same port at ::1, where nothing redirects.
+    // The same port at ::1, where nothing redirects, or at 127.0.0.2 on a
+    // machine without IPv6, as a cloud session's is.
     const device = http.createServer((_req, res) => void res.writeHead(200).end("a device"));
-    await new Promise<void>((resolve) => device.listen(port, "::1", resolve));
+    const listens = (at: string) =>
+      new Promise<string>((resolve, reject) => {
+        device.once("error", reject);
+        device.listen(port, at, () => {
+          device.off("error", reject);
+          resolve(at);
+        });
+      });
+    const other = await listens("::1").catch(() => listens("127.0.0.2"));
     try {
-      answers = ["127.0.0.1", "::1"];
+      answers = ["127.0.0.1", other];
       otherSeen.length = 0;
       expect(await (await fetchFollowing(from("changing"), {}, 3_000)).text()).toBe("a device");
       expect(otherSeen).toHaveLength(0);
