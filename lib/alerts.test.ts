@@ -2376,6 +2376,92 @@ describe("trying failed deliveries again (#565)", () => {
       expect((await pendingDeliveries()).map((p) => p.title)).toEqual([names[1]]);
     });
 
+    // The review of #1364: one timeout settled the whole backlog as failed.
+    describe("when an Apprise server may or may not have passed it on", () => {
+      const timedOut = () => fetchMock.mockRejectedValueOnce(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }));
+      const apprise = () => config({ type: "apprise" });
+      const wait = async (cfg: ReturnType<typeof config>, titles: string[]) => {
+        for (const title of titles) await sendNotification(cfg, { title });
+      };
+      const waiting = async () => (await pendingDeliveries()).map((p) => p.title);
+
+      it.each([
+        ["a timeout", timedOut],
+        ["a 424", () => fetchMock.mockResolvedValueOnce(new Response(null, { status: 424 }))],
+      ])("sends it once more after %s, as one", async (_, fails) => {
+        const cfg = apprise();
+        await wait(cfg, ["One", "Two", "Three"]);
+        const from = fetchMock.mock.calls.length;
+        answer(200);
+        fails();
+        at(5);
+        await round(cfg);
+        expect(await waiting()).toEqual(["One", "Two", "Three"]);
+        expect((await lines()).map(([, how]) => how)).toEqual(["retrying", "retrying", "retrying"]);
+        at(10);
+        await round(cfg);
+        const [, again] = said(from);
+        expect(said(from)).toHaveLength(2);
+        for (const title of ["One", "Two", "Three"]) expect(again).toContain(title);
+        expect(await waiting()).toEqual([]);
+        expect((await lines()).map(([, how]) => how)).toEqual(["sent", "sent", "sent"]);
+      });
+
+      it("gives up on those it was sent twice for, and not on one that has joined them", async () => {
+        const cfg = apprise();
+        await wait(cfg, ["One", "Two"]);
+        const from = fetchMock.mock.calls.length;
+        timedOut();
+        at(5);
+        await round(cfg);
+        await wait(cfg, ["Three"]);
+        timedOut();
+        at(10);
+        await round(cfg);
+        expect(await waiting()).toEqual(["Three"]);
+        expect((await lines()).slice(1).map(([what, how]) => [what, how])).toEqual([
+          ["Two", "failed"],
+          ["One", "failed"],
+        ]);
+        answer(200);
+        at(15);
+        await round(cfg);
+        expect(said(from)).toHaveLength(3);
+        expect(await waiting()).toEqual([]);
+      });
+
+      it("keeps the order when there's more than one message's worth", async () => {
+        const cfg = apprise();
+        const names = Array.from({ length: 30 }, (_, i) => `Item${String(i + 1).padStart(2, "0")} went wrong`);
+        await wait(cfg, names);
+        const from = fetchMock.mock.calls.length;
+        fetchMock.mockImplementation(async () => new Response(null, { status: 200 }));
+        timedOut();
+        at(5);
+        await round(cfg);
+        expect(said(from)).toHaveLength(1);
+        at(10);
+        await round(cfg);
+        expect(said(from).slice(1).flatMap((m) => names.filter((n) => m.includes(n)))).toEqual(names);
+      });
+
+      it("keeps one that was kept until it's known to have gone", async () => {
+        const cfg = apprise();
+        answer(404);
+        await wait(cfg, ["One", "Two"]);
+        answer(200);
+        await sendTestAlert(cfg, "hook", site);
+        timedOut();
+        at(1);
+        await round(cfg);
+        expect(await waiting()).toEqual(["One", "Two"]);
+        at(2);
+        await round(cfg);
+        expect(await waiting()).toEqual([]);
+        expect((await lines()).filter(([, how]) => how === "sent").map(([what]) => what)).toEqual(expect.arrayContaining(["One", "Two"]));
+      });
+    });
+
     it("leaves out what its quiet hours hold", async () => {
       const cfg = config({ format: "discord", quiet: { enabled: true, start: "15:04", end: "16:00", hold: ["outages"] } });
       await down("a", cfg);

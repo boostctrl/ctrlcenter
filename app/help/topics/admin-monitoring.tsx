@@ -1082,8 +1082,11 @@ export function Alerts() {
           back before its down alert got through, the channel gets one note
           instead: &ldquo;Plex was down from 10:02 AM to 10:07 AM&rdquo;.
           Inbound webhook events and security notices are tried again the same
-          way. An Apprise server&apos;s answer that some of its services
-          already have the message ends it. What is waiting survives a restart.
+          way. An Apprise server that answers too late, or that some of its
+          services didn&apos;t take a message, may have passed it on, so a
+          single alert isn&apos;t sent again. A message about several is, once:
+          better told twice than not at all. What is waiting survives a
+          restart.
         </P>
       </Part>
       <Part title="Members' notifications">

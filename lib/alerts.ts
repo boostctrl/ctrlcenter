@@ -1059,6 +1059,9 @@ type Pending = {
   due?: "works" | "news";
   // How many of those tries failed just after something else got through.
   strikes?: number;
+  // It was in a message about several that may or may not have got there
+  // (#1364), which is sent once more.
+  unsure?: boolean;
   // How long CtrlCenter has been off since, for one that's only tried for its
   // hour (countStops).
   off?: number;
@@ -1589,6 +1592,14 @@ export async function retryDeliveries(
     };
     const keptDue = (p: Pending | undefined): p is Pending => !!p?.kept && !!p.due && (p.out.kind !== "alert" || config.enabled);
 
+    const markUnsure = (key: string, p: Pending): Pending => {
+      const book = pendingBook();
+      const held = book.get(key);
+      if (held) book.set(key, { ...held, unsure: true });
+      writeBook("deliveries", book);
+      return { ...p, unsure: true };
+    };
+
     // As many, from the oldest, as one message to the channel says in full.
     const fitting = (ch: AlertChannel, waiting: [string, Pending][]): [string, Pending][] => {
       let n = 1;
@@ -1602,6 +1613,12 @@ export async function retryDeliveries(
     // does one that has failed while others got through, before it's given up
     // on, after the rest. What the channel can't take ends the round. False
     // when there's one to send or none.
+    //
+    // An Apprise server that timed out, or answered that some service didn't
+    // take it, may have passed it on. A single alert is then let be, so as
+    // not to be told twice; but this may hold twenty that were never tried,
+    // so it's sent once more: together, as one repeat costs less than one
+    // each.
     const tryTogether = async (ch: AlertChannel): Promise<boolean> => {
       if (!takesSummaries(ch)) return false;
       const ready = new Set<string>();
@@ -1652,10 +1669,14 @@ export async function retryDeliveries(
           continue;
         }
         let more = result.ok || result.refused === true;
-        for (const [key, p] of batch) {
+        const unsure = !more && !result.retry && batch.length > 1;
+        for (const [key, was] of batch) {
           ready.delete(key);
-          if (p.kept) await settleKept(key, p, result, batch.length - 1);
-          else if (!(await settleQueued(key, p, result, batch.length - 1))) more = false;
+          const again = unsure && !was.unsure;
+          const p = again ? markUnsure(key, was) : was;
+          const outcome = again ? { ...result, retry: true } : result;
+          if (p.kept) await settleKept(key, p, outcome, batch.length - 1);
+          else if (!(await settleQueued(key, p, outcome, batch.length - 1))) more = false;
         }
         if (!more) return true;
       }
