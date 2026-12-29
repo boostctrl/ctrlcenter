@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { configSchema } from "@/lib/schema";
 import type { WallBoard } from "../WallScreen";
 import type { SiteBarCurrent } from "./SiteBar";
+import type { MenuPlace } from "./SiteBarClient";
 
-vi.mock("./SiteBarClient", () => ({ default: () => <nav>Site bar</nav> }));
+vi.mock("./SiteBarClient", () => ({ default: ({ boards }: { boards: MenuPlace[] }) => <nav>{boards.map((b) => [b.name, b.note].filter(Boolean).join(": ")).join(", ")}</nav> }));
 vi.mock("../WallScreen", () => ({ default: ({ boards }: { boards: WallBoard[] }) => <p>Wall screens: {boards.map((b) => b.name).join(", ")}</p> }));
 vi.mock("@/lib/account-prefs", () => ({ dashboardOf: async () => null }));
 const { default: SiteBar } = await import("./SiteBar");
@@ -34,5 +35,19 @@ describe("the way back to a wall screen, under the site bar", () => {
     signedIn.unmount();
     await show("board:home", { onBoard: true });
     expect(screen.queryByText(/Wall screens/)).toBeNull();
+  });
+});
+
+// #1343: the menu had nothing to tell one from the others by.
+describe("the boards in the menu", () => {
+  const boards = (isAdmin: boolean) => {
+    const site = { config, viewer: { account: { id: "sam", name: "Sam", groups: [] }, isAdmin }, isAdmin, access: { can: new Set(), who: isAdmin ? "admin" : "member" } } as unknown as Parameters<typeof SiteBar>[0]["site"];
+    return SiteBar({ site, current: null, here: "/" }).then((bar) => render(bar).getByRole("navigation").textContent);
+  };
+
+  it("are marked for an admin, where only admins see one, and for nobody else", async () => {
+    expect(await boards(true)).toBe("Home: Empty, Attic: Only admins");
+    cleanup();
+    expect(await boards(false)).toBe("Home");
   });
 });

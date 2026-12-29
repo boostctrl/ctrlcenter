@@ -496,6 +496,37 @@ describe("Dashboard with no apps on the site yet", () => {
   });
 });
 
+// #1343: My board had its title and no word on what goes on it, and a wall
+// screen a small line in a corner.
+describe("Dashboard with nothing on the board", () => {
+  const page = (boardId: string, widgets: { id: string; type: "notes" | "greeting" }[], over: object = {}, apps: unknown[] = [{ id: "plex", name: "Plex", subtitle: "", url: "https://plex.lan", icon: "", onBoards: true, group: "media", tags: [] }]) =>
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <EditModeProvider isAdmin={false}>
+          <CustomizeProvider>
+            <Dashboard boardId={boardId} boardName="My board" isHome={false} empty="plain" widgets={widgets.map((w) => ({ ...w, span: 24, hidden: false }))} data={{ ...DATA, apps } as unknown as HomeData} {...over} />
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    ).container.querySelector("[data-empty-board]");
+  const GREETING = { id: "greeting", type: "greeting" as const };
+
+  it("says so under My board's title until it has a card, and not on another board with one", () => {
+    expect(page(MY_BOARD_ID, [GREETING])?.textContent).toContain("Nothing on My board yet.");
+    cleanup();
+    expect(page(MY_BOARD_ID, [GREETING, { id: "notes-1", type: "notes" }])).toBeNull();
+    cleanup();
+    expect(page("kitchen", [GREETING])).toBeNull();
+  });
+
+  it("says so in the middle of a wall screen, with apps on the site or none", () => {
+    expect(page("kitchen", [], { kiosk: true })?.className).toContain("m-auto");
+    cleanup();
+    expect(page("kitchen", [], { kiosk: true }, [])?.className).toContain("m-auto");
+    expect(screen.queryByText("Nothing here yet.")).toBeNull();
+  });
+});
+
 // A calendar with an address, hidden for want of anything coming up, was said
 // to have none (#1322).
 describe("Dashboard's editor, a calendar that isn't on show", () => {

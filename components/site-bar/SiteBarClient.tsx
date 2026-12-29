@@ -27,8 +27,8 @@ import ReauthDialog from "@/components/admin/ReauthDialog";
 // bar does its work (#641).
 
 // `note` marks a place for the menu to say something of (My board's "Only
-// you", #643).
-export type MenuPlace = { id: string; name: string; href: string; icon?: string; glyph: GlyphName; current: boolean; note?: string };
+// you", #643); `unlessPinned`, not to someone with favorites pinned (#1343).
+export type MenuPlace = { id: string; name: string; href: string; icon?: string; glyph: GlyphName; current: boolean; note?: string; unlessPinned?: boolean };
 export type SiteBarProps = {
   index: SearchIndex;
   // The field is a setting; the bar and its menu stay without it.
@@ -421,8 +421,9 @@ function MenuLink({ place }: { place: MenuPlace }) {
       className={`${ITEM} ${place.current ? CURRENT : ""}`}
     >
       <span className={ITEM_ICON}>{place.icon ? <Icon icon={place.icon} name={place.name} size={18} className="icon-toned" /> : <Glyph name={place.glyph} />}</span>
-      <span className="min-w-0 truncate">{place.name}</span>
-      {place.note && <PlaceNote note={place.note} />}
+      {/* Wraps, as in the phone's sheet (#793): a note beside it cut it short. */}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{place.name}</span>
+      {place.note && <PlaceNote note={place.note} unlessPinned={place.unlessPinned} />}
     </Link>
   );
 }

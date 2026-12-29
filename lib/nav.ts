@@ -41,6 +41,14 @@ export function boardsWithCards<B extends Pick<Board, "visibility" | "audience" 
   return boards.filter((b) => !empty.has(b));
 }
 
+// Whether a board is only the admins' to see until it has a card on show, as
+// Boards & widgets and the board itself say (#1343). Not the first a visitor
+// could open while none of theirs has any, which stays theirs.
+type Placed = Pick<Board, "id" | "visibility" | "audience" | "layout">;
+export function waitsForCards(board: Placed, boards: readonly Placed[], widgets: readonly WidgetInstance[]): boolean {
+  return !hasCards(board, widgets) && boards.length > 1 && (board.visibility === "private" || !boardsWithCards(boards, widgets, null).some((b) => b.id === board.id));
+}
+
 // The board `/` opens for this visitor: their start board (#643), when
 // they chose one they can still open, else the first they can.
 export function homeBoard<B extends Pick<Board, "id" | "visibility" | "audience">>(

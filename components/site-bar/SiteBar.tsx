@@ -6,6 +6,7 @@ import { boardApps, boardName } from "@/lib/schema";
 import { readMemberNotifications, unreadCount } from "@/lib/member-notifications";
 import { readConfigInternal } from "@/lib/config";
 import { ownTargets } from "@/lib/admin-search";
+import { boardNote } from "@/lib/board-notes";
 import { paletteTheme } from "@/lib/site-theme";
 import { resolveThemeGallery } from "@/lib/theme";
 import { lookPlace } from "@/lib/site-search";
@@ -54,6 +55,8 @@ export default async function SiteBar({
   const dashboard = await dashboardOf(viewer);
   const nav = navPages(config, viewer, access, dashboard?.start ?? null, Boolean(dashboard?.mine));
   const settings = config.settings;
+  // An admin's menu says which boards only admins see, and which are empty (#1343).
+  const noteOf = new Map(isAdmin ? config.boards.map((b) => [b.id, boardNote(b, config)] as const) : []);
   const boards: MenuPlace[] = nav.boards.map((b) => ({
     id: b.id,
     name: b.name,
@@ -61,7 +64,7 @@ export default async function SiteBar({
     icon: b.icon || undefined,
     glyph: "board",
     current: current === `board:${b.id}`,
-    ...(b.only ? { note: "Only you" } : {}),
+    ...(b.only ? { note: "Only you" } : isAdmin ? noteOf.get(b.id) : undefined),
   }));
   const pages: MenuPlace[] = [
     nav.status && { id: "status", name: "Status", href: "/status", glyph: "status" as const },

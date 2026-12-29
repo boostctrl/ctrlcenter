@@ -111,8 +111,10 @@ function read(data: AmbientData, forecast: AmbientForecast | null, now: number, 
   return { days, daily, busy, reading, hasWeek, quiet, coming, filled, leaving, staying, stage, bare, layout };
 }
 
+// `nothing`: said under the date of a board with no card for it to show.
 // `nonce`: the page's script nonce, for the line that marks what's pinned.
-export default function Ambient(props: { data: AmbientData; apps: PublicApp[]; nonce?: string }) {
+type AmbientProps = { data: AmbientData; apps: PublicApp[]; nothing?: string; nonce?: string };
+export default function Ambient(props: AmbientProps) {
   // One clock for everything on the view that takes turns, and one hold for
   // all of it. The view reads it too: how it's laid out changes at a turn.
   return (
@@ -122,7 +124,7 @@ export default function Ambient(props: { data: AmbientData; apps: PublicApp[]; n
   );
 }
 
-function View({ data: latest, apps, nonce }: { data: AmbientData; apps: PublicApp[]; nonce?: string }) {
+function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
   const { timezone, timeFormat } = useLocalePrefs();
   // What this person hid is no favorite to offer, and takes no room (#1056).
   const { hiddenApps } = useMyDashboard();
@@ -296,9 +298,9 @@ function View({ data: latest, apps, nonce }: { data: AmbientData; apps: PublicAp
                     about the week (#892: it was small print under it). And
                     no louder (#947: darker and bolder, it read as the
                     headline over the date). */}
-                {quiet && (
+                {(quiet || nothing) && (
                   <p className="mt-[calc(0.8*var(--amb-cu))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))] leading-tight text-ink-70">
-                    Nothing on this week
+                    {nothing ?? "Nothing on this week"}
                   </p>
                 )}
               </div>

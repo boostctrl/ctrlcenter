@@ -35,6 +35,7 @@ import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar, toolBtn } from "./LayoutEditor";
 import { DragGhost } from "./DragGhost";
+import EmptyBoard, { ON_WALL, SignInHere } from "./EmptyBoard";
 import { usePointerReorder, type CardDrag } from "./usePointerReorder";
 import WidgetPalette from "./WidgetPalette";
 import BoardsMenu, { type EditorBoard, type PackChoice } from "./BoardsMenu";
@@ -103,22 +104,9 @@ const COL_SPAN: Record<number, string> = {
   24: "lg:col-span-24",
 };
 
-
-
-// Sign in, coming back to this board. Under View as a visitor (#1206) it's
-// only the word: the admin is signed in, and it led out of there.
-function SignInHere({ here, className }: { here: string; className: string }) {
-  if (useViewingAs() !== null) return <>Sign in</>;
-  return (
-    <Link href={`/login?next=${encodeURIComponent(here)}`} className={className}>
-      Sign in
-    </Link>
-  );
-}
-
 // The editor's board with no card on it (#1392): it was blank down to the
 // tray, with Add widget only in the bar at the screen's foot, which this is.
-function EmptyBoard({ children }: { children: React.ReactNode }) {
+function EmptyEditor({ children }: { children: React.ReactNode }) {
   return (
     <div data-empty-editor className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-fg/15 px-5 py-8 text-center text-sm text-ink-70">
       <p className="max-w-prose text-balance [overflow-wrap:anywhere]">{children}</p>
@@ -158,6 +146,7 @@ export default function Dashboard({
   data,
   empty = "add",
   forOthers = null,
+  onlyAdmins = false,
   here = "/",
   kiosk = false,
   nonce,
@@ -205,6 +194,8 @@ export default function Dashboard({
   // Whether its cards are all for someone else (#1172), lib/visibility's
   // forOthers: then it says so, not that the board is empty.
   forOthers?: ForOthers;
+  // Whether it's only the admins' to see until it has a card (#1343).
+  onlyAdmins?: boolean;
   // This board's address, where Sign in comes back to.
   here?: string;
   // On a wall (#548): its sections stay open (#829).
@@ -446,6 +437,13 @@ export default function Dashboard({
   // Whether there's more on show than what heads every new home, so the page
   // under it isn't one with nothing on it yet (#1294).
   const hasCards = liveWidgets.some((w) => w.type !== "greeting" && w.type !== "headerCard");
+  // Whether the board says it has nothing on it. With no apps on the site at
+  // all, the line further down says that instead, but on a wall screen. My
+  // board has its title all the same, and says so under it (#1343).
+  const saysEmpty =
+    !editing &&
+    hiddenAppCount + hiddenGroupCount + hiddenCardCount === 0 &&
+    (liveCells.length === 0 ? Boolean(hasAnyContent || forOthers || (kiosk && empty === "plain")) : boardId === MY_BOARD_ID && hasAnyContent && !hasCards);
   // Which of them a phone has, and in what order; and the page's own order
   // for this screen.
   const onPhone = new Map(phoneCards.map((w, i) => [w.id, { at: i, hidden: w.hidden }]));
@@ -1554,9 +1552,9 @@ export default function Dashboard({
       {/* Over the grid, which one dragged from the tray is let go of on, and
           over the grid's script, which takes what follows it for the grid. */}
       {editing && !phoneView && displayCells.length === 0 && (
-        <EmptyBoard>
+        <EmptyEditor>
           Nothing on {boardName || "this board"} yet. {trayCells.length > 0 ? "Add a widget, or show one from the list below." : "Add a widget to start."}
-        </EmptyBoard>
+        </EmptyEditor>
       )}
       {/* The grid's first layout, as its cards arrive, so they're painted
           where they'll stay rather than in source order until this has loaded
@@ -1575,7 +1573,7 @@ export default function Dashboard({
               (trayHere.length + trayAreas.length > 0 ? (
                 <p className="text-sm text-ink-60">Phones have no cards from this board. Show one, or drag it here.</p>
               ) : (
-                <EmptyBoard>This board has no cards to show. Add a widget, or show one under Wide screen.</EmptyBoard>
+                <EmptyEditor>This board has no cards to show. Add a widget, or show one under Wide screen.</EmptyEditor>
               ))}
             {grid}
           </div>
@@ -1605,38 +1603,17 @@ export default function Dashboard({
 
       {!editing && <HiddenLine apps={hiddenAppCount} groups={hiddenGroupCount} cards={hiddenCardCount} />}
 
-      {/* A board with nothing on it was a blank page, with no title and no
-          word, for anyone, the admin under View as among them (#958). It
-          says so, by name, and offers the admin the editor. */}
-      {!editing && (hasAnyContent || forOthers) && liveCells.length === 0 && hiddenAppCount + hiddenGroupCount + hiddenCardCount === 0 && (
-        <p data-empty-board className="text-ink-60">
-          {forOthers === "signIn" ? (
-            <>
-              None of the cards on {boardName || "this board"} are shown to visitors.{" "}
-              <SignInHere here={here} className="underline underline-offset-2 hover:text-ink-80" />{" "}
-              to see its cards.
-            </>
-          ) : forOthers === "kiosk" ? (
-            <>
-              None of the cards on {boardName || "this board"} are shown to visitors, so a wall screen shows none of them. An
-              admin can choose who sees each card, and what everyone sees on it under Permissions: everyone includes a wall screen.
-            </>
-          ) : forOthers === "others" ? (
-            <>None of the cards on {boardName || "this board"} are shown to you.</>
-          ) : (
-            <>Nothing on {boardName || "this board"} yet.</>
-          )}
-          {/* Just for me's bar, open, says where its other side is. */}
-          {canEdit && !forOthers && !customizing && (
-            <>
-              {" "}
-              <button type="button" onClick={() => choose("everyone")} className="underline underline-offset-2 hover:text-ink-80">
-                Customize for everyone
-              </button>{" "}
-              to put cards on it.
-            </>
-          )}
-        </p>
+      {/* Just for me's bar, open, says where its other side is (#1392). */}
+      {saysEmpty && (
+        <EmptyBoard
+          id={boardId}
+          name={boardName}
+          forOthers={forOthers}
+          here={here}
+          kiosk={kiosk}
+          onlyAdmins={onlyAdmins}
+          onCustomize={canEdit && !customizing ? () => choose("everyone") : undefined}
+        />
       )}
 
       {/* Widgets the live page doesn't render, kept discoverable while editing:
@@ -1691,8 +1668,8 @@ export default function Dashboard({
       )}
 
       {/* The apps kept from a visitor are said whatever else is on the board. */}
-      {!editing && !hasAnyContent && !forOthers && (empty === "signIn" || empty === "members" || !hasCards) && (
-        <p className="text-ink-40">
+      {!editing && !hasAnyContent && !forOthers && !saysEmpty && (empty === "signIn" || empty === "members" || !hasCards) && (
+        <p className={kiosk && liveCells.length === 0 ? ON_WALL : "text-ink-40"}>
           {empty === "signIn" ? (
             <>
               <SignInHere here={here} className="underline hover:text-ink-70" />{" "}

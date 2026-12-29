@@ -417,6 +417,13 @@ describe("Ambient: the date stands across from a clock with nothing beside it (#
     expect(clock().getAttribute("data-ambient-clock")).toBe("lone");
     expect(screen.getByText("Saturday, December 5").parentElement!.lastElementChild!.textContent).toBe("Nothing on this week");
   });
+
+  // #1343: an empty board was a clock that looked like all there is to it.
+  it("says there's nothing on the board under the date, in place of a quiet week", () => {
+    render(<Ambient data={bare({ events: [] })} apps={APPS} nothing="Nothing on Porch yet" />);
+    expect(screen.getByText("Saturday, December 5").parentElement!.lastElementChild!.textContent).toBe("Nothing on Porch yet");
+    expect(screen.queryByText("Nothing on this week")).toBeNull();
+  });
 });
 
 describe("Ambient: the week as seven days (#847)", () => {

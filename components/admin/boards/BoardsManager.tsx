@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { boardsWithCards } from "@/lib/nav";
+import { waitsForCards } from "@/lib/nav";
 import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
 import { BOARD_TEMPLATES, blurbOf, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
@@ -269,12 +269,8 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           labels
         )
       : null;
-  // A board with nothing on it isn't there for anyone but an admin (#1193),
-  // but for the one a visitor lands on when none of theirs has anything.
-  const unseen =
-    shown.length === 0 &&
-    boards.length > 1 &&
-    (board.visibility === "private" || !boardsWithCards(boards, editedWidgets, null).some((b) => b.id === board.id));
+  // A board with nothing on it isn't there for anyone but an admin (#1193).
+  const unseen = waitsForCards(board, boards, editedWidgets);
   const openRow = openId ? rows.find((r) => r.id === openId) : undefined;
   const editorNode = target && draft && openRow ? renderEditor(draft, openRow) : null;
 
