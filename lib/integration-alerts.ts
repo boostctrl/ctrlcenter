@@ -139,6 +139,16 @@ type Readers = { [K in ServiceId]?: Record<string, Reader<ServiceSnapshotMap[K]>
 // What a problem's clearing opens with, said once for several (#1159:
 // "resolved: Its last config reload failed; resolved: 1 upstream is down").
 const RESOLVED = "resolved: ";
+// Then what was wrong, as something past: "Resolved: 1 endpoint is failing"
+// read at a glance as if it still was (#1482). A lighter integration's rule is
+// our own sentence, up to the names after it; what a service said itself is
+// quoted.
+const PAST: Record<string, string> = { is: "was", are: "were", "isn't": "wasn't", has: "had", have: "had", says: "said", needs: "needed", need: "needed" };
+const wasSo = (warned: string): string => {
+  const [sentence, ...names] = warned.split(": ");
+  return [sentence.replace(/\b(?:isn't|is|are|has|have|says|needs?)(?![\w'])/g, (w) => PAST[w]), ...names].join(": ");
+};
+const saidSo = (warned: string): string => `${RESOLVED}“${warned}”`;
 
 // Sonarr's and Radarr's failing health checks. They carry no id, so each is
 // known by its message; one that goes away has passed.
@@ -149,7 +159,7 @@ const arrHealth: Reader<ServiceSnapshotMap["sonarr"]> = (d) =>
         items: new Map(
           d.health.filter((h) => h.type === "error").map((h): [string, ItemReading] => [h.message, { bad: true, text: h.message }])
         ),
-        gone: (warned) => `${RESOLVED}${warned}`,
+        gone: saidSo,
         goneLead: RESOLVED,
       };
 
@@ -252,17 +262,17 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
   const unread = new Set((d.unread ?? []).map((r) => `rule-${r}`));
   if (unread.size > 0 && unread.size >= ruleCount) return null;
   // A rule that clears beside one still tripped says so: "resolved: 1
-  // check is late" alone read as all clear, of a check that had gone down
+  // check was late" alone read as all clear, of a check that had gone down
   // (#1163).
   const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => lowerFirst(namedRule(t))).join("; ")}` : "";
-  // Those told of that were over before it: "resolved: 1 target is down: b"
+  // Those told of that were over before it: "resolved: 1 target was down: b"
   // left an a, that had been told of too, down as far as anyone knew.
   const alsoBack = (item = "", back: readonly string[] = []) => {
     const rule = ctx && SERVICE_META[ctx.integration.type].lite ? LITE_CATALOG[ctx.integration.type as LiteServiceId].health[Number(item.slice("rule-".length))] : undefined;
     // Where they're known by their names (tellApart).
     const names = !rule || rule.known ? [] : back.map((key) => key.replace(/#\d+$/, ""));
     const said = listNames(names);
-    return said ? `, and so ${new Set(names.filter(Boolean)).size === 1 ? "is" : "are"} ${said}` : "";
+    return said ? `, and ${said} before it` : "";
   };
   return {
     items: new Map(
@@ -272,7 +282,7 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
         { bad: true, text: namedRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing ? { holdMs: 0 } : {}) },
       ])
     ),
-    gone: (warned, item, back) => `${RESOLVED}${warned}${alsoBack(item, back)}${though}`,
+    gone: (warned, item, back) => `${RESOLVED}${wasSo(warned)}${alsoBack(item, back)}${though}`,
     goneLead: RESOLVED,
     ...(though ? { goneTail: though } : {}),
     ...(unread.size > 0 ? { unread: (item: string) => unread.has(item) } : {}),
@@ -862,7 +872,7 @@ export const CONDITION_READERS: Readers = {
         ? null
         : {
             items: new Map(d.alerts.map((a): [string, ItemReading] => [a.id, { bad: true, text: a.message }])),
-            gone: (warned) => `${RESOLVED}${warned}`,
+            gone: saidSo,
             goneLead: RESOLVED,
           },
     app: (d) =>

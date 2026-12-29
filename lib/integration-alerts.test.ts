@@ -101,7 +101,17 @@ describe("a lite integration's health", () => {
     const down = { rule: 0, text: "2 servers are down behind it", names: "api@file, web@docker", level: 2 };
     const reading = read(snap({ trouble: [down] }), ctx)!;
     expect(reading.items.get("rule-0")).toMatchObject({ text: "2 servers are down behind it: api@file, web@docker" });
-    expect(reading.gone!("1 check is late: Backup")).toBe("resolved: 1 check is late: Backup, though 2 servers are down behind it: api@file, web@docker");
+    expect(reading.gone!("1 check is late: Backup")).toBe("resolved: 1 check was late: Backup, though 2 servers are down behind it: api@file, web@docker");
+  });
+
+  // #1482: "Resolved: 1 endpoint is failing" read as if it still was. What a
+  // name says is left as it is.
+  it("says what cleared as something past", () => {
+    const { gone } = read(snap({}), ctx)!;
+    expect(gone!("2 checks are down: What is up, Backup")).toBe("resolved: 2 checks were down: What is up, Backup");
+    expect(gone!("Its server says it isn't well")).toBe("resolved: Its server said it wasn't well");
+    expect(gone!("2 errors need a look")).toBe("resolved: 2 errors needed a look");
+    expect(gone!("The last speed test failed")).toBe("resolved: The last speed test failed");
   });
 
   // #1081: a Lidarr's warnings are shown, as Sonarr's are, and not sent.
@@ -129,12 +139,12 @@ describe("a lite integration's health", () => {
     const late = { rule: 1, text: "1 check is late", level: 1, warn: true as const };
     expect(step([down(1), late])).toEqual([]);
     expect(step([down(1), late])).toEqual(["warning 1 check is down", "warning 1 check is late"]);
-    expect(step([down(2)])).toEqual(["warning 2 checks are down", "cleared resolved: 1 check is late, though 2 checks are down"]);
+    expect(step([down(2)])).toEqual(["warning 2 checks are down", "cleared resolved: 1 check was late, though 2 checks are down"]);
     // Down again to one, and back up to two: nothing new to say.
     expect(step([down(1)])).toEqual([]);
     expect(step([down(2)])).toEqual([]);
     expect(step([down(3)])).toEqual(["warning 3 checks are down"]);
-    expect(step([])).toEqual(["cleared resolved: 3 checks are down"]);
+    expect(step([])).toEqual(["cleared resolved: 3 checks were down"]);
   });
 
   // #1159: "resolved: Its last config reload failed; resolved: 1 upstream
@@ -152,16 +162,16 @@ describe("a lite integration's health", () => {
     step([reload, upstream, blocking]);
     expect(step([blocking])).toEqual([
       expect.objectContaining({
-        detail: "resolved: Its last config reload failed; 1 upstream is down, though blocking is off",
+        detail: "resolved: Its last config reload failed; 1 upstream was down, though blocking is off",
         headline: "resolved: Its last config reload failed and 1 more, though blocking is off",
-        facts: [{ label: "Cleared", value: "Its last config reload failed\n1 upstream is down, though blocking is off" }],
+        facts: [{ label: "Cleared", value: "Its last config reload failed\n1 upstream was down, though blocking is off" }],
       }),
     ]);
     step([reload, upstream]);
     expect(step([])).toEqual([
       expect.objectContaining({
-        detail: "resolved: Its last config reload failed; 1 upstream is down",
-        facts: [{ label: "Cleared", value: "Its last config reload failed\n1 upstream is down" }],
+        detail: "resolved: Its last config reload failed; 1 upstream was down",
+        facts: [{ label: "Cleared", value: "Its last config reload failed\n1 upstream was down" }],
       }),
     ]);
   });
@@ -209,7 +219,7 @@ describe("TrueNAS's conditions", () => {
   it("reads TrueNAS's alerts by their ids, one gone as resolved", () => {
     const r = CONDITION_READERS.truenas!.alert(snap({ alerts: [{ id: "u1", level: "warning", message: "Disk sda is failing" }] }));
     expect(items(r)).toEqual({ u1: { bad: true, text: "Disk sda is failing" } });
-    expect(r?.gone?.("Disk sda is failing")).toBe("resolved: Disk sda is failing");
+    expect(r?.gone?.("Disk sda is failing")).toBe("resolved: “Disk sda is failing”");
     // A list that couldn't be read is no reading.
     expect(CONDITION_READERS.truenas!.alert(snap({ unread: ["alerts"] }))).toBeNull();
   });
@@ -416,7 +426,7 @@ describe("the other types' conditions", () => {
       );
       // A warning or a notice is on the service's page, not an alert.
       expect(items(r)).toEqual({ "All indexers are unavailable": { bad: true, text: "All indexers are unavailable" } });
-      expect(r?.gone?.("All indexers are unavailable")).toBe("resolved: All indexers are unavailable");
+      expect(r?.gone?.("All indexers are unavailable")).toBe("resolved: “All indexers are unavailable”");
       expect(CONDITION_READERS[type]!.health(snap({ unread: ["health"] }))).toBeNull();
     }
   });
@@ -890,7 +900,7 @@ describe("checkIntegrationAlerts", () => {
       },
     ]);
     await checkIntegrationAlerts(config(), [entry(3, {})]);
-    expect((await sent()).map((a) => [a.event.type, a.event.detail])).toEqual([["cleared", "resolved: Disk sda is failing"]]);
+    expect((await sent()).map((a) => [a.event.type, a.event.detail])).toEqual([["cleared", "resolved: “Disk sda is failing”"]]);
   });
 
   it("reads nothing from a snapshot that failed, or a list it couldn't read", async () => {
@@ -1145,7 +1155,7 @@ describe("checkIntegrationAlerts, the other types", () => {
       await check(5, [false]);
       expect(await sent()).toEqual(["warning: 1 IRC network is down: Alpha"]);
       await check(6, [true]);
-      expect(await sent()).toEqual(["cleared: resolved: 1 IRC network is down: Alpha"]);
+      expect(await sent()).toEqual(["cleared: resolved: 1 IRC network was down: Alpha"]);
     });
 
     // Its looks are a minute apart, give or take: at two minutes it was as
@@ -1241,19 +1251,19 @@ describe("checkIntegrationAlerts, the other types", () => {
         await restart();
         await quiet(13, 14, "b");
         // Both were told of, so both are said to be over.
-        expect(await targets(15)).toEqual(["cleared: resolved: 1 target is down: b, and so is a"]);
+        expect(await targets(15)).toEqual(["cleared: resolved: 1 target was down: b, and a before it"]);
       });
 
       it("says at the end which were over before the last, and none that's down again with it", async () => {
         await quiet(0, 1, "a", "b", "c");
         expect(await targets(2, "a", "b", "c")).toEqual(["warning: 3 targets are down: a, b, c"]);
         await quiet(3, 4, "c");
-        expect(await targets(5)).toEqual(["cleared: resolved: 1 target is down: c, and so are a, b"]);
+        expect(await targets(5)).toEqual(["cleared: resolved: 1 target was down: c, and a, b before it"]);
         await quiet(6, 7, "a", "b");
         expect(await targets(8, "a", "b")).toEqual(["warning: 2 targets are down: a, b"]);
         await quiet(9, 9, "a");
         await quiet(10, 11, "a", "b");
-        expect(await targets(12)).toEqual(["cleared: resolved: 2 targets are down: a, b"]);
+        expect(await targets(12)).toEqual(["cleared: resolved: 2 targets were down: a, b"]);
       });
 
       it("waits for each on its own, so a round of restarts isn't one that lasts", async () => {
@@ -1270,7 +1280,7 @@ describe("checkIntegrationAlerts, the other types", () => {
         await quiet(3, 4, "a");
         await quiet(5, 9, "a", "b");
         // Once they're all back, it's news again.
-        expect(await targets(10)).toEqual(["cleared: resolved: 2 targets are down: a, b"]);
+        expect(await targets(10)).toEqual(["cleared: resolved: 2 targets were down: a, b"]);
         await quiet(11, 12, "b");
         expect(await targets(13, "b")).toEqual(["warning: 1 target is down: b"]);
       });
@@ -1315,7 +1325,7 @@ describe("checkIntegrationAlerts, the other types", () => {
         // Known by its source, it isn't named by it.
         await at(10, [root]);
         await at(11, []);
-        expect(await sent()).toEqual(["cleared: resolved: 1 health check is failing: Missing root folder"]);
+        expect(await sent()).toEqual(["cleared: resolved: 1 health check was failing: Missing root folder"]);
       });
 
       it("reads a problem saved before it went by which", () => {

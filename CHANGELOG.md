@@ -143,7 +143,7 @@ what you changed under Permissions doesn't carry back.
 - **A calendar is the same colour for everyone who sees it** (#1243), on the calendar page and the boards. With more than eight calendars on the site, some can still differ.
 - **A very short card shows more of its first row** (#1476, #1478), an event or a film's words, with less of its height left to padding.
 - **Pi-hole at a wrong address no longer says its password was refused** (#1490), when something else answered there.
-- **A cleared warning says what cleared on a phone's lock screen** (#1475), which may cut its title short and had only a link under it.
+- **A cleared warning doesn't read as if it still stood** (#1482, #1475): it says "1 endpoint was failing", and a phone's lock screen, which may cut its title short, says what cleared.
 
 ### Security
 
