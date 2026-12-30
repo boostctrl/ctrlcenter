@@ -321,8 +321,14 @@ export default function AppsManager({
             "It joins the end of the list."
           ) : (
             <>
-              {statusChecksEnabled && draft.monitor && <StateDot status={statuses.get(target.id)} />}
-              <span className="truncate">
+              {statusChecksEnabled && draft.monitor && (
+                <span className="flex h-4 shrink-0 items-center self-start">
+                  <StateDot status={statuses.get(target.id)} />
+                </span>
+              )}
+              {/* Up to three lines on a phone, as a line of words has: it
+                  was cut before the address it's checked at (#1474). */}
+              <span className="min-w-0 max-sm:line-clamp-3 max-sm:[overflow-wrap:anywhere] max-sm:whitespace-normal sm:truncate">
                 {statusChecksEnabled && draft.monitor ? `${stateWord(statuses.get(target.id), statusesLoaded)} · ` : ""}
                 {whereabouts(draft.url)}
                 {draft.monitor && draft.checkType !== "push" && draft.checkUrl.trim() && whereabouts(draft.checkUrl) !== whereabouts(draft.url) ? `, checked at ${whereabouts(draft.checkUrl)}` : ""}
