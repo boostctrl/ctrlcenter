@@ -155,15 +155,12 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
                     By title alone, as who&apos;s watching isn&apos;t read from Emby:{" "}
                     {playing.map((c, i) => (
                       <span key={c.id} className="whitespace-nowrap">
-                        <a
+                        <Link
                           href={integrationPath(c.id)}
-                          target="_blank"
-                          rel="noopener noreferrer"
                           className="font-medium text-ink-90 underline decoration-fg/30 underline-offset-2 hover:decoration-fg/60"
                         >
                           {c.label}
-                          <span className="sr-only"> (opens in a new tab)</span>
-                        </a>{" "}
+                        </Link>{" "}
                         {c.streams}
                         {[c.transcoding > 0 ? `${c.transcoding} transcoding` : null, c.paused > 0 ? `${c.paused} paused` : null]
                           .filter(Boolean)

@@ -31,11 +31,12 @@ describe("the Streams page with Emby", () => {
     render(<StreamsPage initial={view({ total: 4, transcoding: 1, counted: [emby("emby", "Emby", 3, 1, 3), emby("den", "Den Emby", 1)] })} />);
     const note = screen.getByText(/^By title alone, as who's watching isn't read from Emby:/);
     expect(note.textContent).toBe(
-      "By title alone, as who's watching isn't read from Emby: Emby (opens in a new tab) 3, 1 transcoding, 3 paused · Den Emby (opens in a new tab) 1."
+      "By title alone, as who's watching isn't read from Emby: Emby 3, 1 transcoding, 3 paused · Den Emby 1."
     );
-    const link = screen.getByRole("link", { name: /^Emby\s*\(opens in a new tab\)$/ });
+    const link = screen.getByRole("link", { name: "Emby" });
     expect(link.getAttribute("href")).toBe("/admin/integrations/emby");
-    expect(link.getAttribute("target")).toBe("_blank");
+    // Its page is here (#1442), so it opens in this tab.
+    expect(link.getAttribute("target")).toBeNull();
     // What's playing, each saying where from (#1482).
     expect(screen.getAllByText("Emby · Paused")).toHaveLength(3);
     screen.getByText("Den Emby film 1");
@@ -58,7 +59,7 @@ describe("the Streams page with Emby", () => {
     screen.getByText(LEGEND);
     screen.getByText("2 paused");
     expect(screen.queryByRole("link", { name: /^Emby 2/ })).toBeNull();
-    screen.getByRole("link", { name: /^Emby\s*\(opens in a new tab\)$/ });
+    screen.getByRole("link", { name: "Emby" });
     expect(screen.queryByText(/more not listed/)).toBeNull();
   });
 
