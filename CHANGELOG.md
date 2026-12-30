@@ -38,6 +38,7 @@ here.
 - **A wall screen's week says the chance of rain** (#1476), and a tablet shows a Portainer or TrueNAS container's name in full.
 - **An app's status page is shorter on a phone** (#1477), its uptime a line for each range. The tabs in Boards & widgets say which boards are empty and which only admins see.
 - **A wide Media card with one or two titles** (#1478) gives them its width, in place of a poster at one end.
+- **qBittorrent's page opens on its torrents** (#1475), before the charts, when one has failed or stalled, and keeps the order you pick.
 
 ### Fixed
 

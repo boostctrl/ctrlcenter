@@ -168,6 +168,39 @@ describe("QbittorrentDetail with actions off", () => {
   });
 });
 
+// #1475: a failing one was a screen under the charts, and the order picked was
+// forgotten on a reload.
+describe("QbittorrentDetail's order", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+  const states = () => within(screen.getByRole("heading", { name: /^Torrents/ }).closest("section")!).getAllByRole("listitem").map((li) => li.querySelector("[title]")!.getAttribute("title"));
+
+  it("puts the torrents before the charts when one has failed as the page opens", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const charts = () => screen.getByRole("heading", { name: "By state" }).closest(".grid")!.className.split(" ");
+    const { unmount } = mount();
+    expect(charts()).toContain("order-last");
+    unmount();
+    render(<QbittorrentDetail data={{ ...data, counts: { ...data.counts, errored: 0, stalled: 0 } }} actionsAllowed />);
+    expect(charts()).not.toContain("order-last");
+    expect(charts()).toContain("max-md:order-last");
+  });
+
+  it("keeps the order picked, on the next visit", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const { unmount } = mount();
+    expect(states()[0]).toBe("linuxmint-22.1-cinnamon-64bit.iso");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Name" }));
+    expect(states()[0]).toBe("Dune.Part.Two.2024.2160p.UHD.BluRay");
+    unmount();
+    mount();
+    expect(screen.getByRole("button", { name: "Name" }).getAttribute("aria-pressed")).toBe("true");
+    expect(states()[0]).toBe("Dune.Part.Two.2024.2160p.UHD.BluRay");
+  });
+});
+
 // #1087: each sort was a Tab stop of its own, with no arrow keys.
 describe("QbittorrentDetail's sort", () => {
   afterEach(() => vi.unstubAllGlobals());

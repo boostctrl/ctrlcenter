@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   QbittorrentDetail as QbittorrentDetailData,
   QbittorrentTorrent,
@@ -58,6 +58,30 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "name", label: "Name" },
   { key: "progress", label: "Progress" },
 ];
+
+// The order last picked, kept in this browser (#1475).
+const SORT_KEY = "ctrlcenter:torrent-sort";
+function useSort() {
+  const [sortBy, setSortBy] = useState<SortKey>("status");
+  useEffect(() => {
+    try {
+      const kept = SORT_OPTIONS.find((o) => o.key === window.localStorage.getItem(SORT_KEY));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of browser storage after mount
+      if (kept) setSortBy(kept.key);
+    } catch {
+      // Storage refused: nothing was kept.
+    }
+  }, []);
+  const pick = (key: SortKey) => {
+    setSortBy(key);
+    try {
+      window.localStorage.setItem(SORT_KEY, key);
+    } catch {
+      // As above.
+    }
+  };
+  return [sortBy, pick] as const;
+}
 
 // What needs a look first (#798): errored and stalled ones are problems
 // since #722, then what's moving.
@@ -298,7 +322,7 @@ export default function QbittorrentDetail({
 }) {
   const { busy, error: actionError, failed, done, run } = useMonitorAction(onActed);
   const [pendingDelete, setPendingDelete] = useState<QbittorrentTorrent | null>(null);
-  const [sortBy, setSortBy] = useState<SortKey>("status");
+  const [sortBy, setSortBy] = useSort();
   // One Tab stop for the sort, on the one in use, and the arrows within it
   // (#1087), as ChipGroup's.
   const sortRove = useRovingFocus();
@@ -337,6 +361,11 @@ export default function QbittorrentDetail({
   // A failure is said in the row it was for, or here when that row isn't
   // on show. What an action did is said in both, as one deleted is gone.
   const failedListed = listed.some((t) => t.hash === failed);
+  // With one failing or stalled as the page opens, the torrents come before
+  // the charts, which it was a screen under (#1475). Not as one starts to: the
+  // page would move under the reader.
+  const [torrentsFirst] = useState(() => c.errored + c.stalled > 0);
+  const charts = torrentsFirst ? "order-last" : "max-md:order-last";
   return (
     <div className="flex flex-col gap-6">
       <StatGrid>
@@ -373,9 +402,9 @@ export default function QbittorrentDetail({
         />
       </StatGrid>
 
-      {/* On a phone the charts come after the torrents, which were several
-          screens down under them (#1398). */}
-      <div className="max-md:order-last">
+      {/* On a phone the charts always come after the torrents, which were
+          several screens down under them (#1398). */}
+      <div className={charts}>
         <HistoryCharts
           charts={[
             {
@@ -392,7 +421,7 @@ export default function QbittorrentDetail({
       </div>
 
       {c.total > 0 && (
-        <div className="grid gap-6 max-md:order-last lg:grid-cols-2">
+        <div className={`grid gap-6 lg:grid-cols-2 ${charts}`}>
           <Section title="By state" description="What the torrents are doing now.">
             <Donut
               label="Torrents by state"
