@@ -265,7 +265,7 @@ export function isServiceConfigured(cfg: {
 // target) while toggling a service off and on, or turning actions on and
 // off, doesn't discard still-valid data. Keys are sorted so property order
 // can't fake a config change.
-const NON_TARGET_FIELDS = new Set(["enabled", "allowActions", "name", "alertOn", "alertAfter", "guards", "portsHost", "openUrl"]);
+const NON_TARGET_FIELDS = new Set(["enabled", "allowActions", "name", "alertOn", "alertAfter", "alertOver", "guards", "portsHost", "openUrl"]);
 export function serviceFingerprint(cfg: object): string {
   return JSON.stringify(
     Object.entries(cfg)

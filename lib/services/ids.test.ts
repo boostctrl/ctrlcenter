@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { SERVICE_IDS, SERVICE_META, alertAfterMinutes, guardedBy, keepNumberedNames, servicesByGroup, tileChoices, type ServiceId } from "./ids";
+import { SERVICE_IDS, SERVICE_META, alertAfterMinutes, alertOverCount, guardedBy, keepNumberedNames, servicesByGroup, tileChoices, type ServiceId } from "./ids";
 
 // The catalog's own rules (#205, #540).
 const of = (id: string, type: ServiceId) => ({ id, type });
@@ -39,6 +39,13 @@ describe("how long a condition waits (#540)", () => {
     expect(alertAfterMinutes({ type: "gluetun" }, "leak")).toBe(5);
     expect(alertAfterMinutes({ type: "gluetun", alertAfter: { tunnel: 9 } }, "tunnel")).toBe(0);
     expect(alertAfterMinutes({ type: "truenas" }, "pool")).toBe(0);
+  });
+
+  it("counts past the type's own number, or what the admin set within its limits (#1443)", () => {
+    expect(alertOverCount({ type: "seerr" }, "waiting")).toBe(5);
+    expect(alertOverCount({ type: "seerr", alertOver: { waiting: 0 } }, "waiting")).toBe(0);
+    expect(alertOverCount({ type: "seerr", alertOver: { waiting: 9999 } }, "waiting")).toBe(500);
+    expect(alertOverCount({ type: "truenas" }, "pool")).toBe(0);
   });
 
   it("gives every condition about time limits its own time fits", () => {

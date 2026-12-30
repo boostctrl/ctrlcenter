@@ -54,12 +54,15 @@ export const LISTING_IDS: readonly ServiceId[] = [...PLAYING_IDS, "sonarr", "rad
 // A health condition an integration can send alerts about (#540): its id in
 // the integration's `alertOn` list, and the switch's words. `after` makes it
 // a condition about time: it alerts once it has lasted that many minutes,
-// which the admin can change (the integration's `alertAfter`).
+// which the admin can change (the integration's `alertAfter`). `over` makes
+// it one about a count: it alerts once there are more than that many, which
+// the admin can change too (`alertOver`, #1443).
 export type AlertCondition = {
   id: string;
   label: string;
   hint: string;
   after?: { label: string; minutes: number; min: number; max: number };
+  over?: { label: string; count: number; min: number; max: number };
 };
 
 export type ServiceMeta = {
@@ -291,6 +294,14 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     // Its page, once set up, and the setup page before that.
     webPorts: [80, 3000],
     liveMs: 10_000,
+    alertConditions: [
+      {
+        id: "protection",
+        label: "Protection is off",
+        hint: "It has been off for longer than the time you set, so nothing is being blocked. A pause shorter than that sends nothing. Cleared when it's on again.",
+        after: { label: "Off for (minutes)", minutes: 10, min: 1, max: 1440 },
+      },
+    ],
   },
   npm: {
     label: "Nginx Proxy Manager",
@@ -308,6 +319,13 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     images: ["nginx-proxy-manager"],
     webPorts: [81],
     liveMs: 60_000,
+    alertConditions: [
+      {
+        id: "certificate",
+        label: "A certificate is about to expire",
+        hint: "Within 14 days of its end, and again once it has expired. Cleared when it's renewed.",
+      },
+    ],
   },
   plex: {
     label: "Plex",
@@ -325,6 +343,13 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     images: ["plex", "pms-docker"],
     webPorts: [32400],
     liveMs: 5_000,
+    alertConditions: [
+      {
+        id: "update",
+        label: "An update is waiting",
+        hint: "Plex says a newer version is out, once for each. It needs the token of the server's owner. Cleared when Plex is up to date.",
+      },
+    ],
   },
   tautulli: {
     label: "Tautulli",
@@ -356,6 +381,13 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     images: ["jellyfin"],
     webPorts: [8096],
     liveMs: 5_000,
+    alertConditions: [
+      {
+        id: "task",
+        label: "A scheduled task fails",
+        hint: "Such as a library scan or a backup. Cleared when it next finishes without errors.",
+      },
+    ],
   },
   seerr: {
     label: "Seerr",
@@ -373,6 +405,14 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     images: ["seerr", "overseerr", "jellyseerr"],
     webPorts: [5055],
     liveMs: 30_000,
+    alertConditions: [
+      {
+        id: "waiting",
+        label: "Requests pile up",
+        hint: "More of them are waiting for approval than the number you set. Cleared when they're back to it, or under.",
+        over: { label: "More than (requests)", count: 5, min: 0, max: 500 },
+      },
+    ],
   },
   portainer: {
     label: "Portainer",
@@ -638,6 +678,11 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     liveMs: 10_000,
     alertConditions: [
       {
+        id: "internet",
+        label: "The internet goes down",
+        hint: "UniFi says the internet connection isn't working. An alert channel on the internet gets it once it's back. Cleared when it works again.",
+      },
+      {
         id: "device",
         label: "A device goes offline",
         hint: "An access point, switch, gateway or other adopted device that was connected drops off. Cleared when it's back.",
@@ -780,6 +825,15 @@ export function alertAfterMinutes(i: { type: ServiceId; alertAfter?: Record<stri
   if (!after) return 0;
   const set = i.alertAfter?.[condition];
   return typeof set === "number" && Number.isFinite(set) ? Math.min(after.max, Math.max(after.min, Math.round(set))) : after.minutes;
+}
+
+// How many there can be before a condition about a count alerts, as
+// alertAfterMinutes has the time of one about time. Zero for any other.
+export function alertOverCount(i: { type: ServiceId; alertOver?: Record<string, number> }, condition: string): number {
+  const over = SERVICE_META[i.type].alertConditions?.find((c) => c.id === condition)?.over;
+  if (!over) return 0;
+  const set = i.alertOver?.[condition];
+  return typeof set === "number" && Number.isFinite(set) ? Math.min(over.max, Math.max(over.min, Math.round(set))) : over.count;
 }
 
 export const SERVICE_LABELS = Object.fromEntries(

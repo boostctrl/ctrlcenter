@@ -39,6 +39,14 @@ describe("reading NPM's answers", () => {
       { id: 3, name: "c", domains: [], expiresAt: now - DAY, provider: "other" },
     ], now);
     expect(s).toMatchObject({ certificates: 3, expiring: 1, expired: 1, soonest: { name: "b" } });
+    expect(s.certificateEnds).toEqual([
+      { id: 1, name: "a", expiresAt: now + 30 * DAY },
+      { id: 2, name: "b", expiresAt: now + 3 * DAY },
+      { id: 3, name: "c", expiresAt: now - DAY },
+    ]);
+    // Certificates it couldn't read aren't none (#1443).
+    expect(npmSummary([], null, now)).toMatchObject({ certificates: 0, soonest: null });
+    expect("certificateEnds" in npmSummary([], null, now)).toBe(false);
   });
 });
 

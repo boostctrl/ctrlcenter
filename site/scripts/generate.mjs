@@ -170,7 +170,8 @@ function integrationPage(id) {
     out.push("## Alerts", "", "Off until you turn them on, under **Alerts** in the integration's settings:", "");
     for (const c of m.alertConditions) {
       const after = c.after ? ` It waits ${c.after.minutes} minutes unless you change it.` : "";
-      out.push(`- **${c.label}.** ${c.hint}${after}`);
+      const over = c.over ? ` The number is ${c.over.count} unless you change it.` : "";
+      out.push(`- **${c.label}.** ${c.hint}${after}${over}`);
     }
     out.push("", "They go out through your [alert channels](/guide/alerts/).", "");
   }

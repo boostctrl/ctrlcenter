@@ -14,6 +14,7 @@ import {
   LISTING_IDS,
   SERVICE_META,
   alertAfterMinutes,
+  alertOverCount,
   credentialWord,
   guardedBy,
   integrationLabels,
@@ -1224,15 +1225,6 @@ export default function IntegrationsManager({
               app
             </Link>{" "}
             whose uptime check watches the same address.
-            {draft.type === "seerr" && (
-              <>
-                {" "}To hear of new requests, turn on its{" "}
-                <Link href="/admin/webhooks" className="underline underline-offset-2 hover:text-ink-80">
-                  inbound webhook
-                </Link>
-                .
-              </>
-            )}
           </Hint>
         ),
       });
@@ -1269,6 +1261,15 @@ export default function IntegrationsManager({
                       onChange={(minutes) => set({ ...draft, alertAfter: { ...draft.alertAfter, [c.id]: minutes } })}
                     />
                   )}
+                  {on && c.over && (
+                    <NumberRow
+                      label={c.over.label}
+                      min={c.over.min}
+                      max={c.over.max}
+                      value={alertOverCount(draft, c.id)}
+                      onChange={(count) => set({ ...draft, alertOver: { ...draft.alertOver, [c.id]: count } })}
+                    />
+                  )}
                 </Fragment>
               );
             })}
@@ -1289,6 +1290,15 @@ export default function IntegrationsManager({
               </Link>
               . Read from the service once a minute; while the service can&apos;t be reached these send nothing. To hear
               of that, give it an app whose uptime check watches the same address.
+              {draft.type === "seerr" && (
+                <>
+                  {" "}To hear of each new request, turn on its{" "}
+                  <Link href="/admin/webhooks" className="underline underline-offset-2 hover:text-ink-80">
+                    inbound webhook
+                  </Link>
+                  .
+                </>
+              )}
             </Hint>
           </div>
         ),

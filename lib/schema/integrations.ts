@@ -70,6 +70,10 @@ export const integrationSchema = z.object({
   // 45 }`. A condition not named here waits its type's own time
   // (SERVICE_META's `after.minutes`).
   alertAfter: z.record(z.string().max(32), z.number().int().min(1).max(10080)).optional().catch(undefined),
+  // How many there can be before a condition about a count alerts (Seerr's
+  // requests waiting, #1443): `alertOver: { waiting: 10 }`. A condition not
+  // named here goes by its type's own number (SERVICE_META's `over.count`).
+  alertOver: z.record(z.string().max(32), z.number().int().min(0).max(10_000)).optional().catch(undefined),
   // For a type that stands guard over another (Gluetun over qBittorrent,
   // #205): the id of the integration behind it, or `false` for none. Left
   // out, it is the first integration of the guarded type.

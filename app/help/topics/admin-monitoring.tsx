@@ -1271,8 +1271,11 @@ export function Alerts() {
             read through a socket proxy, within a minute.
           </li>
           <li>
-            <strong>UniFi:</strong> an access point, switch, gateway or
-            other adopted device that was connected goes offline. Gear that
+            <strong>UniFi:</strong> the internet goes down, or an access
+            point, switch, gateway or
+            other adopted device that was connected goes offline. With the
+            internet down, a channel on it gets the message once it&apos;s
+            back. Gear that
             comes and goes, like Wi-Fi cameras, can be let off: set{" "}
             <em>Devices allowed offline</em> under its Page and tile settings,
             and until more than that many are offline its tile, the Overview
@@ -1284,6 +1287,28 @@ export function Alerts() {
             with), or a torrent errors or loses its files. The
             Integrations page lists errored torrents under its problems
             too.
+          </li>
+          <li>
+            <strong>AdGuard Home:</strong> its protection is off for longer
+            than the time you set (ten minutes to begin with), so a short
+            pause sends nothing.
+          </li>
+          <li>
+            <strong>Nginx Proxy Manager:</strong> a certificate has 14 days
+            or less left, and once more when it has expired.
+          </li>
+          <li>
+            <strong>Plex:</strong> an update is waiting, once for each
+            version. Only the token of the server&apos;s owner can see it.
+          </li>
+          <li>
+            <strong>Jellyfin:</strong> a scheduled task fails, such as a
+            library scan. It clears when the task next finishes.
+          </li>
+          <li>
+            <strong>Seerr:</strong> more requests are waiting for approval
+            than the number you set (five to begin with). To hear of each
+            one, turn on its inbound webhook.
           </li>
           <li>
             <strong>Gluetun:</strong> the VPN tunnel goes down, or the

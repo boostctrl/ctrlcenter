@@ -902,6 +902,21 @@ describe("Integrations: configuring (#586)", () => {
     expect(saves[1].upsert![0].alertAfter).toEqual({ stalled: 45 });
   });
 
+  it("asks how many requests may wait once that alert is on (#1443)", async () => {
+    const user = userEvent.setup();
+    const seerr = integrationSchema.parse({ id: "seerr", type: "seerr", url: "http://seerr.lan", apiKey: SECRET_PLACEHOLDER });
+    mount([seerr]);
+    await user.click(screen.getByRole("button", { name: "Configure Seerr" }));
+    const editor = editorOf("Configure Seerr");
+    await user.click(within(editor).getByRole("tab", { name: /^Alerts/ }));
+    await user.click(within(editor).getByRole("switch", { name: "Requests pile up" }));
+    const count = within(editor).getByRole("spinbutton", { name: "More than (requests)" }) as HTMLInputElement;
+    expect(count.value).toBe("5");
+    await user.clear(count);
+    await user.type(count, "0");
+    await waitFor(() => expect(saves.at(-1)?.upsert![0].alertOver).toEqual({ waiting: 0 }), { timeout: 2000 });
+  });
+
   it("asks how long a lighter one's problem has to last, where one can pass by itself (#1162)", async () => {
     const user = userEvent.setup();
     const irc = integrationSchema.parse({ id: "irc", type: "autobrr", url: "http://autobrr.lan", apiKey: SECRET_PLACEHOLDER });

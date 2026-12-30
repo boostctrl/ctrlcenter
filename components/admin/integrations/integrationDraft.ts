@@ -1,6 +1,6 @@
 import { fewer, type Reach } from "@/lib/permissions";
 import { SECRET_PLACEHOLDER, mapIntegrationSecrets, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
-import { SERVICE_META, alertAfterMinutes, type ServiceId } from "@/lib/services/ids";
+import { SERVICE_META, alertAfterMinutes, alertOverCount, type ServiceId } from "@/lib/services/ids";
 import { boardName } from "@/lib/schema";
 import { addressProblem, isWebAddress, withHttpScheme } from "@/lib/urls";
 
@@ -53,18 +53,27 @@ export function envVariableExample(
 }
 
 // What is stored of a draft: names and addresses trimmed, the alert
-// conditions in one order, absent when there are none. A condition's time
-// is kept only while its switch is on and it differs from the type's own.
+// conditions in one order, absent when there are none. A condition's time, or
+// its number, is kept only while its switch is on and it differs from the
+// type's own.
 export function integrationPayload(d: IntegrationDraft): Integration {
   const alertOn = [...(d.alertOn ?? [])].sort();
-  const { alertOn: _on, alertAfter: _after, guards, offlineAllowed, portsHost, openUrl, ...rest } = d;
+  const { alertOn: _on, alertAfter: _after, alertOver: _over, guards, offlineAllowed, portsHost, openUrl, ...rest } = d;
   void _on;
   void _after;
+  void _over;
   const alertAfter = Object.fromEntries(
     (SERVICE_META[d.type].alertConditions ?? []).flatMap((c): [string, number][] => {
       if (!c.after || !alertOn.includes(c.id)) return [];
       const minutes = alertAfterMinutes(d, c.id);
       return minutes === c.after.minutes ? [] : [[c.id, minutes]];
+    })
+  );
+  const alertOver = Object.fromEntries(
+    (SERVICE_META[d.type].alertConditions ?? []).flatMap((c): [string, number][] => {
+      if (!c.over || !alertOn.includes(c.id)) return [];
+      const count = alertOverCount(d, c.id);
+      return count === c.over.count ? [] : [[c.id, count]];
     })
   );
   return {
@@ -74,6 +83,7 @@ export function integrationPayload(d: IntegrationDraft): Integration {
     ...(openUrl?.trim() ? { openUrl: isEnvReference(openUrl.trim()) ? openUrl.trim() : withHttpScheme(openUrl) } : {}),
     ...(alertOn.length > 0 ? { alertOn } : {}),
     ...(Object.keys(alertAfter).length > 0 ? { alertAfter } : {}),
+    ...(Object.keys(alertOver).length > 0 ? { alertOver } : {}),
     // Only a type that stands guard keeps what it guards.
     ...(SERVICE_META[d.type].guards && guards !== undefined ? { guards } : {}),
     // Only a type with devices keeps how many may be offline, and none is

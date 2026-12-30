@@ -40,6 +40,13 @@ describe("an integration's draft", () => {
     expect(integrationPayload({ ...qb, alertOn: ["stalled"], alertAfter: { stalled: 2 } }).alertAfter).toEqual({ stalled: 5 });
   });
 
+  it("stores a condition's number the same way (#1443)", () => {
+    const seerr = integrationSchema.parse({ id: "seerr", type: "seerr", url: "http://seerr.lan", apiKey: "k", alertOver: { waiting: 0 } });
+    expect(integrationPayload({ ...seerr, alertOn: ["waiting"] }).alertOver).toEqual({ waiting: 0 });
+    expect("alertOver" in integrationPayload({ ...seerr, alertOn: ["waiting"], alertOver: { waiting: 5 } })).toBe(false);
+    expect("alertOver" in integrationPayload(seerr)).toBe(false);
+  });
+
   it("keeps what it guards only for a type that stands guard (#205)", () => {
     const vpn = integrationSchema.parse({ id: "vpn", type: "gluetun", url: "http://gluetun.lan:8000" });
     expect(integrationPayload({ ...vpn, guards: "qb" }).guards).toBe("qb");

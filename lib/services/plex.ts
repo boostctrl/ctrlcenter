@@ -300,6 +300,16 @@ export async function getPlexSnapshot(cfg: PlexConfig): Promise<PlexSnapshot> {
   return { version: version(info.version), server: str(info.machineIdentifier, 80), ...mapPlexSessions(sessions) };
 }
 
+// Only a server's owner may ask; a shared user's token is turned down.
+const readUpdate = (cfg: PlexConfig) => plexJson<Container<{ Release?: unknown }>>(cfg, "/updater/status");
+const releaseOf = (update: Container<{ Release?: unknown }> | null): string | null => {
+  const release = items<{ version?: unknown }>(update?.MediaContainer, "Release")[0];
+  return release ? version(release.version) || null : null;
+};
+// The release Plex says is waiting, or null when it's up to date, for the
+// alert about one (#1443): the card's snapshot leaves it out.
+export const getPlexUpdate = async (cfg: PlexConfig): Promise<string | null> => releaseOf(await readUpdate(cfg));
+
 type Slow = { libs: PlexLibrary[] | null; recent: unknown; update: Container<{ Release?: unknown }> | null };
 
 export async function getPlexDetail(cfg: PlexConfig): Promise<PlexDetail> {
@@ -314,14 +324,12 @@ export async function getPlexDetail(cfg: PlexConfig): Promise<PlexDetail> {
         Promise.all([
           quiet(libraries(cfg)),
           quiet(plexJson<unknown>(cfg, `/library/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=${PLEX_RECENT_CAP}`)),
-          // Only a server's owner may ask; a shared user's token leaves it unsaid.
-          quiet(plexJson<Container<{ Release?: unknown }>>(cfg, "/updater/status")),
+          quiet(readUpdate(cfg)),
         ]).then(([libs, recent, update]) => ({ libs, recent, update })),
       (v) => v.libs === null || v.recent === null
     ),
   ]);
-  const release = items<{ version?: unknown }>(slow.update?.MediaContainer, "Release")[0];
-  const latest = release ? version(release.version) || null : null;
+  const latest = releaseOf(slow.update);
   return {
     version: version(info.version),
     server: str(info.machineIdentifier, 80),

@@ -378,6 +378,7 @@ A grid of cards, such as `apps`, wears it on each card. The `greeting` has no ca
 | `apiKey`, or `username` and `password` | How to sign in |
 | `alertOn` | Which problems to alert about |
 | `alertAfter` | Minutes a problem lasts before its alert, such as `{ stalled: 45 }`, or `{ health: 5 }` for a [lighter integration](/guide/integrations/#lighter-integrations) |
+| `alertOver` | How many there can be before an alert about a count, such as Seerr's requests waiting: `{ waiting: 10 }` |
 
 And these with some:
 

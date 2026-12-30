@@ -10,7 +10,8 @@
 // alerts add no requests: each minute's snapshot, as the Monitor shows it.
 // (Portainer's snapshot holds counts and no names, so its condition reads an
 // environment's containers when that environment's counts change; Sonarr's
-// and Radarr's have no queue, so theirs about a stuck download reads it.
+// and Radarr's have no queue, so theirs about a stuck download reads it, and
+// Plex's update and Jellyfin's tasks are read every few minutes, #1443.
 // Docker's, #650, is the container list itself.) Only a
 // new, good snapshot is a reading. An integration that can't be reached
 // alerts nothing (its app's uptime check covers that) and leaves its state
@@ -23,9 +24,12 @@ import { devicesDown } from "./services/unifi-devices";
 import type { Config, Integration } from "./schema";
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot, ServiceId, ServiceSnapshotMap } from "./services/registry";
-import { alertAfterMinutes, alertConditionsOn, LITE_HEALTH_CONDITION, LITE_IDS, SERVICE_META, type LiteServiceId } from "./services/ids";
+import { alertAfterMinutes, alertConditionsOn, alertOverCount, LITE_HEALTH_CONDITION, LITE_IDS, SERVICE_META, type LiteServiceId } from "./services/ids";
 import { LITE_CATALOG } from "./services/catalog";
 import { listNames, namedRule, NAMED } from "./services/catalog/schema";
+import { getPlexUpdate } from "./services/plex";
+import { getJellyfinTaskEnds, type JellyfinTaskEnd } from "./services/jellyfin";
+import { NPM_EXPIRING_DAYS } from "./services/npm";
 import { getArrStuck, type ArrKind, type ArrStuckDownload, type ArrStuckQueue } from "./services/arr";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import { arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, grouped, kindOfName, parityIssue } from "./services/unraid-health";
@@ -117,7 +121,7 @@ export type ConditionReading = {
 // What a reader can ask beyond the snapshot.
 export type ReaderContext = {
   // The integration as it is set up, for a condition's own options.
-  integration: Pick<Integration, "type" | "alertAfter"> & { id?: string };
+  integration: Pick<Integration, "type" | "alertAfter" | "alertOver"> & { id?: string };
   // When the reading is taken, for a condition that minds how long ago
   // something began.
   now?: number;
@@ -200,6 +204,10 @@ const arrStuck: Reader<ServiceSnapshotMap["sonarr"]> = (_, ctx) => {
     holdMs: alertAfterMinutes(ctx.integration, "stuck") * 60_000,
   };
 };
+
+// Whether an update waits for Plex, as the loader below read it.
+type PlexWaiting = { latest: string | null };
+const DAY_MS = 86_400_000;
 
 const STALLED = "download stalled: ";
 const ERRORED = "download errored: ";
@@ -777,7 +785,114 @@ export const CONDITION_READERS: Readers = {
       return { items, gone: null, ...(unread ? { unread: () => true } : {}) };
     },
   },
+  // AdGuard's protection, as one item. A pause ends by itself, which is what
+  // its wait is for.
+  adguard: {
+    protection: (d, ctx) => ({
+      items: new Map<string, ItemReading>([
+        [
+          "protection",
+          d.protectionEnabled
+            ? { bad: false, text: "protection is on again", fact: { label: "Protection", value: "On" } }
+            : { bad: true, text: "protection is off, so nothing is being blocked", fact: { label: "Protection", value: "Off" } },
+        ],
+      ]),
+      gone: null,
+      holdMs: (ctx ? alertAfterMinutes(ctx.integration, "protection") : 0) * 60_000,
+    }),
+  },
+  // Each certificate NPM keeps, by its id: near its end, then past it, which
+  // is said again of one already warned about. One deleted is dropped quietly.
+  npm: {
+    certificate: (d, ctx) => {
+      if (!d.certificateEnds) return null;
+      const now = ctx?.now ?? Date.now();
+      return {
+        items: new Map(
+          d.certificateEnds.map((c): [string, ItemReading] => {
+            const days = Math.floor((c.expiresAt - now) / DAY_MS);
+            const label = c.name;
+            if (c.expiresAt <= now) return [String(c.id), { bad: true, text: `the certificate for ${c.name} has expired`, fact: { label, value: "Expired" }, rank: 0, level: 2 }];
+            if (c.expiresAt - now > NPM_EXPIRING_DAYS * DAY_MS)
+              return [String(c.id), { bad: false, text: `the certificate for ${c.name} is renewed`, fact: { label, value: "Renewed" } }];
+            const when = days < 1 ? "within a day" : `in ${days} day${days === 1 ? "" : "s"}`;
+            return [String(c.id), { bad: true, text: `the certificate for ${c.name} expires ${when}`, fact: { label, value: `Expires ${when}` }, rank: 1, level: 1 }];
+          })
+        ),
+        gone: null,
+        many: (n) => `${n} certificates need renewing`,
+      };
+    },
+  },
+  // The update Plex says is waiting: said once for each version, by which.
+  plex: {
+    update: (d, ctx) => {
+      const waiting = ctx?.detail as PlexWaiting | null | undefined;
+      if (!waiting) return null;
+      const { latest } = waiting;
+      const on = d.version ? ` ${d.version}` : "";
+      return {
+        items: new Map<string, ItemReading>([
+          [
+            "update",
+            latest
+              ? { bad: true, text: `version ${latest} is out${on ? `, and it runs${on}` : ""}`, fact: { label: "Update", value: latest }, which: [latest] }
+              : { bad: false, text: `it's up to date${on ? `, on version${on}` : ""}`, fact: { label: "Version", value: d.version || "Up to date" } },
+          ],
+        ]),
+        gone: null,
+      };
+    },
+  },
+  // Each scheduled task, by Jellyfin's id for it. One that never ran, or was
+  // cut short, is neither; one removed with its plugin is dropped quietly.
+  jellyfin: {
+    task: (_, ctx) => {
+      const tasks = ctx?.detail as JellyfinTaskEnd[] | null | undefined;
+      if (!tasks) return null;
+      return {
+        items: new Map(
+          tasks.map((t): [string, ItemReading] => [
+            t.id,
+            t.ok === null
+              ? "hold"
+              : t.ok
+                ? { bad: false, text: `the task ${t.name} finished without errors`, fact: { label: t.name, value: "Finished" } }
+                : { bad: true, text: `the task ${t.name} failed${t.error ? ` (“${t.error}”)` : ""}`, fact: { label: t.name, value: t.error || "Failed" } },
+          ])
+        ),
+        gone: null,
+        many: (n) => `${n} tasks failed`,
+      };
+    },
+  },
+  // Seerr's requests waiting for approval, over the number the admin sets:
+  // said once as it's passed, as Seerr itself tells of each request.
+  seerr: {
+    waiting: (d, ctx) => {
+      const over = ctx ? alertOverCount(ctx.integration, "waiting") : 0;
+      const are = `${d.pending === 0 ? "no" : d.pending} ${d.pending === 1 ? "request is" : "requests are"} waiting for approval`;
+      return {
+        items: new Map<string, ItemReading>([
+          ["waiting", { bad: d.pending > over, text: d.pending > over || d.pending === 0 ? are : `only ${are}`, fact: { label: "Waiting for approval", value: String(d.pending) } }],
+        ]),
+        gone: null,
+      };
+    },
+  },
   unifi: {
+    // The internet, as UniFi's own health has it. A site with no UniFi
+    // gateway never says it's up, so that isn't it going down.
+    internet: (d, ctx) => ({
+      items: new Map<string, ItemReading>(
+        d.internet.up
+          ? [["internet", { bad: false, text: "the internet is back", fact: { label: "Internet", value: "Up" } }]]
+          : (ctx?.known ?? (() => true))("internet")
+            ? [["internet", { bad: true, text: "the internet is down", fact: { label: "Internet", value: "Down" } }]]
+            : []
+      ),
+      gone: null,
+    }),
     device: (d, ctx) => {
       if (!d.deviceStates) return null;
       const known = ctx?.known ?? (() => true);
@@ -1204,6 +1319,9 @@ const listed = globalSingleton("__ctrlcenterHealthContainers", () => new Map<str
 // The environments, and the queues, whose list last failed, so the log says
 // so once.
 const unlisted = globalSingleton("__ctrlcenterHealthUnlisted", () => new Set<string>());
+// What a condition read beyond the snapshot, where that changes slowly.
+const slowly = globalSingleton("__ctrlcenterHealthSlowly", () => new Map<string, { at: number; value: unknown }>());
+const SLOW_MS = 5 * 60_000;
 
 // For the tests: forget what was counted, seen and listed, as a restart would.
 export function resetCountedSnapshots(): void {
@@ -1211,6 +1329,7 @@ export function resetCountedSnapshots(): void {
   seen.clear();
   listed.clear();
   unlisted.clear();
+  slowly.clear();
 }
 
 // Portainer's snapshot has each environment's counts and no names, so the
@@ -1248,30 +1367,46 @@ async function loadContainers(integration: Integration, data: PortainerSnapshot)
   return new Map(data.endpoints.map((e) => [e.id, cache.get(e.id)?.containers ?? null]));
 }
 
-// Sonarr's or Radarr's queue, which their snapshots leave out. One that
-// can't be read is no reading.
-const loadStuck =
-  (kind: ArrKind) =>
-  async (integration: Integration): Promise<ArrStuckQueue | null> => {
-    const tag = `${integration.id}/queue`;
+// What a snapshot leaves out, read beside it. One that can't be read is no
+// reading.
+const loadPart =
+  <T>(part: string, what: string, read: (cfg: ReturnType<typeof resolveIntegration>) => Promise<T>) =>
+  async (integration: Integration): Promise<T | null> => {
+    const tag = `${integration.id}/${part}`;
     try {
-      const queue = await getArrStuck(kind, resolveIntegration(integration));
+      const value = await read(resolveIntegration(integration));
       unlisted.delete(tag);
-      return queue;
+      return value;
     } catch (err) {
       if (!unlisted.has(tag)) {
         unlisted.add(tag);
-        log.warn("integration alerts: can't read a download queue", { integration: integration.id, reason: errorReason(err) });
+        log.warn(`integration alerts: can't read ${what}`, { integration: integration.id, reason: errorReason(err) });
       }
       return null;
     }
   };
+
+// Sonarr's or Radarr's queue.
+const loadStuck = (kind: ArrKind) => loadPart<ArrStuckQueue>("queue", "a download queue", (cfg) => getArrStuck(kind, cfg));
+
+// One that changes slowly is asked for every few minutes, not every one.
+const loadSlowly = <T>(load: (integration: Integration) => Promise<T | null>, part: string) => async (integration: Integration): Promise<T | null> => {
+  const key = `${integration.id}/${part}/${integration.url}`;
+  const had = slowly.get(key);
+  if (had && Date.now() - had.at < SLOW_MS) return had.value as T;
+  const value = await load(integration);
+  if (value === null) slowly.delete(key);
+  else slowly.set(key, { at: Date.now(), value });
+  return value;
+};
 
 // What a condition reads beyond the snapshot, where it needs to.
 const DETAIL_LOADERS: { [K in ServiceId]?: Record<string, (i: Integration, data: ServiceSnapshotMap[K]) => Promise<unknown>> } = {
   portainer: { container: loadContainers },
   sonarr: { stuck: loadStuck("sonarr") },
   radarr: { stuck: loadStuck("radarr") },
+  plex: { update: loadSlowly(loadPart<PlexWaiting>("update", "whether an update is waiting", async (cfg) => ({ latest: await getPlexUpdate(cfg) })), "update") },
+  jellyfin: { task: loadSlowly(loadPart("tasks", "the scheduled tasks", getJellyfinTaskEnds), "tasks") },
 };
 
 // One run of the check, on the snapshot the sampler just read.
@@ -1303,6 +1438,7 @@ export async function checkIntegrationAlerts(
   for (const key of seen) if (!isWatched(key)) seen.delete(key);
   for (const id of counted.keys()) if (!watched.has(id)) counted.delete(id);
   for (const id of listed.keys()) if (!watched.get(id)?.includes("container")) listed.delete(id);
+  for (const key of slowly.keys()) if (!watched.has(key.slice(0, key.indexOf("/")))) slowly.delete(key);
   const readings: HealthReading[] = [];
   const entries = new Map<string, MonitorEntry>();
   for (const e of snapshot) {

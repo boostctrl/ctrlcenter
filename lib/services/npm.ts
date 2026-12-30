@@ -50,6 +50,9 @@ export type NpmSnapshot = {
   expired: number;
   // The certificate that ends next.
   soonest: { name: string; expiresAt: number } | null;
+  // When each one ends, for the alert that watches them (#1443). Absent when
+  // NPM's certificates couldn't be read, which is no reading for it.
+  certificateEnds?: { id: number; name: string; expiresAt: number }[];
 };
 
 export type NpmDetail = NpmSnapshot & { version: string; proxyHosts: NpmProxyHost[]; certificateList: NpmCertificate[] };
@@ -121,7 +124,9 @@ export function mapNpmCertificates(raw: unknown): NpmCertificate[] {
   });
 }
 
-export function npmSummary(hosts: NpmProxyHost[], certificates: NpmCertificate[], now = Date.now()): NpmSnapshot {
+// `read` is null when the certificates couldn't be.
+export function npmSummary(hosts: NpmProxyHost[], read: NpmCertificate[] | null, now = Date.now()): NpmSnapshot {
+  const certificates = read ?? [];
   const dated = certificates.filter((c): c is NpmCertificate & { expiresAt: number } => c.expiresAt !== null);
   const next = dated.filter((c) => c.expiresAt > now).sort((a, b) => a.expiresAt - b.expiresAt)[0];
   return {
@@ -132,6 +137,7 @@ export function npmSummary(hosts: NpmProxyHost[], certificates: NpmCertificate[]
     expiring: dated.filter((c) => c.expiresAt > now && c.expiresAt - now <= NPM_EXPIRING_DAYS * DAY).length,
     expired: dated.filter((c) => c.expiresAt <= now).length,
     soonest: next ? { name: next.name, expiresAt: next.expiresAt } : null,
+    ...(read ? { certificateEnds: dated.map(({ id, name, expiresAt }) => ({ id, name, expiresAt })) } : {}),
   };
 }
 
@@ -202,13 +208,13 @@ async function npmJson<T>(cfg: NpmConfig, path: string): Promise<T> {
   throw new ServiceError("NPM refused the sign-in");
 }
 
-async function readAll(cfg: NpmConfig): Promise<{ hosts: NpmProxyHost[]; certificates: NpmCertificate[] }> {
+async function readAll(cfg: NpmConfig): Promise<{ hosts: NpmProxyHost[]; certificates: NpmCertificate[] | null }> {
   const [hosts, certificates] = await Promise.all([
     npmJson<unknown>(cfg, "/api/nginx/proxy-hosts"),
     // A user who can't see certificates still has its hosts read.
-    npmJson<unknown>(cfg, "/api/nginx/certificates").catch(() => []),
+    npmJson<unknown>(cfg, "/api/nginx/certificates").catch(() => null),
   ]);
-  return { hosts: mapNpmHosts(hosts), certificates: mapNpmCertificates(certificates) };
+  return { hosts: mapNpmHosts(hosts), certificates: Array.isArray(certificates) ? mapNpmCertificates(certificates) : null };
 }
 
 export async function getNpmSnapshot(cfg: NpmConfig): Promise<NpmSnapshot> {
@@ -230,7 +236,7 @@ export async function getNpmDetail(cfg: NpmConfig): Promise<NpmDetail> {
     ...npmSummary(hosts, certificates),
     version: v,
     proxyHosts: [...hosts].sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.domains[0].localeCompare(b.domains[0])),
-    certificateList: [...certificates].sort((a, b) => (a.expiresAt ?? Infinity) - (b.expiresAt ?? Infinity)),
+    certificateList: [...(certificates ?? [])].sort((a, b) => (a.expiresAt ?? Infinity) - (b.expiresAt ?? Infinity)),
   };
 }
 

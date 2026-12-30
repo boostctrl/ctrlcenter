@@ -95,6 +95,7 @@ type RawSession = {
 };
 type RawFolder = { Name?: unknown; CollectionType?: unknown; ItemId?: unknown };
 type RawTask = {
+  Id?: unknown;
   Name?: unknown;
   IsHidden?: unknown;
   LastExecutionResult?: { Status?: unknown; EndTimeUtc?: unknown; ErrorMessage?: unknown } | null;
@@ -235,6 +236,21 @@ export function mapJellyfinTasks(raw: unknown): JellyfinTask[] {
     .slice(0, 10);
 }
 
+// How each scheduled task last ended, for the alert about one that fails
+// (#1443): well, or not, with what Jellyfin says of it. `ok` is null for one
+// that never ran, or was cut short by Jellyfin stopping or by a person.
+export type JellyfinTaskEnd = { id: string; name: string; ok: boolean | null; error: string };
+export function mapJellyfinTaskEnds(raw: unknown): JellyfinTaskEnd[] {
+  if (!Array.isArray(raw)) throw notTheService("Jellyfin");
+  return (raw as RawTask[])
+    .filter((t) => t && t.IsHidden !== true)
+    .map((t) => {
+      const status = str(t.LastExecutionResult?.Status);
+      const name = str(t.Name, 80) || "A task";
+      return { id: str(t.Id, 80) || name, name, ok: status === "Completed" ? true : status === "Failed" ? false : null, error: str(t.LastExecutionResult?.ErrorMessage, 200) };
+    });
+}
+
 // --- Reading Jellyfin ---
 
 const KEY_ERRORS = { 401: "Invalid API key", 403: "Invalid API key" };
@@ -261,6 +277,9 @@ export async function getJellyfinSnapshot(cfg: JellyfinConfig): Promise<Jellyfin
   ]);
   return { version: str(info?.Version, 40), server: str(info?.Id, 80), ...mapJellyfinSessions(sessions) };
 }
+
+const readTasks = (cfg: JellyfinConfig) => jellyfinJson<unknown>(cfg, "/ScheduledTasks?isHidden=false");
+export const getJellyfinTaskEnds = async (cfg: JellyfinConfig): Promise<JellyfinTaskEnd[]> => mapJellyfinTaskEnds(await readTasks(cfg));
 
 // The item kinds a library of each type counts.
 const LIBRARY_COUNTS: Record<string, string> = {
@@ -359,7 +378,7 @@ function slowParts(cfg: JellyfinConfig): Promise<Slow> {
         `/Items?SortBy=DateCreated&SortOrder=Descending&Recursive=true&IncludeItemTypes=Movie,Episode&Limit=${JELLYFIN_RECENT_CAP}&Fields=DateCreated&EnableImageTypes=Primary&ImageTypeLimit=1`
       )
     ),
-    quiet(jellyfinJson<unknown>(cfg, "/ScheduledTasks?isHidden=false")),
+    quiet(readTasks(cfg)),
   ]).then(([info, libs, recent, tasks]) => ({ info, libs, recent, tasks }));
   const entry = { at: Date.now(), value };
   slowState.set(key, entry);

@@ -19,6 +19,11 @@ import type { GluetunSnapshot, GuardedClient } from "./services/gluetun";
 import { getArrStuck, type ArrStuckDownload } from "./services/arr";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import type { DockerContainer, DockerSnapshot } from "./services/docker";
+import type { AdguardSnapshot } from "./services/adguard";
+import { getPlexUpdate, type PlexSnapshot } from "./services/plex";
+import { getJellyfinTaskEnds, mapJellyfinTaskEnds, type JellyfinSnapshot, type JellyfinTaskEnd } from "./services/jellyfin";
+import type { NpmSnapshot } from "./services/npm";
+import type { SeerrSnapshot } from "./services/seerr";
 import { alertStateSaved, resetAlertState } from "./alert-state";
 import {
   CONDITION_READERS,
@@ -46,6 +51,14 @@ vi.mock("./alerts", async (original) => ({
 vi.mock("./services/arr", async (original) => ({
   ...(await original<typeof import("./services/arr")>()),
   getArrStuck: vi.fn(async () => ({ stuck: [], complete: true })),
+}));
+vi.mock("./services/plex", async (original) => ({
+  ...(await original<typeof import("./services/plex")>()),
+  getPlexUpdate: vi.fn(async () => null),
+}));
+vi.mock("./services/jellyfin", async (original) => ({
+  ...(await original<typeof import("./services/jellyfin")>()),
+  getJellyfinTaskEnds: vi.fn(async () => []),
 }));
 vi.mock("./services/portainer", async (original) => ({
   ...(await original<typeof import("./services/portainer")>()),
@@ -571,6 +584,92 @@ describe("the other types' conditions", () => {
 });
 
 // #205: the VPN guard's two conditions.
+describe("the conditions of the ones that had none (#1443)", () => {
+  const items = (r: ConditionReading | null) => Object.fromEntries(r?.items ?? []);
+  const ctx = (type: ReaderContext["integration"]["type"], over: Partial<ReaderContext> = {}): ReaderContext => ({ integration: { type }, known: () => true, ...over });
+  const NOW = Date.UTC(2027, 0, 10);
+  const DAY = 86_400_000;
+
+  it("reads AdGuard's protection, giving a pause time to end", () => {
+    const read = CONDITION_READERS.adguard!.protection;
+    const snap = (protectionEnabled: boolean) => ({ protectionEnabled }) as AdguardSnapshot;
+    expect(items(read(snap(false), ctx("adguard")))).toMatchObject({ protection: { bad: true, text: "protection is off, so nothing is being blocked" } });
+    expect(items(read(snap(true), ctx("adguard")))).toMatchObject({ protection: { bad: false, text: "protection is on again" } });
+    expect(read(snap(false), ctx("adguard"))?.holdMs).toBe(10 * 60_000);
+    expect(read(snap(false), ctx("adguard", { integration: { type: "adguard", alertAfter: { protection: 60 } } }))?.holdMs).toBe(60 * 60_000);
+  });
+
+  it("reads NPM's certificates near their end or past it, and none when they couldn't be read", () => {
+    const read = CONDITION_READERS.npm!.certificate;
+    const snap = (ends?: Record<string, number>) =>
+      ({ ...(ends ? { certificateEnds: Object.entries(ends).map(([name, days], id) => ({ id, name, expiresAt: NOW + days * DAY })) } : {}) }) as NpmSnapshot;
+    const r = read(snap({ "a.lan": 60, "b.lan": 14, "c.lan": 1.5, "d.lan": 0.2, "e.lan": -3 }), ctx("npm", { now: NOW }));
+    expect(items(r)).toMatchObject({
+      0: { bad: false, text: "the certificate for a.lan is renewed" },
+      1: { bad: true, text: "the certificate for b.lan expires in 14 days", level: 1 },
+      2: { bad: true, text: "the certificate for c.lan expires in 1 day" },
+      3: { bad: true, text: "the certificate for d.lan expires within a day" },
+      4: { bad: true, text: "the certificate for e.lan has expired", level: 2, rank: 0 },
+    });
+    // One deleted in NPM says nothing.
+    expect(r?.gone).toBeNull();
+    expect(read(snap(), ctx("npm", { now: NOW }))).toBeNull();
+  });
+
+  it("reads Plex's update, once for each version, and none when it couldn't ask", () => {
+    const read = CONDITION_READERS.plex!.update;
+    const snap = { version: "1.41.3" } as PlexSnapshot;
+    expect(items(read(snap, ctx("plex", { detail: { latest: "1.41.4" } })))).toMatchObject({ update: { bad: true, text: "version 1.41.4 is out, and it runs 1.41.3", which: ["1.41.4"] } });
+    expect(items(read(snap, ctx("plex", { detail: { latest: null } })))).toMatchObject({ update: { bad: false, text: "it's up to date, on version 1.41.3" } });
+    expect(read(snap, ctx("plex", { detail: null }))).toBeNull();
+    expect(read(snap, ctx("plex"))).toBeNull();
+  });
+
+  it("reads how Jellyfin's scheduled tasks last ended, one cut short as neither", () => {
+    const read = CONDITION_READERS.jellyfin!.task;
+    const tasks = mapJellyfinTaskEnds([
+      { Id: "scan", Name: "Scan Media Library", IsHidden: false, LastExecutionResult: { Status: "Completed" } },
+      { Id: "chapters", Name: "Extract Chapter Images", IsHidden: false, LastExecutionResult: { Status: "Failed", ErrorMessage: "ffmpeg exited with code 1" } },
+      { Id: "backup", Name: "Back up", LastExecutionResult: { Status: "Aborted" } },
+      { Id: "new", Name: "Never ran", LastExecutionResult: null },
+      { Id: "hidden", Name: "Hidden", IsHidden: true, LastExecutionResult: { Status: "Failed" } },
+    ]);
+    const r = read({} as JellyfinSnapshot, ctx("jellyfin", { detail: tasks }));
+    expect(items(r)).toEqual({
+      scan: { bad: false, text: "the task Scan Media Library finished without errors", fact: { label: "Scan Media Library", value: "Finished" } },
+      chapters: {
+        bad: true,
+        text: "the task Extract Chapter Images failed (“ffmpeg exited with code 1”)",
+        fact: { label: "Extract Chapter Images", value: "ffmpeg exited with code 1" },
+      },
+      backup: "hold",
+      new: "hold",
+    });
+    expect(read({} as JellyfinSnapshot, ctx("jellyfin", { detail: null }))).toBeNull();
+    // Something else at its address is no reading of its tasks.
+    expect(() => mapJellyfinTaskEnds({ error: "not found" })).toThrow();
+  });
+
+  it("reads Seerr's requests waiting over the number the admin sets", () => {
+    const read = CONDITION_READERS.seerr!.waiting;
+    const at = (pending: number, over?: number) =>
+      items(read({ pending } as SeerrSnapshot, ctx("seerr", { integration: { type: "seerr", ...(over === undefined ? {} : { alertOver: { waiting: over } }) } }))).waiting;
+    expect(at(6)).toMatchObject({ bad: true, text: "6 requests are waiting for approval" });
+    expect(at(5)).toMatchObject({ bad: false, text: "only 5 requests are waiting for approval" });
+    expect(at(0)).toMatchObject({ bad: false, text: "no requests are waiting for approval" });
+    expect(at(1, 0)).toMatchObject({ bad: true, text: "1 request is waiting for approval" });
+    expect(at(12, 20)).toMatchObject({ bad: false });
+  });
+
+  it("reads UniFi's internet, one that was never up as no news", () => {
+    const read = CONDITION_READERS.unifi!.internet;
+    const snap = (up: boolean) => ({ internet: { up } }) as UnifiSnapshot;
+    expect(items(read(snap(false), ctx("unifi")))).toMatchObject({ internet: { bad: true, text: "the internet is down" } });
+    expect(items(read(snap(true), ctx("unifi")))).toMatchObject({ internet: { bad: false, text: "the internet is back" } });
+    expect(items(read(snap(false), ctx("unifi", { known: () => false })))).toEqual({});
+  });
+});
+
 describe("Gluetun's conditions", () => {
   const items = (r: ConditionReading | null) => Object.fromEntries(r?.items ?? []);
   const VPN = "203.0.113.42";
@@ -1042,6 +1141,76 @@ describe("checkIntegrationAlerts, the other types", () => {
       expect(await sent()).toEqual([]);
       await checkIntegrationAlerts(net, [snap(5, { Office: true })]);
       expect(await sent()).toEqual(["cleared: Office is back online"]);
+    });
+  });
+
+  describe("the ones that had none (#1443)", () => {
+    const DAY = 86_400_000;
+    const NOW = Date.UTC(2027, 0, 10);
+
+    it("warns of a certificate near its end, again once it has expired, and clears it renewed", async () => {
+      const npm = config([{ id: "npm", type: "npm", url: "http://npm.lan:81", username: "a@b.c", password: "p", alertOn: ["certificate"] }], 1);
+      const look = (now: number, expiresAt: number) =>
+        checkIntegrationAlerts(npm, [entry("npm", "npm", now, { certificateEnds: [{ id: 7, name: "photos.lan", expiresAt }] } as NpmSnapshot)], now);
+      const end = NOW + 20 * DAY;
+      await look(NOW, end);
+      expect(await sent()).toEqual([]);
+      await look(NOW + 7 * DAY, end);
+      expect(await sent()).toEqual(["warning: the certificate for photos.lan expires in 13 days"]);
+      await look(NOW + 12 * DAY, end);
+      expect(await sent()).toEqual([]);
+      await look(NOW + 21 * DAY, end);
+      expect(await sent()).toEqual(["warning: the certificate for photos.lan has expired"]);
+      await look(NOW + 22 * DAY, end + 90 * DAY);
+      expect(await sent()).toEqual(["cleared: the certificate for photos.lan is renewed"]);
+    });
+
+    it("tells of each Plex update once, asking for it every few minutes at most", async () => {
+      const plex = config([{ id: "plex", type: "plex", url: "http://plex.lan:32400", apiKey: "t", alertOn: ["update"] }], 1);
+      const look = (at: number) => checkIntegrationAlerts(plex, [entry("plex", "plex", at, { version: "1.41.3" } as PlexSnapshot)]);
+      vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+      try {
+        vi.mocked(getPlexUpdate).mockClear().mockResolvedValue("1.41.4");
+        await look(1);
+        await look(2);
+        expect(getPlexUpdate).toHaveBeenCalledTimes(1);
+        expect(await sent()).toEqual(["warning: version 1.41.4 is out, and it runs 1.41.3"]);
+        // A newer one, before the first was installed.
+        vi.setSystemTime(NOW + 6 * 60_000);
+        vi.mocked(getPlexUpdate).mockResolvedValue("1.41.5");
+        await look(3);
+        expect(await sent()).toEqual(["warning: version 1.41.5 is out, and it runs 1.41.3"]);
+        // Plex turning the question down says nothing either way.
+        vi.setSystemTime(NOW + 12 * 60_000);
+        vi.mocked(getPlexUpdate).mockRejectedValueOnce(new Error("HTTP 403"));
+        await look(4);
+        expect(await sent()).toEqual([]);
+        vi.mocked(getPlexUpdate).mockResolvedValue(null);
+        await look(5);
+        expect(await sent()).toEqual(["cleared: it's up to date, on version 1.41.3"]);
+      } finally {
+        vi.useRealTimers();
+        vi.mocked(getPlexUpdate).mockReset().mockResolvedValue(null);
+      }
+    });
+
+    it("sends Jellyfin's failed tasks in one message, and each that finishes later", async () => {
+      const jelly = config([{ id: "jf", type: "jellyfin", url: "http://jf.lan:8096", apiKey: "k", alertOn: ["task"] }], 1);
+      const task = (id: string, ok: boolean): JellyfinTaskEnd => ({ id, name: id, ok, error: "" });
+      const look = (at: number) => checkIntegrationAlerts(jelly, [entry("jf", "jellyfin", at, {} as JellyfinSnapshot)]);
+      vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+      try {
+        vi.mocked(getJellyfinTaskEnds).mockResolvedValue([task("Scan", false), task("Chapters", false)]);
+        await look(1);
+        expect(await sent()).toEqual(["warning: 2 tasks failed: Scan; Chapters"]);
+        vi.setSystemTime(NOW + 6 * 60_000);
+        vi.mocked(getJellyfinTaskEnds).mockResolvedValue([task("Scan", true), task("Chapters", false)]);
+        await look(2);
+        expect(await sent()).toEqual(["cleared: the task Scan finished without errors"]);
+      } finally {
+        vi.useRealTimers();
+        vi.mocked(getJellyfinTaskEnds).mockReset().mockResolvedValue([]);
+      }
     });
   });
 
