@@ -42,6 +42,7 @@ export const paperless = defineLite({
       reduce: "count",
       names: ["{input_data.filename}", "{task_type_display}"],
       known: "{task_id}",
+      own: true,
       test: "> 0",
       says: "{n} {task has|tasks have} failed",
       warn: true,

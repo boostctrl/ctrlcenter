@@ -188,6 +188,8 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2
 // `known`: what tells one from the next where its name is a sentence that
 // changes with what's wrong, so the same trouble isn't alerted on again as
 // it gets better (an *arr's health check, by its source).
+// `own`: its names stay on the admin's own pages, and an alert says only how
+// many: a document's file name can say what's in it (Paperless-ngx).
 // `well`: its sentence on the service's page while nothing trips it (#1442),
 // for one whose `says` doesn't put itself: "{n} checks are down" is "No checks
 // are down" by itself (sayWell; catalog.test.ts holds the rest to having one).
@@ -206,6 +208,7 @@ const health = z.object({
   names: names.optional(),
   which: which.optional(),
   known: nameParts.optional(),
+  own: z.boolean().default(false),
   warn: z.boolean().default(false),
   alerts: z.boolean().default(true),
   pressing: z.boolean().default(false),

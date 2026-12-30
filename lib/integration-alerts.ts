@@ -254,6 +254,10 @@ function tellApart(found: readonly string[]): string[] {
   });
 }
 
+// What an alert says of a rule: which ones too, as alerts are an admin's
+// (#1160), but for one that keeps its names to the admin's pages.
+const toldRule = (t: LiteSnapshot["trouble"][number]) => (t.own ? t.text : namedRule(t));
+
 // Which of a rule's there are, and its text with some of them named first:
 // where some were told of before (`more`), those say they're new (#1482), as
 // "2 targets are down: a, b" didn't say which had just gone.
@@ -264,6 +268,7 @@ function whichOf(t: LiteSnapshot["trouble"][number]): Pick<Exclude<ItemReading, 
   return {
     which,
     saying: (first, more) => {
+      if (t.own) return t.text;
       const part = (is: boolean) => found.filter((_, i) => first.has(which[i]) === is);
       const mark = more && part(false).length > 0;
       if (!mark && found.length <= NAMED) return namedRule(t);
@@ -286,7 +291,7 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
   // A rule that clears beside one still tripped says so: "resolved: 1
   // check was late" alone read as all clear, of a check that had gone down
   // (#1163).
-  const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => lowerFirst(namedRule(t))).join("; ")}` : "";
+  const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => lowerFirst(toldRule(t))).join("; ")}` : "";
   // Those told of that were over before it: "resolved: 1 target was down: b"
   // left an a, that had been told of too, down as far as anyone knew.
   const alsoBack = (item = "", back: readonly string[] = []) => {
@@ -300,8 +305,7 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
     items: new Map(
       d.trouble.filter((t) => t.alerts !== false).map((t): [string, ItemReading] => [
         `rule-${t.rule}`,
-        // Which ones it found, too: alerts are an admin's (#1160).
-        { bad: true, text: namedRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing ? { holdMs: 0 } : {}) },
+        { bad: true, text: toldRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing ? { holdMs: 0 } : {}) },
       ])
     ),
     gone: (warned, item, back) => `${RESOLVED}${wellNow(ctx?.integration.type, item, d.trouble) ?? wasSo(warned)}${alsoBack(item, back)}${though}`,

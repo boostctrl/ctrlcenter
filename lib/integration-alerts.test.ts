@@ -1596,6 +1596,23 @@ describe("checkIntegrationAlerts, the other types", () => {
     expect(await sent()).toEqual([]);
   });
 
+  // #1419: a document's file name can say what's in it.
+  it("says how many of Paperless-ngx's imports failed, and never which", async () => {
+    const site = config([{ id: "papers", type: "paperless", url: "http://papers.lan", alertOn: ["health"] }]);
+    const at = (n: number, ...failed: string[]) =>
+      checkIntegrationAlerts(
+        site,
+        [entry("papers", "paperless", n, mapLiteSnapshot(LITE_CATALOG.paperless, { statistics: { documents_total: 9 }, failed: { results: failed.map((name) => ({ task_id: `id-${name}`, input_data: { filename: `${name}.pdf` } })) } }))],
+        n
+      );
+    for (const n of [1, 2, 3]) await at(n, "results");
+    expect(await sent()).toEqual(["warning: 1 task has failed"]);
+    for (const n of [4, 5, 6]) await at(n, "results", "letter");
+    expect(await sent()).toEqual(["warning: 2 tasks have failed"]);
+    for (const n of [7, 8, 9]) await at(n);
+    expect(await sent()).toEqual(["cleared: resolved: 2 tasks had failed"]);
+  });
+
   // #1398: Sonarr's and Radarr's pages showed a failed download and a stuck
   // import, and nothing alerted on either.
   describe("Sonarr's and Radarr's stuck downloads (#1398)", () => {

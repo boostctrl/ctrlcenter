@@ -36,7 +36,7 @@ import type { DayLine } from "../monitor-history";
 // look. `value` is null when the service didn't say (an optional request
 // that failed, a field it doesn't report). `share` is the headline field's
 // proportion, 0 to 1, when it is a percentage: the tile's ring.
-export type LiteFound = { rule: number; text: string; names?: string; found?: string[]; known?: string[]; warn?: true; alerts?: false; level?: number; pressing?: true };
+export type LiteFound = { rule: number; text: string; names?: string; found?: string[]; known?: string[]; own?: true; warn?: true; alerts?: false; level?: number; pressing?: true };
 export type LiteSnapshot = {
   // `one`: the label for one of it, where that differs; `of`, the field
   // it's a part of (the definition's). `note`: what's said where there's none
@@ -54,7 +54,8 @@ export type LiteSnapshot = {
   // which a tile shows anyone it's for (components/monitor/glances.ts).
   // `found`: each of them, "" for one with no name, so an alert can tell a
   // new one from those it has told of; left out past FOUND_MAX. `known`:
-  // what each is known by there, where that isn't its name.
+  // what each is known by there, where that isn't its name. `own`: an alert
+  // leaves the names out (the definition's).
   // `alerts: false`: shown, and never sent (#1081).
   trouble: LiteFound[];
   // What a rule found that's no problem (the definition's `news`): a
@@ -381,6 +382,7 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
       ...(names ? { names } : {}),
       ...(listed ? { found } : {}),
       ...(listed && rule.known ? { known: readNames(rule, rule.known, replies) } : {}),
+      ...(rule.own ? { own: true as const } : {}),
       ...(rule.warn ? { warn: true as const } : {}),
       ...(rule.alerts ? {} : { alerts: false as const }),
       ...(rule.pressing ? { pressing: true as const } : {}),
