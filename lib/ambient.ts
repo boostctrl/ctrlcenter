@@ -12,7 +12,7 @@ import { DAY_MS, dayKeyAt, eventDayKey, eventOverAt, type CalendarEvent } from "
 import { formatInZone, isCalendarDate, normalizeIntlSpaces, timeOpts, type TimeFormat } from "./datetime";
 import { formatBytes, formatSpeed } from "./format";
 import type { AppStatus } from "./status";
-import type { CurrentWeather } from "./weather";
+import { temperatureIn, type CurrentWeather, type Units } from "./weather";
 import type { WidgetType } from "./layout";
 import type { AppItem, CalendarExtra, SkyPart, WidgetInstance } from "./schema";
 import { whyBlank } from "./blank-cards";
@@ -772,8 +772,9 @@ export function attentionNumber(title: string, { lines, beyond, of }: Pick<Atten
 // if the memory and the disks beside it were some other machine's). Not its
 // cores: a signed-out kiosk would be told the server's size, which no other
 // public card says. The rest (#1234) each as itself: the load's last minute,
-// and what comes in and goes out as two.
-export function statNumbers(title: string, stats: SystemStats | null): AmbientNumber[] {
+// and what comes in and goes out as two. The temperature is in the site's
+// units, as the sensors' are.
+export function statNumbers(title: string, stats: SystemStats | null, units: Units): AmbientNumber[] {
   const card = title.trim() || "System stats";
   if (!stats) return [{ name: card, ...UNREAD }];
   const share = (used: number, total: number) => String(Math.round((used / total) * 100));
@@ -781,7 +782,7 @@ export function statNumbers(title: string, stats: SystemStats | null): AmbientNu
   const out: AmbientNumber[] = [];
   if (stats.cpu) out.push({ name: "CPU", value: stats.cpu.percent.toFixed(0), unit: "%", detail: "of the processor" });
   if (stats.load) out.push({ name: "Load", value: stats.load.one.toFixed(2), detail: "over the last minute" });
-  if (stats.temperature) out.push({ name: "CPU temperature", value: String(Math.round(stats.temperature.celsius)), unit: "°C" });
+  if (stats.temperature) out.push({ name: "CPU temperature", value: String(Math.round(temperatureIn(stats.temperature.celsius, "metric", units))), unit: units === "metric" ? "°C" : "°F" });
   if (stats.memory && stats.memory.totalBytes > 0)
     out.push({
       name: "Memory",

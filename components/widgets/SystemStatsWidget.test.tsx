@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import SystemStatsWidget from "./SystemStatsWidget";
 import type { SystemStats } from "@/lib/system-stats";
+
+const viewer = vi.hoisted(() => ({ units: undefined as "metric" | "imperial" | undefined }));
+vi.mock("../PrefsProvider", async (original) => ({ ...(await original<typeof import("../PrefsProvider")>()), useViewerUnits: () => viewer.units }));
+beforeEach(() => void (viewer.units = undefined));
 
 // The card's rows, and the line under them, which says whose figures they
 // are (#153, #1234).
@@ -24,6 +28,12 @@ describe("the System stats card", () => {
     ]);
     expect(container.querySelectorAll('[style*="width"]')).toHaveLength(2);
     expect(line()).toBe("CPU, memory and network are this container's; load, temperature and uptime are the host machine's");
+  });
+
+  it("says the temperature in the viewer's own units, as the weather and the sensors do", () => {
+    viewer.units = "imperial";
+    draw({ ...base, cpu: null, memory: null, temperature: more.temperature });
+    expect(screen.getByRole("listitem").textContent?.replace(/\u00a0/g, " ")).toBe("CPU temperature125 °F");
   });
 
   it("says whose figures they are where they're all one's", () => {

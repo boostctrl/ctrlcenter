@@ -2,6 +2,8 @@
 
 import SectionTitle from "../SectionTitle";
 import CardScroll from "./CardScroll";
+import { useViewerUnits } from "../PrefsProvider";
+import { temperatureIn } from "@/lib/weather";
 import type { SystemStats } from "@/lib/system-stats";
 
 // System Stats card: CPU load, memory pressure, and disk fill of whatever is
@@ -91,6 +93,8 @@ export default function SystemStatsWidget({
   // Show the section heading; the layout editor's label toggle turns it off.
   showTitle?: boolean;
 }) {
+  // The CPU's temperature, as the weather and the sensors say theirs.
+  const units = useViewerUnits() ?? "metric";
   const rows: Row[] = [];
   if (stats.cpu) {
     rows.push({
@@ -103,7 +107,7 @@ export default function SystemStatsWidget({
     const { one, five, fifteen } = stats.load;
     rows.push({ label: "Load", detail: [one, five, fifteen].map((n) => n.toFixed(2)).join(" · "), note: "Averaged over 1, 5 and 15 minutes" });
   }
-  if (stats.temperature) rows.push({ label: "CPU temperature", detail: `${Math.round(stats.temperature.celsius)}\u00a0°C` });
+  if (stats.temperature) rows.push({ label: "CPU temperature", detail: `${Math.round(temperatureIn(stats.temperature.celsius, "metric", units))}\u00a0${units === "metric" ? "°C" : "°F"}` });
   if (stats.memory && stats.memory.totalBytes > 0) {
     const pct = (stats.memory.usedBytes / stats.memory.totalBytes) * 100;
     rows.push({

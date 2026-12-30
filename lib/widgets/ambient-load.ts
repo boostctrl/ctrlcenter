@@ -246,7 +246,7 @@ export async function loadAmbient({
   });
   const readNumbers = async (row: LayoutWidget, w: Numbered): Promise<AmbientNumber[]> => {
     const alone = { ...asVisitor, widgets: [row] };
-    if (w.type === "systemStats") return statNumbers(w.title, (await loadSystemStats(alone)).systemStats[w.id] ?? null);
+    if (w.type === "systemStats") return statNumbers(w.title, (await loadSystemStats(alone)).systemStats[w.id] ?? null, settings.weather.units);
     if (w.type === "api") {
       const view = (await loadApiViews(alone)).apiViews?.[w.id];
       return view ? apiNumbers(w.title, view) : [];
