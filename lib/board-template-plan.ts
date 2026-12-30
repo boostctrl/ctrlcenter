@@ -7,8 +7,9 @@ import { BOARD_TEMPLATE_IDS, type BoardTemplateId, type TemplateLook, type Templ
 import { isValidTimeZone } from "./datetime";
 import type { LayoutSectionRow, PhoneRow } from "./layout";
 import { MEDIA_CARD_TYPES, mediaCardAudiences } from "./media-access";
-import { boardName, newInstance, type AppItem, type BoardVisibility, type CardAudience, type Config, type InstanceOf, type Integration, type WidgetInstance } from "./schema";
+import { boardName, monitoredApps, newInstance, type AppItem, type BoardVisibility, type CardAudience, type Config, type InstanceOf, type Integration, type WidgetInstance } from "./schema";
 import { SERVICE_IDS, SERVICE_META, integrationLabels, type MONITOR_GROUPS, type ServiceId } from "./services/ids";
+import { STATUS_LISTED } from "./status";
 import { cardShownTo } from "./visibility";
 import { instanceLabels } from "./widgets/labels";
 
@@ -24,10 +25,26 @@ export const MAX_TEMPLATE_TILES = 6;
 
 // How wide each of them is, so that every row is a full one: three, or two
 // where that leaves a tile on its own (#1294: a space beside the last).
-function tileSpans(n: number): number[] {
-  if (n === 1) return [24];
-  const halves = n % 3 === 0 ? 0 : n % 3 === 1 ? 4 : 2;
-  return Array.from({ length: n }, (_, i) => (i < n - halves ? 8 : 12));
+// `under`: how many have a place of their own first, under a card a third of
+// the board wide.
+function tileSpans(n: number, under = 0): number[] {
+  const first = Array.from({ length: Math.min(n, under) }, () => 8);
+  const rest = n - first.length;
+  if (rest === 1) return [...first, 24];
+  const halves = rest % 3 === 0 ? 0 : rest % 3 === 1 ? 4 : 2;
+  return [...first, ...Array.from({ length: rest }, (_, i) => (i < rest - halves ? 8 : 12))];
+}
+
+// How many of the Lab's go under System stats, beside the list of apps, which
+// is as long as there are apps (components/packGrid.ts seats them): by the
+// usual sizes, in px, of a row of the list (36) and a tile with the gap under it
+// (148), the first of which starts 176 lower than a list of none would end.
+// Larger text or another gap can make it one out, which leaves the space there
+// was before.
+function tilesUnderStats(site: Site): number {
+  if (!site.settings.statusChecks) return 0;
+  const listed = Math.min(STATUS_LISTED, monitoredApps(site.apps).length);
+  return Math.max(0, Math.ceil((listed * 36 - 176) / 148));
 }
 
 // And the most cards of apps on a family's.
@@ -141,9 +158,9 @@ export function planBoard(template: BoardTemplateId, site: Site, newId: (type: W
     sections.push({ widget: w.id, span, hidden: false });
   };
   // With none set up yet, one tile waits in the editor to be given one.
-  const tiles = (clusters: readonly Cluster[], visibility: CardAudience = "admin") => {
+  const tiles = (clusters: readonly Cluster[], visibility: CardAudience = "admin", under = 0) => {
     const list = tilesFor(site.integrations, clusters);
-    const spans = tileSpans(list.length);
+    const spans = tileSpans(list.length, under);
     list.forEach((i, at) => add("integration", spans[at], { integration: i.id, visibility }));
     if (list.length === 0) add("integration", 8);
   };
@@ -170,7 +187,7 @@ export function planBoard(template: BoardTemplateId, site: Site, newId: (type: W
     case "lab":
       add("status", 16, { view: "list" });
       add("systemStats", 8);
-      tiles(LAB);
+      tiles(LAB, "admin", tilesUnderStats(site));
       apps(LAB);
       break;
     case "family": {

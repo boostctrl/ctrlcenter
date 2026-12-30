@@ -45,6 +45,19 @@ describe("planBoard", () => {
     expect([1, 2, 3, 4, 5, 6].map(spans)).toEqual([[24], [12, 12], [8, 8, 8], [12, 12, 12, 12], [8, 8, 8, 12, 12], [8, 8, 8, 8, 8, 8]]);
   });
 
+  // Two of its six went under System stats, and the last had a row to itself.
+  it("fills the Lab's rows too, past the tiles that go under System stats (#1294)", () => {
+    const integrations = ["truenas", "unraid", "proxmox", "portainer", "pihole", "homeassistant"].map((t) => integration(t));
+    const spans = (apps: number, statusChecks = true) => {
+      const p = plan("lab", site({ integrations, apps: Array.from({ length: apps }, (_, i) => app(`a${i}`, `App ${i}`)), settings: { statusChecks } }));
+      return p.sections.filter((_, i) => p.widgets[i].type === "integration").map((r) => r.span);
+    };
+    expect(spans(17)).toEqual([8, 8, 12, 12, 12, 12]);
+    expect(spans(8)).toEqual([8, 8, 8, 8, 12, 12]);
+    expect(spans(3)).toEqual([8, 8, 8, 8, 8, 8]);
+    expect(spans(17, false)).toEqual([8, 8, 8, 8, 8, 8]);
+  });
+
   it("has the time under the weather on a phone, for a family (#1294)", () => {
     const p = plan("family", site());
     const row = (id: string) => ({ id, type: p.widgets.find((w) => w.id === id)!.type, span: 24, hidden: false }) as LayoutWidget;

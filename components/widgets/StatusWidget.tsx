@@ -11,13 +11,9 @@ import { useNow } from "../useNow";
 import { useUptime } from "../useUptime";
 import { useViewerZone } from "../PrefsProvider";
 import { daysBetween } from "@/lib/datetime";
-import { CANT_CHECK_WORDS, WAITING_WORDS, cardRange, formatSince, isOutage, outagesFirst, uptimeWords, type AppStatus, type CardRangeKey } from "@/lib/status";
+import { CANT_CHECK_WORDS, STATUS_LISTED, WAITING_WORDS, cardRange, formatSince, isOutage, outagesFirst, uptimeWords, type AppStatus, type CardRangeKey } from "@/lib/status";
 
 type Listed = { id: string; name: string };
-
-// How many apps a list has room for; the rest are on the Status page, and
-// what's down is never among them, being first.
-export const STATUS_LISTED = 12;
 
 // Apps first checked this close together are checked since the same time.
 const TOGETHER_MS = 10 * 60_000;

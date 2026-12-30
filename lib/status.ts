@@ -335,6 +335,9 @@ export type CardRangeKey = (typeof CARD_RANGES)[number]["key"];
 export const CARD_RANGE_KEYS = CARD_RANGES.map((r) => r.key) as [CardRangeKey, ...CardRangeKey[]];
 export const cardRange = (key: CardRangeKey) => CARD_RANGES.find((r) => r.key === key)!;
 export const CARD_BARS = 24;
+// How many apps its list has room for; the rest are on the Status page, and
+// what's down is never among them, being first.
+export const STATUS_LISTED = 12;
 
 // Every timeline renders this many bars, whatever the range: the server buckets
 // each range's window into the same fixed count so every view draws an
