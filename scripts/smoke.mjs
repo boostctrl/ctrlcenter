@@ -17,9 +17,9 @@
 //
 // With SMOKE_BROWSER=webkit (`npm run smoke:webkit`, its own CI job) it
 // launches Playwright's WebKit instead — Safari's engine, `npx playwright-core
-// install webkit` or WEBKIT_PATH — and runs only the sized-cell keyboard
-// contract (#355) and clip-box geometry (#354) on the seeded board, the one
-// place the engines differ (#430); see webkitSizedCells.
+// install webkit` or WEBKIT_PATH — and runs only what the engines differ in:
+// the sized-cell keyboard contract (#355) and clip-box geometry (#354) on the
+// seeded board (#430; see webkitSizedCells), and the place in a story (#1433).
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import tls from "node:tls";
@@ -283,6 +283,8 @@ try {
     await signIn(ctx);
     await inPlaceEditor(ctx);
     await ctx.close();
+    await storyPlace((what) => failures.push(`reading: ${what}`));
+    console.log("ok    a story opens where it was left, its title in focus");
   } else await chromiumPhases(run);
 } catch (e) {
   failures.push(`smoke run aborted: ${e instanceof Error ? e.message : e}`);
@@ -2759,6 +2761,8 @@ async function readingPhase(run) {
     }
     await storyPages(run, say);
     await storyTaps(say);
+    await storyPlace(say);
+    await storyByKeys(say);
     console.log("ok    the reading page: with no feed, with feeds, and a feed on a private board kept from a visitor, in the page and its pictures, and a story's own page");
   } catch (e) {
     say(e instanceof Error ? e.message.split("\n")[0] : String(e));
@@ -2769,13 +2773,18 @@ async function readingPhase(run) {
   }
 }
 
+// A story's page, by its feed card and its own address.
+function storyAt(card, url) {
+  return `/reading/${card}/${createHash("sha256").update(url).digest("base64url").slice(0, 22)}`;
+}
+
 // A story read in the app (#1430): the hallway's news as a visitor reads it,
 // whole and with only a summary, one that's gone, and one of the private
 // board's (readingPhase's). At a phone's width nothing scrolls sideways but a
 // wide table and code, each in its own place, and a picture has its room
 // before it's here.
 async function storyPages(run, say) {
-  const at = (card, url) => `/reading/${card}/${createHash("sha256").update(url).digest("base64url").slice(0, 22)}`;
+  const at = storyAt;
   const park = at("hall-news", "https://example.com/news/0");
   const snow = at("hall-news", "https://example.com/news/1");
   for (const scheme of ["light", "dark"]) {
@@ -2882,6 +2891,90 @@ async function storyTaps(say) {
   await p.goto(`${base}/reading`, { waitUntil: "networkidle" });
   if ((await opens(library)) !== "_blank https://example.com/news/2") say(`with stories opening on their sites, one opens ${await opens(library)}`);
   await phone.close();
+}
+
+// Where a reader got to in a story (#1433), on a phone, in each engine: left
+// with a heading at the line being read, it's back there when the story is
+// opened again, by its address and by the browser's Back, with pictures over it
+// that come late; the focus is on the title; and there's a way to the top. Its
+// picture and its table say what they are to a screen reader.
+async function storyPlace(say) {
+  const park = storyAt("hall-news", "https://example.com/news/0");
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const p = await phone.newPage();
+  await p.route(/\/api\/feed\/picture/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue().catch(() => {});
+  });
+  const heading = () => p.evaluate(() => Math.round(document.querySelector("article h2").getBoundingClientRect().top));
+  const near = (what, at) => Math.abs(at - 96) > 8 && say(`${what}, a story's heading is ${at}px down, and was left at 96`);
+  const title = () => p.evaluate(() => document.activeElement?.tagName === "H1");
+  await p.goto(`${base}${park}`, { waitUntil: "networkidle" });
+  if (!(await title())) say("the focus isn't on a story's title as it opens");
+  for (const [role, name] of [["figure", /^The new playground on Friday/], ["columnheader", "Weekdays"]]) if ((await p.getByRole(role, { name }).count()) !== 1) say(`a story has no ${role} called ${name}`);
+  await p.evaluate(() => window.scrollBy({ top: document.querySelector("article h2").getBoundingClientRect().top - 96, behavior: "instant" }));
+  await p.waitForTimeout(600);
+  near("as it's left", await heading());
+  await p.goto(`${base}/reading`, { waitUntil: "networkidle" });
+  await p.goto(`${base}${park}`, { waitUntil: "networkidle" });
+  await p.waitForTimeout(500);
+  near("opened again", await heading());
+  if (!(await title())) say("the focus isn't on the title of a story that opens where it was left");
+  await p.getByRole("link", { name: /^Next/ }).evaluate((a) => a.click());
+  await p.getByRole("heading", { level: 1, name: /^Snow expected/ }).waitFor({ timeout: 10_000 });
+  if (!(await title())) say("the focus isn't on the next story's title");
+  await p.goBack();
+  await p.locator("article h2").waitFor({ timeout: 10_000 });
+  await p.waitForTimeout(1_200);
+  near("after Back", await heading());
+  await p.goto(`${base}/reading`, { waitUntil: "networkidle" });
+  await p.goto(`${base}${park}`, { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Start from the top" }).click();
+  await p.waitForTimeout(600);
+  if ((await p.evaluate(() => window.scrollY)) !== 0) say("Start from the top doesn't go there");
+  await p.reload({ waitUntil: "networkidle" });
+  if ((await p.evaluate(() => window.scrollY)) !== 0) say("a story read from its top again opens further down");
+  await phone.close();
+}
+
+// A story by the keyboard alone (#1433), at a phone's width, where its table is
+// wider than the page: from its title through all there is to press, each with
+// a ring around it, the table and the code moved by the arrows, and on to the
+// next story, which begins at its own title.
+async function storyByKeys(say) {
+  const park = storyAt("hall-news", "https://example.com/news/0");
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  await p.goto(`${base}${park}`, { waitUntil: "networkidle" });
+  const met = [];
+  for (const [n, meant] of ["Open the original", "Mark as unread", "Riverside park", "Table", "https://example.com/parks", "NextSnow expected"].entries()) {
+    await p.keyboard.press("Tab");
+    const at = await p.evaluate(() => {
+      const e = document.activeElement;
+      const s = getComputedStyle(e);
+      return { name: (e.getAttribute("aria-label") ?? e.textContent).trim(), ring: (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none", on: e.getBoundingClientRect().bottom > 0 && e.getBoundingClientRect().top < window.innerHeight };
+    });
+    met.push(at.name.slice(0, 30));
+    if (!at.name.startsWith(meant)) say(`Tab ${n + 1} in a story is on "${at.name.slice(0, 40)}", not "${meant}"`);
+    if (!at.ring) say(`"${meant}" in a story shows no focus`);
+    if (!at.on) say(`"${meant}" in a story is in focus and out of sight`);
+    if (meant === "Mark as unread") {
+      await p.keyboard.press("Enter");
+      await p.getByRole("button", { name: "Mark as read" }).waitFor({ timeout: 5_000 });
+    }
+    if (meant === "Table" || meant.startsWith("https")) {
+      for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowRight");
+      await p.waitForTimeout(400);
+      if ((await p.evaluate(() => document.activeElement.scrollLeft)) === 0) say(`the arrows don't move "${meant}" in a story`);
+    }
+  }
+  await p.keyboard.press("Enter");
+  await p.getByRole("heading", { level: 1, name: /^Snow expected/ }).waitFor({ timeout: 10_000 });
+  await p.waitForTimeout(300);
+  await p.keyboard.press("Tab");
+  const first = await p.evaluate(() => document.activeElement.textContent);
+  if (first !== "Open the original") say(`after the next story by the keyboard, Tab is on "${first}"; it met ${met.join(", ")}`);
+  await ctx.close();
 }
 
 // A board's sections (#829), made by the editor's own controls: two cards put

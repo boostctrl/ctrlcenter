@@ -1,4 +1,5 @@
 import { Parser } from "htmlparser2";
+import { markHeaders } from "./article-headers";
 
 // A story's text made safe to show (#1429). A feed's HTML, or a page's, is
 // outside text: whoever wrote it could put anything in it. Nothing here cleans
@@ -42,6 +43,8 @@ export type ArticleElement = {
   // A table's cell.
   colSpan?: number;
   rowSpan?: number;
+  // What a header is the header of (lib/article-headers.ts).
+  scope?: "col" | "row";
 };
 // Its blocks, in order. `cut`: there was more than is kept.
 export type Article = { nodes: ArticleElement[]; cut?: true };
@@ -476,7 +479,9 @@ export function readArticle(html: string, base: string): Article {
     if (!(e instanceof Full)) throw e;
     cut = true;
   }
-  return { nodes: builder.finish(), ...(cut ? { cut } : {}) };
+  const nodes = builder.finish();
+  markHeaders(nodes);
+  return { nodes, ...(cut ? { cut } : {}) };
 }
 
 // A story carried as plain text: its paragraphs, by the empty lines between

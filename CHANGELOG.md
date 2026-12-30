@@ -32,6 +32,7 @@ here.
 - **What's Up Docker** (#1415), as a lighter integration: how many containers it watches, which have an update waiting, and any it couldn't check. An alert can tell you of each new update; it's off until you turn it on.
 - **Paperless-ngx** (#1419), as a lighter integration: how many documents it holds, how many wait in the inbox, how long ago the last one was added, and which imports failed, with an alert for those that's off until you turn it on.
 - **Copy a theme as a link** (#1371): *Copy as link*, in the editor of a theme of yours, makes a link that offers it to whoever opens it on this site.
+- **A story opens where you left off** (#1433), on the device you read it on, and says about how long it takes to read. A screen reader starts at its title, names a picture by its caption, and reads a table's cells with their headers.
 
 ### Changed
 

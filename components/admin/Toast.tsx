@@ -103,7 +103,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     dismiss(t.id);
                     t.action?.onClick();
                   }}
-                  className="rounded-md border border-white/40 px-2 py-0.5 text-xs font-semibold hover:bg-white/15"
+                  // A finger's 44px, the toast's own height, on a screen that's touched.
+                  className="relative shrink-0 rounded-md border border-white/40 px-2 py-0.5 text-xs font-semibold after:absolute after:-inset-x-2 pointer-coarse:after:-inset-y-3 hover:bg-white/15"
                 >
                   {t.action.label}
                 </button>

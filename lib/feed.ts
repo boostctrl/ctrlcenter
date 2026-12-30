@@ -33,6 +33,8 @@ export type FeedItem = {
   image?: string;
   // Who wrote it, by name, when the feed says.
   author?: string;
+  // The language it's in ("en-GB"), when the feed or the story says.
+  lang?: string;
   // Its feed carries the whole text, which is kept on the server: storyText
   // has it. Only this flag is on the story itself.
   full?: true;
@@ -558,7 +560,8 @@ export function readXmlFeed(xml: string): ParsedFeed {
     const bodies = isAtom
       ? [atomBody(content)]
       : [encoded, bodyHtml].map((b, n): Body | null => (b === null ? null : { text: carriedHtml(b), html: true, only: n === 0 }));
-    const text = items.length < READING_PER_FEED ? keepText(bodies, room, langOf(attrOf(content?.attrs ?? "", "xml:lang")) || lang) : null;
+    const saidIn = langOf(attrOf(content?.attrs ?? "", "xml:lang")) || lang;
+    const text = items.length < READING_PER_FEED ? keepText(bodies, room, saidIn) : null;
     const author = isAtom
       ? atomAuthor(body, bodyLower)
       : authorName(titleText(firstTag(body, bodyLower, "dc:creator") ?? "")) || authorName(titleText(firstTag(body, bodyLower, "author") ?? ""));
@@ -569,6 +572,7 @@ export function readXmlFeed(xml: string): ParsedFeed {
       ...(summary && summary !== title ? { summary } : {}),
       ...(image ? { image } : {}),
       ...(author ? { author } : {}),
+      ...(saidIn ? { lang: saidIn } : {}),
       ...(text ? { full: true } : {}),
     };
     items.push(item);
@@ -674,7 +678,8 @@ export function readJsonFeed(body: string): ParsedFeed | null {
       (typeof it.banner_image === "string" ? pictureUrl(it.banner_image, url) : "") ||
       (typeof it.content_html === "string" ? firstImg(it.content_html, url) : "");
     const bodies = [it.content_html, it.content_text].map((b, n): Body | null => (typeof b === "string" ? { text: b, html: n === 0, only: true } : null));
-    const text = items.length < READING_PER_FEED ? keepText(bodies, room, langOf(plain(it.language)) || langOf(plain(d.language))) : null;
+    const saidIn = langOf(plain(it.language)) || langOf(plain(d.language));
+    const text = items.length < READING_PER_FEED ? keepText(bodies, room, saidIn) : null;
     const author = authorOf(it) || everyones;
     const item: FeedItem = {
       title,
@@ -683,6 +688,7 @@ export function readJsonFeed(body: string): ParsedFeed | null {
       ...(summary && summary !== title ? { summary } : {}),
       ...(image ? { image } : {}),
       ...(author ? { author } : {}),
+      ...(saidIn ? { lang: saidIn } : {}),
       ...(text ? { full: true } : {}),
     };
     items.push(item);

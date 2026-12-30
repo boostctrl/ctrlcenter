@@ -17,7 +17,7 @@ const ours = (nodes: readonly ArticleNode[]): ArticleNode[] =>
   nodes.map((n) => (typeof n === "string" ? n : { ...n, ...(n.src ? { src: `${PICTURE}${n.src}` } : {}), ...(n.children ? { children: ours(n.children) } : {}) }));
 const draw = (nodes: readonly ArticleNode[]) => renderToStaticMarkup(<ArticleBody nodes={ours(nodes)} />);
 const TAGS = ["p", "h2", "h3", "h4", "blockquote", "pre", "hr", "br", "ul", "ol", "li", "figure", "figcaption", "img", "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td", "a", "strong", "em", "s", "code", "sub", "sup", "q"];
-const ATTRIBUTES: Record<string, string[]> = { a: ["href", "title", "target", "rel"], img: ["src", "alt", "title", "width", "height", "loading", "decoding"], td: ["colspan", "rowspan"], th: ["colspan", "rowspan"] };
+const ATTRIBUTES: Record<string, string[]> = { a: ["href", "title", "target", "rel"], img: ["src", "alt", "title", "width", "height", "loading", "decoding"], td: ["colspan", "rowspan"], th: ["colspan", "rowspan", "scope"], figure: ["aria-label"] };
 
 // Everything wrong with a story as a browser has read it: what shouldn't be
 // in it at all, and what the browser moved, as it then isn't the tree that was
@@ -88,7 +88,7 @@ describe("a story's text", () => {
         "<blockquote><p>Said <em>someone</em></p></blockquote>" +
         "<pre><code>if (a) {\n  b();\n}</code></pre>" +
         "<h4>Small</h4><hr/>" +
-        `<figure><img src="${PICTURE}https://news.example/i/a.jpg" alt="A cat" width="640" height="480" loading="lazy" decoding="async"/><figcaption>A <em>cat</em></figcaption></figure>`
+        `<figure aria-label="A cat"><img src="${PICTURE}https://news.example/i/a.jpg" alt="A cat" width="640" height="480" loading="lazy" decoding="async"/><figcaption>A <em>cat</em></figcaption></figure>`
     );
   });
 
@@ -113,9 +113,9 @@ describe("a story's text", () => {
     expect(show("<ul>a<li>b<ul><li>c</ul></li><ul><li>d</ul></ul>")).toBe("<ul><li>a</li><li>b<ul><li>c</li></ul><ul><li>d</li></ul></li></ul>");
     expect(show("<li>a</li><li>b</li>")).toBe("<p>a</p><p>b</p>");
     expect(show('<table class="t"><caption>T</caption><tr><th scope="col">A<th>B<tr><td colspan="2" rowspan="1">c<tr><td><td>d</table>')).toBe(
-      '<table><caption>T</caption><tbody><tr><th>A</th><th>B</th></tr><tr><td colSpan="2">c</td></tr><tr><td></td><td>d</td></tr></tbody></table>'
+      '<table><caption>T</caption><tbody><tr><th scope="col">A</th><th scope="col">B</th></tr><tr><td colSpan="2">c</td></tr><tr><td></td><td>d</td></tr></tbody></table>'
     );
-    expect(show("<table><thead><tr><th>A</thead><tbody><td>b</tbody></table>")).toBe("<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>b</td></tr></tbody></table>");
+    expect(show("<table><thead><tr><th>A</thead><tbody><td>b</tbody></table>")).toBe('<table><thead><tr><th scope="col">A</th></tr></thead><tbody><tr><td>b</td></tr></tbody></table>');
     expect(show("<tr><td>a</td><td>b</td></tr>")).toBe("<p>a</p><p>b</p>");
     expect(show('<table><td colspan="99999">a<td colspan="-1">b<td colspan="0">c</table>')).toBe("<table><tbody><tr><td>a</td><td>b</td><td>c</td></tr></tbody></table>");
     expect(show("<table><tr><td> </td></tr></table>")).toBe("");
@@ -124,6 +124,35 @@ describe("a story's text", () => {
   it("keeps a block of code as it was written", () => {
     expect(show("<pre>\n  a\n\n  b &lt;c&gt;<br>  <b>d</b></pre>")).toBe("<pre>  a\n\n  b &lt;c&gt;\n  <strong>d</strong></pre>");
     expect(show("<pre>\n\n a</pre>")).toBe("<pre> a</pre>");
+  });
+});
+
+// What a screen reader says of them (#1433).
+describe("a table's headers and a picture's caption", () => {
+  const cells = (html: string) => {
+    const holder = document.createElement("div");
+    holder.innerHTML = show(html);
+    return [...holder.querySelectorAll("tr")].map((r) => [...r.children].map((c) => `${c.tagName.toLowerCase()}${c.getAttribute("scope") ? `/${c.getAttribute("scope")}` : ""} ${c.textContent}`.trim()));
+  };
+  it("are the cells of a table's head, and those its page made one", () => {
+    expect(cells("<table><thead><tr><td></td><td>Weekdays</td></tr></thead><tr><th>Spring</th><td>7 AM</td></tr></table>")).toEqual([
+      ["td", "th/col Weekdays"],
+      ["th/row Spring", "td 7 AM"],
+    ]);
+  });
+
+  it("are a first row it only set in bold, and never a title or a guess", () => {
+    expect(cells("<table><tr><td><b>Season</b></td><td><p><strong>Hours</strong></p></td></tr><tr><td><b>Spring</b></td><td><b>7 AM</b></td></tr></table>")).toEqual([
+      ["th/col Season", "th/col Hours"],
+      ["td Spring", "td 7 AM"],
+    ]);
+    expect(cells('<table><tr><td colspan="2"><b>Opening hours</b></td></tr><tr><td>Spring</td><td>7 AM</td></tr></table>')).toEqual([["td Opening hours"], ["td Spring", "td 7 AM"]]);
+    expect(cells("<table><tr><td>Season</td><td><b>Hours</b></td></tr></table>")).toEqual([["td Season", "td Hours"]]);
+  });
+
+  it("names a figure by its caption, and one with none by nothing", () => {
+    expect(show('<figure><img src="a.jpg"><figcaption>The <i>old</i>\n bridge</figcaption></figure>')).toContain('<figure aria-label="The old bridge">');
+    expect(show('<figure><img src="a.jpg"></figure>')).toMatch(/^<figure><img /);
   });
 });
 

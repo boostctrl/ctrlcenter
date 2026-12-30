@@ -47,6 +47,15 @@ function StoryPicture({ node, alone }: { node: ArticleElement; alone: boolean })
   );
 }
 
+// What a figure is called (#1433): its caption's words, so a screen reader says
+// what the picture is as it comes to it, and not only in words after it.
+const MAX_NAME = 300;
+const wordsOf = (node: ArticleNode): string => (typeof node === "string" ? node : (node.children ?? []).map(wordsOf).join(""));
+function captionOf(figure: ArticleElement): string | undefined {
+  const caption = figure.children?.find((n) => typeof n !== "string" && n.tag === "figcaption");
+  return (caption && wordsOf(caption).replace(/\s+/g, " ").trim().slice(0, MAX_NAME)) || undefined;
+}
+
 function Element({ node, alone }: { node: ArticleElement; alone: boolean }): ReactNode {
   const inside = node.children && <ArticleNodes nodes={node.children} />;
   const { tag: Tag } = node;
@@ -72,10 +81,12 @@ function Element({ node, alone }: { node: ArticleElement; alone: boolean }): Rea
     case "th":
     case "td":
       return (
-        <Tag colSpan={node.colSpan} rowSpan={node.rowSpan}>
+        <Tag colSpan={node.colSpan} rowSpan={node.rowSpan} scope={Tag === "th" ? node.scope : undefined}>
           {inside}
         </Tag>
       );
+    case "figure":
+      return <Tag aria-label={captionOf(node)}>{inside}</Tag>;
     case "br":
     case "hr":
       return <Tag />;
@@ -87,7 +98,6 @@ function Element({ node, alone }: { node: ArticleElement; alone: boolean }): Rea
     case "ul":
     case "ol":
     case "li":
-    case "figure":
     case "figcaption":
     case "caption":
     case "thead":

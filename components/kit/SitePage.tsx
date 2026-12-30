@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import Link from "next/link";
 import { SiteLink } from "@/components/SiteHref";
 
@@ -50,6 +50,7 @@ export function PageHeader({
   icon,
   above,
   actions,
+  titleRef,
   children,
 }: {
   title: ReactNode;
@@ -58,6 +59,8 @@ export function PageHeader({
   // A BackLink, or Crumbs.
   above?: ReactNode;
   actions?: ReactNode;
+  // For a page that puts the focus on its title as it opens.
+  titleRef?: Ref<HTMLHeadingElement>;
   children?: ReactNode;
 }) {
   return (
@@ -69,7 +72,9 @@ export function PageHeader({
         <div className="flex min-w-0 flex-[1_1_20rem] items-center gap-3 sm:gap-4">
           {icon}
           <div className="min-w-0 flex-1">
-            <h1 className="on-page-plain text-3xl font-bold [overflow-wrap:anywhere]">{title}</h1>
+            <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="on-page-plain text-3xl font-bold outline-none [overflow-wrap:anywhere]">
+              {title}
+            </h1>
             {intro && <p className="on-page mt-1 max-w-prose text-pretty text-ink-60">{intro}</p>}
             {children}
           </div>

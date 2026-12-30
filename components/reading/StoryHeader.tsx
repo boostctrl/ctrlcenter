@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { leadTime } from "@/lib/reading";
 import type { Story } from "@/lib/story";
@@ -18,12 +18,17 @@ import { markRead } from "./store";
 export default function StoryHeader({
   story,
   lang,
+  minutes,
   now,
+  heading,
 }: {
   story: Pick<Story, "key" | "title" | "url" | "publishedAt" | "author" | "feed">;
   // The language its text is in, when that's known.
   lang?: string;
+  // How long its text takes to read, once there is one.
+  minutes?: number;
   now: number;
+  heading: RefObject<HTMLHeadingElement | null>;
 }) {
   const viewingAs = useViewingAs() !== null;
   const { timezone, timeFormat } = useViewerZone();
@@ -31,6 +36,13 @@ export default function StoryHeader({
   useEffect(() => {
     if (!viewingAs) markRead([key], true);
   }, [key, viewingAs]);
+  // The focus is on the title as a story opens (#1433), for a screen reader to
+  // begin with it and the keyboard to go on from it: the link that was pressed
+  // is gone, and the way through the site's own bar was the way in again. Not
+  // from someone who has moved it since the page came.
+  useEffect(() => {
+    if (document.activeElement === null || document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  }, [heading]);
   // Read by being opened, so it says so from the first draw, which the
   // server makes without knowing what this device remembers.
   const [read, setRead] = useState(true);
@@ -42,6 +54,7 @@ export default function StoryHeader({
 
   return (
     <PageHeader
+      titleRef={heading}
       above={<BackLink href="/reading">Reading</BackLink>}
       title={
         <span className="block text-balance" lang={lang} dir="auto">
@@ -65,6 +78,12 @@ export default function StoryHeader({
           <>
             <span className="sr-only">, </span>
             <span>By {author}</span>
+          </>
+        )}
+        {minutes !== undefined && (
+          <>
+            <span className="sr-only">, </span>
+            <span className="even-figures">{minutes} min read</span>
           </>
         )}
       </p>

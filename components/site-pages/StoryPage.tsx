@@ -9,8 +9,7 @@ import { within } from "@/lib/within";
 import SitePage, { BackLink, PrevNext } from "@/components/kit/SitePage";
 import { EmptyState } from "@/components/kit/states";
 import { SiteLink } from "@/components/SiteHref";
-import StoryHeader from "@/components/reading/StoryHeader";
-import StoryText from "@/components/reading/StoryText";
+import StoryView from "@/components/reading/StoryView";
 
 // A story read in the app (#1430): its title, where it's from, and its text in
 // a column narrow enough to read, with the stories either side of it in its
@@ -41,17 +40,15 @@ export async function StoryRoutePage({
 }
 
 export default function StoryPage({ card, story, now, bar }: { card: string; story: Story; now: number; bar: ReactNode }) {
-  const { text, newer, older, ...head } = story;
-  const { id, key, url } = head;
+  const { newer, older, ...own } = story;
   const link = (beside: Story["newer"]) => beside && { href: storyHref(card, beside.id), title: beside.title };
   return (
     <SitePage width="text" bar={bar}>
       {/* A column of some seventy letters, all of it: the pictures and the way
           to the next story too. By the story's key, so the next one starts
           afresh: read, marked so, and with a text of its own. */}
-      <div key={key} className="flex max-w-[40rem] flex-col gap-6 sm:gap-8">
-        <StoryHeader story={head} lang={"article" in text ? text.lang : undefined} now={now} />
-        <StoryText card={card} id={id} given={text} url={url} host={url && hostOf(url)} feed={story.feed} picture={story.picture} summary={story.summary} />
+      <div key={own.key} className="flex max-w-[40rem] flex-col gap-6 sm:gap-8">
+        <StoryView card={card} story={own} host={own.url && hostOf(own.url)} now={now} />
         <PrevNext label="Next and previous stories" previous={link(newer)} next={link(older)} />
       </div>
     </SitePage>

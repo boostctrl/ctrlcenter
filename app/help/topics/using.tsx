@@ -732,7 +732,10 @@ export function Pages() {
             <strong>Open stories</strong>, under{" "}
             <A href="/account?section=preferences">Preferences</A>, opens them
             all there. Opening a story marks it read, and <strong>Mark as unread</strong>{" "}
-            under its title takes that back.
+            under its title takes that back. Under the title is also about how
+            long it takes to read. Leave one partway and it opens where you
+            left off the next time, on that device, with a way back to its
+            top: it&apos;s kept for the last 200 stories.
           </li>
         </ul>
       </Part>
@@ -853,9 +856,9 @@ export function Privacy() {
           it follows you to every device, but for the look and settings of a
           browser set to keep its own.{" "}
           <em>Reset all settings</em> clears it, but for your saved
-          themes and your favorites. The stories you&apos;ve read are
-          remembered only in the browser you read them in, and that keeps
-          them too.
+          themes and your favorites. The stories you&apos;ve read, and
+          how far into one you got, are remembered only in the browser you
+          read them in, and that keeps them too.
         </P>
       </Part>
       <Part title="Installing it as an app">

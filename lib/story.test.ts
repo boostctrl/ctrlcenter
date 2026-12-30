@@ -35,6 +35,7 @@ describe("readStory", () => {
       publishedAt: Date.UTC(2026, 0, 39),
       author: "Ada",
       feed: "The Courier",
+      lang: "en-gb",
       text: {
         lang: "en-gb",
         dir: "ltr",

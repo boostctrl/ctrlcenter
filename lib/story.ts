@@ -75,6 +75,8 @@ export type Story = {
   picture?: string;
   // What its feed says of it, as the lists have it, for when there's no text.
   summary?: string;
+  // The language its feed says it's in, for its title and that.
+  lang?: string;
   text: StoryText;
   // The stories either side of it in its card's list, newest first.
   newer: { id: string; title: string } | null;
@@ -108,6 +110,7 @@ export async function readStory(card: FeedCard, id: string, fetches = false): Pr
       feed: item.source ?? readingName(card.title, feed),
       ...(lead ? { picture: lead } : {}),
       ...(item.summary ? { summary: item.summary } : {}),
+      ...(item.lang ? { lang: item.lang } : {}),
       text,
       newer: beside(at - 1),
       older: beside(at + 1),

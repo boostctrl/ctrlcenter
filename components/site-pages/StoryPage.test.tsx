@@ -1,8 +1,8 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ViewAsAccount } from "@/components/SiteHref";
-import { READ_KEY } from "@/components/reading/store";
+import { READ_KEY, keepPlace, keptPlace } from "@/components/reading/store";
 import type { ArticleElement } from "@/lib/article";
 import type { NoText, Story, StoryText } from "@/lib/story";
 import StoryPage, { NoStory } from "./StoryPage";
@@ -44,7 +44,7 @@ describe("a story's page", () => {
   it("has its title, its feed, when and who, its text, the original and the stories either side", () => {
     render(page());
     expect(screen.getByRole("heading", { level: 1, name: "Riverside park reopens" })).toBeTruthy();
-    expect(document.querySelector("header")!.textContent).toMatch(/Local news, Yesterday, .+, By Dana Whitfield/);
+    expect(document.querySelector("header")!.textContent).toMatch(/Local news, Yesterday, .+, By Dana Whitfield, 1 min read/);
     const text = screen.getByRole("article");
     expect([text.textContent, text.lang, text.dir]).toEqual(["Two years after the flood.", "en", "ltr"]);
     // Its summary is for when there's no more.
@@ -89,6 +89,110 @@ describe("a story's page", () => {
   it("says when there's more of it than is kept, and where", () => {
     render(page({ text: { article: { nodes: [words("A")], cut: true } } }));
     expect(screen.getByRole("link", { name: "Read the rest on news.example" }).getAttribute("href")).toBe(story.url);
+  });
+});
+
+// #1433. jsdom lays nothing out, so the page here is what this says it is: a
+// window 800 tall, and a story of five blocks of 1,000 that begins 300 down.
+describe("the place in a story, and the title as it opens", () => {
+  const long: StoryText = { article: { nodes: Array.from({ length: 5 }, (_, n) => words(`Part ${n}.`)) } };
+  const moveTo = (y: number) => {
+    Object.assign(window, { scrollY: y });
+    window.dispatchEvent(new Event("scroll"));
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal("innerHeight", 800);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    vi.stubGlobal("scrollTo", ({ top }: { top: number }) => moveTo(top));
+    Object.assign(window, { scrollY: 0 });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const block = this.tagName === "ARTICLE" ? null : [...(this.parentElement?.children ?? [])].indexOf(this);
+      const top = 300 - window.scrollY + (block ?? 0) * 1_000;
+      return { top, height: block === null ? 5_000 : 1_000, bottom: top + (block === null ? 5_000 : 1_000) } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  const settle = () => act(() => vi.advanceTimersByTime(300));
+
+  it("is kept as it's read, and gone back to, with a way to the top", async () => {
+    const { unmount } = render(page({ text: long }));
+    expect(window.scrollY).toBe(0);
+    moveTo(300 + 2_250 - 96);
+    settle();
+    expect(keptPlace(story.key)).toEqual({ block: 2, into: 0.25 });
+    unmount();
+    Object.assign(window, { scrollY: 0 });
+    render(page({ text: long }));
+    expect(window.scrollY).toBe(300 + 2_250 - 96);
+    expect(screen.getByText("Back where you left off")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start from the top" }));
+    settle();
+    expect(window.scrollY).toBe(0);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+    expect(keptPlace(story.key)).toBeNull();
+  });
+
+  it("is let go at a story's end, and never taken from another page's", () => {
+    const { unmount } = render(page({ text: long }));
+    moveTo(2_000);
+    settle();
+    moveTo(300 + 5_000 - 800);
+    settle();
+    expect(keptPlace(story.key)).toBeNull();
+    moveTo(2_000);
+    settle();
+    const kept = keptPlace(story.key);
+    // Back: the browser puts the page where the list was before it's drawn.
+    fireEvent.popState(window);
+    moveTo(4_000);
+    settle();
+    unmount();
+    moveTo(3_000);
+    settle();
+    expect(keptPlace(story.key)).toEqual(kept);
+  });
+
+  it("says nothing where the browser has gone back there itself", () => {
+    keepPlace(story.key, { block: 3, into: 0 });
+    Object.assign(window, { scrollY: 300 + 3_000 - 96 });
+    render(page({ text: long }));
+    expect(window.scrollY).toBe(300 + 3_000 - 96);
+    expect(screen.queryByText("Back where you left off")).toBeNull();
+  });
+
+  it("isn't gone back to by someone who read on while the text came, or under View as", async () => {
+    keepPlace(story.key, { block: 3, into: 0 });
+    let answer: (response: Response) => void = () => {};
+    asked.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { unmount } = render(none("canFetch"));
+    moveTo(500);
+    answer(Response.json(long));
+    await screen.findByRole("article");
+    expect(window.scrollY).toBe(500);
+    unmount();
+    Object.assign(window, { scrollY: 0 });
+    render(<ViewAsAccount account="sam">{page({ text: long })}</ViewAsAccount>);
+    expect(window.scrollY).toBe(0);
+    moveTo(2_000);
+    settle();
+    expect(keptPlace(story.key)).toEqual({ block: 3, into: 0 });
+  });
+
+  it("puts the focus on the title, unless someone has moved it", () => {
+    const { rerender, unmount } = render(page());
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+    rerender(page({ id: "older", key: "older", title: "Snow on Thursday" }));
+    expect(document.activeElement!.textContent).toBe("Snow on Thursday");
+    unmount();
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    render(page());
+    expect(document.activeElement).toBe(field);
+    field.remove();
   });
 });
 

@@ -1,17 +1,19 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { parsePlaces, placeOf, rememberPlace, type StoryPlace } from "@/lib/story-place";
 import { forgetRead, lookAgain, parseLook, parseRead, rememberRead, type ReadingFeed, type ReadingItem, type ReadingLook } from "@/lib/reading";
 
 // What the reading page keeps on this device (#841, #1147), in
 // localStorage: the stories read, the stories it has shown here before (so
-// it can say what's new), and the feeds picked. None of it reaches the
-// server. A browser that blocks site data reads as nothing kept, and keeps
+// it can say what's new), the feeds picked, and how far into a story its
+// reader got (#1433). None of it reaches the server. A browser that blocks site data reads as nothing kept, and keeps
 // what it's given for as long as the page is open.
 
 export const READ_KEY = "ctrlcenter:reading:read";
 export const LOOK_KEY = "ctrlcenter:reading:look";
 export const FEEDS_KEY = "ctrlcenter:reading:feeds";
+export const PLACES_KEY = "ctrlcenter:reading:places";
 
 // One key as an external store: the device's value, the same in every tab
 // (the storage event), and nothing on the server's render.
@@ -83,6 +85,18 @@ export function markRead(keys: readonly string[], on: boolean): void {
 // Puts back a list of read stories as it was (Undo).
 export function restoreRead(keys: readonly string[]): void {
   readStore.write(JSON.stringify(keys));
+}
+
+// ---- Where a reader got to in a story ---------------------------------------
+
+const placesStore = deviceStore(PLACES_KEY);
+const placesNow = parsed(placesStore, parsePlaces);
+
+export const keptPlace = (key: string): StoryPlace | null => placeOf(placesNow(), key);
+
+// Null for a story read to its end, or one that begins at its top again.
+export function keepPlace(key: string, place: StoryPlace | null): void {
+  if (place || keptPlace(key)) placesStore.write(JSON.stringify(rememberPlace(placesNow(), key, place)));
 }
 
 // ---- The feeds picked -------------------------------------------------------

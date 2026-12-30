@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import type { NoText, StoryText as Text } from "@/lib/story";
 import { EmptyState, Loading } from "@/components/kit/states";
@@ -9,12 +9,9 @@ import ArticleBody from "./ArticleBody";
 import { Picture } from "./Story";
 
 // A story's text on its page (#1430), its lead picture over it, or why there's
-// none and the way to the original. Where its feed has only a summary and this
-// reader may have the article (#1437), opening the story asks this server for
-// it: from here and not as the page is drawn, so a link made ready ahead of
-// time never does. Not under View as (#786), where the admin only looks.
+// none and the way to the original.
 
-type Answer = Text | { none: "failed" | "often" | "theirs" };
+export type Answer = Text | { none: "failed" | "often" | "theirs" };
 // The last three can be otherwise next time.
 const WHY: Record<Exclude<NoText, "canFetch"> | "failed" | "often" | "theirs", [title: string, line: string]> = {
   summaryOnly: ["Its text isn't in its feed", "The feed has only a summary of it."],
@@ -43,27 +40,12 @@ async function ask(feed: string, story: string): Promise<Answer> {
 const pictured = (nodes: readonly unknown[]): boolean =>
   nodes.some((n) => typeof n === "object" && n !== null && ((n as { tag: string }).tag === "img" || pictured((n as { children?: unknown[] }).children ?? [])));
 
-export default function StoryText({
-  card,
-  id,
-  given,
-  url,
-  host,
-  feed,
-  picture,
-  summary,
-}: {
-  // The feed card it's read from, and the story, by their ids.
-  card: string;
-  id: string;
-  given: Text;
-  url: string;
-  // The original's site, by name.
-  host: string;
-  feed: string;
-  picture?: string;
-  summary?: string;
-}) {
+// A story's text, and a way to ask again for one that couldn't be had just
+// now. Null while it's on its way. Where its feed has only a summary and this
+// reader may have the article (#1437), opening the story asks this server for
+// it: from here and not as the page is drawn, so a link made ready ahead of
+// time never does. Not under View as (#786), where the admin only looks.
+export function useStoryText(card: string, id: string, given: Text): [text: Answer | null, again: () => void] {
   const viewingAs = useViewingAs() !== null;
   const canFetch = "none" in given && given.none === "canFetch";
   const [fetched, setFetched] = useState<Answer | null>(null);
@@ -78,8 +60,38 @@ export default function StoryText({
       left = true;
     };
   }, [canFetch, viewingAs, card, id, tries]);
-  const text: Answer | null = !canFetch ? given : viewingAs ? { none: "theirs" } : fetched;
+  const again = () => {
+    setFetched(null);
+    setTries((n) => n + 1);
+  };
+  return [!canFetch ? given : viewingAs ? { none: "theirs" } : fetched, again];
+}
 
+export default function StoryText({
+  text,
+  onAgain,
+  article,
+  url,
+  host,
+  feed,
+  picture,
+  summary,
+  lang,
+}: {
+  // Null while it's on its way.
+  text: Answer | null;
+  onAgain: () => void;
+  // The text's own element, for who measures it.
+  article: RefObject<HTMLElement | null>;
+  url: string;
+  // The original's site, by name.
+  host: string;
+  feed: string;
+  picture?: string;
+  summary?: string;
+  // The language of the summary, when its feed says.
+  lang?: string;
+}) {
   const original = (label: string) => (
     <a href={url} target="_blank" rel="noreferrer" className={buttonClasses("primary", "sm")}>
       {label}
@@ -92,7 +104,7 @@ export default function StoryText({
     return (
       <>
         {lead}
-        <article className="page-sheet story-text" lang={text.lang} dir={text.dir ?? "auto"}>
+        <article ref={article} className="page-sheet story-text" lang={text.lang} dir={text.dir ?? "auto"}>
           <ArticleBody nodes={text.article.nodes} />
         </article>
         {text.article.cut && (
@@ -107,7 +119,7 @@ export default function StoryText({
     <>
       {lead}
       {summary && (
-        <p className="page-sheet story-text" dir="auto">
+        <p className="page-sheet story-text" lang={lang} dir="auto">
           {summary}
         </p>
       )}
@@ -118,14 +130,7 @@ export default function StoryText({
             (url || AGAIN.has(text.none)) && (
               <>
                 {AGAIN.has(text.none) && (
-                  <button
-                    type="button"
-                    className={buttonClasses("ghost", "sm")}
-                    onClick={() => {
-                      setFetched(null);
-                      setTries((n) => n + 1);
-                    }}
-                  >
+                  <button type="button" className={buttonClasses("ghost", "sm")} onClick={onAgain}>
                     Try again
                   </button>
                 )}
