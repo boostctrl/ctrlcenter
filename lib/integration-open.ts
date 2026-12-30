@@ -26,7 +26,8 @@ export const namesVariable = (address: string | undefined): boolean => address?.
 
 // The address the admin gave it, else the matching app's, else its own; or
 // null, when none is one a browser can open. `app`: the app's name, when it's
-// an app's.
+// an app's. `twins`: the name two apps or more share, so none was taken for
+// the integration's (#1474).
 //
 // Its own address is the one CtrlCenter's server reads, often a container's
 // name or an API path a browser can't open, so the app for the same service
@@ -40,7 +41,7 @@ export function openPlace(
   integrations: readonly Openable[],
   apps: readonly OpenableApp[],
   read: (address: string) => string = (address) => address
-): { url: string; app?: string } | null {
+): { url: string; app?: string; twins?: string } | null {
   const given = openable(read(integration.openUrl ?? ""));
   if (given) return { url: given };
   const url = read(integration.url);
@@ -50,7 +51,16 @@ export function openPlace(
   if (at) return { url: at, app: app.name };
   // One with no page of its own (a node exporter) isn't sent to its metrics.
   const own = noWebUi ? null : openable(url);
-  return own ? { url: own } : null;
+  if (!own) return null;
+  const keys = namesOf(integration, integrations).map(nameKey).filter(Boolean);
+  const alike = app ? [] : apps.filter((a) => a.url !== "" && keys.includes(nameKey(a.name)));
+  return { url: own, ...(alike.length > 1 ? { twins: alike[0].name } : {}) };
+}
+
+// What an integration's app may be called.
+function namesOf(integration: Openable, integrations: readonly Openable[]): string[] {
+  const alone = !integrations.some((i) => i.id !== integration.id && i.type === integration.type);
+  return [integrationLabels([...integrations])[integration.id] ?? integration.name, ...(alone ? [SERVICE_META[integration.type].label, SHORT_NAMES[integration.type] ?? ""] : [])];
 }
 
 // The app that's an integration's. Named as its card is ("Mealie", "Mealie
@@ -59,10 +69,8 @@ export function openPlace(
 // only while it's the one of its kind.
 function itsApp(integration: Openable, integrations: readonly Openable[], apps: readonly OpenableApp[], read: (address: string) => string = (address) => address): OpenableApp | undefined {
   const others = integrations.filter((i) => i.id !== integration.id);
-  const alone = !others.some((i) => i.type === integration.type);
   const labels = integrationLabels([...integrations]);
-  const names = [labels[integration.id] ?? integration.name, ...(alone ? [SERVICE_META[integration.type].label, SHORT_NAMES[integration.type] ?? ""] : [])];
-  return appFor(read(integration.url), names, apps, others.map((i) => ({ url: read(i.url), name: labels[i.id] })));
+  return appFor(read(integration.url), namesOf(integration, integrations), apps, others.map((i) => ({ url: read(i.url), name: labels[i.id] })));
 }
 
 // The integration that reads an app's service, by the same match the other

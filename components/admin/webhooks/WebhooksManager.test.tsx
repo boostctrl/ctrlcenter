@@ -88,7 +88,7 @@ describe("Inbound webhooks (#589)", () => {
     expect((within(services).getByRole("switch", { name: "Sonarr 4K" }) as HTMLInputElement).checked).toBe(false);
     expect(within(services).queryByRole("switch", { name: /Plex/ })).toBeNull();
     expect(row("sonarr").textContent).toContain("Listening at the address below");
-    const appUrl = within(row("sonarr")).getByRole("textbox", { name: /^Application URL/ }) as HTMLInputElement;
+    const appUrl = within(row("sonarr")).getByRole("textbox", { name: /^Address to open/ }) as HTMLInputElement;
     // Blank, the link is the address it's connected at, which the hint
     // names: in the field, pale, it read as its value (#928).
     expect(appUrl.placeholder).toBe("https://");
@@ -144,7 +144,7 @@ describe("Inbound webhooks (#589)", () => {
     expect(row("sonarr-hd").textContent).toContain("Listening at the address below");
     expect(within(services).getAllByRole("switch")).toHaveLength(2);
     // Saved, it keeps the stored token: the placeholder, never a new one.
-    await user.type(within(row("sonarr-hd")).getByRole("textbox", { name: /^Application URL/ }), "https://hd.example.com");
+    await user.type(within(row("sonarr-hd")).getByRole("textbox", { name: /^Address to open/ }), "https://hd.example.com");
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Save now" }));
     await waitFor(() => expect(integrationSaves).toHaveLength(1), { timeout: 300 });
     expect(integrationSaves[0].upsert![0]).toMatchObject({ id: "sonarr-hd", webhook: { enabled: true, token: "••••••••", url: "https://hd.example.com" } });

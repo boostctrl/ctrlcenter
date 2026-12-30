@@ -217,8 +217,8 @@ describe("readImport: what's here already", () => {
     // An app takes one check: the second at its address is one of its own.
     expect(p.get("Plex words")).toMatchObject({ onBoards: false, note: expect.stringMatching(/^Plex here is at its address, and this comes in as a check of its own\. Uptime Kuma followed redirects/) });
     expect(p.get("Plex words")!.exists).toBeUndefined();
-    // Checked that way already, whatever it's called.
-    expect(p.get("Sonarr")).toMatchObject({ exists: true, note: undefined });
+    // Checked that way already, whatever it's called, which it says (#1474).
+    expect(p.get("Sonarr")).toMatchObject({ exists: true, note: "It's here as TV shows." });
     expect(p.get("Sonarr")!.onto).toBeUndefined();
     // Checked another way: it keeps that until this is ticked.
     expect(p.get("NAS")).toMatchObject({ exists: true, onto: { id: "nas", instead: true } });
@@ -234,7 +234,7 @@ describe("readImport: what's here already", () => {
       { ...have[2], checkType: "icmp" },
       have[3],
     ]);
-    expect([...again.values()].map((a) => [a.exists, a.onto, a.note])).toEqual(monitors.map(() => [true, undefined, undefined]));
+    expect([...again.values()].map((a) => [a.exists, a.onto, a.note])).toEqual(monitors.map((m) => [true, undefined, m.name === "Sonarr" ? "It's here as TV shows." : undefined]));
   });
 
   // #1406: an app opened through a proxy and checked on the LAN, and a

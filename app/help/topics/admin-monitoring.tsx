@@ -1436,11 +1436,11 @@ export function InboundWebhooks() {
           service has its own token in the URL — <strong>Regenerate</strong>{" "}
           rotates it if one leaks — and events need an alert channel that
           sends inbound webhooks to land anywhere. A service&apos;s{" "}
-          <strong>Application URL</strong>, beside its webhook URL, is where
+          <strong>Address to open</strong>, beside its webhook URL, is where
           the email&apos;s <em>Open in Seerr</em> button leads: Seerr sends
-          no address with its events, and Sonarr and Radarr send their own,
-          so for them it only fills in when that is blank. Left blank,
-          it&apos;s where the integration&apos;s own <strong>Open</strong>{" "}
+          no address with its events, and Sonarr and Radarr send the{" "}
+          <em>Application URL</em> in their own settings, so for them it only
+          fills in when that is blank. Left blank, it&apos;s where the integration&apos;s own <strong>Open</strong>{" "}
           leads.
         </P>
       </Part>

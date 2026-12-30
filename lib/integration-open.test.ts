@@ -46,6 +46,15 @@ describe("openAddress", () => {
     expect(openAddress(second, [first, second], [...APPS, { name: "Sonarr 2", url: "https://tv2.example.com" }])).toBe("https://tv2.example.com");
   });
 
+  // #1474: it opened the address CtrlCenter reads, with nothing saying why.
+  it("takes neither of two apps of its name, and says so", () => {
+    const two = [...APPS, { name: "sonarr", url: "https://tv.example.com" }];
+    expect(openPlace(of({}), [of({})], two)).toEqual({ url: "http://sonarr:8989", twins: "Sonarr" });
+    // Unless one is at its address.
+    expect(openPlace(of({}), [of({})], [...two, { name: "TV", url: "http://sonarr:8989" }])).toEqual({ url: "http://sonarr:8989", app: "TV" });
+    expect(openPlace(of({}), [of({})], [])).toEqual({ url: "http://sonarr:8989" });
+  });
+
   it("takes an app checked at the integration's address for the same service (#1406)", () => {
     expect(opens(of({}), [{ name: "TV shows", url: "https://tv.example.com", checkUrl: "http://sonarr:8989/ping" } as (typeof APPS)[number]])).toBe("https://tv.example.com");
   });

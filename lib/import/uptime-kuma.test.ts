@@ -176,11 +176,11 @@ describe("Uptime Kuma's named DNS monitors beside a server's app", () => {
     expect(other).toMatchObject({ onBoards: false, note: "Pi-hole here is at its address, and this comes in as a check of its own." });
     expect(other.exists).toBeUndefined();
     const [same] = readImport([{ name: "kuma.json", text: kuma }], { icons }, have("nas.lan")).apps;
-    expect(same).toMatchObject({ exists: true, note: undefined });
+    expect(same).toMatchObject({ exists: true, note: "It's here as Pi-hole." });
     // #1396: beside the server's own app too, which was first at the address.
     const both = { ...have("nas.lan"), apps: [{ id: "adguard", name: "AdGuard Home", url: "http://192.168.1.2", checkType: "http" as const }, ...have("nas.lan").apps] };
     const [again] = readImport([{ name: "kuma.json", text: kuma }], { icons }, both).apps;
-    expect(again).toMatchObject({ exists: true, note: undefined });
+    expect(again).toMatchObject({ exists: true, note: "It's here as Pi-hole." });
     expect(again.onto).toBeUndefined();
   });
 });

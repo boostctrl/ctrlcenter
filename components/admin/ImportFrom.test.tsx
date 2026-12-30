@@ -90,9 +90,20 @@ describe("Bring in from another dashboard (#544)", () => {
       </ToastProvider>
     );
     const note = await screen.findByRole("status");
-    expect(note.textContent).toContain("2 checks weren't brought in: NAS and Router are checked as before, or not at all. Read the files again to bring them in.");
+    expect(note.textContent).toContain("2 checks weren't brought in: NAS and Router have another check. Read the files again to bring them in.");
     expect(note.textContent).toContain("Status checks are off");
     expect(within(note).getByRole("link", { name: "Open Monitors" })).toBeTruthy();
+  });
+
+  // #1474: "checked as before, or not at all" covered both.
+  it("says which of the checks left behind have another in their place, and which none", async () => {
+    sessionStorage.setItem("ctrlcenter:imported", JSON.stringify({ apps: 1, unchecked: [{ name: "NAS", checked: true }, { name: "Wiki", checked: false }] }));
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    expect((await screen.findByRole("status")).textContent).toContain("2 checks weren't brought in: NAS has another check, and Wiki has none.");
   });
 
   it("reads what's pasted, shows it with what's new picked, and adds the picks", async () => {

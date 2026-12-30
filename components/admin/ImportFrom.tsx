@@ -265,7 +265,8 @@ const forgetAdded = (raw: string | undefined) => {
   }
 };
 // `checks`: apps already here that took a check of the files' (#1396), and
-// `unchecked`: the ones whose check was left behind.
+// `unchecked`: the ones whose check was left behind, and whether they have
+// another (#1474).
 // `cards`: Applications cards put on the home board (#778).
 // `layoutNote`: why the home page was left as it was, when asked (#778).
 // `iconNote`: icons that came with the files and didn't fit (#756).
@@ -277,7 +278,7 @@ const forgetAdded = (raw: string | undefined) => {
 // `raw`: the note as stored, to forget it by.
 type AddedCounts = Record<Kind, number> & {
   checks?: number;
-  unchecked?: string[];
+  unchecked?: { name: string; checked: boolean }[];
   cards?: number;
   layoutNote?: string;
   iconNote?: string;
@@ -302,7 +303,7 @@ function readAdded(): AddedCounts | null {
       integrations: v.integrations ?? 0,
       channels: v.channels ?? 0,
       checks: v.checks ?? 0,
-      unchecked: Array.isArray(v.unchecked) ? v.unchecked : [],
+      unchecked: Array.isArray(v.unchecked) ? v.unchecked.filter((u) => typeof u?.name === "string") : [],
       cards: v.cards ?? 0,
       layoutNote: v.layoutNote,
       iconNote: v.iconNote,
@@ -336,10 +337,15 @@ function named(names: string[]): string {
 }
 
 // The checks left in the files (#1396): a tick not taken goes with the
-// preview, and whoever moves off Uptime Kuma next has to know.
-function uncheckedLine(names: string[]): string {
-  const one = names.length === 1;
-  return `${one ? "One check wasn't" : `${names.length} checks weren't`} brought in: ${named(names)} ${one ? "is" : "are"} checked as before, or not at all. Read the files again to bring ${one ? "it" : "them"} in.`;
+// preview, and whoever moves off Uptime Kuma next has to know which apps have
+// another check and which have none.
+function uncheckedLine(left: { name: string; checked: boolean }[]): string {
+  const one = left.length === 1;
+  const say = (checked: boolean, what: string) => {
+    const names = left.filter((l) => l.checked === checked).map((l) => l.name);
+    return names.length > 0 ? [`${named(names)} ${names.length === 1 ? "has" : "have"} ${what}`] : [];
+  };
+  return `${one ? "One check wasn't" : `${left.length} checks weren't`} brought in: ${[...say(true, "another check"), ...say(false, "none")].join(", and ")}. Read the files again to bring ${one ? "it" : "them"} in.`;
 }
 
 // The apps the home page doesn't show yet, and why: "7 of the apps aren't on
@@ -641,7 +647,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
       const c = data as AddedCounts;
       setAdded(true);
       try {
-        const unchecked = preview.apps.flatMap((a) => (a.onto && !picked.has(a.ref) ? [a.onto.name] : []));
+        const unchecked = preview.apps.flatMap((a) => (a.onto && !picked.has(a.ref) ? [{ name: a.onto.name, checked: Boolean(a.onto.instead) }] : []));
         const left = {
           left: preview.skipped.slice(0, LEFT_KEPT),
           leftMore: Math.max(0, preview.skipped.length - LEFT_KEPT),

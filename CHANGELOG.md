@@ -39,6 +39,7 @@ here.
 - **An app's status page is shorter on a phone** (#1477), its uptime a line for each range. The tabs in Boards & widgets say which boards are empty and which only admins see.
 - **A wide Media card with one or two titles** (#1478) gives them its width, in place of a poster at one end.
 - **qBittorrent's page opens on its torrents** (#1475), before the charts, when one has failed or stalled, and keeps the order you pick.
+- **An import says more about checks** (#1474): which app a monitor is already here as, and which of the apps it left alone have another check and which have none. The *Application URL* of an inbound webhook is now *Address to open*, as an integration's is.
 
 ### Fixed
 

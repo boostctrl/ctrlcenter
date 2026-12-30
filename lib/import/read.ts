@@ -539,7 +539,10 @@ function markApps(read: ImportedApp[], have: Existing): ImportedApp[] {
       const note =
         same && a.check.checkType === "push" && theirs && theirs !== ours
           ? `The file expects a call every ${intervalWords(theirs)}, and ${x.name} here expects one every ${intervalWords(ours)}: change that on its Monitoring section.`
-          : undefined;
+          : // One of another name, which "already here" alone didn't say (#1474).
+            sameName(x.name, a.name)
+            ? undefined
+            : `It's here as ${x.name}.`;
       return { ...a, note, ref, exists: true as const };
     }
     const free = here.filter((x) => !taken.has(x.id) && suits(x, a));

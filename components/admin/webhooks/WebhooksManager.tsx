@@ -183,7 +183,7 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
                         integration's own address (#801). A bare host gets
                         http:// on blur (#277). */}
                     <TextField
-                      label="Application URL"
+                      label="Address to open"
                       inputMode="url"
                       autoCapitalize="off"
                       autoComplete="off"
