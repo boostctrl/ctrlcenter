@@ -20,6 +20,7 @@
 // it doesn't migrate untouched.
 
 import { MAX_GROUP_NAME, MAX_GROUPS } from "./schema/groups";
+import { NEW_INSTALL } from "./schema/settings";
 import { slugId } from "./slug";
 import { THEME_PACKS } from "./theme";
 
@@ -441,6 +442,7 @@ const isBlankFile = (raw: Record<string, unknown>): boolean =>
 const setupStep = (blank: boolean): Step => (raw) => {
   const version = typeof raw.schemaVersion === "number" ? raw.schemaVersion : 1;
   const settings = isRecord(raw.settings) ? raw.settings : {};
+  if (blank && version < 3) return { value: { ...raw, settings: { ...NEW_INSTALL } }, changed: true };
   if (blank || version >= 3 || "setupComplete" in settings) return { value: raw, changed: false };
   return { value: { ...raw, settings: { ...settings, setupComplete: true } }, changed: true };
 };

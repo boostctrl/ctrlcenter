@@ -11,7 +11,7 @@ import type { Units } from "@/lib/weather";
 import { DEFAULT_DENSITY, DENSITIES, VISITOR_THEMING, newParts, packByRef, packKey, type Density } from "@/lib/theme";
 import { siteOwnType } from "@/lib/theme-schedule";
 import { isShippedLook, siteBefore, siteRenewed, siteThemeKey } from "@/lib/site-theme";
-import { Card, ControlRow, SelectField, TextField, fieldLabelClasses } from "../ui";
+import { Card, ControlRow, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
 import { ChipGroup } from "@/components/ChipGroup";
 import { focusWhereLost } from "@/components/focusWhereLost";
 import { buttonClasses } from "@/lib/buttons";
@@ -194,7 +194,7 @@ export default function GeneralSection({
       {only === "site" && (
       <Card
         title="Site"
-        intro="The name and icon in the browser tab, the address CtrlCenter is opened at, the time zone its clocks and schedules keep, how times are written, the day weeks start on, and where apps open."
+        intro="The name and icon in the browser tab, the address CtrlCenter is opened at, whether search engines may list it, the time zone its clocks and schedules keep, how times are written, the day weeks start on, and where apps open."
       >
         <TextField
           label="Page title"
@@ -214,6 +214,12 @@ export default function GeneralSection({
           value={settings.siteUrl}
           onChange={(e) => setSettings({ ...settings, siteUrl: e.target.value })}
           hint="Where you open CtrlCenter. An alert about a widget links to its board here; leave blank for no link."
+        />
+        <ToggleRow
+          label="Ask search engines not to list this site"
+          hint="Google, Bing and the like, if they can reach it. It hides nothing: whoever has the address still sees what's for everyone."
+          checked={settings.hideFromSearchEngines}
+          onChange={(hideFromSearchEngines) => setSettings({ ...settings, hideFromSearchEngines })}
         />
         <TimeZoneField value={settings.timezone} onChange={(timezone) => setSettings({ ...settings, timezone })} />
         <ControlRow label="Clock" hint="9:00 PM or 21:00, on the pages and in what CtrlCenter sends. Each person can choose their own under Preferences. A field you type a time into follows your browser.">

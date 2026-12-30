@@ -92,8 +92,13 @@ export async function proxy(request: NextRequest) {
   // the header itself; this is for the ones that don't. Never on plain HTTP,
   // where the header would be ignored at best.
   const hsts = process.env.HSTS === "1" && isHttps(request);
+  // Whether search engines are asked not to list the site (#1421): said in
+  // the page too (app/layout.tsx), but a redirect or a page that fails has
+  // only its headers.
+  let unlisted = false;
   const withCsp = (res: NextResponse) => {
     res.headers.set("content-security-policy", sent);
+    if (unlisted) res.headers.set("x-robots-tag", "noindex, nofollow");
     if (hsts) res.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
     return res;
   };
@@ -132,8 +137,9 @@ export async function proxy(request: NextRequest) {
     // headers name someone the browser isn't signed in as goes through
     // /api/auth/forward first. Only with forward-auth on and the request from
     // the proxy's own address (lib/forward-auth.ts).
-    if (request.method === "GET" && !isApi) {
+    if ((request.method === "GET" || request.method === "HEAD") && !isApi) {
       const config = await readConfig();
+      unlisted = config.settings.hideFromSearchEngines;
       const identity = forwardIdentity(request.headers, config.settings.signIn.forwardAuth);
       if (identity) {
         const live = token ? await verifySession(token, config.auth) : null;

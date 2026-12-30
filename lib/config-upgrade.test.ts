@@ -288,6 +288,8 @@ describe("upgrading through the store", () => {
     await fs.writeFile(configPath, "", "utf8");
     const cfg = await config.readConfigInternal();
     expect(cfg.settings.setupComplete).toBe(false);
+    // As one with no file at all (#1421).
+    expect(cfg.settings.hideFromSearchEngines).toBe(true);
     const dir = path.dirname(configPath);
     await expect(fs.access(path.join(dir, "config.v2.bak.yaml"))).rejects.toThrow();
     await expect(fs.access(path.join(dir, "upgrade-notice.json"))).rejects.toThrow();

@@ -2,6 +2,7 @@ schemaVersion: 3
 settings:
   title: Home
   timezone: America/Chicago
+  hideFromSearchEngines: true
   weather:
     enabled: true
     latitude: 38.9072

@@ -92,7 +92,8 @@ export function AdminPortal() {
           <A href="/admin/general">General</A> holds what is the
           site&apos;s as a whole, a card each: the <strong>Site</strong>{" "}
           (its name and icon in the browser&apos;s tab, the address
-          CtrlCenter is opened at, the time zone its clocks and schedules
+          CtrlCenter is opened at, whether search engines are asked not to
+          list it, the time zone its clocks and schedules
           keep, whether its times read 9:00 PM or 21:00, the day its weeks
           start on, and whether apps open in a new tab or the same one); the <strong>Weather</strong>&apos;s place and
           units, which a visitor starts from until they set their own; the{" "}

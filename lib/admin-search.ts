@@ -114,6 +114,7 @@ const SETTINGS: Row[] = [
   ["Page title", "general", "Site", "site name"],
   ["Favicon", "general", "Site", "site icon tab icon"],
   ["Site address", "general", "Site", "url domain link in alerts"],
+  ["Search engines", "general", "Site", "google bing noindex robots listed hide indexing seo"],
   ["Default time zone", "general", "Site", "timezone clock"],
   ["Clock: 12 or 24 hours", "general", "Site", "time format 12h 24h military am pm seconds"],
   ["Weeks start on", "general", "Site", "calendar week monday sunday first day"],

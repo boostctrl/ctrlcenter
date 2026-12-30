@@ -437,6 +437,7 @@ settings:
 | `weekStart` | The day the calendar's weeks start on: `sunday` (unless you say) or `monday`. Each person can choose their own in Preferences |
 | `openApps` | Where apps, bookmarks and searches of the web open: `new-tab` (unless you say) or `same-tab`. Each person can choose their own in Preferences |
 | `siteUrl` | Where you open CtrlCenter, for links in alerts |
+| `hideFromSearchEngines` | `true` asks search engines not to list the site or follow its links. A new install has it on |
 | `statusChecks` | `true` checks your apps |
 | `statusInterval` | Minutes between checks, 1 to 60 |
 | `statusDefaultRange` | What the status page opens on: `h1`, `d1`, `d7`, `d30` or `d90` |

@@ -294,7 +294,8 @@ export function Security() {
           an admin could still sign in with the provider or the proxy down,
           and what signed-out visitors can see (the apps, bookmarks, boards
           and Media page that are for everyone), with how to keep them for
-          members —
+          members, and whether search engines may list a site that&apos;s
+          reached from outside your network —
           each green, amber or red with the fix. Clear the red rows before
           putting the portal on a public port; they are also logged when the
           server starts.

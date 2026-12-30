@@ -26,6 +26,7 @@ here.
 - **A story has a page of its own in Reading** (#1430): its text and its pictures in a column that's easy to read, when its feed carries them, with the stories before and after it. With only a summary in its feed, the page leads to the original.
 - **Gotify** (#1166), as a lighter integration: how long ago the last message came, and how many applications and clients it has. It reads when a message came, never what it says.
 - **Sizes, dates and durations on an API card** (#1416): say what a value is, and it reads as a size, a speed, a percentage, a duration, a date, or how long ago it was. The cards you have stay as they are.
+- **Ask search engines not to list your site** (#1421), in Admin → General, under *Site*. It's on for a new install, and an existing one stays as it is. The Security checklist says which it is once someone signs in from outside your network.
 
 ### Changed
 

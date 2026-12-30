@@ -52,6 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: settings.title || "Home",
     description: "Personal dashboard",
     icons: { icon: favicon },
+    ...(settings.hideFromSearchEngines && { robots: { index: false, follow: false } }),
   };
 }
 

@@ -21,6 +21,7 @@ import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation } fro
 import { globalSingleton } from "../singleton";
 import { settleSettings, unreadLine, unreadRows, type UnreadEntry } from "./unread";
 import { CONFIG_SCHEMA_VERSION, configSchema, configReadSchema, type Config } from "../schema";
+import { NEW_INSTALL } from "../schema/settings";
 
 // turbopackIgnore: a runtime path, not a build input. Without it Next's file
 // tracing can't bound the fs reads below and copies the whole project — a dev
@@ -81,7 +82,7 @@ async function ensureConfigExists(): Promise<void> {
   // write queue, where concurrent first reads would share its temp file.
   // 0600 like every config write (#386; lib/config/files.ts).
   const fresh = `${CONFIG_PATH}.${process.pid}.${Math.random().toString(36).slice(2)}.new`;
-  await fs.writeFile(fresh, dump(configSchema.parse({})), { encoding: "utf8", mode: 0o600 });
+  await fs.writeFile(fresh, dump(configSchema.parse({ settings: NEW_INSTALL })), { encoding: "utf8", mode: 0o600 });
   try {
     await fs.link(fresh, CONFIG_PATH);
   } catch (e) {

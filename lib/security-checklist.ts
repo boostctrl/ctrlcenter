@@ -108,6 +108,8 @@ export type SecurityFacts = {
   // address of the app's own where a browser allows a passkey without the
   // proxy's https (#661).
   adminFallback: { password: boolean; passkey: boolean; localPasskey: boolean };
+  // Whether search engines are asked not to list the site (#1421).
+  hiddenFromSearch: boolean;
   // Whether any TrueNAS integration is set up, and the labels of those
   // reached over plain http (#560).
   // `id`: the one's, when there's one.
@@ -520,6 +522,20 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
     });
   }
 
+  // Only once someone has signed in from outside the network, as a search
+  // engine might come from there too (#1421). A choice, not a fault: a public
+  // status page may well be one to find.
+  if (f.sessions.some((s) => !isPrivateIp(s.ip))) {
+    rows.push({
+      id: "search-engines",
+      level: "ok",
+      title: "Search engines",
+      detail: f.hiddenFromSearch
+        ? "Asked not to list this site, which someone has signed in to from outside your network."
+        : "May list this site, which someone has signed in to from outside your network. To ask them not to, turn that on under Site on the General page.",
+    });
+  }
+
   // Only with a TrueNAS integration: whether its key goes over https (#560).
   // TrueNAS 25.04 and later revoke a key that signs in to their WebSocket API
   // over http; CtrlCenter reads REST there, which doesn't (#1091).
@@ -715,6 +731,7 @@ export async function collectSecurityFacts(
       http: /^http:\/\//i.test(config.settings.signIn.oidc.issuer.trim()),
     },
     adminFallback: adminFallback(config.auth),
+    hiddenFromSearch: config.settings.hideFromSearchEngines,
     truenas: httpFacts("truenas", config.integrations),
     unraid: httpFacts("unraid", config.integrations),
     everyone:

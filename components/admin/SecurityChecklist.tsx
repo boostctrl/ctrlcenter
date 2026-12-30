@@ -50,6 +50,7 @@ const ROW_LINK: Record<string, { href: string; external?: boolean }> = {
   credentials: { href: `/admin/security#${settingsCardId("Stored credentials")}` },
   sessions: { href: `/admin/security#${settingsCardId("Sessions")}` },
   idle: { href: `/admin/security#${settingsCardId("Sessions")}` },
+  "search-engines": { href: `/admin/general#${settingsCardId("Site")}` },
   // Who sees what, explained; its places lead to each list (#1101).
   everyone: { href: helpHref("apps", "apps-bookmarks-and-icons") },
 };

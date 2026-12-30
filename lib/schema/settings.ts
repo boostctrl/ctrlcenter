@@ -56,6 +56,10 @@ export const settingsSchema = z.object({
   // can't tell it from a background check, and a request's Host header is
   // whatever the sender wrote. Blank: such alerts carry no link.
   siteUrl: z.string().max(MAX_SITE_URL).catch("").default(""),
+  // Ask search engines not to list the site (#1421), in every page and in its
+  // headers (app/layout.tsx, proxy.ts). Off in a config that doesn't say, as
+  // it was before; a new install's has it on (NEW_INSTALL).
+  hideFromSearchEngines: z.boolean().catch(false).default(false),
   // Replaced whole on save: omitting an optional custom color clears it.
   theme: themeSchema.default(themeSchema.parse({})).register(mergeRules, { merge: "replace" }),
   // What visitors may change about the theme (#335); admins always may.
@@ -137,6 +141,10 @@ export const settingsSchema = z.object({
 
 export type Settings = z.infer<typeof settingsSchema>;
 
+// What a new install's config says that the defaults, which are also what an
+// older config is read with, don't: written with its first config.yaml.
+export const NEW_INSTALL = { hideFromSearchEngines: true } as const satisfies Partial<Settings>;
+
 export const settingsInputSchema = z.object({
   title: z.string().optional(),
   favicon: z.string().optional(),
@@ -152,6 +160,7 @@ export const settingsInputSchema = z.object({
       message: "The site address must start with http:// or https://",
     })
     .optional(),
+  hideFromSearchEngines: z.boolean().optional(),
   theme: themeInputSchema.optional(),
   visitorTheming: z.enum(VISITOR_THEMING_IDS).optional(),
   themeSchedule: themeScheduleSchema.optional(),

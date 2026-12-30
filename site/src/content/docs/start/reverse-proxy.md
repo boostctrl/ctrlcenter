@@ -121,6 +121,8 @@ Without it, every Cloudflare server looks like a new visitor, and you'll get sig
 
 Open **Admin → Security** and clear every red row of its checklist. A VPN such as Tailscale or WireGuard is still the safer way in. [More on security](/project/security/).
 
+Search engines can list what they can reach. **Ask search engines not to list this site**, under **Site** in **Admin → General**, asks them not to. It's on already if you installed 3.10 or later new.
+
 ## Signing in through the proxy
 
 If your proxy already signs people in (Authelia, Authentik, oauth2-proxy), CtrlCenter can use that. See [Single sign-on](/start/single-sign-on/#through-your-reverse-proxy).

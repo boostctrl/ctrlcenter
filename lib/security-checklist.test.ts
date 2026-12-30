@@ -19,6 +19,7 @@ const GREEN: SecurityFacts = {
   forwardAuth: { enabled: false, proxies: [] },
   provider: { enabled: false, http: false },
   adminFallback: { password: true, passkey: false, localPasskey: false },
+  hiddenFromSearch: true,
   truenas: { enabled: false, http: [] },
   unraid: { enabled: false, http: [] },
 };
@@ -32,7 +33,7 @@ const row = (facts: Partial<SecurityFacts>, id: string) => {
 describe("securityChecklist (#367)", () => {
   it("is all green for a hardened deployment", () => {
     const rows = securityChecklist(GREEN);
-    expect(rows.map((r) => r.id)).toEqual(["totp", "password", "https", "proxy", "secret", "credentials", "sessions", "actions", "idle"]);
+    expect(rows.map((r) => r.id)).toEqual(["totp", "password", "https", "proxy", "secret", "credentials", "sessions", "actions", "search-engines", "idle"]);
     expect(rows.every((r) => r.level === "ok")).toBe(true);
   });
 
@@ -69,6 +70,14 @@ describe("securityChecklist (#367)", () => {
         "https"
       ).level
     ).toBe("warn");
+  });
+
+  // #1421: a choice, so it's said and never asks for anything.
+  it("says whether search engines may list the site, once someone signs in from outside", () => {
+    expect(row({}, "search-engines")).toMatchObject({ level: "ok", detail: expect.stringMatching(/^Asked not to list/) });
+    expect(row({ hiddenFromSearch: false }, "search-engines")).toMatchObject({ level: "ok", detail: expect.stringMatching(/^May list.*To ask them not to/) });
+    const home = [{ ip: "192.168.1.5", https: true, forwarded: true }, { ip: null, https: true, forwarded: true }];
+    expect(securityChecklist({ ...GREEN, sessions: home, hiddenFromSearch: false }).map((r) => r.id)).not.toContain("search-engines");
   });
 
   it("leaves the sign-in rows out when no session has been seen (boot)", () => {
