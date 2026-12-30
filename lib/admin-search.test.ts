@@ -268,6 +268,11 @@ describe("why a page was found", () => {
     expect(jumpWhy(webhooks, "sonarr web")).toBeUndefined();
   });
 
+  // #1477: "add" starts "Added lately", a kind of card.
+  it("leads what's done to a card to the layout editor", () => {
+    for (const asked of ["add a card", "Add card", "remove a card", "move cards", "new card"]) expect(jumpMatches(asked)[0].label, asked).toBe("Layout editor");
+  });
+
   it("is never said of a setting, whose other words aren't a sentence", () => {
     const connect = page("sonarr", "Connect a service");
     expect(jumpWhy(connect, "sonarr")).toBeUndefined();

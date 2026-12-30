@@ -160,8 +160,11 @@ describe("status detail's figures", () => {
       const { default: Detail } = await import("./StatusDetail");
       render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", url: "http://nas.lan", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={false} />);
       await screen.findByText("Uptime over 24h");
-      expect(screen.getAllByText("99.5%")).toHaveLength(1);
-      expect(screen.getAllByText(/avg 15\s*ms · max 60\s*ms/)).toHaveLength(1);
+      // The tiles, and a phone's list in their place (#1477).
+      const phone = screen.getByRole("list", { name: "Uptime" });
+      expect(within(phone).getAllByRole("listitem")[1].textContent).toBe("24havg 15\u00a0ms · max 60\u00a0ms99.5%");
+      expect(screen.getAllByText("99.5%").filter((n) => !phone.contains(n))).toHaveLength(1);
+      expect(screen.getAllByText(/avg 15\s*ms · max 60\s*ms/).filter((n) => !phone.contains(n))).toHaveLength(1);
       expect(screen.getByText("Response time over 24h").textContent).toBe("Response time over 24h");
     } finally {
       vi.unstubAllGlobals();

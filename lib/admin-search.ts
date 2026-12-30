@@ -22,6 +22,9 @@ export type JumpTarget = {
   card?: string;
   // Other words people look for it by.
   words: string;
+  // Whole searches it's the answer to, whatever else has their words: "add a
+  // card" led to the Added lately card (#1477).
+  asked?: readonly string[];
   // What a page is for, in a sentence: said under its name when that's what
   // it was found by (#875), so "sonarr" finding Inbound webhooks says why.
   about?: string;
@@ -174,6 +177,7 @@ export const JUMP_TARGETS: JumpTarget[] = [
     where: "Home board",
     href: "/?edit=1",
     words: "customize customise edit this dashboard board arrange rearrange move resize cards widgets for everyone",
+    asked: ["add", "new", "remove", "delete", "move", "resize"].flatMap((does) => ["card", "cards", "widget", "widgets"].map((what) => `${does} ${what}`)),
     kind: "setting",
   },
   ...SETTINGS.map(([label, page, card, words = "", query], i): JumpTarget => {
@@ -327,6 +331,7 @@ const holds = (field: { words: string }, word: string) =>
 // only by what it is for gives way to the setting that says so by name, and a
 // kind of card (#1256) to any of them.
 function score(t: JumpTarget, words: string[], whole: string): number {
+  if (t.asked?.includes(words.join(" "))) return 100;
   const label = fold(t.label);
   const rest = ` ${fold(`${t.where} ${t.words}`)}`;
   const labelWords = ` ${label}`;

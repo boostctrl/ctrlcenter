@@ -5,6 +5,6 @@ import type { ForOthers } from "./visibility";
 // change that.
 export function wallWords(name: string, forOthers: ForOthers = null, ambient = false): string {
   if (!forOthers) return `Nothing on ${name} yet. Cards an admin puts on it show up here by themselves.`;
-  const none = `None of the cards on ${name} are shown to visitors, so a wall screen shows none of them.`;
-  return ambient ? none : `${none} An admin can choose who sees each card, and what everyone sees on it under Permissions: everyone includes a wall screen.`;
+  const none = `No card on ${name} is shown to visitors, so none shows here.`;
+  return ambient ? none : `${none} An admin can change who sees them.`;
 }

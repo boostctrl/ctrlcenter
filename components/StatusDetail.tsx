@@ -302,6 +302,33 @@ function HistoryWords({ detail, failing, none, room, live = false }: { detail: A
   return <p className="text-sm text-ink-60">{detail ? none : "Can’t read its history right now."}</p>;
 }
 
+// The same on a phone, a line a range: as five tiles they had its first
+// screen, over the outages the page was opened for (#1477).
+function PhoneUptime({ detail, from }: { detail: AppDetail | null; from: (detail: AppDetail, range: StatusRangeKey) => string | null }) {
+  return (
+    <ul aria-label="Uptime" className="glass-card grid grid-cols-[auto_1fr_auto] gap-x-4 px-5 py-2.5 sm:hidden">
+      {STATUS_RANGES.map((r) => {
+        const lat = detail ? detail.latency[r.key as keyof LatencyWindows] : null;
+        const since = detail ? from(detail, r.key) : null;
+        return (
+          <li key={r.key} className="col-span-full grid grid-cols-subgrid items-baseline py-1">
+            <span className="text-sm text-ink-70">{r.label}</span>
+            <span className="text-xs text-ink-60 tabular-nums">
+              {lat && (
+                <>
+                  <span className="whitespace-nowrap">avg {lat.avg}&nbsp;ms</span> · <span className="whitespace-nowrap">max {lat.max}&nbsp;ms</span>
+                </>
+              )}
+              {since && <span className="block">{since}</span>}
+            </span>
+            <span className="text-right text-sm font-semibold tabular-nums">{uptimeWords(detail ? detail.uptime[r.key as keyof UptimeWindows] : null)}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function StatusDetail({
   app,
   check,
@@ -478,14 +505,14 @@ export default function StatusDetail({
 
       {/* Uptime per range — every window at once, each with its own honesty
           note when the data doesn't reach back that far (#112). */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <PhoneUptime detail={detail} from={(d, r) => countsFrom(d, r, now, timezone, zoneTag, timeFormat)} />
+      <div className="grid gap-3 max-sm:hidden sm:grid-cols-5">
         {STATUS_RANGES.map((r) => {
           const pct = detail ? detail.uptime[r.key as keyof UptimeWindows] : null;
           const lat = detail ? detail.latency[r.key as keyof LatencyWindows] : null;
           const from = detail ? countsFrom(detail, r.key, now, timezone, zoneTag, timeFormat) : null;
           return (
-            // Two across on a phone, the last of the five under them all.
-            <div key={r.key} className="glass-card px-4 py-3 max-sm:last:col-span-2">
+            <div key={r.key} className="glass-card px-4 py-3">
               <p className="text-xs text-ink-45">{r.label}</p>
               <p className="text-lg font-semibold tabular-nums">{uptimeWords(pct)}</p>
               {/* Figures with their units, in the theme's font for

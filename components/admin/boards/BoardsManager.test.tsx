@@ -42,7 +42,7 @@ const config = configSchema.parse({
   ],
 });
 
-function mount(edit?: string, board?: string, boards = config.boards, at = edit) {
+function mount(edit?: string, board?: string, boards = config.boards, at = edit, permissions?: { everyone: []; members: []; groups: Record<string, never> }) {
   if (at) window.history.replaceState(null, "", `/admin/boards?edit=${at}`);
   return render(
     <AdminShell
@@ -56,6 +56,7 @@ function mount(edit?: string, board?: string, boards = config.boards, at = edit)
         integrations: [],
         themes: [],
         twoFactorEnabled: false,
+        permissions,
       }}
       account={{ id: "admin", name: "Admin" }}
     >
@@ -198,6 +199,14 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     // A widget on another board says so.
     expect(document.querySelector('[data-row="apps"]')!.textContent).toContain("Nothing to show yet · half width · also on Home");
     expect(document.querySelector('[data-row="favorites"]')!.textContent).toContain("On Home");
+  });
+
+  // #1477: only the menu said it.
+  it("says on its tab that a board is empty, or only admins see it", () => {
+    const [home] = config.boards;
+    const clock = { sections: [{ widget: "clock", span: 8, hidden: false }] };
+    mount(undefined, undefined, [{ ...home, layout: clock }, { ...home, id: "lab", name: "Lab", layout: { sections: [] } }, { ...home, id: "ops", name: "Ops", visibility: "private", layout: clock }], undefined, { everyone: [], members: [], groups: {} });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Home", "Lab, Empty", "Ops, Only admins"]);
   });
 
   it("starts on the board the address names, or the first that shows a linked widget", () => {

@@ -85,6 +85,12 @@ export function signedInAccess(source: Source): Access {
   return { who: "member", can: new Set([...members, ...Object.values(groups).flatMap(ownSet)]) };
 }
 
+// Everyone but an admin, signed in and not, with the most either is given.
+export const othersOf = ({ everyone, members, groups }: ResolvedSets): Access[] => [
+  { who: "member", can: new Set([...members, ...Object.values(groups).flatMap(ownSet)]) },
+  { who: "visitor", can: new Set(everyone) },
+];
+
 // `settings.media.who` says whether Everyone's set has the Media page, for
 // 3.9, which has no sets and reads that. Kept so on every read and write; a
 // file whose set is still the default goes by the setting instead.

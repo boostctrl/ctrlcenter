@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { nothingOnWall } from "@/lib/board-notes";
+import { boardNote, nothingOnWall } from "@/lib/board-notes";
 import { isBlank } from "@/lib/board-rows";
 import { waitsForCards } from "@/lib/nav";
 import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
@@ -12,6 +12,7 @@ import { BOARD_TEMPLATES, blurbOf, nameForTemplate, templateOf, type BoardTempla
 import { defaultSpanFor, withoutWidgets, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { isMediaCard, mediaCardAudiences, mediaKinds } from "@/lib/media-access";
+import { othersOf } from "@/lib/permissions";
 import { instanceLabels } from "@/lib/widgets/labels";
 import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
 import { EmptyState } from "@/components/kit/states";
@@ -286,6 +287,9 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       { who: "visitor", can: new Set(permissions?.everyone) },
       mediaCards
     );
+  // Which boards are empty and which only admins see, as the menu says (#1477).
+  const others = permissions ? othersOf(permissions) : null;
+  const noteOf = (b: (typeof boards)[number]) => (others ? boardNote(b, { widgets: editedWidgets, apps: items.apps, bookmarks: items.bookmarks, others, mediaCards })?.note : undefined);
   // A board with nothing on it isn't there for anyone but an admin (#1193).
   const unseen = waitsForCards(board, boards, editedWidgets);
   const openRow = openId ? rows.find((r) => r.id === openId) : undefined;
@@ -498,6 +502,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
               }`}
             >
               {boardName(b)}
+              <TabNote note={noteOf(b)} />
             </button>
           ))}
         </div>
@@ -966,4 +971,14 @@ function WidgetRow({
       <RowMenu label={`More for ${label}`} actions={actions} />
     </div>
   );
+}
+
+// A board's note after its name in its tab, read as "Lab, Empty".
+function TabNote({ note }: { note: string | undefined }) {
+  return note ? (
+    <span className="ml-2 text-xs font-normal text-ink-60">
+      <span className="sr-only">, </span>
+      {note}
+    </span>
+  ) : null;
 }

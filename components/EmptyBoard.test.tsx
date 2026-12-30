@@ -48,7 +48,7 @@ describe("EmptyBoard", () => {
 
   it("stands in the middle of a wall screen, large", () => {
     expect(words({ kiosk: true })).toEqual({ text: "Nothing on Kitchen yet. Cards an admin puts on it show up here by themselves.", className: ON_WALL });
-    expect(words({ kiosk: true, forOthers: "kiosk" })).toMatchObject({ text: expect.stringMatching(/^None of the cards on Kitchen are shown to visitors, so a wall screen shows none of them\. An admin can choose /), className: ON_WALL });
+    expect(words({ kiosk: true, forOthers: "kiosk" })).toMatchObject({ text: expect.stringMatching(/^No card on Kitchen is shown to visitors, so none shows here\. An admin can change /), className: ON_WALL });
     expect(words().className).not.toContain("m-auto");
   });
 
