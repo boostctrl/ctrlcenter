@@ -270,6 +270,9 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   const quiet = (types: readonly MonitorEntry["type"][]) =>
     snapshot.filter((e) => types.includes(e.type) && e.configured && (e.data === null || e.error !== null));
   const unanswered = (n: number) => (n > 0 ? ` · ${n} not answering` : "");
+  // "Not answering" only when none did: one that answered with no figure to
+  // give isn't quiet (#1136's review).
+  const noneAnswered = (types: readonly MonitorEntry["type"][]) => !snapshot.some((e) => types.includes(e.type) && e.data !== null && e.error === null);
 
   // Plex's streams, read directly (#664) or through Tautulli, and
   // Jellyfin's (#545) and Emby's (#1116), as one total; a server that several
@@ -305,10 +308,16 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   // AdGuard's, Pi-hole's and Technitium's together (#916, #1131). Pi-hole's
   // health rules are its blocking being off or failed to start: protection
   // off either way. Pi-hole says the share it blocked, Technitium how many.
-  const ag = ofType("adguard");
-  const ph = ofType("pihole").filter((e) => liteNumber(e.data!, "Queries in 24 hours") !== null);
-  const technitium = ofType("technitium").filter((e) => liteNumber(e.data!, "Queries in 24 hours") !== null);
-  if (ag.length || ph.length || technitium.length) {
+  // Those that answered, as Downloads has it, so the figure is where its line
+  // ends: one that stops takes its queries out of both.
+  const servers = ["adguard", "pihole", "technitium"] as const;
+  const ag = answered(ofType("adguard"));
+  const ph = answered(ofType("pihole")).filter((e) => liteNumber(e.data!, "Queries in 24 hours") !== null);
+  const technitium = answered(ofType("technitium")).filter((e) => liteNumber(e.data!, "Queries in 24 hours") !== null);
+  const quietDns = quiet(servers);
+  if (!ag.length && !ph.length && !technitium.length) {
+    if (quietDns.length && noneAnswered(servers)) out.push({ label: "DNS queries", value: "–", sub: "Not answering", ...opens(quietDns) });
+  } else {
     const piQueries = (d: LiteSnapshot) => liteNumber(d, "Queries in 24 hours") ?? 0;
     const queries =
       sum(ag.map((e) => e.data!.totalQueries)) +
@@ -320,9 +329,10 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       sum(technitium.map((e) => liteNumber(e.data!, "Blocked") ?? 0));
     const windows = new Set([...ag.flatMap((e) => (e.data!.windowLabel ? [e.data!.windowLabel] : [])), ...(ph.length + technitium.length > 0 ? ["last 24 hours"] : [])]);
     const [window] = windows;
-    const dnsWindow = windows.size > 1 ? ", over different times" : window ? `\u00a0· ${window}` : "";
+    const dnsWindow = quietDns.length > 0 ? "" : windows.size > 1 ? ", over different times" : window ? `\u00a0· ${window}` : "";
     // Whose, where others still block: "Protection off" said it of them all.
-    // The share they blocked stays; over what time goes, for the room.
+    // The share they blocked stays; over what time goes, for the room, as it
+    // does where one isn't answering.
     const off = [...ag.filter((e) => !e.data!.protectionEnabled), ...ph.filter((e) => e.data!.trouble.length > 0)];
     const share = `${queries > 0 ? Math.round((blocked / queries) * 100) : 0}% blocked`;
     out.push({
@@ -331,11 +341,11 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       // Each counts its last 24 hours, but an AdGuard Home set to keep
       // longer: then the total says so (#1136).
       sub:
-        off.length === 0
+        (off.length === 0
           ? `${share}${dnsWindow}`
           : off.length === ag.length + ph.length + technitium.length
             ? "Protection off"
-            : `${off.length === 1 ? `${off[0].label} isn't` : `${off.length} aren't`} blocking. ${share}`,
+            : `${off.length === 1 ? `${off[0].label} isn't` : `${off.length} aren't`} blocking. ${share}`) + unanswered(quietDns.length),
       tone: off.length > 0 ? "down" : undefined,
       ...opens([...ag, ...ph, ...technitium]),
       trend: trends.adguard,
@@ -482,10 +492,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   const usenet = answered([...ofType("sabnzbd"), ...ofType("nzbget")]).filter((e) => liteNumber(e.data!, "Down") !== null);
   const clients = ["qbittorrent", "transmission", "deluge", "sabnzbd", "nzbget"] as const;
   const quietDownloads = quiet(clients);
-  // "Not answering" only when none did: one that answered with no speed
-  // to give isn't quiet (#1136's review).
-  const noneAnswered = !snapshot.some((e) => (clients as readonly string[]).includes(e.type) && e.data !== null && e.error === null);
-  if (qb.length || tr.length || dl.length || usenet.length || (quietDownloads.length && noneAnswered)) {
+  if (qb.length || tr.length || dl.length || usenet.length || (quietDownloads.length && noneAnswered(clients))) {
     const lite = [...tr, ...dl, ...usenet];
     const rate = (label: string) => sum(lite.map((e) => liteNumber(e.data!, label) ?? 0));
     // "downloading", not "active", which Gluetun's page says of seeding

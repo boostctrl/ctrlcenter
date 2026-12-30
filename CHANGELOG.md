@@ -76,6 +76,7 @@ here.
 - **In the board editor**, *Hide on phones* stays on its row at large text, and the next card's name no longer covers the keys listed under a picked one (#1313).
 - **A chart of the last 24 hours ends at the figure above it** (#1442), on an integration's page, not at an average of the last quarter of an hour.
 - **A change to a board is on an ambient wall screen within a minute** (#1235), a card you've just kept to members among them. It took up to ten.
+- **The deck's *DNS queries* says when a server isn't answering** (#1441), and counts those that do, as *Downloads* does.
 
 ### Security
 

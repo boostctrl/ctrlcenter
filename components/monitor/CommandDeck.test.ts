@@ -395,6 +395,22 @@ describe("the totals with the lighter integrations", () => {
     expect(vital([at("Attic", ["Blocking is off"]), at("Shed", ["Blocking is off"])], "DNS queries")!.sub).toBe("Protection off");
   });
 
+  // #1441: the last figures of one that had stopped were added in, with no
+  // word of it, under a line that had dropped.
+  it("counts the DNS servers that answered, and says how many didn't", () => {
+    const at = (name: string, over: object = {}) => ({ ...lite("pihole", { "Queries in 24 hours": 1000, Blocked: 20 }), id: name, label: name, ...over }) as MonitorEntry;
+    const stale = { error: "Timed out" };
+    const down = { data: null, error: "Timed out" };
+    expect(vital([at("Upstairs"), at("Attic", stale)], "DNS queries")).toMatchObject({ value: "1000", sub: "20% blocked · 1 not answering", href: "/admin/integrations/Upstairs" });
+    expect(vital([at("Upstairs"), at("Attic", down), adguard(500, 0.2, false)], "DNS queries")).toMatchObject({ value: "1500", sub: "AdGuard Home isn't blocking. 20% blocked · 1 not answering", tone: "down" });
+    const none = vital([at("Upstairs", stale), at("Attic", down)], "DNS queries");
+    expect(none).toMatchObject({ value: "–", sub: "Not answering", sums: ["Upstairs", "Attic"] });
+    expect(none?.tone).toBeUndefined();
+    // One that answers and doesn't say how many isn't quiet, nor is one off.
+    expect(vital([lite("pihole", {}), at("Attic", down)], "DNS queries")).toBeUndefined();
+    expect(vital([at("Attic", { ...down, configured: false })], "DNS queries")).toBeUndefined();
+  });
+
   it("adds Transmission's and Deluge's speeds to qBittorrent's", () => {
     const deluge = lite("deluge", { Down: 2_000_000, Up: 500_000, Downloading: 2 });
     const both = vital([qbit(1_000_000, 500_000, 1), deluge], "Downloads");
