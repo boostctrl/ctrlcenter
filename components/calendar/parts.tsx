@@ -177,7 +177,7 @@ export function EntryRow({ entry, day, narrow = false }: { entry: CalendarEntry;
       <span aria-hidden className={`w-[4.25rem] shrink-0 pt-0.5 text-xs ${figures} ${small} ${narrow ? "lg:hidden" : ""}`} suppressHydrationWarning>
         {time}
       </span>
-      <span aria-hidden className={`w-1 shrink-0 rounded-full ${over ? "opacity-50" : ""}`} style={{ background: sourceColor(source) }} />
+      <span aria-hidden className={`w-1 shrink-0 rounded-full forced-color-adjust-none ${over ? "opacity-50" : ""}`} style={{ background: sourceColor(source) }} />
       <span className="min-w-0 flex-1">
         {narrow && (
           <span className={`hidden text-xs lg:block ${figures} ${small}`} aria-hidden suppressHydrationWarning>

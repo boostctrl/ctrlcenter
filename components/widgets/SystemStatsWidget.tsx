@@ -25,7 +25,7 @@ export function Meter({ percent }: { percent: number }) {
           pattern as the weather range bars); the gradient rides the theme's
           accent variables like CalendarMonth's accent fills. */}
       <div
-        className="h-full rounded-full bg-gradient-to-r from-[var(--accent-from)] to-[var(--accent-to)]"
+        className="h-full rounded-full forced-color-adjust-none bg-gradient-to-r from-[var(--accent-from)] to-[var(--accent-to)]"
         style={{ width: `${pct}%` }}
       />
     </div>

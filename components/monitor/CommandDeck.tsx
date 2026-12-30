@@ -97,7 +97,7 @@ function StatusCore({
       }
       className="relative mx-auto h-28 w-28 shrink-0 sm:h-44 sm:w-44 lg:h-48 lg:w-48"
     >
-      <span aria-hidden className={`absolute inset-6 rounded-full opacity-25 blur-2xl ${glow}`} />
+      <span aria-hidden className={`absolute inset-6 rounded-full opacity-25 blur-2xl forced-colors:hidden ${glow}`} />
       <svg aria-hidden viewBox="0 0 120 120" className="absolute inset-0 h-full w-full">
         <circle
           cx="60"

@@ -2191,11 +2191,27 @@
   }
 }
 
+/* A state's dot, a bar of uptime, a part of a split bar and a chart's key are
+   nothing but a color, which a contrast theme takes for the page's own (#1371).
+   Words on one keep the system's colors. */
+@media (forced-colors: active) {
+  :is([class*="bg-status-"], [class*="bg-orange-"], [class*="bg-[var(--accent-from)]"]):empty {
+    forced-color-adjust: none;
+  }
+}
+
 /* Weather emoji: white glyphs (☁️, 🌫️, ❄️) vanish on the pale light surface, so
    give them a soft slate outline in light mode only (#270). */
 .theme-light .wx-icon {
   filter: drop-shadow(0 1px 1px rgba(var(--shadow-tint), 0.45))
     drop-shadow(0 0 1px rgba(var(--shadow-tint), 0.35));
+}
+/* A browser puts the page's color behind words in a contrast theme, and the
+   outline went round that, a box (#1371). */
+@media (forced-colors: active) {
+  .theme-light .wx-icon {
+    filter: none;
+  }
 }
 
 /* Secondary text ink (#273). `text-ink-50` reads like `text-fg/50`, with its

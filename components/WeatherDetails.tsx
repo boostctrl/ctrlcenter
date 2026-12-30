@@ -397,7 +397,7 @@ function Details({
                   </span>
                   <span className="relative h-1.5 overflow-hidden rounded-full bg-fg/10">
                     <span
-                      className="absolute inset-y-0 rounded-full"
+                      className="absolute inset-y-0 rounded-full forced-color-adjust-none"
                       style={{
                         left: `${lo}%`,
                         right: `${100 - hi}%`,

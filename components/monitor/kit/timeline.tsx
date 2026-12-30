@@ -187,7 +187,7 @@ export function LineChart({
                   <span
                     key={s.label}
                     aria-hidden
-                    className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-[var(--background)]"
+                    className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-[var(--background)] forced-color-adjust-none"
                     style={{ left: `${left}%`, bottom: `${(v / max) * 100}%`, background: chartColor(s.color) }}
                   />
                 );
@@ -203,7 +203,7 @@ export function LineChart({
                 <p className="mb-1 font-medium text-ink-70">{clock(at[hover], timezone, zoneTag, timeFormat)}</p>
                 {series.map((s) => (
                   <p key={s.label} className="flex items-center gap-2 text-ink-60">
-                    <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: chartColor(s.color) }} />
+                    <span aria-hidden className="h-2 w-2 rounded-full forced-color-adjust-none" style={{ background: chartColor(s.color) }} />
                     <span className="flex-1">{s.label}</span>
                     <span className="font-medium tabular-nums text-ink-90">{s.values[hover] === null ? "–" : format(s.values[hover]!)}</span>
                   </p>
@@ -221,7 +221,7 @@ export function LineChart({
       <ul className="flex flex-wrap gap-x-5 gap-y-1 pl-[3.75rem] text-xs text-ink-60">
         {series.map((s) => (
           <li key={s.label} className="inline-flex items-center gap-2">
-            <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: chartColor(s.color) }} />
+            <span aria-hidden className="h-0.5 w-3 rounded-full forced-color-adjust-none" style={{ background: chartColor(s.color) }} />
             {s.label}
             {latest(s) !== null && <span className="font-medium tabular-nums text-ink-85">{format(latest(s)!)}</span>}
           </li>

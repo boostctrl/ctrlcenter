@@ -89,9 +89,9 @@ const SEGMENT_BG: Record<SegmentTone, string> = {
   pending: "bg-status-warning-mark/80",
   processing: "bg-status-info/70",
   available: "bg-status-up/70",
-  declined: "bg-fg/30",
+  declined: "bg-fg/30 forced-color-adjust-none",
   failed: "bg-status-down/70",
-  closed: "bg-fg/30",
+  closed: "bg-fg/30 forced-color-adjust-none",
 };
 
 // What each of a split bar's colours is (#1173: nothing said which was
@@ -169,7 +169,7 @@ export function UsageBar({ ratio, tone, className = "h-1.5" }: { ratio: number; 
   return (
     <div aria-hidden className={`w-full overflow-hidden rounded-full bg-fg/10 ${className}`}>
       <div
-        className={`chart-motion h-full rounded-full ${tone ? TONE_FILL[tone] : ""}`}
+        className={`chart-motion h-full rounded-full forced-color-adjust-none ${tone ? TONE_FILL[tone] : ""}`}
         style={{
           width: `${pct}%`,
           ...(tone ? {} : { backgroundImage: "linear-gradient(to right, var(--accent-from), var(--accent-to))" }),
@@ -208,7 +208,7 @@ export function Legend({ parts, share = true }: { parts: ChartPart[]; share?: bo
       {parts.map((p) => (
         <li key={p.label} className="flex min-w-0 items-start gap-2.5">
           <span aria-hidden className="flex h-5 shrink-0 items-center">
-            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: chartColor(p.color) }} />
+            <span className="h-2.5 w-2.5 rounded-[3px] forced-color-adjust-none" style={{ background: chartColor(p.color) }} />
           </span>
           <span className="min-w-0 flex-1 text-ink-70 [overflow-wrap:anywhere]">{p.label}</span>
           <span className="shrink-0 font-medium tabular-nums text-ink-90">{p.display ?? p.value.toLocaleString()}</span>
@@ -321,7 +321,7 @@ export function BarChart({
                   (slot.values[k] ?? 0) > 0 && (
                     <span
                       key={s.label}
-                      className={`chart-motion ${k === series.length - 1 || !slot.values.slice(k + 1).some((v) => v > 0) ? "rounded-t-[4px]" : ""}`}
+                      className={`chart-motion forced-color-adjust-none ${k === series.length - 1 || !slot.values.slice(k + 1).some((v) => v > 0) ? "rounded-t-[4px]" : ""}`}
                       style={{ height: `${((slot.values[k] ?? 0) / max) * 100}%`, background: chartColor(s.color) }}
                     />
                   )
@@ -335,7 +335,7 @@ export function BarChart({
         <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-60">
           {series.map((s, i) => (
             <li key={s.label} className="inline-flex items-center gap-2">
-              <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: chartColor(s.color) }} />
+              <span aria-hidden className="h-2.5 w-2.5 rounded-[3px] forced-color-adjust-none" style={{ background: chartColor(s.color) }} />
               {s.label}
               <span className="font-medium tabular-nums text-ink-85">{sums[i]}</span>
             </li>

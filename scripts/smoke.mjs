@@ -2089,6 +2089,22 @@ async function statusStyles(run, apps) {
     }
   }
   set(undefined);
+  // In a contrast theme of the system's, what's only a color keeps it: an up
+  // app's dot was the page's own, and a weather icon had a box (#1371).
+  const contrast = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light", forcedColors: "active", reducedMotion: "reduce" });
+  try {
+    const page = await contrast.newPage();
+    await page.goto(`${base}/`);
+    const dot = page.locator(".app-dot > .bg-status-up").last();
+    await dot.waitFor({ timeout: 10_000 });
+    const [mark, behind] = await dot.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(document.body).backgroundColor]);
+    if (mark === behind) failures.push(`/ (high contrast): an up app's dot is ${mark}, as the page behind it is`);
+    const icon = await page.evaluate(() => Object.assign(document.body.appendChild(document.createElement("i")), { className: "wx-icon" }) && getComputedStyle(document.querySelector("body > i.wx-icon")).filter);
+    if (icon !== "none") failures.push(`/ (high contrast): a weather icon has the filter ${icon}`);
+  } catch (e) {
+    failures.push(`/ (high contrast): ${e.message.split("\n")[0]}`);
+  }
+  await contrast.close();
   console.log(`ok    ${looked} pages audited with a status style chosen`);
 }
 
