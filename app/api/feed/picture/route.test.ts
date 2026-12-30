@@ -44,6 +44,8 @@ beforeAll(async () => {
       return res.writeHead(200, { "content-type": "application/rss+xml" }).end(
         `<rss><channel><title>${path}</title>${Array.from({ length: 40 }, (_, n) => `<item><title>${path} ${n}</title><link>https://example.com${path}/${n}</link><pubDate>${new Date(Date.UTC(2026, 0, 1 + n)).toUTCString()}</pubDate><enclosure url="${base}/old-${n}.png" type="image/png"/></item>`).join("")}</channel></rss>`
       );
+    if (path === "/whole.xml") return res.writeHead(200, { "content-type": "application/rss+xml" }).end(rss("Whole", "Whole story", "whole").replace("<description>", `<content:encoded><![CDATA[<p>${"Words enough for a story. ".repeat(20)}</p><img src="${base}/in-text.png" srcset="${base}/in-text-large.png 1400w">]]></content:encoded><description>`));
+    if (path === "/in-text-large.png") return res.writeHead(200, { "content-type": "image/png" }).end(PNG);
     if (/^\/old-\d+\.png$/.test(path)) return res.writeHead(200, { "content-type": "image/png" }).end(PNG);
     if (path === "/public.png" || path === "/secret.png") return res.writeHead(200, { "content-type": "image/png" }).end(PNG);
     res.writeHead(404).end();
@@ -165,6 +167,47 @@ describe("the reading page and its pictures (#841)", () => {
     await fs.utimes(configPath, back, back);
   });
 
+  // #1432: one in a story's text, by the story's id.
+  it("gives a picture in a story's text to whoever may read the story, and only from that story", async () => {
+    const before = await fs.readFile(configPath, "utf8");
+    const { storyId } = await import("@/lib/story");
+    const id = storyId({ url: "https://example.com/whole", title: "", publishedAt: null });
+    const inText = (name: string, session?: string, story = id, feed = "lab-notes") => GET(request(`/api/feed/picture?feed=${feed}&story=${encodeURIComponent(story)}&p=${pictureId(`${base}/${name}.png`)}`, { session }));
+    let at = Date.now() + 20_000;
+    const set = async (more: object, permissions: object = {}) => {
+      const config = YAML.load(before) as { auth?: object; widgets: { id: string }[] };
+      const widgets = config.widgets.map((w) => (w.id === "lab-notes" ? { ...w, urls: [`${base}/whole.xml`], ...more } : w));
+      await fs.writeFile(configPath, YAML.dump({ ...config, auth: { ...config.auth, permissions }, widgets }), "utf8");
+      await fs.utimes(configPath, new Date((at += 5_000)), new Date(at));
+    };
+    try {
+      await set({});
+      const ok = await inText("in-text-large", sam);
+      expect([ok.status, ok.headers.get("content-type")]).toEqual([200, "image/png"]);
+      expect((await inText("in-text-large")).status).toBe(404);
+      expect((await inText("in-text-large", kim)).status).toBe(404);
+      // The size that wasn't picked, a picture of another kind, another
+      // story, and no story.
+      expect((await inText("in-text", sam)).status).toBe(404);
+      expect((await inText("public", sam)).status).toBe(404);
+      expect((await inText("in-text-large", sam, "A".repeat(22))).status).toBe(404);
+      expect((await inText("in-text-large", sam, "")).status).toBe(404);
+      expect((await inText("in-text-large", sam, id, "town")).status).toBe(404);
+      expect(hits["/in-text.png"]).toBeUndefined();
+      // Off Reading's pictures, though the card itself shows its own.
+      await set({ reading: "noPictures", pictures: true });
+      expect((await inText("in-text-large", sam)).status).toBe(404);
+      expect((await picture("lab-notes", "whole", sam)).status).toBe(502);
+      await set({ reading: "hidden" });
+      expect((await inText("in-text-large", sam)).status).toBe(404);
+      await set({ pictures: true }, { everyone: [], members: [] });
+      expect((await inText("in-text-large", sam)).status).toBe(404);
+    } finally {
+      await fs.writeFile(configPath, before, "utf8");
+      await fs.utimes(configPath, new Date((at += 5_000)), new Date(at));
+    }
+  });
+
   // Last, as it changes the file: a card kept off Reading's pictures, and
   // one kept off Reading.
   it("leaves out a card kept off Reading, and the pictures of one kept off them (#1147)", async () => {
@@ -172,7 +215,7 @@ describe("the reading page and its pictures (#841)", () => {
     config.widgets[0].reading = "noPictures";
     config.widgets[1].reading = "hidden";
     await fs.writeFile(configPath, YAML.dump(config), "utf8");
-    const later = new Date(Date.now() + 5000);
+    const later = new Date(Date.now() + 60_000);
     await fs.utimes(configPath, later, later);
     const html = await page(admin);
     expect(html).toContain("Public story");
@@ -188,7 +231,7 @@ describe("the reading page and its pictures (#841)", () => {
     config.widgets[0].pictures = true;
     config.widgets[1].pictures = true;
     await fs.writeFile(configPath, YAML.dump(config), "utf8");
-    const again = new Date(Date.now() + 10_000);
+    const again = new Date(Date.now() + 70_000);
     await fs.utimes(configPath, again, again);
     expect((await picture("town", "public")).status).toBe(200);
     expect((await picture("lab-notes", "secret", sam)).status).toBe(200);

@@ -140,8 +140,9 @@ keep the surrounding deployment safe.
   needs rather than the whole LAN/VLAN, so a mistaken or malicious URL can't be
   turned into a way to probe the rest of your network.
 - **A feed's pictures.** The reading page, and a feed card set to show them,
-  has a story's picture when its feed carries one, which the server fetches from the address the feed
-  names and passes on, so a visitor's browser never contacts it. A feed is
+  has a story's picture when its feed carries one, and a story opened in the
+  app has those in its text. The server fetches each from the address the feed
+  names and passes it on, so a visitor's browser never contacts it. A feed is
   someone else's text, so the server fetches a picture only from a public
   address on a standard port (checked as it connects, after each redirect
   too), or from the feed's own address: its scheme, host and port, not

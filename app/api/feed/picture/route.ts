@@ -5,6 +5,7 @@ import { feedUrls } from "@/lib/schema";
 import { fetchFeeds } from "@/lib/feed";
 import { feedPicture, pictureId } from "@/lib/feed-picture";
 import { READING_PER_FEED } from "@/lib/reading";
+import { storyCard, storyPicture } from "@/lib/story";
 
 // A story's picture on the reading page (#841), or on a feed card that
 // shows them (#1228), through CtrlCenter: the
@@ -17,10 +18,21 @@ import { READING_PER_FEED } from "@/lib/reading";
 // doesn't show them, kept off Reading or off its pictures there (#1147), has
 // none to give: its pictures' addresses are never fetched. Nor does Reading
 // itself for someone whose permission set hasn't it (#1183).
+//
+// A picture in a story's text (#1432) names its story too, by its id, and is
+// looked for in that text alone: for whoever may read the story, which is the
+// Reading page's to say, and not from a card kept off its pictures.
 export async function GET(request: NextRequest) {
-  const { config, viewer, access } = await readPublicConfig(request);
+  const pub = await readPublicConfig(request);
+  const { config, viewer, access } = pub;
   const params = request.nextUrl.searchParams;
   const missing = () => NextResponse.json({ error: "Not found" }, { status: 404 });
+  const story = params.get("story");
+  if (story !== null) {
+    const card = storyCard(pub, params.get("feed") ?? "");
+    const address = card && (await storyPicture(card, story, params.get("p") ?? ""));
+    return card && address ? answer(address, feedUrls(card)) : missing();
+  }
   const widget = activeFeeds(config, viewer).find((w) => w.id === params.get("feed") && ((w.reading === "shown" && access.can.has("readingPage")) || w.pictures));
   const id = params.get("p") ?? "";
   if (!widget || !/^[\w-]{1,64}$/.test(id)) return missing();
@@ -33,8 +45,11 @@ export async function GET(request: NextRequest) {
     image = feed?.items.find((i) => i.image && pictureId(i.image) === id)?.image;
     if (image) break;
   }
-  if (!image) return missing();
-  const picture = await feedPicture(image, urls);
+  return image ? answer(image, urls) : missing();
+}
+
+async function answer(address: string, urls: string[]) {
+  const picture = await feedPicture(address, urls);
   if (!picture) return NextResponse.json({ error: "Couldn't fetch it" }, { status: 502 });
   return new NextResponse(Buffer.from(picture.bytes), {
     headers: {

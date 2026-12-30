@@ -2,12 +2,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { feedOrigins, feedPicture, forgetFeedPictures, isPublicAddress, MAX_PICTURE_BYTES, pictureId, pictureReach, pictureType } from "./feed-picture";
+import { pickSize } from "./article";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 let server: http.Server;
 let base: string;
 let port: number;
 let hits = 0;
+// How many are being answered, and the most there were.
+let now = 0;
+let most = 0;
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -20,6 +24,10 @@ beforeAll(async () => {
     if (path === "/to-same") return res.writeHead(302, { location: "/a.png" }).end();
     // Away to a name for this same machine: not the feed's host, and not public.
     if (path === "/to-localhost") return res.writeHead(302, { location: `http://localhost:${port}/a.png` }).end();
+    if (path.startsWith("/slow/")) {
+      most = Math.max(most, ++now);
+      return void setTimeout(() => (now--, path.endsWith("bad") ? res.writeHead(500).end() : res.writeHead(200).end(PNG)), 30);
+    }
     if (path === "/loop") return res.writeHead(302, { location: "/loop" }).end();
     res.writeHead(404).end();
   });
@@ -82,6 +90,14 @@ describe("feedPicture (#841)", () => {
     expect(await feedPicture(`${base}/huge.png`, FEED())).toBeNull();
   });
 
+  it("fetches a few at a time, and every one in the end (#1432)", async () => {
+    const got = await Promise.all(Array.from({ length: 40 }, (_, n) => feedPicture(`${base}/slow/${n}${n % 3 ? "" : "bad"}`, FEED())));
+    expect(got.filter((p) => p === null)).toHaveLength(14);
+    expect(hits).toBe(40);
+    expect(most).toBe(8);
+    expect(await feedPicture(`${base}/a.png`, FEED())).not.toBeNull();
+  });
+
   it("trusts the feed's own address, not every port on its host", async () => {
     // Another port on the feed's machine: not the feed's address.
     expect(await feedPicture(`http://127.0.0.1:${port === 9 ? 10 : 9}/a.png`, FEED())).toBeNull();
@@ -92,6 +108,22 @@ describe("feedPicture (#841)", () => {
     expect(await feedPicture("file:///etc/passwd", FEED())).toBeNull();
     expect(await feedPicture(`http://user:pw@127.0.0.1:${port}/a.png`, FEED())).toBeNull();
     expect(hits).toBe(0);
+  });
+});
+
+describe("pickSize", () => {
+  const pick = (srcset: string) => pickSize(srcset, "https://news.example/story");
+  it("has the narrowest picture that's sharp in a column of text, else the widest", () => {
+    expect(pick("/a-300.jpg 300w, /a-2000.jpg 2000w, /a-1280.jpg 1280w, /a-640.jpg 640w")).toBe("https://news.example/a-1280.jpg");
+    expect(pick("a-300.jpg 300w,a-640.jpg 640w")).toBe("https://news.example/a-640.jpg");
+    expect(pick("/a.jpg, /a2.jpg 2x, /a3.jpg 3x, /a1.jpg 1.5x")).toBe("https://news.example/a2.jpg");
+    expect(pick("/a.jpg")).toBe("https://news.example/a.jpg");
+  });
+  it("reads an address with commas in it, and leaves out what can't be used", () => {
+    expect(pick("https://i.example/w_300,c_fill/a.jpg 300w, https://i.example/w_900,c_fill/a.jpg 900w")).toBe("https://i.example/w_900,c_fill/a.jpg");
+    expect(pick("data:image/png;base64,AAAA 2000w, /a.jpg 300w")).toBe("https://news.example/a.jpg");
+    expect(pick("javascript:alert(1) 2000w, https://u:p@i.example/a.jpg 1000w, /a.jpg nonsense, ,,, ")).toBe("");
+    expect(pickSize(undefined, "")).toBe("");
   });
 });
 

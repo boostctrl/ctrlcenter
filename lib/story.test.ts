@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseFeed } from "./feed";
 import { READING_PER_FEED } from "./reading";
-import { readStory, storyCard, storyId, withPictures, type StoryAnswer } from "./story";
+import { pictureId, pictureSrc } from "./feed-picture";
+import { readStory, storyCard, storyId, storyPicture, withPictures, type StoryAnswer } from "./story";
 import { feedSchema, type InstanceOf } from "./schema";
 import { ADMIN_ACCESS } from "./permissions";
 
@@ -10,7 +11,7 @@ const item = (n: number, body: string, more = "") =>
   `<item><title>Story ${n}</title><link>https://news.example/${n}</link><pubDate>${new Date(Date.UTC(2026, 0, 40 - n)).toUTCString()}</pubDate>${body}${more}</item>`;
 const rss = (title: string, items: string) => `<rss><channel><title>${title}</title><language>en-gb</language>${items}</channel></rss>`;
 const FEEDS: Record<string, string> = {
-  "https://a.example/feed": rss("The Courier", item(1, `<content:encoded><![CDATA[<h1>Up</h1><p>${LONG} <a href="/more">More</a></p><p><img src="/a.png"></p><script>x()</script>]]></content:encoded>`, "<dc:creator>Ada</dc:creator>") + item(2, "<description>Only a summary.</description>") + item(3, `<content:encoded><![CDATA[<figure><img src="/b.png"><figcaption>${LONG}</figcaption></figure>]]></content:encoded>`)),
+  "https://a.example/feed": rss("The Courier", item(1, `<content:encoded><![CDATA[<h1>Up</h1><p>${LONG} <a href="/more">More</a></p><p><img src="/a.png"></p><script>x()</script>]]></content:encoded>`, "<dc:creator>Ada</dc:creator>") + item(2, "<description>Only a summary.</description>") + item(3, `<content:encoded><![CDATA[<figure><img src="/b.png"><figcaption>${LONG}</figcaption></figure>]]></content:encoded>`) + item(4, '<description>A summary.</description><enclosure url="/lead.png" type="image/png"/>')),
   "https://b.example/feed": rss("The Post", Array.from({ length: 40 }, (_, n) => item(100 + n, "")).join("")),
   "https://long.example/feed": rss("Long", item(1, `<content:encoded>&lt;p&gt;${"word ".repeat(60_000)}</content:encoded>`)),
 };
@@ -36,7 +37,13 @@ describe("readStory", () => {
       feed: "The Courier",
       text: {
         lang: "en-gb",
-        article: { nodes: [{ tag: "h2", children: ["Up"] }, { tag: "p", children: [`${LONG} `, { tag: "a", href: "https://news.example/more", children: ["More"] }] }] },
+        article: {
+          nodes: [
+            { tag: "h2", children: ["Up"] },
+            { tag: "p", children: [`${LONG} `, { tag: "a", href: "https://news.example/more", children: ["More"] }] },
+            { tag: "p", children: [{ tag: "img", src: `/api/feed/picture?feed=news&story=${idOf(1)}&p=${pictureId("https://news.example/a.png")}`, alt: "" }] },
+          ],
+        },
       },
       newer: null,
       older: { id: idOf(2), title: "Story 2" },
@@ -48,8 +55,6 @@ describe("readStory", () => {
     const second = story(await readStory(a, idOf(2)));
     expect(second?.text).toEqual({ none: "summaryOnly" });
     expect([second?.feed, second?.newer?.title, second?.older?.title]).toEqual(["Local", "Story 1", "Story 3"]);
-    // A picture and its caption alone are nothing without the picture.
-    expect(story(await readStory(a, idOf(3)))?.text).toEqual({ none: "summaryOnly" });
     expect(await readStory(a, idOf(9))).toEqual({ missing: "story" });
     for (const id of ["", "https://news.example/1", "../../etc/passwd", `${idOf(1)}x`, "__proto__"]) expect(await readStory(a, id)).toEqual({ missing: "story" });
     expect(await readStory(card(["https://down.example/feed"]), idOf(1))).toEqual({ missing: "feed" });
@@ -66,6 +71,35 @@ describe("readStory", () => {
   it("says when a story was cut short", async () => {
     const text = story(await readStory(card(["https://long.example/feed"]), idOf(1)))?.text;
     expect(text && "article" in text && text.article.cut).toBe(true);
+  });
+});
+
+describe("a story's pictures (#1432)", () => {
+  const a = (more: object = {}) => card(["https://a.example/feed"], more);
+  const b = "https://news.example/b.png";
+  it("are at this server's own addresses, never where they're from", async () => {
+    const got = await readStory(a(), idOf(3));
+    expect(JSON.stringify(got)).toContain(pictureSrc("news", b, idOf(3)));
+    expect(JSON.stringify(got)).not.toContain(b);
+    // One its text shows isn't its lead too.
+    expect(story(got)?.picture).toBeUndefined();
+    expect(story(await readStory(a(), idOf(4)))?.picture).toBe(pictureSrc("news", "https://news.example/lead.png"));
+  });
+
+  it("are found by their names in that story, and no other", async () => {
+    expect(await storyPicture(a(), idOf(3), pictureId(b))).toBe(b);
+    expect(await storyPicture(a(), idOf(1), pictureId(b))).toBeNull();
+    expect(await storyPicture(a(), idOf(9), pictureId(b))).toBeNull();
+    for (const name of ["", b, "undefined"]) expect(await storyPicture(a(), idOf(3), name)).toBeNull();
+  });
+
+  it("are none on a card kept off Reading's pictures", async () => {
+    const plain = a({ reading: "noPictures" });
+    expect(JSON.stringify(await readStory(plain, idOf(1)))).not.toContain("/api/feed/picture");
+    expect(story(await readStory(plain, idOf(4)))?.picture).toBeUndefined();
+    // A picture and its caption alone are nothing without the picture.
+    expect(story(await readStory(plain, idOf(3)))?.text).toEqual({ none: "summaryOnly" });
+    expect(await storyPicture(plain, idOf(3), pictureId(b))).toBeNull();
   });
 });
 
@@ -88,7 +122,7 @@ describe("storyId", () => {
     const { items } = parseFeed(FEEDS["https://a.example/feed"]);
     expect(storyId(items[0])).toBe(idOf(1));
     expect(storyId(items[0])).toMatch(/^[\w-]{22}$/);
-    expect(new Set(items.map(storyId)).size).toBe(3);
+    expect(new Set(items.map(storyId)).size).toBe(items.length);
     expect(storyId({ url: "", title: "a", publishedAt: 1 })).not.toBe(storyId({ url: "", title: "a", publishedAt: 2 }));
   });
 });

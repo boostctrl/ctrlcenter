@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import type { PublicConfig } from "./api-auth";
 import { readArticle, readPlainText, type Article, type ArticleElement, type ArticleNode } from "./article";
-import { fetchFeeds, storyText, type FeedItem, type FeedText } from "./feed";
+import { fetchFeeds, storyText, type Feed, type FeedItem, type FeedText } from "./feed";
+import { pictureId, pictureSrc } from "./feed-picture";
 import { readingFeeds } from "./nav";
 import { READING_PER_FEED, readingKey, readingName } from "./reading";
 import { feedUrls, type InstanceOf } from "./schema";
@@ -46,6 +47,10 @@ export type Story = {
   author?: string;
   // The name of the feed it's from.
   feed: string;
+  // Its lead picture, at this server's address, when its text shows none. Its
+  // text's own are in the text, at addresses like it. None at all on a card
+  // kept off Reading's pictures.
+  picture?: string;
   text: StoryText;
   // The stories either side of it in its card's list, newest first.
   newer: { id: string; title: string } | null;
@@ -57,6 +62,43 @@ export type Story = {
 export type StoryAnswer = { story: Story } | { missing: "feed" | "story" };
 
 export async function readStory(card: FeedCard, id: string): Promise<StoryAnswer> {
+  const found = await findStory(card, id);
+  if ("missing" in found) return found;
+  const { feed, at } = found;
+  const item = feed.items[at];
+  const text = await textOf(card, item, id);
+  const beside = (n: number) => (feed.items[n] ? { id: storyId(feed.items[n]), title: feed.items[n].title } : null);
+  const lead = item.image && card.reading === "shown" && !("article" in text && picturesIn(text.article.nodes).length > 0) ? pictureSrc(card.id, item.image) : null;
+  return {
+    story: {
+      id,
+      key: readingKey(item),
+      title: item.title,
+      url: item.url,
+      publishedAt: item.publishedAt,
+      ...(item.author ? { author: item.author } : {}),
+      feed: item.source ?? readingName(card.title, feed),
+      ...(lead ? { picture: lead } : {}),
+      text,
+      newer: beside(at - 1),
+      older: beside(at + 1),
+    },
+  };
+}
+
+// The address of the picture `picture` names in a story's text, for the
+// picture route. Null when the story has none by that name, or its card shows
+// none on the Reading page.
+export async function storyPicture(card: FeedCard, id: string, picture: string): Promise<string | null> {
+  if (card.reading !== "shown") return null;
+  const found = await findStory(card, id);
+  if ("missing" in found) return null;
+  const article = articleIn(card, found.feed.items[found.at]);
+  return picturesIn(article?.nodes ?? []).find((src) => pictureId(src) === picture) ?? null;
+}
+
+// The story by this id in the card's feeds, by where it is in their list.
+async function findStory(card: FeedCard, id: string): Promise<{ feed: Feed; at: number } | { missing: "feed" | "story" }> {
   if (!STORY_ID.test(id)) return { missing: "story" };
   const urls = feedUrls(card);
   // The Reading page's list of stories, then the card's own: with several
@@ -67,35 +109,29 @@ export async function readStory(card: FeedCard, id: string): Promise<StoryAnswer
     const feed = await fetchFeeds(urls, count).catch(() => null);
     read ||= feed !== null;
     const at = feed?.items.findIndex((i) => storyId(i) === id) ?? -1;
-    if (!feed || at === -1) continue;
-    const item = feed.items[at];
-    const beside = (n: number) => (feed.items[n] ? { id: storyId(feed.items[n]), title: feed.items[n].title } : null);
-    return {
-      story: {
-        id,
-        key: readingKey(item),
-        title: item.title,
-        url: item.url,
-        publishedAt: item.publishedAt,
-        ...(item.author ? { author: item.author } : {}),
-        feed: item.source ?? readingName(card.title, feed),
-        text: carriedText(urls, item),
-        newer: beside(at - 1),
-        older: beside(at + 1),
-      },
-    };
+    if (feed && at !== -1) return { feed, at };
   }
   return { missing: read ? "story" : "feed" };
 }
 
-// The text its feed carries. No picture's address is in it: a browser asks
-// this server for a picture, never the host it's on.
-function carriedText(urls: readonly string[], item: FeedItem): StoryText {
-  const text = storyText(urls, readingKey(item));
-  if (!text) return { none: "summaryOnly" };
-  const article = withPictures(articleOf(text, item.url), () => null);
-  return article.nodes.length === 0 ? { none: "summaryOnly" } : { article, ...(text.lang ? { lang: text.lang } : {}) };
+// The text its feed carries, its pictures at the addresses they have
+// elsewhere: not to be sent to a browser as it is.
+function articleIn(card: FeedCard, item: FeedItem): Article | null {
+  const text = storyText(feedUrls(card), readingKey(item));
+  return text && articleOf(text, item.url);
 }
+
+// The same as a page may have it: a browser asks this server for a picture
+// (app/api/feed/picture), and is never told where it's from.
+async function textOf(card: FeedCard, item: FeedItem, id: string): Promise<StoryText> {
+  const carried = articleIn(card, item);
+  if (!carried) return { none: "summaryOnly" };
+  const article = withPictures(carried, (address) => (card.reading === "shown" ? pictureSrc(card.id, address, id) : null));
+  const lang = storyText(feedUrls(card), readingKey(item))?.lang;
+  return article.nodes.length === 0 ? { none: "summaryOnly" } : { article, ...(lang ? { lang } : {}) };
+}
+
+const picturesIn = (nodes: readonly ArticleNode[]): string[] => nodes.flatMap((n) => (typeof n === "string" ? [] : n.src ? [n.src] : picturesIn(n.children ?? [])));
 
 // The last few read, as a page and then each of its pictures asks for the
 // same one. By the text itself, so a feed read again is a story read again.

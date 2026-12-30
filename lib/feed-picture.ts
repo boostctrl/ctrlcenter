@@ -6,14 +6,15 @@ import { log, hostOf, errorReason } from "./log";
 
 export { isPublicAddress, pictureType } from "./outside-fetch";
 
-// A feed story's picture for the reading page (#841), fetched by the server
+// A feed story's picture for the reading page (#841), and those in its text
+// where it's read in the app (#1432), fetched by the server
 // and passed on, so a visitor's browser reaches only CtrlCenter (the
 // content-security policy's img-src) and never the hosts a feed names.
 //
 // The address comes from a feed the server already read (lib/feed.ts keeps
 // an entry's picture), never from the browser: /api/feed/picture names a
 // feed widget and a picture's id, and the route looks the address up among
-// that widget's stories. A feed is outside text, so what it names is held
+// that widget's stories, or among one story's own. A feed is outside text, so what it names is held
 // to lib/outside-fetch.ts's rules, but for one at one of the widget's own
 // feed addresses (its scheme, host and port), which the admin chose: it may
 // be on any port there, and at any address when that's held to its name some
@@ -26,8 +27,15 @@ export const MAX_PICTURE_BYTES = 3 * 1024 * 1024;
 const LIMITS = { maxBytes: MAX_PICTURE_BYTES, timeoutMs: 6_000, redirects: 3 };
 // Kept in memory for an hour, up to CACHE_BYTES in all, so a page of
 // pictures read by the household costs one download each, not one a visit.
+// The Reading page's own, some thirty a feed at a thumbnail's size, fitted in
+// 32 MB. A story opened in the app has its pictures at the width of the page
+// (#1432), some ten of 200 to 300 KB: another 32 MB holds a dozen such stories
+// beside the page's, so going back to one asks for nothing again.
 const PICTURE_TTL_MS = 60 * 60_000;
-const CACHE_BYTES = 32 * 1024 * 1024;
+const CACHE_BYTES = 64 * 1024 * 1024;
+// Fetched at once, whoever asks: a story can name a hundred, and each may be
+// MAX_PICTURE_BYTES while it's coming in. The rest wait their turn.
+const AT_ONCE = 8;
 // A picture that couldn't be had isn't asked for again for five minutes.
 const FAILURE_TTL_MS = 5 * 60_000;
 const MAX_FAILURES = 1_000;
@@ -39,9 +47,10 @@ export function pictureId(url: string): string {
 }
 
 // Where a browser asks for a story's picture: by its feed card and its id,
-// never its own address (app/api/feed/picture).
-export function pictureSrc(card: string, url: string): string {
-  return `/api/feed/picture?feed=${encodeURIComponent(card)}&p=${pictureId(url)}`;
+// never its own address (app/api/feed/picture). One in a story's text names
+// the story too, by its id (lib/story.ts).
+export function pictureSrc(card: string, url: string, story?: string): string {
+  return `/api/feed/picture?feed=${encodeURIComponent(card)}${story ? `&story=${encodeURIComponent(story)}` : ""}&p=${pictureId(url)}`;
 }
 
 // --- The fetch ---
@@ -76,7 +85,23 @@ const state = globalSingleton("__ctrlcenterFeedPictures", () => ({
   bytes: 0,
   failures: new Map<string, number>(),
   inflight: new Map<string, Promise<Picture | null>>(),
+  fetching: 0,
+  waiting: [] as (() => void)[],
 }));
+
+// `run` once fewer than AT_ONCE others are, first come, first served.
+async function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  if (state.fetching >= AT_ONCE) await new Promise<void>((go) => state.waiting.push(go));
+  else state.fetching++;
+  try {
+    return await run();
+  } finally {
+    // The place goes straight to the next in line, or is free.
+    const next = state.waiting.shift();
+    if (next) next();
+    else state.fetching--;
+  }
+}
 
 function remember(key: string, picture: Picture): void {
   const old = state.cache.get(key);
@@ -113,7 +138,7 @@ async function cachedPicture(key: string, address: string, origins: string[]): P
   if (failed !== undefined && now - failed < FAILURE_TTL_MS) return null;
   let pending = state.inflight.get(key);
   if (!pending) {
-    pending = fetchPicture(address, LIMITS, (url) => pictureReach(url, origins))
+    pending = inTurn(() => fetchPicture(address, LIMITS, (url) => pictureReach(url, origins)))
       .then((picture) => {
         state.failures.delete(key);
         remember(key, picture);
