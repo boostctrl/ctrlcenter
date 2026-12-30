@@ -244,6 +244,8 @@ export function useViewerZone(): Pick<LocaleValue, "timezone" | "zoneTag" | "tim
   const locale = useContext(LocaleContext);
   return locale ? { timezone: locale.timezone, zoneTag: locale.zoneTag, timeFormat: locale.timeFormat } : { timezone: localZone(), zoneTag: "", timeFormat: "12h" };
 }
+// Their units, where there's anyone to have some.
+export const useViewerUnits = (): Units | undefined => useContext(LocaleContext)?.units;
 // The zone chosen in Preferences, or "" while the clock goes by the device's.
 export const useChosenZone = (): string => useContext(LocaleContext)?.chosenTimezone ?? "";
 // Where an app opens (#1407), for a list that's also drawn on its own in

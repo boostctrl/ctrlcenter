@@ -12,8 +12,9 @@ describe("a sensors card", () => {
     show(
       {
         rows: [
-          { name: "Front door", says: { value: "Locked" } },
-          { name: "Hall", says: { value: "21.3", unit: "°C" } },
+          { name: "Front door", says: { value: "Locked" }, icon: "locked" },
+          { name: "Back door", says: { value: "Open" }, icon: "door", tone: "warn" },
+          { name: "Hall", says: { value: "21.3", unit: "°C", temperature: 21.3, also: "Heat" } },
           { name: "Bathroom", says: { value: "54", unit: "%" } },
           { name: "Shed", says: { value: "Unavailable", missing: true } },
         ],
@@ -21,7 +22,9 @@ describe("a sensors card", () => {
       "Around the house"
     );
     expect(screen.getByRole("heading").textContent).toBe("Around the house");
-    expect(pairs()).toEqual([["Front door", "Locked"], ["Hall", "21.3 °C"], ["Bathroom", "54%"], ["Shed", "Unavailable"]]);
+    expect(pairs()).toEqual([["Front door", "Locked"], ["Back door", "Open"], ["Hall", "21.3 °C · Heat"], ["Bathroom", "54%"], ["Shed", "Unavailable"]]);
+    // What's open stands out (#1491).
+    expect(screen.getAllByRole("definition").map((dd) => dd.className.includes("text-status-warning"))).toEqual([false, true, false, false, false]);
     expect(screen.queryAllByRole("button").concat(screen.queryAllByRole("link"), screen.queryAllByRole("switch"))).toEqual([]);
   });
 

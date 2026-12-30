@@ -45,8 +45,8 @@ describe("GET /api/integrations/entities", () => {
     const { status, body } = await ask("ha", admin);
     expect(status).toBe(200);
     expect(body.entities.find((e) => e.id === "lock.front_door")).toEqual({ id: "lock.front_door", name: "Front door", says: "Locked" });
-    // To the one decimal Home Assistant shows it with.
-    expect(body.entities.find((e) => e.id === "sensor.outside_temperature")?.says).toBe("3.8 °C");
+    // To the one decimal Home Assistant shows it with, in the site's units.
+    expect(body.entities.find((e) => e.id === "sensor.outside_temperature")?.says).toBe("38.9 °F");
     expect(body.entities.map((e) => e.name)).toEqual(body.entities.map((e) => e.name).toSorted((a, b) => a.localeCompare(b, "en", { numeric: true, sensitivity: "base" })));
     // A scene has nothing to say, and nobody's told the address or the token.
     expect(JSON.stringify(body.entities)).not.toContain("scene.");

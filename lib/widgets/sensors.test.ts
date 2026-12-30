@@ -11,6 +11,7 @@ import { pickable, sensorsView, sensorsWaiting, type SensorsRead, type SensorsVi
 
 const NOW = Date.parse("2026-12-28T12:00:00Z");
 const MIN = 60_000;
+const MEMBERS = "Home Assistant can’t be read right now. An admin can see why.";
 const e = (state: string, over: Partial<HaReading> = {}): HaReading => ({ state, name: "", unit: "", deviceClass: "", figure: false, ...over });
 const entities = new Map([
   ["lock.front_door", e("locked", { name: "Front door" })],
@@ -39,8 +40,8 @@ describe("sensorsView", () => {
   it("has each one picked, in its order, by its name or Home Assistant's", () => {
     expect(sensorsView(card(), read(), member)).toEqual({
       rows: [
-        { name: "Front door", says: { value: "Locked" } },
-        { name: "Downstairs", says: { value: "20.6", unit: "°C" } },
+        { name: "Front door", says: { value: "Locked" }, icon: "locked" },
+        { name: "Downstairs", says: { value: "20.6", unit: "°C", temperature: 20.55 } },
         { name: "Shed", says: { value: "Unavailable", missing: true } },
       ],
     });
@@ -62,14 +63,14 @@ describe("sensorsView", () => {
 
   it("keeps its last states for half an hour when it can't be read, saying from when, and no longer", () => {
     const cut = read({ error: "Connection refused" }, NOW - 29 * MIN);
-    expect(sensorsView(card(), cut, member)?.note).toEqual({ says: "Can’t be read right now", from: NOW - 29 * MIN });
+    expect(sensorsView(card(), cut, member)?.note).toEqual({ says: MEMBERS, from: NOW - 29 * MIN });
     expect(rowsOf(sensorsView(card(), cut, member))?.[0]).toBe("Front door: Locked");
     expect(sensorsView(card(), cut, admin)?.note?.says).toBe("Can’t read Home Assistant: Connection refused");
     // Whether it's still locked is anyone's guess: it says why, and no more.
-    expect(sensorsView(card(), read({ error: "Connection refused" }, NOW - 31 * MIN), member)).toEqual({ rows: [], note: { says: "Can’t be read right now" } });
+    expect(sensorsView(card(), read({ error: "Connection refused" }, NOW - 31 * MIN), member)).toEqual({ rows: [], note: { says: MEMBERS } });
     // Never read at all, since CtrlCenter started.
     const never = { ...read({ data: null, error: "Connection refused" }), readings: null };
-    expect(sensorsView(card(), never, member)).toEqual({ rows: [], note: { says: "Can’t be read right now" } });
+    expect(sensorsView(card(), never, member)).toEqual({ rows: [], note: { says: MEMBERS } });
     expect(sensorsView(card(), never, admin)).toEqual({
       rows: [],
       note: { says: "Can’t read Home Assistant: Connection refused", fix: { href: "/admin/integrations?edit=ha", label: "Open its settings" } },
@@ -81,7 +82,7 @@ describe("sensorsView", () => {
 
   it("says Home Assistant is restarting, and takes nothing from one that isn't running as itself", () => {
     expect(sensorsView(card(), read({ data: { held: "starting" } }, NOW - MIN), member)).toMatchObject({ rows: [{ says: { value: "Locked" } }, {}, {}], note: { says: "Home Assistant is restarting", from: NOW - MIN } });
-    expect(sensorsView(card(), read({ data: { held: "recovery" } }), member)).toEqual({ rows: [], note: { says: "Can’t be read right now" } });
+    expect(sensorsView(card(), read({ data: { held: "recovery" } }), member)).toEqual({ rows: [], note: { says: MEMBERS } });
     expect(sensorsView(card(), read({ data: { held: "recovery" } }), admin)?.note?.says).toContain("recovery mode");
   });
 

@@ -490,7 +490,8 @@ export function mapHaPrecisions(raw: unknown): Record<string, number> {
 
 // Exported for the unit tests: every entity by its id, as it stands
 // (/api/states), for a card of the few an admin picks (#1233). One whose text is a password isn't read at all.
-export function mapHaReadings(raw: unknown): Map<string, HaReading> {
+// `degrees`: the unit of a thermostat's temperatures, which it doesn't say.
+export function mapHaReadings(raw: unknown, degrees = ""): Map<string, HaReading> {
   const out = new Map<string, HaReading>();
   for (const x of Array.isArray(raw) ? raw : []) {
     const e = obj(x);
@@ -507,6 +508,7 @@ export function mapHaReadings(raw: unknown): Map<string, HaReading> {
       unit,
       deviceClass: rawText(a.device_class, 40),
       figure: isFigure(domain, unit, rawText(a.state_class, 40)),
+      ...((domain === "climate" || domain === "water_heater") && typeof a.current_temperature === "number" ? { reads: { at: a.current_temperature, unit: degrees } } : {}),
       ...(secret ? { secret } : {}),
     });
   }
@@ -838,7 +840,7 @@ export async function getHomeAssistantSnapshot(cfg: HomeAssistantConfig, o: { as
   // (above), or after longer without a reading than a clear waits.
   if (k.last && now - k.last.at > HA_GONE_AFTER_MS) k.runningSince = null;
   k.runningSince ??= now;
-  k.entities = mapHaReadings(replies.states);
+  k.entities = mapHaReadings(replies.states, rawText(obj(obj(replies.config).unit_system).temperature, 10));
   if (replies.precisions) k.precisions = { of: replies.precisions, at: now };
   else if (asksPrecisions) k.precisions = { of: k.precisions?.of ?? {}, at: now - PRECISIONS_MS + PRECISIONS_AGAIN_MS };
   k.entries = snapshot.unread?.includes("integrations")

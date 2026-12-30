@@ -153,6 +153,8 @@ export function populatedConfig(base) {
         { id: "sensor.living_room_temperature" },
         { id: "sensor.bathroom_humidity" },
         { id: "binary_sensor.laundry_leak" },
+        { id: "climate.living_room" },
+        { id: "sensor.hallway_motion_battery" },
         { id: "sensor.next_bin_day" },
         { id: "sensor.upstairs_bathroom_extractor_fan_humidity" },
       ],

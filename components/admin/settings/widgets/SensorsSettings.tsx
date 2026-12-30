@@ -71,12 +71,12 @@ export default function SensorsSettings({ w, onChange, integrations, boards, per
   const found = all ? matching(all, query) : [];
   const status = !all
     ? ""
-    : full
-      ? `${MAX_SENSORS} are picked, the most a card can have.`
-      : found.length === 0
-        ? query.trim() ? `Nothing matches “${query.trim()}”.` : "It has nothing to pick."
-        : found.length > LISTED
-          ? `The first ${LISTED} of ${found.length.toLocaleString("en-US")}. Search for the rest.`
+    : found.length === 0
+      ? query.trim() ? `Nothing matches “${query.trim()}”.` : "It has nothing to pick."
+      : found.length > LISTED
+        ? `The first ${LISTED} of ${found.length.toLocaleString("en-US")}. Search for the rest.`
+        : now.others?.length && !query.trim()
+          ? `${now.others.length === 1 ? "One more isn’t" : `${now.others.length} more aren’t`} listed: a password, or a button, a scene or the like that says nothing until it’s used.`
           : "";
   return (
     <>
@@ -130,7 +130,9 @@ export default function SensorsSettings({ w, onChange, integrations, boards, per
         </p>
       ) : (
         <fieldset>
-          <legend className="mb-2 text-sm text-ink-70">Pick what it shows, up to {MAX_SENSORS}</legend>
+          <legend className="mb-2 text-sm text-ink-70">
+            {full ? `${MAX_SENSORS} are picked, the most a card can have. Take one off to pick another.` : `Pick what it shows, up to ${MAX_SENSORS}`}
+          </legend>
           <input
             type="search"
             value={query}
@@ -144,7 +146,7 @@ export default function SensorsSettings({ w, onChange, integrations, boards, per
             {found.slice(0, LISTED).map((e) => {
               const on = w.entities.some((x) => x.id === e.id);
               return (
-                <label key={e.id} className={`flex min-h-10 items-center gap-2.5 py-0.5 text-sm pointer-coarse:min-h-12 ${full && !on ? "text-ink-55" : "cursor-pointer text-ink-80"}`}>
+                <label key={e.id} className={`flex min-h-10 items-center gap-2.5 py-0.5 text-sm pointer-coarse:min-h-12 ${full && !on ? "opacity-45" : "cursor-pointer text-ink-80"}`}>
                   <input type="checkbox" className="accent-focus h-4 w-4 shrink-0 accent-[var(--accent-from)]" checked={on} disabled={full && !on} onChange={(ev) => pick(e.id, ev.target.checked)} />
                   <span className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
                     {e.name}

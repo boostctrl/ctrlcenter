@@ -337,17 +337,17 @@ const sizeOf = (value: string) =>
 // several across and a narrow one a few down. On a phone the names run
 // down the left and the numbers down the right, each in line with the
 // rest (#905: a name started wherever its number ended).
-export function NumbersPanel({ id, label, items }: { id: string; label: string; items: AmbientNumber[] }) {
+export function NumbersPanel({ id, label, title = NUMBERS_NAME, items }: { id: string; label: string; title?: string; items: AmbientNumber[] }) {
   return (
-    <Panel id={id} title={NUMBERS_NAME} label={label} columns="8.5em">
+    <Panel id={id} title={title} label={label} columns="8.5em">
       {items.map((n, i) => (
         <li key={i} className="mb-[0.7em] flex break-inside-avoid items-center gap-x-[0.7em] gap-y-[0.2em] wall:flex-col wall:items-start">
           <p className="min-w-0 flex-1 wall:flex-none">
-            <span className="line-clamp-2 text-[0.95em] leading-tight font-semibold [overflow-wrap:anywhere] text-ink-90">{n.name}</span>
+            <span className="line-clamp-3 text-[0.95em] leading-tight font-semibold [overflow-wrap:anywhere] text-ink-90">{n.name}</span>
             {n.detail && <span className={`line-clamp-[var(--amb-lines,2)] ${n.detailTone ? `${underSize} ${TONE[n.detailTone]}` : under}`}>{n.detail}</span>}
           </p>
           <p
-            className={`flex max-w-[65%] min-w-0 shrink-0 flex-wrap items-baseline justify-end gap-x-[0.14em] leading-none font-semibold tabular-nums wall:order-first wall:max-w-full wall:content-end wall:justify-start ${sizeOf(n.value)} ${n.tone ? TONE[n.tone] : ""}`}
+            className={`flex max-w-[65%] min-w-0 shrink-0 flex-wrap items-baseline justify-end gap-x-[0.14em] leading-none tabular-nums wall:order-first wall:max-w-full wall:content-end wall:justify-start ${sizeOf(n.value)} ${n.missing ? "font-normal text-ink-55" : "font-semibold"} ${n.tone ? TONE[n.tone] : ""}`}
           >
             {/* Room for a letter's tail ("Dry") within what's cut. */}
             <span className={`max-w-full ${n.value.length <= 8 ? "-my-[0.14em] truncate py-[0.14em]" : "line-clamp-2 leading-[1.2] [overflow-wrap:anywhere]"}`}>{n.value}</span>

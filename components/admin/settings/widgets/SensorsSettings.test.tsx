@@ -93,11 +93,14 @@ describe("a sensors card's editor", () => {
 
   it("stops at twelve", async () => {
     const many = Array.from({ length: 13 }, (_, i) => ({ id: `sensor.n${i}`, name: `Sensor ${i}`, says: "1" }));
-    answers([200, { entities: many }]);
-    render(<Editor from={{ integration: "ha", entities: many.slice(0, 12).map(({ id }) => ({ id, name: "" })) }} />);
+    answers([200, { entities: many, others: ["button.a", "input_text.pin"] }]);
+    const { rerender } = render(<Editor from={{ integration: "ha", entities: many.slice(0, 12).map(({ id }) => ({ id, name: "" })) }} />);
     const boxes = (await screen.findAllByRole("checkbox")) as HTMLInputElement[];
     expect(boxes.map((b) => b.disabled)).toEqual([...Array(12).fill(false), true]);
-    expect(screen.getByText("12 are picked, the most a card can have.")).toBeTruthy();
+    // Over the list, where the boxes are (#1491), and what isn't in it under it.
+    expect(screen.getByRole("group", { name: "12 are picked, the most a card can have. Take one off to pick another." })).toBeTruthy();
+    expect(screen.getByText(/^2 more aren’t listed: a password, or a button/)).toBeTruthy();
+    rerender(<div />);
   });
 
   it("asks which, with more than one, and says one it read is gone", async () => {

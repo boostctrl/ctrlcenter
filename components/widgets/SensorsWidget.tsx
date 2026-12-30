@@ -3,8 +3,9 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import CardScroll from "./CardScroll";
+import SensorGlyph from "./SensorGlyph";
 import SectionTitle from "../SectionTitle";
-import { useViewerZone } from "../PrefsProvider";
+import { useViewerUnits, useViewerZone } from "../PrefsProvider";
 import { useNow } from "../useNow";
 import { WIDGET_LABELS } from "@/lib/layout";
 import { saidWords, unitGap, type Clock } from "@/lib/services/homeassistant-words";
@@ -27,7 +28,8 @@ const columnsFor = (count: number): CSSProperties => {
 
 export default function SensorsWidget({ title, view: { rows, note } }: { title: string; view: SensorsView }) {
   const { timezone: timeZone, timeFormat } = useViewerZone();
-  const clock = { now: useNow(60_000), timeZone, timeFormat };
+  const units = useViewerUnits();
+  const clock = { now: useNow(60_000), timeZone, timeFormat, units };
   return (
     <section>
       <SectionTitle>{title.trim() || WIDGET_LABELS.sensors}</SectionTitle>
@@ -35,7 +37,9 @@ export default function SensorsWidget({ title, view: { rows, note } }: { title: 
         <CardScroll>
           {rows.length > 0 && (
             <dl
-              className="-my-1.5 grid grid-cols-1 gap-x-12 @xl:grid-flow-col @xl:grid-cols-[repeat(var(--c2),minmax(0,1fr))] @xl:grid-rows-[repeat(var(--r2),auto)] @5xl:grid-cols-[repeat(var(--c3),minmax(0,1fr))] @5xl:grid-rows-[repeat(var(--r3),auto)]"
+              // A line over each but the first in its column, as the top one is
+              // cut off, and each column has one.
+              className="-my-2.5 grid grid-cols-1 [clip-path:inset(1px_0_0)] gap-x-12 @xl:grid-flow-col @xl:grid-cols-[repeat(var(--c2),minmax(0,1fr))] @xl:grid-rows-[repeat(var(--r2),auto)] @5xl:grid-cols-[repeat(var(--c3),minmax(0,1fr))] @5xl:grid-rows-[repeat(var(--r3),auto)]"
               style={columnsFor(rows.length)}
               data-rows
             >
@@ -46,7 +50,7 @@ export default function SensorsWidget({ title, view: { rows, note } }: { title: 
           )}
           {note && (
             <p className={rows.length > 0 ? "mt-3.5 border-t border-fg/10 pt-3 text-xs text-ink-60" : "text-sm text-ink-70"}>
-              {note.says}
+              {rows.length > 0 && note.from !== undefined ? note.says.replace(/\.$/, "") : note.says}
               {note.from !== undefined && `. These are from ${saidWords({ at: note.from }, clock).value}.`}
               {note.fix && note.from === undefined && !note.says.endsWith(".") && "."}
               {note.fix && (
@@ -65,15 +69,18 @@ export default function SensorsWidget({ title, view: { rows, note } }: { title: 
   );
 }
 
-function Sensor({ row: { name, says }, clock }: { row: SensorRow; clock: Clock }) {
-  const { value, unit, missing } = saidWords(says, clock);
-  const whole = unit ? `${value}${unitGap(unit)}${unit}` : value;
+const INK = { down: "font-semibold text-status-down", warn: "font-semibold text-status-warning" };
+
+function Sensor({ row: { name, says, icon, tone }, clock }: { row: SensorRow; clock: Clock }) {
+  const { value, unit, missing, also } = saidWords(says, clock);
+  const whole = `${unit ? `${value}${unitGap(unit)}${unit}` : value}${also ? `, ${also}` : ""}`;
   return (
-    <div className="flex min-h-9 min-w-0 items-center justify-between gap-4 py-1">
-      <dt title={name} className="line-clamp-4 min-w-0 text-sm text-ink-70 [overflow-wrap:anywhere]">
-        {name}
+    <div className="flex min-h-10 min-w-0 items-center justify-between gap-4 border-t border-fg/10 py-1.5">
+      <dt title={name} className="flex min-w-0 items-start gap-2.5 text-sm text-ink-70">
+        <SensorGlyph icon={icon} className={`h-5 w-4 shrink-0 ${tone && !missing ? INK[tone] : "text-ink-45"}`} />
+        <span className="line-clamp-4 min-w-0 [overflow-wrap:anywhere]">{name}</span>
       </dt>
-      <dd title={whole} className={`line-clamp-2 max-w-[60%] shrink-0 text-right text-sm tabular-nums [overflow-wrap:anywhere] ${missing ? "text-ink-55" : "font-semibold text-ink-90"}`}>
+      <dd title={whole} className={`line-clamp-2 max-w-[60%] shrink-0 text-right text-sm tabular-nums [overflow-wrap:anywhere] ${missing ? "text-ink-55" : tone ? INK[tone] : "font-semibold text-ink-90"}`}>
         {value}
         {unit && (
           <span className="font-medium text-ink-60">
@@ -81,6 +88,7 @@ function Sensor({ row: { name, says }, clock }: { row: SensorRow; clock: Clock }
             {unit}
           </span>
         )}
+        {also && <span className="font-medium text-ink-60"> · {also}</span>}
       </dd>
     </div>
   );

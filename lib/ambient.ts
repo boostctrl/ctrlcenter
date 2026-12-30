@@ -246,8 +246,9 @@ export type AmbientTitle = Pick<MediaCard, "key" | "name" | "year" | "detail" | 
 
 // A large number with its name: an integration's headline, an API card's
 // value, a figure from the system stats. `unit` follows the value, small;
-// `detail` sits under the name.
-export type AmbientNumber = { name: string; value: string; unit?: string; detail?: string; tone?: "warn" | "critical"; detailTone?: "critical" };
+// `detail` sits under the name. `missing`: a word that there's none, not as
+// bold as a figure.
+export type AmbientNumber = { name: string; value: string; unit?: string; detail?: string; tone?: "warn" | "critical"; detailTone?: "critical"; missing?: true };
 
 // A panel read from a source that may not have answered yet: a feed's, or a
 // card of the Media page's.
@@ -268,7 +269,7 @@ export const WEEK_NAME = "The week ahead";
 // it had none, and was the one card that didn't say what it was).
 export const NUMBERS_NAME = "At a glance";
 export const panelName = (panel: AmbientPanel): string =>
-  panel.kind === "comingUp" ? "Coming up" : panel.kind === "numbers" ? NUMBERS_NAME : panel.title.trim() || (panel.kind === "news" ? "News" : "Note");
+  panel.kind === "comingUp" ? "Coming up" : panel.kind === "numbers" ? (panel.title ?? NUMBERS_NAME) : panel.title.trim() || (panel.kind === "news" ? "News" : "Note");
 
 export function uniqueNames(names: readonly string[], taken: readonly string[] = []): string[] {
   const seen = new Map<string, number>(taken.map((t) => [t.toLowerCase(), 1]));
@@ -294,7 +295,8 @@ export type AmbientPanel =
   // What's still to do on a to-do list (#1438).
   | { kind: "todo"; id: string; title: string; items: string[] }
   | { kind: "sky"; id: string; title: string; parts: SkyPart[]; sky: SkyData }
-  | { kind: "numbers"; id: string; items: AmbientNumber[] };
+  // `title`: its one card's own, where all of them are from it (#1491).
+  | { kind: "numbers"; id: string; title?: string; items: AmbientNumber[] };
 
 // An event of the week's: a calendar's, or an announcement that's on until
 // it's taken down (#1224), which is never over. `detail` is what it is,
@@ -740,9 +742,16 @@ export function apiNumbers(title: string, result: ApiResult): AmbientNumber[] {
 export function sensorNumbers(title: string, { rows, note }: SensorsView, clock: Clock): AmbientNumber[] {
   if (note && note.from === undefined) return [{ name: title.trim() || "Home Assistant", ...UNREAD }];
   const from = note?.from === undefined ? {} : { detail: `From ${saidWords({ at: note.from }, clock).value}` };
-  return rows.map(({ name, says }) => {
-    const { value, unit } = saidWords(says, clock);
-    return { name, value, ...(unit ? { unit } : {}), ...from };
+  return rows.map(({ name, says, tone }) => {
+    const { value, unit, missing, also } = saidWords(says, clock);
+    return {
+      name,
+      value,
+      ...(unit ? { unit } : {}),
+      ...(also ? { detail: also } : {}),
+      ...from,
+      ...(missing ? { missing } : tone ? { tone: tone === "down" ? ("critical" as const) : ("warn" as const) } : {}),
+    };
   });
 }
 

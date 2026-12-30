@@ -1938,7 +1938,7 @@ const HA_ENTITIES = [
   haEntity("binary_sensor.laundry_leak", "off", { friendly_name: "Laundry leak", device_class: "moisture" }, 9 * HOUR),
   haEntity("sensor.outside_temperature", "3.8461", { friendly_name: "Outside temperature", device_class: "temperature", unit_of_measurement: "°C", state_class: "measurement" }),
   haEntity("sensor.next_bin_day", "bins", { friendly_name: "Next bin day", device_class: "timestamp" }),
-  haEntity("climate.living_room", "heat", { friendly_name: "Living room thermostat" }),
+  haEntity("climate.living_room", "heat", { friendly_name: "Living room thermostat", current_temperature: 20.5, temperature: 21 }),
   haEntity("person.alex", "home", { friendly_name: "Alex" }),
   haEntity("person.sam", "not_home", { friendly_name: "Sam" }),
   haEntity("sun.sun", "below_horizon", { friendly_name: "Sun" }),
@@ -2058,7 +2058,7 @@ export function homeAssistantSocketReply(type, msg, now = Date.now()) {
 function homeAssistant(req, res, bare, now) {
   if (req.headers.authorization !== `Bearer ${FAKE_KEY}`) return send(res, 401, "401: Unauthorized");
   if (bare === "/api/config") {
-    return send(res, 200, { location_name: "Maple Street", version: HA_VERSION, state: "RUNNING", recovery_mode: false, safe_mode: false, time_zone: "Europe/Amsterdam", components: ["api", "automation", "repairs"] });
+    return send(res, 200, { location_name: "Maple Street", version: HA_VERSION, state: "RUNNING", recovery_mode: false, safe_mode: false, time_zone: "Europe/Amsterdam", unit_system: { temperature: "°C" }, components: ["api", "automation", "repairs"] });
   }
   if (bare === "/api/states") return send(res, 200, homeAssistantStates(now));
   if (bare === "/api/") return send(res, 200, { message: "API running." });

@@ -261,7 +261,7 @@ export async function loadAmbient({
     }
     if (w.type === "sensors") {
       const view = (await loadSensorViews(alone))[w.id];
-      return view ? sensorNumbers(w.title, view, { now: t, timeZone: settings.timezone || "UTC", timeFormat: settings.timeFormat }) : [];
+      return view ? sensorNumbers(w.title, view, { now: t, timeZone: settings.timezone || "UTC", timeFormat: settings.timeFormat, units: settings.weather.units }) : [];
     }
     const tile = (await loadIntegrationTiles(alone)).integrationTiles?.[w.id];
     return tile ? [tileNumber(tile)] : [];
@@ -342,7 +342,7 @@ export async function loadAmbient({
   // coming up where the first calendar or countdown sits, and the numbers
   // together where the first of them sits.
   const panels: AmbientPanel[] = [];
-  let numbers: AmbientNumber[] | null = null;
+  let numbers: Extract<AmbientPanel, { kind: "numbers" }> | null = null;
   let comingUp = false;
   for (const row of widgets) {
     const w = row.hidden ? undefined : byId.get(row.id);
@@ -427,10 +427,13 @@ export async function loadAmbient({
       const items = numbersOf.get(w.id) ?? [];
       if (items.length === 0) continue;
       if (!numbers) {
-        numbers = [];
-        panels.push({ kind: "numbers", id: NUMBERS_ID, items: numbers });
-      }
-      numbers.push(...items);
+        // One card of several is called what it is on the board; a card that's
+        // one number has its title over that.
+        const title = w.type === "sensors" && items.length > 1 ? w.title.trim() : "";
+        numbers = { kind: "numbers", id: NUMBERS_ID, ...(title ? { title } : {}), items: [] };
+        panels.push(numbers);
+      } else delete numbers.title;
+      numbers.items.push(...items);
     }
   }
 

@@ -189,7 +189,7 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
       case "todo":
         return { id: p.id, node: <TodoPanel id={p.id} label={label} title={p.title} items={p.items} /> };
       case "numbers":
-        return { id: p.id, node: <NumbersPanel id={p.id} label={label} items={p.items} /> };
+        return { id: p.id, node: <NumbersPanel id={p.id} label={label} title={p.title} items={p.items} /> };
     }
   });
 

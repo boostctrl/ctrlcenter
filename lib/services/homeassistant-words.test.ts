@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mapHaPrecisions, mapHaReadings } from "./homeassistant";
-import { haSays, nameFromId, saidWords, unitGap, type HaReading } from "./homeassistant-words";
+import { haLooks, haSays, nameFromId, saidWords, unitGap, type HaReading } from "./homeassistant-words";
 
 // What an entity picked for a card says (#1233). Its words for each kind are
 // held to Home Assistant's own in ./homeassistant.checked.test.ts.
@@ -25,6 +25,48 @@ describe("what an entity says", () => {
     expect(says("sensor.energy", "12345.6789", { unit_of_measurement: "kWh" }, 2)).toBe("12,345.68 kWh");
     expect(says("sensor.tiny", "1.2e-05", { state_class: "measurement" }, 3)).toBe("0.000");
     expect(says("input_number.level", "42.0")).toBe("42.0");
+  });
+
+  // #1491: beside the weather's own degrees.
+  it("is a temperature in the viewer's units, and no other figure", () => {
+    const f = { units: "imperial" as const };
+    expect(says("sensor.t", "3.8461", { unit_of_measurement: "°C", device_class: "temperature" }, 1, f)).toBe("38.9 °F");
+    expect(says("sensor.t", "54", { unit_of_measurement: "°F" }, undefined, { units: "metric" })).toBe("12 °C");
+    expect(says("sensor.t", "21.5", { unit_of_measurement: "°C" }, undefined, { units: "metric" })).toBe("21.5 °C");
+    expect(says("sensor.d", "2", { unit_of_measurement: "°C", device_class: "temperature_delta" }, undefined, f)).toBe("2 °C");
+    expect(says("sensor.h", "54", { unit_of_measurement: "%" }, undefined, f)).toBe("54%");
+  });
+
+  // #1491: a thermostat said "Heat", an automation "On", and a zone "2".
+  it("says what a thermostat reads, whether an automation's enabled, and who's in a zone", () => {
+    const thermostat = (attributes: object, degrees = "°C") => haSays("climate.den", mapHaReadings([{ entity_id: "climate.den", state: "heat", attributes }], degrees).get("climate.den")!);
+    expect(thermostat({ current_temperature: 20.5, temperature: 21 })).toEqual({ value: "20.5", unit: "°C", temperature: 20.5, also: "Heat" });
+    expect(thermostat({ current_temperature: 20.5 }, "")).toEqual({ value: "20.5", also: "Heat" });
+    expect(thermostat({ current_temperature: null })).toEqual({ value: "Heat" });
+    expect([says("automation.a", "on"), says("automation.a", "off")]).toEqual(["Enabled", "Disabled"]);
+    expect(["0", "1", "2"].map((n) => says("zone.home", n))).toEqual(["Nobody", "1 person", "2 people"]);
+  });
+
+  it("marks what's going wrong red, and what's open, unlocked or running out amber", () => {
+    const looks = (id: string, state: string, attributes: Record<string, unknown> = {}) => {
+      const { icon, tone } = haLooks(id, read(id, state, attributes));
+      return [icon, tone];
+    };
+    expect(looks("binary_sensor.d", "on", { device_class: "door" })).toEqual(["door", "warn"]);
+    expect(looks("binary_sensor.d", "off", { device_class: "door" })).toEqual(["door", undefined]);
+    expect(looks("binary_sensor.l", "on", { device_class: "moisture" })).toEqual(["water", "down"]);
+    expect(looks("binary_sensor.m", "on", { device_class: "motion" })).toEqual(["motion", undefined]);
+    expect(looks("lock.front", "locked")).toEqual(["locked", undefined]);
+    expect(looks("lock.front", "unlocked")).toEqual(["unlocked", "warn"]);
+    expect(looks("lock.front", "jammed")).toEqual(["unlocked", "down"]);
+    expect(looks("cover.garage", "open", { device_class: "garage" })).toEqual(["door", "warn"]);
+    // A blind that's up is how a morning looks.
+    expect(looks("cover.blind", "open", { device_class: "blind" })).toEqual(["window", undefined]);
+    expect(looks("sensor.b", "8", { device_class: "battery", unit_of_measurement: "%" })).toEqual(["battery", "warn"]);
+    expect(looks("sensor.b", "71", { device_class: "battery", unit_of_measurement: "%" })).toEqual(["battery", undefined]);
+    expect(looks("binary_sensor.b", "on", { device_class: "battery" })).toEqual(["battery", "warn"]);
+    expect(looks("sensor.x", "unavailable", { device_class: "battery", unit_of_measurement: "%" })).toEqual(["battery", undefined]);
+    expect(looks("sensor.x", "5")).toEqual([undefined, undefined]);
   });
 
   it("leaves digits that aren't a figure as they are", () => {

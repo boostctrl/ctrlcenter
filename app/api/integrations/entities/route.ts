@@ -16,8 +16,8 @@ export async function GET(request: NextRequest) {
   if (!viewer?.isAdmin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const integration = homeAssistantOf(request.nextUrl.searchParams.get("integration") ?? "", config.integrations);
   if (!integration || !isServiceConfigured(integration)) return NextResponse.json({ error: "Home Assistant is off, or isn’t connected" }, { status: 404 });
-  const { timezone, timeFormat } = config.settings;
-  const found = pickable(await readSensors(integration, config.integrations), { now: Date.now(), timeZone: timezone || "UTC", timeFormat });
+  const { timezone, timeFormat, weather } = config.settings;
+  const found = pickable(await readSensors(integration, config.integrations), { now: Date.now(), timeZone: timezone || "UTC", timeFormat, units: weather.units });
   if ("error" in found) return NextResponse.json(found, { status: 502 });
   return NextResponse.json(found, { headers: { "Cache-Control": "no-store" } });
 }

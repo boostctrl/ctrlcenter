@@ -47,6 +47,8 @@ describe("Home Assistant, checked against the real one", () => {
       const says = haSays(`${domain}.it`, { state, name: "", unit: "", deviceClass: rest[0] ?? "", figure: false });
       return [key, "value" in says ? says.value : null];
     });
-    expect(Object.fromEntries(ours)).toEqual(recorded.words);
+    // But for the words that mislead beside a name (#1491).
+    const own = { "automation.off": "Disabled", "automation.on": "Enabled" };
+    expect(Object.fromEntries(ours)).toEqual({ ...recorded.words, ...own });
   });
 });
