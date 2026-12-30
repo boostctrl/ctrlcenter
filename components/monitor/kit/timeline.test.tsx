@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { formatBytes } from "@/lib/format";
 import { MonitorIntegrationContext } from "../actions";
 
 // The viewer's zone (#752): UTC, unnamed, unless a test sets another.
@@ -99,11 +100,23 @@ describe("LineChart's figures", () => {
     expect(screen.getByRole("img").getAttribute("aria-label")).toBe("Alerts: Open now 2, peak 3");
   });
 
-  it("leaves out a middle that isn't a whole number, where those are what's counted", () => {
+  it("leaves out a middle its figures would round", () => {
     const scale = (c: HTMLElement) => [...c.querySelectorAll("[aria-hidden].w-12 > span")].map((s) => s.textContent);
     expect(scale(chart([0, 1, 1]).container)).toEqual(["1", "", "0"]);
     expect(scale(chart([0, 2, 2]).container)).toEqual(["2", "1", "0"]);
     expect(scale(chart([0, 1, 1], (v) => v.toFixed(1)).container)).toEqual(["1.0", "0.5", "0"]);
+    // "0.5%, 0.3%, 0" (#1442's try-out).
+    const percent = (d: number) => (v: number) => `${v.toFixed(d)}%`;
+    expect(scale(chart([0, 0.4, 0.4], percent(1)).container)).toEqual(["0.5%", "", "0"]);
+    expect(scale(chart([0, 0.4, 0.4], percent(2)).container)).toEqual(["0.50%", "0.25%", "0"]);
+    expect(scale(chart([0, 4000, 4000], (v) => (v >= 5000 ? "5k" : v.toLocaleString("en-US"))).container)).toEqual(["5k", "2,500", "0"]);
+  });
+
+  // "1000 GiB" took two lines beside the chart.
+  it("tops a scale of bytes at the next unit", () => {
+    const GiB = 1024 ** 3;
+    const { container } = render(<LineChart label="Disk" binary at={[1, 2]} format={formatBytes} series={[{ label: "Used", color: 1, values: [700 * GiB, 800 * GiB] }]} />);
+    expect([...container.querySelectorAll("[aria-hidden].w-12 > span")].map((s) => s.textContent)).toEqual([formatBytes(1024 * GiB), "512 GiB", "0"]);
   });
 });
 

@@ -39,8 +39,16 @@ function niceMax(v: number, binary = false): number {
   if (v <= 0) return 1;
   const unit = binary ? 1024 ** Math.max(0, Math.floor(Math.log(v) / Math.log(1024))) : 1;
   const m = v / unit;
+  // "1 TiB", not "1000 GiB", which took two lines beside the chart.
+  if (binary && m > 500) return 1024 * unit;
   const p = 10 ** Math.floor(Math.log10(m));
   return ([1, 2, 5, 10].find((k) => k * p >= m) ?? 10) * p * unit;
+}
+
+// Whether a scale's middle reads as half its top, both in one unit.
+function saysHalf(middle: string, top: string): boolean {
+  const [[m, unit], [t, of]] = [middle, top].map((s) => [Number.parseFloat(s.replace(/,/g, "")), s.replace(/^[\d.,]+/, "")] as const);
+  return unit !== of || Math.abs(t - 2 * m) < 1e-6 * t;
 }
 
 // The line through a series, broken where nothing was recorded.
@@ -106,10 +114,9 @@ export function LineChart({
   const max = niceMax(Math.max(...all, 0), binary);
   const points = Math.max(...series.map((s) => s.values.filter((v) => v !== null).length), 0);
   const latest = (s: TimeSeries) => s.now ?? s.values.slice(-RECENT).findLast((v) => v !== null) ?? null;
-  // The middle of a scale of whole numbers is one, or isn't said: a scale to
-  // 1 read "1, 1, 0", and one to 5 "5, 3, 0".
-  const whole = format(0.5) === format(Math.round(0.5));
-  const middle = whole && !Number.isInteger(max / 2) ? "" : format(max / 2);
+  // The middle isn't said where the format would round it: a scale to 1 read
+  // "1, 1, 0", and one to 0.5% "0.5%, 0.3%, 0".
+  const middle = saysHalf(format(max / 2), format(max)) ? format(max / 2) : "";
   const peak = (s: TimeSeries) => Math.max(...s.values.filter((v): v is number => v !== null), s.now ?? 0, 0);
   const summary = series
     .map((s) => (latest(s) === null ? `${s.label}: ${s.values.some((v) => v !== null) ? `none now, peak ${format(peak(s))}` : "no readings"}` : `${s.label} now ${format(latest(s)!)}, peak ${format(peak(s))}`))

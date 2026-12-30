@@ -77,6 +77,7 @@ here.
 - **A chart of the last 24 hours ends at the figure above it** (#1442), on an integration's page, not at an average of the last quarter of an hour.
 - **A change to a board is on an ambient wall screen within a minute** (#1235), a card you've just kept to members among them. It took up to ten.
 - **The deck's *DNS queries* says when a server isn't answering** (#1441), and counts those that do, as *Downloads* does.
+- **A chart's scale** says 1 TiB, not 1000 GiB, and leaves out a middle it would round, such as 0.3% for 0.25% (#1442).
 
 ### Security
 
