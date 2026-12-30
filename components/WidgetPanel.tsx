@@ -22,6 +22,7 @@ import { keptOnceSaved, useAutosave, SaveStatus, type SaveState } from "./admin/
 import { useFeedHealth } from "./admin/FeedHealth";
 import { INSTANCE_GROUPS } from "./admin/settings/widgets";
 import CardLookSettings, { type HeadingOnBoard } from "./admin/settings/widgets/CardLookSettings";
+import WhoSeesCard from "./admin/settings/widgets/WhoSeesCard";
 import { applyInstancePatch, type InstancePatch } from "./admin/settings/instancePatch";
 import { Hint } from "./admin/ui";
 import { LeaveWithout, TryAgain, useFailing } from "./Unsaved";
@@ -29,7 +30,7 @@ import { BOARD_SHIFTED, keepBeside, showAbove } from "./inSight";
 import { isLargeNow } from "./useIsLarge";
 
 // A card of the Media page's (#1202) has the page's settings.
-const MEDIA_PAGES = { text: "A wide card is a row of posters and a narrow one a list. Who sees it and what feeds it are the Media page's settings", href: "/admin/general#settings-card-media-page", link: "Open the Media page's settings" };
+const MEDIA_PAGES = { text: "A wide card is a row of posters and a narrow one a list. What feeds it, and who can see it at all, are the Media page's settings", href: "/admin/general#settings-card-media-page", link: "Open the Media page's settings" };
 // Widget types whose settings are site-wide rather than per widget, and where
 // they live.
 const SITE_WIDE: Partial<Record<WidgetInstance["type"], { text: string; href?: string; link?: string }>> = {
@@ -297,7 +298,7 @@ function WidgetEditor({
       ) : (
         <div className="flex flex-col gap-2">
           <Hint>
-            {siteWide ? `${siteWide.text}.` : "It has nothing to set up but its look: it shows what it shows."} Its size and place are set right
+            {siteWide ? `${siteWide.text}.` : "It has nothing to set up but its look and who sees it: it shows what it shows."} Its size and place are set right
             here on the page.
           </Hint>
           {siteWide?.link && (
@@ -307,6 +308,7 @@ function WidgetEditor({
           )}
         </div>
       )}
+      <WhoSeesCard w={widget} boards={context.boards} onChange={(visibility) => setWidget((w) => applyInstancePatch(w, { visibility }))} />
       {/* Its own look (#831), for every kind of card. */}
       <section aria-labelledby="widget-panel-look" className="flex flex-col gap-4 border-t border-fg/10 pt-4">
         <h3 id="widget-panel-look" className="text-sm font-semibold">

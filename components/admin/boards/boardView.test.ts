@@ -3,7 +3,7 @@ import { configSchema, newInstance, type Board, type WidgetInstance } from "@/li
 import type { ResolvedSets } from "@/lib/permissions";
 import type { Audience } from "@/lib/schema/audience";
 import type { Openers } from "@/lib/visibility";
-import { WIDTHS, boardRows, boardsNow, landing, listShows, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, keptBack, visitorsHome } from "./boardView";
+import { WIDTHS, boardRows, boardsNow, landing, listShows, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, forWhom, keptBack, visitorsHome } from "./boardView";
 
 // A board as the Boards & widgets page lists it (#588).
 const config = configSchema.parse({});
@@ -144,10 +144,18 @@ describe("the words for a row", () => {
     expect(visibilityOf({ ...newInstance("api", "a"), visibility: "admin" })).toBe("admin");
     expect(visibilityOf({ ...newInstance("attention", "l"), visibility: "members" })).toBe("members");
     expect(visibilityOf(newInstance("notes", "n"))).toBeUndefined();
+    // #1235: any card can be set to fewer, and is said to be where it is.
+    expect((["admin", "members", "public"] as const).map((visibility) => visibilityOf({ ...newInstance("notes", "n"), visibility }))).toEqual(["admin", "members", undefined]);
+    expect((["admin", "members", "public"] as const).map((visibility) => forWhom({ type: "notes", visibility }))).toEqual(["for admins", "for members", null]);
+    expect([forWhom(newInstance("integration", "p")), forWhom({ type: "integration", visibility: "public" }), forWhom(undefined)]).toEqual(["for admins", "for everyone", null]);
     expect(visibilityOf(undefined)).toBeUndefined();
     // The Media page's cards go by the page's audience (#1202).
     const media = { mediaAdded: "members", mediaEpisodes: "unfed", mediaFilms: "everyone" } as const;
     expect((["mediaAdded", "mediaEpisodes", "mediaFilms"] as const).map((t) => visibilityOf(newInstance(t, t), media))).toEqual(["members", "nobody", "public"]);
+    // And, of those, the card's own.
+    const films = (visibility: "admin" | "members" | "public") => visibilityOf({ ...newInstance("mediaFilms", "f"), visibility }, media);
+    expect([films("admin"), films("members"), films("public")]).toEqual(["admin", "members", "public"]);
+    expect(visibilityOf({ ...newInstance("mediaAdded", "a"), visibility: "public" }, media)).toBe("members");
   });
 
   // #1250: in the layout editor an app only for members looked like any other.
@@ -171,6 +179,9 @@ describe("the words for a row", () => {
     // And one of Home Assistant's sensors (#1233).
     expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("sensors", "s"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
     expect([kept(newInstance("notes", "n")), kept(undefined)]).toEqual([null, null]);
+    // Nor any card that's set for fewer (#1235); one for everyone still says what of it isn't theirs.
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("notes", "n"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...apps({}), visibility }, "members"))).toEqual(["not for members", "1 not for members", "1 not for members"]);
     // The others that list apps: a status card's are checked alone too.
     const status = (view: "list" | "summary") => ({ ...newInstance("status", "s"), view });
     expect([kept(status("list")), kept(status("summary")), kept(newInstance("favorites", "f"))]).toEqual(["2 not for visitors", null, "2 not for visitors"]);

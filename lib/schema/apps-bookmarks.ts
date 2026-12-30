@@ -5,7 +5,7 @@ import { MEMBERS, audienceInputSchema, audienceSchema, type Audience } from "./a
 import { z } from "zod";
 import { CHECK_TYPE_KEYS, dnsNameProblem } from "../status";
 import { httpUrl } from "./shared";
-import { TILE_VISIBILITIES } from "./instances";
+import { CARD_AUDIENCES } from "./instances";
 import { parseJsonQuery } from "../json-query";
 import { secretFields } from "./meta";
 import { cleanTags, groupNameInput, tagsInput } from "./groups";
@@ -126,7 +126,7 @@ export const appItemSchema = z.object({
   // every backup does.
   integration: integrationRef.optional().catch(undefined).register(secretFields, { redact: "omit" }),
   figures: z.array(z.unknown()).transform(cleanFigures).optional().catch(undefined).register(secretFields, { redact: "omit" }),
-  figuresFor: z.enum(TILE_VISIBILITIES).optional().catch(undefined).register(secretFields, { redact: "omit" }),
+  figuresFor: z.enum(CARD_AUDIENCES).optional().catch(undefined).register(secretFields, { redact: "omit" }),
 }).refine((a) => !needsUrl(a), { message: NEEDS_URL, path: ["url"] });
 
 export const bookmarkItemSchema = z.object({
@@ -235,7 +235,7 @@ export const appInputSchema = z
     wakeAddress: wakeAddressInput.optional().default(""),
     integration: integrationRef.optional(),
     figures: figuresInput.optional(),
-    figuresFor: z.enum(TILE_VISIBILITIES).optional(),
+    figuresFor: z.enum(CARD_AUDIENCES).optional(),
   })
   // Only a push check's interval (how often its job runs) goes past an hour.
   .refine((v) => v.checkType === "push" || v.interval === undefined || v.interval <= CHECK_MAX_MINUTES, {
@@ -286,7 +286,7 @@ export const appUpdateSchema = z.object({
   wakeAddress: wakeAddressInput.optional(),
   integration: integrationRef.nullable().optional(),
   figures: figuresInput.nullable().optional(),
-  figuresFor: z.enum(TILE_VISIBILITIES).nullable().optional(),
+  figuresFor: z.enum(CARD_AUDIENCES).nullable().optional(),
 });
 
 export const bookmarkUpdateSchema = z.object({

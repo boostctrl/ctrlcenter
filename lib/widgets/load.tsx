@@ -59,7 +59,7 @@ import { publicApp, publicBookmark, publicInstance, withoutNames } from "./publi
 import { within } from "../within";
 import { isValidTimeZone } from "../datetime";
 import type { MonitorEntry } from "../monitor";
-import { levelShownTo, type Viewing } from "../visibility";
+import { cardShownTo, type Viewing } from "../visibility";
 
 const DAY = 86_400_000;
 
@@ -127,15 +127,16 @@ function Pending({ title, showTitle, height, mid = height, wide = mid }: { title
 const showsTitle = (ctx: Pick<LoadContext, "widgets">, id: string) => !ctx.widgets.some((w) => w.id === id && w.hideLabel);
 
 // The instances of `type` worth loading: shown on the board, or (for the admin
-// previewing the editor) placed at all.
+// previewing the editor) placed at all; and never one that's for others
+// (#1235), whoever it's handed to.
 function shownOf<T extends WidgetInstance["type"]>(
-  ctx: Pick<LoadContext, "instances" | "widgets" | "isAdmin">,
+  ctx: Pick<LoadContext, "instances" | "widgets" | "isAdmin" | "access">,
   type: T
 ): InstanceOf<T>[] {
   const visible = new Set(
     ctx.widgets.filter((w) => w.type === type && (ctx.isAdmin || !w.hidden)).map((w) => w.id)
   );
-  return ctx.instances.filter((i): i is InstanceOf<T> => i.type === type && visible.has(i.id));
+  return ctx.instances.filter((i): i is InstanceOf<T> => i.type === type && visible.has(i.id) && cardShownTo(i, ctx.access.who));
 }
 
 // The most of a calendar's coming events its card is made from.
@@ -393,10 +394,10 @@ export async function loadSystemStats(ctx: NumbersContext): Promise<{ systemStat
   return { systemStats };
 }
 
-// API widgets (#302): admin-only ones only for the admin, and a visitor
-// never sees why one failed (the message could name a host).
+// API widgets (#302). Nobody but the admin sees why one failed (the message
+// could name a host).
 export async function loadApiViews(ctx: NumbersContext): Promise<{ apiViews?: Record<string, ApiResult> }> {
-  const widgets = shownOf(ctx, "api").filter((w) => ctx.isAdmin || w.visibility === "public");
+  const widgets = shownOf(ctx, "api");
   if (widgets.length === 0) return {};
   // The page's instances have their header values blanked (secret); the
   // fetch needs the stored ones.
@@ -520,7 +521,7 @@ async function loadSensors(ctx: LoadContext): Promise<Loaded> {
 // nothing.
 async function loadAttention(ctx: LoadContext): Promise<Loaded> {
   const { access } = ctx;
-  const cards = shownOf(ctx, "attention").filter((w) => levelShownTo(w.visibility, access.who));
+  const cards = shownOf(ctx, "attention");
   if (cards.length === 0) return {};
   const site = await getSiteConfig();
   // The page's apps don't say which integration they name.

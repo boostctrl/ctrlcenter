@@ -35,6 +35,8 @@ From 3.9 to 3.8, a push check with no URL is left out, and **Admin → Overview*
 
 From 3.10 to 3.9, if you keep 3.10's `config.yaml`, everyone sees again what they did before you changed anything under **Permissions**: 3.9 doesn't have them, and takes them out of the file the next time it saves. If you took something away from visitors or members, change who gets those tiles, or turn the page off, before you go back. Who opens the Media page carries over, but not *Choose libraries*: the ones you left out, such as home videos, are on it again, so turn the page off first if they shouldn't be. An app loses the figures on its card and is checked at its URL again, not at its *Address to check*. An integration's list is its tile again, and its *Open* leads to the address CtrlCenter reads. Weeks start on Sunday, and apps open in a new tab. 3.9 doesn't know the *Needs a look* and *Home Assistant sensors* cards: they're off your boards, **Admin → Overview** says it can't read them, and they're in the file for when you're back.
 
+3.9 doesn't know who a card is for either, but for integrations' tiles and API cards: it shows a card you set to **Members** or **Admins only** to everyone who can open its board, and takes the setting out of the file the next time you change a card. An API card for members is only for admins there. Before you go back, take those cards off the boards other people can open, or put back the copy you made.
+
 ## From 2.x to 3.0
 
 There's nothing to do by hand. The first time 3.0 starts, it converts your `config.yaml` and keeps the old one beside it as `config.v2.bak.yaml`. The log and a banner in the admin say what moved.

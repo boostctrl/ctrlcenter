@@ -187,6 +187,12 @@ describe("what the board's settings say it shows (#847)", () => {
     const plan = ambientPlan([{ id: "media", type: "integration", hidden: false }], media, instanceLabels(media), { weather: true, status: [] });
     // Its try-out: admins see it too, and Everyone shows a kiosk less.
     expect(plan.leavesOut[0].why).toBe("Only those signed in see it, and a kiosk is signed out. Set it to Everyone to show its counts there.");
+    // Nor any other card that's set for some (#1235).
+    const notes: WidgetInstance[] = [{ ...newInstance("notes", "rules"), content: "Shoes off", visibility: "admin" as const }];
+    expect(ambientPlan([{ id: "rules", type: "notes", hidden: false }], notes, instanceLabels(notes), { weather: true, status: [] })).toMatchObject({
+      shows: [],
+      leavesOut: [{ why: "Only admins see it, and a kiosk is signed out. Set it to Everyone to show it there." }],
+    });
   });
 
   // #1183: one for everyone takes Counts and states to see.

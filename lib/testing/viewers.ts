@@ -59,6 +59,7 @@ const boardFor = (whose: Whose) => ({ id: mark(whose, "board"), name: mark(whose
 
 export const feedAddress = (whose: Whose) => `${host(`feed-${whose}`)}/feed.xml`;
 export const feedPictureAddress = (whose: Whose) => `${host(`feed-${whose}`)}/picture.png`;
+export const cardPictureAddress = (whose: string) => `${host(`card-feed-${whose}`)}/picture.png`;
 export const PASSWORD = mark("credential", "admin-password");
 export const PUSH_TOKEN = mark("secret", "push-token");
 export const HOOK_TOKEN = mark("credential", "hook-token");
@@ -66,6 +67,52 @@ export const HOOK_TOKEN = mark("credential", "hook-token");
 // Everyone gets less than the sets do as they come, and the group's own set
 // adds to it, so that whoever has a page is told apart.
 export const PERMISSIONS = { everyone: ["counts", "calendarPage", "readingPage"], members: ["mediaPage"], groups: { ops: ["health", "playing"] } };
+
+// A card of every kind for each of the people one can be for (#1235), all on
+// one board everyone can open: whatever's in it, and its id, says whose it is.
+export const CARDS_FOR = ["everyone", "members", "admins"] as const;
+export type CardsFor = (typeof CARDS_FOR)[number];
+export const CARD_KINDS = [
+  "greeting", "headerCard", "clock", "weather", "sky", "status", "attention", "calendar", "notes", "feed", "countdown", "worldClocks",
+  "systemStats", "integration", "sensors", "api", "mediaAdded", "mediaEpisodes", "mediaFilms", "favorites", "apps", "bookmarks",
+] as const;
+export const cardId = (whose: CardsFor, kind: (typeof CARD_KINDS)[number]) => mark(whose, `card-${kind.toLowerCase()}`);
+const inCard = (whose: CardsFor, what: string) => mark(whose, `card-has-${what}`);
+// Set for everyone only where a kind starts as the admins': on the rest it's
+// how one is that says nothing.
+const START_AS_ADMINS: readonly string[] = ["integration", "sensors", "api", "attention"];
+const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+function cardsFor(whose: CardsFor) {
+  const has = (what: string) => inCard(whose, what);
+  const content: Partial<Record<(typeof CARD_KINDS)[number], object>> = {
+    sky: { title: has("sky") },
+    status: { title: has("status"), view: "list" },
+    attention: { title: has("attention") },
+    calendar: { name: has("calendar"), url: `${host(`card-calendar-${whose}`)}/a.ics`, sources: ["countdowns"] },
+    notes: { title: has("notes"), content: has("note") },
+    feed: { title: has("feed"), urls: [`${host(`card-feed-${whose}`)}/feed.xml`], pictures: true },
+    countdown: { title: has("countdown"), items: [{ label: has("date"), date: soon(3) }] },
+    worldClocks: { title: has("clocks"), items: [{ label: has("clock"), timeZone: "UTC" }] },
+    systemStats: { title: has("stats"), disks: [{ label: has("disk"), path: "/" }] },
+    integration: { integration: `tile-${whose}` },
+    sensors: { title: has("sensors"), integration: "home", entities: [{ id: "sensor.front_door_lock_battery", name: has("sensor") }] },
+    api: { title: has("api"), url: `${host(`card-api-${whose}`)}/`, display: "kv", fields: [{ label: has("field"), path: "$.value" }] },
+    apps: { title: has("apps") },
+    bookmarks: { title: has("bookmarks") },
+  };
+  const visibility = whose === "everyone" ? "public" : whose === "admins" ? "admin" : "members";
+  return CARD_KINDS.map((type) => ({ id: cardId(whose, type), type, ...content[type], ...(whose === "everyone" && !START_AS_ADMINS.includes(type) ? {} : { visibility }) }));
+}
+// The cards a viewer gets of them, and what's on them.
+export const CARDS_THEIRS: Record<ViewerKind, readonly CardsFor[]> = { visitor: ["everyone"], member: ["everyone", "members"], group: ["everyone", "members"], held: ["everyone"], token: CARDS_FOR, admin: CARDS_FOR };
+const areaFor = (whose: CardsFor) => ({ id: `area-${whose}`, title: inCard(whose, "section") });
+const allCards = CARDS_FOR.flatMap((w) => CARD_KINDS.map((k) => ({ widget: cardId(w, k), area: `area-${w}` })));
+export const CARD_BOARDS = [
+  { id: "cards", name: "Cards", layout: { areas: CARDS_FOR.map(areaFor), sections: allCards, phone: allCards.map(({ widget }) => ({ widget })) } },
+  { id: "wall", name: "Wall", kiosk: "ambient", layout: { sections: allCards.map(({ widget }) => ({ widget })) } },
+  // Boards of nothing but someone's cards, open to everyone all the same.
+  ...(["members", "admins"] as const).map((w) => ({ id: inCard(w, "board"), name: inCard(w, "board-name"), layout: { sections: [{ widget: cardId(w, "notes") }, { widget: cardId(w, "integration") }] } })),
+];
 
 export function siteConfig() {
   return {
@@ -124,17 +171,23 @@ export function siteConfig() {
     ],
     bookmarks: WHOSE.map((w) => ({ id: mark(w, "link"), name: mark(w, "link-name"), url: `https://${mark(w, "link-address")}.test`, group: mark(w, "items"), ...itemFor(w) })),
     integrations: [
+      ...CARDS_FOR.map((w) => ({ id: `tile-${w}`, type: "portainer", name: inCard(w, "tile"), url: host("portainer"), apiKey: mark("credential", "portainer-key") })),
+      // With its real token: it's asked over a socket too, which isn't fetch.
+      { id: "home", type: "homeassistant", name: mark("admins", "home"), url: host("homeassistant"), apiKey: FAKE_KEY },
       { id: "plex", type: "plex", name: mark("admins", "plex"), url: host("plex"), apiKey: mark("credential", "plex-key") },
       { id: "portainer", type: "portainer", name: mark("admins", "portainer"), url: host("portainer"), apiKey: mark("credential", "portainer-key"), allowActions: true },
       { id: "sonarr", type: "sonarr", name: mark("admins", "sonarr"), url: host("unreachable"), apiKey: mark("credential", "sonarr-key"), webhook: { enabled: true, token: mark("credential", "sonarr-hook"), url: "" } },
     ],
     // A board for each of them, with a feed on it, whose stories and pictures
     // are only theirs.
-    boards: WHOSE.map((w) => ({ ...boardFor(w), layout: { sections: [{ widget: mark(w, "feed") }, { widget: mark(w, "notes") }] } })),
-    widgets: WHOSE.flatMap((w) => [
-      { id: mark(w, "feed"), type: "feed", title: mark(w, "feed-title"), urls: [feedAddress(w)], pictures: true },
-      { id: mark(w, "notes"), type: "notes", title: mark(w, "notes-title"), content: mark(w, "note") },
-    ]),
+    boards: [...WHOSE.map((w) => ({ ...boardFor(w), layout: { sections: [{ widget: mark(w, "feed") }, { widget: mark(w, "notes") }] } })), ...CARD_BOARDS],
+    widgets: [
+      ...WHOSE.flatMap((w) => [
+        { id: mark(w, "feed"), type: "feed", title: mark(w, "feed-title"), urls: [feedAddress(w)], pictures: true },
+        { id: mark(w, "notes"), type: "notes", title: mark(w, "notes-title"), content: mark(w, "note") },
+      ]),
+      ...CARDS_FOR.flatMap(cardsFor),
+    ],
     auth: {
       groups: ["ops"],
       permissions: PERMISSIONS,
@@ -147,22 +200,29 @@ export function siteConfig() {
   };
 }
 
-const rss = (whose: string) =>
-  `<rss><channel><title>${mark(whose as Whose, "feed-source")}</title><item><title>${mark(whose as Whose, "story")}</title><link>https://example.com/${whose}</link>` +
-  `<pubDate>${new Date(Date.now() - 3600_000).toUTCString()}</pubDate><description>${mark(whose as Whose, "summary")}</description>` +
-  `<enclosure url="${feedPictureAddress(whose as Whose)}" type="image/png"/></item></channel></rss>`;
+const rss = (names: (what: string) => string, picture: string) =>
+  `<rss><channel><title>${names("feed-source")}</title><item><title>${names("story")}</title><link>https://example.com/${names("story")}</link>` +
+  `<pubDate>${new Date(Date.now() - 3600_000).toUTCString()}</pubDate><description>${names("summary")}</description>` +
+  `<enclosure url="${picture}" type="image/png"/></item></channel></rss>`;
+const ics = (whose: CardsFor) => {
+  const day = soon(2).replaceAll("-", "");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//test//EN", "BEGIN:VEVENT", `UID:${whose}`, `DTSTAMP:${day}T090000Z`, `DTSTART:${day}T100000Z`, `DTEND:${day}T110000Z`, `SUMMARY:${inCard(whose, "event")}`, `DESCRIPTION:${inCard(whose, "event-notes")}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+};
 
-// The site's network, in place of fetch: its feeds, a Plex and a Portainer
-// from the sample services, a button that does nothing, and no other, whose
+// The site's network, in place of fetch: its feeds, its cards' calendars and
+// JSON, a Plex, a Portainer and a Home Assistant from the sample services, a button that does nothing, and no other, whose
 // failure names its host.
 function answerFor(sample: string, real: typeof fetch): typeof fetch {
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const name = /^zz-secret-([a-z0-9-]+)\.test$/.exec(url.hostname)?.[1];
-    const feed = name && /^feed-(\w+)$/.exec(name)?.[1];
-    if (feed) return new Response(rss(feed), { headers: { "content-type": "application/rss+xml" } });
+    const [, card, kind, whose] = /^(card-)?(feed|calendar|api)-(\w+)$/.exec(name ?? "") ?? [];
+    const names = (what: string) => (card ? inCard(whose as CardsFor, what) : mark(whose as Whose, what));
+    if (kind === "feed") return new Response(rss(names, card ? cardPictureAddress(whose) : feedPictureAddress(whose as Whose)), { headers: { "content-type": "application/rss+xml" } });
+    if (kind === "calendar") return new Response(ics(whose as CardsFor), { headers: { "content-type": "text/calendar" } });
+    if (kind === "api") return Response.json({ value: names("api-value") });
     if (name === "button" || (name === "portainer" && init?.method === "POST")) return new Response(null, { status: 204 });
-    if (name === "plex" || name === "portainer") {
+    if (name === "plex" || name === "portainer" || name === "homeassistant") {
       const headers = new Headers(init?.headers);
       for (const [k, v] of [...headers]) if (v.includes("zz-credential-")) headers.set(k, FAKE_KEY);
       return real(`${sample}/${name}${url.pathname}${url.search}`, { ...init, headers });

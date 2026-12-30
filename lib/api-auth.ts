@@ -10,7 +10,8 @@ import { eventMeta, recordSecurityEvent } from "./security-events";
 import { notifySecurityEvent } from "./security-alerts";
 import type { SessionRecord } from "./sessions";
 import { allowedBeforeTwoFactor } from "./two-factor-gate";
-import { adminsOnly, visibleTo } from "./visibility";
+import { adminsOnly, cardShownTo, visibleTo } from "./visibility";
+import { withoutWidgets } from "./layout";
 import { boardsWithCards } from "./nav";
 import { VISITOR_ID } from "./what-they-see";
 import { accessOf, signedInAccess, type Access } from "./permissions";
@@ -295,6 +296,11 @@ function publicConfigFor(config: Config, viewer: Viewer | null, access: Access, 
   // A guest gets only the groups their apps and bookmarks belong to (#299),
   // so a group holding only private items doesn't give its name away.
   const used = new Set([...apps, ...bookmarks].map((i) => i.group));
+  // The cards that are for this viewer (#1235). Another's isn't here at all,
+  // nor is its place on a board, so no page can say there is one.
+  const widgets = isAdmin ? safe.widgets : safe.widgets.filter((w) => cardShownTo(w, access.who));
+  const others = new Set(safe.widgets.filter((w) => !widgets.includes(w)).map((w) => w.id));
+  const boards = others.size === 0 ? safe.boards : safe.boards.map((b) => ({ ...b, layout: withoutWidgets(b.layout, others) }));
   return {
     config: {
       ...safe,
@@ -305,7 +311,8 @@ function publicConfigFor(config: Config, viewer: Viewer | null, access: Access, 
       // which rows a viewer gets; never sent to a page.
       mediaCards: mediaCardAudiences(config.settings.media, config.integrations),
       // One with nothing on it yet is only its editors' (#1193).
-      boards: isAdmin || emptyBoards ? safe.boards : boardsWithCards(safe.boards, safe.widgets, viewer),
+      boards: isAdmin || emptyBoards ? boards : boardsWithCards(boards, widgets, viewer),
+      widgets,
       apps,
       bookmarks,
       groups: isAdmin ? safe.groups : safe.groups.filter((g) => used.has(g.id)),
@@ -318,6 +325,6 @@ function publicConfigFor(config: Config, viewer: Viewer | null, access: Access, 
     hidden: boardApps(safe.apps).length - boardApps(apps).length + safe.bookmarks.length - bookmarks.length,
     emptied: isAdmin
       ? []
-      : emptiedFor(safe.widgets, { apps: safe.apps.filter((a) => !adminsOnly(a)), bookmarks: safe.bookmarks.filter((b) => !adminsOnly(b)) }, { apps, bookmarks }),
+      : emptiedFor(widgets, { apps: safe.apps.filter((a) => !adminsOnly(a)), bookmarks: safe.bookmarks.filter((b) => !adminsOnly(b)) }, { apps, bookmarks }),
   };
 }

@@ -4,7 +4,7 @@
 // the admin's copy of the config, so it follows a change of groups or role
 // before it's saved.
 import { boardApps, boardName, type Board, type WidgetInstance } from "./schema";
-import { boardsWithCards } from "./nav";
+import { boardsWithCards, hasCards } from "./nav";
 import { visibleTo, type Viewing } from "./visibility";
 import type { Audience } from "./schema/audience";
 import { UNGROUPED_LABEL } from "./groups";
@@ -40,14 +40,14 @@ export function whatTheySee(source: Source, account: { id: string; role: "admin"
   if (account.role === "admin") return { admin: true };
   const viewer: Viewing = { account: { id: account.id, groups: account.groups }, isAdmin: false };
   const theirs = new Set(visibleTo(source.boards, viewer));
-  // Less the ones with nothing on them yet (#1193).
+  // Less the ones with nothing on them yet (#1193), or nothing for them (#1235).
   const boards = new Set(boardsWithCards(source.boards, source.widgets, viewer).filter((b) => theirs.has(b)));
   return {
     admin: false,
     boards: source.boards.filter((b) => boards.has(b)).map((b) => ({ id: b.id, name: boardName(b) })),
     boardTotal: source.boards.length,
     // Named, as hidden apps and bookmarks are (#958).
-    hiddenBoards: source.boards.filter((b) => !boards.has(b)).map((b) => ({ name: boardName(b), why: theirs.has(b) ? "nothing on it yet" : whoFor(b.audience) })),
+    hiddenBoards: source.boards.filter((b) => !boards.has(b)).map((b) => ({ name: boardName(b), why: !theirs.has(b) ? whoFor(b.audience) : hasCards(b, source.widgets) ? "no card on it is for them" : "nothing on it yet" })),
     // Apps kept off the boards (#758's count leaves them out too) are
     // nowhere for them to see.
     apps: share(boardApps([...source.apps]), source.groups, viewer),

@@ -35,8 +35,15 @@ const instanceId = z
 const CARD_TITLE_MOST = 60;
 const CARD_TITLE_LONG = `A card's title is ${CARD_TITLE_MOST} characters at most`;
 
-// What every card has: its id, and its own look if it sets one (#831).
-const base = { id: instanceId, look: cardLookSchema.optional().catch(undefined) };
+// Who a card is for (#1235): admins, anyone signed in, or everyone.
+export const CARD_AUDIENCES = ["admin", "members", "public"] as const;
+export type CardAudience = (typeof CARD_AUDIENCES)[number];
+
+// What every card has: its id, its own look if it sets one (#831), and who
+// sees it (#1235). Without `visibility` it's for everyone who can open a board
+// with it, but for the kinds below that start as the admins'. One that can't be
+// read is the admins' alone: a slip in the file shows a card to nobody else.
+const base = { id: instanceId, look: cardLookSchema.optional().catch(undefined), visibility: z.enum(CARD_AUDIENCES).optional().catch("admin") };
 
 // Which apps an apps widget shows (#299): one group or any, one tag or any,
 // and the private apps shown, hidden, or alone (what `groupPrivateApps` did
@@ -70,12 +77,11 @@ const bookmarksContent = {
 // states), and a members' one (#1165) the same to anyone signed in, and
 // what a media server plays. A version that doesn't know `members` reads
 // it as admin-only.
-export const TILE_VISIBILITIES = ["admin", "members", "public"] as const;
 export const TILE_VIEWS = ["glance", "list"] as const;
 const integrationContent = {
   integration: z.string().max(64).catch("").default(""),
   view: z.enum(TILE_VIEWS).catch("glance").default("glance"),
-  visibility: z.enum(TILE_VISIBILITIES).catch("admin").default("admin"),
+  visibility: z.enum(CARD_AUDIENCES).catch("admin").default("admin"),
 };
 
 // A card of the entities picked from a Home Assistant (#1233): which
@@ -94,7 +100,7 @@ const sensorsContent = {
   integration: z.string().max(64).optional().catch("").default(""),
   // "lock.front_door".
   entities: lenientArray(sensorEntitySchema).optional().default([]),
-  visibility: z.enum(TILE_VISIBILITIES).optional().catch("admin").default("admin"),
+  visibility: z.enum(CARD_AUDIENCES).optional().catch("admin").default("admin"),
 };
 
 // The generic API widget (#302): fetch a JSON endpoint on the server, map
@@ -113,8 +119,6 @@ const apiField = z.object({
   path: z.string().max(200).catch("").default(""),
   unit: z.string().max(12).catch("").default(""),
 });
-// Who sees an API widget: admins, or everyone.
-export const API_WIDGET_VISIBILITIES = ["admin", "public"] as const;
 const apiContent = {
   title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).catch("").default(""),
   url: z.string().max(2000).catch("").default(""),
@@ -154,7 +158,9 @@ const apiContent = {
     .default({ path: "", label: "", value: "" }),
   // Seconds between fetches (the shared cache's TTL for this widget).
   refresh: z.number().int().min(MIN_API_REFRESH).max(MAX_API_REFRESH).catch(60).default(60),
-  visibility: z.enum(API_WIDGET_VISIBILITIES).catch("admin").default("admin"),
+  // Admins alone unless it's set to more. A version before 3.10 reads
+  // `members` as the admins' too.
+  visibility: z.enum(CARD_AUDIENCES).catch("admin").default("admin"),
   // Tint the headline number (stat, gauge) amber past `warn`, red past
   // `critical`, counting up ("above") or down ("below").
   thresholds: z
@@ -202,7 +208,7 @@ const statusContent = {
 // looking may see. Admins alone get it unless it's set to more.
 const attentionContent = {
   title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).optional().catch("").default(""),
-  visibility: z.enum(TILE_VISIBILITIES).optional().catch("admin").default("admin"),
+  visibility: z.enum(CARD_AUDIENCES).optional().catch("admin").default("admin"),
 };
 
 // The header card's own switch for its date/time row (was the site-wide
@@ -251,8 +257,8 @@ export const widgetInstanceSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("integration"), ...integrationContent }),
   z.object({ ...base, type: z.literal("sensors"), ...sensorsContent }),
   z.object({ ...base, type: z.literal("api"), ...apiContent }),
-  // The Media page's rows as cards (#1202): who sees them and what feeds
-  // them are the page's settings, so they have none.
+  // The Media page's rows as cards (#1202): what feeds them is the page's
+  // setting, so they have none, and nobody the page isn't for gets one.
   z.object({ ...base, type: z.literal("mediaAdded") }),
   z.object({ ...base, type: z.literal("mediaEpisodes") }),
   z.object({ ...base, type: z.literal("mediaFilms") }),

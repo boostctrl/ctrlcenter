@@ -32,6 +32,7 @@ import { useReorder, dropIndicatorClass } from "../useReorder";
 import { INSTANCE_GROUPS } from "../settings/widgets";
 import CardLookPreview from "../settings/widgets/CardLookPreview";
 import CardLookSettings, { lookSummary } from "../settings/widgets/CardLookSettings";
+import WhoSeesCard from "../settings/widgets/WhoSeesCard";
 import { applyInstancePatch, type InstancePatch } from "../settings/instancePatch";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
@@ -52,7 +53,7 @@ import { WIDTHS, boardRows, landing, listShows, listTooNarrow, rowLine, shownEls
 // draft, racing the panel.
 
 // A card of the Media page's (#1202) has the page's settings.
-const MEDIA_PAGES = "A wide card is a row of posters and a narrow one a list. Who sees it and what feeds it are the Media page's, on General.";
+const MEDIA_PAGES = "A wide card is a row of posters and a narrow one a list. What feeds it, and who can see it at all, are the Media page's, on General.";
 // What a widget with no settings of its own says in their place.
 const NOTHING: Partial<Record<WidgetType, string>> = {
   mediaAdded: MEDIA_PAGES,
@@ -296,6 +297,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     const patch = (p: InstancePatch<WidgetInstance>) => editor.update((prev) => applyInstancePatch(prev, p));
     const custom = !WIDTHS.some((x) => x.span === row.span);
     const service = w.type === "integration" ? d.integrations.find((i) => i.id === w.integration) : undefined;
+    const whoSees = <WhoSeesCard w={w} boards={shownElsewhere(w.id, boards, "")} onChange={(visibility) => patch({ visibility })} />;
     return (
       <InPlaceEditor
         label={`Edit ${label}`}
@@ -332,7 +334,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           {
             id: "settings",
             label: "Settings",
-            summary: group ? "What it shows" : "Nothing to set up",
+            summary: group ? "What it shows" : "Who sees it",
             content: group ? (
               <>
                 <Hint>{group.intro}</Hint>
@@ -374,18 +376,22 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                     </button>
                   </p>
                 )}
+                {whoSees}
               </>
             ) : (
-              <p className="text-sm text-ink-70">
-                {isMediaCard(w.type) && mediaCards[w.type] === "off" && "The Media page is off, so only admins see this card. "}
-                {isMediaCard(w.type) && mediaCards[w.type] === "unfed" && "Nothing feeds this card, so only admins see it. "}
-                {NOTHING[w.type] ?? "This widget has nothing to set up but its look: it shows what it shows."}{" "}
-                {isMediaCard(w.type) && (
-                  <Link href="/admin/general#settings-card-media-page" className="underline underline-offset-2 hover:text-fg">
-                    Media page
-                  </Link>
-                )}
-              </p>
+              <>
+                <p className="text-sm text-ink-70">
+                  {isMediaCard(w.type) && mediaCards[w.type] === "off" && "The Media page is off, so only admins see this card. "}
+                  {isMediaCard(w.type) && mediaCards[w.type] === "unfed" && "Nothing feeds this card, so only admins see it. "}
+                  {NOTHING[w.type] ?? "This widget has nothing to set up but its look and who sees it: it shows what it shows."}{" "}
+                  {isMediaCard(w.type) && (
+                    <Link href="/admin/general#settings-card-media-page" className="underline underline-offset-2 hover:text-fg">
+                      Media page
+                    </Link>
+                  )}
+                </p>
+                {whoSees}
+              </>
             ),
           },
           // Its own look (#831), on whichever board. Its heading is this

@@ -304,7 +304,7 @@ widgets:
 | `mediaAdded`, `mediaEpisodes`, `mediaFilms` ([the Media page's](#the-media-page) rows as cards) | None |
 | `integration` | `integration` (its `id`), `visibility` (`admin`, `members` or `public`), `view` (`glance`, its tile, or [`list`](#an-integrations-list)) |
 | `sensors` (what entities of a Home Assistant say) | `title`, `integration` (its `id`), `entities` (up to 12, in order: each an `id`, such as `lock.front_door`, and a `name` of your own if you like), `visibility` (`admin`, unless you say `members` or `public`: whoever sees the card sees every state on it, a lock's too) |
-| `api` | `title`, `url`, `method`, `headers`, `body`, `display` (`stat`, `gauge`, `kv` or `list`), `fields`, `list`, `max`, `refresh`, `thresholds`, `alerts`, `visibility` |
+| `api` | `title`, `url`, `method`, `headers`, `body`, `display` (`stat`, `gauge`, `kv` or `list`), `fields`, `list`, `max`, `refresh`, `thresholds`, `alerts`, `visibility` (`admin`, unless you say `members` or `public`) |
 
 A `title` can be 60 characters on `sky`, `status`, `attention`, `sensors`, `apps`, `bookmarks` and `api`, and so can a sensor's `name`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
 
@@ -326,6 +326,19 @@ widgets:
 | Docker, Portainer | Up to 8 containers that are stopped, paused or unhealthy, or a line saying all are running | Admins |
 
 Anyone else the card is for gets the tile.
+
+### Who sees a card
+
+Any widget can have a `visibility`, on every board it's on: `public` (everyone who can open the board), `members` (anyone signed in) or `admin`.
+
+```yaml title="config.yaml"
+widgets:
+  - { id: chores, type: notes, title: Chores, content: "- Take the bins out", visibility: members }
+```
+
+Leave it out and a card is `public`, but for `integration`, `sensors`, `attention` and `api`, which are `admin`. A word CtrlCenter doesn't know is `admin` too.
+
+It only takes people away. A card never shows anyone what [their permissions](#what-they-see-on-it), an app's own setting or the board's wouldn't. Nobody else is sent what's on it, or told that it's there: a calendar's events and a feed's stories aren't on their calendar and reading pages either, and a board with no card for them isn't in their menu. The apps and bookmarks on a card go by [their own setting](#who-sees-what), so search still finds them.
 
 ### A card's look
 

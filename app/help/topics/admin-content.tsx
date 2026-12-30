@@ -747,6 +747,19 @@ export function Boards() {
             instead.
           </li>
           <li>
+            <strong>Choose who sees a card.</strong> Every widget&apos;s
+            settings have <strong>Who sees it</strong>:{" "}
+            <strong>Everyone</strong>, <strong>Members</strong> (anyone
+            signed in) or <strong>Admins only</strong>, on every board
+            it&apos;s on. It only takes people away: a card never shows
+            anyone what their permissions, an app&apos;s own Who sees it or
+            the board&apos;s wouldn&apos;t. Nobody else is sent what&apos;s
+            on it, or told it&apos;s there, on the calendar and Reading
+            pages too: a board of nothing but cards that aren&apos;t for
+            someone isn&apos;t in their menu. The apps and bookmarks on a
+            card go by their own Who sees it, so search still finds them.
+          </li>
+          <li>
             <strong>Give a card its own look.</strong> Under{" "}
             <strong>Look</strong> in a widget&apos;s settings, choose its{" "}
             <strong>Fill</strong> (solid, glass or none), its{" "}

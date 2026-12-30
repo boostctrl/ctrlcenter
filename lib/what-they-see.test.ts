@@ -43,6 +43,13 @@ describe("what an account sees (#786)", () => {
     });
   });
 
+  // #1235: one of nothing but other people's cards isn't there for them.
+  it("says when no card on a board of theirs is for them", () => {
+    const boards = source.boards.map((b) => (b.id === "family" ? { ...b, layout: { sections: [{ widget: "plans" }] } as Board["layout"] } : b));
+    const seen = whatTheySee({ ...source, boards, widgets: [...source.widgets, { ...newInstance("notes", "plans"), visibility: "admin" }] }, { id: "jordan", role: "member", groups: ["family"] });
+    expect(seen).toMatchObject({ boards: [{ id: "home" }], hiddenBoards: [{ name: "Infrastructure" }, { name: "family", why: "no card on it is for them" }] });
+  });
+
   it("lists the boards they can open, and their apps and bookmarks by group", () => {
     const seen = whatTheySee(source, { id: "jordan", role: "member", groups: ["family"] });
     expect(seen).toEqual({

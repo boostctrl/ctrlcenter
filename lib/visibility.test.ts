@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ADMIN_VIEW, canSee, emptyNote, inAudience, isMember, isPrivate, visibleTo, type Viewing } from "./visibility";
+import { ADMIN_VIEW, canSee, cardShownTo, emptyNote, inAudience, isMember, isPrivate, visibleTo, type Viewing } from "./visibility";
 
 const sam: Viewing = { account: { id: "sam", groups: ["family"] }, isAdmin: false };
 const kim: Viewing = { account: { id: "kim", groups: [] }, isAdmin: false };
@@ -53,6 +53,12 @@ describe("who can see what (#423)", () => {
     expect(canSee({ visibility: "private" as const, audience: { members: true } }, kim)).toBe(true);
     // Only while private: a public item is everyone's whatever it names.
     expect(canSee({ private: false, audience: { members: true } }, null)).toBe(true);
+  });
+
+  // #1235: a card's own Who sees it.
+  it("shows a card to those it's set to, and one that says nothing to everyone", () => {
+    const to = (visibility?: "admin" | "members" | "public") => (["visitor", "member", "admin"] as const).filter((who) => cardShownTo({ visibility }, who));
+    expect([to(), to("public"), to("members"), to("admin")]).toEqual([["visitor", "member", "admin"], ["visitor", "member", "admin"], ["member", "admin"], ["admin"]]);
   });
 
   it("calls a signed-in non-admin a member", () => {

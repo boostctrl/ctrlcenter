@@ -279,17 +279,18 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
         <SelectField
           label="Who sees it"
           value={api.visibility}
-          onChange={(e) => onChange({ visibility: e.target.value === "public" ? "public" : "admin" })}
+          onChange={(e) => onChange({ visibility: e.target.value === "public" || e.target.value === "members" ? e.target.value : "admin" })}
         >
           <option value="admin">Admins only</option>
+          <option value="members">Members</option>
           <option value="public">Everyone</option>
         </SelectField>
       </div>
       {/* What each choice shows, as an integration tile's says (#1173). */}
       <Hint>
-        {api.visibility === "public"
-          ? "Everyone gets this card, visitors and wall screens too: the values it picks out, never the URL, the headers or the rest of the response."
-          : "Only admins, signed in, see this card."}
+        {api.visibility === "admin"
+          ? "Only admins, signed in, see this card."
+          : `${api.visibility === "public" ? "Everyone gets this card, visitors and wall screens too" : "Anyone signed in gets this card"}: the values it picks out, never the URL, the headers or the rest of the response.`}
         {onEachBoard(boards)}
       </Hint>
       <NumberRow

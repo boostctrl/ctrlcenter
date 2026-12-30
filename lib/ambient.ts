@@ -17,7 +17,7 @@ import type { WidgetType } from "./layout";
 import type { AppItem, CalendarExtra, SkyPart, WidgetInstance } from "./schema";
 import { whyBlank } from "./blank-cards";
 import { statusMatches } from "./groups";
-import { isTile } from "./visibility";
+import { cardShownTo, isTile } from "./visibility";
 import { saidWords, type Clock } from "./services/homeassistant-words";
 import type { SensorsView } from "./widgets/sensors";
 import type { ApiResult } from "./api-widget";
@@ -200,10 +200,8 @@ export function ambientPlan(
     const form = AMBIENT_FORMS[r.type];
     const empty = whyBlank(w);
     const beside = unaddressedShows(w);
-    if ((isTile(w) || w.type === "api") && w.visibility !== "public")
-      out(
-        `Only ${w.visibility === "members" ? "those signed in" : "admins"} see it, and a kiosk is signed out. Set it to Everyone to show ${w.type === "integration" ? "its counts" : "it"} there.`
-      );
+    if (!cardShownTo(w, "visitor"))
+      out(`Only ${w.visibility === "members" ? "those signed in" : "admins"} see it, and a kiosk is signed out. Set it to Everyone to show ${w.type === "integration" ? "its counts" : "it"} there.`);
     else if (isTile(w) && site.counts === false) out("Visitors don't have Counts and states, under Permissions, and a kiosk is signed out.");
     else if (w.type === "apps" && w.filter.private === "only") out("Private apps aren't shown on a kiosk, which is signed out.");
     else if (beside.length > 0) {

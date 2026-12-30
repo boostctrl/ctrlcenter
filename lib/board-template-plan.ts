@@ -9,6 +9,7 @@ import type { LayoutSectionRow } from "./layout";
 import { MEDIA_CARD_TYPES, mediaCardAudiences } from "./media-access";
 import { newInstance, type AppItem, type BoardVisibility, type Config, type InstanceOf, type Integration, type WidgetInstance } from "./schema";
 import { SERVICE_IDS, SERVICE_META, type MONITOR_GROUPS, type ServiceId } from "./services/ids";
+import { cardShownTo } from "./visibility";
 
 type Site = Pick<Config, "apps" | "boards" | "groups" | "integrations" | "settings" | "widgets">;
 type Cluster = (typeof MONITOR_GROUPS)[number];
@@ -86,11 +87,12 @@ function appsFilter(site: Site, clusters: readonly Cluster[]): InstanceOf<"apps"
   return tag ? { group: "", tag, private: "any" } : null;
 }
 
-// The widgets of a type on a board open to everyone. What one of them shows,
-// everyone sees already, so a card on another such board may show it too.
+// The widgets of a type on a board open to everyone, and set for everyone
+// (#1235). What one of them shows, everyone sees already, so a card on another
+// such board may show it too.
 function shownToEveryone<T extends WidgetInstance["type"]>(site: Site, type: T): InstanceOf<T>[] {
   const ids = new Set(site.boards.filter((b) => b.visibility === "public").flatMap((b) => b.layout.sections.filter((r) => !r.hidden).map((r) => r.widget)));
-  return site.widgets.filter((w): w is InstanceOf<T> => w.type === type && ids.has(w.id));
+  return site.widgets.filter((w): w is InstanceOf<T> => w.type === type && ids.has(w.id) && cardShownTo(w, "visitor"));
 }
 
 // The address of a calendar everyone sees already, for a board open to

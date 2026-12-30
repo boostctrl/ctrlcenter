@@ -8,7 +8,7 @@ import { sameValue } from "@/lib/same-value";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { cardRange } from "@/lib/status";
 import { appMatches } from "@/lib/groups";
-import { hasOwnAudience, hasWhoSees, isTile, type Openers } from "@/lib/visibility";
+import { adminsFirst, isTile, type Openers } from "@/lib/visibility";
 import type { PublicInstance } from "@/lib/widgets/public";
 
 // A board as the Boards & widgets page lists it (#588): its widgets in page
@@ -106,23 +106,23 @@ export const alsoTheirCards = (count: number) => (count === 1 ? "Also delete its
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Who an integration tile, or a card with a Who sees it, is for, as its Who
-// sees it says (#1165's try-out: "Plex 2" and "Plex 3" read the same until
-// each was opened), admins only included: with nothing said of one, it read as
-// everyone's (#1491).
+// Who a card is for, as its Who sees it says (#1165's try-out: "Plex 2" and
+// "Plex 3" read the same until each was opened), admins only included: with
+// nothing said of one, it read as everyone's (#1491). Of a kind that starts as
+// everyone's (#1235), nothing is said while it still is.
+const setTo = (w: { type: string; visibility?: string }) => (w.visibility === "public" && !adminsFirst(w.type) ? undefined : w.visibility) as For | undefined;
 const FOR = { admin: "for admins", admins: "for admins", groups: "for some groups", members: "for members", public: "for everyone", nobody: "for nobody yet" } as const;
 type For = keyof typeof FOR;
 const level = (r: Reach): For => (r === "everyone" ? "public" : r);
-// A card of the Media page's is for the page's audience (#1202): `media`.
-// `sets`: who has what a tile or a card takes to see.
+// A card of the Media page's is for the page's audience (#1202), `media`, and
+// of those its own. `sets`: who has what a tile or a card takes to see.
 export function visibilityOf(w: WidgetInstance | undefined, media: MediaCardAudiences = NO_MEDIA_CARDS, sets: ResolvedSets | null = null): For | undefined {
   if (w && isTile(w) && sets && w.visibility !== "admin")
     return level(fewer(w.visibility === "public" ? "everyone" : "members", reachOf(sets, "counts")));
-  if (w && (isTile(w) || hasOwnAudience(w))) return w.visibility;
-  if (!w || !isMediaCard(w.type)) return undefined;
+  if (!w || !isMediaCard(w.type) || w.visibility === "admin") return w && setTo(w);
   const audience = media[w.type];
   if (audience === "off" || audience === "unfed") return "nobody";
-  return level(sets ? reachOf(sets, "mediaPage") : audience);
+  return level(fewer(w.visibility === "members" ? "members" : "everyone", sets ? reachOf(sets, "mediaPage") : audience));
 }
 
 // Where a visitor lands instead of a home board that isn't open to everyone:
@@ -132,14 +132,16 @@ export const visitorsHome = (boards: readonly Pick<Board, "visibility">[]): stri
     ? "Visitors who aren't signed in get the first board open to everyone instead."
     : "No board is open to everyone, so visitors who aren't signed in get the sign-in page.";
 
-// The same for one widget, or nothing where there's nothing to choose, for
-// the layout editor's tray (#1182).
-export const forWhom = (w: { type: string; visibility?: string } | undefined): string | null =>
-  w && hasWhoSees(w) ? FOR[(w.visibility ?? "admin") as For] : null;
+// The same for one widget, or nothing where it isn't set, for the layout
+// editor's tray (#1182).
+export const forWhom = (w: { type: string; visibility?: string } | undefined): string | null => {
+  const to = w && setTo(w);
+  return to ? FOR[to] : null;
+};
 
 // What of a card isn't for those its board is open to, for its tag in the
 // layout editor (#1250): visitors on a public one, members on one of theirs.
-// The whole of a tile, or how many of the apps or bookmarks it lists. Nothing
+// The whole of a card that's set for others, or how many of the apps or bookmarks it lists. Nothing
 // where they get all of it, nor on a board only admins and those they've named
 // open. `pins`: the apps on Favorites; `checked`: the ids of those a status
 // card is about.
@@ -152,11 +154,9 @@ export function keptBack(
   if (level !== "everyone" && level !== "members") return null;
   const members = level === "members";
   const words = members ? "not for members" : "not for visitors";
-  if (w && hasWhoSees(w)) {
-    // An admin's page has it as stored.
-    const { visibility }: { type: string; visibility?: string } = w;
-    return visibility === "public" || (members && visibility === "members") ? null : words;
-  }
+  // An admin's page has it as stored.
+  const { visibility = "public" } = (w ?? {}) as { visibility?: string };
+  if (visibility !== "public" && !(members && visibility === "members")) return words;
   const kept = (items: readonly Kept[]) => {
     const count = items.filter((i) => i.private && !(members && i.audience?.members)).length;
     return count === 0 ? null : count === items.length ? words : `${count} ${words}`;

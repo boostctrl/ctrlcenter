@@ -40,6 +40,32 @@ describe("PUT /api/widgets", () => {
   });
 });
 
+// #1235: a script, or a page opened before a card was set for some, says
+// nothing of who it's for, and would have opened it to everyone.
+describe("who sees a card, once it's saved", () => {
+  it("stays as it was until it's said, and leaves nothing in the file for everyone", async () => {
+    const { readConfigInternal } = await import("@/lib/config");
+    const one = await import("./[id]/route");
+    const stored = async () => (await readConfigInternal()).widgets.map((w) => ("visibility" in w ? w.visibility : "unsaid"));
+    const note = { ...newInstance("notes", "plans"), content: "Party" };
+    const save = (w: object) => one.PUT(request("/api/widgets/plans", { method: "PUT", body: w, session }), { params: Promise.resolve({ id: "plans" }) });
+    await put([note]);
+    expect(await stored()).toEqual(["unsaid"]);
+    expect((await save({ ...note, visibility: "members" })).status).toBe(200);
+    expect(await stored()).toEqual(["members"]);
+    expect(await (await save({ ...note, content: "Party on Friday" })).json()).toMatchObject({ content: "Party on Friday", visibility: "members" });
+    expect((await put([{ ...note, title: "Plans" }])).status).toBe(200);
+    expect((await put({ upsert: [{ ...note, title: "Plans" }] })).status).toBe(200);
+    expect(await stored()).toEqual(["members"]);
+    expect((await save({ ...note, visibility: "member" })).status).toBe(400);
+    expect((await save({ ...note, visibility: "public" })).status).toBe(200);
+    expect(await stored()).toEqual(["unsaid"]);
+    // One that starts as the admins' keeps saying it.
+    await put([{ ...newInstance("api", "meter"), visibility: "public" }]);
+    expect(await stored()).toEqual(["public"]);
+  });
+});
+
 describe("POST /api/widgets", () => {
   const post = (body: unknown, auth = true) =>
     route.POST(request("/api/widgets", { method: "POST", body, session: auth ? session : undefined }));
@@ -73,7 +99,7 @@ describe("POST /api/widgets", () => {
   it("copies a widget with all it's set to, credentials kept on the server and alerts off (#830)", async () => {
     const { readConfigInternal, replaceWidgets } = await import("@/lib/config");
     const kept = (await readConfigInternal()).widgets;
-    const calendar = { ...newInstance("calendar", "cal"), url: "https://cal.lan/a.ics", username: "ada", password: "hunter2" };
+    const calendar = { ...newInstance("calendar", "cal"), url: "https://cal.lan/a.ics", username: "ada", password: "hunter2", visibility: "members" as const };
     const api = { ...newInstance("api", "power"), title: "Power", url: "http://nas.lan/p", alerts: true, look: { fill: "none", accent: "sky" } as const };
     await replaceWidgets([...kept, calendar, api]);
     expect((await post({ copyOf: "cal" }, false)).status).toBe(401);

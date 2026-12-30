@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { widgetInstanceUpdateSchema } from "./instances";
+import { adminsFirst } from "../visibility";
+import { WIDGET_DEFS } from "../widgets/defs";
+import { newInstance, widgetInstanceSchema, widgetInstanceUpdateSchema } from "./instances";
 import { weatherPlace, weatherSchema } from "./widgets";
 
 describe("weatherPlace", () => {
@@ -23,5 +25,20 @@ describe("a widget as 3.8 saved it", () => {
     { id: "family", type: "calendar", url: "", count: 5, homeView: "agenda", hideWhenEmpty: false, username: "", password: "" },
   ])("still saves: $type", (w) => {
     expect(widgetInstanceUpdateSchema.safeParse(w).error).toBeUndefined();
+  });
+});
+
+// #1235: who sees a card.
+describe("a card's Who sees it", () => {
+  const read = (type: string, visibility?: unknown) => widgetInstanceSchema.parse({ id: "x", type, ...(visibility === undefined ? {} : { visibility }) }).visibility;
+
+  it.each(WIDGET_DEFS.map((d) => d.id))("is everyone's, or the admins' for one that starts as theirs, and the admins' when it can't be read: %s", (type) => {
+    expect(read(type)).toBe(adminsFirst(type) ? "admin" : undefined);
+    expect(["public", "members", "admin"].map((v) => read(type, v))).toEqual(["public", "members", "admin"]);
+    expect(["member", "Everyone", "", null, true, ["members"], { members: true }].map((v) => read(type, v))).toEqual(Array(7).fill("admin"));
+    // Left out of what's saved, and a slip refused rather than taken.
+    expect(newInstance(type, "x")).toHaveProperty("type", type);
+    expect("visibility" in newInstance(type, "x")).toBe(adminsFirst(type));
+    expect(widgetInstanceUpdateSchema.safeParse({ ...newInstance(type, "x"), visibility: "member" }).success).toBe(false);
   });
 });

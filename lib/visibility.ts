@@ -1,7 +1,7 @@
 // Who can see what (#423): one rule for boards (`visibility`), apps and
 // bookmarks (`private`), with the audience a private item names.
 import { type Audience } from "./schema/audience";
-import type { InstanceOf } from "./schema";
+import type { CardAudience, InstanceOf } from "./schema";
 import type { Access } from "./permissions";
 
 // A viewer as the rule needs one: the account and whether it is an admin.
@@ -94,15 +94,23 @@ export type Who = "admin" | "member" | "visitor";
 
 export const whoOf = (viewer: Viewing | null): Who => (!viewer ? "visitor" : viewer.isAdmin ? "admin" : "member");
 
-// Whether a card with a Who sees it is for them: "Admins only" reaches an
-// admin, "Members" (#1165) anyone signed in, "Everyone" a visitor too.
-export const levelShownTo = (visibility: InstanceOf<"integration">["visibility"], who: Who): boolean =>
-  who === "admin" || visibility === "public" || (who === "member" && visibility === "members");
+// Whether a card's own Who sees it (#1235) has them in it: "Admins only"
+// reaches an admin, "Members" (#1165) anyone signed in, "Everyone", which a
+// card without one is, a visitor too. It only narrows: what's on a card, and
+// whether they get it at all, still goes by their permissions, an app's own
+// audience and the board's.
+//
+// The public config (lib/api-auth.ts) leaves out the cards this says aren't
+// theirs, so a page made from that has nothing to tell them of one. What reads
+// the site's whole config for someone asks it (lib/nav.ts).
+export const cardShownTo = (w: { visibility?: CardAudience }, who: Who): boolean =>
+  who === "admin" || (w.visibility ?? "public") === "public" || (who === "member" && w.visibility === "members");
 
-// The cards with a Who sees it that's all there is to who gets them.
-const OWN_AUDIENCE = ["api", "attention"] as const;
-type OwnAudience = InstanceOf<(typeof OWN_AUDIENCE)[number]>;
-export const hasOwnAudience = <W extends { type: string }>(w: W): w is Extract<W, { type: OwnAudience["type"] }> => (OWN_AUDIENCE as readonly string[]).includes(w.type);
+// The kinds of card that are the admins' until they're set to more: what's on
+// one is a service's, or the site's. Every other kind starts as everyone's, and
+// is stored with nothing said of it.
+const ADMINS_FIRST: ReadonlySet<string> = new Set(["integration", "sensors", "api", "attention"]);
+export const adminsFirst = (type: string): boolean => ADMINS_FIRST.has(type);
 
 // The cards of an integration's own counts and states: its tile, and one of a
 // Home Assistant's sensors (#1233).
@@ -110,11 +118,8 @@ const TILES = ["integration", "sensors"] as const;
 type Tile = InstanceOf<(typeof TILES)[number]>;
 export const isTile = <W extends { type: string }>(w: W): w is Extract<W, { type: Tile["type"] }> => (TILES as readonly string[]).includes(w.type);
 
-// Any card with a Who sees it.
-export const hasWhoSees = (w: { type: string }): boolean => isTile(w) || hasOwnAudience(w);
-
 // Whether this viewer may receive an integration tile or a card of sensors:
 // only with counts in their permission set too (#1183), as it has nothing
 // else to show them.
 export const tileShownTo = (w: Pick<Tile, "visibility">, { who, can }: Access): boolean =>
-  who === "admin" || (can.has("counts") && levelShownTo(w.visibility, who));
+  who === "admin" || (can.has("counts") && cardShownTo(w, who));

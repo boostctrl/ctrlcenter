@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { Hint, SelectField, TextField } from "../../ui";
-import { TILE_VISIBILITIES } from "@/lib/schema";
+import { CARD_AUDIENCES } from "@/lib/schema";
 import { onEachBoard, type InstanceEditorProps } from "./index";
 
-type Audience = (typeof TILE_VISIBILITIES)[number];
+type Audience = (typeof CARD_AUDIENCES)[number];
 const AUDIENCES: Record<Audience, { label: string; says: string }> = {
   admin: { label: "Admins only", says: "Only admins get this card, with every app and integration, the worst of what’s wrong with each and how much more there is." },
   members: { label: "Members", says: "Anyone signed in gets this card, with the apps they see and the integrations whose tile or figures they get. It tells them no more than those do, where an admin’s has everything." },
@@ -21,7 +21,7 @@ export default function AttentionSettings({ w, onChange, boards, checksOn = true
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Card title" placeholder="Needs a look" maxLength={60} value={w.title} onChange={(e) => onChange({ title: e.target.value })} />
         <SelectField label="Who sees it" value={w.visibility} onChange={(e) => onChange({ visibility: e.target.value as Audience })}>
-          {TILE_VISIBILITIES.map((v) => (
+          {CARD_AUDIENCES.map((v) => (
             <option key={v} value={v}>
               {AUDIENCES[v].label}
             </option>

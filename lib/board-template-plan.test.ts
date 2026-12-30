@@ -98,6 +98,8 @@ describe("planBoard", () => {
     expect(url(withCalendar({}, "public", { hidden: true }))).toBe("");
     expect(url(withCalendar({ username: "ada" }))).toBe("");
     expect(url(withCalendar({ password: "x" }))).toBe("");
+    // Nor from one that's for members on a board everyone can open (#1235).
+    expect([url(withCalendar({ visibility: "members" })), url(withCalendar({ visibility: "admin" }))]).toEqual(["", ""]);
   });
 
   it("starts the offices with the clocks everyone sees, else the site's own zone first", () => {

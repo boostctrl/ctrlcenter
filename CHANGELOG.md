@@ -15,6 +15,7 @@ here.
 ### Added
 
 - **A lighter integration's card draws its last day** (#1441): a line of its first figure, such as Pi-hole's blocked share, a node exporter's CPU or SABnzbd's speed. The deck's *DNS queries* shows its last hour too.
+- **Choose who sees each card** (#1235): *Who sees it*, in every widget's settings, keeps a card to members or to admins, and nobody else is told it's there. An older version [shows it to everyone](https://boostctrl.github.io/ctrlcenter/start/upgrading/#going-back).
 
 ### Changed
 

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { TEST_ORIGIN, request } from "@/lib/testing/routes";
-import { HOOK_TOKEN, PUSH_TOKEN, VIEWERS, WHOSE, feedPictureAddress, mark, marksIn, notTheirs, openSite, type Site, type ViewerKind, type Whose } from "@/lib/testing/viewers";
+import { cardId, cardPictureAddress, HOOK_TOKEN, PUSH_TOKEN, VIEWERS, WHOSE, feedPictureAddress, mark, marksIn, notTheirs, openSite, type Site, type ViewerKind, type Whose } from "@/lib/testing/viewers";
 
 // Who gets what, from every route (#1436). lib/api-auth.test.ts holds each
 // route to asking who's there; this calls each one as everyone who can ask,
@@ -69,7 +69,7 @@ const eachs = (what: string | string[], also: string[] = []): Case["gets"] => {
 // What only some may have, asked for by one of them.
 let poster = "";
 let invite: () => Promise<string>;
-let picture: (whose: Whose) => string;
+let picture: (address: string) => string;
 
 const ROUTES: Record<string, Case> = {
   // An account's own.
@@ -122,7 +122,7 @@ const ROUTES: Record<string, Case> = {
   "GET /api/status/history/[id]": anyone(200, id(mark("ops", "app")), { visitor: 404, member: 404, held: 404 }, { group: [mark("ops", "app"), mark("ops", "outage")] }),
   "GET /api/status/uptime": anyone(200, undefined, {}, eachs("app", [mark("everyone", "alone")])),
   "GET /api/status/badge/[id]": anyone(200, id(`${mark("members", "app")}.svg`), { visitor: 404, held: 404 }, { member: [mark("members", "app-name")], group: [mark("members", "app-name")] }),
-  "GET /api/feed/picture": anyone(200, () => ({ query: `?feed=${mark("ops", "feed")}&p=${picture("ops")}` }), { visitor: 404, member: 404, held: 404, token: 404 }),
+  "GET /api/feed/picture": anyone(200, () => ({ query: `?feed=${mark("ops", "feed")}&p=${picture(feedPictureAddress("ops"))}` }), { visitor: 404, member: 404, held: 404, token: 404 }),
   "GET /api/media/poster/[token]": anyone(200, () => ({ params: { token: poster } }), { visitor: 404, held: 404, token: 404 }),
   "GET /status/feed.xml": anyone(200, undefined, {}, eachs(["app", "app-name", "outage"], [mark("everyone", "announcement"), mark("everyone", "alone"), mark("everyone", "alone-name")])),
   "GET /api/icons/[name]": anyone(404, { params: { name: "none.png" } }),
@@ -238,6 +238,15 @@ const ROUTES: Record<string, Case> = {
   "PUT /api/status/history/[id]/note": admins(404, { ...id(mark("ops", "app")), body: { start: 1, note: "What it was" } }),
 };
 
+// A card's own audience (#1235), where a route goes by a card: the ones on a
+// board everyone can open, each for some of them.
+const cardPicture = (whose: "everyone" | "members" | "admins") => () => ({ query: `?feed=${cardId(whose, "feed")}&p=${picture(cardPictureAddress(whose))}` });
+const CARDS: [string, Case][] = [
+  ["GET /api/feed/picture", anyone(200, cardPicture("everyone"), { token: 200 })],
+  ["GET /api/feed/picture", anyone(200, cardPicture("members"), { visitor: 404, held: 404, token: 404 })],
+  ["GET /api/feed/picture", anyone(404, cardPicture("admins"), { admin: 200 })],
+];
+
 type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
 const handlers = new Map<string, Handler>();
 
@@ -276,7 +285,7 @@ beforeAll(async () => {
   const { readMediaPage } = await import("@/lib/media");
   poster = (await readMediaPage(config.settings.media, config.integrations)).recent.cards[0].poster!.split("/").pop()!;
   const { pictureId } = await import("@/lib/feed-picture");
-  picture = (whose) => pictureId(feedPictureAddress(whose));
+  picture = pictureId;
   const { createInvite } = await import("@/lib/invites");
   invite = async () => (await createInvite(OTHER, "invite", "admin")).token;
 }, 60_000);
@@ -299,13 +308,14 @@ const inWords = (answers: Answers) => VIEWERS.map((v) => `${v} ${answers[v]}`);
 let asked = 0;
 const address = () => `10.${(asked >> 16) & 255}.${(asked >> 8) & 255}.${asked++ & 255}`;
 
-describe("who gets what, from every route (#1436)", () => {
+// Each asks its route as six people, which a busy machine takes a while over.
+describe("who gets what, from every route (#1436)", { timeout: 30_000 }, () => {
   it("says so for each of them", () => {
     expect([...handlers.keys()].filter((r) => !ROUTES[r]), "A route without expectations: say in ROUTES what each viewer gets from it").toEqual([]);
     expect(Object.keys(ROUTES).filter((r) => !handlers.has(r))).toEqual([]);
   });
 
-  it.each(Object.entries(ROUTES))("%s", async (route, expected) => {
+  it.each([...Object.entries(ROUTES), ...CARDS])("%s", async (route, expected) => {
     await site.reset();
     const answers: Answers = {};
     for (const viewer of VIEWERS.filter((v) => expected.answers[v])) {

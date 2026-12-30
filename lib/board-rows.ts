@@ -4,17 +4,16 @@ import { appMatches, statusMatches } from "./groups";
 import { boardApps, monitoredApps, type AppItem, type BookmarkItem, type Config, type WidgetInstance } from "./schema";
 import { NO_MEDIA_CARDS, isMediaCard, mediaCardShownTo, type MediaCardAudiences } from "./media-access";
 import type { Access } from "./permissions";
-import { hasOwnAudience, isTile, levelShownTo, tileShownTo } from "./visibility";
+import { cardShownTo, isTile, tileShownTo } from "./visibility";
 
 // The rows of a board this viewer gets. An admin sees every row, the hidden
 // ones included (the editor shows them dimmed). Anyone else sees the rows on
 // show, less the ones with nothing for them: an apps widget showing only
 // private apps when none of the viewer's apps is private (#299) — a
 // visitor's never are, a member's are the ones shared with them (#451) —
-// an integration tile not set for them (#301: "Everyone", or for a member
-// "Members" too, #1165), an API widget that isn't public (#302), and a
-// card of the Media page's while that isn't theirs (#1202: `media`). `apps` is the list already filtered for the viewer
-// (readPublicConfig), so the test is on what they may see, not on the flag.
+// and a card set for others (setForOthers). `apps` is the list already
+// filtered for the viewer (readPublicConfig), so the test is on what they may
+// see, not on the flag.
 export function rowsFor(
   resolved: readonly LayoutWidget[],
   instances: Config["widgets"],
@@ -59,12 +58,13 @@ export function emptiedFor(instances: Config["widgets"], all: Items, theirs: Ite
   return instances.filter((w) => hasSomeOf(w, all.apps, all.bookmarks) && !hasSomeOf(w, theirs.apps, theirs.bookmarks)).map((w) => w.id);
 }
 
-// A card set for someone other than this viewer, whatever else they see:
-// an integration tile or a card of sensors not set for them, an API widget that isn't public, a
-// Needs a look card that isn't for them, a card of the Media page's that isn't.
+// A card set for someone other than this viewer, whatever else they see: by
+// its own Who sees it (#1235), or, of what their permission set has to have,
+// an integration's tile or a card of sensors, and a card of the Media page's
+// (#1202: `media`).
 export function setForOthers(w: Config["widgets"][number], access: Access, media: MediaCardAudiences): boolean {
   if (access.who === "admin") return false;
-  return (isTile(w) && !tileShownTo(w, access)) || (hasOwnAudience(w) && !levelShownTo(w.visibility, access.who)) || (isMediaCard(w.type) && !mediaCardShownTo(media[w.type], access));
+  return !cardShownTo(w, access.who) || (isTile(w) && !tileShownTo(w, access)) || (isMediaCard(w.type) && !mediaCardShownTo(media[w.type], access));
 }
 
 // Whether a board has cards on show and every one is for someone else

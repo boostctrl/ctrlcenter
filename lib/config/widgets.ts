@@ -24,6 +24,7 @@ import { allTags } from "../groups";
 import { tileChoices, type TileChoice } from "../services/ids";
 import { widgetStamp } from "../widget-stamp";
 import { widgetForAdmin } from "./redact";
+import { adminsFirst, cardShownTo } from "../visibility";
 import { mutate, readConfigInternal, unreadConfigEntries } from "./store";
 
 // A card whose look sets nothing (#831) is stored without one, so back to the
@@ -38,6 +39,17 @@ function tidyLook(widget: WidgetInstance, misspelled: ReadonlySet<string>): Widg
   delete tidy.look;
   return tidy;
 }
+// A card with who it's for as it's stored (#1235). One that doesn't say keeps
+// what it's set to: a script, or a page opened before it was set, would open it
+// to everyone by saving something else on it. Everyone has to be said, and then
+// leaves nothing in the file, as on a card that never was set.
+function withAudience(widget: WidgetInstance, stored: WidgetInstance | undefined): WidgetInstance {
+  const visibility = widget.visibility ?? stored?.visibility;
+  if (visibility !== undefined && (visibility !== "public" || adminsFirst(widget.type))) return { ...widget, visibility } as WidgetInstance;
+  const plain = { ...widget };
+  delete plain.visibility;
+  return plain;
+}
 const misspelledLooks = async (): Promise<Set<string>> => new Set((await unreadConfigEntries()).flatMap((e) => e.card ?? []));
 
 // Replace every widget instance. Layout rows naming an instance that's gone
@@ -51,7 +63,8 @@ export async function replaceWidgets(
 ): Promise<WidgetInstance[]> {
   const misspelled = await misspelledLooks();
   return mutate((config) => {
-    config.widgets = widgets.map((w) => tidyLook(w, misspelled));
+    const stored = new Map(config.widgets.map((w) => [w.id, w]));
+    config.widgets = widgets.map((w) => withAudience(tidyLook(w, misspelled), stored.get(w.id)));
     if (removed.length > 0) {
       const gone = new Set(removed);
       for (const board of config.boards)
@@ -122,7 +135,7 @@ export async function saveWidget(edited: WidgetInstance): Promise<WidgetInstance
   const misspelled = await misspelledLooks();
   return mutate((config) => {
     const exists = config.widgets.some((w) => w.id === edited.id);
-    const widget = tidyLook(edited, misspelled);
+    const widget = withAudience(tidyLook(edited, misspelled), config.widgets.find((w) => w.id === edited.id));
     const next = exists
       ? config.widgets.map((w) => (w.id === widget.id ? widget : w))
       : [...config.widgets, widget];
@@ -179,8 +192,8 @@ export async function duplicateWidget(id: string): Promise<WidgetInstance | null
 // Where a calendar added by its address goes (#839): on the board asked
 // for, or with none asked for, the first board with a Calendar card waiting,
 // else the first board. On that board, a card waiting there takes it: one
-// on show, with no address yet, and on no other board, so who sees its
-// events is who can open that one. And one with no sign-in of its own, and
+// on show, with no address yet, set for everyone (#1235) and on no other
+// board, so who sees its events is who can open that one. And one with no sign-in of its own, and
 // not 2.x's (ENV_CALENDAR_ID): the address pasted would be read with that
 // card's username and password, and 2.x's with CTRLCENTER_CALDAV_PASS,
 // sent to whatever host it names. A new install's stock card is 2.x's id.
@@ -194,7 +207,7 @@ export function calendarSpot(
     for (const row of board.layout.sections) {
       if (row.hidden) continue;
       const w = config.widgets.find((x) => x.id === row.widget);
-      if (w?.type !== "calendar" || w.url.trim() !== "") continue;
+      if (w?.type !== "calendar" || w.url.trim() !== "" || !cardShownTo(w, "visitor")) continue;
       if (w.id === ENV_CALENDAR_ID || w.username.trim() !== "" || w.password !== "") continue;
       if (config.boards.some((b) => b !== board && b.layout.sections.some((r) => r.widget === w.id))) continue;
       return w;

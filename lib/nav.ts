@@ -2,7 +2,7 @@ import type { Board, InstanceOf, Settings, WidgetInstance } from "./schema";
 import { boardName, feedUrls } from "./schema";
 import { resolveLayout } from "./layout";
 import type { Access } from "./permissions";
-import { isMember, tileShownTo, visibleTo, type Viewing } from "./visibility";
+import { cardShownTo, isMember, tileShownTo, visibleTo, whoOf, type Viewing } from "./visibility";
 import { onlyForOthers } from "./board-rows";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME } from "./my-board-ids";
 import { canSeeMedia, type MediaCardAudiences } from "./media-access";
@@ -27,7 +27,8 @@ export function hasCards(board: Pick<Board, "layout">, widgets: readonly WidgetI
 
 // The site's boards as someone who can't edit them gets them (#1193): one
 // with nothing on it yet isn't there, in a menu or at its address, until it
-// has a card on show. When that leaves them none, the first they could open
+// has a card on show, one of theirs (#1235): a board of other people's cards
+// isn't there either, which would say there are some. When that leaves them none, the first they could open
 // stays, so `/` is a board that says it's empty rather than a sign-in that
 // leads back to it. A board that isn't theirs is left for visibleBoards.
 export function boardsWithCards<B extends Pick<Board, "visibility" | "audience" | "layout">>(
@@ -36,7 +37,8 @@ export function boardsWithCards<B extends Pick<Board, "visibility" | "audience" 
   viewer: Viewing | null
 ): B[] {
   const visible = visibleBoards(boards, viewer);
-  const empty = new Set(visible.filter((b) => !hasCards(b, widgets)));
+  const theirs = widgets.filter((w) => cardShownTo(w, whoOf(viewer)));
+  const empty = new Set(visible.filter((b) => !hasCards(b, theirs)));
   if (empty.size === visible.length) empty.delete(visible[0]);
   return boards.filter((b) => !empty.has(b));
 }
@@ -130,11 +132,13 @@ export const editorInstead = (boards: readonly Pick<Board, "id">[], start: strin
   start === MY_BOARD_ID && boards.length > 0 ? `/b/${encodeURIComponent(boards[0].id)}?edit=1` : null;
 
 // The widgets shown on a board this visitor can open, by id: a card placed
-// only on a private board is nobody else's.
+// only on a private board is nobody else's, nor is one that's for others by
+// its own Who sees it (#1235), wherever it is.
 function shownWidgets(source: NavSource, viewer: Viewing | null): Set<string> {
+  const theirs = source.widgets.filter((w) => cardShownTo(w, whoOf(viewer)));
   return new Set(
     visibleBoards(source.boards, viewer).flatMap((b) =>
-      resolveLayout(b.layout.sections, source.widgets)
+      resolveLayout(b.layout.sections, theirs)
         .filter((w) => !w.hidden)
         .map((w) => w.id)
     )
