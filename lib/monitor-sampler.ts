@@ -1,6 +1,6 @@
 import { readConfigInternal } from "./config";
 import { getMonitorSnapshot } from "./monitor";
-import { forgetHistory, loadHistory } from "./monitor-history";
+import { forgetHistory, loadHistory, recordSnapshot } from "./monitor-history";
 import { checkIntegrationAlerts } from "./integration-alerts";
 import { log, errorReason } from "./log";
 
@@ -17,9 +17,7 @@ const FIRST_DELAY_MS = 15_000;
 // Where in its minute each sample is taken (#1138). An interval's ticks
 // slide a little later each time, and once they pass a minute's edge that
 // minute had no reading: a gap in the charts, though the service was up.
-// This far in, a snapshot still fresh enough to be served without asking
-// again (30 seconds, for the services charted) was read in the same minute
-// too, and one that takes a few seconds still lands in it.
+// This far in, a snapshot that takes a few seconds still lands in it.
 export const SAMPLE_AT_MS = 45_000;
 // How long it waits for a reading that's due: still in its minute, and a
 // service that doesn't answer holds up the others' alerts no longer.
@@ -49,6 +47,10 @@ export async function sample(): Promise<void> {
     const ids = new Set(integrations.map((i) => i.id));
     forgetHistory((id) => ids.has(id));
     const snapshot = integrations.length > 0 ? await getMonitorSnapshot(integrations, false, { waitMs: WAIT_MS }) : [];
+    // A reading is recorded as it's made (lib/monitor.ts). One that isn't due
+    // yet, of a service read every five minutes, still stands: without it that
+    // minute was a gap, and its chart had dots too far apart to join (#844).
+    for (const e of snapshot) if (e.data && e.error === null) recordSnapshot(e.id, e.type, e.data);
     try {
       await checkIntegrationAlerts(config, snapshot);
     } catch (e) {

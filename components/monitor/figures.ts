@@ -13,7 +13,7 @@
 import { formatBytes, formatSpeed, formatUnraidUse } from "@/lib/format";
 import type { MonitorEntry } from "@/lib/monitor";
 import { LITE_CATALOG } from "@/lib/services/catalog";
-import { lowerFirst } from "@/lib/services/catalog/schema";
+import { fieldKey, lowerFirst } from "@/lib/services/catalog/schema";
 import { isLiteType, type FullServiceId, type ServiceId } from "@/lib/services/ids";
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
 import { clusterUse, proxmoxProblemList } from "@/lib/services/proxmox-health";
@@ -181,12 +181,11 @@ const SHORT: Record<string, string> = {
   "Servers down": "down",
   "Imported this week": "imported",
 };
-const keyOf = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 type LiteDefinitionField = { label: string; one?: string };
 function liteFigures(fields: readonly LiteDefinitionField[]): Figure<LiteSnapshot>[] {
   return fields.slice(0, LITE_SHOWN).map(({ label, one }) => ({
-    key: keyOf(label),
+    key: fieldKey(label),
     label,
     short: SHORT[label] ?? lowerFirst(label),
     ...(one && !SHORT[label] ? { one: lowerFirst(one) } : {}),

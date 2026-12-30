@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { LITE_CATALOG, LITE_IDS } from "./services/catalog";
+import { fieldKey } from "./services/catalog/schema";
 import { historyOf, loadHistory, metricsOf, recordSnapshot, resetHistory, forgetHistory, writeSpool } from "./monitor-history";
 
 // The Monitor's recorded history (#530): readings from the snapshots, a
@@ -39,25 +41,6 @@ describe("metricsOf", () => {
     // space to chart.
     const unraid = (started: boolean) => ({ array: { started, usedRatio: started ? 0.72 : null }, containerTotals: { running: 8 } });
     expect(metricsOf("unraid", unraid(true))).toEqual({ used: 0.72, containers: 8 });
-    // Emby's streams, a lighter integration's, for the deck's Streams
-    // trend (#1116); none recorded when it didn't say.
-    const emby = (streams: number | null) => ({
-      fields: [
-        { label: "Streams", value: String(streams), number: streams },
-        { label: "Transcoding", value: "1", number: 1 },
-      ],
-      share: null,
-      trouble: [],
-    });
-    expect(metricsOf("emby", emby(3))).toEqual({ streams: 3, transcodes: 1 });
-    expect(metricsOf("emby", emby(null))).toBeNull();
-    // A lighter download client's speed, for the Downloads trend (#1357):
-    // Usenet has no upload.
-    const down = { label: "Down", value: "1.9 MiB/s", number: 2_000_000 };
-    for (const type of ["transmission", "deluge"] as const)
-      expect(metricsOf(type, { fields: [down, { label: "Up", value: "0", number: 0 }] })).toEqual({ down: 2_000_000, up: 0 });
-    for (const type of ["sabnzbd", "nzbget"] as const) expect(metricsOf(type, { fields: [down] })).toEqual({ down: 2_000_000 });
-    expect(metricsOf("deluge", { fields: [{ label: "Down", value: null, number: null }] })).toBeNull();
     // Stopped, there's no reading of either: nothing is recorded.
     expect(metricsOf("unraid", unraid(false))).toBeNull();
     // Docker not answering isn't every container down.
@@ -90,6 +73,32 @@ describe("metricsOf", () => {
     expect(metricsOf("sonarr", { upcoming: [] })).toBeNull();
     expect(metricsOf("qbittorrent", null)).toBeNull();
     expect(metricsOf("seerr", { pending: "3" })).toBeNull();
+  });
+});
+
+// A lighter integration's fields (#844), each by its label.
+describe("a lighter integration's readings", () => {
+  const field = (label: string, number: number | null) => ({ label, value: number === null ? null : String(number), number });
+
+  it("are every figure its definition reads, but those it didn't say", () => {
+    const glances = { fields: [field("CPU", 12), field("Memory", 40.5), field("Load", 0.42), field("Fullest disk", null)] };
+    expect(metricsOf("glances", glances)).toEqual({ cpu: 12, memory: 40.5, load: 0.42 });
+    expect(metricsOf("glances", { fields: [field("CPU", null)] })).toBeNull();
+  });
+
+  // The deck adds them to the full ones' (TREND in CommandDeck.tsx).
+  it("have the names the full integrations' speeds and streams have", () => {
+    for (const type of ["transmission", "deluge"] as const) expect(metricsOf(type, { fields: [field("Down", 2_000_000), field("Up", 0)] })).toEqual({ down: 2_000_000, up: 0 });
+    for (const type of ["sabnzbd", "nzbget"] as const) expect(metricsOf(type, { fields: [field("Down", 2_000_000)] })).toEqual({ down: 2_000_000 });
+    expect(metricsOf("emby", { fields: [field("Streams", 3), field("Transcoding", 1)] })).toEqual({ streams: 3, transcoding: 1 });
+  });
+
+  it("each have a name of their own, in every definition", () => {
+    for (const id of LITE_IDS) {
+      const keys = LITE_CATALOG[id].fields.map((f) => fieldKey(f.label));
+      expect(new Set(keys).size, id).toBe(keys.length);
+      expect(keys.every((k) => /^[a-z0-9-]+$/.test(k)), id).toBe(true);
+    }
   });
 });
 
@@ -140,10 +149,34 @@ describe("the spool", () => {
     expect(historyOf("qb", "hour").series.down.filter((v) => v !== null)).toEqual([10, 20]);
   });
 
+  it("names each metric once, not in every reading", async () => {
+    const now = Date.now();
+    recordSnapshot("pi", "pihole", { fields: [{ label: "Blocked", value: "18%", number: 18.123456789 }, { label: "Clients", value: null, number: null }] }, now - 2 * MIN);
+    recordSnapshot("pi", "pihole", { fields: [{ label: "Blocked", value: "18%", number: 18 }, { label: "Clients", value: "9", number: 9 }] }, now);
+    await writeSpool();
+    const { version, series } = JSON.parse(fs.readFileSync(path.join(dir, "monitor-history.json"), "utf8"));
+    expect(version).toBe(2);
+    expect(series.pi).toMatchObject({ type: "pihole", metrics: ["blocked", "clients"] });
+    expect(series.pi.readings.map((r: number[]) => r.slice(1))).toEqual([[18.1235, null], [18, 9]]);
+    resetHistory();
+    await loadHistory();
+    const { blocked, clients } = historyOf("pi", "hour").series;
+    expect(blocked.filter((v) => v !== null)).toEqual([18.1235, 18]);
+    expect(clients.filter((v) => v !== null)).toEqual([9]);
+  });
+
+  it("reads the one 3.9 left, so an update keeps the day", async () => {
+    const at = Date.now() - 3 * MIN;
+    const readings = [{ at, values: { down: 10, up: 1 } }, { at, values: { down: "10" } }, { at }, null, [at, 5]];
+    fs.writeFileSync(path.join(dir, "monitor-history.json"), JSON.stringify({ version: 1, series: { qb: { type: "qbittorrent", readings } } }));
+    await loadHistory();
+    expect(historyOf("qb", "hour").series.down.filter((v) => v !== null)).toEqual([10]);
+  });
+
   it("starts empty from a missing, corrupt or foreign spool", async () => {
     await loadHistory();
     expect(historyOf("qb", "hour").series).toEqual({});
-    for (const text of ["{nope", JSON.stringify({ version: 2, series: { qb: { type: "qbittorrent", readings: [] } } })]) {
+    for (const text of ["{nope", JSON.stringify({ version: 3, series: { qb: { type: "qbittorrent", readings: [] } } })]) {
       resetHistory();
       fs.writeFileSync(path.join(dir, "monitor-history.json"), text);
       await loadHistory();

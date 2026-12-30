@@ -447,6 +447,10 @@ export function lowerFirst(label: string): string {
   return label.charAt(0).toLowerCase() + label.slice(1);
 }
 
+// What a field is known by in its readings (#844) and in an app's card's
+// figures (#1231), from its label: "Fullest disk" is fullest-disk.
+export const fieldKey = (label: string): string => label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 // Each catalog file declares its definition through this, which checks it
 // against the schema at compile time and keeps its id's literal type.
 export function defineLite<const I extends string>(def: LiteDefinitionInput & { id: I }): LiteDefinitionInput & { id: I } {

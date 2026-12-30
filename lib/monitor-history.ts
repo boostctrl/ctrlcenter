@@ -12,7 +12,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { ServiceId } from "./services/ids";
 import type { LiteSnapshot } from "./services/lite";
-import { liteStreams } from "./streams";
+import { isLiteId } from "./services/catalog";
+import { fieldKey } from "./services/catalog/schema";
 import { clusterUse } from "./services/proxmox-health";
 import { globalSingleton } from "./singleton";
 import { MAX_INTEGRATIONS } from "./schema/integrations";
@@ -48,7 +49,9 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 // The numbers worth charting for each type, from its tile snapshot. A type
 // whose service keeps its own history (AdGuard's stats window) or whose
-// numbers barely move within a day (Sonarr, Radarr) records nothing.
+// numbers barely move within a day (Sonarr, Radarr) records nothing. A
+// lighter integration's are its definition's fields (#844), each by its label
+// (fieldKey): "down" is Transmission's Down, as it's qBittorrent's.
 export function metricsOf(type: ServiceId, data: unknown): Record<string, number> | null {
   if (!data || typeof data !== "object") return null;
   const d = data as Record<string, unknown>;
@@ -57,6 +60,7 @@ export function metricsOf(type: ServiceId, data: unknown): Record<string, number
     for (const [k, v] of Object.entries(values)) if (finite(v)) out[k] = v;
     return Object.keys(out).length ? out : null;
   };
+  if (isLiteId(type)) return pick(Object.fromEntries((data as LiteSnapshot).fields.map((f) => [fieldKey(f.label), f.number])));
   switch (type) {
     case "qbittorrent":
       return pick({ down: d.downSpeed, up: d.upSpeed });
@@ -65,20 +69,6 @@ export function metricsOf(type: ServiceId, data: unknown): Record<string, number
     case "jellyfin":
     case "plex":
       return pick({ streams: d.streamCount, transcodes: d.transcodeCount });
-    // A lighter one's, for the deck's Streams trend, which adds it (#1116).
-    case "emby": {
-      const n = liteStreams(data as LiteSnapshot);
-      return n.streams === null ? null : pick({ streams: n.streams, transcodes: n.transcoding });
-    }
-    // The lighter download clients' speeds, for the deck's Downloads trend
-    // (#1357).
-    case "transmission":
-    case "deluge":
-    case "sabnzbd":
-    case "nzbget": {
-      const speed = (label: string) => (data as LiteSnapshot).fields.find((f) => f.label === label)?.number;
-      return pick({ down: speed("Down"), up: speed("Up") });
-    }
     case "unifi": {
       const clients = d.clients as Record<string, unknown> | undefined;
       const internet = d.internet as Record<string, unknown> | undefined;
@@ -222,16 +212,41 @@ function scheduleSpool(): void {
   state.timer.unref?.();
 }
 
+// A series as the spool keeps it since #844: each metric named once and each
+// reading a row of its numbers, to six digits. Named in every reading, a day
+// of every lighter integration came to some 5 MB, written every five minutes.
+type Packed = { type: ServiceId; metrics: string[]; readings: [at: number, ...values: (number | null)[]][] };
+function packed(s: Series): Packed {
+  const metrics = [...new Set(s.readings.flatMap((r) => Object.keys(r.values)))];
+  return { type: s.type, metrics, readings: s.readings.map((r) => [r.at, ...metrics.map((m) => (finite(r.values[m]) ? Number(r.values[m].toPrecision(6)) : null))]) };
+}
+
+// The readings of a spooled series, as either version has them (3.9 wrote
+// each with its metrics' names): what isn't one is left out.
+function unpacked(s: unknown): { type: ServiceId; readings: Reading[] } | null {
+  const { type, metrics, readings } = (s ?? {}) as { type?: unknown; metrics?: unknown; readings?: unknown };
+  if (typeof type !== "string" || !Array.isArray(readings)) return null;
+  const read = (r: unknown): Reading | null => {
+    if (!Array.isArray(r)) return r as Reading | null;
+    const [at, ...values] = r as unknown[];
+    if (!Array.isArray(metrics)) return null;
+    return { at: at as number, values: Object.fromEntries(metrics.flatMap((m, i) => (finite(values[i]) ? [[String(m), values[i]]] : []))) };
+  };
+  return {
+    type: type as ServiceId,
+    readings: readings
+      .map(read)
+      .filter((r): r is Reading => !!r && finite(r.at) && !!r.values && typeof r.values === "object" && Object.values(r.values).every(finite)),
+  };
+}
+
 let warned = false;
 export async function writeSpool(): Promise<void> {
   if (!state.dirty) return;
   state.dirty = false;
   const file = spoolPath();
   const tmp = `${file}.${process.pid}.tmp`;
-  const body = {
-    version: 1,
-    series: Object.fromEntries([...state.series].map(([id, s]) => [id, s])),
-  };
+  const body = { version: 2, series: Object.fromEntries([...state.series].map(([id, s]) => [id, packed(s)])) };
   try {
     await fs.writeFile(tmp, JSON.stringify(body), { mode: 0o600 });
     await fs.rename(tmp, file);
@@ -252,26 +267,17 @@ export function loadHistory(now = Date.now()): Promise<void> {
     } catch {
       return;
     }
-    const series = (raw as { version?: unknown; series?: unknown })?.series;
-    if ((raw as { version?: unknown })?.version !== 1 || !series || typeof series !== "object") return;
+    const { version, series } = (raw ?? {}) as { version?: unknown; series?: unknown };
+    if ((version !== 1 && version !== 2) || !series || typeof series !== "object") return;
     for (const [id, s] of Object.entries(series as Record<string, unknown>).slice(0, MAX_INTEGRATIONS)) {
-      const { type, readings } = (s ?? {}) as { type?: unknown; readings?: unknown };
-      if (typeof type !== "string" || !Array.isArray(readings)) continue;
-      const kept = readings
-        .filter(
-          (r): r is Reading =>
-            !!r &&
-            finite((r as Reading).at) &&
-            (r as Reading).at >= now - HISTORY_WINDOW_MS &&
-            !!(r as Reading).values &&
-            typeof (r as Reading).values === "object" &&
-            Object.values((r as Reading).values).every(finite)
-        )
-        .sort((a, b) => a.at - b.at);
+      const spooled = unpacked(s);
+      if (!spooled) continue;
+      const { type } = spooled;
+      const kept = spooled.readings.filter((r) => r.at >= now - HISTORY_WINDOW_MS).sort((a, b) => a.at - b.at);
       // Readings recorded since startup are newer; keep them.
       const live = state.series.get(id);
       state.series.set(id, {
-        type: type as ServiceId,
+        type,
         readings: [...kept.filter((r) => !live || r.at < (live.readings[0]?.at ?? Infinity)), ...(live?.readings ?? [])],
       });
     }

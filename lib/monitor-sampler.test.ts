@@ -1,16 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { historyOf, loadHistory, metricsOf, recordSnapshot, resetHistory } from "./monitor-history";
-import { SAMPLE_AT_MS, startMonitorSampler, untilNextSample } from "./monitor-sampler";
-import { SERVICE_IDS, SERVICE_META } from "./services/ids";
+import { historyOf, loadHistory, recordSnapshot, resetHistory } from "./monitor-history";
+import { SAMPLE_AT_MS, sample, startMonitorSampler, untilNextSample } from "./monitor-sampler";
 
 // The service answers `took` ms after it's asked, unless it's down, and the
 // server's clock runs `late` ms on from each tick, as a busy server's does.
-const service = vi.hoisted(() => ({ took: 0, late: 0, down: (): boolean => false }));
+const service = vi.hoisted(() => ({ took: 0, late: 0, down: (): boolean => false, served: [] as unknown[] }));
 vi.mock("./monitor", () => ({
   getMonitorSnapshot: vi.fn(async () => {
     vi.setSystemTime(Date.now() + service.late);
     if (!service.down()) recordSnapshot("nas", "docker", { totals: { running: 3, stopped: 0, unhealthy: 0 } }, Date.now() + service.took);
-    return [];
+    return service.served;
   }),
 }));
 vi.mock("./config", () => ({ readConfigInternal: async () => ({ integrations: [{ id: "nas" }] }) }));
@@ -21,7 +20,7 @@ const NOON = Date.parse("2026-12-24T12:00:00Z");
 
 beforeEach(() => {
   resetHistory();
-  Object.assign(service, { took: 0, late: 0, down: () => false });
+  Object.assign(service, { took: 0, late: 0, down: () => false, served: [] });
   vi.useFakeTimers();
 });
 afterEach(() => vi.useRealTimers());
@@ -53,18 +52,16 @@ describe("the Monitor's sampler", () => {
     expect(at(49)).toBe(MINUTE + SAMPLE_AT_MS);
   });
 
-  // A snapshot younger than its live rate is served as it is, so one read
-  // for a page just before a minute's edge left the next minute's sample
-  // with nothing new.
-  it("comes later in the minute than any charted service's snapshot stays fresh", () => {
-    // Something of what each charted service reports.
-    const data = {
-      downSpeed: 1, streamCount: 1, pending: 1, clients: { total: 1 }, totals: { running: 1 }, pools: [], apps: [],
-      array: { started: true, usedRatio: 0.5 }, nodes: [], guests: { running: 1 }, entities: { total: 1 },
-      fields: [{ label: "Streams", value: "1", number: 1 }, { label: "Transcoding", value: "0", number: 0 }],
-    };
-    const charted = SERVICE_IDS.filter((t) => metricsOf(t, data) !== null);
-    expect(charted).toEqual(expect.arrayContaining(["unraid", "docker", "emby", "homeassistant"]));
-    for (const t of charted) expect(SERVICE_META[t].liveMs, t).toBeLessThan(SAMPLE_AT_MS);
+  // One read every five minutes, as a speed test is, had four minutes of each
+  // five missing (#844).
+  it("records what's served each minute, not only what's read afresh, and nothing while a read fails", async () => {
+    const entry = { id: "nas", type: "speedtest", data: { fields: [{ label: "Ping", value: "9 ms", number: 9 }] }, error: null as string | null };
+    Object.assign(service, { served: [entry], down: () => true });
+    for (const m of [0, 1, 2, 3]) {
+      vi.setSystemTime(NOON + m * MINUTE + SAMPLE_AT_MS);
+      entry.error = m === 2 ? "HTTP 500" : null;
+      await sample();
+    }
+    expect(historyOf("nas", "hour", NOON + 3 * MINUTE).series.ping.slice(-4)).toEqual([9, 9, null, 9]);
   });
 });
