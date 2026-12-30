@@ -1825,6 +1825,32 @@
 .design-leaf .poster-frame {
   border-radius: var(--control-radius);
 }
+/* The site bar's menu, its search's list and a phone's sheet, and their rows:
+   the same (#1371). */
+@utility bar-drop {
+  border-radius: min(1rem, calc(var(--control-radius) * 2));
+  .design-leaf & {
+    border-radius: var(--control-radius);
+  }
+}
+@utility bar-item {
+  border-radius: min(0.625rem, calc(var(--control-radius) * 1.25));
+  .design-leaf & {
+    border-radius: var(--control-radius);
+  }
+}
+@utility bar-icon {
+  border-radius: min(0.5rem, var(--control-radius));
+  .design-leaf & {
+    border-radius: 0.5rem;
+  }
+}
+@utility bar-sheet {
+  border-radius: min(1rem, calc(var(--control-radius) * 2)) min(1rem, calc(var(--control-radius) * 2)) 0 0;
+  .design-leaf & {
+    border-radius: 1rem 1rem 0 0;
+  }
+}
 /* A status word on a card the scene glows behind, or a wallpaper (#1351): taken
    toward the text's own color as quiet text is, by --ink-lit, but only a part of
    the way, or down's red would end up pink in dark and maroon in light. The

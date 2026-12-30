@@ -280,7 +280,7 @@ export default function BottomBar({
               if ((e.target as HTMLElement).closest("a,button")) setSheet(false);
             }}
             style={SHEET_SHADES}
-            className="absolute inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] max-h-[70vh] overflow-y-auto rounded-t-2xl border border-b-0 border-fg/15 bg-[var(--background)] p-2 pb-3 shadow-[0_-16px_40px_rgba(0,0,0,0.35)]"
+            className="absolute inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] max-h-[70vh] overflow-y-auto bar-sheet border border-b-0 border-fg/15 bg-[var(--background)] p-2 pb-3 shadow-[0_-16px_40px_rgba(0,0,0,0.35)]"
           >
             {/* The admin portal, and a visitor's settings, first, above
                 however many boards there are (#793). */}
@@ -372,7 +372,7 @@ export default function BottomBar({
             role="dialog"
             aria-modal="true"
             aria-label="Search"
-            className="flex min-h-0 flex-1 flex-col bg-[var(--background)] md:max-h-[70vh] md:w-[min(37.5rem,calc(100%-3rem))] md:flex-none md:overflow-hidden md:rounded-2xl md:border md:border-fg/15 md:shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+            className="flex min-h-0 flex-1 flex-col bg-[var(--background)] md:max-h-[70vh] md:w-[min(37.5rem,calc(100%-3rem))] md:flex-none md:overflow-hidden md:bar-drop md:border md:border-fg/15 md:shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
           >
             <div className="flex items-center gap-2 border-b border-fg/10 p-3">
               <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-fg/[0.07] px-3">
