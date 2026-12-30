@@ -63,6 +63,10 @@ const MAX_BLOCKS = 14;
 export const MAX_DEPTH = 28;
 const MAX_SOURCE_TAGS = 60_000;
 const MAX_SOURCE_DEPTH = 256;
+// What building it may take, in the elements walked from where one thing goes
+// to where the next does. An article's few thousand things take a few of them
+// each, however deep they are.
+export const MAX_STEPS = 1_000_000;
 
 const MAX_ADDRESS = 2_048;
 const MAX_WORDS = 500;
@@ -199,21 +203,28 @@ type Open = { name: string; at: ArticleTag | null; kind: "block" | "inline" | "d
 // the same element, for as long as it's the last one open.
 type Step = { of: object; tag: ArticleTag; attrs?: Partial<ArticleElement> };
 type Placed = Step & { node: ArticleElement & { children: ArticleNode[] } };
+// Where something goes with these open: the way through the blocks and through
+// what's inline, and the last element that divides it from the rest. Each is
+// worked out once, from the one before it, when an element opens. `words` and
+// `picture` are the whole way for one of those, once it was asked for.
+type Place = { readonly blocks: readonly Step[]; readonly inline: readonly Step[]; readonly divided: Open | null; words?: readonly Step[]; picture?: readonly Step[] };
 
 class Full extends Error {}
 
 class Builder {
   readonly nodes: ArticleElement[] = [];
-  private readonly open: Open[] = [];
+  private readonly open: { of: Open; place: Place }[] = [];
   private gone = 0;
   private placed: Placed[] = [];
   private elements = 0;
   private chars = 0;
   private pictures = 0;
   private tags = 0;
+  steps = 0;
   private lastEmbed = "";
   private lastPicture = "";
   private readonly root = {};
+  private readonly bottom: Place = { blocks: [], inline: [], divided: null };
 
   constructor(private readonly base: string) {}
 
@@ -229,32 +240,34 @@ class Builder {
     if (block) [open.at, open.kind] = [block, "block"];
     else if (inline) [open.at, open.kind] = [inline, "inline"];
     else if (DIVIDES.has(name)) open.kind = "divides";
-    this.open.push(open);
     if (open.gone && ++this.gone === 1 && embed && !hidden) this.embed(embed, has);
-    if (this.gone > 0) return;
+    if (this.gone > 0) return this.enter(open);
     if (name === "a") {
       const href = webAddress(has("href"), this.base);
       const title = words(has("title"));
       if (href) open.attrs = { href, ...(title ? { title } : {}) };
       else open.kind = "through";
-    } else if (name === "dt") this.open.push({ name: "", at: "strong", kind: "inline", gone: false });
-    else if (block === "td" || block === "th") {
+    } else if (block === "td" || block === "th") {
       const [colSpan, rowSpan] = [whole(has("colspan"), 50), whole(has("rowspan"), 200)];
       open.attrs = { ...(colSpan && colSpan > 1 ? { colSpan } : {}), ...(rowSpan && rowSpan > 1 ? { rowSpan } : {}) };
-      // An empty cell still keeps the others in their columns.
-      this.goTo(this.blocksOnTheWay());
-    } else if (name === "br") this.lineBreak();
+    }
+    this.enter(open);
+    if (name === "dt") this.enter({ name: "", at: "strong", kind: "inline", gone: false });
+    // An empty cell still keeps the others in their columns.
+    else if (block === "td" || block === "th") this.goTo(this.place.blocks);
+    else if (name === "br") this.lineBreak();
     else if (name === "hr") {
-      const way = this.blocksOnTheWay().filter((s) => !isText(s.tag));
+      const way = this.place.blocks.filter((s) => !isText(s.tag));
       fillIn(way);
       if (this.nodes.length > 0) this.put(way, { tag: "hr" });
     } else if (name === "img") this.picture(has);
   }
 
   end(name: string): void {
-    const last = this.open.findLastIndex((o) => o.name === name);
+    const last = this.open.findLastIndex((o) => o.of.name === name);
+    this.step(this.open.length - Math.max(last, 0));
     if (last === -1) return;
-    for (const o of this.open.splice(last)) if (o.gone) this.gone--;
+    for (const o of this.open.splice(last)) if (o.of.gone) this.gone--;
   }
 
   text(raw: string): void {
@@ -279,88 +292,61 @@ class Builder {
     return this.nodes.filter(hasContent);
   }
 
-  // The blocks open around here, as HTML would have them: a paragraph ends
-  // where a block begins, and a list's or a table's missing parts are there.
-  private blocksOnTheWay(): Step[] {
-    const way: Step[] = [];
-    const last = () => way.at(-1);
-    for (const open of this.open) {
-      if (open.kind !== "block") continue;
-      const tag = open.at!;
-      const step: Step = { of: open, tag, ...(open.attrs ? { attrs: open.attrs } : {}) };
-      const within = last()?.tag;
-      if (isText(tag)) {
-        // A heading in a paragraph ends it; a paragraph in a heading is it.
-        if (within && isText(within)) {
-          if (tag === "p") continue;
-          way.pop();
-        }
-        fillIn(way);
-        way.push(step);
-        continue;
-      }
-      if (within && isText(within)) way.pop();
-      const parent = last();
-      if (tag === "li") {
-        if (parent?.tag === "ul" || parent?.tag === "ol") way.push(step);
-      } else if (tag === "figcaption") {
-        if (parent?.tag === "figure") way.push(step);
-      } else if (tag === "caption" || TABLE_PART.has(tag)) {
-        if (parent?.tag === "table") way.push(step);
-      } else if (tag === "tr") {
-        if (parent?.tag === "table") way.push({ of: parent.of, tag: "tbody" }, step);
-        else if (parent && TABLE_PART.has(parent.tag)) way.push(step);
-      } else if (tag === "td" || tag === "th") {
-        if (parent?.tag === "table") way.push({ of: parent.of, tag: "tbody" }, { of: parent.of, tag: "tr" }, step);
-        else if (parent && TABLE_PART.has(parent.tag)) way.push({ of: parent.of, tag: "tr" }, step);
-        else if (parent?.tag === "tr") way.push(step);
-      } else if (OPENS.has(tag)) {
-        const before = way.length;
-        fillIn(way);
-        if (way.length < MAX_BLOCKS) way.push(step);
-        else way.length = before;
-      }
+  private step(walked: number): void {
+    if ((this.steps += 1 + walked) > MAX_STEPS) throw new Full();
+  }
+
+  private get place(): Place {
+    return this.open.at(-1)?.place ?? this.bottom;
+  }
+
+  private enter(open: Open): void {
+    let place = this.place;
+    const { blocks, inline, divided } = place;
+    this.step(0);
+    if (open.kind === "block" && open.at) {
+      this.step(blocks.length);
+      place = { blocks: wayInto(blocks, open, open.at), inline, divided: open };
+    } else if (open.kind === "divides") place = { blocks, inline, divided: open };
+    // A link in a link is the inner one; bold in bold is bold.
+    else if (open.kind === "inline" && open.at && (open.at === "a" || !inline.some((s) => s.tag === open.at))) {
+      this.step(inline.length);
+      place = { blocks, inline: [...inline.filter((s) => s.tag !== open.at), { of: open, tag: open.at, ...(open.attrs ? { attrs: open.attrs } : {}) }], divided };
     }
-    return way;
+    this.open.push({ of: open, place });
   }
 
   // The whole way to where words or a picture go: the blocks, a paragraph
   // where they need one, and then what's inline, whatever was in what.
-  private way(what: "words" | "picture"): Step[] {
-    const way = this.blocksOnTheWay();
+  private way(what: "words" | "picture"): readonly Step[] {
+    const place = this.place;
+    const known = place[what];
+    if (known) return known;
+    const { blocks, inline, divided } = place;
+    const way = [...blocks];
     if (!way.length || !isText(way.at(-1)!.tag)) {
       fillIn(way);
       const holder = way.at(-1);
-      // What it's in that divides it from the rest, if anything does.
-      const divided = this.open.findLast((o) => o.kind === "divides" || (o.kind === "block" && o.at !== null));
       const asItIs = holder && (HOLDS_WORDS.has(holder.tag) ? divided === holder.of || divided?.kind !== "divides" : what === "picture" && holder.tag === "figure");
       if (!asItIs) way.push({ of: divided ?? this.root, tag: "p" });
     }
-    const inline: Step[] = [];
-    for (const open of this.open) {
-      if (open.kind !== "inline") continue;
-      const same = inline.findIndex((s) => s.tag === open.at);
-      // A link in a link is the inner one; bold in bold is bold.
-      if (same !== -1 && open.at !== "a") continue;
-      if (same !== -1) inline.splice(same, 1);
-      inline.push({ of: open, tag: open.at!, ...(open.attrs ? { attrs: open.attrs } : {}) });
-    }
-    return [...way, ...inline];
+    return (place[what] = [...way, ...inline]);
   }
 
   // How much of `way` is still open, from the top.
-  private shared(way: Step[]): number {
+  private shared(way: readonly Step[]): number {
     let n = 0;
     while (n < way.length && n < this.placed.length && way[n].of === this.placed[n].of && way[n].tag === this.placed[n].tag) n++;
+    this.step(n);
     return n;
   }
 
   // The children of the element at the end of `way`, which is opened as far
   // as it isn't.
-  private goTo(way: Step[]): ArticleNode[] {
+  private goTo(way: readonly Step[]): ArticleNode[] {
     this.placed.length = this.shared(way);
-    for (const [n, step] of way.entries()) {
-      if (n < this.placed.length) continue;
+    for (let n = this.placed.length; n < way.length; n++) {
+      const step = way[n];
       // A list straight in a list is the last item's.
       const before = this.placed.at(-1)?.node.children.at(-1);
       const nested = way[n + 1]?.tag === "ul" || way[n + 1]?.tag === "ol";
@@ -382,7 +368,7 @@ class Builder {
     into.push(node);
   }
 
-  private put(way: Step[], node: ArticleElement): void {
+  private put(way: readonly Step[], node: ArticleElement): void {
     this.goTo(way);
     this.add(node);
   }
@@ -396,7 +382,7 @@ class Builder {
 
   // A space on its own goes in what's open and never opens anything: between
   // two blocks it's only how the source was laid out.
-  private space(way: Step[]): void {
+  private space(way: readonly Step[]): void {
     const shared = this.shared(way);
     const into = this.placed[shared - 1];
     const last = into?.node.children.at(-1);
@@ -452,12 +438,48 @@ class Builder {
     const video = kind === "video" || (src !== "" && VIDEO_HOSTS.test(new URL(src).hostname));
     const says = video ? `Watch the video on ${site}` : kind === "audio" ? `Listen to it on ${site}` : `See what\u2019s shown here on ${site}`;
     if (says + href === this.lastEmbed) return;
-    const way = this.blocksOnTheWay().filter((s) => !isText(s.tag));
+    const way = this.place.blocks.filter((s) => !isText(s.tag));
     fillIn(way);
     this.put([...way, { of: {}, tag: "p" }], { tag: "a", href, children: [says] });
     this.placed.length = way.length;
     this.lastEmbed = says + href;
   }
+}
+
+// The way through the blocks with one more open, as HTML would have them: a
+// paragraph ends where a block begins, and a list's or a table's missing parts
+// are there.
+function wayInto(blocks: readonly Step[], open: Open, tag: ArticleTag): readonly Step[] {
+  const step: Step = { of: open, tag, ...(open.attrs ? { attrs: open.attrs } : {}) };
+  const within = blocks.at(-1)?.tag;
+  // A paragraph in a heading is it, and any other block ends one.
+  if (tag === "p" && within && isText(within)) return blocks;
+  const way = within && isText(within) ? blocks.slice(0, -1) : [...blocks];
+  if (isText(tag)) {
+    fillIn(way);
+    return [...way, step];
+  }
+  const parent = way.at(-1);
+  if (tag === "li") {
+    if (parent?.tag === "ul" || parent?.tag === "ol") way.push(step);
+  } else if (tag === "figcaption") {
+    if (parent?.tag === "figure") way.push(step);
+  } else if (tag === "caption" || TABLE_PART.has(tag)) {
+    if (parent?.tag === "table") way.push(step);
+  } else if (tag === "tr") {
+    if (parent?.tag === "table") way.push({ of: parent.of, tag: "tbody" }, step);
+    else if (parent && TABLE_PART.has(parent.tag)) way.push(step);
+  } else if (tag === "td" || tag === "th") {
+    if (parent?.tag === "table") way.push({ of: parent.of, tag: "tbody" }, { of: parent.of, tag: "tr" }, step);
+    else if (parent && TABLE_PART.has(parent.tag)) way.push({ of: parent.of, tag: "tr" }, step);
+    else if (parent?.tag === "tr") way.push(step);
+  } else if (OPENS.has(tag)) {
+    const before = way.length;
+    fillIn(way);
+    if (way.length < MAX_BLOCKS) way.push(step);
+    else way.length = before;
+  }
+  return way;
 }
 
 // The parts a list or a table needs before a block or words can stand in it.
@@ -479,7 +501,10 @@ function hasContent(node: ArticleNode): boolean {
 
 // A story's HTML as a tree that's safe to show. `base` is the story's own
 // address, which its links are relative to, or "" when it has none.
-export function readArticle(html: string, base: string): Article {
+export const readArticle = (html: string, base: string): Article => buildArticle(html, base).article;
+
+// The same, with the steps it took, for the tests.
+export function buildArticle(html: string, base: string): { article: Article; steps: number } {
   const builder = new Builder(base);
   const parser = new Parser(
     {
@@ -499,7 +524,7 @@ export function readArticle(html: string, base: string): Article {
   }
   const nodes = builder.finish();
   markHeaders(nodes);
-  return { nodes, ...(cut ? { cut } : {}) };
+  return { article: { nodes, ...(cut ? { cut } : {}) }, steps: builder.steps };
 }
 
 // A story carried as plain text: its paragraphs, by the empty lines between
