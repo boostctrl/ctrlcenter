@@ -27,6 +27,7 @@ const HELP: Record<WidgetType, { topic: string; section?: string; words?: string
   integration: { topic: "boards", section: "integration-tiles", words: "service" },
   sensors: { topic: "boards", section: "home-assistant-sensors-card", words: "hass entities temperature humidity doors locks motion" },
   api: { topic: "boards", section: "api-widgets" },
+  embed: { topic: "boards", section: "embedded-page-card", words: "embed iframe frame website grafana dashboard panel camera" },
   mediaAdded: { topic: "boards", section: "the-media-page-s-cards", words: `${MEDIA} recently new` },
   mediaEpisodes: { topic: "boards", section: "the-media-page-s-cards", words: `${MEDIA} sonarr shows` },
   mediaFilms: { topic: "boards", section: "the-media-page-s-cards", words: `${MEDIA} radarr movies` },

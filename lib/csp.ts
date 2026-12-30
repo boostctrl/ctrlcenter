@@ -45,6 +45,26 @@ export const ICON_POLICY = `${SVG_POLICY}; img-src 'self' data:`;
 // Something fetched from another server.
 export const FETCHED_POLICY = `${CLOSED}; sandbox`;
 
+// The page an embed card frames (#1439): one frame, of the one address the
+// card has, by its name. Nothing else loads in it, and only this site shows
+// it. `origin` is embedOrigin's (lib/embed.ts), which lets through nothing a
+// policy would read as more than one address.
+export function embedPolicy(origin: string, nonce: string): string {
+  return [
+    "default-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'self'",
+    `frame-src ${origin}`,
+    `style-src 'nonce-${nonce}'`,
+    `script-src 'nonce-${nonce}'`,
+  ].join("; ");
+}
+const EMBED = /^\/api\/embed\/[^/]+$/;
+// Whether an address's route says its policy itself, which the proxy then
+// leaves alone: it goes by the card.
+export const saysItsOwn = (pathname: string): boolean => EMBED.test(pathname);
+
 // Which addresses those are (#1339). The proxy sends the policy, as what it
 // sets is what goes out in place of a route's own; each route still sets the
 // same one, for an answer that didn't come through the proxy.
@@ -53,6 +73,8 @@ const FILES: [RegExp, string][] = [
   [/^\/api\/fonts\/[^/]+$/, FILE_POLICY],
   [/^\/api\/status\/badge\/[^/]+$/, SVG_POLICY],
   [/^\/api\/media\/poster\/[^/]+$/, FETCHED_POLICY],
+  // Where the proxy answers in its place.
+  [EMBED, FILE_POLICY],
 ];
 
 export function filePolicy(pathname: string): string | null {

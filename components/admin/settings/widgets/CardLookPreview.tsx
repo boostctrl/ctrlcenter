@@ -123,6 +123,8 @@ function Sample({ w, small, surface }: { w: WidgetInstance; small: boolean; surf
       return one({ title: "Front door locked", rest: "Living room 21.3 °C" });
     case "api":
       return one({ title: "Queue 14", rest: "Updated a minute ago" });
+    case "embed":
+      return one({ title: "A graph of the solar panels", rest: "From its own page" });
     case "mediaAdded":
       return one({ title: "A film of the week", rest: "Added this morning" });
     case "mediaEpisodes":

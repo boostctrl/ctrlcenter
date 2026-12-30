@@ -39,7 +39,7 @@ describe("widget registry", () => {
     // page's cards, #1202; Home Assistant's sensors, #1233), and the sky's
     // card, what needs a look and a to-do list, which are ones to add (#1229,
     // #1230, #1438).
-    expect(DEFAULT_INSTANCES.map((w) => w.type)).toEqual(WIDGET_IDS.filter((id) => !["integration", "sensors", "api", "sky", "attention", "todo"].includes(id) && !isMediaCard(id)));
+    expect(DEFAULT_INSTANCES.map((w) => w.type)).toEqual(WIDGET_IDS.filter((id) => !["integration", "sensors", "api", "sky", "attention", "todo", "embed"].includes(id) && !isMediaCard(id)));
     for (const type of WIDGET_IDS) {
       expect(widgetInstanceSchema.safeParse({ id: "x", type }).success, type).toBe(true);
     }

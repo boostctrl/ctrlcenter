@@ -2844,7 +2844,8 @@ function readJson(req) {
 // one; one with far too much; one that's broken (HTTP 500); and a slow one,
 // the ordinary one answered late (#883). The news carries a picture with
 // some stories (#841), at /household/pictures/<n>.png. And a second feed,
-// release notes, for the reading page's chips, and JSON for an API card.
+// release notes, for the reading page's chips, and JSON for an API card. And
+// pages for an embed card (#1439).
 
 const SOURCE_STATES = { ordinary: "", empty: "-empty", overfull: "-overfull", broken: "-broken", slow: "-slow" };
 // How late the slow one answers: past the deadline the kiosk's ambient view
@@ -2862,6 +2863,9 @@ export function fakeSources(base) {
     releases: `${base}/household/releases.xml`,
     json: `${base}/household/power.json`,
     backup: `${base}/household/backup.json`,
+    page: `${base}/household/graph`,
+    pageRefuses: `${base}/household/graph-refuses`,
+    pageMoves: `${base}/household/graph-moves`,
   };
 }
 
@@ -2981,8 +2985,49 @@ const PICTURE_COLOURS = ["5b8def", "e3a857", "6cbf84", "c46fa0", "4fb3bf", "d973
 export const BACKUP_SAID =
   "Finished with two warnings: the photographs were open on the laptop while they were copied, so three of them are last night's, and the disk in the shed is nine tenths full. Both are tried again tonight at two, after the films, and nothing on the old disk goes until every copy has been read back.";
 const BACKUP_JOBS = Array.from({ length: 12 }, (_, i) => ({ name: `Job ${i + 1}`, said: `${7 * (i + 1)} files copied, none of them left out, and read back from the other disk` }));
+// A page an embed card shows (#1439): a graph its script draws, on a page of
+// its own light or dark. It says so when its scripts are off, as an app does.
+const GRAPH_PAGE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar panels</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0; padding: 1rem; font: 15px/1.4 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+h1 { margin: 0 0 0.75rem; font-size: 1rem; }
+svg { display: block; width: 100%; height: 12rem; }
+rect { fill: #d08a1d; }
+</style>
+</head>
+<body>
+<h1>Solar panels today</h1>
+<div id="graph">This page needs its scripts.</div>
+<script>
+const hours = [0, 0, 1, 4, 9, 14, 18, 20, 19, 15, 10, 5, 2, 0];
+document.getElementById("graph").innerHTML =
+  '<svg viewBox="0 0 140 24" preserveAspectRatio="none" role="img" aria-label="Most at one in the afternoon">' +
+  hours.map((h, i) => '<rect x="' + (i * 10 + 1) + '" y="' + (22 - h) + '" width="8" height="' + (h + 1) + '"/>').join("") +
+  "</svg>";
+</script>
+</body>
+</html>
+`;
 
 function household(req, res, bare, now, zone) {
+  // One that's shown, one that refuses to be, and one that sends whoever
+  // opens it on to another address.
+  if (bare === "/graph" || bare === "/graph-refuses") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", ...(bare === "/graph" ? {} : { "x-frame-options": "SAMEORIGIN" }) });
+    return res.end(GRAPH_PAGE);
+  }
+  if (bare === "/graph-moves") {
+    const at = new URL(`http://${req.headers.host}/household/graph`);
+    at.hostname = at.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    res.writeHead(302, { location: at.href });
+    return res.end();
+  }
   if (bare === "/power.json") return send(res, 200, { watts: 412, today: { kwh: 8.6 } });
   if (bare === "/backup.json")
     return send(res, 200, { size: 1_319_413_953_331, speed: 48_234_496, done_pct: 62.4183, took: 5_460, last: new Date(now - 7 * HOUR).toISOString(), next: new Date(now + 17 * HOUR).toISOString(), offsite: "never", said: BACKUP_SAID, jobs: BACKUP_JOBS });

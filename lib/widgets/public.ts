@@ -55,6 +55,8 @@ export const PUBLIC_FIELDS = {
   sensors: [],
   // The values come from data.apiViews; the request stays on the server.
   api: ["title"],
+  // Rendered on the server (data.nodes), its address in its links.
+  embed: [],
   // Rendered on the server (data.nodes).
   mediaAdded: [],
   mediaEpisodes: [],

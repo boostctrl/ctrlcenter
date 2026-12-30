@@ -20,6 +20,7 @@ export function whyBlank(w: WidgetInstance): string | null {
     case "sensors":
       return w.entities.length === 0 ? "No sensors are picked for it yet." : null;
     case "api":
+    case "embed":
       return w.url.trim() === "" ? "It has no address yet." : null;
     case "sky":
     case "systemStats":

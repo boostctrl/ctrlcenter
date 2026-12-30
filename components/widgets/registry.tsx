@@ -209,6 +209,8 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
 
   feed: serverCard,
 
+  embed: serverCard,
+
   countdown: (widget, { data }) => {
     const c = instanceOf("countdown", widget, data);
     return c && c.items.some((i) => isValidCountdownDate(i.date)) ? (

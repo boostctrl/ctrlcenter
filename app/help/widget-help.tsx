@@ -458,6 +458,38 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       </>
     ),
   },
+  embed: {
+    title: "Embedded page card",
+    body: (
+      <>
+        <P>
+          Another page in a frame on the board: a graph, a map, a page of
+          your wiki. Give it the page&apos;s address in the card&apos;s
+          settings, on <strong>Admin → Boards &amp; widgets</strong>, and
+          drag the card&apos;s lower edge while you edit the board to set how
+          tall it is. <strong>Open</strong>, over the card, opens the page by
+          itself.
+        </P>
+        <P>
+          The page may do nothing but show itself until you tick more:{" "}
+          <strong>Run its scripts</strong>, which nearly every app needs,{" "}
+          <strong>Keep its cookies and settings</strong>,{" "}
+          <strong>Send forms</strong> and <strong>Open new tabs</strong>. The
+          last two are for pages you do something on.
+        </P>
+        <P>
+          Some pages don&apos;t let themselves be shown inside another, and
+          the card says so. That&apos;s set in the app itself: Grafana, for
+          one, has <code>allow_embedding</code>. Your browser opens the page,
+          not CtrlCenter, so it has to be reachable from where you are, and
+          on https if your dashboard is. A page that needs you signed in
+          stays signed in only where your browser lets it, which is mostly
+          when it shares your dashboard&apos;s domain. A kiosk&apos;s{" "}
+          <strong>Ambient view</strong> leaves the card out.
+        </P>
+      </>
+    ),
+  },
   systemStats: {
     title: "System stats card",
     body: (

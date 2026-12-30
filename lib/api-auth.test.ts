@@ -66,6 +66,9 @@ const PUBLIC_ROUTES = [
   // decides which feeds the caller can see, and the route answers only
   // for theirs.
   "app/api/feed/picture/route.ts",
+  // The page an embed card frames (#1439): readPublicConfig decides which
+  // cards the caller can see, and it's there only for theirs.
+  "app/api/embed/[id]/route.ts",
 ];
 
 // One handler of a file that's otherwise an admin's: the rest of the file is

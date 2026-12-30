@@ -315,12 +315,13 @@ widgets:
 | `countdown` | `title`, `items` with a `label` and a `date` |
 | `worldClocks` | `title`, `items` with a `label` and a `timeZone`, `seconds` |
 | `systemStats` | `title`, `parts` (any of `cpu`, `load`, `temperature`, `memory`, `disks`, `network` and `uptime`; `cpu`, `memory` and `disks` unless you say), `disks` with a `label` and a `path`. The temperature is in the viewer's own units |
+| `embed` (another page in a frame) | `title`, `url`, `allow` (what the page may do: any of `scripts`, `storage`, which is its cookies too, `forms` and `popups`, which is opening new tabs; nothing unless you say). An `http(s)` address by name or IPv4, without a password in it. Its height is the row's on the board. |
 | `mediaAdded`, `mediaEpisodes`, `mediaFilms` ([the Media page's](#the-media-page) rows as cards) | None |
 | `integration` | `integration` (its `id`), `visibility` (`admin`, `members` or `public`), `view` (`glance`, its tile, or [`list`](#an-integrations-list)) |
 | `sensors` (what entities of a Home Assistant say) | `title`, `integration` (its `id`), `entities` (up to 12, in order: each an `id`, such as `lock.front_door`, and a `name` of your own if you like), `visibility` (`admin`, unless you say `members` or `public`: whoever sees the card sees every state on it, a lock's too). A temperature is in the viewer's own units |
 | `api` | `title`, `url`, `method`, `headers`, `body`, `display` (`stat`, `gauge`, `kv` or `list`), `fields` (each a `label`, a `path` and a `unit`, or a `format` in the unit's place), `list` (its `path`, and each item's `label`, `value` and `format`), `max`, `refresh`, `thresholds`, `alerts`, `visibility` (`admin`, unless you say `members` or `public`) |
 
-A `title` can be 60 characters on `sky`, `status`, `attention`, `todo`, `sensors`, `apps`, `bookmarks` and `api`, and so can a sensor's `name`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
+A `title` can be 60 characters on `sky`, `status`, `attention`, `todo`, `sensors`, `apps`, `bookmarks`, `embed` and `api`, and so can a sensor's `name`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
 
 A `format` on an `api` card's value is `bytes`, `rate` (bytes a second), `percent`, `duration` (seconds), `date` or `since` (how long ago a date was). Leave it out and the value shows as it comes, as does one that isn't of that kind. `thresholds` and `max` go by the number as it comes, and a `date` or `since` has none.
 

@@ -27,6 +27,7 @@ import BookmarksSettings from "./BookmarksSettings";
 import IntegrationTileSettings from "./IntegrationTileSettings";
 import SensorsSettings from "./SensorsSettings";
 import ApiSettings from "./ApiSettings";
+import EmbedSettings from "./EmbedSettings";
 import WeatherCardSettings from "./WeatherCardSettings";
 import SkySettings from "./SkySettings";
 import StatusCardSettings from "./StatusCardSettings";
@@ -149,6 +150,12 @@ export const INSTANCE_GROUPS: InstanceGroup[] = [
     intro:
       "Any JSON endpoint as a number, a gauge, rows or a list: point it at a URL, pick fields with JSONPath, and check them with Test. Fetched on the server; only the values you pick reach the page.",
     Editor: ApiSettings,
+  }),
+  group({
+    type: "embed",
+    title: "Embedded pages",
+    intro: "Another page in a frame on the board: a graph, a map, a page of your wiki. It does only what you allow it to, and a page can refuse to be shown.",
+    Editor: EmbedSettings,
   }),
   group({
     type: "weather",

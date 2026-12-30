@@ -9,6 +9,7 @@ import SectionTitle from "../SectionTitle";
 import { ViewAsAccount } from "../SiteHref";
 import AttentionWidget from "./AttentionWidget";
 import type { SystemStats } from "@/lib/system-stats";
+import EmbedWidget from "./EmbedWidget";
 import SensorsWidget from "./SensorsWidget";
 import FeedWidget from "./FeedWidget";
 import MediaWidget from "./MediaWidget";
@@ -88,6 +89,7 @@ const data = {
     sensors: <SensorsWidget title="" view={{ rows: [{ name: "Front door", says: { value: "Locked" } }] }} />,
     calendar: <CalendarWidget entries={[]} now={Date.UTC(2026, 9, 11)} enabled />,
     feed: <FeedWidget feed={{ title: "News", items: [] }} titleOverride="" readingCard="news" />,
+    embed: <EmbedWidget src="/api/embed/embed?v=1" url="https://graphs.home.lan/solar" title="Solar panels" refuses={false} sentTo={null} admin={false} />,
     mediaAdded: <MediaWidget type="mediaAdded" title="Added lately" cards={[]} />,
     mediaEpisodes: <MediaWidget type="mediaEpisodes" title="This week’s episodes" cards={[]} />,
     mediaFilms: <MediaWidget type="mediaFilms" title="Films coming" cards={[]} />,

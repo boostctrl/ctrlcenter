@@ -66,6 +66,7 @@ export const AMBIENT_FORMS: Record<WidgetType, { draws: string } | { leavesOut: 
   integration: { draws: "Its headline as a large number." },
   sensors: { draws: "Each state as a large number or word." },
   api: { draws: "Each value as a large number, and a text in a panel of its own." },
+  embed: { leavesOut: "Another page is its own size, and this view's words are made large. It's there on a board shown as laid out." },
   mediaAdded: { draws: MEDIA_FORM },
   mediaEpisodes: { draws: MEDIA_FORM },
   mediaFilms: { draws: MEDIA_FORM },

@@ -16,6 +16,7 @@ import CalendarWidget from "@/components/CalendarWidget";
 import AttentionWidget from "@/components/widgets/AttentionWidget";
 import SensorsWidget from "@/components/widgets/SensorsWidget";
 import FeedWidget from "@/components/widgets/FeedWidget";
+import EmbedWidget from "@/components/widgets/EmbedWidget";
 import IntegrationCard, { IntegrationPending } from "@/components/widgets/IntegrationCard";
 import { Loading } from "@/components/kit/states";
 import MediaWidget, { MediaWidgetOff } from "@/components/widgets/MediaWidget";
@@ -41,6 +42,8 @@ import { loadAppFigures } from "./app-figures";
 import type { Access } from "../permissions";
 import { integrationLabels } from "../services/ids";
 import { readTodoList } from "../todo-lists";
+import { embedOrigin, embedVersion } from "../embed";
+import { askEmbed } from "../embed-ask";
 import { getApiView, type ApiResult } from "../api-widget";
 import { hasSomeOf } from "../board-rows";
 import { appMatches, statusMatches } from "../groups";
@@ -88,6 +91,9 @@ type LoadContext = {
   // The account looking, for what goes by the boards it can open (a
   // calendar's countdowns, #1224); without it, nobody's.
   viewer?: Viewing | null;
+  // This site's address, as whoever's looking has it: whether a page lets it
+  // frame it goes by that (#1439).
+  origin?: string;
   now: Date;
 };
 
@@ -379,6 +385,32 @@ const LOADERS: Loader[] = [
       return { ...skyBy(read.timeZone), ...(cards ? { initialForecast: cardForecast(read) } : {}), initialWeather: { temperature, humidity, code, isDay } };
     }
     return { initialWeather: await fetchWeather(w.latitude, w.longitude, w.units) };
+  },
+
+  // Another page in a frame (#1439), with a word from the server first: only
+  // it can tell that a page won't be framed. One that's slow to answer is
+  // framed meanwhile, as the browser may have it sooner.
+  async (ctx) => {
+    const nodes: Record<string, ReactNode> = {};
+    await Promise.all(
+      shownOf(ctx, "embed").map(async (w) => {
+        if (!embedOrigin(w.url)) return;
+        const url = w.url.trim();
+        const answer = await within(askEmbed(url, ctx.origin ?? ""), BOARD_WAIT_MS);
+        const { refuses, sentTo } = answer.late ? { refuses: false, sentTo: null } : answer.value;
+        nodes[w.id] = (
+          <EmbedWidget
+            src={`/api/embed/${encodeURIComponent(w.id)}?v=${embedVersion(w)}`}
+            url={url}
+            title={w.title.trim() || new URL(url).host}
+            refuses={refuses}
+            sentTo={sentTo}
+            admin={ctx.isAdmin}
+          />
+        );
+      })
+    );
+    return { nodes };
   },
 
   loadSystemStats,

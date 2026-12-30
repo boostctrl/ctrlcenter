@@ -6,7 +6,7 @@ import { noteUnreadable } from "@/lib/unreadable-config";
 import { allowedBeforeTwoFactor, TWO_FACTOR_SETUP_PAGE } from "@/lib/two-factor-gate";
 import { SIGNED_OUT_COOKIE, forwardIdentity, shouldSignInFromHeaders } from "@/lib/forward-auth";
 import { bearerOf, tokenAllowed } from "@/lib/token-routes";
-import { contentSecurityPolicy, filePolicy } from "@/lib/csp";
+import { contentSecurityPolicy, filePolicy, saysItsOwn } from "@/lib/csp";
 
 // Run on every routed request (HTML + API), excluding Next internals and the
 // static files in public/, so the per-request CSP nonce is applied
@@ -96,14 +96,14 @@ export async function proxy(request: NextRequest) {
   // the page too (app/layout.tsx), but a redirect or a page that fails has
   // only its headers.
   let unlisted = false;
-  const withCsp = (res: NextResponse) => {
-    res.headers.set("content-security-policy", sent);
+  const withCsp = (res: NextResponse, policy = true) => {
+    if (policy) res.headers.set("content-security-policy", sent);
     if (unlisted) res.headers.set("x-robots-tag", "noindex, nofollow");
     if (hsts) res.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
     return res;
   };
   const pass = () =>
-    withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
+    withCsp(NextResponse.next({ request: { headers: requestHeaders } }), !saysItsOwn(request.nextUrl.pathname));
 
   const { pathname } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");

@@ -139,6 +139,9 @@ const ROUTES: Record<string, Case> = {
   "GET /api/media/poster/[token]": anyone(200, () => ({ params: { token: poster } }), { visitor: 404, held: 404, token: 404 }),
   // A list card set for members: who may tick what's on it.
   "PATCH /api/todo/[id]": own(200, { ...id(cardId("members", "todo")), body: { do: "tick", id: "a", done: true } }, { held: 401 }, { member: [mark("members", "card-has-thing")], group: [mark("members", "card-has-thing")] }),
+  // The page an embed card frames, of one set for members. No API token
+  // reads it (lib/token-routes.ts): it's for a browser.
+  "GET /api/embed/[id]": anyone(200, id(cardId("members", "embed")), { visitor: 404, held: 404, token: 404 }, { member: [mark("members", "card-has-embed"), mark("members", "card-has-page")], group: [mark("members", "card-has-embed"), mark("members", "card-has-page")] }),
   "GET /status/feed.xml": anyone(200, undefined, {}, eachs(["app", "app-name", "outage"], [mark("everyone", "announcement"), mark("everyone", "alone"), mark("everyone", "alone-name")])),
   "GET /api/icons/[name]": anyone(404, { params: { name: "none.png" } }),
   "GET /api/icons/cdn/[slug]": anyone(404, { params: { slug: "none" } }),

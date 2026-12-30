@@ -75,7 +75,7 @@ export const CARDS_FOR = ["everyone", "members", "admins"] as const;
 export type CardsFor = (typeof CARDS_FOR)[number];
 export const CARD_KINDS = [
   "greeting", "headerCard", "clock", "weather", "sky", "status", "attention", "calendar", "notes", "feed", "countdown", "worldClocks",
-  "todo", "systemStats", "integration", "sensors", "api", "mediaAdded", "mediaEpisodes", "mediaFilms", "favorites", "apps", "bookmarks",
+  "todo", "systemStats", "integration", "sensors", "api", "embed", "mediaAdded", "mediaEpisodes", "mediaFilms", "favorites", "apps", "bookmarks",
 ] as const;
 export const cardId = (whose: CardsFor, kind: (typeof CARD_KINDS)[number]) => mark(whose, `card-${kind.toLowerCase()}`);
 const inCard = (whose: CardsFor, what: string) => mark(whose, `card-has-${what}`);
@@ -99,6 +99,8 @@ function cardsFor(whose: CardsFor) {
     integration: { integration: `tile-${whose}` },
     sensors: { title: has("sensors"), integration: "home", entities: [{ id: "sensor.front_door_lock_battery", name: has("sensor") }] },
     api: { title: has("api"), url: `${host(`card-api-${whose}`)}/`, display: "kv", fields: [{ label: has("field"), path: "$.value" }] },
+    // Its address is there to read for whoever has the card.
+    embed: { title: has("embed"), url: `https://${has("page")}.test/` },
     apps: { title: has("apps") },
     bookmarks: { title: has("bookmarks") },
   };

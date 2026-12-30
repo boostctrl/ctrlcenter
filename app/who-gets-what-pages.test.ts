@@ -97,7 +97,7 @@ const theirs = (viewer: ViewerKind, whats: readonly string[]) => CARDS_THEIRS[vi
 const notTheirCards = (viewer: ViewerKind, marks: string[]) => marks.filter((m) => !CARDS_THEIRS[viewer].some((w) => m.startsWith(`zz-${w}-`) || (m.startsWith("zz-secret-") && m.endsWith(`-${w}`))));
 
 // What each card has on it that says whose it is, once its data came.
-const ON_BOARD = ["sky", "status", "attention", "calendar", "event", "notes", "note", "feed", "story", "summary", "countdown", "date", "clocks", "clock", "todo", "thing", "stats", "disk", "tile", "sensors", "sensor", "api", "field", "api-value", "apps", "bookmarks", "section"].map((x) => `has-${x}`);
+const ON_BOARD = ["sky", "status", "attention", "calendar", "event", "notes", "note", "feed", "story", "summary", "countdown", "date", "clocks", "clock", "todo", "thing", "stats", "disk", "tile", "sensors", "sensor", "api", "field", "api-value", "embed", "page", "apps", "bookmarks", "section"].map((x) => `has-${x}`);
 // The Media page's cards take the page's permission besides, which a visitor
 // here hasn't, and something that feeds each.
 const kindsFor = (viewer: ViewerKind) =>

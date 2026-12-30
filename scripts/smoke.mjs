@@ -777,6 +777,7 @@ async function adminPhase(scheme, run) {
     if (scheme === "light") {
       await apiWidgetTest(ctx);
       await sharedList(ctx);
+      await embeddedPages();
       await editorTray(ctx);
       await editorScroll(ctx);
       await phoneLayout(ctx);
@@ -2567,6 +2568,7 @@ async function addBoards() {
       { id: "hall-late", name: "Hallway, late", visibility: "public", kiosk: "ambient" },
       // Cards with a look of their own (#831), for the theme matrix.
       { id: "looks", name: "Looks", visibility: "public" },
+      { id: "frames", name: "Frames", visibility: "public" },
     ],
   });
   if (!res.ok()) throw new Error(`adding boards failed: HTTP ${res.status()}`);
@@ -2693,6 +2695,11 @@ async function addBoards() {
       // What needs a look (#1230), for everyone.
       { id: "looks", type: "attention", title: "What needs a look", visibility: "public" },
       { id: "errands", type: "todo", title: "Errands" },
+      // Other pages in a frame (#1439): one shown, one that refuses to be,
+      // and one that sends its reader elsewhere.
+      { id: "graph", type: "embed", title: "Solar panels", url: sources.page, allow: ["scripts"] },
+      { id: "graph-refuses", type: "embed", title: "Refusing page", url: sources.pageRefuses, allow: ["scripts"] },
+      { id: "graph-moves", type: "embed", title: "Moving page", url: sources.pageMoves, allow: ["scripts"] },
       // A few of Home Assistant's sensors (#1233), for everyone.
       {
         id: "house",
@@ -2748,6 +2755,11 @@ async function addBoards() {
     data: { sections: ["look-weather", "look-notes", "look-server", "look-sky", "parking", "ahead"].map((widget) => ({ widget, span: 8 })) },
   });
   if (!looks.ok()) throw new Error(`placing the cards with a look failed: HTTP ${looks.status()}`);
+  const frames = await ctx.request.put(`${base}/api/boards/frames/layout`, {
+    headers: { Origin: base },
+    data: { sections: [{ widget: "graph", span: 12, height: 360 }, { widget: "graph-refuses", span: 6 }, { widget: "graph-moves", span: 6 }] },
+  });
+  if (!frames.ok()) throw new Error(`placing the embed cards failed: HTTP ${frames.status()}`);
   // Widgets at explicit heights on the private board (#353): a centered one,
   // a single card and a tile grid, each cut short of its content, and a
   // single card made taller than its content.
@@ -4338,6 +4350,37 @@ async function sharedList(ctx) {
     failures.push(`the to-do list: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
   } finally {
     await page.close();
+  }
+}
+
+// The embed cards (#1439), as a visitor has them: a page is drawn in its
+// frame, scripts and all, under a policy that names its address alone and
+// isn't the board's; one that refuses to be framed says so, and so does one
+// the browser held back, as it leads to an address the card wasn't given.
+async function embeddedPages() {
+  const ctx = await browser.newContext({ baseURL: base });
+  const page = await ctx.newPage();
+  try {
+    const answer = await page.goto(`${base}/b/frames`);
+    const { origin } = new URL(fakeServices.base);
+    if (answer.headers()["content-security-policy"].includes(origin)) throw new Error("the board's own policy names the page");
+    const card = (title) => page.locator("section", { has: page.locator(`:scope > div > :text-is("${title}")`) });
+    await card("Solar panels").scrollIntoViewIfNeeded();
+    const wrapper = card("Solar panels").frameLocator("iframe");
+    await wrapper.frameLocator("iframe").getByRole("img", { name: "Most at one in the afternoon" }).waitFor({ timeout: 15_000 });
+    const sandbox = await wrapper.locator("iframe").getAttribute("sandbox");
+    if (sandbox !== "allow-scripts") throw new Error(`the frame's sandbox is "${sandbox}"`);
+    const policy = (await ctx.request.get(`${base}/api/embed/graph`)).headers()["content-security-policy"];
+    if (!policy.split("; ").includes(`frame-src ${origin}`)) throw new Error(`the frame's policy is "${policy}"`);
+    await card("Refusing page").getByText("doesn't let itself be shown inside another page").waitFor({ timeout: 5_000 });
+    await card("Moving page").scrollIntoViewIfNeeded();
+    await card("Moving page").getByText("sends you on to").waitFor({ timeout: 15_000 });
+    console.log("ok    an embed card shows its page, and says when it can't");
+  } catch (e) {
+    await page.screenshot({ path: path.join(OUT, "embed-failed.png"), fullPage: true }).catch(() => {});
+    failures.push(`embedded pages: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await ctx.close();
   }
 }
 

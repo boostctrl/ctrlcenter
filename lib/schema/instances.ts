@@ -9,6 +9,7 @@ import { lenientArray } from "./shared";
 import { secretFields } from "./meta";
 import { WIDGET_DEFS, type WidgetDef } from "../widgets/defs";
 import { CARD_RANGE_KEYS } from "../status";
+import { embedOrigin, embedProblem } from "../embed";
 import { wholeOf, listPatchOf } from "./input";
 import {
   calendarSchema,
@@ -254,6 +255,17 @@ const skyContent = {
 // kept beside the config (lib/todo-lists.ts).
 const todoContent = { title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).optional().catch("").default("") };
 
+// Another page in a frame (#1439): its address, and what it may do there
+// beyond being looked at, which is nothing until an admin ticks it
+// (lib/embed.ts). Optional, so a widget a script saves without them saves.
+export const EMBED_ALLOWS = ["scripts", "storage", "forms", "popups"] as const;
+export type EmbedAllow = (typeof EMBED_ALLOWS)[number];
+const embedContent = {
+  title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).optional().catch("").default(""),
+  url: z.string().max(2000).optional().catch("").default(""),
+  allow: lenientArray(z.enum(EMBED_ALLOWS)).optional().default([]),
+};
+
 export const widgetInstanceSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("greeting") }),
   z.object({ ...base, type: z.literal("headerCard"), ...headerCardContent, ...clockContent }),
@@ -272,6 +284,7 @@ export const widgetInstanceSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("integration"), ...integrationContent }),
   z.object({ ...base, type: z.literal("sensors"), ...sensorsContent }),
   z.object({ ...base, type: z.literal("api"), ...apiContent }),
+  z.object({ ...base, type: z.literal("embed"), ...embedContent }),
   // The Media page's rows as cards (#1202): what feeds them is the page's
   // setting, so they have none, and nobody the page isn't for gets one.
   z.object({ ...base, type: z.literal("mediaAdded") }),
@@ -381,6 +394,12 @@ export function widgetInstancesUpdateSchemaFor(stored: readonly { type: string }
         }
         if (w.type === "calendar" && !(w.url.trim() === "" || /^(https?|webcal):\/\//i.test(w.url.trim()) || (was?.type === "calendar" && was.url === w.url)))
           ctx.addIssue({ code: "custom", message: "Calendar URL must start with http(s) or webcal", path: [i, "url"] });
+        if (w.type === "embed") {
+          // Not there in one a script saves without it.
+          const url = w.url ?? "";
+          if (url.trim() !== "" && !embedOrigin(url) && !(was?.type === "embed" && was.url === url))
+            ctx.addIssue({ code: "custom", message: embedProblem(url) ?? "An embedded page's address must start with http(s)", path: [i, "url"] });
+        }
         if (w.type === "systemStats" && past(w.disks.length, MAX_STAT_DISKS, was?.type === "systemStats" ? was.disks.length : 0))
           ctx.addIssue({ code: "custom", message: "Too many disks", path: [i, "disks"] });
       });

@@ -223,6 +223,9 @@ export function populatedConfig(base) {
       ],
       visibility: "public",
     },
+    // Another page in a frame (#1439), and one that refuses to be in it.
+    { id: "solar", type: "embed", title: "Solar panels", url: sources.page, allow: ["scripts"] },
+    { id: "router", type: "embed", title: "The router", url: sources.pageRefuses, allow: ["scripts", "storage"] },
     // The Media page's rows (#1202), for everyone, as the page is.
     { id: "added-lately", type: "mediaAdded" },
     { id: "episodes", type: "mediaEpisodes" },

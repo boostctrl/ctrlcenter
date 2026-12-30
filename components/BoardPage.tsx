@@ -41,6 +41,7 @@ import SetupDone from "@/components/SetupDone";
 import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
 import { setupWaiting } from "@/lib/setup";
+import { originOf } from "@/lib/public-origin";
 import { viewAsHref, viewedAs } from "@/lib/what-they-see";
 import ViewAsFrame, { NotTheirs } from "@/components/ViewAsFrame";
 
@@ -76,7 +77,8 @@ export default async function BoardPage({
   viewAs?: string;
 }) {
   // The page's script nonce, for the grid's first layout (#957).
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const asked = await headers();
+  const nonce = asked.get("x-nonce") ?? undefined;
   // readPublicConfig already dropped private apps/bookmarks for guests, and
   // everything derived from the lists (search matches, per-app bangs, group
   // headings) follows from the filtered arrays for free. `isAdmin` also
@@ -252,6 +254,7 @@ export default async function BoardPage({
     isAdmin,
     access,
     viewer,
+    origin: originOf(asked),
     now,
   });
 

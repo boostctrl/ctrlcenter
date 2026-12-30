@@ -48,7 +48,12 @@ const nextConfig: NextConfig = {
   // another, the log had an error for each (#1524).
   experimental: { isrFlushToDisk: false },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The page an embed card frames (#1439), which its own policy lets this
+      // site alone show.
+      { source: "/api/embed/:id", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+    ];
   },
 };
 

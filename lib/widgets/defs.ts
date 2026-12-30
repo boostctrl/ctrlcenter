@@ -255,6 +255,18 @@ export const WIDGET_DEFS = [
     empty:
       "No data yet: set its URL and fields in its settings, and check them with Test.",
   },
+  // Another page in a frame (#1439). No stock instance: it needs an address.
+  {
+    id: "embed",
+    label: "Embedded page",
+    blurb: "Another page of yours in a frame: a graph, a map, a wiki page.",
+    span: 12,
+    hidden: true,
+    titled: true,
+    sized: true,
+    noStock: true,
+    empty: "No address yet: add the page's in its settings.",
+  },
   // The Media page's rows as cards (#1202), for whoever the page is for. No
   // stock instance: they show nothing until the page is on.
   {
