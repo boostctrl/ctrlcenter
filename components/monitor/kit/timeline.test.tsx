@@ -44,6 +44,26 @@ describe("LineChart", () => {
   });
 });
 
+// #1442: "Down 45" stood over a line ending at 7.
+describe("LineChart's line", () => {
+  const end = () => {
+    fireEvent.keyDown(screen.getByRole("img"), { key: "End" });
+    return screen.getByRole("status").textContent;
+  };
+  it("ends at the figure beside it, but where the last reading is an older one", () => {
+    const { unmount } = render(<LineChart label="Down" at={at} format={String} series={[{ label: "Down", color: 1, values: [1, 7, 7, null], now: 45 }]} />);
+    fireEvent.keyDown(screen.getByRole("img"), { key: "ArrowLeft" });
+    expect(screen.getByRole("status").textContent).toMatch(/Down45$/);
+    expect(end()).toMatch(/Down–$/);
+    unmount();
+    const later = [...at, 240_000, 300_000];
+    render(<LineChart label="Down" at={later} format={String} series={[{ label: "Down", color: 1, values: [1, 7, null, null, null, null], now: 45 }]} />);
+    fireEvent.keyDown(screen.getByRole("img"), { key: "Home" });
+    fireEvent.keyDown(screen.getByRole("img"), { key: "ArrowRight" });
+    expect(screen.getByRole("status").textContent).toMatch(/Down7$/);
+  });
+});
+
 // #868: Seerr's legend read "Waiting 3" beside a card saying 2, the last
 // reading recorded lagging an approval.
 describe("LineChart's legend", () => {

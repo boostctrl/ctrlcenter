@@ -16,10 +16,18 @@ import { useViewerZone } from "@/components/PrefsProvider";
 import { useRovingFocus } from "@/components/useRovingFocus";
 
 // `now`: the figure the page shows beside the chart, where it has one. The
-// legend says it rather than the last reading recorded, which is up to a
-// minute or two old, and lagged the page's cards after an action ("Waiting
-// 3" beside a card saying 2, #868).
+// legend says it, and the line ends at it, rather than the last reading
+// recorded, which is up to a minute or two old, and lagged the page's cards
+// after an action ("Waiting 3" beside a card saying 2, #868).
 export type TimeSeries = { label: string; color: ChartColor; values: (number | null)[]; now?: number };
+
+// A figure no longer recorded has none now (#1138): its last, however old,
+// read as the current one. A reading or two missed is only that.
+const RECENT = 3;
+const endingNow = ({ values, now }: TimeSeries): (number | null)[] => {
+  const last = values.findLastIndex((v) => v !== null);
+  return now === undefined || last < values.length - RECENT ? values : values.map((v, i) => (i === last ? now : v));
+};
 
 const W = 600;
 const H = 160;
@@ -75,7 +83,7 @@ function areaPath(values: (number | null)[], max: number): string {
 
 export function LineChart({
   at,
-  series,
+  series: given,
   format,
   label,
   binary = false,
@@ -93,12 +101,11 @@ export function LineChart({
   // The viewer's zone, named where it isn't the site's (#752): on the
   // readout, and once on the axis.
   const { timezone, zoneTag, timeFormat } = useViewerZone();
+  const series = given.map((s) => ({ ...s, values: endingNow(s) }));
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const max = niceMax(Math.max(...all, 0), binary);
   const points = Math.max(...series.map((s) => s.values.filter((v) => v !== null).length), 0);
-  // A figure no longer recorded has none now (#1138): its last, however old,
-  // read as the current one. A reading or two missed is only that.
-  const latest = (s: TimeSeries) => s.now ?? s.values.slice(-3).findLast((v) => v !== null) ?? null;
+  const latest = (s: TimeSeries) => s.now ?? s.values.slice(-RECENT).findLast((v) => v !== null) ?? null;
   // The middle of a scale of whole numbers is one, or isn't said: a scale to
   // 1 read "1, 1, 0", and one to 5 "5, 3, 0".
   const whole = format(0.5) === format(Math.round(0.5));

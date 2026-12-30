@@ -119,14 +119,17 @@ describe("recording and reading back", () => {
     expect(historyOf("nobody", "hour", T0).series).toEqual({});
   });
 
-  it("averages the day into 15-minute steps and lets readings past a day go", () => {
+  it("averages the day into 15-minute steps, up to its last reading, and lets readings past a day go", () => {
     recordSnapshot("tt", "tautulli", { streamCount: 1, transcodeCount: 0 }, T0 - 25 * 60 * MIN);
+    recordSnapshot("tt", "tautulli", { streamCount: 6, transcodeCount: 0 }, T0 - 24 * MIN);
+    recordSnapshot("tt", "tautulli", { streamCount: 7, transcodeCount: 1 }, T0 - 23 * MIN);
     recordSnapshot("tt", "tautulli", { streamCount: 2, transcodeCount: 0 }, T0 - 14 * MIN);
     recordSnapshot("tt", "tautulli", { streamCount: 4, transcodeCount: 1 }, T0 - 13 * MIN);
     const h = historyOf("tt", "day", T0);
     expect(h.at).toHaveLength(96);
-    expect(h.series.streams.filter((v) => v !== null)).toEqual([3]);
-    expect(h.series.transcodes.filter((v) => v !== null)).toEqual([0.5]);
+    // The step so far isn't averaged (#1442): the figure over the chart says 4.
+    expect(h.series.streams.filter((v) => v !== null)).toEqual([6.5, 4]);
+    expect(h.series.transcodes.filter((v) => v !== null)).toEqual([0.5, 1]);
   });
 
   it("forgets the integrations that are gone", () => {
@@ -143,12 +146,13 @@ describe("dayLine", () => {
   const cpu = (n: number | null) => ({ fields: [{ label: "CPU", value: n === null ? null : `${n}%`, number: n }] });
   const line = () => dayLine("g", "glances", "cpu", T0);
 
-  it("is half an hour to a point, a gap held at the reading before it", () => {
+  it("is half an hour to a point, a gap held at the one before it, and ends at the last reading", () => {
     recordSnapshot("g", "glances", cpu(90), T0 - 25 * 60 * MIN);
     recordSnapshot("g", "glances", cpu(10), T0 - 120 * MIN);
     recordSnapshot("g", "glances", cpu(20), T0 - 100 * MIN);
     // Nothing for an hour, but for one that didn't say.
     recordSnapshot("g", "glances", cpu(null), T0 - 60 * MIN);
+    recordSnapshot("g", "glances", cpu(90), T0 - 12 * MIN);
     recordSnapshot("g", "glances", cpu(40), T0 - 10 * MIN);
     expect(line()).toEqual({ values: [15, 15, 15, 40], hours: 2 });
   });

@@ -73,6 +73,7 @@ here.
 - **A pin or a change of units your account hasn't had yet shows from the start of the next page** (#1362), not a second late. And a first pin made on your phone no longer moves a board while you're using it on another screen.
 - **Moving visitors to *Themes only* keeps the theme they have on** (#1371), where it's one of the site's, and a settings card stays still under the pointer.
 - **In the board editor**, *Hide on phones* stays on its row at large text, and the next card's name no longer covers the keys listed under a picked one (#1313).
+- **A chart of the last 24 hours ends at the figure above it** (#1442), on an integration's page, not at an average of the last quarter of an hour.
 
 ### Security
 

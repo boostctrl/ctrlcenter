@@ -169,9 +169,10 @@ export type History = {
 };
 
 // An integration's readings over a range, as evenly spaced points: the last
-// hour minute by minute, the last day in 15-minute averages. Gaps (the
-// server was down, the service didn't answer) stay null, so a chart breaks
-// rather than drawing a line across them.
+// hour minute by minute, the last day in 15-minute averages, but for the last
+// of them, which is the last reading: averaged, a line ended at 7 under a
+// figure of 45 (#1442). Gaps (the server was down, the service didn't answer)
+// stay null, so a chart breaks rather than drawing a line across them.
 export function historyOf(id: string, range: HistoryRange, now = Date.now()): History {
   const step = range === "hour" ? MINUTE : 15 * MINUTE;
   const count = range === "hour" ? 60 : 96;
@@ -189,14 +190,15 @@ export function historyOf(id: string, range: HistoryRange, now = Date.now()): Hi
       const i = Math.floor((r.at - start) / step);
       if (i >= 0 && i < count) buckets[i].push(v);
     }
-    series[key] = buckets.map((b) => (b.length ? sum(b) / b.length : null));
+    const last = buckets.findLastIndex((b) => b.length > 0);
+    series[key] = buckets.map((b, i) => (b.length === 0 ? null : i === last ? b[b.length - 1] : sum(b) / b.length));
   }
   return { range, at, series };
 }
 
 // One metric's last day as a card's small line (#1441): half an hour to a
-// point, from its first reading to its last, a gap held at the reading before
-// it. Null until there's an hour of it. `hours`: how much of a day it is.
+// point, averaged, up to its last reading, a gap held at the point before it.
+// Null until there's an hour of it. `hours`: how much of a day it is.
 export type DayLine = { values: number[]; hours: number };
 const LINE_STEP_MS = 30 * MINUTE;
 export function dayLine(id: string, type: ServiceId, metric: string, now = Date.now()): DayLine | null {
@@ -215,7 +217,7 @@ export function dayLine(id: string, type: ServiceId, metric: string, now = Date.
   let held = 0;
   const values = Array.from({ length: count }, (_, i) => {
     const got = slots.get(first + i);
-    if (got) held = Number((sum(got) / got.length).toPrecision(4));
+    if (got) held = Number((i === count - 1 ? got[got.length - 1] : sum(got) / got.length).toPrecision(4));
     return held;
   });
   return { values, hours: Math.max(1, Math.round((readings[readings.length - 1].at - readings[0].at) / 3_600_000)) };
