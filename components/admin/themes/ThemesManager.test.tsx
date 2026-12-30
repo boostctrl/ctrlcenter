@@ -812,11 +812,26 @@ describe("Themes: adding and the rest (#587)", () => {
     await user.type(name, "Harbour");
     expect(lists()).toHaveLength(0);
     await user.click(within(editor).getByRole("button", { name: "Add theme" }));
-    await screen.findByText("Theme added");
+    await screen.findByText("Added “Harbour”");
     // Blank (#1390): Mono's grays, Soft cards and no scene, and nothing more.
     expect(lists()[0].at(-1)).toEqual({ key: expect.stringMatching(/^custom-/), ...blankTheme("Harbour") });
     expect(tiles().at(-1)).toBe("Harbour");
     expect(screen.queryByRole("region", { name: "New theme" })).toBeNull();
+  });
+
+  // #1480: it became "Mariana 2" without a word.
+  it("says what a new theme is added as where its name is taken", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "New theme" }));
+    const name = within(editorOf("New theme")).getByLabelText("Name");
+    await user.type(name, "Marian");
+    expect(within(editorOf("New theme")).queryByText(/Another theme has this name/)).toBeNull();
+    await user.type(name, "a");
+    within(editorOf("New theme")).getByText("Another theme has this name, so this one is added as “Mariana 2”.");
+    await user.click(within(editorOf("New theme")).getByRole("button", { name: "Add theme" }));
+    await screen.findByText("Added “Mariana 2”");
+    expect(tiles().at(-1)).toBe("Mariana 2");
   });
 
   // #1268: the editor stayed on the original, and what was changed next was
@@ -898,7 +913,7 @@ describe("Themes: adding and the rest (#587)", () => {
 
     vi.stubGlobal("fetch", working);
     await user.click(within(editorOf("New theme")).getByRole("button", { name: "Add theme" }));
-    await screen.findByText("Theme added");
+    await screen.findByText("Added “Harbour”");
     expect(lists().at(-1)!.filter((e) => e.name)).toHaveLength(1);
   });
 
@@ -936,7 +951,7 @@ describe("Themes: adding and the rest (#587)", () => {
     await waitFor(() => expect(named("Harbour")).toEqual(["Harbour"]));
     await waitFor(() => expect(tiles()).not.toContain("Harbour"));
     await add();
-    await screen.findByText("Theme added");
+    await screen.findByText("Added “Harbour”");
     expect(named("Harbour")).toEqual(["Harbour"]);
   });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WallpaperFields } from "./WallpaperFields";
 import type { Wallpaper } from "@/lib/theme";
@@ -129,5 +129,82 @@ describe("WallpaperFields' own image", () => {
     await user.clear(box);
     await user.type(box, "sky.jpg{Enter}");
     expect(screen.getByRole("alert").textContent).toMatch(/^Use an https:\/\/ image address/);
+  });
+
+  // #1480: it said so only on Enter, or on leaving the box.
+  it("says at a pause in the typing whether it's an address, and not of the start of one", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Fields />);
+      const box = screen.getByLabelText<HTMLInputElement>("Your own image");
+      const type = (value: string, wait: number) => {
+        fireEvent.change(box, { target: { value } });
+        act(() => void vi.advanceTimersByTime(wait));
+      };
+      type("sky.jpg", 500);
+      expect(screen.queryByRole("alert")).toBeNull();
+      type("sky.jpgs", 2000);
+      expect(screen.getByRole("alert").textContent).toMatch(/^Use an https:\/\/ image address/);
+      expect(box.getAttribute("aria-invalid")).toBe("true");
+      // Gone as it's typed on.
+      type("http", 0);
+      expect(screen.queryByRole("alert")).toBeNull();
+      act(() => void vi.advanceTimersByTime(2000));
+      expect(screen.queryByRole("alert")).toBeNull();
+      type("https://img.example/sky.jpg", 2000);
+      expect(screen.queryByRole("alert")).toBeNull();
+      const said = screen.getByText("Press Enter, or leave the box, to use this address.", { selector: "[role=status]" });
+      expect(box.getAttribute("aria-describedby")).toBe(said.id);
+      // Not asked for before that: half an address is another picture.
+      expect(screen.queryByRole("slider")).toBeNull();
+      fireEvent.keyDown(box, { key: "Enter" });
+      expect(screen.queryByText(/^Press Enter/)).toBeNull();
+      expect(screen.getAllByRole("slider")).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says a picture that's slow is on its way", () => {
+    vi.useFakeTimers();
+    const asked: { onload: (() => void) | null; onerror: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+        onload = null;
+        onerror = null;
+        constructor() {
+          asked.push(this);
+        }
+      }
+    );
+    try {
+      render(<Fields />);
+      const box = screen.getByLabelText<HTMLInputElement>("Your own image");
+      const take = (value: string) => {
+        fireEvent.change(box, { target: { value } });
+        fireEvent.keyDown(box, { key: "Enter" });
+      };
+      take("https://img.example/sky.jpg");
+      act(() => void vi.advanceTimersByTime(300));
+      expect(screen.queryByText(/^Loading/)).toBeNull();
+      act(() => void vi.advanceTimersByTime(300));
+      screen.getByText("Loading the picture…", { selector: "[role=status]" });
+      act(() => asked.at(-1)!.onload!());
+      expect(screen.queryByText(/^Loading/)).toBeNull();
+      // One that comes at once has nothing said of it.
+      take("https://img.example/sea.jpg");
+      act(() => asked.at(-1)!.onload!());
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(screen.queryByText(/^Loading/)).toBeNull();
+      take("https://img.example/gone.jpg");
+      act(() => void vi.advanceTimersByTime(5000));
+      act(() => asked.at(-1)!.onerror!());
+      expect(screen.queryByText(/^Loading/)).toBeNull();
+      expect(screen.getByRole("alert").textContent).toMatch(/^No picture loads/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

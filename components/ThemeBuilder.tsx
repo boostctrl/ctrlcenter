@@ -235,8 +235,9 @@ export default function ThemeBuilder({
     const to = !first ? "" : !second || back(first) === back(second) ? ` Your ${second ? "" : `${first} `}look goes back to ${back(first)}.` : ` Your dark look goes back to ${back("dark")}, and your light look to ${back("light")}.`;
     // What was on before it, where that was no theme's, and won't be back.
     const before = (open.own ?? []).filter((m) => next?.on.includes(m) && d.isNew(m));
-    const changed = modes.some(d.changedNew);
     const name = themeName(open.typed ?? "") || open.name;
+    // A name typed for it is something made of it too (#1480).
+    const changed = modes.some(d.changedNew) || (modes.length > 0 && name !== open.name);
     const saving = !next ? "it stays on" : first ? `your ${first} look keeps it` : "it's one to go back to";
     const asked = changed || before.length > 0;
     let save = false;

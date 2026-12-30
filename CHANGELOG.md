@@ -47,6 +47,7 @@ here.
 
 - **Tautulli's and Gotify's icons show again** (#1370), and those of 15 others whose drawing a browser couldn't use, in place of a letter.
 - **Reading, and a feed card with pictures**, no longer keep an empty column where none of a feed's pictures load (#1257).
+- **A theme's preview in Admin shows its wallpaper** (#1480), and its scene around the sample card. A new theme says the number it gets where its name is taken, and, signed out, your settings say a change is kept.
 
 ### Security
 

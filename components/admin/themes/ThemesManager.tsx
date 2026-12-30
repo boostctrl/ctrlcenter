@@ -17,6 +17,7 @@ import {
   packTypography,
   resolveThemeGallery,
   roleBefore,
+  uniquePackName,
   type ColorSet,
   type Density,
   type DesignId,
@@ -181,10 +182,18 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
       const key = (tried.current.new ??= newThemeEntryKey());
       // Not stored, it isn't in the gallery either: it's still the draft, and
       // adding it again would make two.
-      await commit((list) => withNewTheme(list, key, d), { undo: (list) => list.filter((e) => e.key !== key) });
+      let name = d.pack.name.trim();
+      await commit(
+        (list) => {
+          const next = withNewTheme(list, key, d);
+          name = next[next.length - 1].name ?? name;
+          return next;
+        },
+        { undo: (list) => list.filter((e) => e.key !== key) }
+      );
       delete tried.current.new;
       copyOwnColors("new", key);
-      toast("Theme added");
+      toast(`Added “${name}”`);
       return { id: key };
     },
   });
@@ -330,6 +339,9 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
     const siteDefault = !isNew && isDefault(pack);
     const summaries = themeSummaries(draft, mode, (!isNew && rolesOf(pack).join(" · ")) || null, fontName);
     const taken = !isNew && nameTaken(pack.name, othersThan(target.id), openEntry?.pack.name);
+    // A new one is given a number instead, which it did without a word (#1480).
+    const names = gallery.map((x) => x.pack.name);
+    const numbered = isNew && nameTaken(pack.name, names) ? uniquePackName(pack.name, names) : null;
     const wallpaper = (dark ? pack.wallpaper : pack.wallpaperLight) ?? null;
     // The look being edited's type settings (#824). A theme has its own
     // or leaves them to the site, as it does a font: the dark look says
@@ -423,6 +435,8 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
                   hint={
                     taken ? (
                       <span className="text-status-warning">Another theme has this name, so it isn&apos;t saved.</span>
+                    ) : numbered ? (
+                      `Another theme has this name, so this one is added as “${numbered}”.`
                     ) : pack.name.length >= 40 ? (
                       "That's the 40 characters a name can have here."
                     ) : undefined

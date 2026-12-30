@@ -2139,6 +2139,21 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     await waitFor(() => expect(document.activeElement).toBe(newTheme()));
   });
 
+  // #1480: the name went without a question.
+  it("asks before a name typed for it is lost, though nothing else was changed", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(newTheme());
+    const name = within(editor()).getByRole("textbox", { name: "Name for your theme" });
+    await user.clear(name);
+    await user.type(name, "Harbour");
+    await user.click(screen.getByRole("button", { name: "Close the editor" }));
+    (await ask()).getByText("Save “Harbour”?");
+    await user.click((await ask()).getByRole("button", { name: "Save it" }));
+    await screen.findByText("Saved “Harbour” as one of your themes.");
+    expect(stored("themes").map((t: { name: string }) => t.name)).toEqual(["Harbour"]);
+  });
+
   it("goes back to the site's look where nothing was chosen, and from New theme too", async () => {
     const user = userEvent.setup();
     mount();

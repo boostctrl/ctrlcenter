@@ -23,31 +23,34 @@ import { TEXT_SIZES, type TextSize } from "@/lib/typography";
 // reader has their own (#824): given it (`textSize`), the card is drawn at
 // the theme's, so it still shows what the theme sets. The app's icon is in
 // the page's style, or in the one it's given with the id of its filters
-// (#832), for a theme that isn't the page's.
-export function PreviewCard({ mode, textSize, icons, tones }: { mode: Mode; textSize?: TextSize; icons?: IconStyle | null; tones?: string }) {
+// (#832), for a theme that isn't the page's. `onScene`: over a picture of such
+// a theme's own scene and wallpaper, with no box of its own, which covered them.
+export function PreviewCard({ mode, textSize, icons, tones, onScene = false }: { mode: Mode; textSize?: TextSize; icons?: IconStyle | null; tones?: string; onScene?: boolean }) {
   const greeting = useGreeting();
   const factor = textSize && TEXT_SIZES.find((x) => x.id === textSize)?.factor;
+  // Straight on the scene, as such words are on a page.
+  const words = onScene ? "on-page " : "";
   return (
     <div
       aria-label={`Preview of the ${mode} theme`}
-      className={`rounded-lg border border-fg/10 p-3 ${factor ? "type-scope" : ""}`}
-      style={{ background: "color-mix(in srgb, var(--background) 92%, transparent)", ...(factor ? { "--text-size": String(factor) } : {}) } as React.CSSProperties}
+      className={`p-3 ${onScene ? "" : "rounded-lg border border-fg/10"} ${factor ? "type-scope" : ""}`}
+      style={{ ...(onScene ? {} : { background: "color-mix(in srgb, var(--background) 92%, transparent)" }), ...(factor ? { "--text-size": String(factor) } : {}) } as React.CSSProperties}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[10px] font-semibold tracking-[0.15em] text-ink-45 section-label">
+        <span className={`${words}text-[10px] font-semibold tracking-[0.15em] ${onScene ? "text-ink-60" : "text-ink-45"} section-label`}>
           Preview · {mode}
         </span>
-        <span className="text-[10px] text-ink-40">live</span>
+        {!onScene && <span className="text-[10px] text-ink-40">live</span>}
       </div>
       {/* The greeting and a section's name are headings on the dashboard,
           so here they're in the theme's heading font too (#823). */}
-      <p className="type-heading mt-2 text-xl leading-tight font-bold tracking-tight text-fg" style={HEADING_FACE}>
+      <p className={`${words}type-heading mt-2 text-xl leading-tight font-bold tracking-tight text-fg`} style={HEADING_FACE}>
         <span suppressHydrationWarning>{greeting}</span>
         <span className="gradient-text">!</span>
       </p>
       {/* Gray, as a card's heading is (SectionTitle): of a board's, only a
           bookmark group's is in the accent (#1371). */}
-      <p className="mt-2 text-[10px] font-semibold tracking-[0.2em] text-ink-60 section-label" style={HEADING_FACE}>
+      <p className={`${words}mt-2 text-[10px] font-semibold tracking-[0.2em] text-ink-60 section-label`} style={HEADING_FACE}>
         Applications
       </p>
       <div className="glass-card mt-2 flex items-center gap-3 px-3 py-2.5">
@@ -71,7 +74,7 @@ export function PreviewCard({ mode, textSize, icons, tones }: { mode: Mode; text
         <span className={`${buttonClasses("primary", "sm")} pointer-events-none`}>Main button</span>
         <span className={`${buttonClasses("ghost", "sm")} pointer-events-none`}>Other</span>
       </div>
-      <p className="mt-2 text-xs leading-snug">
+      <p className={`${words}mt-2 text-xs leading-snug`}>
         <span className="text-ink-90">Primary text, </span>
         <span className="text-ink-60">secondary, </span>
         <span className="text-ink-40">and a hint.</span>

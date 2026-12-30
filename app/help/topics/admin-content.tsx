@@ -1199,7 +1199,8 @@ export function Themes() {
           <strong>Gallery</strong> (whether visitors are offered it, and
           whether it is the site default). Changes save as you make them.
           Reset a built-in to its original, duplicate a theme as a starting
-          point (from its editor, that opens the copy), add one of your own with <strong>New theme</strong>, which starts blank (Mono&apos;s grays, Soft cards and no scene) and is added once it has a name, and
+          point (from its editor, that opens the copy), add one of your own with <strong>New theme</strong>, which starts blank (Mono&apos;s grays, Soft cards and no scene) and is added once it has a name, numbered
+          where another theme has that one, and
           drag a tile by its handle, or use its menu, to reorder. The site
           follows edits to the theme it wears, as its default or as its
           light mode look. Someone who had put that theme on themselves keeps

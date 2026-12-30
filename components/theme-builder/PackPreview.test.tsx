@@ -111,4 +111,30 @@ describe("a theme's preview", () => {
     expect(shown({}, { font: "lora" })).toEqual(["lora", "lora"]);
     localStorage.clear();
   });
+
+  // #1480: one that loads was never seen there.
+  it("has the theme's wallpaper behind its scene, and light mode dark's until it has its own", () => {
+    const linen = { src: "/backgrounds/linen.svg", blur: 4, dim: 20, fit: "tile" } as const;
+    const sky = { src: "https://img.example/sky.jpg", blur: 0, dim: 0, fit: "cover" } as const;
+    const layer = (wall: Partial<ThemePack>, mode: "dark" | "light") => {
+      const { unmount } = render(
+        <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={theme}>
+          <PackPreview pack={{ ...THEME_PACKS[0], wallpaper: undefined, wallpaperLight: undefined, ...wall }} mode={mode} />
+          <PackPreview pack={{ ...THEME_PACKS[0], wallpaper: undefined, wallpaperLight: undefined, ...wall }} mode={mode} strip />
+        </PrefsProvider>
+      );
+      const [whole, strip] = ["pack-preview", "pack-strip"].map((id) => {
+        const el = screen.getByTestId(id);
+        return el.querySelector(".wallpaper-layer.in-picture") ? ["--wallpaper-image", "--wallpaper-blur", "--wallpaper-dim"].map((v) => el.style.getPropertyValue(v)).join(" ") : null;
+      });
+      unmount();
+      expect(strip).toBe(whole);
+      return whole;
+    };
+    expect(layer({}, "dark")).toBeNull();
+    expect(layer({ wallpaper: linen }, "dark")).toBe('url("/backgrounds/linen.svg") 4px 0.2');
+    expect(layer({ wallpaper: linen }, "light")).toBe('url("/backgrounds/linen.svg") 4px 0.2');
+    expect(layer({ wallpaper: linen, wallpaperLight: sky }, "light")).toBe('url("https://img.example/sky.jpg") 0px 0');
+    expect(layer({ wallpaperLight: sky }, "dark")).toBeNull();
+  });
 });

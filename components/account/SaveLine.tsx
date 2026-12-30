@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAccountSyncStatus } from "@/components/PrefsProvider";
+import { useAccountSyncStatus, useFavorites, useLocalePrefs, useLookPrefs, useMyDashboard } from "@/components/PrefsProvider";
 import type { AccountSyncState } from "@/components/prefs/useAccountSync";
 import { useClearOfFocus } from "@/components/useClearOfFocus";
 import { buttonClasses } from "@/lib/buttons";
-import { flushAccountPrefs } from "@/lib/account-prefs-client";
+import { flushAccountPrefs, readLocalPrefs } from "@/lib/account-prefs-client";
 import { DASHBOARD_KEYS, MODE_KEY, type ReplacedChoices } from "@/lib/account-prefs-keys";
-import { DASHBOARD_KEY, DENSITY_KEY, FAVORITES_KEY, MOTION_KEY, PREFS_KEY, SCHEDULE_KEY, TEXT_SIZE_KEY, THEMES_KEY } from "@/lib/prefs";
+import { DASHBOARD_KEY, DENSITY_KEY, FAVORITES_KEY, MOTION_KEY, PREFS_KEY, SCHEDULE_KEY, TEXT_SIZE_KEY, THEMES_KEY, loadPrefs } from "@/lib/prefs";
 import type { AccountSection } from "@/lib/account-page";
 
 // Where a change made on My account stands, said on one line (#1022, #1043).
@@ -92,6 +92,8 @@ export const offline = () => typeof navigator !== "undefined" && navigator.onLin
 export const troubled = (state: AccountSyncState) =>
   (state === "unsent" && !offline()) || state === "too-large" || state === "off" || state === "signed-out";
 
+const KEPT_HERE = "Saved in this browser";
+
 // How long "Saved" stays in sight once a change has reached the account,
 // and Save now's word on what it did.
 const SETTLED_MS = 4000;
@@ -128,10 +130,44 @@ export type SaveLine = {
   dismiss: (() => void) | null;
 };
 
+// What a visitor's browser keeps of theirs, all but a place the site found by
+// itself (useLocationDetect).
+function heldHere(): string {
+  const { location, ...prefs } = loadPrefs();
+  return JSON.stringify({ ...readLocalPrefs(), [PREFS_KEY]: JSON.stringify(location?.source === "ip" ? prefs : { ...prefs, location }) });
+}
+
+// Whether a visitor's change has just been kept in this browser, for as long
+// as "Saved" is said of an account's. Nothing sends it, so nothing said so
+// where the section's foot is out of sight, or on a phone at all (#1480).
+function useJustKept(visitor: boolean): boolean {
+  const look = useLookPrefs();
+  const locale = useLocalePrefs();
+  const favorites = useFavorites();
+  const dashboard = useMyDashboard();
+  const held = useRef<string | null>(null);
+  // How many changes there have been, so each is said for as long.
+  const [kept, setKept] = useState(0);
+  useEffect(() => {
+    if (!visitor) return;
+    const now = heldHere();
+    const changed = held.current !== null && held.current !== now;
+    held.current = now;
+    if (changed) setKept((n) => n + 1);
+  }, [visitor, look, locale, favorites, dashboard]);
+  useEffect(() => {
+    if (!kept) return;
+    const t = setTimeout(() => setKept(0), SETTLED_MS);
+    return () => clearTimeout(t);
+  }, [kept]);
+  return visitor && kept > 0;
+}
+
 // Where the account's own settings stand, for the page's one line: it was
 // worked out in each section, and one opened just after a change had
-// forgotten it.
-export function useSaveLine(boardName: (id: string) => string | undefined): SaveLine {
+// forgotten it. A visitor's stay in this browser.
+export function useSaveLine(boardName: (id: string) => string | undefined, visitor = false): SaveLine {
+  const justKept = useJustKept(visitor);
   const { state, tooLarge, waiting: left, replaced, replacedChoices, dismissNotKept } = useAccountSyncStatus();
   // A moment's word on what Save now did: saved, or not just now (it said
   // nothing when the account answered with an error).
@@ -192,6 +228,7 @@ export function useSaveLine(boardName: (id: string) => string | undefined): Save
         return [notKept];
     }
   })();
+  if (visitor) return { state: "saved", words: [KEPT_HERE], trouble: false, shows: justKept, anywhere: justKept, routine: true, save: null, dismiss: null };
   return {
     state,
     words,
@@ -269,7 +306,7 @@ function Buttons({ line }: { line: SaveLine }) {
 // browser keeps itself (#1020), or a visitor's, null where the account
 // keeps them.
 export const lineShows = (line: SaveLine, saves: boolean, here: "own" | "visitor" | null): boolean =>
-  here === "visitor" ? false : saves && here === null ? line.shows : line.anywhere;
+  saves && here === null ? line.shows : line.anywhere;
 
 // The line at the foot of a section. In sight wherever the section is
 // scrolled to while there's something to see (#1043): it was at the foot of
@@ -325,14 +362,14 @@ export function SaveBar({
       {/* Wrapped evenly: the error's line left "be" alone on a second line. */}
       <span data-save-words tabIndex={-1} className={`min-w-0 text-balance outline-none ${shows && line.trouble ? "text-status-down" : "text-ink-60"}`}>
         {here === "visitor" ? (
-          "Saved in this browser"
+          KEPT_HERE
         ) : here === "own" && !shows ? (
           "Saved in this browser only · it keeps its own settings"
         ) : (
           <Words line={line} section={section} onSection={onSection} />
         )}
       </span>
-      {(here === null || shows) && <Buttons line={line} />}
+      {(here === null || (shows && here === "own")) && <Buttons line={line} />}
     </div>
   );
 }

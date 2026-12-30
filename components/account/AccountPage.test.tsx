@@ -345,6 +345,26 @@ describe("My account: one page for your own settings (#638)", () => {
     within(panel("Preferences")).getByRole("textbox", { name: "Greeting name", hidden: true });
   });
 
+  // #1480: on a phone nothing said so, and elsewhere only the section's foot.
+  it("tells a visitor a change is kept, for a moment, in sight", async () => {
+    const user = userEvent.setup();
+    mount({ visitor: true, section: "look" });
+    const strip = () => document.querySelector<HTMLElement>("[data-save-strip]");
+    const bar = () => document.querySelector("#you-panel-look [data-save-bar]")!;
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    // Not as the page comes.
+    expect(strip()).toBeNull();
+    expect(bar().className).not.toContain("sticky");
+    await user.click(panel("Look").querySelector<HTMLElement>("button[aria-pressed='false']")!);
+    await waitFor(() => expect(strip()?.textContent).toBe("Saved in this browser"));
+    expect(within(strip()!).queryByRole("button")).toBeNull();
+    expect(bar().className).toContain("sticky");
+    expect(within(bar() as HTMLElement).queryByRole("button")).toBeNull();
+    screen.getByText("Saved in this browser", { selector: "[role=status]" });
+    await waitFor(() => expect(strip()).toBeNull(), { timeout: 6000 });
+    expect(bar().textContent).toBe("Saved in this browser");
+  }, 15_000);
+
   it("points a signed-in account's greeting at its profile", async () => {
     const user = userEvent.setup();
     mount({ section: "preferences" });

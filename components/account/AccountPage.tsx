@@ -143,7 +143,7 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
   // Which sections have a change that hasn't reached the account (#1043):
   // the list says so beside each, as the badge can't say where.
   const notSaved = unsavedSections(sync);
-  const saveLine = useSaveLine((id) => (id === MY_BOARD_ID ? MY_BOARD_NAME : boards.find((b) => b.id === id)?.name));
+  const saveLine = useSaveLine((id) => (id === MY_BOARD_ID ? MY_BOARD_NAME : boards.find((b) => b.id === id)?.name), !account);
 
   const lookLine = useLookLine(theme.packs);
 
@@ -582,7 +582,7 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
           ))}
         </div>
       </div>
-      {account && <SaveWords line={saveLine} />}
+      <SaveWords line={saveLine} />
       {phoneOpen && lineShows(saveLine, Boolean(sections.find((s) => s.id === active)?.saves), keptHere(active)) && (
         <SaveStrip line={saveLine} section={active} onSection={goTo} />
       )}

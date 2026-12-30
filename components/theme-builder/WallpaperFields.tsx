@@ -27,6 +27,11 @@ const onThisSite = (src: string): string => {
 // Whether what's typed is a color, by any of its names in CSS.
 const isColor = (typed: string) => /^#?([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(typed) || (typeof CSS !== "undefined" && !!CSS.supports?.("color", typed));
 
+// How long after the last key an address is looked at, and how long a picture
+// may take before it's said to be on its way (#1480).
+const PAUSE_MS = 900;
+const SLOW_MS = 500;
+
 const LET_GO = ["mouseup", "dragend", "pointercancel"] as const;
 
 // Whether a mouse button, or a finger as it's tapped, is down.
@@ -80,6 +85,14 @@ export function WallpaperFields({
     v && !BUNDLED_BACKGROUNDS.some((b) => b.src === v.src) ? v.src : "";
   const [src, setSrc] = useState(ownSrc(value));
   const [srcError, setSrcError] = useState<string | null>(null);
+  // An address that's whole by the look of it, not taken yet: Enter does.
+  const [ready, setReady] = useState(false);
+  const pause = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(pause.current), []);
+  const forgetPause = () => {
+    clearTimeout(pause.current);
+    setReady(false);
+  };
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -87,6 +100,7 @@ export function WallpaperFields({
   // upload's error has nothing to say about the bundled pattern or address
   // picked after it.
   const clearErrors = () => {
+    forgetPause();
     setSrcError(null);
     setUploadError(null);
   };
@@ -96,7 +110,9 @@ export function WallpaperFields({
   useEffect(() => {
     if (lastOutside.current !== outside) {
       lastOutside.current = outside;
+      clearTimeout(pause.current);
       setSrc(outside);
+      setReady(false);
       setSrcError(null);
       setUploadError(null);
     }
@@ -106,13 +122,24 @@ export function WallpaperFields({
   // (#1393): a wrong address, a site that's gone, one that isn't an image.
   // Asked for as the page itself asks for it.
   const [dead, setDead] = useState<string | null>(null);
+  // One that takes its time, so far (#1480).
+  const [slow, setSlow] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!outside) return;
     const picture = new Image();
-    picture.onload = () => setDead(null);
+    const waiting = setTimeout(() => setSlow(outside), SLOW_MS);
+    const arrived = () => {
+      clearTimeout(waiting);
+      setSlow(null);
+    };
+    picture.onload = () => {
+      arrived();
+      setDead(null);
+    };
     picture.onerror = () => {
+      arrived();
       // Blur, Dim and Fit go: the keyboard on one goes to the address, which
       // says why.
       if (root.current?.contains(document.activeElement)) focusWhereLost(() => box.current);
@@ -120,13 +147,36 @@ export function WallpaperFields({
     };
     picture.src = outside;
     return () => {
+      arrived();
       picture.onload = picture.onerror = null;
     };
   }, [outside]);
   const notLoading = !!outside && dead === outside;
+  const loading = !!outside && slow === outside && !notLoading;
 
   const wp: Wallpaper = value ?? { src: "", blur: 0, dim: 0, fit: "cover" };
+  // What's wrong with what's typed, if anything.
+  const wrongWith = (next: string): string | null =>
+    isWallpaperSrc(next)
+      ? null
+      : isColor(next)
+        ? "That's a color, not a picture. For a plain background, pick None above and set Background among the theme's colors."
+        : `Use an https:// image address${canUpload ? ", an upload" : ""} or a bundled pattern above.`;
+  // Said at a pause in the typing (#1480): it came only on Enter, or on leaving
+  // the box. Not of the start of an address, which is no mistake yet.
+  const typeSrc = (typed: string) => {
+    setSrc(typed);
+    clearErrors();
+    const next = onThisSite(typed.trim());
+    if (!next || next === value?.src || ["https://", `${window.location.origin}/`].some((start) => start.startsWith(next.toLowerCase()))) return;
+    pause.current = setTimeout(() => {
+      const wrong = wrongWith(next);
+      setSrcError(wrong);
+      setReady(!wrong);
+    }, PAUSE_MS);
+  };
   const commitSrc = () => {
+    forgetPause();
     const next = onThisSite(src.trim());
     if (!next) {
       setSrcError(null);
@@ -138,15 +188,9 @@ export function WallpaperFields({
       }
       return;
     }
-    if (!isWallpaperSrc(next)) {
-      setSrcError(
-        isColor(next)
-          ? "That's a color, not a picture. For a plain background, pick None above and set Background among the theme's colors."
-          : `Use an https:// image address${canUpload ? ", an upload" : ""} or a bundled pattern above.`
-      );
-      return;
-    }
-    setSrcError(null);
+    const wrong = wrongWith(next);
+    setSrcError(wrong);
+    if (wrong) return;
     if (next !== value?.src) {
       clearErrors();
       onChange({ ...wp, src: next, fit: fitAfterLeavingBundled(value) });
@@ -254,7 +298,7 @@ export function WallpaperFields({
             id={srcId}
             type="url"
             value={src}
-            onChange={(e) => setSrc(e.target.value)}
+            onChange={(e) => typeSrc(e.target.value)}
             onBlur={leaveSrc}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -270,7 +314,7 @@ export function WallpaperFields({
             // (whenFree.ts).
             data-text-kept={src.trim() !== ownSrc(value) ? "false" : undefined}
             aria-invalid={srcError ? true : undefined}
-            aria-describedby={srcError ? `${srcId}-error` : notLoading ? `${srcId}-dead` : `${srcId}-desc`}
+            aria-describedby={srcError ? `${srcId}-error` : ready || loading ? `${srcId}-note` : notLoading ? `${srcId}-dead` : `${srcId}-desc`}
             className="accent-focus min-w-0 flex-1 rounded-lg border border-fg/10 bg-fg/5 px-2.5 py-1.5 text-xs text-fg outline-none transition-colors placeholder:text-ink-40"
           />
           {canUpload && (
@@ -306,6 +350,10 @@ export function WallpaperFields({
         ) : uploadError ? (
           <p role="alert" className="text-xs text-status-down">
             {uploadError}
+          </p>
+        ) : ready || loading ? (
+          <p id={`${srcId}-note`} role="status" className="text-xs text-ink-60">
+            {ready ? "Press Enter, or leave the box, to use this address." : "Loading the picture…"}
           </p>
         ) : notLoading ? (
           <p id={`${srcId}-dead`} role="alert" className="text-xs text-status-warning-text">
