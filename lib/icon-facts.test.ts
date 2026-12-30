@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { hardlyShows, lightness, SIZE } from "../scripts/icon-facts.mjs";
 import data from "./icon-facts.json";
-import { FAINT_ICONS, pairOf, rightPair } from "./icon-facts";
+import { FAINT_ICONS, PNG_INSTEAD, REFUSED_ICONS, pairOf, rightPair } from "./icon-facts";
 import { isCdnIconSlug } from "./icon-cache";
 
 type RGB = [number, number, number];
@@ -61,8 +61,10 @@ describe("what was measured (icon-facts.json)", () => {
   it("is names the app can ask for, each on one card at most", () => {
     const all = [...FAINT_ICONS.dark, ...FAINT_ICONS.light];
     expect(new Set(all).size).toBe(all.length);
-    expect(all.filter((n) => !isCdnIconSlug(n))).toEqual([]);
+    expect([...all, ...PNG_INSTEAD, ...REFUSED_ICONS].filter((n) => !isCdnIconSlug(n))).toEqual([]);
     expect(FAINT_ICONS.dark).toEqual(expect.arrayContaining(["radarr", "paperless-ngx", "portainer", "github"]));
+    // One that's only a PNG (#1370).
+    expect(FAINT_ICONS.dark).toContain("drone");
     expect(FAINT_ICONS.light).toEqual(expect.arrayContaining(["portainer-dark", "github-light"]));
     // One that reads in both isn't in it.
     for (const n of ["plex", "jellyfin", "home-assistant", "grafana"]) expect(all).not.toContain(n);

@@ -3,23 +3,21 @@
 // An icon value is either:
 //  - a full URL (http/https) supplied by the user as a custom icon, or
 //  - a slug from the dashboard-icons set, a large community-maintained
-//    collection of self-hosted app/service logos (svg).
+//    collection of self-hosted app/service logos (an SVG, or a PNG where
+//    there's no SVG, #1370).
 //
 // Slugs resolve to this app's own proxy-cache route (#128), not the CDN: the
 // server fetches an icon once, stores it in the data volume, and serves it
 // locally from then on — so icons in use render offline and a CDN hiccup
-// can't blank them. Only the picker's BROWSE list (tree.json below) still
-// reaches the CDN directly, since browsing the whole set is inherently an
-// online activity.
+// can't blank them. The picker's list of names comes through it too, so no
+// browser asks the CDN for anything.
 const ICON_PROXY_BASE = "/api/icons/cdn";
 
 // CtrlCenter's own icon, which it serves itself.
 export const OWN_ICON = "/icon.svg";
 
-// Lightweight index of every available icon slug (the repo's tree.json lists
-// the svg filenames). Fetched once and cached for the admin icon browser.
-const ICON_TREE_URL =
-  "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/tree.json";
+// Every icon's name, for the admin's picker (app/api/icons/names).
+const ICON_NAMES_URL = "/api/icons/names";
 
 // Per-icon metadata; the `colors` field names the variant slugs to use on a
 // light or dark background (when an icon ships themed variants), so logos stay
@@ -47,27 +45,13 @@ export function loadIconMetadata(): Promise<IconMetadata> {
   return metadataPromise;
 }
 
-// How long the picker waits before asking for the list again when the CDN
-// refuses it (a 403 or a 5xx): jsDelivr sometimes turns a file down and
-// serves it a moment later (#1084, #1093).
-const TREE_RETRY_PAUSE_MS = 1_000;
-
+// Fetched once and kept for the life of the page.
 export async function fetchIconSlugs(): Promise<string[]> {
   if (cachedSlugs) return cachedSlugs;
-  let res = await fetch(ICON_TREE_URL);
-  if (res.status === 403 || res.status >= 500) {
-    await new Promise((resolve) => setTimeout(resolve, TREE_RETRY_PAUSE_MS));
-    res = await fetch(ICON_TREE_URL);
-  }
-  if (!res.ok) throw new Error("Failed to load icon list");
-  const tree = await res.json();
-  const svg: unknown = tree?.svg;
-  const cdn = Array.isArray(svg)
-    ? svg
-        .filter((f): f is string => typeof f === "string")
-        .map((f) => f.replace(/\.svg$/, ""))
-    : [];
-  cachedSlugs = cdn.sort();
+  const res = await fetch(ICON_NAMES_URL);
+  const names: unknown = res.ok ? (await res.json())?.names : null;
+  if (!Array.isArray(names)) throw new Error("Failed to load icon list");
+  cachedSlugs = names.filter((n): n is string => typeof n === "string");
   return cachedSlugs;
 }
 

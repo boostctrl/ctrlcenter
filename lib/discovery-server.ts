@@ -22,6 +22,7 @@ import { dockerPortsHost, listDockerServices } from "./services/docker";
 import { expandEnvRefs } from "./secrets";
 import { listNpmProxyHosts } from "./services/npm";
 import { getCdnIconMetadata } from "./icon-cache";
+import { REFUSED_ICONS } from "./icon-facts";
 import { writeFileAtomic } from "./config/files";
 import { readConfigInternal } from "./config";
 import { globalSingleton } from "./singleton";
@@ -95,7 +96,7 @@ export async function iconSetIndex(): Promise<IconIndex | null> {
     } catch {
       // A bad copy names nothing.
     }
-    state.icons = { source: text, index: iconIndexOf(parsed) };
+    state.icons = { source: text, index: iconIndexOf(parsed, REFUSED_ICONS) };
   }
   return state.icons.index;
 }

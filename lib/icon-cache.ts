@@ -11,12 +11,19 @@
 // SSRF posture: the upstream URL is a fixed template on one host; the only
 // caller-controlled part is the slug, validated to the CDN set's own shape
 // (lowercase alphanumerics and dashes). No redirect following.
+//
+// Most of the set's icons are drawings (SVG); some 800 exist only as a PNG
+// (#1370). A drawing is always asked for first, and a PNG only for a name the
+// set's own list has as nothing else, so an icon that has a drawing is never
+// kept as the lesser one because the CDN turned it down for a moment. The few
+// drawings known to be no use (PNG_INSTEAD) aren't asked for.
 
 import fs from "fs/promises";
 import path from "path";
-import { readCappedBytes } from "./fetch-body";
-import { FAINT_ICONS, rightPair } from "./icon-facts";
+import { readCapped, readCappedBytes } from "./fetch-body";
+import { FAINT_ICONS, PNG_INSTEAD, REFUSED_ICONS, rightPair } from "./icon-facts";
 import { log, hostOf, errorReason } from "./log";
+import { pngSize } from "./png";
 import { globalSingleton } from "./singleton";
 
 // Cached CDN icons live in their own subdir (not uploads/ — an upload's name
@@ -33,15 +40,19 @@ function cacheDir(): string {
   return path.join(/* turbopackIgnore: true */ path.dirname(configPath), "icons");
 }
 
-const CDN_SVG_BASE =
-  "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/svg";
-const CDN_METADATA_URL =
-  "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/metadata.json";
+const DASHBOARD_ICONS = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main";
 
-// Same per-file cap as uploaded icons; metadata.json is one big index and gets
-// its own generous bound.
+// The set's own files about itself, kept beside the icons: its index
+// (compactIconMetadata), and the list of the files it has, of which only the
+// names are kept (iconNames).
+type SetFile = { name: string; url: string; keep?: (text: string) => string };
+const METADATA: SetFile = { name: "metadata.json", url: `${DASHBOARD_ICONS}/metadata.json` };
+const NAMES: SetFile = { name: "names.json", url: `${DASHBOARD_ICONS}/tree.json`, keep: namesInTree };
+
+// Same per-file cap as uploaded icons; the set's own files are big indexes and
+// get their own generous bound.
 const MAX_CDN_ICON_BYTES = 512 * 1024;
-const MAX_METADATA_BYTES = 8 * 1024 * 1024;
+const MAX_SET_FILE_BYTES = 8 * 1024 * 1024;
 
 const FETCH_TIMEOUT_MS = 5_000;
 // How long to wait before asking again for an icon the CDN refused with a 403
@@ -61,10 +72,10 @@ const NEGATIVE_TTL_MS = 5 * 60_000;
 // it only ever bites under that abuse, where evicting the oldest failures is
 // the right trade: at worst an evicted bogus slug is re-fetched once.
 const MAX_NEGATIVE_ENTRIES = 4096;
-// How long a fetched metadata.json is considered fresh; after that the next
-// request revalidates it (and keeps serving the stale copy if the CDN is
+// How long the set's own files are considered fresh; after that the next
+// request revalidates them (and keeps serving the stale copy if the CDN is
 // unreachable — stale variants beat no variants).
-const METADATA_TTL_MS = 24 * 3_600_000;
+const SET_FILE_TTL_MS = 24 * 3_600_000;
 // Cap on concurrent upstream fetches: a cold icon-picker browse fans out ~120
 // tiles at once, and this server shouldn't stampede the CDN (or exhaust its
 // own sockets) relaying that.
@@ -108,13 +119,14 @@ export function isCdnIconSlug(slug: string): boolean {
 
 // Cross-request state, on globalThis because Next bundles lib/* per route
 // entry (see lib/config/store.ts): one in-flight map so concurrent requests for a
-// slug share a single upstream fetch, one negative cache, one metadata memo,
-// and one upstream-fetch semaphore.
+// slug share a single upstream fetch, one negative cache, the set's own files
+// as last read, and one upstream-fetch semaphore.
+export type CdnIcon = { bytes: Uint8Array; type: "image/svg+xml" | "image/png" };
 type IconCacheState = {
-  inflight: Map<string, Promise<Uint8Array | null>>;
+  inflight: Map<string, Promise<CdnIcon | null>>;
   negativeUntil: Map<string, number>;
-  metadata: { text: string; at: number } | null;
-  metadataInflight: Promise<string | null> | null;
+  files: Map<string, { text: string; at: number }>;
+  filesInflight: Map<string, Promise<string | null>>;
   active: number;
   waiters: (() => void)[];
   // Running total of cached-icon bytes (null until first computed by a scan),
@@ -127,8 +139,8 @@ type IconCacheState = {
 const state = globalSingleton<IconCacheState>("__ctrlcenterIconCache", () => ({
   inflight: new Map(),
   negativeUntil: new Map(),
-  metadata: null,
-  metadataInflight: null,
+  files: new Map(),
+  filesInflight: new Map(),
   active: 0,
   waiters: [],
   diskBytes: null,
@@ -182,8 +194,8 @@ async function writeFileAtomic(dest: string, data: Uint8Array | string): Promise
 }
 
 // Every cached icon with its size and mtime (the LRU key). Only `<slug>.svg`
-// files count toward the budget — metadata.json, temp files, and anything else
-// are ignored. Best-effort: an entry that races away between readdir and stat is
+// and `<slug>.png` files count toward the budget — the set's own files, temp
+// files, and anything else are ignored. Best-effort: an entry that races away between readdir and stat is
 // skipped. Returns [] when the cache dir doesn't exist yet.
 async function listCachedIcons(): Promise<
   { file: string; slug: string; size: number; mtimeMs: number }[]
@@ -196,7 +208,7 @@ async function listCachedIcons(): Promise<
   }
   const out: { file: string; slug: string; size: number; mtimeMs: number }[] = [];
   for (const name of names) {
-    if (!name.endsWith(".svg")) continue;
+    if (!/\.(svg|png)$/.test(name)) continue;
     const file = path.join(/* turbopackIgnore: true */ cacheDir(), name);
     try {
       const st = await fs.stat(file);
@@ -267,12 +279,24 @@ function touchOnServe(slug: string, file: string): void {
   fs.utimes(file, when, when).catch(() => {});
 }
 
-// One try at the CDN for an icon: validated and stored, its bytes; "again"
-// for a refusal worth one more try after a pause (a 403 or a 5xx, #1084); or
-// null when the upstream says no for good, or the response doesn't look like
-// the SVG it must be.
-async function fetchOnce(slug: string, file: string): Promise<Uint8Array | "again" | null> {
-  const url = `${CDN_SVG_BASE}/${slug}.svg`;
+// What a file is, by what's in it: a drawing, a PNG an icon can be, or neither
+// (a CDN's error page, one cut short, one too large to draw). By its name
+// alone it can't be told: ten of the set's .png files are drawings.
+function kindOf(bytes: Uint8Array): keyof typeof TYPES | null {
+  if (pngSize(bytes)) return "png";
+  const head = new TextDecoder().decode(bytes.subarray(0, 512)).trimStart();
+  return head.startsWith("<svg") || head.startsWith("<?xml") ? "svg" : null;
+}
+const TYPES = { svg: "image/svg+xml", png: "image/png" } as const;
+const KINDS = ["svg", "png"] as const;
+const iconFile = (slug: string, kind: keyof typeof TYPES) => path.join(/* turbopackIgnore: true */ cacheDir(), `${slug}.${kind}`);
+
+// One try at the CDN for an icon's file: validated and stored, the icon;
+// "again" for a refusal worth one more try after a pause (a 403 or a 5xx,
+// #1084); "none" when the set doesn't have it; or null when nothing came, or
+// something that isn't an icon.
+async function fetchOnce(slug: string, folder: keyof typeof TYPES): Promise<CdnIcon | "again" | "none" | null> {
+  const url = `${DASHBOARD_ICONS}/${folder}/${slug}.${folder}`;
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -281,24 +305,16 @@ async function fetchOnce(slug: string, file: string): Promise<Uint8Array | "agai
     if (!res.ok) {
       // Its error page isn't wanted: let the connection go.
       await res.body?.cancel().catch(() => undefined);
-      return res.status === 403 || res.status >= 500 ? "again" : null;
+      return res.status === 404 ? "none" : res.status === 403 || res.status >= 500 ? "again" : null;
     }
-    // Size + shape sanity: every icon in the set is a small SVG document. A
-    // CDN error page or truncated body must not be cached as an icon. The
-    // body is read through the cap, so an oversized one is cancelled once it
-    // passes it rather than buffered whole first (#479).
-    const bytes: Uint8Array | null = await readCappedBytes(res, MAX_CDN_ICON_BYTES);
-    const head = bytes ? new TextDecoder().decode(bytes.subarray(0, 512)).trimStart() : "";
-    if (
-      !bytes ||
-      bytes.byteLength === 0 ||
-      !(head.startsWith("<svg") || head.startsWith("<?xml"))
-    ) {
-      return null;
-    }
-    await writeFileAtomic(file, bytes);
+    // The body is read through the cap, so an oversized one is cancelled once
+    // it passes it rather than buffered whole first (#479).
+    const bytes = await readCappedBytes(res, MAX_CDN_ICON_BYTES);
+    const kind = bytes && kindOf(bytes);
+    if (!bytes || !kind) return null;
+    await writeFileAtomic(iconFile(slug, kind), bytes);
     await accountForWrite(bytes.byteLength);
-    return bytes;
+    return { bytes, type: TYPES[kind] };
   } catch (e) {
     // Network failure (offline, timeout): degrade — the client's
     // letter-avatar fallback takes over.
@@ -307,60 +323,72 @@ async function fetchOnce(slug: string, file: string): Promise<Uint8Array | "agai
   }
 }
 
-// Fetch one icon from the CDN, store it, return its bytes — or null, with the
-// slug negative-cached. A refusal is asked once more after a pause, with the
-// upstream slot let go meanwhile. Only a good copy is ever written, so a
+// The same, asked once more after a pause when it's refused, with the
+// upstream slot let go meanwhile.
+async function fetchFile(slug: string, folder: keyof typeof TYPES): Promise<CdnIcon | "again" | "none" | null> {
+  const got = await withUpstreamSlot(() => fetchOnce(slug, folder));
+  if (got !== "again") return got;
+  await new Promise((resolve) => setTimeout(resolve, RETRY_PAUSE_MS));
+  return withUpstreamSlot(() => fetchOnce(slug, folder));
+}
+
+// Fetch one icon from the CDN, store it, return it — or null, with the slug
+// negative-cached. Its drawing is asked for first, and its PNG only when the
+// set has no drawing of that name, or none that's any use. Only a good copy is ever written, so a
 // refusal never touches an icon already stored; and one stored is served from
 // disk without asking the CDN again (getCdnIcon).
-async function fetchAndStore(slug: string, file: string): Promise<Uint8Array | null> {
-  let got = await withUpstreamSlot(() => fetchOnce(slug, file));
-  if (got === "again") {
-    await new Promise((resolve) => setTimeout(resolve, RETRY_PAUSE_MS));
-    got = await withUpstreamSlot(() => fetchOnce(slug, file));
-  }
-  if (got && got !== "again") return got;
+async function fetchAndStore(slug: string): Promise<CdnIcon | null> {
+  let got = await fetchFile(slug, PNG_INSTEAD.has(slug) ? "png" : "svg");
+  if ((got === "none" || got === "again") && (await iconNames())?.png.has(slug)) got = await fetchFile(slug, "png");
+  if (got && typeof got === "object") return got;
   rememberNegative(slug);
   return null;
 }
 
-// One CDN icon's SVG bytes: from the disk cache when present, fetched-and-
-// cached on first use, null when the slug is invalid/unknown or the CDN is
-// unreachable with no cached copy.
-export async function getCdnIcon(slug: string): Promise<Uint8Array | null> {
+// One CDN icon: from the disk cache when present, fetched-and-cached on first
+// use, null when the slug is invalid/unknown or the CDN is unreachable with no
+// cached copy.
+export async function getCdnIcon(slug: string): Promise<CdnIcon | null> {
   if (!isCdnIconSlug(slug)) return null;
-  const file = path.join(/* turbopackIgnore: true */ cacheDir(), `${slug}.svg`);
-  try {
-    const bytes = await fs.readFile(file);
-    touchOnServe(slug, file);
-    return bytes;
-  } catch {
-    // Not cached yet.
+  for (const kind of KINDS) {
+    // One stored before it was known to be no use.
+    if (kind === "svg" && PNG_INSTEAD.has(slug)) continue;
+    const file = iconFile(slug, kind);
+    try {
+      const bytes = await fs.readFile(file);
+      touchOnServe(slug, file);
+      return { bytes, type: TYPES[kind] };
+    } catch {
+      // Not cached yet.
+    }
   }
   if (Date.now() < (state.negativeUntil.get(slug) ?? 0)) return null;
   let pending = state.inflight.get(slug);
   if (!pending) {
-    pending = fetchAndStore(slug, file).finally(() => state.inflight.delete(slug));
+    pending = fetchAndStore(slug).finally(() => state.inflight.delete(slug));
     state.inflight.set(slug, pending);
   }
   return pending;
 }
 
-const metadataFile = () => path.join(/* turbopackIgnore: true */ cacheDir(), "metadata.json");
+// --- The set's own files ---
 
-// The metadata from the CDN, stored; null when it can't be had. A refusal
+const setFilePath = (file: SetFile) => path.join(/* turbopackIgnore: true */ cacheDir(), file.name);
+
+// One of them from the CDN, stored; null when it can't be had. A refusal
 // (a 403 or a 5xx) is asked once more after a pause, as an icon's is
 // (#1084, #1093).
-async function fetchMetadata(): Promise<string | null> {
-  const got = await fetchMetadataOnce();
+async function fetchSetFile(file: SetFile): Promise<string | null> {
+  const got = await fetchSetFileOnce(file);
   if (got !== "again") return got;
   await new Promise((resolve) => setTimeout(resolve, RETRY_PAUSE_MS));
-  const again = await fetchMetadataOnce();
+  const again = await fetchSetFileOnce(file);
   return again === "again" ? null : again;
 }
 
-async function fetchMetadataOnce(): Promise<string | null | "again"> {
+async function fetchSetFileOnce(file: SetFile): Promise<string | null | "again"> {
   try {
-    const res = await fetch(CDN_METADATA_URL, {
+    const res = await fetch(file.url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       redirect: "error",
     });
@@ -368,57 +396,97 @@ async function fetchMetadataOnce(): Promise<string | null | "again"> {
       await res.body?.cancel().catch(() => undefined);
       return res.status === 403 || res.status >= 500 ? "again" : null;
     }
-    const text = await res.text();
-    if (text.length === 0 || text.length > MAX_METADATA_BYTES) return null;
+    const text = await readCapped(res, MAX_SET_FILE_BYTES);
+    if (!text) return null;
     JSON.parse(text); // must be valid JSON, not an error page
-    await writeFileAtomic(metadataFile(), text);
-    return text;
+    const kept = file.keep ? file.keep(text) : text;
+    await writeFileAtomic(setFilePath(file), kept);
+    return kept;
   } catch (e) {
-    log.debug("icon metadata fetch failed", { reason: errorReason(e) });
+    log.debug("icon set file fetch failed", { file: file.name, reason: errorReason(e) });
     return null;
   }
 }
 
-// The icon set's metadata.json (theme-variant index) as text: served from
-// memory while fresh, revalidated from the CDN after METADATA_TTL_MS, and
-// falling back to whatever disk copy exists when the CDN is unreachable —
-// null only when there has never been a successful fetch.
-export async function getCdnIconMetadata(): Promise<string | null> {
-  if (state.metadata && Date.now() - state.metadata.at < METADATA_TTL_MS) {
-    return state.metadata.text;
-  }
+// One of the set's files as text: served from memory while fresh, revalidated
+// from the CDN after SET_FILE_TTL_MS, and falling back to whatever disk copy
+// exists when the CDN is unreachable — null only when there has never been a
+// successful fetch.
+async function readSetFile(file: SetFile): Promise<string | null> {
+  const held = state.files.get(file.name);
+  if (held && Date.now() - held.at < SET_FILE_TTL_MS) return held.text;
   // A fresh-enough disk copy (from a previous process) avoids refetching on
   // every boot; its mtime is the fetch time.
   try {
-    const stat = await fs.stat(metadataFile());
-    if (Date.now() - stat.mtimeMs < METADATA_TTL_MS) {
-      const text = await fs.readFile(metadataFile(), "utf8");
-      state.metadata = { text, at: stat.mtimeMs };
+    const stat = await fs.stat(setFilePath(file));
+    if (Date.now() - stat.mtimeMs < SET_FILE_TTL_MS) {
+      const text = await fs.readFile(setFilePath(file), "utf8");
+      state.files.set(file.name, { text, at: stat.mtimeMs });
       return text;
     }
   } catch {
     // No disk copy yet.
   }
-  if (!state.metadataInflight) {
-    state.metadataInflight = fetchMetadata().finally(() => {
-      state.metadataInflight = null;
-    });
+  let pending = state.filesInflight.get(file.name);
+  if (!pending) {
+    pending = fetchSetFile(file).finally(() => state.filesInflight.delete(file.name));
+    state.filesInflight.set(file.name, pending);
   }
-  const fetched = await state.metadataInflight;
+  const fetched = await pending;
   if (fetched !== null) {
-    state.metadata = { text: fetched, at: Date.now() };
+    state.files.set(file.name, { text: fetched, at: Date.now() });
     return fetched;
   }
   // Offline / CDN down: serve the stale disk copy when one exists, and
   // remember it in memory with a short-lived stamp so the next TTL check
   // retries the CDN soon rather than pinning stale data for a day.
   try {
-    const text = await fs.readFile(metadataFile(), "utf8");
-    state.metadata = { text, at: Date.now() - METADATA_TTL_MS + NEGATIVE_TTL_MS };
+    const text = await fs.readFile(setFilePath(file), "utf8");
+    state.files.set(file.name, { text, at: Date.now() - SET_FILE_TTL_MS + NEGATIVE_TTL_MS });
     return text;
   } catch {
     return null;
   }
+}
+
+// The icon set's metadata.json (theme-variant index).
+export function getCdnIconMetadata(): Promise<string | null> {
+  return readSetFile(METADATA);
+}
+
+// The names in the set's list of files, by whether each is a drawing or only a
+// PNG, without the few the app won't serve (REFUSED_ICONS).
+function namesInTree(text: string): string {
+  const tree = JSON.parse(text) as { svg?: unknown; png?: unknown } | null;
+  const names = (files: unknown, kind: string) =>
+    (Array.isArray(files) ? files : [])
+      .filter((f): f is string => typeof f === "string" && f.endsWith(`.${kind}`))
+      .map((f) => f.slice(0, -kind.length - 1))
+      .filter((name) => isCdnIconSlug(name) && !REFUSED_ICONS.has(name))
+      .sort();
+  const svg = names(tree?.svg, "svg");
+  // (PNG_INSTEAD's have a drawing in the list, and are found by it.)
+  if (svg.length === 0) throw new Error("no names in the icon set's list");
+  const drawn = new Set(svg);
+  return JSON.stringify({ svg, png: names(tree?.png, "png").filter((name) => !drawn.has(name)) });
+}
+
+let namesMemo: { source: string; names: IconNames } | null = null;
+export type IconNames = { svg: ReadonlySet<string>; png: ReadonlySet<string> };
+
+// The set's names, or null when its list has never been had.
+export async function iconNames(): Promise<IconNames | null> {
+  const text = await readSetFile(NAMES);
+  if (text === null) return null;
+  if (namesMemo?.source !== text) {
+    try {
+      const { svg, png } = JSON.parse(text) as { svg: string[]; png: string[] };
+      namesMemo = { source: text, names: { svg: new Set(svg), png: new Set(png) } };
+    } catch {
+      return null; // a copy on disk that isn't ours
+    }
+  }
+  return namesMemo.names;
 }
 
 // What a page needs of the icon set: from metadata.json, which slugs have

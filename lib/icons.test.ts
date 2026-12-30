@@ -1,35 +1,27 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetModules();
 });
 
-const tree = () => new Response(JSON.stringify({ svg: ["sonarr.svg", "plex.svg"] }), { status: 200 });
-
-// The picker's list of every icon comes from the CDN in the browser. A
-// refusal there (a 403 or a 5xx) is asked once more after a pause, as the
-// icons themselves are (#1084, #1093).
+// The picker's list of every icon, from this server (app/api/icons/names).
 describe("the picker's icon list", () => {
-  it.each([403, 502])("is asked for once more after a refusal (%i)", async (status) => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response("refused", { status })).mockResolvedValueOnce(tree());
+  it("is asked for once", async () => {
+    const fetchMock = vi.fn(async (_url: string) => Response.json({ names: ["ghost", "plex"] }));
     vi.stubGlobal("fetch", fetchMock);
     const { fetchIconSlugs } = await import("./icons");
-    const got = fetchIconSlugs();
-    while (vi.getTimerCount() === 0) await new Promise((r) => setImmediate(r));
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(await got).toEqual(["plex", "sonarr"]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await fetchIconSlugs()).toEqual(["ghost", "plex"]);
+    expect(await fetchIconSlugs()).toEqual(["ghost", "plex"]);
+    expect(fetchMock.mock.calls).toEqual([["/api/icons/names"]]);
   });
 
-  it("says it couldn't load after a 404, without asking again", async () => {
-    const fetchMock = vi.fn(async () => new Response("no", { status: 404 }));
-    vi.stubGlobal("fetch", fetchMock);
+  it("says when it couldn't be had, and asks again the next time", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Couldn't get the icon list" }, { status: 502 })));
     const { fetchIconSlugs } = await import("./icons");
     await expect(fetchIconSlugs()).rejects.toThrow("Failed to load icon list");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ names: ["plex"] })));
+    expect(await fetchIconSlugs()).toEqual(["plex"]);
   });
 });
 

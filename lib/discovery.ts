@@ -163,7 +163,7 @@ export function caddyAddress(labels: Record<string, string>): string | null {
 
 // The dashboard-icons set by name and alias, squashed ("Home Assistant",
 // "home-assistant" and "homeassistant" are one), built from its
-// metadata.json.
+// metadata.json, without the few this server doesn't serve (REFUSED_ICONS).
 export type IconIndex = Map<string, string>;
 
 const squash = (v: string): string => v.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -183,10 +183,10 @@ export function namesItself(slug: string, alias: string): boolean {
   return words.length >= 2 && a === words.map((w) => w[0]).join("");
 }
 
-export function iconIndexOf(metadata: unknown): IconIndex {
+export function iconIndexOf(metadata: unknown, refused: ReadonlySet<string> = new Set()): IconIndex {
   const index: IconIndex = new Map();
   if (!metadata || typeof metadata !== "object") return index;
-  const entries = Object.entries(metadata as Record<string, unknown>);
+  const entries = Object.entries(metadata as Record<string, unknown>).filter(([slug]) => !refused.has(slug));
   for (const [slug] of entries) index.set(squash(slug), slug);
   for (const [slug, entry] of entries) {
     const aliases = (entry as { aliases?: unknown } | null)?.aliases;

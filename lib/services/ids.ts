@@ -337,8 +337,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     legacyEnv: "CTRLCENTER_TAUTULLI_KEY",
     group: "Media",
     tagline: "Plex activity",
-    // None: dashboard-icons dropped Tautulli's (#614), so its letter shows.
-    icon: "",
+    icon: "tautulli",
     images: ["tautulli"],
     webPorts: [8181],
     liveMs: 5_000,

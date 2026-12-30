@@ -191,8 +191,9 @@ export function Apps() {
             <strong>Icons</strong> are matched by name against the
             dashboard-icons project. The server fetches each icon once and
             keeps a copy in its data folder, so every icon in use keeps
-            rendering with no internet at all — only <em>browsing</em> the
-            full set in the icon picker needs a connection. An icon too dark
+            rendering with no internet at all — only one it hasn&apos;t
+            shown before, and the icon picker&apos;s list the first time,
+            need a connection. An icon too dark
             to show on a dark card, or too pale for a light one, has a thin
             edge there. On a fully offline install you can still upload your
             own: PNG, JPG, WebP, GIF, SVG, or ICO up to 512&nbsp;KB,

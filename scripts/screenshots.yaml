@@ -4,7 +4,7 @@
 # so their status checks come back up; integrations are added by the script,
 # pointed at the sample services (scripts/fake-services.mjs). The countdown's
 # dates are set by the script, relative to the day it runs. Every icon is one
-# the dashboard-icons set has as an SVG: a name it doesn't have shows as a
+# the dashboard-icons set has: a name it doesn't have shows as a
 # letter (#614).
 schemaVersion: 3
 settings:

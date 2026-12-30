@@ -130,6 +130,8 @@ const ROUTES: Record<string, Case> = {
   "GET /api/icons/[name]": anyone(404, { params: { name: "none.png" } }),
   "GET /api/icons/cdn/[slug]": anyone(404, { params: { slug: "none" } }),
   "GET /api/icons/metadata": anyone(200),
+  // The admin's picker's list, which can't be had here.
+  "GET /api/icons/names": admins(502),
   "GET /api/fonts/[id]": anyone(404, id("uploadnone")),
 
   // By a token of their own, in the address.

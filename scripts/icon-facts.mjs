@@ -6,14 +6,18 @@
 //             hardly show on a light one (#1328). Each gets a thin edge there.
 //   swapped   the icons whose two files the set's index has the wrong way
 //             round (#1304): it calls light the one drawn for a light page.
+//   asPng     the icons whose SVG is too large to serve, or one a browser
+//             can't draw, and whose PNG is fine: that's served (#1370).
+//   refused   the icons with neither, so nothing offers them.
 //
 //   node scripts/icon-facts.mjs [--cache DIR]
 //
 //   --cache DIR   keep the icons there, and read the ones it has. Without it
-//                 all of them are downloaded again, about 70 MB in 5 minutes.
+//                 all of them are downloaded again, about 120 MB in 7 minutes.
 //
 // It reads dashboard-icons (Apache 2.0) where the app does, on jsDelivr: the
-// list of its files (tree.json), its index (metadata.json) and each SVG. Run
+// list of its files (tree.json), its index (metadata.json) and each SVG, or
+// the PNG of a name that has no SVG. Run
 // it when an icon someone uses shows badly or in the wrong one of its two
 // files, or for the icons the set has added; the names are sorted, so the
 // diff says what changed. An icon it couldn't read this time keeps what it
@@ -160,20 +164,30 @@ async function main(argv) {
     const file = cache && path.join(cache, name);
     if (file && fs.existsSync(file)) return fs.readFileSync(file);
     const bytes = await download(name);
-    if (file) fs.writeFileSync(file, bytes);
+    if (file) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, bytes);
+    }
     return bytes;
   };
   // Loaded here, so that a test of the measuring needs no browser.
   const { launchBrowser } = await import("./page-check.mjs");
   const { pairOf } = await import("../lib/icon-facts.ts");
+  const { pngSize } = await import("../lib/png.ts");
 
   // The list and the index are read anew each time.
   const index = JSON.parse(await download("metadata.json"));
   // The index names files the list doesn't have, and some of them are there.
   const pairs = Object.entries(index).filter(([, entry]) => entry?.colors);
-  const files = new Set(JSON.parse(await download("tree.json")).svg.map((f) => f.replace(/\.svg$/, "")));
+  const tree = JSON.parse(await download("tree.json"));
+  const files = new Set(tree.svg.map((f) => f.replace(/\.svg$/, "")));
+  const drawn = new Set(files);
+  for (const f of tree.png) files.add(f.replace(/\.png$/, ""));
+  const pngs = new Set([...files].filter((name) => !drawn.has(name)));
   for (const [slug, { colors }] of pairs) for (const name of [slug, colors.light, colors.dark]) if (name) files.add(name);
   const unread = new Map();
+  const refused = new Set();
+  const asPng = new Set();
   const queue = [...files];
   const faint = { dark: new Set(), light: new Set() };
   const light = new Map();
@@ -181,14 +195,29 @@ async function main(argv) {
   const browser = await launchBrowser();
   try {
     const page = await browser.newPage();
+    // A file's pixels, when it's one the app serves with something drawn on
+    // it. The set has PNGs under a .svg name and the other way round, so the
+    // bytes say which it is.
+    const pixelsOf = async (file) => {
+      const type = pngSize(file) ? "image/png" : /^\s*<(svg|\?xml)/.test(file.subarray(0, 512).toString()) ? "image/svg+xml" : null;
+      if (!type || file.length > MAX_BYTES) return null;
+      const pixels = await page.evaluate(draw, [file.toString("base64"), type, SIZE]);
+      const px = pixels && Buffer.from(pixels, "base64");
+      return px && inkOf(px).includes(true) ? px : null;
+    };
     const worker = async () => {
       for (let name = queue.pop(); name; name = queue.pop()) {
         try {
-          const svg = await read(`${name}.svg`);
-          if (svg.length > MAX_BYTES) throw new Error("larger than the app serves");
-          const pixels = await page.evaluate(draw, [svg.toString("base64"), SIZE]);
-          if (!pixels) throw new Error("not a picture a browser draws");
-          const px = Buffer.from(pixels, "base64");
+          let px = pngs.has(name) ? null : await pixelsOf(await read(`svg/${name}.svg`));
+          if (!px) {
+            const png = await read(`png/${name}.png`);
+            px = pngs.has(name) || pngSize(png) ? await pixelsOf(png) : null;
+            if (px && !pngs.has(name)) asPng.add(name);
+            if (!px) {
+              refused.add(name);
+              continue;
+            }
+          }
           for (const card of ["dark", "light"]) if (hardlyShows(px, card)) faint[card].add(name);
           light.set(name, lightness(px));
         } catch (e) {
@@ -217,10 +246,14 @@ async function main(argv) {
   const facts = {
     faint: { dark: lines(faint.dark), light: lines(faint.light) },
     swapped: Object.fromEntries(Object.entries(swapped).sort(([a], [b]) => (a < b ? -1 : 1)).map(([pair, slugs]) => [pair, lines(slugs)])),
+    asPng: lines(asPng),
+    refused: lines(refused),
   };
   fs.writeFileSync(OUT, `${JSON.stringify(facts, null, 2)}\n`);
   console.log(`${light.size} icons measured: ${faint.dark.size} hardly show on a dark card, ${faint.light.size} on a light one, and ${Object.values(swapped).flat().length} have their two files the wrong way round.`);
   console.log(`${path.relative(process.cwd(), OUT)}: ${(fs.statSync(OUT).size / 1024).toFixed(1)} KB`);
+  if (asPng.size) console.log(`Served as a PNG (${asPng.size}): ${[...asPng].sort().join(" ")}`);
+  if (refused.size) console.log(`Not served (${refused.size}): ${[...refused].sort().join(" ")}`);
   if (unread.size) console.log(`Not measured (${unread.size}):\n${[...unread].map(([name, why]) => `  ${name}: ${why}`).join("\n")}`);
   return 0;
 }
@@ -232,9 +265,9 @@ function lines(names) {
   return Object.keys(by).sort().map((letter) => by[letter].join(" "));
 }
 
-// In the browser: an SVG drawn as large as it fits, its pixels in base64.
-async function draw([svg, size]) {
-  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(svg), (c) => c.charCodeAt(0))], { type: "image/svg+xml" }));
+// In the browser: a picture drawn as large as it fits, its pixels in base64.
+async function draw([file, type, size]) {
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(file), (c) => c.charCodeAt(0))], { type }));
   try {
     const img = new Image();
     img.src = url;

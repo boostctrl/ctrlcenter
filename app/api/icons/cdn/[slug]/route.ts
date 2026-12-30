@@ -12,17 +12,17 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  const bytes = await getCdnIcon(slug);
-  if (!bytes) {
+  const icon = await getCdnIcon(slug);
+  if (!icon) {
     return NextResponse.json(
       { error: "Not found" },
       // A miss can be transient (offline, CDN hiccup) — don't let caches pin it.
       { status: 404, headers: { "Cache-Control": "no-store" } }
     );
   }
-  return new NextResponse(Buffer.from(bytes), {
+  return new NextResponse(Buffer.from(icon.bytes), {
     headers: {
-      "Content-Type": "image/svg+xml",
+      "Content-Type": icon.type,
       // The upstream ref (@main) is mutable but changes rarely; a week in the
       // browser cache is a fine trade — the disk copy is authoritative.
       "Cache-Control": "public, max-age=604800",

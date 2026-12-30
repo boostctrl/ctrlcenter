@@ -25,9 +25,9 @@ export function contentSecurityPolicy(nonce: string, isDev: boolean): string {
     "font-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     scriptSrc,
-    // Client-side weather (Open-Meteo), per-visitor location auto-detection (IP
-    // lookup + reverse geocoding), and the icon index/metadata fetches.
-    "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://ipwho.is https://api.bigdatacloud.net https://cdn.jsdelivr.net",
+    // Client-side weather (Open-Meteo) and per-visitor location auto-detection
+    // (IP lookup + reverse geocoding).
+    "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://ipwho.is https://api.bigdatacloud.net",
   ].join("; ");
 }
 

@@ -1,6 +1,7 @@
 // What the server adds to the icon set's index before a page gets it
 // (lib/icon-cache.ts): which icons hardly show on a dark card or on a light
-// one, and which pairs the index has the wrong way round. Measured from the
+// one, which pairs the index has the wrong way round, and which have a drawing
+// the app can't serve (#1370). Measured from the
 // drawings by scripts/icon-facts.mjs, which says when to run it again, and
 // shipped as names (icon-facts.json). An icon the set has added since isn't
 // in it, and is drawn as it comes.
@@ -19,6 +20,14 @@ export function pairOf(slug: string, { light, dark }: Pair): string {
 const names = (lines: string[]) => lines.flatMap((line) => line.split(" "));
 
 const swapped = new Map(Object.entries(data.swapped as Record<string, string[]>).map(([pair, lines]) => [pair, new Set(names(lines))]));
+
+// The icons whose drawing is too large to serve, or one a browser can't draw:
+// their PNG is served in its place.
+export const PNG_INSTEAD: ReadonlySet<string> = new Set(names(data.asPng));
+
+// The icons whose PNG is no better: they'd show as a letter, so nothing offers
+// them.
+export const REFUSED_ICONS: ReadonlySet<string> = new Set(names(data.refused));
 
 // The icons that hardly show, by the card they hardly show on.
 export const FAINT_ICONS: Record<"dark" | "light", string[]> = { dark: names(data.faint.dark), light: names(data.faint.light) };

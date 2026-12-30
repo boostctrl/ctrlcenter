@@ -171,9 +171,9 @@ keep the surrounding deployment safe.
   weather starts out local; **Admin → General → Weather** has a switch to
   turn that lookup off, and a visitor who sets a location themselves is never
   looked up again. *Use my location* asks `api.bigdatacloud.net` for a place
-  name, and the city search asks Open-Meteo's geocoder. The admin's icon
-  picker loads the icon index from `cdn.jsdelivr.net`; the icons themselves
-  are served from this server's cache. The content-security policy
+  name, and the city search asks Open-Meteo's geocoder. Icons, and the
+  icon picker's list of them, come from this server, which fetches them from
+  `cdn.jsdelivr.net` and keeps them. The content-security policy
   (`lib/csp.ts`) allows exactly these hosts and no others.
 - **Exposing the portal to the internet.** A VPN or tunnel (Tailscale,
   WireGuard, Cloudflare Tunnel) is still the smallest attack surface, but a
