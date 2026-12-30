@@ -312,16 +312,17 @@ export function Security() {
           <strong>Recent activity</strong>, in Admin → Security, lists
           sign-ins and failed attempts, sign-outs, sessions ended, password
           and two-factor changes, confirmations, exports with secrets, a
-          new address or credentials for an integration or an alert
-          channel, naming which, and dashboard actions; accounts and groups
-          added, changed or removed, a password reset, a sign-in provider
+          new address or credentials for an integration, naming which, a
+          change to an alert channel, and dashboard actions; accounts and
+          groups added, changed or removed, a password reset, a sign-in provider
           changed, connected or disconnected, passkeys added or removed,
           one-time sign-in links made and used, API tokens made, revoked or
           used from a new address, a session used from a new address, a
           stored secret revealed, the encryption key replaced and an old
-          config copy deleted. Each says where it came from. Alert channels with <em>Security</em> on are told about a
-          sign-in from a new address, a lockout, the second factor or
-          password changing, and actions turned on. A sign-in whose address
+          config copy deleted. Each says where it came from. Alert channels
+          with <em>Security</em> on are told about a sign-in from a new
+          address, a lockout, the second factor or password changing, actions
+          turned on, and a change to where or when these are sent. A sign-in whose address
           CtrlCenter can&apos;t tell (run outside the Docker image with{" "}
           <Code>TRUSTED_PROXY_HOPS</Code> at 0, say) is never called new;
           the checklist says instead that it can&apos;t warn of one, and how

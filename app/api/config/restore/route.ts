@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAdminRequest } from "@/lib/api-auth";
+import { viewerOf } from "@/lib/api-auth";
+import { noteChannelChanges } from "@/lib/channel-changes";
 import { readConfigInternal, replaceConfig, stripAuth } from "@/lib/config";
 import { requireRecentAuth } from "@/lib/reauth";
 import { migrateConfig, NewerConfigError } from "@/lib/config-migrate";
-import { bundledOutageNotesSchema, configSchema, importListError, type AuthConfig, type WidgetInstance } from "@/lib/schema";
+import { bundledOutageNotesSchema, configSchema, importListError, type AuthConfig, type Settings, type WidgetInstance } from "@/lib/schema";
 import { flush, importOutageNotes, loadHistory } from "@/lib/status-history";
 import { bundledIconsProblem, leftOutWords, sanitizeBundledFonts, sanitizeBundledIcons, writeBundledFiles } from "@/lib/uploads";
 import { accountsOf } from "@/lib/accounts";
@@ -52,14 +53,16 @@ async function letFinish(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   let auth: AuthConfig;
+  let before: Settings;
   try {
-    ({ auth } = await readConfigInternal());
+    ({ auth, settings: before } = await readConfigInternal());
   } catch (e) {
     // What the proxy would have said, and as seldom in the log (#264).
     noteUnreadable(e);
     return NextResponse.json({ error: "The configuration couldn't be read" }, { status: 503 });
   }
-  if (!(await isAdminRequest(request, auth))) {
+  const viewer = await viewerOf(request, auth);
+  if (!viewer?.isAdmin) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   // Step-up (#366): a restore replaces everything, credentials included.
@@ -168,6 +171,8 @@ export async function POST(request: NextRequest) {
     log.error(`A backup wasn't restored, as the disk is full: ${errorReason(e)}`);
     return NextResponse.json({ error: "There's no room on the server's disk for that backup, so nothing was changed. Free some space, then import it again." }, { status: 507 });
   }
+  // The channels as they were are told what the file changed about them.
+  await noteChannelChanges(request, viewer.account.id, config.settings, before);
   const ids = accountsOf(config.auth).map((u) => u.id);
   await importAccountPrefs(prefs, ids);
   // An account the file doesn't have takes its preferences with it (#654).

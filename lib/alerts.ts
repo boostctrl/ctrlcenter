@@ -45,6 +45,7 @@ import { sampleNotification, sampleUrls, type SampleId } from "./notification-sa
 import { quietKindOf, quietUntil } from "./quiet-hours";
 import { holdUntil, likeTogether } from "./webhook-digest";
 import type { QuietKind } from "./schema";
+import { sendsAlike } from "./reauth-targets";
 
 // Outbound alerting. The background poller (lib/status-poller.ts) feeds
 // each tick's results through here; we detect down/recovery transitions and
@@ -1814,9 +1815,22 @@ export async function sendNotificationNow(
   config: AlertConfig,
   c: NotificationContent,
   ctx: NotificationContext,
-  takes: (ch: AlertChannel) => boolean
+  takes: (ch: AlertChannel) => boolean,
+  // The channels as they are now. One still going to the same place has the
+  // notice in its log, where a failure is looked for; one moved since hasn't,
+  // as it would read as how the new address does.
+  now: readonly AlertChannel[]
 ): Promise<ChannelResult[]> {
-  return Promise.all(activeChannels(config).filter(takes).map((ch) => emailOnce(ch, c, ctx)));
+  return Promise.all(
+    activeChannels(config)
+      .filter(takes)
+      .map(async (ch) => {
+        const out: Outgoing = { kind: "notification", content: c, ctx };
+        const { ok, detail } = await deliver(ch, out);
+        if (now.some((n) => sendsAlike(n, ch))) await recordDelivery(ch.id, { at: Date.now(), what: titleOf(out), outcome: ok ? "sent" : "failed", detail });
+        return { ok, detail };
+      })
+  );
 }
 
 // Relay one free-form notification (#204) out to every active channel that

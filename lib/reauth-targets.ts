@@ -127,17 +127,55 @@ export function alertChannelsDropSecurity(next: ChannelSecurity[], stored: Chann
 // other hours, or drop them. A channel without them may be edited freely.
 type ChannelRoutes = ChannelCredentials &
   ChannelSecurity & { quiet?: QuietHours; format?: string; smtp?: { from?: string; secure?: boolean } };
+const carries = (c: ChannelSecurity) => c.enabled && c.onSecurity;
+const sentAs = (c: ChannelRoutes) => JSON.stringify([c.format ?? null, (c.smtp?.from ?? "").trim(), c.smtp?.secure ?? null]);
+const heldBy = (q: QuietHours | undefined) => (q?.enabled && q.hold.includes("security") ? JSON.stringify([q.start, q.end, q.drop]) : null);
 export function alertChannelsDivertSecurity(next: ChannelRoutes[], stored: ChannelRoutes[]): boolean {
-  const carried = stored.filter((c) => c.enabled && c.onSecurity);
+  const carried = stored.filter(carries);
   const kept = next.filter((c) => carried.some((was) => was.id === c.id));
   if (alertChannelsCredentialsChanged(kept, carried).length > 0) return true;
-  const how = (c: ChannelRoutes) => JSON.stringify([c.format ?? null, (c.smtp?.from ?? "").trim(), c.smtp?.secure ?? null]);
-  if (kept.some((c) => how(c) !== how(carried.find((was) => was.id === c.id)!))) return true;
-  const held = (q: QuietHours | undefined) => (q?.enabled && q.hold.includes("security") ? JSON.stringify([q.start, q.end, q.drop]) : null);
   return kept.some((c) => {
-    const now = held(c.quiet);
-    return now !== null && now !== held(carried.find((was) => was.id === c.id)!.quiet);
+    const was = carried.find((o) => o.id === c.id)!;
+    return sentAs(c) !== sentAs(was) || (heldBy(c.quiet) !== null && heldBy(c.quiet) !== heldBy(was.quiet));
   });
+}
+
+// The channels whose quiet hours hold the Security notifications: a new time
+// zone for the site moves those hours, as a change to the hours does.
+export function alertChannelsHoldSecurity<T extends ChannelRoutes>(channels: T[]): T[] {
+  return channels.filter((c) => carries(c) && heldBy(c.quiet) !== null);
+}
+
+// Whether a channel goes to the same place in the same way in both lists, so
+// what became of a send through the one holds for the other.
+export function sendsAlike(a: ChannelRoutes, b: ChannelRoutes): boolean {
+  return a.id === b.id && alertChannelsCredentialsChanged([a], [b]).length === 0 && sentAs(a) === sentAs(b);
+}
+
+// What a save, a restore or an import changes about the channels, for Recent
+// activity and the Security notification to say: each channel's address or
+// credentials, or that it's new, and whatever changes where, when or whether
+// it sends the Security notifications. A channel and what changed, in a few
+// words, in the order of the list. `zone`: the site's time
+// zone changed with it.
+export type ChannelChange<T> = { channel: T; what: string };
+export function alertChannelChanges<T extends ChannelRoutes>(next: T[], stored: T[], { zone = false } = {}): ChannelChange<T>[] {
+  const changed = new Set(alertChannelsCredentialsChanged(next, stored).map((c) => c.id));
+  const kept = next.flatMap((c): ChannelChange<T>[] => {
+    const was = stored.find((o) => o.id === c.id);
+    if (!was) return changed.has(c.id) ? [{ channel: c, what: "added" }] : [];
+    const what: string[] = [];
+    if (changed.has(c.id)) what.push("address or credentials");
+    if (carries(was)) {
+      if (sentAs(c) !== sentAs(was)) what.push("how it sends");
+      if (!carries(c)) what.push("no longer sends security notifications");
+      else if (heldBy(c.quiet) !== heldBy(was.quiet)) what.push("quiet hours");
+      else if (zone && heldBy(c.quiet) !== null) what.push("quiet hours, by the site's new time zone");
+    } else if (carries(c)) what.push("now sends security notifications");
+    return what.length > 0 ? [{ channel: c, what: what.join(", ") }] : [];
+  });
+  const gone = stored.filter((was) => carries(was) && !next.some((c) => c.id === was.id));
+  return [...kept, ...gone.map((channel) => ({ channel, what: "removed" }))];
 }
 
 // Whether a button list changes where an outbound button (#546) sends its

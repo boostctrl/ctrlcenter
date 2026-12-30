@@ -189,6 +189,9 @@ describe("POST /api/config/import", () => {
     const p = (await res.json()) as ImportPreview;
     expect(p.files.map((f) => f.as)).toEqual(["Uptime Kuma backup", "Browser bookmarks"]);
     const fresh = await adminSession();
+    const { listSecurityEvents } = await import("@/lib/security-events");
+    const changes = async () => (await listSecurityEvents(200)).filter((e) => e.kind === "integration.changed" || e.kind === "channel.changed");
+    const before = (await changes()).length;
     const added = await add({ apps: p.apps, bookmarks: p.bookmarks, channels: p.channels }, fresh);
     expect(await added.json()).toEqual({ apps: 1, bookmarks: 1, integrations: 0, channels: 1, cards: 0 });
     const { readConfigInternal } = await import("@/lib/config");
@@ -197,6 +200,9 @@ describe("POST /api/config/import", () => {
     expect(config.apps.find((a) => a.name === "Router")).toMatchObject({ url: "http://192.168.1.1", checkType: "icmp", interval: 2, monitor: true, onBoards: false });
     expect(config.bookmarks).toEqual([expect.objectContaining({ name: "Docs", url: "https://docs.lan" })]);
     expect(config.settings.alerts.channels).toEqual([expect.objectContaining({ type: "telegram", name: "Phone", token: "1:a", chatId: "-5", onDown: true })]);
+    // Said of the channel, and of no integration, as none came with it.
+    const since = (await changes()).slice(0, -before || undefined);
+    expect(since.map((e) => [e.kind, e.detail])).toEqual([["channel.changed", "Phone (added)"]]);
   });
 
   // #657: past a limit, the reason, and nothing written.

@@ -1297,9 +1297,22 @@ describe("sendNotification", () => {
       ],
     });
     const ctx = { at: 0, timeZone: "UTC", timeFormat: "12h" as const, siteTitle: "Lab" };
-    const results = await sendNotificationNow(config, { title: "Alert channel changed" }, ctx, (ch) => ch.onSecurity);
+    const results = await sendNotificationNow(config, { title: "Alert channel changed" }, ctx, (ch) => ch.onSecurity, config.channels);
     expect(results.map((r) => r.ok)).toEqual([true, true]);
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["https://held.test", "https://dropped.test"]);
+  });
+
+  it("lists it in each channel's recent deliveries, sent or not, but for one that has moved since", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(null, { status: url.includes("gone") ? 404 : 200 })));
+    const config = alertsSchema.parse({ channels: [channel({ id: "there-now", url: "https://there.test" }), channel({ id: "gone-now", url: "https://gone.test" }), channel({ id: "moved-now", url: "https://gone.test/old" })] });
+    const now = config.channels.map((ch) => (ch.id === "moved-now" ? { ...ch, url: "https://there.test/new" } : ch));
+    const ctx = { at: 0, timeZone: "UTC", timeFormat: "12h" as const, siteTitle: "Lab" };
+    await sendNotificationNow(config, { title: "Alert channel changed" }, ctx, () => true, now);
+    const logs = await deliveryLogs(["there-now", "gone-now", "moved-now"]);
+    expect(logs["there-now"].recent[0]).toMatchObject({ what: "Alert channel changed", outcome: "sent" });
+    expect(logs["gone-now"].recent[0]).toMatchObject({ what: "Alert channel changed", outcome: "failed" });
+    // Its new address hasn't been tried: the old one's failure isn't its own.
+    expect(logs["moved-now"]?.recent ?? []).toEqual([]);
   });
 
   it("reports no channel when none takes inbound webhooks", () => {

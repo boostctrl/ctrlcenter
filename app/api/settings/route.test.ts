@@ -25,9 +25,9 @@ describe("/api/settings", () => {
     const { alertChannelSchema } = await import("@/lib/schema");
     const phone = alertChannelSchema.parse({ id: "phone-768", type: "webhook", name: "Phone", url: "https://ntfy.example/a" });
     expect((await put({ alerts: { channels: [phone] } })).status).toBe(200);
-    expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Phone" });
+    expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Phone (added)" });
     expect((await put({ alerts: { channels: [{ ...phone, url: "https://ntfy.example/b" }] } })).status).toBe(200);
-    expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Phone" });
+    expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Phone (address or credentials)" });
     const before = await latestAuditEntry();
     expect((await put({ alerts: { channels: [{ ...phone, url: "https://ntfy.example/b", name: "My phone" }] } })).status).toBe(200);
     expect(await latestAuditEntry()).toEqual(before);
@@ -47,8 +47,39 @@ describe("/api/settings", () => {
     expect((await put(moved)).status).toBe(200);
     expect(notifySecurityEvent).toHaveBeenCalledOnce();
     const [event, alerts] = notifySecurityEvent.mock.calls[0];
-    expect(event).toMatchObject({ kind: "channel.changed", detail: "Chat" });
+    expect(event).toMatchObject({ kind: "channel.changed", detail: "Chat (address or credentials)" });
     expect(alerts.channels[0].url).toBe("https://chat.example/a");
+  });
+
+  it("asks a stale session to confirm a time zone that moves their quiet hours, and says so on the channel", async () => {
+    const { alertChannelSchema } = await import("@/lib/schema");
+    const quiet = { enabled: true, start: "23:00", end: "07:00", hold: ["security"], drop: false };
+    const chat = alertChannelSchema.parse({ id: "chat", type: "webhook", name: "Chat", url: "https://chat.example/a" });
+    expect((await put({ timezone: "America/New_York", alerts: { channels: [chat] } })).status).toBe(200);
+    const stale = await adminSession();
+    await staleSession(stale);
+    const putStale = (body: unknown) => route.PUT(request("/api/settings", { method: "PUT", body, session: stale }));
+    // Nothing held: the zone is a display setting like any other.
+    expect((await putStale({ timezone: "Europe/Paris" })).status).toBe(200);
+    expect((await put({ alerts: { channels: [{ ...chat, quiet }] } })).status).toBe(200);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Chat (quiet hours)" });
+    expect((await putStale({ timezone: "Europe/Paris" })).status).toBe(200);
+    expect((await putStale({ timezone: "Asia/Tokyo" })).status).toBe(403);
+    notifySecurityEvent.mockClear();
+    expect((await put({ timezone: "Asia/Tokyo" })).status).toBe(200);
+    expect(notifySecurityEvent).toHaveBeenCalledOnce();
+    expect(notifySecurityEvent.mock.calls[0][0]).toMatchObject({ kind: "channel.changed", detail: "Chat (quiet hours, by the site's new time zone)" });
+  });
+
+  it("tells a channel that stops carrying them, or goes", async () => {
+    const { alertChannelSchema } = await import("@/lib/schema");
+    const [a, b] = ["a", "b"].map((id) => alertChannelSchema.parse({ id, type: "webhook", url: `https://chat.example/${id}` }));
+    expect((await put({ alerts: { channels: [a, b] } })).status).toBe(200);
+    notifySecurityEvent.mockClear();
+    expect((await put({ alerts: { channels: [{ ...a, onSecurity: false }] } })).status).toBe(200);
+    const [event, alerts] = notifySecurityEvent.mock.calls[0];
+    expect(event).toMatchObject({ detail: "Webhook (no longer sends security notifications), Webhook 2 (removed)" });
+    expect(alerts.channels.map((c: { id: string }) => c.id)).toEqual(["a", "b"]);
   });
 
   it("requires a session to read or write", async () => {

@@ -1,7 +1,7 @@
 import { alertChannelSchema } from "./schema";
 import { describe, it, expect } from "vitest";
 import { newInstance, type WebhookButton, type WidgetInstance } from "./schema";
-import { alertChannelsChangeTarget, alertChannelsDivertSecurity, alertChannelsCredentialsChanged, alertChannelsRedirect, webhookButtonsChangeTarget, widgetsChangeTarget } from "./reauth-targets";
+import { alertChannelChanges, alertChannelsChangeTarget, alertChannelsDivertSecurity, alertChannelsHoldSecurity, alertChannelsCredentialsChanged, alertChannelsRedirect, webhookButtonsChangeTarget, widgetsChangeTarget } from "./reauth-targets";
 
 // Which saves re-point where a secret is sent, and so need a recent
 // confirmation (#378).
@@ -162,5 +162,45 @@ describe("alertChannelsDivertSecurity", () => {
     // One that doesn't carry them, or is new.
     expect(diverts({ url: "https://elsewhere.example" }, { onSecurity: false })).toBe(false);
     expect(alertChannelsDivertSecurity([channel(), channel({ id: "new" })], [channel()])).toBe(false);
+  });
+});
+
+describe("alertChannelChanges", () => {
+  const channel = (over: Record<string, unknown> = {}) => alertChannelSchema.parse({ id: "c", type: "webhook", url: "https://chat.example/a", ...over });
+  const night = { enabled: true, start: "23:00", end: "07:00", hold: ["security"], drop: false };
+  const changes = (now: Record<string, unknown>[], was: Record<string, unknown>[] = [{}], opts = {}) =>
+    alertChannelChanges(now.map(channel), was.map(channel), opts).map((c) => [c.channel.id, c.what]);
+
+  it("says what changed about each, whatever a confirmation was asked for", () => {
+    expect(changes([{ url: "https://elsewhere.example" }])).toEqual([["c", "address or credentials"]]);
+    expect(changes([{ format: "discord" }])).toEqual([["c", "how it sends"]]);
+    expect(changes([{ quiet: night }])).toEqual([["c", "quiet hours"]]);
+    expect(changes([{ quiet: { ...night, drop: true } }], [{ quiet: night }])).toEqual([["c", "quiet hours"]]);
+    for (const off of [{ onSecurity: false }, { enabled: false }]) expect(changes([off])).toEqual([["c", "no longer sends security notifications"]]);
+    expect(changes([])).toEqual([["c", "removed"]]);
+    // Turned on, or out of the quiet hours: nothing to confirm, but it changes
+    // where or when they go.
+    expect(changes([{}], [{ onSecurity: false }])).toEqual([["c", "now sends security notifications"]]);
+    expect(changes([{}], [{ quiet: night }])).toEqual([["c", "quiet hours"]]);
+    expect(changes([{}, { id: "new" }])).toEqual([["new", "added"]]);
+    expect(changes([{ url: "https://elsewhere.example", quiet: night }])).toEqual([["c", "address or credentials, quiet hours"]]);
+  });
+
+  it("says a new time zone moves the hours that hold them, and nothing of the others", () => {
+    expect(changes([{ quiet: night }], [{ quiet: night }], { zone: true })).toEqual([["c", "quiet hours, by the site's new time zone"]]);
+    expect(changes([{}], [{}], { zone: true })).toEqual([]);
+    expect(alertChannelsHoldSecurity([channel({ quiet: night }), channel({ id: "off", quiet: night, enabled: false }), channel({ id: "day" })]).map((c) => c.id)).toEqual(["c"]);
+  });
+
+  it("says nothing of what leaves them where they were, or of one without them but for its address", () => {
+    expect(changes([{ name: "Chat", onDown: false }])).toEqual([]);
+    expect(changes([{ quiet: { ...night, hold: ["warnings"] } }])).toEqual([]);
+    const plain = { onSecurity: false };
+    expect(changes([{ ...plain, format: "slack", quiet: night, enabled: false }], [plain])).toEqual([]);
+    expect(changes([{ ...plain, quiet: night }], [{ ...plain, quiet: night }], { zone: true })).toEqual([]);
+    expect(changes([], [plain])).toEqual([]);
+    expect(changes([{ ...plain, url: "https://elsewhere.example" }], [plain])).toEqual([["c", "address or credentials"]]);
+    // A new one with nowhere to send yet.
+    expect(changes([{}, { id: "blank", url: "" }])).toEqual([]);
   });
 });

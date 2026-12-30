@@ -86,12 +86,10 @@ export async function PUT(request: NextRequest) {
   const turnedOn = integrations
     .filter((i) => i.allowActions && !stored.find((o) => o.id === i.id)?.allowActions)
     .map((i) => labels[i.id]);
-  if (turnedOn.length > 0) {
-    notifySecurityEvent(await recordSecurityEvent("actions.enabled", meta, turnedOn.join(", ")));
-  } else if (targetChanged) {
-    // Which ones (#768): "changed" alone left a leak to guess at.
-    const changed = integrations.filter((i) => changesTarget([i], stored)).map((i) => labels[i.id]);
-    await recordSecurityEvent("integration.changed", meta, changed.join(", "));
-  }
+  // Which ones (#768): "changed" alone left a leak to guess at. Actions
+  // turned on in the same save are an entry of their own.
+  const changed = integrations.filter((i) => changesTarget([{ ...i, allowActions: false }], stored)).map((i) => labels[i.id]);
+  if (changed.length > 0) await recordSecurityEvent("integration.changed", meta, changed.join(", "));
+  if (turnedOn.length > 0) notifySecurityEvent(await recordSecurityEvent("actions.enabled", meta, turnedOn.join(", ")));
   return NextResponse.json({ ok: true });
 }

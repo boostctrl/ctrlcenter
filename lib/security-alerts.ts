@@ -145,7 +145,7 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
     case "channel.changed":
       return {
         title: "Alert channel changed",
-        body: `${who} changed the address or credentials of ${e.detail ?? "an alert channel"} ${where(e)}. If that wasn't you, check Admin → Alerts, then sign out everywhere else and change the password, under My account.`,
+        body: `${who} changed the alert channels ${where(e)}: ${e.detail ?? "one of them"}. If that wasn't you, check Admin → Alerts, then sign out everywhere else and change the password, under My account.`,
       };
     default:
       return null;
@@ -165,7 +165,7 @@ export function notifySecurityEvent(e: SecurityEvent, before?: Settings["alerts"
       const { settings } = await readConfigInternal();
       const ctx = { at: e.at, timeZone: settings.timezone, timeFormat: settings.timeFormat, siteTitle: settings.title };
       if (before) {
-        const failed = (await sendNotificationNow(before, content, ctx, (ch) => ch.onSecurity)).filter((r) => !r.ok);
+        const failed = (await sendNotificationNow(before, content, ctx, (ch) => ch.onSecurity, settings.alerts.channels)).filter((r) => !r.ok);
         if (failed.length > 0) log.warn("security notification failed", { reason: failed.map((r) => r.detail).join("; ") });
         return;
       }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { ImportRoomError, mergeImport, readConfigInternal } from "@/lib/config";
 import { forgetImportedIcons, mergeOf, picksSchema, storeImportedIcons } from "@/lib/import/server";
+import { noteChannelChanges } from "@/lib/channel-changes";
 import { requireRecentAuth } from "@/lib/reauth";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { MAX_BUNDLED_ICONS } from "@/lib/uploads";
@@ -11,7 +12,7 @@ import { MAX_BUNDLED_ICONS } from "@/lib/uploads";
 // channels carry credentials and say where things go, so adding them asks
 // the admin to have confirmed it's them lately, as their own pages do.
 export async function POST(request: NextRequest) {
-  const { auth } = await readConfigInternal();
+  const { auth, settings: before } = await readConfigInternal();
   const viewer = await viewerOf(request, auth);
   if (!viewer?.isAdmin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = picksSchema.safeParse(await request.json().catch(() => null));
@@ -35,7 +36,8 @@ export async function POST(request: NextRequest) {
     if (e instanceof ImportRoomError) return NextResponse.json({ error: e.message }, { status: 400 });
     throw e;
   }
-  if (sensitive) await recordSecurityEvent("integration.changed", eventMeta(request, viewer.account.id), "imported");
+  if (merge.integrations.length > 0) await recordSecurityEvent("integration.changed", eventMeta(request, viewer.account.id), "imported");
+  if (merge.channels.length > 0) await noteChannelChanges(request, viewer.account.id, (await readConfigInternal()).settings, before);
   if (icons.left > 0) {
     counts.iconNote = `${icons.left === 1 ? "One icon" : `${icons.left} icons`} didn't come in: the icon library keeps ${MAX_BUNDLED_ICONS.toLocaleString("en-US")}, so a backup can restore it. Delete some from Your icons, in any icon picker, then pick icons for those items.`;
   }

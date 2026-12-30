@@ -29,7 +29,7 @@ const LABEL: Record<SecurityEventKind, string> = {
   "export.secrets": "Exported with secrets",
   // Adding one is logged so too (#916).
   "integration.changed": "Integration connected, or its address or credentials changed",
-  "channel.changed": "Alert channel address or credentials changed",
+  "channel.changed": "Alert channel changed",
   "actions.enabled": "Dashboard actions turned on",
   action: "Dashboard action",
   "account.created": "Account added",

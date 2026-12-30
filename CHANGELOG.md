@@ -130,6 +130,7 @@ what you changed under Permissions doesn't carry back.
 - **A feed or a calendar on the internet can't redirect the server into your network**: a redirect to another host reaches only public addresses, as a feed's pictures do, and a calendar's sign-in isn't sent along. One on your own network redirects as before.
 - **A Docker integration's ports address can ask you to confirm it's you**, as its own address does.
 - **A backup without secrets leaves feed addresses out**, as it does a calendar's, since one can carry a token. Restored here, a feed card keeps the ones it has; a card that's gone comes back without, and the restore says which.
+- **Security notifications are harder to silence unnoticed**: a change to where or when they're sent, a restored backup's included, is logged and told to the channels as they were before it.
 
 ## [3.9.0] - 2026-12-27
 

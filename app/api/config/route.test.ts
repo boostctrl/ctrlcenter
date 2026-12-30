@@ -526,3 +526,18 @@ describe("a restore of a backup without secrets", () => {
     expect(back.widgets.find((w: { id: string }) => w.id === "a").urls[0]).toBe("https://blog.example/rss");
   });
 });
+
+describe("a restore that changes the alert channels", () => {
+  it("is logged with what changed, and nothing is when they stay", async () => {
+    const chat = { id: "chat", type: "webhook", name: "Chat", url: "https://chat.example/a" };
+    const alerts = (channels: unknown[]) => ({ settings: { alerts: { channels } } });
+    await fs.writeFile(configPath, YAML.dump(alerts([chat])), "utf8");
+    const before = await latestAuditEntry();
+    expect((await importConfig(alerts([chat]))).status).toBe(200);
+    expect(await latestAuditEntry()).toEqual(before);
+    expect((await importConfig(alerts([{ ...chat, url: "https://elsewhere.example" }]))).status).toBe(200);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Chat (address or credentials)" });
+    expect((await importConfig(alerts([]))).status).toBe(200);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Chat (removed)" });
+  });
+});
