@@ -45,6 +45,17 @@ export const WALL_KEY = "ctrlcenter:wall-screen";
 export const LEFT_WALL_KEY = "ctrlcenter:left-wall-screen";
 export const RETURN_MS = 10 * 60_000;
 
+// The same, for a link on the wall followed before the page's own code has
+// come, which a tablet takes a few seconds over (#1477): it left with nothing
+// remembered, and stayed where it went. An inline script, so it says for
+// itself which links leave (leavesBy, in Kiosk). It outlasts the wall it came
+// with, so it reads which one is on show, if any, from the page.
+export const WALL_ATTR = "data-wall";
+export const EARLY_LEAVE_SCRIPT =
+  `document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]"),w=document.querySelector("[${WALL_ATTR}]");` +
+  `if(!w||!a||e.button||e.ctrlKey||e.metaKey||e.shiftKey||(a.target&&a.target!=="_self")||a.origin!==location.origin)return;` +
+  `try{localStorage.setItem(${JSON.stringify(WALL_KEY)},w.getAttribute("${WALL_ATTR}"))}catch(_){}},true)`;
+
 // Whether this browser goes back to a wall screen: read in the browser, and
 // said again when it's forgotten (forgetWall), in this tab or another.
 export const hasWall = (): boolean => {

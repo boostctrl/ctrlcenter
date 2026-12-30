@@ -12,7 +12,7 @@ vi.mock("next/navigation", async (original) => ({
 const chosenZone = vi.hoisted(() => ({ zone: "" }));
 vi.mock("./PrefsProvider", async (original) => ({ ...(await original<typeof import("./PrefsProvider")>()), useChosenZone: () => chosenZone.zone }));
 const { default: Kiosk, DIM_FADE_MS, LATE_MS } = await import("./Kiosk");
-const { LEFT_WALL_KEY, WALL_KEY } = await import("@/lib/kiosk");
+const { LEFT_WALL_KEY, WALL_KEY, EARLY_LEAVE_SCRIPT } = await import("@/lib/kiosk");
 
 // The one way out a screen reader is given (#819).
 const NAME = "Leave the wall screen: hold for three seconds";
@@ -91,6 +91,31 @@ describe("the kiosk (#548)", () => {
     show();
     fireEvent.click(screen.getByText("72°"));
     expect(localStorage.getItem(WALL_KEY)).toBeNull();
+  });
+
+  // #1477: followed before React had the page, it wasn't.
+  it("remembers it for a link followed before the page's code has loaded, too, and only while it's on show", () => {
+    const click = (html: string, init: MouseEventInit = {}) => {
+      document.body.innerHTML = html;
+      document.querySelector("a span")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
+      const kept = localStorage.getItem(WALL_KEY);
+      localStorage.removeItem(WALL_KEY);
+      return kept;
+    };
+    const listen = vi.spyOn(document, "addEventListener");
+    new Function(EARLY_LEAVE_SCRIPT)();
+    const wall = `<div data-wall="kitchen"></div>`;
+    expect(click(`${wall}<a href="#status"><span>Up</span></a>`)).toBe("kitchen");
+    expect(click(`${wall}<a href="#status" target="_blank"><span>Up</span></a>`)).toBeNull();
+    expect(click(`${wall}<a href="https://plex.test/"><span>Plex</span></a>`)).toBeNull();
+    expect(click(`${wall}<a href="#status"><span>Up</span></a>`, { ctrlKey: true })).toBeNull();
+    // Another wall on show by then, or one that isn't to be remembered.
+    expect(click(`<div data-wall="hall"></div><a href="#status"><span>Up</span></a>`)).toBe("hall");
+    expect(click(`<button data-kiosk-exit></button><a href="#status"><span>Up</span></a>`)).toBeNull();
+    const [type, listener] = listen.mock.calls[0];
+    document.removeEventListener(type, listener, true);
+    listen.mockRestore();
+    document.body.innerHTML = "";
   });
 
   it("knows the corners", async () => {

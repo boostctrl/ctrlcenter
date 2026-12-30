@@ -5,7 +5,7 @@ import { OnWall } from "./useAppLink";
 import { useRedraw } from "./useRedraw";
 import { AsSignedOut, useChosenZone } from "./PrefsProvider";
 import { hourIn } from "@/lib/datetime";
-import { CORNER_CLEAR_PX, CORNER_PX, HOLD_MS, IDLE_MS, LEFT_WALL_KEY, WALL_KEY, driftAt, isNight } from "@/lib/kiosk";
+import { CORNER_CLEAR_PX, CORNER_PX, EARLY_LEAVE_SCRIPT, HOLD_MS, IDLE_MS, LEFT_WALL_KEY, WALL_ATTR, WALL_KEY, driftAt, isNight } from "@/lib/kiosk";
 
 // How often the server-rendered parts (a calendar, a feed) are drawn again,
 // and how often the server is asked whether it was restarted. Live parts
@@ -35,7 +35,7 @@ export const LATE_MS = 3_000;
 // signed in, to try it out on their own computer (the second try-out of
 // #819 and its review). A family tablet is set up signed out, as the Help
 // asks, and is remembered.
-type KioskProps = { exit: string; wall?: string; waiting?: number; children: ReactNode };
+type KioskProps = { exit: string; wall?: string; waiting?: number; nonce?: string; children: ReactNode };
 export default function Kiosk(props: KioskProps) {
   return (
     <AsSignedOut>
@@ -44,7 +44,7 @@ export default function Kiosk(props: KioskProps) {
   );
 }
 
-function KioskScreen({ exit, wall, waiting, children }: KioskProps) {
+function KioskScreen({ exit, wall, waiting, nonce, children }: KioskProps) {
   const redraw = useRedraw();
   // The night is by the clock it shows (#1152): the zone chosen on this
   // browser, or else the tablet's own.
@@ -238,11 +238,15 @@ function KioskScreen({ exit, wall, waiting, children }: KioskProps) {
 
   return (
     <>
+      {/* It runs only from the server's page: until this has loaded, a link
+          that's followed is remembered by it. */}
+      {wall && <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: EARLY_LEAVE_SCRIPT }} />}
       {/* Moved by its offset, not a transform: a transform would make this
           the box a fixed overlay inside the board is placed in (#656). */}
       {/* --kiosk-clear: how far in from the screen's sides what can be
           pressed stands, clear of the corners (#819). */}
       <div
+        {...{ [WALL_ATTR]: wall }}
         onClickCapture={(e) => {
           if (leavesBy(e.nativeEvent)) remember(wall);
         }}
