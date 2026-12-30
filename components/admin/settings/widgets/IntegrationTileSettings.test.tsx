@@ -124,6 +124,7 @@ describe("an integration tile's editor", () => {
       tautulli: "A list of what’s playing",
       emby: "A list of what’s playing",
       audiobookshelf: "A list of what’s playing",
+      navidrome: "A list of what’s playing",
       sonarr: "A list of what’s coming up",
       radarr: "A list of what’s coming up",
       proxmox: "A list of nodes and guests",

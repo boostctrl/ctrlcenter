@@ -170,7 +170,8 @@ export function Accounts() {
           tile says, a card of Home Assistant&apos;s sensors, and the figures
           on an app&apos;s card; without them, none of these is shown.{" "}
           <strong>What&apos;s playing</strong> adds the titles on a Plex,
-          Jellyfin, Emby, Tautulli or Audiobookshelf tile, and <strong>Health</strong> how many
+          Jellyfin, Emby, Tautulli, Audiobookshelf or Navidrome tile, and{" "}
+          <strong>Health</strong> how many
           problems a service such as Sonarr reports, with its tile in amber
           for something worth a look, so neither does anything without
           Counts and states. Something broken turns a tile red for anyone

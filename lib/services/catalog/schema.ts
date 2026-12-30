@@ -224,6 +224,11 @@ const playing = z.object({
 //   bearer  — the API key as `Authorization: Bearer …`
 //   basic   — the username and password as basic auth (none while the
 //             username is blank)
+//   form    — in the body of each request, a web form, with what else the
+//             service wants beside them (Navidrome, #1419): `fields`, with
+//             "{username}", "{password}" or "{apiKey}" standing for the
+//             integration's own. Each request is a POST without a body of its
+//             own.
 //   session — sign in with a POST, then send what it hands back: a cookie,
 //             or a token from its JSON reply in a header. Signs in again
 //             once when a request is refused (401/403).
@@ -270,6 +275,7 @@ const auth = z.discriminatedUnion("type", [
   z.object({ type: z.literal("query"), name: z.string().min(1) }),
   z.object({ type: z.literal("bearer") }),
   z.object({ type: z.literal("basic") }),
+  z.object({ type: z.literal("form"), fields: z.record(z.string().min(1), z.string()) }),
   z.object({ type: z.literal("session"), login: sessionLogin }),
 ]);
 
@@ -437,6 +443,15 @@ export const liteDefinitionSchema = z
     }
     if (d.auth.type === "basic" && d.credentials !== "userPass") {
       ctx.addIssue({ code: "custom", message: "basic auth sends a username and password: credentials must be userPass", path: ["credentials"] });
+    }
+    if (d.auth.type === "form") {
+      const sends = Object.values(d.auth.fields).join(" ");
+      if (!(d.credentials === "userPass" ? sends.includes("{password}") : d.credentials === "apiKey" && sends.includes("{apiKey}"))) {
+        ctx.addIssue({ code: "custom", message: "form auth sends the credentials it asks for", path: ["auth", "fields"] });
+      }
+      for (const [name, r] of Object.entries(d.requests)) {
+        if (r.method !== "POST" || r.body !== undefined) ctx.addIssue({ code: "custom", message: "with form auth, a request is a POST whose body is the form", path: ["requests", name] });
+      }
     }
   });
 

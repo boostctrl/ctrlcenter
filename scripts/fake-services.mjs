@@ -1695,6 +1695,18 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
         };
       if (bare === "/api/ui_settings/") return { user: { id: 3, username: "ctrlcenter" }, settings: { version: "3.6.3" }, permissions: ["view_document", "view_paperlesstask"] };
       return undefined;
+    case "navidrome":
+      if (bare === "/rest/getScanStatus") return subsonic({ scanStatus: { scanning: false, count: 14_382, folderCount: 1_207, lastScan: iso(now - 46 * MIN), scanType: "quick", elapsedTime: 4_812_000_000 } });
+      if (bare === "/rest/getNowPlaying")
+        return subsonic({
+          nowPlaying: {
+            entry: [
+              { id: "s1", title: "Clair de Lune", artist: "Claude Debussy", album: "Suite bergamasque", username: "someone", minutesAgo: 1, playerId: 1, playerName: "a player", state: "playing" },
+              { id: "s2", title: "Gymnopédie No. 1", artist: "Erik Satie", album: "Gymnopédies", username: "someone-else", minutesAgo: 4, playerId: 2, playerName: "another player", state: "paused" },
+            ],
+          },
+        });
+      return undefined;
     case "freshrss": {
       const at = bare.replace("/api/greader.php/reader/api/0", "");
       const feeds = [58, 21, 0, 12, 9, 0, 27];
@@ -1824,6 +1836,9 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
   return undefined;
 }
 
+// What the Subsonic API puts round every answer.
+const subsonic = (body, status = "ok") => ({ "subsonic-response": { status, version: "1.16.1", type: "navidrome", serverVersion: "0.66.0 (759695ae)", openSubsonic: true, ...body } });
+
 // A lite service's request: its sign-in, its credentials, then its body.
 function liteService(service, req, res, bare, now) {
   const h = req.headers;
@@ -1857,6 +1872,12 @@ function liteService(service, req, res, bare, now) {
       const form = new URLSearchParams(raw);
       if (form.get("Email") !== FAKE_USER || form.get("Passwd") !== FAKE_PASSWORD) return send(res, 401, "Unauthorized!");
       return send(res, 200, `SID=${FRESHRSS_TOKEN}\nLSID=null\nAuth=${FRESHRSS_TOKEN}\n`);
+    }
+    // Navidrome's sign-in comes in each request's form, and a wrong one is a
+    // 200 too.
+    if (service === "navidrome") {
+      const form = new URLSearchParams(raw);
+      if (form.get("u") !== FAKE_USER || form.get("p") !== FAKE_PASSWORD) return send(res, 200, subsonic({ error: { code: 40, message: "Wrong username or password" } }, "failed"));
     }
     const query = new URL(req.url ?? "/", "http://x").searchParams;
     // Technitium answers a wrong token with 200, as it does (#1131).
@@ -1903,6 +1924,7 @@ function liteService(service, req, res, bare, now) {
       wud: basicOk(h),
       paperless: h.authorization === `Token ${FAKE_KEY}`,
       freshrss: h.authorization === `GoogleLogin auth=${FRESHRSS_TOKEN}`,
+      navidrome: true,
     }[service];
     if (!ok) return send(res, 401, { error: "Unauthorized" });
     const body = liteBody(service, bare, json, now, query);
@@ -1948,6 +1970,7 @@ const LITE_SERVICES = new Set([
   "wud",
   "paperless",
   "freshrss",
+  "navidrome",
 ]);
 
 // --- The server ---
@@ -3010,6 +3033,7 @@ export function fakeIntegrations(base) {
     row("wud", "wud", "", login),
     row("paperless", "paperless", "", key),
     row("freshrss", "freshrss", "", login),
+    row("navidrome", "navidrome", "", login),
   ];
 }
 

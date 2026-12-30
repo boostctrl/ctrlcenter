@@ -119,6 +119,18 @@ describe("auth styles", () => {
     expect(calls[1].headers.authorization).toBeUndefined();
   });
 
+  // #1419: Navidrome's, whose API would take them in the address too.
+  it("form sends the login in each request's body, and never in its address", async () => {
+    answer = () => ok({ n: 1 });
+    const d = def({ credentials: "userPass", auth: { type: "form", fields: { u: "{username}", p: "{password}", f: "json" } }, requests: { main: { path: "/rest", method: "POST" } } });
+    await run(d, { ...cfg, password: "a&b=c {username}" });
+    expect(calls).toMatchObject([{ url: "http://svc.lan:8080/rest", method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" } }]);
+    expect([...new URLSearchParams(calls[0].body!)]).toEqual([["u", "u"], ["p", "a&b=c {username}"], ["f", "json"]]);
+    // Its own words for a wrong one come with a 200.
+    answer = () => ok({ error: { code: 40, message: "u and p are wrong" } });
+    await expect(run({ ...d, refused: { path: "$.error.code", test: "in [10, 40]" } })).rejects.toThrow("Sign-in refused — check the username and password");
+  });
+
   it("session signs in once, sends the token, and signs in again when refused", async () => {
     let sid = "one";
     answer = (call) => {
@@ -188,14 +200,14 @@ describe("auth styles", () => {
 
   // What a form holds is in no address, no error and no line of the log,
   // whatever comes back: refused, broken, not the service, or nothing at all.
-  it("keeps what a sign-in's form holds out of errors and the log", async () => {
+  it.each([
+    ["a sign-in's form", { type: "session", login: { path: "/rest", form: true, body: { Email: "{username}", Passwd: "{password}" }, lines: true, token: { path: "$.Auth", header: "Authorization" } } }],
+    ["each request's form", { type: "form", fields: { Email: "{username}", Passwd: "{password}" } }],
+  ] as const)("keeps what %s holds out of errors and the log", async (_, auth) => {
     const logged: string[] = [];
     for (const level of ["debug", "info", "warn", "error"] as const) vi.spyOn(log, level).mockImplementation((...said) => void logged.push(JSON.stringify(said)));
     const shown: string[] = [];
-    const d = def({
-      credentials: "userPass",
-      auth: { type: "session", login: { path: "/login", form: true, body: { Email: "{username}", Passwd: "{password}" }, lines: true, token: { path: "$.Auth", header: "Authorization" } } },
-    });
+    const d = def({ credentials: "userPass", auth, requests: { main: { path: "/rest", method: "POST" } } });
     const mine = { ...cfg, username: "someone", password: "s3cret & more" };
     const form = "Email=someone&Passwd=s3cret+%26+more";
     const answers = [
@@ -210,7 +222,7 @@ describe("auth styles", () => {
       shown.push(error!.message);
     }
     expect(calls.map((c) => c.body)).toEqual(answers.map(() => form));
-    expect(calls.every((c) => c.url === "http://svc.lan:8080/login")).toBe(true);
+    expect(calls.every((c) => c.url === "http://svc.lan:8080/rest")).toBe(true);
     expect(logged.join()).toContain("svc.lan");
     expect([...shown, ...logged].join("\n")).not.toMatch(/s3cret|someone/);
     vi.restoreAllMocks();

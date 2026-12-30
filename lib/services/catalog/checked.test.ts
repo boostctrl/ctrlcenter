@@ -78,6 +78,15 @@ describe("the catalogue, checked against the real services", () => {
     expect(without).not.toHaveProperty("version");
   });
 
+  // #1419: its reply says who's listening and on what: neither is read.
+  it("says what a real Navidrome is playing, and never who to", () => {
+    const { replies } = recordings.find((r) => r.service === "navidrome");
+    expect(replies.playing["subsonic-response"].nowPlaying.entry[0]).toMatchObject({ username: "admin", playerName: "a player" });
+    const snapshot = mapLiteSnapshot(LITE_CATALOG.navidrome, replies);
+    expect(snapshot).toMatchObject({ version: "0.66.0", playing: [{ title: "The Example Band · Song 1" }] });
+    expect(JSON.stringify(snapshot)).not.toMatch(/admin|a player/);
+  });
+
   // #1419: its feeds' articles are from 2019, and came in when it was checked.
   it("reads when FreshRSS's last article came in, not when it was written", () => {
     const r = recordings.find((x) => x.service === "freshrss");

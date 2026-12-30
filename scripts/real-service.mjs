@@ -1074,7 +1074,40 @@ async function freshrssSetup(name) {
   return { user: "admin", pass: PASS };
 }
 
+// Three songs of silence, a user who isn't an admin, and the admin playing one
+// of them.
+async function navidromeSetup(name, url) {
+  const song = (n) => `ffmpeg -loglevel error -f lavfi -i anullsrc -t 30 -metadata title="Song ${n}" -metadata artist="The Example Band" -metadata album="First Album" "/music/First Album/0${n}.mp3"`;
+  sh("docker", ["exec", "-u", "0", name, "sh", "-c", ['mkdir -p "/music/First Album"', ...[1, 2, 3].map(song)].join(" && ")]);
+  const { token } = await post(`${url}/auth/login`, { username: "admin", password: PASS });
+  await post(`${url}/api/user`, { userName: "ctrlcenter", name: "CtrlCenter", password: `${PASS} & more`, isAdmin: false }, { "X-ND-Authorization": `Bearer ${token}` });
+  const rest = async (method, more = {}) => {
+    const form = new URLSearchParams({ u: "admin", p: PASS, v: "1.16.1", c: "a player", f: "json", ...more });
+    const { "subsonic-response": said } = await call(`${url}/rest/${method}`, { method: "POST", body: form });
+    if (said.status !== "ok") throw new Error(`Navidrome's ${method}: ${said.error?.message}`);
+    return said;
+  };
+  await rest("startScan", { fullScan: "true" });
+  for (let i = 0; i < 60; i++) {
+    const { scanStatus } = await rest("getScanStatus");
+    if (!scanStatus.scanning && scanStatus.count === 3) {
+      const { searchResult3 } = await rest("search3", { query: "Song 1" });
+      await rest("scrobble", { id: searchResult3.song[0].id, submission: "false" });
+      return { user: "ctrlcenter", pass: `${PASS} & more` };
+    }
+    await sleep(500);
+  }
+  throw new Error("Navidrome never found its songs");
+}
+
 Object.assign(RECIPES, {
+  navidrome: {
+    image: "ghcr.io/navidrome/navidrome:latest",
+    port: 4533,
+    ready: "/ping",
+    env: { ND_DEVAUTOCREATEADMINPASSWORD: PASS },
+    setup: navidromeSetup,
+  },
   paperless: {
     image: "ghcr.io/paperless-ngx/paperless-ngx:latest",
     port: 8072,

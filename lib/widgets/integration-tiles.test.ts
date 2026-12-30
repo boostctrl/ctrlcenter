@@ -95,7 +95,7 @@ describe("members' views", () => {
   });
 
   it("has a media server of each kind", () => {
-    expect([...PLAYING_IDS].sort()).toEqual(["audiobookshelf", "emby", "jellyfin", "plex", "tautulli"]);
+    expect([...PLAYING_IDS].sort()).toEqual(["audiobookshelf", "emby", "jellyfin", "navidrome", "plex", "tautulli"]);
   });
 
   it.each(PLAYING_IDS)("%s shows the titles playing, and no one watching them", (type) => {

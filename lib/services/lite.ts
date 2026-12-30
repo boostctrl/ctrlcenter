@@ -622,6 +622,10 @@ const cookiePairs = (setCookie: string[]) =>
 
 const loginOf = (def: LiteDefinition) => (def.auth.type === "session" ? def.auth.login : null);
 
+// A body as a web form's.
+const FORM = "application/x-www-form-urlencoded";
+const asForm = (body: unknown): string => new URLSearchParams(body as Record<string, string>).toString();
+
 // A reply of `name=value` lines, as an object of them.
 const readLines = (text: string): Record<string, string> => Object.fromEntries([...text.matchAll(/^([A-Za-z]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim()]));
 
@@ -633,8 +637,8 @@ async function signIn(def: LiteDefinition, cfg: LiteConfig): Promise<SignedIn> {
   const body = fillBody(login.body, cfg);
   const reply = await send(cfg, requestUrl(cfg.url, login.path, false), {
     method: "POST",
-    headers: { "Content-Type": login.form ? "application/x-www-form-urlencoded" : "application/json", Accept: login.lines ? "text/plain" : "application/json" },
-    body: login.form ? new URLSearchParams(body as Record<string, string>).toString() : JSON.stringify(body),
+    headers: { "Content-Type": login.form ? FORM : "application/json", Accept: login.lines ? "text/plain" : "application/json" },
+    body: login.form ? asForm(body) : JSON.stringify(body),
   });
   if (login.refused.includes(reply.status)) throw new ServiceError(signInRefused(def, cfg));
   if (reply.status === login.off?.status) throw new ServiceError(login.off.says);
@@ -828,8 +832,9 @@ async function fetchRequest(def: LiteDefinition, cfg: LiteConfig, name: string, 
     const headers: Record<string, string> = { Accept: accept, ...authHeaders(def, cfg), ...session.headers };
     if (def.csrfHeader && session.csrf) headers[def.csrfHeader] = session.csrf;
     const sent = session.older && req.olderBody !== undefined ? req.olderBody : req.body;
-    const body = req.method === "POST" ? JSON.stringify(sent ?? {}) : undefined;
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const form = def.auth.type === "form" ? asForm(fillBody(def.auth.fields, cfg)) : undefined;
+    const body = form ?? (req.method === "POST" ? JSON.stringify(sent ?? {}) : undefined);
+    if (body !== undefined) headers["Content-Type"] = form === undefined ? "application/json" : FORM;
     const reply = await send(cfg, url, { method: req.method, headers, body });
     if (reply.status === 409 && def.csrfHeader && !csrfTried) {
       const token = reply.header(def.csrfHeader);
@@ -883,11 +888,12 @@ function firstSeries(metric: string, data: unknown) {
   return "error" in selector ? undefined : selectSeries(data, selector)?.[0];
 }
 
-// The version Test connection and its page name, without a tag's "v", as the
-// others read ("autobrr 1.93.0"); null when it doesn't say.
+// The version Test connection and its page name, without a tag's "v" or the
+// commit it was built from ("0.66.0 (759695ae)"), as the others read
+// ("autobrr 1.93.0"); null when it doesn't say.
 function versionOf(def: LiteDefinition, data: unknown): string | null {
   const version = probeVersion(def, data);
-  return typeof version === "string" ? version.trim().replace(/^v(?=\d)/, "").slice(0, 32) || null : null;
+  return typeof version === "string" ? version.trim().replace(/^v(?=\d)/, "").replace(/ \([0-9a-f]{7,40}\)$/, "").slice(0, 32) || null : null;
 }
 
 // Where it says so: at a path, or in a label of a metric.

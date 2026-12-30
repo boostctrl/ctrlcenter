@@ -1211,8 +1211,8 @@ function memberStreams(d: { streamCount: number; transcodeCount: number; unsaid?
   };
 }
 // A lighter media server's the same way (#1177): Emby's as Jellyfin's is,
-// and Audiobookshelf's, which transcodes nothing worth saying, its titles
-// over its counts. With nothing playing, what a visitor sees: its headline
+// and Audiobookshelf's and Navidrome's, which say nothing of transcoding,
+// their titles over their counts. With nothing playing, what a visitor sees: its headline
 // says that, and its counts are still worth having.
 function memberPlaying(d: LiteSnapshot): Glance {
   const g = liteGlance(withoutHours(d), "member");

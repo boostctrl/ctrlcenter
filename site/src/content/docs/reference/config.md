@@ -196,7 +196,7 @@ auth:
 | `readingPage` | The reading page | Everyone |
 | `fullArticles` | A story's article, fetched from its site when they open it on the reading page, from a feed card with `fullArticles` on | Members |
 | `mediaPage` | [The Media page](#the-media-page), its cards, and what's coming on the calendar | Members |
-| `playing` | What's playing on Plex, Jellyfin, Emby, Tautulli or Audiobookshelf: the titles, never who's watching or listening | Members |
+| `playing` | What's playing on Plex, Jellyfin, Emby, Tautulli, Audiobookshelf or Navidrome: the titles, never who's watching or listening | Members |
 | `health` | How many problems a service such as Sonarr reports, and amber on a tile with something worth a look. A few, such as Proxmox, have what's wrong among their `counts` | Members |
 
 Members have what everyone has too, and someone in several groups gets what any of them gives. An empty list, `[]`, gives nothing; a set you leave out is as the table says. Admins see everything, and no set can give anyone else a server's name or address, an error message, a setting or an action. A name CtrlCenter doesn't know gives nothing, and the admin's Overview says so.
@@ -334,7 +334,7 @@ widgets:
 
 | Integration | Its list | Who gets it |
 | --- | --- | --- |
-| Plex, Jellyfin, Emby, Tautulli, Audiobookshelf | What's playing, up to 5. On Plex, Jellyfin and Tautulli an admin also sees who's watching, on what and how far they are. | Whoever has [`playing`](#what-they-see-on-it) |
+| Plex, Jellyfin, Emby, Tautulli, Audiobookshelf, Navidrome | What's playing, up to 5. On Plex, Jellyfin and Tautulli an admin also sees who's watching, on what and how far they are. | Whoever has [`playing`](#what-they-see-on-it) |
 | Sonarr, Radarr | The next 5 in the coming two weeks, without the films that are here already | Admins, and members who may see it on the calendar: those with [`mediaPage`](#what-they-see-on-it), while this one feeds [the Media page](#the-media-page) |
 | Proxmox VE | Its nodes, then the guests using the most CPU, up to 8 in all | Admins |
 | Unraid | The array, parity, and up to 8 disks, those with a problem, hot or nearly full first | Admins |

@@ -1,0 +1,98 @@
+{
+  "service": "navidrome",
+  "version": "0.66.0",
+  "image": "ghcr.io/navidrome/navidrome:latest",
+  "on": "container",
+  "date": "2026-12-30",
+  "untried": [],
+  "replies": {
+    "scan": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.66.0 (759695ae)",
+        "openSubsonic": true,
+        "scanStatus": {
+          "scanning": false,
+          "count": 3,
+          "folderCount": 1,
+          "lastScan": "2026-12-30T14:27:43.575Z",
+          "scanType": "full",
+          "elapsedTime": 575000000
+        }
+      }
+    },
+    "playing": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.66.0 (759695ae)",
+        "openSubsonic": true,
+        "nowPlaying": {
+          "entry": [
+            {
+              "id": "3LFqPZpPgoQUfJyS02EClA",
+              "parent": "6WxMF5qbAqRskMlwQlTYpd",
+              "isDir": false,
+              "title": "Song 1",
+              "album": "First Album",
+              "artist": "The Example Band",
+              "coverArt": "al-6WxMF5qbAqRskMlwQlTYpd",
+              "size": 480975,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 30,
+              "bitRate": 128,
+              "path": "The Example Band/First Album/Song 1.mp3",
+              "created": "2026-12-30T14:27:43.304Z",
+              "albumId": "6WxMF5qbAqRskMlwQlTYpd",
+              "artistId": "4zctFLC6jvTsDliFUNoxDc",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "song 1",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [],
+              "replayGain": {},
+              "channelCount": 2,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "4zctFLC6jvTsDliFUNoxDc",
+                  "name": "The Example Band"
+                }
+              ],
+              "displayArtist": "The Example Band",
+              "albumArtists": [
+                {
+                  "id": "4zctFLC6jvTsDliFUNoxDc",
+                  "name": "The Example Band"
+                }
+              ],
+              "displayAlbumArtist": "The Example Band",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": [],
+              "username": "admin",
+              "minutesAgo": 0,
+              "playerId": 1,
+              "playerName": "a player",
+              "state": "playing",
+              "positionMs": 1148,
+              "playbackRate": 1
+            }
+          ]
+        }
+      }
+    }
+  }
+}
