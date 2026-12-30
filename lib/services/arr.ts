@@ -33,6 +33,8 @@ export type ArrConfig = { url: string; apiKey: string; openUrl?: string; timeZon
 export type ArrUpcomingItem = {
   title: string;
   subtitle: string;
+  // The episode's own name, once it has one (#1487).
+  name?: string;
   // Air/release time (epoch ms), or null when the record had no usable date.
   at: number | null;
 } & ArrArt;
@@ -203,14 +205,17 @@ function movieArt(movie: RawMovie | undefined, base?: string): ArrArt {
 export function mapSonarrCalendar(raw: unknown, base?: string, cap: number = ARR_UPCOMING_CAP): ArrUpcomingItem[] {
   const arr = Array.isArray(raw) ? (raw as RawCalendarEpisode[]) : [];
   return arr
-    .map(
-      (e): ArrUpcomingItem => ({
+    .map((e): ArrUpcomingItem => {
+      // Sonarr calls an episode without a name yet "TBA".
+      const name = typeof e.title === "string" ? e.title.trim() : "";
+      return {
         title: e.series?.title?.trim() || "(unknown series)",
         subtitle: seasonEp(e.seasonNumber, e.episodeNumber),
+        ...(name && !/^tba$/i.test(name) ? { name: name.slice(0, 120) } : {}),
         at: toMs(e.airDateUtc),
         ...seriesArt(e.series, base),
-      })
-    )
+      };
+    })
     .sort(byAtAsc)
     .slice(0, cap);
 }

@@ -19,6 +19,7 @@ here.
 ### Changed
 
 - **Every page starts in the same place** (#1426): Status, Weather, the calendar, Reading, Media, My account, Notifications and the Help share their margins and the size of their title, on a phone and on a wide screen.
+- **Members can have what's coming up on Sonarr and Radarr as a list** (#1487), on a card an admin has opened to them: those who may see the same episodes and films on the calendar. A visitor gets the card's figures. An episode has its name there too.
 
 ## [3.10.0-rc.1] - 2026-12-30
 

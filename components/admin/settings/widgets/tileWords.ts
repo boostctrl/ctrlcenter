@@ -48,8 +48,11 @@ export function listOffer({ type, plays }: Lister): string {
 
 // Under that choice: how wide the card has to be, and who gets the list,
 // where the tile isn't for admins alone.
-export function listWords(who: Who, { plays, lite }: Lister): string {
+export function listWords(who: Who, { type, plays, lite }: Lister): string {
   const wide = "Where the card is a third of the board wide or more; on a narrower one, and an ambient kiosk, it’s the tile.";
   if (who === "admin") return wide;
-  return `${wide} ${plays ? `Whoever may see what’s playing gets the titles${lite ? "" : ", an admin the rest of each row too"}; anyone else gets the tile.` : "Its rows are names, so only admins get the list; anyone else gets the tile."}`;
+  if (plays) return `${wide} Whoever may see what’s playing gets the titles${lite ? "" : ", an admin the rest of each row too"}; anyone else gets the tile.`;
+  if (type === "sonarr" || type === "radarr")
+    return `${wide} Admins get the list, and members who may see its ${type === "sonarr" ? "episodes" : "films"} on the calendar: those with the Media page, while this one feeds it. Anyone else gets the tile.`;
+  return `${wide} Its rows are names, so only admins get the list; anyone else gets the tile.`;
 }

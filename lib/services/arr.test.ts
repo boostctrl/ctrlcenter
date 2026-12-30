@@ -337,6 +337,9 @@ describe("calendar/history mappers", () => {
     expect(out[0].at! < out[1].at!).toBe(true);
     // Its page asks for the rest of the two weeks (#1398).
     expect(mapSonarrCalendar(raw, undefined, 60)).toHaveLength(ARR_UPCOMING_CAP + 4);
+    // Its own name, once it has one (#1487).
+    const names = (title?: unknown) => mapSonarrCalendar([{ ...raw[0], title }])[0].name;
+    expect([names("The Heirs of the Dragon"), names("TBA"), names(), names(4)]).toEqual(["The Heirs of the Dragon", undefined, undefined, undefined]);
   });
 
   it("mapHistory keeps only grabs/imports and caps the list", () => {

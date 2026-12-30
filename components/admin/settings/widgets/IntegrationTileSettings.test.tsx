@@ -138,6 +138,10 @@ describe("an integration tile's editor", () => {
     expect(listWords("members", { type: "docker" })).toContain("only admins get the list; anyone else gets the tile.");
     expect(listWords("public", { type: "plex", plays: true })).toContain("Whoever may see what’s playing gets the titles");
     expect(listWords("admin", { type: "docker" })).not.toContain("anyone else");
+    // #1487.
+    expect(listWords("members", { type: "sonarr" })).toContain("Admins get the list, and members who may see its episodes on the calendar: those with the Media page, while this one feeds it.");
+    expect(listWords("public", { type: "radarr" })).toContain("members who may see its films on the calendar");
+    expect(listWords("admin", { type: "sonarr" })).not.toContain("members");
   });
 
   // #1183: what each sees is the admin's to change, and the words follow.

@@ -7,7 +7,8 @@
 // type's public view (counts and states, components/monitor/glances.ts),
 // anyone signed in the members' view, an admin the Monitor's.
 import { integrationPath } from "@/lib/admin-nav";
-import type { InstanceOf, Integration } from "../schema";
+import type { InstanceOf, Integration, MediaSettings } from "../schema";
+import { canSeeMedia, feedsMedia } from "../media-access";
 import { getMonitorSnapshot, listedContainers, type MonitorEntry } from "../monitor";
 import { serviceState } from "../monitor-state";
 import { guardedBy, integrationLabels, SERVICE_META } from "../services/ids";
@@ -81,29 +82,48 @@ export async function readEntries(ids: Iterable<string>, integrations: Integrati
   return targets.length > 0 ? getMonitorSnapshot(targets, false, { all: integrations }) : [];
 }
 
+// Which of the integrations' releases a viewer may see on the calendar: those
+// that feed it, for whoever has the Media page's permission while it's on
+// (lib/calendar-page-load.ts has the same two rules).
+export type MediaRules = Pick<MediaSettings, "enabled" | "integrations">;
+
+// Whether someone who isn't an admin gets what's coming up on this Sonarr or
+// Radarr as a list (the maintainer, December 29, #1487): a member who may see
+// the same episodes and films on the calendar. Not a visitor, whatever their
+// set has.
+const seesReleases = (i: Integration, media: MediaRules, access: Access): boolean =>
+  access.who === "member" && (i.type === "sonarr" || i.type === "radarr") && canSeeMedia(media, access) && feedsMedia(media, i);
+
 // What a card is for a viewer (#1232): the list it's set to be, if they get
 // the card, it's of a kind that has one and they may read it, else the tile.
-export function viewFor(w: Pick<InstanceOf<"integration">, "integration" | "view" | "visibility">, integrations: Integration[], access: Access): InstanceOf<"integration">["view"] {
-  const type = integrations.find((i) => i.id === w.integration)?.type;
-  return w.view === "list" && type && tileShownTo(w, access) && seesList(type, viewOf(access)) ? "list" : "glance";
+export function viewFor(
+  w: Pick<InstanceOf<"integration">, "integration" | "view" | "visibility">,
+  integrations: Integration[],
+  access: Access,
+  media: MediaRules
+): InstanceOf<"integration">["view"] {
+  const i = integrations.find((x) => x.id === w.integration);
+  return w.view === "list" && i && tileShownTo(w, access) && seesList(i.type, viewOf(access), seesReleases(i, media, access)) ? "list" : "glance";
 }
 
 // Portainer counts its containers and names none of them, so the
 // environments with one not running are asked for theirs: for an admin's
 // list alone, and not while the service isn't answering.
-async function extraFor(entry: MonitorEntry, integrations: Integration[]): Promise<ListExtra> {
+async function extraFor(entry: MonitorEntry, integrations: Integration[], media: MediaRules, access: Access): Promise<ListExtra> {
   const integration = integrations.find((i) => i.id === entry.id);
+  if (integration && seesReleases(integration, media, access)) return { releases: true };
   if (entry.type !== "portainer" || !entry.data || !integration || serviceState(entry) !== "live") return {};
   const ids = entry.data.endpoints.filter(hasUnwell).map((e) => e.id);
   return ids.length > 0 ? { containers: await listedContainers(integration, ids) } : {};
 }
 
 // `lists`: build the lists of the cards set to be one (a board's; the kiosk's
-// ambient view shows tiles alone).
+// ambient view shows tiles alone), by who the Media page's settings let see
+// what's coming up.
 export async function integrationTiles(
   widgets: InstanceOf<"integration">[],
   integrations: Integration[],
-  { access, now, timeZone, lists = false }: { access: Access; now: number; timeZone?: string; lists?: boolean }
+  { access, now, timeZone, lists }: { access: Access; now: number; timeZone?: string; lists?: MediaRules }
 ): Promise<Record<string, IntegrationTile>> {
   const isAdmin = access.who === "admin";
   const visible = widgets.filter((w) => tileShownTo(w, access));
@@ -130,7 +150,7 @@ export async function integrationTiles(
     // For a member, with why by count first: their lines are mostly the
     // public's, which don't say (#1165's second try-out).
     const why = warn && !isAdmin ? amberCounts(entry, now) : null;
-    const list = lists && viewFor(w, integrations, access) === "list" ? listOf(entry, now, view, await extraFor(entry, integrations)) : null;
+    const list = lists && viewFor(w, integrations, access, lists) === "list" ? listOf(entry, now, view, await extraFor(entry, integrations, lists, access)) : null;
     out[w.id] = {
       ...content,
       ...(list ? { list } : {}),

@@ -248,6 +248,8 @@ describe("members' views", () => {
 
 describe("integrationTiles", () => {
   const sonarr = integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://s", apiKey: "k" });
+  // The Media page off, so nobody but an admin sees what's coming up.
+  const NO_MEDIA = { enabled: false, integrations: [] };
   const qbit = integrationSchema.parse({ id: "qb", type: "qbittorrent", url: "http://q" });
   const tile = (id: string, integration: string, visibility: "admin" | "members" | "public"): InstanceOf<"integration"> => ({
     ...newInstance("integration", id),
@@ -303,7 +305,7 @@ describe("integrationTiles", () => {
     getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map(entry));
     const all = LISTING_IDS.map((type) => integrationSchema.parse({ id: type, type, url: "http://s" }));
     const cards = all.map((i) => ({ ...tile(`${i.id}-card`, i.id, "public"), view: "list" as const }));
-    const given = async (access: ReturnType<typeof asWho>) => integrationTiles(cards, all, { access, now: NOW, lists: true });
+    const given = async (access: ReturnType<typeof asWho>) => integrationTiles(cards, all, { access, now: NOW, lists: NO_MEDIA });
     const listed = (out: Awaited<ReturnType<typeof given>>) => all.filter((i) => out[`${i.id}-card`].list).map((i) => i.id);
 
     const admin = await given(asWho("admin"));
@@ -321,10 +323,66 @@ describe("integrationTiles", () => {
       const out = await given(access);
       expect(listed(out)).toEqual([]);
       expect(JSON.stringify(out)).not.toMatch(/LEAK|"list"/);
-      for (const c of cards) expect(viewFor(c, all, access)).toBe("glance");
+      for (const c of cards) expect(viewFor(c, all, access, NO_MEDIA)).toBe("glance");
     }
     // Portainer was never asked for its containers' names for any of them.
     expect(listedContainers).toHaveBeenCalledTimes(1);
+  });
+
+  // The maintainer, December 29 (#1487): a member who may see what Sonarr and
+  // Radarr have coming on the calendar gets it as a list, once the card is
+  // open to members. Nobody else does.
+  describe("what's coming up on Sonarr and Radarr", () => {
+    const radarr = integrationSchema.parse({ id: "radarr", type: "radarr", url: "http://r", apiKey: "k" });
+    const media = { enabled: true, integrations: ["sonarr", "radarr"] };
+    const card = (visibility: "admin" | "members" | "public", id = "sonarr") => ({ ...tile("c", id, visibility), view: "list" as const });
+    const can = (who: "member" | "visitor", ...given: Permission[]) => ({ who, can: new Set<Permission>(given) });
+    const withIt = can("member", "counts", "mediaPage");
+    const shown = async (w: ReturnType<typeof card>, access: ReturnType<typeof asWho>, rules: { enabled: boolean; integrations: string[] } = media) => {
+      getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map(entry));
+      const out = (await integrationTiles([w], [sonarr, radarr], { access, now: NOW, lists: rules })).c;
+      // What says whether it's a list agrees with what's sent.
+      expect(viewFor(w, [sonarr, radarr], access, rules)).toBe(out?.list ? "list" : "glance");
+      return out;
+    };
+
+    it("goes to a member with the permission, as the calendar has it", async () => {
+      for (const visibility of ["members", "public"] as const) {
+        const out = await shown(card(visibility), withIt);
+        expect(out.list!.rows).toEqual([{ key: `0-${L("series")}-${L("episode")}`, title: L("series"), lead: "day", facts: [L("episode")], at: NOW + 3600_000 }]);
+        expect((await shown(card(visibility, "radarr"), withIt)).list!.rows[0]).toMatchObject({ title: L("movie"), whole: true });
+        // Nothing else of the service: what landed, or what's wrong with it.
+        expect([...new Set(JSON.stringify(out).match(/LEAK-[a-z]+/g))].sort()).toEqual([L("episode"), L("series")].sort());
+      }
+      // Members have the permission unless an admin took it.
+      expect((await shown(card("members"), asWho("member"))).list).toBeDefined();
+    });
+    it("doesn't go to a member without it", async () => {
+      const out = await shown(card("members"), can("member", "counts", "calendarPage", "playing", "health"));
+      expect(out.list).toBeUndefined();
+      expect(JSON.stringify(out)).not.toContain("LEAK");
+    });
+    it("doesn't go to a visitor, whatever they may see", async () => {
+      for (const access of [asWho("visitor"), can("visitor", "counts", "calendarPage", "mediaPage", "playing", "health")]) {
+        const out = await shown(card("public"), access);
+        expect(out.list).toBeUndefined();
+        expect(JSON.stringify(out)).not.toContain("LEAK");
+      }
+    });
+    it("doesn't go to a member while the card isn't open to them, or without the card's own permission", async () => {
+      expect(await shown(card("admin"), withIt)).toBeUndefined();
+      expect(await shown(card("members"), can("member", "mediaPage"))).toBeUndefined();
+      expect((await shown(card("admin"), asWho("admin"))).list).toBeDefined();
+    });
+    it("doesn't go to a member while the calendar has none of it: the Media page off, or fed by another", async () => {
+      for (const rules of [{ enabled: false, integrations: ["sonarr"] }, { enabled: true, integrations: [] }, { enabled: true, integrations: ["radarr"] }]) {
+        const out = await shown(card("members"), withIt, rules);
+        expect(out.list).toBeUndefined();
+        expect(JSON.stringify(out)).not.toContain("LEAK");
+        // An admin's goes by none of it.
+        expect((await shown(card("members"), asWho("admin"), rules)).list).toBeDefined();
+      }
+    });
   });
 
   it("builds a list only where it's asked for, for a card set to be one of a kind that has one", async () => {
@@ -334,16 +392,16 @@ describe("integrationTiles", () => {
     const cards = [tile("t", "d", "admin"), { ...tile("l", "d", "admin"), view: "list" as const }, { ...tile("n", "a", "admin"), view: "list" as const }];
     const opts = { access: asWho("admin"), now: NOW };
     const lists = (out: Awaited<ReturnType<typeof integrationTiles>>) => Object.keys(out).filter((id) => out[id].list);
-    expect(lists(await integrationTiles(cards, [docker, pihole], { ...opts, lists: true }))).toEqual(["l"]);
+    expect(lists(await integrationTiles(cards, [docker, pihole], { ...opts, lists: NO_MEDIA }))).toEqual(["l"]);
     // An ambient kiosk's are tiles.
     expect(lists(await integrationTiles(cards, [docker, pihole], opts))).toEqual([]);
-    expect(cards.map((c) => viewFor(c, [docker, pihole], opts.access))).toEqual(["glance", "list", "glance"]);
-    expect(viewFor({ integration: "gone", view: "list", visibility: "admin" }, [docker], opts.access)).toBe("glance");
+    expect(cards.map((c) => viewFor(c, [docker, pihole], opts.access, NO_MEDIA))).toEqual(["glance", "list", "glance"]);
+    expect(viewFor({ integration: "gone", view: "list", visibility: "admin" }, [docker], opts.access, NO_MEDIA)).toBe("glance");
     // Nor does one that isn't theirs say it's a list.
     const plex = integrationSchema.parse({ id: "p", type: "plex", url: "http://p" });
     const card = (visibility: "admin" | "members") => ({ integration: "p", view: "list" as const, visibility });
-    expect(viewFor(card("members"), [plex], asWho("member"))).toBe("list");
-    expect(viewFor(card("admin"), [plex], asWho("member"))).toBe("glance");
+    expect(viewFor(card("members"), [plex], asWho("member"), NO_MEDIA)).toBe("list");
+    expect(viewFor(card("admin"), [plex], asWho("member"), NO_MEDIA)).toBe("glance");
   });
 
   it("doesn't ask a Portainer that isn't answering, or whose containers all run, for their names", async () => {
@@ -351,7 +409,7 @@ describe("integrationTiles", () => {
     const card = { ...tile("p", "p", "admin"), view: "list" as const };
     const read = async (over: object) => {
       getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map((i) => ({ ...entry(i), ...over })));
-      return (await integrationTiles([card], [portainer], { access: asWho("admin"), now: NOW, lists: true })).p.list;
+      return (await integrationTiles([card], [portainer], { access: asWho("admin"), now: NOW, lists: NO_MEDIA })).p.list;
     };
     expect((await read({ error: "Couldn't connect" }))!.rows[0]).toMatchObject({ title: L("endpoint"), facts: ["1 stopped", "its containers couldn't be listed"] });
     const env = { id: 1, name: "den", running: 4, stopped: 0, unhealthy: 0, total: 4, hasSnapshot: true };

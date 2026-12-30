@@ -25,6 +25,15 @@ describe("who gets a list", () => {
       expect([type, VIEWS.filter((v) => seesList(type, v))]).toEqual([type, PLAYING_IDS.includes(type) ? ["admin", "member", "playing"] : ["admin"]]);
     for (const type of SERVICE_IDS) for (const view of VIEWS) if (!seesList(type, view)) expect(listOf(entry(type), NOW, view)).toBeNull();
   });
+  // #1487: a member who may see them on the calendar gets what it has there.
+  it("is whoever may see the releases, of Sonarr and Radarr alone", () => {
+    for (const type of LISTING_IDS) for (const view of VIEWS) expect([type, view, seesList(type, view, true)]).toEqual([type, view, seesList(type, view) || type === "sonarr" || type === "radarr"]);
+    const item = { title: L("series"), subtitle: "S01E02", name: "Its name", at: NOW + 3600_000, poster: L("poster"), href: L("href") };
+    const data = { upcoming: [item], recent: [{ title: L("recent"), subtitle: "", event: "grabbed", at: NOW }], health: [{ type: "error", message: L("health") }] };
+    expect(listOf(entry("sonarr", data), NOW, "member", { releases: true })).toEqual({
+      rows: [{ key: `0-${L("series")}-S01E02`, title: L("series"), lead: "day", facts: ["S01E02", "Its name"], at: NOW + 3600_000 }],
+    });
+  });
   it.each(PLAYING_IDS)("tells anyone but an admin %s's titles alone", (type) => {
     for (const view of ["member", "playing"] as const) {
       const said = JSON.stringify(listOf(entry(type), NOW, view));
@@ -101,6 +110,8 @@ describe("what's coming up", () => {
     const l = admin("sonarr", { upcoming: [1, 2, 3, 4, 5, 6].map(item), recent: [], health: [] });
     expect(titles(l)).toEqual(["Title 1", "Title 2", "Title 3", "Title 4", "Title 5"]);
     expect(l.rows[0]).toEqual({ key: "0-Title 1-S01E01", title: "Title 1", lead: "day", facts: ["S01E01"], at: NOW + 3600_000, href: "http://s/1" });
+    const named = admin("sonarr", { upcoming: [{ ...item(1), name: "The first one" }], recent: [], health: [] });
+    expect(named.rows[0].facts).toEqual(["S01E01", "The first one"]);
   });
   it("has a film's day whole, and a line when there's nothing", () => {
     expect(admin("radarr", { upcoming: [item(1)], recent: [], health: [] }).rows[0].whole).toBe(true);
@@ -108,7 +119,7 @@ describe("what's coming up", () => {
   });
   it("has a show's episodes out together as one row", () => {
     const at = NOW + 3600_000;
-    const out = (subtitle: string, title = "Shōgun", when = at) => ({ title, subtitle, at: when });
+    const out = (subtitle: string, title = "Shōgun", when = at) => ({ title, subtitle, ...(when === at && title === "Shōgun" ? { name: `Part ${subtitle}` } : {}), at: when });
     const l = admin("sonarr", { upcoming: [out("S01E08"), out("S01E01", "Silo"), out("S01E09"), out("S01E10"), out("S01E11", "Shōgun", at + 7 * 86_400_000)], coming: 9, recent: [], health: [] });
     expect(l.rows.map((r) => [r.title, ...r.facts])).toEqual([["Shōgun", "S01E08 to S01E10"], ["Silo", "S01E01"], ["Shōgun", "S01E11"]]);
     // Episodes are what's counted, not rows.

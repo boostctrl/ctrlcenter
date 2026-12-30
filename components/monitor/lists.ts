@@ -6,9 +6,11 @@
 //
 // Rows have names in them, so who gets one goes by what the tile names to
 // them (glances.ts): what's playing to those with that permission, the titles
-// alone; the rest to an admin. Anyone else has no list (`listOf` is null) and
-// gets the tile. lists.test.ts and lib/widgets/integration-tiles.test.ts hold
-// every kind to that.
+// alone; the rest to an admin. What's coming to Sonarr and Radarr also goes to
+// a member who may see it on the calendar (`releases`, #1487), as the calendar
+// has it: a title, which episode, and when. Anyone else has no list (`listOf`
+// is null) and gets the tile. lists.test.ts and
+// lib/widgets/integration-tiles.test.ts hold every kind to that.
 //
 // No "use client": the server builds these, and only the rows reach a page.
 import type { MonitorEntry } from "@/lib/monitor";
@@ -60,8 +62,10 @@ export type ListContent = {
 
 // What only the list takes, read for it (lib/monitor.ts's listedContainers):
 // the containers of a Portainer's environments that have one not running, by
-// the environment's id. Null for one it couldn't list.
-export type ListExtra = { containers?: Record<number, ListedContainer[] | null> };
+// the environment's id. Null for one it couldn't list. `releases`: whether
+// this viewer may read what's coming up, without being an admin (#1487), which
+// lib/widgets/integration-tiles.ts says.
+export type ListExtra = { containers?: Record<number, ListedContainer[] | null>; releases?: boolean };
 export type ListedContainer = { name: string; state: string; status: string; health: ContainerHealth; project?: string };
 
 export const STREAMS_LISTED = 5;
@@ -73,8 +77,11 @@ export const CONTAINERS_LISTED = 8;
 const PLAYS: ReadonlySet<ServiceId> = new Set(PLAYING_IDS);
 const LISTS: ReadonlySet<ServiceId> = new Set(LISTING_IDS);
 
+const COMING: ReadonlySet<ServiceId> = new Set(["sonarr", "radarr"]);
+
 // Whether this viewer's card of this kind can be a list, or is its tile.
-export const seesList = (type: ServiceId, view: TileView): boolean => LISTS.has(type) && (view === "admin" || (PLAYS.has(type) && seesPlaying(view)));
+export const seesList = (type: ServiceId, view: TileView, releases = false): boolean =>
+  LISTS.has(type) && (view === "admin" || (PLAYS.has(type) && seesPlaying(view)) || (COMING.has(type) && releases));
 
 const NBSP = "\u00a0";
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
@@ -156,7 +163,8 @@ function lightPlaying(d: LiteSnapshot, admin: boolean): ListContent {
 
 // --- What's coming up ---
 
-function upcoming(d: ServiceSnapshotMap["sonarr"], film: boolean): ListContent {
+// A link into the service is an admin's.
+function upcoming(d: ServiceSnapshotMap["sonarr"], film: boolean, admin: boolean): ListContent {
   const coming = arrComing(d);
   // Episodes of a show out together are one row: "S01E09 to S01E10".
   const rows: { first: ArrUpcomingItem; last: ArrUpcomingItem }[] = [];
@@ -174,10 +182,10 @@ function upcoming(d: ServiceSnapshotMap["sonarr"], film: boolean): ListContent {
       key: `${i}-${u.title}-${u.subtitle}`,
       title: u.title,
       lead: "day",
-      facts: words([last === u ? u.subtitle : `${u.subtitle} to ${last.subtitle}`]),
+      facts: last === u ? words([u.subtitle, u.name]) : [`${u.subtitle} to ${last.subtitle}`],
       at: u.at,
       ...(film ? { whole: true } : {}),
-      ...(u.href ? { href: u.href } : {}),
+      ...(admin && u.href ? { href: u.href } : {}),
     })),
     empty: coming === null ? "Couldn't read its calendar" : "Nothing scheduled in the next two weeks",
     ...(more > 0 ? { foot: `and ${more} more in the next two weeks` } : {}),
@@ -388,7 +396,7 @@ function bodyOf(entry: MonitorEntry & { data: unknown }, now: number, admin: boo
     }
     case "sonarr":
     case "radarr":
-      return upcoming(entry.data as ServiceSnapshotMap["sonarr"], entry.type === "radarr");
+      return upcoming(entry.data as ServiceSnapshotMap["sonarr"], entry.type === "radarr", admin);
     case "proxmox":
       return machines(entry.data as ServiceSnapshotMap["proxmox"]);
     case "unraid":
@@ -418,7 +426,7 @@ function noticeOf(entry: MonitorEntry, now: number): ListContent["notice"] {
 // The list for a viewer, or null where theirs is the tile. What it says when
 // the service can't be read is what the tile says of it to them.
 export function listOf(entry: MonitorEntry, now: number, view: TileView, extra: ListExtra = {}): ListContent | null {
-  if (!seesList(entry.type, view)) return null;
+  if (!seesList(entry.type, view, extra.releases)) return null;
   const state = serviceState(entry);
   if (state !== "live" && state !== "stale") {
     const tile = tileContent(entry, now, view);

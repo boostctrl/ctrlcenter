@@ -441,9 +441,10 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Loaded> {
   const { access } = ctx;
   const widgets = shownOf(ctx, "integration").filter((w) => tileShownTo(w, access));
   if (widgets.length === 0) return {};
-  const { integrations } = await getSiteConfig();
+  const { integrations, settings } = await getSiteConfig();
   const names = integrationLabels(integrations);
-  const opts = { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC", lists: true };
+  // The page's own settings don't say what feeds the Media page (public.ts).
+  const opts = { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC", lists: settings.media };
   const tiles: Record<string, IntegrationTile> = {};
   const nodes: Record<string, ReactNode> = {};
   const tileNames: Record<string, string> = {};
@@ -465,7 +466,7 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Loaded> {
       if (label === undefined) return;
       tileNames[w.id] = label;
       nodes[w.id] = (
-        <Suspense fallback={<IntegrationPending label={label} list={viewFor(w, integrations, access) === "list"} />}>
+        <Suspense fallback={<IntegrationPending label={label} list={viewFor(w, integrations, access, settings.media) === "list"} />}>
           <Arrives read={read}>{(tile) => (tile ? <IntegrationCard tile={tile} now={opts.now} /> : null)}</Arrives>
         </Suspense>
       );
@@ -648,8 +649,8 @@ export function statusAppsOf(instances: readonly WidgetInstance[], apps: AppItem
 // height go by that.
 async function asSeen({ instances, access }: Pick<LoadContext, "instances" | "access">): Promise<WidgetInstance[]> {
   if (!instances.some((w) => w.type === "integration" && w.view === "list")) return instances;
-  const { integrations } = await getSiteConfig();
-  return instances.map((w) => (w.type === "integration" ? { ...w, view: viewFor(w, integrations, access) } : w));
+  const { integrations, settings } = await getSiteConfig();
+  return instances.map((w) => (w.type === "integration" ? { ...w, view: viewFor(w, integrations, access, settings.media) } : w));
 }
 
 export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {

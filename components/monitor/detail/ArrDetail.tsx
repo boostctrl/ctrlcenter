@@ -303,7 +303,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
                   href={u.href}
                   primary={u.title}
                   title={u.title}
-                  secondary={u.subtitle}
+                  secondary={[u.subtitle, u.name].filter(Boolean).join(" · ")}
                   trailing={when(u.at)}
                 />
               ))}

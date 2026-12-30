@@ -320,7 +320,7 @@ widgets:
 | Integration | Its list | Who gets it |
 | --- | --- | --- |
 | Plex, Jellyfin, Emby, Tautulli, Audiobookshelf | What's playing, up to 5. On Plex, Jellyfin and Tautulli an admin also sees who's watching, on what and how far they are. | Whoever has [`playing`](#what-they-see-on-it) |
-| Sonarr, Radarr | The next 5 in the coming two weeks, without the films that are here already | Admins |
+| Sonarr, Radarr | The next 5 in the coming two weeks, without the films that are here already | Admins, and members who may see it on the calendar: those with [`mediaPage`](#what-they-see-on-it), while this one feeds [the Media page](#the-media-page) |
 | Proxmox VE | Its nodes, then the guests using the most CPU, up to 8 in all | Admins |
 | Unraid | The array, parity, and up to 8 disks, those with a problem, hot or nearly full first | Admins |
 | Docker, Portainer | Up to 8 containers that are stopped, paused or unhealthy, or a line saying all are running | Admins |

@@ -332,8 +332,10 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           disks, and the containers that are stopped or unhealthy on Docker
           or Portainer. It takes a card a third of the board wide or more; a
           narrower one stays a tile. Its rows are names, so only admins get
-          the list, but for what&apos;s playing: whoever may see that gets the
-          titles. Anyone else gets the tile.
+          the list, but for two: whoever may see what&apos;s playing gets its
+          titles, and members who may see Sonarr&apos;s or Radarr&apos;s
+          releases on the calendar get what&apos;s coming up. Anyone else gets
+          the tile.
         </P>
       </>
     ),
