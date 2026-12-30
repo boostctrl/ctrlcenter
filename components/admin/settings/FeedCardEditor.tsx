@@ -5,7 +5,7 @@ import type { InstancePatch } from "./instancePatch";
 import { MAX_FEED_URLS, type FeedReading } from "@/lib/schema";
 import { AddButton, ListPanel, ListRow, MoveButtons, NumberRow, RemoveButton, SelectField, TextField, ToggleRow, controlClasses } from "../ui";
 import FeedTest from "../FeedTest";
-import { FeedHealthBadge } from "../FeedHealth";
+import { FeedHealthBadge, SitesAway } from "../FeedHealth";
 import type { FeedHealth } from "@/lib/feed";
 import { useKeyedRows } from "./useKeyedRows";
 
@@ -71,6 +71,7 @@ export function FeedCardEditor({
               <div className="flex flex-col gap-1.5">
                 <FeedTest url={url} onPick={(picked) => updateUrl(i, picked)} />
                 <FeedHealthBadge health={health?.[url.trim()]} />
+                {feed.fullArticles && feed.reading !== "hidden" && <SitesAway health={health?.[url.trim()]} />}
               </div>
             )}
           </div>
@@ -118,7 +119,7 @@ export function FeedCardEditor({
       {feed.reading !== "hidden" && (
         <ToggleRow
           label="Fetch full articles"
-          hint="When a feed has only a summary, opening a story on Reading fetches its page from its site, once a day at most, and shows the article. Permissions, in Accounts & groups, says for whom."
+          hint="When a feed has only a summary, opening a story on Reading fetches its page from its site, once a day at most, and shows the article. Some sites don't allow it: their stories open there. Permissions, in Accounts & groups, says for whom."
           checked={feed.fullArticles}
           onChange={(fullArticles) => onChange({ fullArticles })}
         />

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type http from "node:http";
-import { articlePage, forgetArticlePages, keptPage, MAX_PAGE_BYTES, type PageAnswer } from "./article-page";
+import { articlePage, failedLately, forgetArticlePages, keptPage, MAX_PAGE_BYTES, type PageAnswer } from "./article-page";
 import { outsideWorld } from "./testing/outside";
 
 // Pages as sites have them, on an internet of the test's own, read by the
@@ -32,10 +32,13 @@ beforeAll(async () => {
     "/locked": html(around(article, '<meta property="article:content_tier" content="locked">')),
     "/free": html(around(article, '<script type="application/ld+json">{"isAccessibleForFree":true}</script><meta property="article:content_tier" content="free">')),
     "/first-lines": html(around("<article><h1>Bridge stays open</h1><p>The council agreed on Tuesday.</p><p>Subscribe to read on.</p></article>")),
+    "/401": html("Sign in", 401),
     "/402": html("Pay", 402),
     "/403": html("Are you a robot?", 403),
     "/404": html("Not here", 404),
     "/410": html("Gone", 410),
+    "/429": html("Too many requests", 429),
+    "/451": html("Not in your country", 451),
     "/500": html("Oops", 500),
     "/pdf": (_req: unknown, res: http.ServerResponse) => void res.writeHead(200, { "content-type": "application/pdf" }).end("%PDF"),
     "/large": html(around(article + `<p>${"a ".repeat(MAX_PAGE_BYTES / 2)}</p>`)),
@@ -43,6 +46,7 @@ beforeAll(async () => {
     "/deep": html(`<body>${"<div>".repeat(300_000)}${article}`),
     "/wide": html(`<body>${"<p>a</p><b>".repeat(170_000)}${article}`),
     "/to-nas": (_req: unknown, res: http.ServerResponse) => void res.writeHead(302, { location: "http://nas.example/admin" }).end(),
+    "/loop": (_req: unknown, res: http.ServerResponse) => void res.writeHead(302, { location: "/loop" }).end(),
     "/never": () => undefined,
   });
   const answer = (req: http.IncomingMessage, res: http.ServerResponse) => (PAGES[(req.url ?? "/").split("?")[0]] ?? html("?", 404))(req, res);
@@ -94,22 +98,32 @@ describe("articlePage (#1435)", () => {
     for (const [path, none] of [
       ["/paywall", "paywalled"],
       ["/locked", "paywalled"],
-      ["/402", "paywalled"],
+      ["/401", "refused"],
+      ["/402", "refused"],
       ["/403", "refused"],
+      ["/451", "refused"],
+      ["/429", "refused"],
       ["/404", "gone"],
       ["/410", "gone"],
       ["/500", "unreachable"],
       ["/pdf", "unreadable"],
       ["/first-lines", "unreadable"],
       ["/large", "unreadable"],
-      ["/to-nas", "unreachable"],
-    ]) expect(await read(path), path).toEqual({ none });
+      ["/to-nas", "notPublic"],
+      ["/loop", "unreadable"],
+    ]) {
+      // Each as the first of its site's.
+      forgetArticlePages();
+      expect(await read(path), path).toEqual({ none });
+    }
     expect("article" in (await read("/free"))).toBe(true);
     expect(world.asked.some((a) => a.host === "nas.example")).toBe(false);
   });
 
-  it("asks nothing on the admin's own network", async () => {
-    for (const address of ["http://nas.example/a", "http://192.168.1.10/a", "http://127.0.0.1/a", "file:///etc/passwd", "nonsense"]) expect(await articlePage(address), address).toEqual({ none: "unreachable" });
+  it("asks nothing on the admin's own network, and says that's why", async () => {
+    for (const address of ["http://nas.example/a", "http://192.168.1.10/a", "http://127.0.0.1/a", "http://wiki.local/a", "http://nas:8080/a", "https://news.example:8443/a", "file:///etc/passwd"]) expect(await articlePage(address), address).toEqual({ none: "notPublic" });
+    // Which nobody has, on a network or off it.
+    for (const address of ["https://nobody.example/a", "nonsense"]) expect(await articlePage(address), address).toEqual({ none: "unreachable" });
     expect(world.asked).toEqual([]);
   });
 
@@ -160,17 +174,43 @@ describe("what's kept of a page", () => {
   });
 
   it("is why there was none, for half an hour", async () => {
-    await read("/403");
-    expect(await read("/403")).toEqual({ none: "refused" });
+    await read("/404");
+    expect(await read("/404")).toEqual({ none: "gone" });
     expect(world.asked).toHaveLength(1);
     const now = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(now + 29 * 60_000);
-    await read("/403");
+    await read("/404");
     expect(world.asked).toHaveLength(1);
     clock.mockReturnValue(now + 31 * 60_000);
-    await read("/403");
+    await read("/404");
     expect(world.asked).toHaveLength(2);
     clock.mockRestore();
+  });
+
+  it("is that its site turns this server away, for all of the site's pages and six hours", async () => {
+    await read("/403");
+    expect(await read("/2026/story")).toEqual({ none: "refused" });
+    expect(failedLately("https://news.example/another")).toBe("refused");
+    expect(failedLately("https://other.example/another")).toBeNull();
+    expect(world.asked).toHaveLength(1);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 6 * 3_600_000 + 1);
+    expect(failedLately("https://news.example/another")).toBeNull();
+    // It gives one now, so a page of its for subscribers is that page's alone.
+    expect("article" in (await read("/2026/story"))).toBe(true);
+    await read("/402");
+    expect(failedLately("https://news.example/another")).toBeNull();
+    // Two in a row aren't, and what's here already is still to be read.
+    await read("/403");
+    expect(failedLately("https://news.example/another")).toBe("refused");
+    expect(failedLately("https://news.example/2026/story")).toBeNull();
+    expect("article" in (await read("/2026/story"))).toBe(true);
+    clock.mockRestore();
+  });
+
+  it("isn't the site's doing when it's asked too often, or is down", async () => {
+    for (const path of ["/429", "/500", "/404", "/first-lines"]) await read(path);
+    expect(failedLately("https://news.example/another")).toBeNull();
   });
 
   it("is no more than sixteen megabytes, the oldest gone first", async () => {

@@ -115,8 +115,8 @@ export function isPublicAddress(address: string): boolean {
   return false;
 }
 
-// Outside text named an address the server won't ask, or (Unfit) one whose
-// answer it won't take.
+// Outside text named an address the server won't ask, so nothing was sent
+// there, or (Unfit) one whose answer it won't take.
 export class Refused extends Error {}
 export class Unfit extends Refused {}
 
@@ -242,7 +242,7 @@ async function outsideGet(
     try {
       const next = redirectOf(res, url);
       if (next) {
-        if (hop >= redirects) throw new Refused("too many redirects");
+        if (hop >= redirects) throw new Unfit("too many redirects");
         url = next;
         continue;
       }

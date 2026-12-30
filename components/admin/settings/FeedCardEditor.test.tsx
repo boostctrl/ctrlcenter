@@ -1,19 +1,20 @@
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { newInstance, type InstanceOf } from "@/lib/schema";
 import { applyInstancePatch, type InstancePatch } from "./instancePatch";
+import type { FeedHealth } from "@/lib/feed";
 import { FeedCardEditor } from "./FeedCardEditor";
 
 type Feed = InstanceOf<"feed">;
 
-function setup() {
+function setup(health: Record<string, FeedHealth> | null = null, given: Partial<Feed> = {}) {
   function Harness() {
-    const [feed, setFeed] = useState<Feed>(newInstance("feed", "feed-1"));
+    const [feed, setFeed] = useState<Feed>({ ...newInstance("feed", "feed-1"), ...given });
     const onChange = (patch: InstancePatch<Feed>) =>
       setFeed((current) => applyInstancePatch(current, patch));
-    return <FeedCardEditor feed={feed} label="Feed 1" health={null} onChange={onChange} />;
+    return <FeedCardEditor feed={feed} label="Feed 1" health={health} onChange={onChange} />;
   }
 
   render(<Harness />);
@@ -74,5 +75,24 @@ describe("the card on the Reading page (#1147)", () => {
     expect(toggle()!.checked).toBe(true);
     await user.selectOptions(screen.getByLabelText(/^On the Reading page/), "Not shown");
     expect(toggle()).toBeNull();
+  });
+
+  it("names the sites that turn this server away, by the feed whose stories they have", async () => {
+    const url = "https://feeds.example/town.xml";
+    const last = { ok: true, count: 9, at: Date.now() };
+    const line = () => screen.queryByText(/turns? CtrlCenter away/)?.textContent;
+    const user = setup({ [url]: { ...last, away: ["news.example"] } }, { urls: [url] });
+    // It says nothing to who hasn't asked for articles.
+    expect(line()).toBeUndefined();
+    await user.click(screen.getByRole("switch", { name: /^Fetch full articles/ }));
+    expect(line()).toBe("news.example turns CtrlCenter away, so its stories open there.");
+    for (const [away, said] of [
+      [["a.example", "b.example"], "a.example and b.example turn CtrlCenter away, so their stories open there."],
+      [["a.example", "b.example", "c.example"], "a.example and 2 other sites turn CtrlCenter away, so their stories open there."],
+    ] as const) {
+      cleanup();
+      setup({ [url]: { ...last, away: [...away] } }, { urls: [url], fullArticles: true });
+      expect(line()).toBe(said);
+    }
   });
 });

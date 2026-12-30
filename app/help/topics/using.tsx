@@ -726,8 +726,9 @@ export function Pages() {
           </li>
           <li>
             A story opens here, on a page of its own, when its feed carries
-            its text, or when the admin has the card fetch whole articles: its
-            text and its pictures, then the stories before and after it.{" "}
+            its text, or when the admin has the card fetch whole articles and
+            its site allows that: its text and its pictures, then the stories
+            before and after it.{" "}
             <strong>Open the original</strong> leads to its own site, and
             the link over the title goes back to where you were, on the board
             or the page you opened it from. Any other story opens on its site,

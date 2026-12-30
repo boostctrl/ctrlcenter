@@ -1,9 +1,10 @@
 import { Worker } from "node:worker_threads";
 import { readArticle, type Article } from "./article";
+import { forgetSites, siteGave, siteRefused, turnsAway } from "./article-sites";
 import type { PageFound, PageGiven } from "./article-worker";
 import { langOf } from "./feed";
 import { errorReason, hostOf, log } from "./log";
-import { fetchPage, NotGiven, Unfit } from "./outside-fetch";
+import { fetchPage, LAN_NAME, NotGiven, Refused, Unfit } from "./outside-fetch";
 import { globalSingleton } from "./singleton";
 import { Busy, turns } from "./turns";
 
@@ -20,7 +21,8 @@ import { Busy, turns } from "./turns";
 // - what's found is made safe to show as any story's text is (lib/article.ts);
 // - it's kept for a day, up to KEEP_BYTES of them, so a household reading one
 //   story is one visit to the site; and a page that couldn't be had isn't
-//   asked for again for half an hour.
+//   asked for again for half an hour, nor any other of a site that turns this
+//   server away (lib/article-sites.ts).
 
 export const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const LIMITS = { maxBytes: MAX_PAGE_BYTES, timeoutMs: 8_000, redirects: 5 };
@@ -33,13 +35,14 @@ const MAX_FAILURES = 1_000;
 // Why there's no article, each for the story's page to put in words beside
 // the way to the original:
 // - paywalled: the site says it isn't free to read;
-// - refused: the site won't give it to CtrlCenter;
+// - refused: the site won't give it to CtrlCenter, or turned it away lately;
+// - notPublic: it's at an address this server doesn't ask, on a network of the
+//   admin's or at a port of its own;
 // - gone: there's no page there any more;
 // - unreadable: it isn't a page, is too large, or has no article in it;
-// - unreachable: the site didn't answer, or not in time, or it's at an
-//   address this server doesn't ask;
+// - unreachable: the site didn't answer, or not in time;
 // - busy: too many are being fetched just now. Not kept: it can be asked again.
-export type NoPage = "paywalled" | "refused" | "gone" | "unreadable" | "unreachable" | "busy";
+export type NoPage = "paywalled" | "refused" | "notPublic" | "gone" | "unreadable" | "unreachable" | "busy";
 export type PageText = { article: Article; lang?: string; dir?: "ltr" | "rtl" };
 export type PageAnswer = PageText | { none: NoPage };
 
@@ -56,18 +59,25 @@ const parsing = turns("article-parse", 2);
 // What's known of the page at `address` without asking for it: its article,
 // why there's none, or null for one not asked for lately.
 export function keptPage(address: string): PageAnswer | null {
-  const now = Date.now();
-  const kept = state.kept.get(address);
-  if (kept && now - kept.at < KEEP_MS) return JSON.parse(kept.page.toString()) as PageText;
+  const kept = keptLately(address);
+  if (kept) return JSON.parse(kept.toString()) as PageText;
   const none = failedLately(address);
   return none ? { none } : null;
 }
 
-// Why the page at `address` couldn't be had, when it was asked for in the last
-// half an hour, or null.
+function keptLately(address: string): Buffer | null {
+  const kept = state.kept.get(address);
+  return kept && Date.now() - kept.at < KEEP_MS ? kept.page : null;
+}
+
+// Why the page at `address` can't be had, when it was asked for in the last
+// half an hour or its site has turned this server away; null when it can, or
+// nobody knows.
 export function failedLately(address: string): NoPage | null {
+  if (keptLately(address)) return null;
   const failed = state.failures.get(address);
-  return failed && Date.now() - failed.at < FAILURE_MS ? failed.none : null;
+  if (failed && Date.now() - failed.at < FAILURE_MS) return failed.none;
+  return turnsAway(address) ? "refused" : null;
 }
 
 // The article at `address`, as it's kept or fetched now. Never throws.
@@ -78,7 +88,8 @@ export async function articlePage(address: string): Promise<PageAnswer> {
   if (!pending) {
     pending = fetching(() => fetchArticle(address))
       .catch((e: unknown): PageAnswer => {
-        const none = whyNot(e);
+        const none = whyNot(e, address);
+        if (e instanceof NotGiven && TURNED_AWAY.has(e.status)) siteRefused(address);
         log.info("article not fetched", { host: hostOf(address), reason: errorReason(e) });
         return { none };
       })
@@ -92,11 +103,16 @@ export async function articlePage(address: string): Promise<PageAnswer> {
   return pending;
 }
 
-function whyNot(e: unknown): NoPage {
+// What a site answers a server it wants nothing to do with: sign in, pay, no,
+// or not for you by law. "Too many requests" is about the moment.
+const TURNED_AWAY = new Set([401, 402, 403, 451]);
+
+function whyNot(e: unknown, address: string): NoPage {
   if (e instanceof Busy) return "busy";
   if (e instanceof Unfit) return "unreadable";
-  if (!(e instanceof NotGiven)) return "unreachable";
-  if (e.status === 402) return "paywalled";
+  if (e instanceof Refused) return "notPublic";
+  // A name only a home has, which this server may not even find.
+  if (!(e instanceof NotGiven)) return LAN_NAME.test(URL.parse(address)?.hostname ?? "none.example") ? "notPublic" : "unreachable";
   if (e.status === 404 || e.status === 410) return "gone";
   return e.status < 500 ? "refused" : "unreachable";
 }
@@ -125,6 +141,7 @@ function remember(address: string, answer: PageAnswer): void {
 
 async function fetchArticle(address: string): Promise<PageAnswer> {
   const page = await fetchPage(address, LIMITS);
+  siteGave(address);
   const found = await parsing(() => findArticle(page));
   if ("none" in found) return found;
   const article = readArticle(found.html, found.base);
@@ -166,4 +183,5 @@ export function forgetArticlePages(): void {
   state.kept.clear();
   state.bytes = 0;
   state.failures.clear();
+  forgetSites();
 }

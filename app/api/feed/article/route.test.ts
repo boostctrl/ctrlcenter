@@ -185,6 +185,24 @@ describe("a story's article, for someone who opened it (#1437)", () => {
   }, 60_000);
 });
 
+describe("a site that turns this server away", () => {
+  it("is named to an admin, by the feed that has its stories, and to nobody else", async () => {
+    await write();
+    const { GET: health } = await import("../health/route");
+    const of = async (session?: string) => {
+      const res = await health(request("/api/feed/health", { session }));
+      return res.status === 200 ? (await res.json()).health["https://feeds.example/town.xml"] : res.status;
+    };
+    await ask("bridge", { session: kim });
+    expect(await of(admin)).toMatchObject({ ok: true });
+    expect(await of(admin)).not.toHaveProperty("away");
+    forget();
+    await ask("shut", { session: kim });
+    expect(await of(admin)).toMatchObject({ ok: true, away: ["news.example"] });
+    expect([await of(kim), await of()]).toEqual([401, 401]);
+  });
+});
+
 describe("reading a story", () => {
   const read = async (path: string, session?: string) => {
     const pub = await readPublicConfig(request("/reading", { session }));
@@ -221,9 +239,16 @@ describe("reading a story", () => {
     expect(await pages(kim)).toEqual([page("bridge"), page("shut"), page("whole"), undefined]);
     expect(world.asked).toEqual([]);
     // One that couldn't be had leads to its site until it's worth asking again.
-    await ask("shut", { session: kim });
     await ask("bridge", { session: kim });
+    await ask("shut", { session: kim });
     expect(await pages(kim)).toEqual([page("bridge"), undefined, page("whole"), undefined]);
+    // So do the rest of a site that turns this server away.
+    forget();
+    await ask("shut", { session: kim });
+    expect(await pages(kim)).toEqual([undefined, undefined, page("whole"), undefined]);
+    world.asked.length = 0;
+    expect(await (await ask("bridge", { session: kim })).json()).toEqual({ none: "refused" });
+    expect(world.asked).toEqual([]);
     await write({ town: { fullArticles: false } });
     expect(await pages(kim)).toEqual([undefined, undefined, page("whole"), undefined]);
   });

@@ -765,6 +765,9 @@ export type FeedHealth = {
   error?: string;
   // When the outcome was recorded (epoch ms).
   at: number;
+  // The sites of its stories that turn this server away when it asks for an
+  // article (lib/article-sites.ts). Said by GET /api/feed/health.
+  away?: string[];
 };
 
 const feeds = swrCache<FeedCacheValue>("feed", FEED_CACHE_TTL_MS);
@@ -1013,6 +1016,10 @@ export function knownFeedTitle(urls: readonly string[]): string {
   }
   return "";
 }
+
+// The addresses of a feed's stories, from what was last read of it. Fetches
+// nothing.
+export const storyAddresses = (url: string): string[] => feeds.peek(url.trim())?.value.feed.items.map((i) => i.url) ?? [];
 
 // The full text of a story in one of these feeds, by its key, from what was
 // last read of them; null when none of them carries it. Fetches nothing.
