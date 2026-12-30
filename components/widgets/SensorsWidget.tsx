@@ -48,6 +48,7 @@ export default function SensorsWidget({ title, view: { rows, note } }: { title: 
             <p className={rows.length > 0 ? "mt-3.5 border-t border-fg/10 pt-3 text-xs text-ink-60" : "text-sm text-ink-70"}>
               {note.says}
               {note.from !== undefined && `. These are from ${saidWords({ at: note.from }, clock).value}.`}
+              {note.fix && note.from === undefined && !note.says.endsWith(".") && "."}
               {note.fix && (
                 <>
                   {" "}

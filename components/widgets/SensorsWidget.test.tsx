@@ -43,6 +43,8 @@ describe("a sensors card", () => {
   it("leads the admin to where it's put right", () => {
     show({ rows: [], note: { says: "Home Assistant is turned off.", fix: { href: "/admin/integrations?edit=ha", label: "Open its settings" } } });
     expect(screen.getByRole("link", { name: "Open its settings" }).getAttribute("href")).toBe("/admin/integrations?edit=ha");
+    const { container } = show({ rows: [], note: { says: "Can’t read Home Assistant: Connection refused", fix: { href: "/admin", label: "Settings" } } });
+    expect(container.textContent).toMatch(/Connection refused\.\s*Settings/);
   });
 
   it("says when its states are from while they can't be read, and only why when it has none", () => {
