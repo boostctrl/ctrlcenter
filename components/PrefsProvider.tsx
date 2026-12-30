@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -430,6 +431,12 @@ export function PrefsProvider({
 
     return detectFromIp(stored);
   }, [detectFromIp]);
+
+  // This browser's pins and what it hides are on the page now, so what was
+  // held back for them shows (#1362), in the same paint.
+  useLayoutEffect(() => {
+    if (favoritesLoaded) document.documentElement.removeAttribute("data-catching-up");
+  }, [favoritesLoaded]);
 
   const toggleFavorite = useCallback((id: string) => {
     setFavorites((prev) => {

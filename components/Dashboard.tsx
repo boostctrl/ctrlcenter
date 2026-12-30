@@ -1484,6 +1484,8 @@ export default function Dashboard({
       // The grid's first layout sets its rows before React (#957).
       suppressHydrationWarning
       data-phone-view={phoneView || undefined}
+      // Whether a first pin puts a card on it (#1362).
+      data-board-cards={layout.sections.some((w) => w.type === "favorites" && !w.hidden) ? "favorites" : ""}
       // With no card in it, or none on a phone, it's no row of the page: what
       // says so stood twice the page's gap under the board's name (#1477).
       // Not in the editor, where a card can be dropped on it.

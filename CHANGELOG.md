@@ -58,6 +58,7 @@ here.
 - **Tautulli's and Gotify's icons show again** (#1370), and those of 15 others whose drawing a browser couldn't use, in place of a letter.
 - **Reading, and a feed card with pictures**, no longer keep an empty column where none of a feed's pictures load (#1257).
 - **A theme's preview in Admin shows its wallpaper** (#1480), and its scene around the sample card. A new theme says the number it gets where its name is taken, and, signed out, your settings say a change is kept.
+- **A pin or a change of units your account hasn't had yet shows from the start of the next page** (#1362), not a second late. And a first pin made on your phone no longer moves a board while you're using it on another screen.
 
 ### Security
 

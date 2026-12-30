@@ -278,7 +278,9 @@ export const firstShown = ({ timezone, timeFormat, weekStart, openApps, openStor
   ...(units ? { units } : {}),
 });
 
-export function firstPrefsOf(values: Readonly<Record<string, string | undefined>>, own: VisitorPrefs | null = null): FirstPrefs {
+// `own`: those of a browser that keeps its own; `waiting`: those chosen in
+// this one, on their way to the account (#1362).
+export function firstPrefsOf(values: Readonly<Record<string, string | undefined>>, own: VisitorPrefs | null = null, waiting: VisitorPrefs | null = null): FirstPrefs {
   const json = (s: string | undefined): unknown => {
     try {
       return s ? JSON.parse(s) : null;
@@ -290,7 +292,7 @@ export function firstPrefsOf(values: Readonly<Record<string, string | undefined>
   const mode = values["ctrlcenter:theme"];
   const size = TEXT_SIZE_IDS.find((id) => id === values[TEXT_SIZE_KEY]);
   return {
-    prefs: own ?? firstShown(sanitizePrefs(json(values[PREFS_KEY]))),
+    prefs: own ?? waiting ?? firstShown(sanitizePrefs(json(values[PREFS_KEY]))),
     look: own
       ? {}
       : {

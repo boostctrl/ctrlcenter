@@ -1013,6 +1013,70 @@ describe("a page left open, picking up other devices' changes (#1057)", () => {
     expect(localStorage.getItem("ctrlcenter:theme")).toBe("light");
   });
 
+  // #1362: pinning the first app on a phone gave an open board its Favorites
+  // card, and moved the rest down while someone was looking at it.
+  describe("a first pin made elsewhere", () => {
+    const FAV = "ctrlcenter:favorites";
+    let grid: HTMLElement;
+    beforeEach(() => {
+      grid = document.createElement("div");
+      grid.dataset.boardCards = "favorites";
+      document.body.append(grid);
+    });
+    afterEach(() => grid.remove());
+    const press = () => document.dispatchEvent(new Event("keydown"));
+
+    it("waits until nobody's using the page, and the rest doesn't", async () => {
+      renderHook(() => useSync("sam"));
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      press();
+      theirs = { "ctrlcenter:theme": "light", [FAV]: '["plex"]' };
+      await comeBack();
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(localStorage.getItem("ctrlcenter:theme")).toBe("light");
+      expect(localStorage.getItem(FAV)).toBeNull();
+      // In use the whole time, for longer than a look at the account takes.
+      for (let i = 0; i < 10; i++) {
+        press();
+        await act(() => vi.advanceTimersByTimeAsync(10_000));
+      }
+      expect(localStorage.getItem(FAV)).toBeNull();
+      // Nothing of it is sent, as if it had been changed here.
+      expect(sent).toEqual([]);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(localStorage.getItem(FAV)).toBe('["plex"]');
+      // A second changes the card it's on, in place.
+      press();
+      theirs = { "ctrlcenter:theme": "light", [FAV]: '["plex","nas"]' };
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      await comeBack();
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(localStorage.getItem(FAV)).toBe('["plex","nas"]');
+      // And the last one gone takes the card away, so it waits too.
+      press();
+      theirs = { "ctrlcenter:theme": "light", [FAV]: "[]" };
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      await comeBack();
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(localStorage.getItem(FAV)).toBe('["plex","nas"]');
+      const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(localStorage.getItem(FAV)).toBe("[]");
+      hidden.mockRestore();
+    });
+
+    it("shows after a few seconds' quiet on a page with no such card", async () => {
+      grid.dataset.boardCards = "";
+      renderHook(() => useSync("sam"));
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      press();
+      theirs = { "ctrlcenter:theme": "dark", [FAV]: '["plex"]' };
+      await comeBack();
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(localStorage.getItem(FAV)).toBe('["plex"]');
+    });
+  });
+
   // A press that started before a search was typed, or a dialog opened: they
   // hold a start board's drawing, not this.
   it("shows it over a search that holds text and an open dialog, which it takes nothing from", async () => {

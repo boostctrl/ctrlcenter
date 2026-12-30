@@ -2,7 +2,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { useAccountSync } from "./useAccountSync";
 import { signOut } from "@/lib/sign-out";
-import { pageIsLeaving } from "@/lib/account-prefs-client";
+import { pageIsLeaving, tellOwnPrefs } from "@/lib/account-prefs-client";
+import { OWN_PREFS_COOKIE } from "@/lib/own-prefs-cookie";
 
 // A review of the try-out's fixes: a merge or a conflict in the send that
 // sign-out waits on asked for a load, at once on a page out of sight, while
@@ -56,5 +57,36 @@ describe("signing out", () => {
     window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
     expect(pageIsLeaving()).toBe(false);
     expect(reload).toHaveBeenCalled();
+  });
+
+  // #1362: the page sends what waits once more as it goes, which said the
+  // units in the cookie again, after signing out had taken it away.
+  it("leaves nothing in the cookie of units the account never got", async () => {
+    const location = { ...window.location, reload: vi.fn(), href: "/account" };
+    vi.stubGlobal("location", location);
+    const forget = () => void (document.cookie = `${OWN_PREFS_COOKIE}=; Path=/; Max-Age=0`);
+    let out = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url !== "/api/logout") return Response.json({ error: "Down" }, { status: out ? 401 : 503 });
+        out = true;
+        forget();
+        return Response.json({ ok: true });
+      })
+    );
+    localStorage.setItem("ctrlcenter:account", "sam");
+    window.__ccAccountPrefs = { id: "sam", values: {}, changed: {}, state: "ok" };
+    tellOwnPrefs("sam", "m1");
+    const { result } = renderHook(() => useAccountSync("sam", show, redraw));
+    localStorage.setItem("ctrlcenter:prefs", '{"units":"metric"}');
+    act(() => result.current.changed());
+    expect(document.cookie).toContain(OWN_PREFS_COOKIE);
+    await act(() => signOut());
+    expect(out).toBe(true);
+    await act(async () => void window.dispatchEvent(new Event("pagehide")));
+    expect(document.cookie).not.toContain(OWN_PREFS_COOKIE);
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    forget();
   });
 });

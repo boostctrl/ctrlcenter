@@ -460,6 +460,44 @@ describe("bringing an account's preferences in (#637)", () => {
     });
   });
 
+  // #1362: the server draws the account's pins, and the page's script then
+  // this browser's, a moment later.
+  describe("what the page holds back until its script is there", () => {
+    const FAV = "ctrlcenter:favorites";
+    const DASH = "ctrlcenter:dashboard";
+    const held = () => {
+      const v = document.documentElement.getAttribute("data-catching-up");
+      document.documentElement.removeAttribute("data-catching-up");
+      return v;
+    };
+    const waits = (k: string, v: string, account: AccountPrefs) => {
+      localStorage.clear();
+      localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
+      localStorage.setItem(k, v);
+      localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: [k], base: { [k]: account[k as keyof AccountPrefs] ?? null }, at: { [k]: 100 } }));
+      load("sam", account, { changed: { [k as keyof AccountPrefs]: 100 } });
+      return held();
+    };
+
+    it("is the Favorites for another pin, and the board for a first one or something hidden", () => {
+      expect(waits(FAV, '["plex","nas"]', { [FAV]: '["plex"]' })).toBe("pins");
+      expect(waits(FAV, '["plex"]', { "ctrlcenter:theme": "dark" })).toBe("board");
+      expect(waits(FAV, "[]", { [FAV]: '["plex"]' })).toBe("board");
+      expect(waits(DASH, '{"hiddenApps":["nas"],"hiddenGroups":[]}', { [DASH]: '{"hiddenApps":[],"hiddenGroups":[]}' })).toBe("board");
+    });
+
+    it("is nothing with nothing of them waiting, nor for a visitor", () => {
+      localStorage.setItem(FAV, '["nas"]');
+      load(null);
+      expect(held()).toBeNull();
+      load("sam", { [FAV]: '["plex"]', [DASH]: '{"hiddenApps":["nas"],"hiddenGroups":[]}' });
+      expect(held()).toBeNull();
+      load("sam", { [FAV]: '["plex"]' });
+      expect(held()).toBeNull();
+      expect(waits("ctrlcenter:theme", "light", { "ctrlcenter:theme": "dark", [FAV]: '["plex"]' })).toBeNull();
+    });
+  });
+
   it("leaves an account's greeting name out of what it takes from a browser (#1029)", () => {
     localStorage.setItem("ctrlcenter:prefs", JSON.stringify({ greetingName: "Kitchen", units: "metric" }));
     expect(load("tess", null)).toMatchObject({ state: "upload" });

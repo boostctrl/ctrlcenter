@@ -76,6 +76,26 @@ describe("a signed-in account's own choices from the first paint (#1030)", () =>
     expect(own.favorites).toEqual(["plex", "nas"]);
   });
 
+  // #1362: from its cookie, as the look and the pins there can't be.
+  it("takes a zone, clock and units on their way to the account over the ones it has, and nothing else", () => {
+    const first = firstPrefsOf({ ...ACCOUNT, "ctrlcenter:theme": "dark" }, null, { units: "imperial" });
+    expect(first).toMatchObject({ prefs: { units: "imperial" }, favorites: ["plex", "nas"], look: { mode: "dark" } });
+    expect(first.prefs).toEqual({ units: "imperial" });
+  });
+
+  it("shows what was held back for this browser's pins once they're on the page", async () => {
+    localStorage.setItem(FAVORITES_KEY, '["plex"]');
+    document.documentElement.setAttribute("data-catching-up", "board");
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(tree(null));
+    document.body.appendChild(container);
+    const root = await act(async () => hydrateRoot(container, tree(null)));
+    expect(container.textContent).toContain("[plex]");
+    expect(document.documentElement.hasAttribute("data-catching-up")).toBe(false);
+    act(() => root.unmount());
+    container.remove();
+  });
+
   it("draws the page with them, and the browser's first render matches, then never shows the site's", async () => {
     const markup = renderToString(tree(firstPrefsOf(ACCOUNT)));
     expect(markup).toContain("metric Europe/Berlin site [plex,nas] hidden:mealie");

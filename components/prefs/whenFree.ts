@@ -1,12 +1,14 @@
 // When a page signed in to an account may change under the person using it,
 // to show what another device changed. Settings, favorites and the look
 // change in place (#1110), so they wait only for a few seconds' quiet, not
-// to move under a finger. The start board and My board are drawn by the
-// server, so the page is drawn again for them, which can swap the whole
-// board (#1057): that waits until nobody's using the page, out of sight, or
-// nothing pressed, typed or scrolled for a minute; and never while text
-// typed is still to be kept, or a modal dialog is open, or the page is about
-// to go or load again by itself (sign-out, a switch under On this browser).
+// to move under a finger. But a first pin brings the Favorites card, and
+// moves the cards under it, so it waits as a new board does (#1362). The
+// start board and My board are drawn by the server, so the page is drawn
+// again for them, which can swap the whole board (#1057): that waits until
+// nobody's using the page, out of sight, or nothing pressed, typed or
+// scrolled for a minute; and never while text typed is still to be kept, or a
+// modal dialog is open, or the page is about to go or load again by itself
+// (sign-out, a switch under On this browser).
 import { pageIsLeaving } from "@/lib/account-prefs-client";
 
 const IDLE_MS = 60_000;
@@ -25,6 +27,8 @@ export type PageUse = {
   request: (soon?: boolean) => void;
   // Whether nobody has touched the page for a few seconds, or can see it.
   quiet: () => boolean;
+  // Whether nobody's using it, as a request waits for.
+  free: () => boolean;
   stop: () => void;
 };
 
@@ -74,6 +78,7 @@ export function watchForUse(redraw: () => void): PageUse {
     return typedIn.size > 0 || document.querySelector('dialog[open], [aria-modal="true"]') !== null || pageIsLeaving();
   };
   const quiet = () => document.hidden || (!held && Date.now() - lastPress >= QUIET_MS);
+  const free = () => !busy() && (document.hidden || Date.now() - lastPress >= IDLE_MS);
   const attempt = () => {
     const left = (soon ? QUIET_MS : IDLE_MS) - (Date.now() - lastPress);
     clearTimeout(timer);
@@ -124,6 +129,7 @@ export function watchForUse(redraw: () => void): PageUse {
   return {
     request,
     quiet,
+    free,
     stop: () => {
       clearTimeout(timer);
       for (const type of ACTIVITY) document.removeEventListener(type, onPress, true);

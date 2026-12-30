@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ACCOUNT_PREF_KEYS, DASHBOARD_KEYS, type AccountPrefs, type PrefTimes, type ReplacedChoices } from "@/lib/account-prefs-keys";
-import { DASHBOARD_KEY, PREFS_KEY } from "@/lib/prefs";
+import { DASHBOARD_KEY, FAVORITES_KEY, PREFS_KEY } from "@/lib/prefs";
 import {
   addPending,
   copyIsFor,
@@ -42,6 +42,9 @@ const RETRY_AFTER_MS = [5_000, 15_000, 30_000];
 // device changed shows in place (#1110).
 const REFRESH_EVERY_MS = 60_000;
 const REFRESH_GAP_MS = 15_000;
+
+// Whether anything is pinned, by the favorites as they're kept.
+const hasPins = (kept: string | undefined): boolean => kept !== undefined && kept !== "[]";
 
 // `from` with the sent changes made.
 const applied = (from: AccountPrefs, diff: Record<string, string | null>): AccountPrefs => {
@@ -625,9 +628,17 @@ export function useAccountSync(accountId: string | null, show: () => void, redra
       }
       const waiting = new Set([...readPending(accountId), ...Object.keys(setAside.current)]);
       const news = Object.fromEntries(Object.entries(prefsDiff(scoped(was), scoped(theirs))).filter(([k]) => !waiting.has(k)));
+      // A first pin brings the board its Favorites card, and the last one
+      // gone takes it away, moving what's under it (#1362): that waits until
+      // nobody's using the page. The rest doesn't.
+      const comesOrGoes = FAVORITES_KEY in news && hasPins(was[FAVORITES_KEY]) !== hasPins(theirs[FAVORITES_KEY]) && document.querySelector('[data-board-cards="favorites"]') !== null;
+      if (comesOrGoes && !free()) {
+        delete news[FAVORITES_KEY];
+        once(free);
+      }
       if (Object.keys(news).length === 0 || pageIsLeaving()) return;
       if (!quiet()) {
-        onceQuiet();
+        once(quiet);
         return;
       }
       // Known as the account's before it's shown, so it isn't sent back.
@@ -639,11 +650,12 @@ export function useAccountSync(accountId: string | null, show: () => void, redra
       if (now && copy.changed) for (const k of Object.keys(news)) now[k as keyof PrefTimes] = copy.changed[k as keyof PrefTimes] ?? 0;
     };
     const quiet = () => !use.current || use.current.quiet();
-    // There's something to show, once the page is quiet: what the account
-    // has by then, asked for again, as another tab may have changed it.
-    const onceQuiet = () => {
+    const free = () => !use.current || use.current.free();
+    // There's something to show, once the page is quiet, or free: what the
+    // account has by then, asked for again, as another tab may have changed it.
+    const once = (may: () => boolean) => {
       clearTimeout(next);
-      next = setTimeout(() => (quiet() ? void look() : onceQuiet()), QUIET_MS);
+      next = setTimeout(() => (may() ? void look() : once(may)), QUIET_MS);
     };
     const onVisibility = () => {
       if (!document.hidden) void check();

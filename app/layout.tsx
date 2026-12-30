@@ -17,8 +17,8 @@ import {
 import { weatherPlace } from "@/lib/schema/widgets";
 import { inlineThemeScript } from "@/lib/theme-paint";
 import { accountPrefsScript } from "@/lib/account-prefs-keys";
-import { firstPrefsOf } from "@/lib/prefs";
-import { OWN_PREFS_COOKIE, VISITORS, readOwnPrefsCookie } from "@/lib/own-prefs-cookie";
+import { PREFS_KEY, firstPrefsOf } from "@/lib/prefs";
+import { OWN_PREFS_COOKIE, VISITORS, readOwnPrefsCookie, readWaitingPrefsCookie } from "@/lib/own-prefs-cookie";
 import { ownPrefsMark } from "@/lib/own-prefs-mark";
 import { readStoredPrefs, startBoardOf } from "@/lib/account-prefs";
 import { boardDefaultTheme, boardForPath } from "@/lib/board-theme";
@@ -149,9 +149,12 @@ export default async function RootLayout({
   // units and no favorites, then jumped to the account's. Only from a copy
   // the browser will take: one with nothing kept takes the browser's own.
   // A browser keeping its own zone, clock and units says them (#1108), as a
-  // visitor's does (#1473).
-  const own = readOwnPrefsCookie((await cookies()).get(OWN_PREFS_COOKIE)?.value, account?.mark ?? VISITORS);
-  const first = own || (stored && Object.keys(stored).length > 0) ? firstPrefsOf(stored ?? {}, own) : null;
+  // visitor's does (#1473), and one with a change to them still to send
+  // (#1362) says that.
+  const said = (await cookies()).get(OWN_PREFS_COOKIE)?.value;
+  const own = readOwnPrefsCookie(said, account?.mark ?? VISITORS);
+  const waiting = account && stored !== undefined ? readWaitingPrefsCookie(said, account.mark, read?.changed?.[PREFS_KEY] ?? 0) : null;
+  const first = own || waiting || (stored && Object.keys(stored).length > 0) ? firstPrefsOf(stored ?? {}, own, waiting) : null;
 
   // The names of the fonts uploaded here, for someone who may choose one, and
   // which have lost their file (#1340).

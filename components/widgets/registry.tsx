@@ -291,7 +291,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     // With none pinned, a larger screen shows nothing, so the region goes
     // with it rather than stay, empty and named, for a screen reader (#911).
     return (
-      <section className={favoriteApps.length > 0 ? "@container" : "@container off-phone:hidden"} aria-label="Favorites">
+      <section data-favorites className={favoriteApps.length > 0 ? "@container" : "@container off-phone:hidden"} aria-label="Favorites">
         <PhoneFavorites apps={favoriteApps} showTitle={!widget.hideLabel} />
         {favoriteApps.length > 0 && (
           <>

@@ -4451,6 +4451,26 @@ html[data-kiosk] .skip-link:focus {
   }
 }
 
+/* A page drawn by the server before it heard of a pin made here, or an app or
+   a card hidden (#1362): what that changes is kept out of sight, in its place,
+   until the page's script has put it right, rather than shown as it was and
+   then changed. Only on a page with such a change waiting
+   (mirrorAccountPrefs). Should the script never run, it's shown as it was
+   drawn after a few seconds. By opacity, which what's inside doesn't take on:
+   a card fades from a visibility that changes. */
+html[data-catching-up="board"] [data-board-cards],
+html[data-catching-up="pins"] [data-favorites] :is(ul, [data-rows]) {
+  opacity: 0;
+  pointer-events: none;
+  animation: catching-up 0s linear 3s forwards;
+}
+@keyframes catching-up {
+  to {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 /* The stage and the foot are measured before they're read: how the week and
    the panels share the room, the size each panel's text is set at, how many
    favorites a row holds, whether there's anything to hold. Until the view's

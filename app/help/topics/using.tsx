@@ -305,7 +305,8 @@ export function YourSettings() {
           picks up what you change on another device when you come back to
           it, and within a minute while it&apos;s in sight, as on a wall
           tablet. It shows in place: nothing you have open is closed. A
-          start board or My board changed elsewhere waits until you
+          start board or My board changed elsewhere, or a first pin, which
+          moves the cards under your favorites, waits until you
           haven&apos;t used the page for a minute, and never comes over
           text you&apos;re typing or an open dialog. The line at the
           foot of a section says whether your account has a change yet:

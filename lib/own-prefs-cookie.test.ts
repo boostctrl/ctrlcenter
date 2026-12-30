@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fingerprint } from "./fingerprint";
-import { OWN_PREFS_COOKIE, VISITORS, ownPrefsCookie, readOwnPrefsCookie } from "./own-prefs-cookie";
+import { OWN_PREFS_COOKIE, VISITORS, ownPrefsCookie, readOwnPrefsCookie, readWaitingPrefsCookie } from "./own-prefs-cookie";
 
 // What a browser keeping its own look and settings tells the server for the
 // first paint (#1108).
@@ -37,5 +37,23 @@ describe("the cookie of a browser that keeps its own", () => {
     expect(readOwnPrefsCookie(JSON.stringify({ for: fingerprint("sam"), prefs: { units: "metric" } }), "m1")).toBeNull();
     for (const bad of [undefined, "", "{", "null", "[]", '"sam"']) expect(readOwnPrefsCookie(bad, "m1")).toBeNull();
     expect(readOwnPrefsCookie(JSON.stringify({ for: "m1" }), "m1")).toEqual({});
+  });
+
+  // #1362: a clock set offline was drawn as the account had it on the next
+  // page, then changed.
+  it("says a change still on its way to the account, until the account has it or a later one", () => {
+    const waiting = valueOf(ownPrefsCookie("m1", { units: "metric" }, false, 100));
+    expect(ownPrefsCookie("m1", { units: "metric" }, false, 100)).toContain("; Max-Age=2592000;");
+    expect(ownPrefsCookie("m1", { units: "metric" }, false)).toContain("; Max-Age=31536000;");
+    expect(readWaitingPrefsCookie(waiting, "m1", 100)).toEqual({ units: "metric" });
+    expect(readWaitingPrefsCookie(waiting, "m1", 0)).toEqual({ units: "metric" });
+    expect(readWaitingPrefsCookie(waiting, "m1", 101)).toBeNull();
+    expect(readWaitingPrefsCookie(waiting, "m2", 100)).toBeNull();
+    // The browser still follows its account, and one that doesn't has
+    // nothing on its way.
+    expect(readOwnPrefsCookie(waiting, "m1")).toBeNull();
+    expect(readWaitingPrefsCookie(valueOf(ownPrefsCookie("m1", { units: "metric" }, false)), "m1", 0)).toBeNull();
+    // Nor has a visitor.
+    expect(readWaitingPrefsCookie(valueOf(ownPrefsCookie(VISITORS, { units: "metric" }, false, 100)), VISITORS, 0)).toBeNull();
   });
 });

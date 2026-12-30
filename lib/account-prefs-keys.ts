@@ -242,7 +242,25 @@ export function mirrorAccountPrefs(
       }
       return true;
     };
+    // Drawn by the server without the pins and what's hidden that this
+    // browser has still to send (#1362), which its script then puts right:
+    // the page holds back what that changes until it has (app/globals.css,
+    // PrefsProvider). The Favorites card, or the whole board where the card
+    // itself or others come or go.
+    const holdBack = () => {
+      const names = (s: string | null | undefined): string[] => {
+        const o = parse(s || null) as unknown;
+        return Array.isArray(o) ? o : [];
+      };
+      const drawn = (k: string) => (data.values && data.values[k as keyof AccountPrefs]) || null;
+      const was = names(drawn(favoritesKey));
+      const now = names(store.getItem(favoritesKey));
+      const other = (store.getItem(dashboardKey) || null) !== drawn(dashboardKey);
+      const what = other || !was.length !== !now.length ? "board" : was.join() !== now.join() ? "pins" : "";
+      if (what) document.documentElement.setAttribute("data-catching-up", what);
+    };
     const boot = (state: AccountPrefsBoot["state"]) => {
+      holdBack();
       (window as unknown as { __ccAccountPrefs: AccountPrefsBoot }).__ccAccountPrefs = {
         id: data.id as string,
         values: data.values,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { putLocalPrefs, readLocalPrefs, readNotKept, tellOwnPrefs, tellVisitorPrefs, waitsForSignIn, writeNotKept } from "@/lib/account-prefs-client";
+import { addPending, putLocalPrefs, readLocalPrefs, readNotKept, settlePending, tellOwnPrefs, tellVisitorPrefs, waitsForSignIn, writeNotKept } from "@/lib/account-prefs-client";
 import { NOT_KEPT_KEY, OWN_PREFS_KEY, PENDING_KEY } from "@/lib/account-prefs-keys";
 import { OWN_PREFS_COOKIE } from "@/lib/own-prefs-cookie";
 import { fingerprint } from "@/lib/fingerprint";
@@ -89,6 +89,20 @@ describe("telling the server this browser keeps its own", () => {
     expect(JSON.parse(decodeURIComponent(cookie()!.split("=")[1]))).toEqual({ for: "m1", prefs: { units: "imperial" } });
     localStorage.removeItem(OWN_PREFS_KEY);
     tellOwnPrefs("sam", "m1");
+    expect(cookie()).toBeUndefined();
+  });
+
+  // #1362, and nothing of where the weather is, nor of the pins and the look.
+  it("says a change to them that the account hasn't had yet, and nothing once it has", () => {
+    tellOwnPrefs("sam", "m1");
+    const chosen = '{"units":"metric","location":{"latitude":1,"longitude":2,"source":"manual"}}';
+    localStorage.setItem("ctrlcenter:prefs", chosen);
+    localStorage.setItem("ctrlcenter:favorites", '["plex"]');
+    addPending("sam", ["ctrlcenter:favorites"], {}, {});
+    expect(cookie()).toBeUndefined();
+    addPending("sam", ["ctrlcenter:prefs"], {}, { "ctrlcenter:prefs": 100 });
+    expect(JSON.parse(decodeURIComponent(cookie()!.split("=")[1]))).toEqual({ for: "m1", prefs: { units: "metric" }, waits: 100 });
+    settlePending("sam", { "ctrlcenter:prefs": chosen }, { "ctrlcenter:prefs": 200 });
     expect(cookie()).toBeUndefined();
   });
 

@@ -2,7 +2,7 @@
 // this browser's copy, send what changed, and finish sending before the
 // page goes or the person signs out. The page-load half, which brings the
 // account's copy before the first paint, is mirrorAccountPrefs.
-import { firstShown, loadPrefs } from "./prefs";
+import { PREFS_KEY, firstShown, loadPrefs } from "./prefs";
 import { fingerprint } from "./fingerprint";
 import { OWN_PREFS_COOKIE, VISITORS, ownPrefsCookie } from "./own-prefs-cookie";
 import {
@@ -143,6 +143,8 @@ function writePending(id: string, keys: string[], from: Omit<PendingRecord, "key
   } catch {
     // ignore
   }
+  // Not on a page about to go: signing out has taken the cookie away.
+  if (told.id === id && told.mark !== "" && !pageIsLeaving()) tellOwnPrefs(id, told.mark);
 }
 
 // The account's time for `k` as this page knows it (#1055): none yet is 0,
@@ -469,14 +471,21 @@ export function keepsOwnPrefs(accountId: string): boolean {
   }
 }
 
-// Tells the server whether this browser keeps its own for the account, and
-// what the first paint shows of it (#1108): lib/own-prefs-cookie.ts. `mark`:
-// what the server calls the account there (#1394).
+// Tells the server whether this browser keeps its own for the account, or has
+// a change to them the account hasn't confirmed (#1362), and what the first
+// paint shows of them (#1108): lib/own-prefs-cookie.ts. `mark`: what the
+// server calls the account there (#1394).
 export function tellOwnPrefs(accountId: string, mark: string): void {
+  told = { id: accountId, mark };
   const own = mark !== "" && keepsOwnPrefs(accountId);
-  if (!own && !document.cookie.includes(`${OWN_PREFS_COOKIE}=`)) return;
-  document.cookie = ownPrefsCookie(mark, own ? loadPrefs() : null, window.location.protocol === "https:");
+  const record = own || mark === "" ? null : readPendingRecord(accountId);
+  const waits = record?.keys.includes(PREFS_KEY) ? record.at[PREFS_KEY] : undefined;
+  const says = own || waits !== undefined;
+  if (!says && !document.cookie.includes(`${OWN_PREFS_COOKIE}=`)) return;
+  document.cookie = ownPrefsCookie(mark, says ? loadPrefs() : null, window.location.protocol === "https:", waits);
 }
+// Whom it last told of, to tell again as a change goes or gets there.
+let told = { id: "", mark: "" };
 
 // The same with nobody signed in (#1473), of what's chosen under Preferences
 // here: none of it, and there's no cookie.
