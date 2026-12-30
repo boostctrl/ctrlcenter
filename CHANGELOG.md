@@ -29,6 +29,7 @@ here.
 - **Ask search engines not to list your site** (#1421), in Admin → General, under *Site*. It's on for a new install, and an existing one stays as it is. The Security checklist says which it is once someone signs in from outside your network.
 - **An editor can help with `config.yaml`** (#1422): with one line at the top of the file, VS Code and others suggest its keys and mark what CtrlCenter wouldn't read. The [reference](https://boostctrl.github.io/ctrlcenter/reference/config/#help-from-your-editor) has the line.
 - **Press a story to read it here** (#1431): on a feed card or in Reading it opens on its own page when its text can be read here, and on its site when it can't. *Open stories*, in Preferences, opens them all on their sites.
+- **What's Up Docker** (#1415), as a lighter integration: how many containers it watches, which have an update waiting, and any it couldn't check. An alert can tell you of each new update; it's off until you turn it on.
 
 ### Changed
 

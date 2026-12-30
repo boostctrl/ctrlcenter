@@ -182,6 +182,10 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2
 // for one whose `says` doesn't put itself: "{n} checks are down" is "No checks
 // are down" by itself (sayWell; catalog.test.ts holds the rest to having one).
 // Two rules that read one thing share it.
+// `news`: what it finds isn't a problem but something to know of (#1415: a
+// container with an update waiting). Its card and page say it, and nothing
+// turns amber or red for it; the alert about it is a switch of its own, by
+// `id`, with these words.
 const health = z.object({
   ...measure,
   test,
@@ -192,6 +196,7 @@ const health = z.object({
   warn: z.boolean().default(false),
   alerts: z.boolean().default(true),
   pressing: z.boolean().default(false),
+  news: z.object({ id: z.string().regex(/^[a-z]+$/), label: z.string().min(1).max(60), hint: z.string().min(1).max(300) }).optional(),
 });
 
 // What a media server is playing (#1177): each thing at `path` that passes

@@ -36,6 +36,7 @@ import type { DayLine } from "../monitor-history";
 // look. `value` is null when the service didn't say (an optional request
 // that failed, a field it doesn't report). `share` is the headline field's
 // proportion, 0 to 1, when it is a percentage: the tile's ring.
+export type LiteFound = { rule: number; text: string; names?: string; found?: string[]; known?: string[]; warn?: true; alerts?: false; level?: number; pressing?: true };
 export type LiteSnapshot = {
   // `one`: the label for one of it, where that differs; `of`, the field
   // it's a part of (the definition's). `note`: what's said where there's none
@@ -55,7 +56,10 @@ export type LiteSnapshot = {
   // new one from those it has told of; left out past FOUND_MAX. `known`:
   // what each is known by there, where that isn't its name.
   // `alerts: false`: shown, and never sent (#1081).
-  trouble: { rule: number; text: string; names?: string; found?: string[]; known?: string[]; warn?: true; alerts?: false; level?: number; pressing?: true }[];
+  trouble: LiteFound[];
+  // What a rule found that's no problem (the definition's `news`): a
+  // container's update. Absent when there's none.
+  news?: LiteFound[];
   // What a media server is playing (#1177), by title; absent when it didn't
   // say. Only an admin and those with What's playing are told it.
   playing?: { title: string; paused?: true }[];
@@ -306,7 +310,8 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
       ...(note ? { note } : {}),
     };
   });
-  const trouble: LiteSnapshot["trouble"] = [];
+  const trouble: LiteFound[] = [];
+  const news: LiteFound[] = [];
   const unread: number[] = [];
   // A list that's empty while the service starts (Gatus, before its first
   // check) says nothing of what was failing in it: a warning would be called
@@ -329,7 +334,7 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
     const found = readNames(rule, rule.names, replies);
     const names = listNames(found);
     const listed = names !== undefined && names !== "" && found.length <= FOUND_MAX;
-    trouble.push({
+    (rule.news ? news : trouble).push({
       rule: index,
       text: sayRule(rule.says, n !== null ? grouped.format(n) : String(value)),
       ...(names ? { names } : {}),
@@ -350,7 +355,7 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
   const id = def.probe.server === undefined ? undefined : readMeasure({ from: def.probe.from, path: def.probe.server }, replies);
   const server = typeof id === "string" ? id.trim().slice(0, 80) : "";
   const version = versionOf(def, replies[def.probe.from]);
-  return { fields, share, trouble, ...readPlaying(def, replies), ...(server ? { server } : {}), ...(version ? { version } : {}), ...(unread.length > 0 ? { unread } : {}) };
+  return { fields, share, trouble, ...(news.length > 0 ? { news } : {}), ...readPlaying(def, replies), ...(server ? { server } : {}), ...(version ? { version } : {}), ...(unread.length > 0 ? { unread } : {}) };
 }
 
 // --- Counters read as rates (#818) -----------------------------------------

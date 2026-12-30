@@ -193,6 +193,23 @@ describe("qBittorrent glance", () => {
   });
 });
 
+// #1415: a container's update is news. Nothing turns amber for it, and which
+// containers they are is an admin's to know.
+it("names what's news to an admin, and holds nothing against the service for it", () => {
+  const at = (audience: "admin" | "public", ...updates: string[]) =>
+    liteGlance(
+      mapLiteSnapshot(LITE_CATALOG.wud, {
+        app: {},
+        containers: ["jellyfin", "mealie"].map((name) => ({ name, displayName: name, updateAvailable: updates.includes(name), result: { tag: "9.9" }, updateKind: { remoteValue: "9.9" } })),
+      }),
+      audience
+    );
+  expect(at("admin", "jellyfin")).toEqual({ center: "1", caption: "update", lines: ["jellyfin 9.9", "Containers 2"] });
+  expect(at("admin", "jellyfin", "mealie").lines).toEqual(["jellyfin 9.9, mealie 9.9", "Containers 2"]);
+  expect(at("public", "jellyfin")).toEqual({ center: "1", caption: "update", lines: ["Containers 2"] });
+  expect(at("admin").lines).toEqual(["Everything is up to date", "Containers 2"]);
+});
+
 // #755's try-out: "7 up" beside "1 monitor is down" was drawn red. The
 // trouble is still an alert (the deck's list, the ring, the Overview), but a
 // calm one, so the good headline isn't.

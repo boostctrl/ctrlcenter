@@ -1,0 +1,319 @@
+{
+  "service": "wud",
+  "version": "9.12.0",
+  "image": "ghcr.io/getwud/wud:latest",
+  "on": "container",
+  "date": "2026-12-30",
+  "untried": [],
+  "replies": {
+    "app": {
+      "name": "wud",
+      "version": "9.12.0"
+    },
+    "containers": [
+      {
+        "id": "316303c1ae35d72e1d167f4a26209e166654c02a530853e9d5d0c8a2dbd781c0",
+        "name": "immich",
+        "displayName": "immich",
+        "displayIcon": "mdi:docker",
+        "status": "running",
+        "watcher": "local",
+        "stack": null,
+        "includeTags": null,
+        "excludeTags": null,
+        "transformTags": null,
+        "linkTemplate": null,
+        "link": null,
+        "triggerInclude": null,
+        "triggerExclude": null,
+        "labels": {},
+        "snoozedVersion": null,
+        "snoozedUntil": null,
+        "delay": null,
+        "delayPatch": null,
+        "delayMinor": null,
+        "delayMajor": null,
+        "delayFrom": null,
+        "delayStrategy": null,
+        "image": {
+          "id": "sha256:a0d7c1b0b2a64c92288f117d52cdb1570325b065797093647d7274f0087f63c8",
+          "registry": {
+            "name": "custom.local",
+            "url": "http://127.0.0.1:5001/v2"
+          },
+          "name": "immich",
+          "tag": {
+            "value": "2.1.0",
+            "semver": true
+          },
+          "digest": {
+            "watch": false,
+            "value": null,
+            "repo": "sha256:a0d7c1b0b2a64c92288f117d52cdb1570325b065797093647d7274f0087f63c8"
+          },
+          "architecture": "amd64",
+          "os": "linux",
+          "variant": null,
+          "created": "2026-12-01T00:00:00.000Z",
+          "version": null,
+          "revision": null,
+          "upstream": null
+        },
+        "result": {
+          "tag": "2.1.0",
+          "digest": null,
+          "created": null,
+          "detectedAt": "2026-12-30T13:57:19.724Z",
+          "version": null,
+          "revision": null,
+          "link": null,
+          "candidates": null,
+          "preloaded": null
+        },
+        "error": {
+          "message": "Failed to fetch tags from registry (HTTP 404 Not Found for http://127.0.0.1:5001/v2/immich/tags/list?n=1000: NAME_UNKNOWN)"
+        },
+        "updateAvailable": false,
+        "updateKind": {
+          "kind": "unknown",
+          "localValue": null,
+          "remoteValue": null,
+          "semverDiff": null
+        },
+        "isOfficial": false,
+        "upstreamUrl": null,
+        "changelogUrl": null,
+        "documentationUrl": null,
+        "isCoolingDown": false,
+        "isSnoozed": false,
+        "coolingDownUntil": null
+      },
+      {
+        "id": "28d81f2e7f99e2f862924d4748a4b71c4fd94e3ec26e0c6da17ce1252992af68",
+        "name": "jellyfin",
+        "displayName": "jellyfin",
+        "displayIcon": "mdi:docker",
+        "status": "running",
+        "watcher": "local",
+        "stack": null,
+        "includeTags": null,
+        "excludeTags": null,
+        "transformTags": null,
+        "linkTemplate": null,
+        "link": null,
+        "triggerInclude": null,
+        "triggerExclude": null,
+        "labels": {},
+        "snoozedVersion": null,
+        "snoozedUntil": null,
+        "delay": null,
+        "delayPatch": null,
+        "delayMinor": null,
+        "delayMajor": null,
+        "delayFrom": null,
+        "delayStrategy": null,
+        "image": {
+          "id": "sha256:0b328cffdb89017ede59b863cae5fcb88b645003a7889e6ff51b434f08be544a",
+          "registry": {
+            "name": "custom.local",
+            "url": "http://127.0.0.1:5001/v2"
+          },
+          "name": "jellyfin",
+          "tag": {
+            "value": "10.10.0",
+            "semver": true
+          },
+          "digest": {
+            "watch": false,
+            "value": null,
+            "repo": "sha256:0b328cffdb89017ede59b863cae5fcb88b645003a7889e6ff51b434f08be544a"
+          },
+          "architecture": "amd64",
+          "os": "linux",
+          "variant": null,
+          "created": "2026-12-01T00:00:00.000Z",
+          "version": null,
+          "revision": null,
+          "upstream": null
+        },
+        "result": {
+          "tag": "10.11.2",
+          "digest": "sha256:bff31a02bfc8219e24309f8a46ae0099c98b9bcc6f6ebb8804aef09e87f1e852",
+          "created": "2026-12-20T00:00:00.000Z",
+          "detectedAt": "2026-12-30T13:57:19.676Z",
+          "version": null,
+          "revision": null,
+          "link": null,
+          "candidates": {
+            "minor": "10.11.2"
+          },
+          "preloaded": null
+        },
+        "updateAvailable": true,
+        "updateKind": {
+          "kind": "tag",
+          "localValue": "10.10.0",
+          "remoteValue": "10.11.2",
+          "semverDiff": "minor"
+        },
+        "isOfficial": false,
+        "upstreamUrl": null,
+        "changelogUrl": null,
+        "documentationUrl": null,
+        "isCoolingDown": false,
+        "isSnoozed": false,
+        "coolingDownUntil": null
+      },
+      {
+        "id": "45e7090c069607c44a195bcf9759372e15474907f5f25864f3f7b3e8d0622440",
+        "name": "mealie",
+        "displayName": "mealie",
+        "displayIcon": "mdi:docker",
+        "status": "running",
+        "watcher": "local",
+        "stack": null,
+        "includeTags": null,
+        "excludeTags": null,
+        "transformTags": null,
+        "linkTemplate": null,
+        "link": null,
+        "triggerInclude": null,
+        "triggerExclude": null,
+        "labels": {},
+        "snoozedVersion": null,
+        "snoozedUntil": null,
+        "delay": null,
+        "delayPatch": null,
+        "delayMinor": null,
+        "delayMajor": null,
+        "delayFrom": null,
+        "delayStrategy": null,
+        "image": {
+          "id": "sha256:b439a2c5194a4dee326011d72eb97518b232698e5abae3c2b3a957be1845d8df",
+          "registry": {
+            "name": "custom.local",
+            "url": "http://127.0.0.1:5001/v2"
+          },
+          "name": "mealie",
+          "tag": {
+            "value": "3.0.0",
+            "semver": true
+          },
+          "digest": {
+            "watch": false,
+            "value": null,
+            "repo": "sha256:b439a2c5194a4dee326011d72eb97518b232698e5abae3c2b3a957be1845d8df"
+          },
+          "architecture": "amd64",
+          "os": "linux",
+          "variant": null,
+          "created": "2026-12-01T00:00:00.000Z",
+          "version": null,
+          "revision": null,
+          "upstream": null
+        },
+        "result": {
+          "tag": "3.0.0",
+          "digest": null,
+          "created": null,
+          "detectedAt": "2026-12-30T13:57:19.712Z",
+          "version": null,
+          "revision": null,
+          "link": null,
+          "candidates": null,
+          "preloaded": null
+        },
+        "updateAvailable": false,
+        "updateKind": {
+          "kind": "unknown",
+          "localValue": null,
+          "remoteValue": null,
+          "semverDiff": null
+        },
+        "isOfficial": false,
+        "upstreamUrl": null,
+        "changelogUrl": null,
+        "documentationUrl": null,
+        "isCoolingDown": false,
+        "isSnoozed": false,
+        "coolingDownUntil": null
+      },
+      {
+        "id": "3aabed2fdda7ceef39fbc0a23b8a586d536973e32c27f462646a1daab496832c",
+        "name": "paperless",
+        "displayName": "paperless",
+        "displayIcon": "mdi:docker",
+        "status": "running",
+        "watcher": "local",
+        "stack": null,
+        "includeTags": null,
+        "excludeTags": null,
+        "transformTags": null,
+        "linkTemplate": null,
+        "link": null,
+        "triggerInclude": null,
+        "triggerExclude": null,
+        "labels": {},
+        "snoozedVersion": null,
+        "snoozedUntil": null,
+        "delay": null,
+        "delayPatch": null,
+        "delayMinor": null,
+        "delayMajor": null,
+        "delayFrom": null,
+        "delayStrategy": null,
+        "image": {
+          "id": "sha256:3281d675aa0952c2d3f5191d557a4bda95152e433887f232a6ec808e6ed8221e",
+          "registry": {
+            "name": "custom.local",
+            "url": "http://127.0.0.1:5001/v2"
+          },
+          "name": "paperless",
+          "tag": {
+            "value": "2.14.1",
+            "semver": true
+          },
+          "digest": {
+            "watch": false,
+            "value": null,
+            "repo": "sha256:3281d675aa0952c2d3f5191d557a4bda95152e433887f232a6ec808e6ed8221e"
+          },
+          "architecture": "amd64",
+          "os": "linux",
+          "variant": null,
+          "created": "2026-12-01T00:00:00.000Z",
+          "version": null,
+          "revision": null,
+          "upstream": null
+        },
+        "result": {
+          "tag": "2.15.0",
+          "digest": "sha256:b694777490926a6b2f890e47164372d3bfb24de6b6bc842687e904ebca1645e0",
+          "created": "2026-12-20T00:00:00.000Z",
+          "detectedAt": "2026-12-30T13:57:19.697Z",
+          "version": null,
+          "revision": null,
+          "link": null,
+          "candidates": {
+            "minor": "2.15.0"
+          },
+          "preloaded": null
+        },
+        "updateAvailable": true,
+        "updateKind": {
+          "kind": "tag",
+          "localValue": "2.14.1",
+          "remoteValue": "2.15.0",
+          "semverDiff": "minor"
+        },
+        "isOfficial": false,
+        "upstreamUrl": null,
+        "changelogUrl": null,
+        "documentationUrl": null,
+        "isCoolingDown": false,
+        "isSnoozed": false,
+        "coolingDownUntil": null
+      }
+    ]
+  }
+}

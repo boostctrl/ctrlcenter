@@ -31,7 +31,7 @@ page, and a home dashboard for the whole house, in one container.
   Transmission, Deluge, SABnzbd, NZBGet, Bazarr, Komga, Tdarr, Syncthing,
   Netdata, Technitium DNS, Changedetection.io, Traefik, Caddy, Node exporter,
   Nextcloud, Emby, Prometheus, Grafana, Healthchecks, Gatus, Kavita, autobrr,
-  Mealie and Gotify**<!-- /lite-integrations -->.
+  Mealie, Gotify and What's Up Docker**<!-- /lite-integrations -->.
 - **Gives the household its own pages.** The weather by the hour and for the
   week; a calendar with your events, public holidays, countdowns and the moon;
   Media, with what's new on Plex and Jellyfin and what's coming from Sonarr

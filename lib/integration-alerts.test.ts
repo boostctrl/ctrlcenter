@@ -1531,6 +1531,32 @@ describe("checkIntegrationAlerts, the other types", () => {
     });
   });
 
+  // #1415: an update waiting, told of once for each, on a switch of its own.
+  it("alerts on a container's update, and again on one that's new", async () => {
+    const wud = (...alertOn: string[]) => config([{ id: "wud", type: "wud", url: "http://wud.lan", alertOn }]);
+    const at = (n: number, tags: Record<string, string | null>, site = wud("update")) =>
+      checkIntegrationAlerts(
+        site,
+        [entry("wud", "wud", n, mapLiteSnapshot(LITE_CATALOG.wud, { app: {}, containers: Object.entries(tags).map(([name, tag]) => ({ name, displayName: name, updateAvailable: tag !== null, result: { tag }, updateKind: { remoteValue: tag } })) }))],
+        n
+      );
+    for (const n of [1, 2, 3]) await at(n, { jellyfin: "10.11.2", mealie: null });
+    expect(await sent()).toEqual(["warning: 1 container has an update: jellyfin 10.11.2"]);
+    // Another container's, then a newer one for the first.
+    for (const n of [4, 5, 6]) await at(n, { jellyfin: "10.11.2", mealie: "3.1.0" });
+    expect(await sent()).toEqual(["warning: 2 containers have an update: mealie 3.1.0 (new), jellyfin 10.11.2"]);
+    for (const n of [7, 8, 9]) await at(n, { jellyfin: "10.11.3", mealie: "3.1.0" });
+    expect(await sent()).toEqual(["warning: 2 containers have an update: jellyfin 10.11.3 (new), mealie 3.1.0"]);
+    // One updated is no news while another waits.
+    for (const n of [10, 11]) await at(n, { jellyfin: null, mealie: "3.1.0" });
+    expect(await sent()).toEqual([]);
+    for (const n of [12, 13]) await at(n, { jellyfin: null, mealie: null });
+    expect(await sent()).toEqual(["cleared: every container is up to date"]);
+    // The switch about its problems says nothing of an update.
+    for (const n of [14, 15, 16]) await at(n, { jellyfin: "10.11.4" }, wud("health"));
+    expect(await sent()).toEqual([]);
+  });
+
   // #1398: Sonarr's and Radarr's pages showed a failed download and a stuck
   // import, and nothing alerted on either.
   describe("Sonarr's and Radarr's stuck downloads (#1398)", () => {

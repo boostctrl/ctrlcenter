@@ -44,6 +44,7 @@ import { kavita } from "./kavita";
 import { autobrr } from "./autobrr";
 import { mealie } from "./mealie";
 import { gotify } from "./gotify";
+import { wud } from "./wud";
 
 export const LITE_IDS = [
   "pihole",
@@ -80,6 +81,7 @@ export const LITE_IDS = [
   "autobrr",
   "mealie",
   "gotify",
+  "wud",
 ] as const;
 export type LiteServiceId = (typeof LITE_IDS)[number];
 
@@ -118,6 +120,7 @@ const WRITTEN = {
   autobrr,
   mealie,
   gotify,
+  wud,
 } satisfies Record<LiteServiceId, { id: LiteServiceId }>;
 
 export const LITE_CATALOG: Record<LiteServiceId, LiteDefinition> = Object.fromEntries(

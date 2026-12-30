@@ -963,6 +963,82 @@ Object.assign(RECIPES, {
   },
 });
 
+// --- What's Up Docker (#1415) ---
+
+// What it watches: a Docker and a registry of this recipe's own, answering
+// what it asks of each, on its container's own loopback. Never this machine's
+// Docker, whose containers would be in what's recorded. Two have a newer tag,
+// one is up to date, and the registry has no such image as the fourth.
+const WUD_DOCKER = `const http = require("node:http");
+const { createHash } = require("node:crypto");
+const RUNNING = { jellyfin: "10.10.0", paperless: "2.14.1", mealie: "3.0.0", immich: "2.1.0" };
+const TAGS = { jellyfin: ["10.10.0", "10.11.2"], paperless: ["2.14.1", "2.15.0"], mealie: ["3.0.0"] };
+const REGISTRY = "127.0.0.1:5001/";
+const sha = (text) => createHash("sha256").update(text).digest("hex");
+const answer = (res, body, status = 200, headers = {}) => {
+  res.writeHead(status, { "Content-Type": "application/json", ...headers });
+  res.end(typeof body === "string" ? body : JSON.stringify(body));
+};
+const list = Object.entries(RUNNING).map(([name, tag]) => ({
+  Id: sha(name), Names: ["/" + name], Image: REGISTRY + name + ":" + tag, ImageID: "sha256:" + sha(name + tag),
+  State: "running", Status: "Up 2 hours", Labels: {}, Created: 1764547200,
+}));
+http.createServer((req, res) => {
+  const at = decodeURIComponent(req.url.split("?")[0]).replace(/^\\/v[\\d.]+/, "");
+  if (at === "/events") return res.writeHead(200, { "Content-Type": "application/json" }).flushHeaders();
+  if (at === "/containers/json") return answer(res, list);
+  const c = list.find((x) => at === "/containers/" + x.Id + "/json");
+  if (c) return answer(res, { Id: c.Id, Name: c.Names[0], Image: c.ImageID, Created: "2026-12-01T00:00:00Z", State: { Status: "running", Running: true }, Config: { Image: c.Image, Labels: {}, Env: [] }, HostConfig: {}, NetworkSettings: { Networks: {} } });
+  const image = list.find((x) => at === "/images/" + x.ImageID + "/json" || at === "/images/" + x.Image + "/json");
+  if (image) return answer(res, { Id: image.ImageID, RepoTags: [image.Image], RepoDigests: [image.Image.split(":").slice(0, 2).join(":") + "@" + image.ImageID], Created: "2026-12-01T00:00:00Z", Architecture: "amd64", Os: "linux", Config: { Labels: {} } });
+  answer(res, { message: "not here" }, 404);
+}).listen(2375, "127.0.0.1");
+const CONFIG = JSON.stringify({ architecture: "amd64", os: "linux", created: "2026-12-20T00:00:00Z", config: { Labels: {} }, rootfs: { type: "layers", diff_ids: [] } });
+http.createServer((req, res) => {
+  const [, , name, kind, ref] = decodeURIComponent(req.url.split("?")[0]).split("/");
+  if (!name) return answer(res, {});
+  if (!TAGS[name]) return answer(res, { errors: [{ code: "NAME_UNKNOWN" }] }, 404);
+  if (kind === "tags") return answer(res, { name, tags: TAGS[name] });
+  if (kind === "blobs") return answer(res, CONFIG);
+  const type = "application/vnd.oci.image.manifest.v1+json";
+  const manifest = JSON.stringify({ schemaVersion: 2, mediaType: type, config: { mediaType: "application/vnd.oci.image.config.v1+json", size: CONFIG.length, digest: "sha256:" + sha(CONFIG) }, layers: [], annotations: { tag: ref } });
+  answer(res, manifest, 200, { "Content-Type": type, "Docker-Content-Digest": "sha256:" + sha(manifest) });
+}).listen(5001, "127.0.0.1");
+`;
+
+// An account that only reads, as its Users page makes one, once it has
+// checked what it watches.
+async function wudSetup(_, url) {
+  const admin = basic("admin", PASS);
+  await post(`${url}/api/users`, { username: "ctrlcenter", password: PASS, role: "ro" }, admin);
+  for (let i = 0; i < 60; i++) {
+    const containers = await call(`${url}/api/containers`, { headers: admin });
+    if (containers.filter((c) => c.updateAvailable).length === 2 && containers.some((c) => c.error)) return { user: "ctrlcenter", pass: PASS };
+    await sleep(1_000);
+  }
+  throw new Error("What's Up Docker never found the two updates");
+}
+
+Object.assign(RECIPES, {
+  wud: {
+    image: "ghcr.io/getwud/wud:latest",
+    port: 8071,
+    ready: "/api/app",
+    env: {
+      WUD_SERVER_PORT: "8071",
+      WUD_AUTH_ADMIN_USER: "admin",
+      WUD_AUTH_ADMIN_PASSWORD: PASS,
+      WUD_WATCHER_LOCAL_HOST: "127.0.0.1",
+      WUD_WATCHER_LOCAL_PORT: "2375",
+      WUD_REGISTRY_CUSTOM_LOCAL_URL: "http://127.0.0.1:5001",
+    },
+    files: { to: "/ctrlcenter", contents: { "docker.js": WUD_DOCKER } },
+    flags: ["--entrypoint", "sh"],
+    args: ["-c", "node /ctrlcenter/docker.js & exec /usr/bin/entrypoint.sh node dist/index"],
+    setup: wudSetup,
+  },
+});
+
 // --- Home Assistant (#651), a full integration ---
 
 // Its configuration, before its first start: the demo integration's
@@ -1366,6 +1442,7 @@ async function main(args) {
       console.log(`probe     ${probe.ok ? "ok" : "FAILED"}: ${probe.detail ?? probe.error ?? ""}`);
       for (const f of snapshot?.fields ?? []) console.log(`field     ${f.label}: ${f.value ?? "(nothing)"}`);
       for (const t of snapshot?.trouble ?? []) console.log(`trouble   ${typeof t === "string" ? t : JSON.stringify(t)}`);
+      for (const t of snapshot?.news ?? []) console.log(`news      ${JSON.stringify(t)}`);
       // A full integration's: what it read of each part.
       for (const [part, value] of Object.entries(read ?? {})) console.log(`read      ${part}: ${value}`);
     }

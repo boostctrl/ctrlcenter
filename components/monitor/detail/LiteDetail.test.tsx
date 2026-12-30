@@ -124,6 +124,18 @@ describe("LiteDetail", () => {
     expect(rows("Health")).toEqual(["Couldn’t check that blocking is onPi-hole didn’t answer that part this time, so a problem there goes unseen until it does.Not read"]);
   });
 
+  // #1415
+  it("says what's news beside what's wrong, as no problem", () => {
+    answers();
+    const at = (name: string, more: object) => ({ name, displayName: name, updateAvailable: false, ...more });
+    const waiting = at("jellyfin", { updateAvailable: true, result: { tag: "10.11.2" }, updateKind: { remoteValue: "10.11.2" } });
+    const { unmount } = show("wud", mapLiteSnapshot(LITE_CATALOG.wud, { app: {}, containers: [waiting, at("mealie", {}), at("immich", { error: { message: "HTTP 429" } })] }));
+    expect(rows("Health")).toEqual(["1 container couldn't be checkedimmichWorth a look", "1 container has an updatejellyfin 10.11.2Good to know"]);
+    unmount();
+    show("wud", mapLiteSnapshot(LITE_CATALOG.wud, { app: {}, containers: [at("mealie", {})] }));
+    expect(rows("Health")).toEqual(["Every container is up to dateOK", "Every container could be checkedOK"]);
+  });
+
   it("charts what moved, and says in a line what hardly did", async () => {
     answers({ day: { down: [0, 4_000_000, 2_000_000], up: [0, 100, 50], downloading: [2, 2, 2], torrents: [100, 100, 102] } });
     show("deluge", {

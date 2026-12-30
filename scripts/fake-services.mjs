@@ -1682,6 +1682,30 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       if (bare === "/application") return ["Backup", "Watchtower", "Front door", "UPS"].map((name, i) => ({ id: i + 1, name, description: "", internal: false, image: "static/defaultapp.png", lastUsed: iso(now - (i + 3) * HOUR) }));
       if (bare === "/client") return ["Phone", "Laptop", "CtrlCenter"].map((name, i) => ({ id: i + 1, name, lastUsed: iso(now - i * MIN) }));
       return undefined;
+    case "wud":
+      if (bare === "/api/app") return { name: "wud", version: "9.12.0" };
+      if (bare === "/api/containers")
+        return [
+          ["jellyfin", "10.10.0", "10.11.2"],
+          ["paperless", "2.14.1", "2.15.0"],
+          ["postgres", "17.2", "17.4"],
+          ["mealie", "3.0.0", "3.0.0"],
+          ["immich", "2.1.0", "2.1.0"],
+          // One whose registry it couldn't ask.
+          ["dashboard-of-the-week", "1.4.0", null],
+          ...["traefik", "gotify", "vaultwarden", "homeassistant", "syncthing"].map((name) => [name, "latest", "latest"]),
+        ].map(([name, tag, newest]) => ({
+          id: name.padEnd(64, "0"),
+          name,
+          displayName: name,
+          status: "running",
+          watcher: "local",
+          image: { name, tag: { value: tag, semver: tag !== "latest" } },
+          ...(newest ? { result: { tag: newest } } : { error: { message: "Request failed with status code 429" } }),
+          updateAvailable: Boolean(newest && newest !== tag),
+          updateKind: newest && newest !== tag ? { kind: "tag", localValue: tag, remoteValue: newest, semverDiff: "minor" } : { kind: "unknown", localValue: null, remoteValue: null, semverDiff: null },
+        }));
+      return undefined;
     case "prowlarr":
       if (bare === "/api/v1/system/status") return { version: "1.30.2.4939" };
       if (bare === "/api/v1/indexer") return Array.from({ length: 9 }, (_, i) => ({ id: i + 1, enable: i !== 8 }));
@@ -1846,6 +1870,7 @@ function liteService(service, req, res, bare, now) {
       autobrr: h["x-api-token"] === FAKE_KEY,
       mealie: h.authorization === `Bearer ${FAKE_KEY}`,
       gotify: h["x-gotify-key"] === FAKE_KEY,
+      wud: basicOk(h),
     }[service];
     if (!ok) return send(res, 401, { error: "Unauthorized" });
     const body = liteBody(service, bare, json, now, query);
@@ -1888,6 +1913,7 @@ const LITE_SERVICES = new Set([
   "autobrr",
   "mealie",
   "gotify",
+  "wud",
 ]);
 
 // --- The server ---
@@ -2947,6 +2973,7 @@ export function fakeIntegrations(base) {
     row("autobrr", "autobrr", "", key),
     row("mealie", "mealie", "", key),
     row("gotify", "gotify", "", key),
+    row("wud", "wud", "", login),
   ];
 }
 

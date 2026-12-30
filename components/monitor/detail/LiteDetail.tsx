@@ -100,14 +100,15 @@ function Playing({ titles, streams }: { titles: NonNullable<LiteSnapshot["playin
 }
 
 // Each health rule in words, what's wrong first: tripped, with everything it
-// found; not read this time; or fine. Two rules on one thing (Pi-hole's
+// found; what's news and no problem; not read this time; or fine. Two rules on one thing (Pi-hole's
 // blocking) say it's fine once, and only while neither has tripped.
 function Health({ def, data, alerts }: { def: LiteDefinition; data: LiteSnapshot; alerts: boolean }) {
   const id = useMonitorIntegration();
   const label = useMonitorLabel();
   const unread = new Set(data.unread ?? []);
   const wrong = [...data.trouble].sort((a, b) => Number(!!a.warn) - Number(!!b.warn));
-  const taken = new Set(wrong.map((t) => def.health[t.rule]).flatMap((r) => (r ? [sayWell(r)] : [])));
+  const news = data.news ?? [];
+  const taken = new Set([...wrong, ...news].map((t) => def.health[t.rule]).flatMap((r) => (r ? [sayWell(r)] : [])));
   const others = def.health.flatMap((rule, i) => {
     const well = sayWell(rule);
     if (taken.has(well)) return [];
@@ -116,6 +117,7 @@ function Health({ def, data, alerts }: { def: LiteDefinition; data: LiteSnapshot
   });
   const items = [
     ...wrong.map((t) => ({ tone: t.warn ? ("warn" as const) : ("down" as const), label: t.warn ? "Worth a look" : "Needs fixing", message: t.text, detail: found(t) })),
+    ...news.map((t) => ({ tone: "info" as const, label: "Good to know", message: t.text, detail: found(t) })),
     ...others.filter((o) => !o.read).map((o) => ({ tone: "muted" as const, label: "Not read", message: `Couldn’t check that ${lowerFirst(o.well)}`, detail: `${label} didn’t answer that part this time, so a problem there goes unseen until it does.` })),
     ...others.filter((o) => o.read).map((o) => ({ tone: "up" as const, label: "OK", message: o.well })),
   ];

@@ -579,6 +579,9 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   // its figures after: an admin's says no less (#1482). It has no health
   // rules, so nothing comes before it.
   const playing = admin && d.playing?.length ? titlesPlaying(d.playing, head?.number ?? 0) : [];
+  // What's news and no problem (#1415): which containers have an update, for
+  // an admin, and otherwise that some have, where the headline doesn't say it.
+  const news = (d.news ?? []).flatMap((t) => (admin && t.names ? [namesLine(t)] : isHead(t.text) ? [] : [line(t.text)]));
   let room = 3 - said.length;
   const problems = told.flatMap((t) => {
     const own = isHead(t.text) ? [] : [line(t.text)];
@@ -593,7 +596,8 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     room -= 1;
     return [line(t.text), namesLine(t)];
   }).slice(0, 3);
-  const lines = [...problems, ...playing, ...fitted([...none, ...figures], Math.max(playing.length > 0 ? 1 : 0, 3 - problems.length - playing.length))];
+  const first = [...problems, ...playing, ...news].slice(0, 3);
+  const lines = [...first, ...fitted([...none, ...figures], Math.max(playing.length > 0 ? 1 : 0, 3 - first.length))];
   const state = trouble ? { alert: true, ...(red.some(isHead) ? {} : { calm: true }), trouble, ...(wrong ? { wrong: line(wrong) } : {}) } : {};
   // The headline's unit goes to its caption, so the number fits its badge:
   // "912 Mbps" reads 912 over "Mbps download", and "8.7k/s" 8.7k over

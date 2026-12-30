@@ -67,6 +67,13 @@ describe("the catalogue, checked against the real services", () => {
     ]);
   });
 
+  // #1415: with the tag each would move to, and known by it.
+  it("tells a container's update apart from trouble, in a real What's Up Docker's answer", () => {
+    const { news, trouble } = mapLiteSnapshot(LITE_CATALOG.wud, recordings.find((r) => r.service === "wud").replies);
+    expect(news).toMatchObject([{ text: "2 containers have an update", found: ["jellyfin 10.11.2", "paperless 2.15.0"], known: ["jellyfin 10.11.2", "paperless 2.15.0"] }]);
+    expect(trouble).toMatchObject([{ text: "1 container couldn't be checked", found: ["immich"], warn: true }]);
+  });
+
   // #1357: the id that tells one server's streams from another's.
   it("reads a real Emby's own id, the one its sessions give", () => {
     const { info, sessions } = recordings.find((r) => r.service === "emby").replies;

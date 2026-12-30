@@ -26,7 +26,7 @@ import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot, ServiceId, ServiceSnapshotMap } from "./services/registry";
 import { alertAfterMinutes, alertConditionsOn, alertOverCount, LITE_HEALTH_CONDITION, LITE_IDS, SERVICE_META, type LiteServiceId } from "./services/ids";
 import { LITE_CATALOG } from "./services/catalog";
-import { listNames, namedRule, NAMED } from "./services/catalog/schema";
+import { listNames, namedRule, NAMED, sayWell } from "./services/catalog/schema";
 import { getPlexUpdate } from "./services/plex";
 import { getJellyfinTaskEnds, type JellyfinTaskEnd } from "./services/jellyfin";
 import { NPM_EXPIRING_DAYS } from "./services/npm";
@@ -301,6 +301,22 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
 };
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+// What a lite integration's rule finds that's no problem (#1415), by the id of
+// its own switch: told of once, and again for one that wasn't there.
+const liteNews = (type: LiteServiceId, id: string): Reader<LiteSnapshot> => {
+  const index = LITE_CATALOG[type].health.findIndex((h) => h.news?.id === id);
+  const over = lowerFirst(sayWell(LITE_CATALOG[type].health[index]));
+  return (d) => {
+    if (d.unread?.includes(index)) return null;
+    const found = d.news?.find((n) => n.rule === index);
+    return { items: new Map<string, ItemReading>(found ? [[id, { bad: true, text: namedRule(found), ...(found.level !== undefined ? { level: found.level } : {}), ...whichOf(found) }]] : []), gone: () => over };
+  };
+};
+
+// Every condition of a lite type's, from its definition.
+const liteReaders = (type: LiteServiceId): Record<string, Reader<LiteSnapshot>> =>
+  Object.fromEntries((SERVICE_META[type].alertConditions ?? []).map(({ id }) => [id, id === LITE_HEALTH_CONDITION ? liteHealth : liteNews(type, id)]));
 
 // An Unraid's conditions (#1133), each read from its card's snapshot.
 // How an unread notification's clearing opens, said once for several.
@@ -726,7 +742,7 @@ const HA_FAILURE_READERS: Record<string, FailureReader> = {
 const FAILURE_READERS: { [K in ServiceId]?: Record<string, FailureReader> } = { homeassistant: HA_FAILURE_READERS };
 
 export const CONDITION_READERS: Readers = {
-  ...(Object.fromEntries(LITE_IDS.filter((id) => SERVICE_META[id].alertConditions).map((id) => [id, { [LITE_HEALTH_CONDITION]: liteHealth } as Record<string, Reader<LiteSnapshot>>])) as {
+  ...(Object.fromEntries(LITE_IDS.filter((id) => SERVICE_META[id].alertConditions).map((id) => [id, liteReaders(id)])) as {
     [K in LiteServiceId]?: Record<string, Reader<LiteSnapshot>>;
   }),
   qbittorrent: {

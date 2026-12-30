@@ -44,8 +44,14 @@ describe("the catalogue of lite integrations", () => {
   it("marks each lite type, and offers its health rules as one alert switch", () => {
     for (const id of LITE_IDS) {
       expect(SERVICE_META[id].lite).toBe(true);
-      expect(SERVICE_META[id].alertConditions?.map((c) => c.id) ?? []).toEqual(LITE_CATALOG[id].health.length > 0 ? ["health"] : []);
+      // What's news and no problem has its own (#1415).
+      const { health } = LITE_CATALOG[id];
+      expect(SERVICE_META[id].alertConditions?.map((c) => c.id) ?? []).toEqual([...health.flatMap((h) => h.news?.id ?? []), ...(health.some((h) => !h.news) ? ["health"] : [])]);
     }
+    expect(SERVICE_META.wud.alertConditions).toMatchObject([
+      { id: "update", label: "A container has an update" },
+      { id: "health", hint: "It watches for this, and alerts as soon as it's confirmed: some containers couldn't be checked. Cleared when it's well again." },
+    ]);
     expect(SERVICE_META.sonarr.lite).toBeUndefined();
   });
 

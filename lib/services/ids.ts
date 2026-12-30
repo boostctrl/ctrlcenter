@@ -757,7 +757,7 @@ function liteMeta(id: LiteServiceId): ServiceMeta {
     liveMs: d.liveMs,
   };
   // Not those it only shows (#1081).
-  const rules = d.health.filter((h) => h.alerts);
+  const rules = d.health.filter((h) => h.alerts && !h.news);
   if (rules.length > 0) {
     // "Health warnings", where it only names them: "some health warnings" of
     // a rule that says no more read oddly.
@@ -771,7 +771,7 @@ function liteMeta(id: LiteServiceId): ServiceMeta {
     // said (#1482).
     const when = waits ? `once ${one ? "it" : "one"} has lasted the time you set` : "as soon as it's confirmed";
     // What its card shows and no alert says, as Sonarr's own warnings.
-    const quiet = d.health.filter((h) => !h.alerts).map((h) => lowerFirst(sayRule(h.says, null)));
+    const quiet = d.health.filter((h) => !h.alerts && !h.news).map((h) => lowerFirst(sayRule(h.says, null)));
     meta.alertConditions = [
       {
         id: LITE_HEALTH_CONDITION,
@@ -783,6 +783,9 @@ function liteMeta(id: LiteServiceId): ServiceMeta {
       },
     ];
   }
+  // What isn't a problem has a switch of its own (#1415).
+  const news = d.health.flatMap((h) => h.news ?? []);
+  if (news.length > 0) meta.alertConditions = [...news, ...(meta.alertConditions ?? [])];
   // Leave out what the definition doesn't set, as a hand-written entry would.
   for (const key of Object.keys(meta) as (keyof ServiceMeta)[]) if (meta[key] === undefined) delete meta[key];
   return meta;
