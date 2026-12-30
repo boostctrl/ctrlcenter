@@ -72,14 +72,13 @@ export type EmptyNote = "add" | "signIn" | "members" | "plain";
 
 // A board that isn't empty, only empty for this viewer (#1172): every card on
 // show is for someone else. `signIn`, a visitor who'd see some of it signed
-// in; `kiosk`, a wall screen, which shows a visitor's view whoever is there;
-// `others`, nothing on it is for them at all. Null when nothing was withheld.
-export type ForOthers = "signIn" | "kiosk" | "others" | null;
+// in; `others`, nothing on it is for them at all. Null when nothing was
+// withheld.
+export type ForOthers = "signIn" | "others" | null;
 
-export function forOthers(withheld: number, kiosk: boolean, membersSee: boolean): ForOthers {
+export function forOthers(withheld: number, membersSee: boolean): ForOthers {
   // Below none for an admin, who gets the hidden rows too.
   if (withheld <= 0) return null;
-  if (kiosk) return "kiosk";
   return membersSee ? "signIn" : "others";
 }
 

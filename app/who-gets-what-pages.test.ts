@@ -147,6 +147,20 @@ describe.each(SEEN)("a card set for some people, as %s (#1235)", { timeout: 30_0
     expect(menu).toEqual(theirs(viewer, ["has-board-name"]).filter((m) => !m.startsWith("zz-everyone")));
   });
 
+  // A wall screen opens on it all the same, to show what's put on it, and
+  // gave its name.
+  it("isn't told of by a wall screen on that board, nor is the board's name", async () => {
+    for (const w of ["members", "admins"] as const) {
+      const id = mark(w, "card-has-board");
+      await as(viewer, `/b/${id}`);
+      const text = await onPage(await board(id, { kiosk: true }));
+      expect(text).toContain("Wall screen");
+      // The id is in the address it was opened by.
+      expect(marksIn(text).filter((m) => m.includes(id) && m !== id)).toEqual([]);
+      expect(notTheirCards("visitor", marksIn(text).filter((m) => /^zz-\w+-card-/.test(m) && m !== id))).toEqual([]);
+    }
+  });
+
   it("is offered for My board, and shown there, to whoever it's for", async () => {
     const id = ACCOUNTS[viewer];
     if (id) await mine(id, CARDS_FOR.flatMap((w) => CARD_KINDS.map((k) => cardId(w, k))));

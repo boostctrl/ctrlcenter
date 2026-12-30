@@ -12,7 +12,7 @@ import { templateLooks } from "@/lib/board-template-plan";
 import { anyoneSignedIn, readConfigAs, readPublicConfig, type PublicConfig } from "@/lib/api-auth";
 import { adminsOnly, boardOpeners, emptyNote, forOthers, visibleTo } from "@/lib/visibility";
 import { nothingOnWall } from "@/lib/board-notes";
-import { wallWords } from "@/lib/wall-words";
+import { NOTHING_ON_WALL } from "@/lib/wall-words";
 import { boardsWithCards, editorInstead, homeBoard, navPages, pickBoard, startWorthOpening, visibleBoards, waitsForCards } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME, myBoardChoices, myBoardSections } from "@/lib/my-board";
@@ -137,14 +137,17 @@ export default async function BoardPage({
   // The cards on show that are someone else's (#1172), so a board whose
   // cards are all for members or admins says so, not that it's empty. One
   // whose apps are all theirs is too (#1330), unless the viewer has no apps
-  // at all: the page has words of its own for that (emptyNote).
+  // at all: the page has words of its own for that (emptyNote). A kiosk is
+  // told neither, as its words are the same for both.
   const withheld = mine ? 0 : resolved.filter((w) => !w.hidden).length - rows.length;
   const emptied = !mine && (boardApps(apps).length > 0 || bookmarks.length > 0) ? widgets.filter((w) => pub.emptied.includes(w.id)).length : 0;
-  const othersOnly = forOthers(
-    withheld + emptied,
-    kiosk,
-    who === "visitor" && rowsFor(resolved, config.widgets, apps, pub.signedInAccess, config.mediaCards).length > 0
-  );
+  const othersOnly = kiosk
+    ? null
+    : forOthers(withheld + emptied, who === "visitor" && rowsFor(resolved, config.widgets, apps, pub.signedInAccess, config.mediaCards).length > 0);
+  // A kiosk opens on a board with nothing for a visitor too (`emptyBoards`),
+  // which is no page at its own address, so it doesn't give the name of one.
+  const named = !kiosk || boardsWithCards(config.boards, config.widgets, null).some((b) => b.id === board.id);
+  const name = named ? boardName(board) : "Wall screen";
   const onShow = new Set(widgets.map((w) => w.id));
   // A phone's own order of them (#828), naming no card they aren't given. A
   // kiosk is a screen on a wall, however narrow it hangs.
@@ -191,7 +194,7 @@ export default async function BoardPage({
   if (kiosk && !mine && board.kiosk === "ambient") {
     // A board with no card for a wall screen, or none with anything in it, is a
     // clock that looks like all there is to it (#1343).
-    const nothing = nothingOnWall(widgets, config.widgets, { apps, bookmarks }, access, config.mediaCards) ? wallWords(boardName(board), othersOnly, true) : undefined;
+    const nothing = nothingOnWall(widgets, config.widgets, { apps, bookmarks }, access, config.mediaCards) ? NOTHING_ON_WALL : undefined;
     const ambient = await loadAmbient({ settings, widgets, instances: config.widgets.filter((w) => onShow.has(w.id)), apps, statusEnabled, access, now });
     return (
       // Polled only for the ring, and for its favorites to say which is down
@@ -200,7 +203,7 @@ export default async function BoardPage({
         {/* What hadn't answered by its deadline is asked for again soon (#883). */}
         <Kiosk exit={here} wall={wall} waiting={ambient.late ? ambient.now : undefined} lists={ambient.lists} nonce={nonce}>
           <main id="main-content" tabIndex={-1}>
-            <h1 className="sr-only">{boardName(board)}</h1>
+            <h1 className="sr-only">{name}</h1>
             <BoardTheme theme={boardTheme} />
             <Ambient data={ambient} apps={apps.map(publicApp)} nothing={nothing} nonce={nonce} />
           </main>
@@ -258,7 +261,7 @@ export default async function BoardPage({
           would (#819: on a phone, Kitchen looked like Home without its
           greeting); the first, and a kiosk, name it to a screen reader. */}
       {!greetingOnPhones && (
-        <h1 className={`${(!mine && board.id === config.boards[0].id) || kiosk ? "sr-only" : "on-page-plain text-4xl font-bold tracking-tight sm:text-5xl"} ${hasGreeting ? "lg:hidden" : ""}`}>{boardName(board)}</h1>
+        <h1 className={`${(!mine && board.id === config.boards[0].id) || kiosk ? "sr-only" : "on-page-plain text-4xl font-bold tracking-tight sm:text-5xl"} ${hasGreeting ? "lg:hidden" : ""}`}>{name}</h1>
       )}
       {/* On the admin's home page until its Got it (#761); not while a
           setup is waiting again, where it said the dashboard was ready
@@ -304,7 +307,7 @@ export default async function BoardPage({
         isHome={!mine && board.id === config.boards[0].id}
         ownHome={!viewing && !mine && here === "/"}
         homeIsMine={startsOnMine}
-        boardName={boardName(board)}
+        boardName={name}
         widgets={inKnownAreas(widgets, areas)}
         phone={phone}
         areas={areas}

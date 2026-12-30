@@ -38,7 +38,7 @@ import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar, toolBtn } from "./LayoutEditor";
 import { DragGhost } from "./DragGhost";
-import EmptyBoard, { ON_WALL, SignInHere } from "./EmptyBoard";
+import EmptyBoard, { SignInHere } from "./EmptyBoard";
 import { EmptyState } from "./kit/states";
 import { usePointerReorder, type CardDrag } from "./usePointerReorder";
 import WidgetPalette from "./WidgetPalette";
@@ -502,7 +502,7 @@ export default function Dashboard({
   const saysEmpty =
     !editing &&
     hiddenAppCount + hiddenGroupCount + hiddenCardCount === 0 &&
-    (liveCells.length === 0 ? Boolean(hasAnyContent || forOthers || (kiosk && empty === "plain")) : boardId === MY_BOARD_ID && hasAnyContent && !hasCards);
+    (liveCells.length === 0 ? Boolean(hasAnyContent || forOthers || kiosk) : boardId === MY_BOARD_ID && hasAnyContent && !hasCards);
   // Which of them a phone has, and in what order; and the page's own order
   // for this screen.
   const onPhone = new Map(phoneCards.map((w, i) => [w.id, { at: i, hidden: w.hidden }]));
@@ -1793,7 +1793,7 @@ export default function Dashboard({
       {/* The apps kept from a visitor are said whatever else is on the board. */}
       {!editing && !hasAnyContent && !forOthers && !saysEmpty && (empty === "signIn" || empty === "members" || !hasCards) && (
         kiosk ? (
-          <p className={liveCells.length === 0 ? ON_WALL : "on-page text-ink-60"}>{empty === "members" ? `${MEMBERS_APPS}.` : "Nothing here yet."}</p>
+          <p className="on-page text-ink-60">{empty === "members" ? `${MEMBERS_APPS}.` : "Nothing here yet."}</p>
         ) : empty === "signIn" ? (
           <EmptyState title="Sign in to see this dashboard's apps" action={<SignInHere here={here} />} />
         ) : empty === "members" ? (

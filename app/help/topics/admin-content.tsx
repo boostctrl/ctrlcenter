@@ -416,7 +416,8 @@ export function Boards() {
           A board with nothing on it yet is only the admins&apos; to see,
           whoever it&apos;s set for: it joins everyone else&apos;s menu, and
           opens for them, once it has a widget on show. A wall screen already
-          on it stays there, and shows what you add within a minute. Your
+          on it stays there, says there&apos;s nothing here for visitors
+          without naming the board, and shows what you add within a minute. Your
           menu marks it <strong>Empty</strong>, as it does one whose cards
           have nothing in them. It marks <strong>Only admins</strong> a board
           with something on it that nobody else sees: one set for admins
@@ -581,8 +582,8 @@ export function Boards() {
             week of weather, each day&apos;s sky said in words, with the
             chance of rain, on a tablet upright; with no weather either, a line under the date says{" "}
             <em>Nothing on this week</em>, and on a board with nothing for
-            a wall screen, that there&apos;s nothing on it yet. On a board
-            with no panels, a
+            a wall screen, that there&apos;s nothing here for visitors. On
+            a board with no panels, a
             week of weather takes the rest of the screen, each day with
             its sky in words and its high and low.
           </li>

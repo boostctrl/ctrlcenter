@@ -2,7 +2,7 @@ import Link from "next/link";
 import { accountHref } from "@/lib/account-page";
 import { MY_BOARD_ID } from "@/lib/my-board-ids";
 import type { ForOthers } from "@/lib/visibility";
-import { wallWords } from "@/lib/wall-words";
+import { NOTHING_ON_WALL } from "@/lib/wall-words";
 import { buttonClasses } from "@/lib/buttons";
 import { EmptyState } from "./kit/states";
 import { useViewingAs } from "./SiteHref";
@@ -53,10 +53,10 @@ export default function EmptyBoard({
   onCustomize?: () => void;
 }) {
   const board = name || "this board";
-  if (kiosk || forOthers === "kiosk")
+  if (kiosk)
     return (
       <p data-empty-board className={ON_WALL}>
-        {wallWords(board, forOthers)}
+        {NOTHING_ON_WALL}
       </p>
     );
   if (forOthers === "signIn")

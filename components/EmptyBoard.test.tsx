@@ -42,13 +42,14 @@ describe("EmptyBoard", () => {
     expect(words({ blankCards: 1 }).text).toBe("The card on Kitchen has nothing in it right now");
     expect(words({ blankCards: 2 }).text).toBe("The cards on Kitchen have nothing in them right now");
     expect(words({ id: MY_BOARD_ID, name: "My board", blankCards: 1 }).text).toMatch(/^The card on My board has nothing in it right nowTo pin an app here, /);
-    // Across a room, what's to be done about it is what counts.
-    expect(words({ kiosk: true, blankCards: 1 }).text).toBe("Nothing on Kitchen yet. Cards an admin puts on it show up here by themselves.");
   });
 
-  it("stands in the middle of a wall screen, large", () => {
-    expect(words({ kiosk: true })).toEqual({ text: "Nothing on Kitchen yet. Cards an admin puts on it show up here by themselves.", className: ON_WALL });
-    expect(words({ kiosk: true, forOthers: "kiosk" })).toMatchObject({ text: expect.stringMatching(/^No card on Kitchen is shown to visitors, so none shows here\. An admin can change /), className: ON_WALL });
+  // Anyone can open one: a board of other people's cards isn't there for a
+  // visitor, and it said its name, and that nothing was on it.
+  it("says the same in the middle of a wall screen, large, whatever is on the board", () => {
+    const wall = { text: "Nothing here for visitors. An admin chooses what a wall screen shows.", className: ON_WALL };
+    expect(words({ kiosk: true })).toEqual(wall);
+    expect(words({ kiosk: true, blankCards: 1 })).toEqual(wall);
     expect(words().className).not.toContain("m-auto");
   });
 

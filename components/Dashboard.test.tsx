@@ -589,6 +589,10 @@ describe("Dashboard with nothing on the board", () => {
     cleanup();
     expect(page("kitchen", [], { kiosk: true }, [])?.className).toContain("m-auto");
     expect(screen.queryByText(/Nothing here yet/)).toBeNull();
+    cleanup();
+    // Not that there are apps for those who sign in.
+    expect(page("kitchen", [], { kiosk: true, empty: "members" }, [])?.textContent).toMatch(/^Nothing here for visitors\./);
+    expect(screen.queryByText(/people who sign in/)).toBeNull();
   });
 });
 
