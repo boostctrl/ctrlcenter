@@ -35,6 +35,7 @@ import { CustomizeProvider } from "@/components/Customize";
 import Kiosk from "@/components/Kiosk";
 import WallScreen from "@/components/WallScreen";
 import Ambient from "@/components/Ambient";
+import { StoriesOnBoard } from "@/components/reading/cameFrom";
 import SetupDone from "@/components/SetupDone";
 import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
@@ -338,6 +339,13 @@ export default async function BoardPage({
     </main>
   );
 
+  // What a story opened from a card here goes back to (#1431).
+  const page = (
+    <StoriesOnBoard href={sitePath} name={name}>
+      {main}
+    </StoriesOnBoard>
+  );
+
   return (
     <StatusProvider enabled={statusEnabled} incidents={incidents} who={who} style={settings.statusStyle.boards}>
       <EditModeProvider isAdmin={editable} initialEditing={editable && edit}>
@@ -347,13 +355,13 @@ export default async function BoardPage({
           {kiosk ? (
             // No site bar or bottom bar, no editing (#548).
             <Kiosk exit={here} wall={wall} nonce={nonce}>
-              {main}
+              {page}
             </Kiosk>
           ) : viewing ? (
             // In place of their site bar, whose search, bell and account
             // menu would be the admin's own (#786).
             <ViewAsFrame pub={pub} current={sitePath}>
-              {main}
+              {page}
             </ViewAsFrame>
           ) : (
             <>
@@ -361,7 +369,7 @@ export default async function BoardPage({
               <SiteBar site={pub} current={`board:${board.id}`} here={here} onBoard />
               {/* For what a card has to say past its own edges: a thing taken
                   off a list, to undo (#1438). */}
-              <ToastProvider>{main}</ToastProvider>
+              <ToastProvider>{page}</ToastProvider>
             </>
           )}
         </CustomizeProvider>

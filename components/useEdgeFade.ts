@@ -28,8 +28,12 @@ export function useEdgeFade<T extends HTMLElement>(fade = 24) {
   const measure = useCallback(() => {
     const el = ref.current;
     if (!el) return;
-    const start = el.scrollLeft > 0;
-    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    // From the left edge, which a story written right to left (#1430) begins
+    // away from: its scrollLeft counts down from 0.
+    const past = el.scrollWidth - el.clientWidth;
+    const left = getComputedStyle(el).direction === "rtl" ? el.scrollLeft + past : el.scrollLeft;
+    const start = left > 0;
+    const end = left < past - 1;
     // Scroll fires this many times per swipe; returning the previous object
     // when nothing changed lets React bail out instead of re-rendering per event.
     setClip((prev) =>
@@ -46,6 +50,8 @@ export function useEdgeFade<T extends HTMLElement>(fade = 24) {
     if (!el) return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    // What's in it may grow by itself, as a table does with its pictures.
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => ro.disconnect();
   }, [measure]);
 

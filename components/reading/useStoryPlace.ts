@@ -49,7 +49,8 @@ export function useStoryPlace(article: RefObject<HTMLElement | null>, key: strin
     const hands = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
     for (const h of hands) window.addEventListener(h, settled, { passive: true });
 
-    // Kept a moment after the page stops, not at every step of a scroll.
+    // Kept four times a second at the most while the page moves, not at every
+    // step of a scroll.
     let due: ReturnType<typeof setTimeout> | undefined;
     const note = () => {
       due = undefined;
@@ -67,6 +68,7 @@ export function useStoryPlace(article: RefObject<HTMLElement | null>, key: strin
     const leaving = () => {
       window.removeEventListener("scroll", moved);
       clearTimeout(due);
+      due = undefined;
     };
     window.addEventListener("scroll", moved, { passive: true });
     window.addEventListener("pagehide", last);

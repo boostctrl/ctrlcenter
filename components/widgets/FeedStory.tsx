@@ -2,7 +2,7 @@
 
 import { markRead, useReadKeys } from "@/components/reading/store";
 import { Picture } from "@/components/reading/Story";
-import StoryLink from "@/components/reading/StoryLink";
+import StoryLink, { LeavesMark } from "@/components/reading/StoryLink";
 import { useViewingAs } from "@/components/SiteHref";
 import { useStoryPlace } from "@/components/useAppLink";
 import FeedDate from "./FeedDate";
@@ -48,6 +48,7 @@ export default function FeedStory({ story, pictures }: { story: CardStory; pictu
         {story.summary && <span className={`line-clamp-2 text-xs leading-snug ${read ? "text-ink-50" : "text-ink-60"}`}>{story.summary}</span>}
         {story.source && <span className="block truncate text-xs text-ink-40">{story.source}</span>}
       </span>
+      <LeavesMark story={story} className="self-center text-ink-40" />
       {story.publishedAt != null && <FeedDate ms={story.publishedAt} />}
       {/* Where the card is wide enough: half a large screen's board, and not
           a third of one. By the card's own width, borders and all (its section
@@ -77,7 +78,7 @@ export default function FeedStory({ story, pictures }: { story: CardStory; pictu
       <StoryLink
         story={story}
         onSite={open}
-        className={`${line} transition-colors hover:text-fg on-phone:min-h-11 on-phone:items-center on-phone:py-1 on-phone:in-data-[text-size=large]:py-2 pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:py-1 pointer-coarse:in-data-[text-size=large]:py-2`}
+        className={`${line} relative transition-colors hover:text-fg on-phone:min-h-11 on-phone:items-center on-phone:py-1 on-phone:in-data-[text-size=large]:py-2 pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:py-1 pointer-coarse:in-data-[text-size=large]:py-2`}
         none={<span className={line}>{row}</span>}
       >
         {row}

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { ArticleElement, ArticleNode } from "@/lib/article";
+import { useEdgeFade } from "@/components/useEdgeFade";
 
 // A story's text (#1429), drawn from the tree lib/article.ts makes of it, each
 // element of it as a React element and every word as text. Never as HTML:
@@ -14,8 +15,9 @@ import type { ArticleElement, ArticleNode } from "@/lib/article";
 // followed from.
 //
 // A table can be wider than the page and scrolls in a place of its own, as code
-// does (.story-text, in app/globals.css); the keyboard reaches both, to scroll
-// them by its arrows.
+// does (.story-text, in app/globals.css). One that's cut off fades at that edge,
+// as a table that ended between two columns looked like all of it, and the
+// keyboard reaches it, to scroll it by its arrows.
 const PICTURES = "/api/feed/picture?";
 
 // A picture, in the room it will take: by its own size where the story gives it,
@@ -56,6 +58,21 @@ function captionOf(figure: ArticleElement): string | undefined {
   return (caption && wordsOf(caption).replace(/\s+/g, " ").trim().slice(0, MAX_NAME)) || undefined;
 }
 
+// Wide enough to show in the space at a column's end, too.
+const FADE = 56;
+
+function Wide({ code = false, children }: { code?: boolean; children: ReactNode }) {
+  const { ref, onScroll, style, overflows } = useEdgeFade<HTMLDivElement & HTMLPreElement>(FADE);
+  const own = { ref, onScroll, style, tabIndex: overflows ? 0 : undefined };
+  return code ? (
+    <pre {...own}>{children}</pre>
+  ) : (
+    <div {...own} data-wide="" role={overflows ? "group" : undefined} aria-label={overflows ? "Table" : undefined}>
+      <table>{children}</table>
+    </div>
+  );
+}
+
 function Element({ node, alone }: { node: ArticleElement; alone: boolean }): ReactNode {
   const inside = node.children && <ArticleNodes nodes={node.children} />;
   const { tag: Tag } = node;
@@ -71,13 +88,9 @@ function Element({ node, alone }: { node: ArticleElement; alone: boolean }): Rea
     case "img":
       return node.src?.startsWith(PICTURES) ? <StoryPicture node={node} alone={alone} /> : null;
     case "table":
-      return (
-        <div data-wide="" role="group" aria-label="Table" tabIndex={0}>
-          <Tag>{inside}</Tag>
-        </div>
-      );
+      return <Wide>{inside}</Wide>;
     case "pre":
-      return <Tag tabIndex={0}>{inside}</Tag>;
+      return <Wide code>{inside}</Wide>;
     case "th":
     case "td":
       return (

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import type { ReadingItem } from "@/lib/reading";
-import StoryLink from "./StoryLink";
+import StoryLink, { LeavesMark } from "./StoryLink";
 
 // A story on the reading page (#841, #1147), as a lead or as a row under
 // its day. Its text is the feed's, outside text: shown as text, never as
@@ -67,7 +67,8 @@ function ReadToggle({ item, read, onMark }: Pick<StoryProps, "item" | "read" | "
 // The time comes first, where a long feed name used to wrap and leave the
 // date on a line of its own (#1147); a name with no room beside the time
 // goes under it whole, over two lines if it must.
-function Meta({ time, from, fresh, read }: Pick<StoryProps, "time" | "from" | "fresh" | "read">) {
+// One that opens on its site has the sign for it by the feed's name.
+function Meta({ item, time, from, fresh, read }: Pick<StoryProps, "item" | "time" | "from" | "fresh" | "read">) {
   return (
     <p className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-xs ${read ? "text-ink-50" : "text-ink-60"}`}>
       {(fresh || time) && (
@@ -86,7 +87,10 @@ function Meta({ time, from, fresh, read }: Pick<StoryProps, "time" | "from" | "f
           )}
         </span>
       )}
-      {from && <span className="line-clamp-2 max-w-full min-w-0 [overflow-wrap:anywhere]">{from}</span>}
+      <span className="inline-flex max-w-full min-w-0 items-center gap-x-1.5">
+        {from && <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{from}</span>}
+        <LeavesMark story={item} />
+      </span>
     </p>
   );
 }
@@ -193,7 +197,7 @@ export function Lead({ item, time, from, feed, read, fresh, onMark, onPicture, b
     <div className={`flex h-full gap-4 p-3 ${shape.box}`} data-lead={big ? "big" : "small"}>
       {item.picture && <Picture src={item.picture} dim={read} lead={{ big, from: feed }} eager onPicture={onPicture} className={`${frame} ${shape.picture}`} />}
       <div className={`${HEAD} min-w-0 flex-1 content-start gap-y-2 ${shape.words} ${item.picture ? (big ? "lg:pl-0" : "sm:pl-0") : "sm:pl-3"}`}>
-        <Meta time={time} from={from} fresh={fresh} read={read} />
+        <Meta item={item} time={time} from={from} fresh={fresh} read={read} />
         <Title
           item={item}
           onMark={onMark}
@@ -214,7 +218,7 @@ export function Lead({ item, time, from, feed, read, fresh, onMark, onPicture, b
 export function Row({ item, time, from, read, fresh, onMark, onPicture, noGap }: StoryProps) {
   return (
     <div className={`${HEAD} gap-y-1`}>
-      <Meta time={time} from={from} fresh={fresh} read={read} />
+      <Meta item={item} time={time} from={from} fresh={fresh} read={read} />
       <div className="col-span-2 flex gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {/* Its focus ring is drawn inside its cell, rounded as the panel

@@ -3914,18 +3914,50 @@ h3,
   outline: 2px solid var(--scene-from);
   outline-offset: 2px;
 }
+/* A story that's been pressed, until its page is here (#1431,
+   components/reading/OnItsWay.tsx): a wash over all of it at once, which comes
+   and goes for as long as that takes. */
+a:has(> [data-going]):not(.row-open) {
+  position: relative;
+}
+a:has(> [data-going])::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem -0.75rem;
+  border-radius: var(--control-radius);
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+  pointer-events: none;
+  animation: story-going 0.9s ease-in-out infinite alternate;
+}
+a.row-open:has(> [data-going])::after {
+  inset: 0;
+}
+@keyframes story-going {
+  to {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  a:has(> [data-going])::after {
+    animation: none;
+  }
+}
+[data-motion="off"] a:has(> [data-going])::after {
+  animation: none;
+}
 /* A story's text (#1430), as components/reading/ArticleBody.tsx draws it: plain
-   elements with no classes of their own. A size to read by, and what's wide (a
-   table, code) scrolls in its own place. */
+   elements with no classes of their own. A size to read by, which follows the
+   reader's own Text size (#824), and what's wide (a table, code) scrolls in its
+   own place. */
 .story-text {
-  font-size: 1.0625rem;
+  font-size: calc(1.0625rem * var(--text-size));
   line-height: 1.7;
   overflow-wrap: anywhere;
   @apply text-ink-90;
 }
 @media (min-width: 640px) {
   .story-text {
-    font-size: 1.125rem;
+    font-size: calc(1.125rem * var(--text-size));
   }
 }
 .story-text > * + *,
@@ -4025,12 +4057,18 @@ h3,
 }
 .story-text figcaption {
   margin-top: 0.7em;
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--text-size));
   line-height: 1.5;
   @apply text-ink-60;
 }
 .story-text [data-wide] {
   overflow-x: auto;
+}
+/* The fade at its cut-off edge (ArticleBody.tsx) would take the ring that shows
+   where the keyboard is. */
+.story-text :is([data-wide], pre):focus-visible {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
 }
 .story-text table {
   font-size: 0.9em;

@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import Link from "next/link";
 import { SiteLink } from "@/components/SiteHref";
 
@@ -88,9 +88,9 @@ export function PageHeader({
 // The way back up from a page that's under another (#917): the site bar's
 // entry isn't on every screen, and View as has no bar, where it stays under
 // View as.
-export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+export function BackLink({ href, children, onNavigate }: Pick<ComponentProps<typeof SiteLink>, "href" | "children" | "onNavigate">) {
   return (
-    <SiteLink href={href} className="on-page -ml-0.5 inline-flex min-h-11 items-center gap-1.5 pr-2 text-sm text-ink-60 hover:text-ink-90 md:not-pointer-coarse:min-h-0">
+    <SiteLink href={href} onNavigate={onNavigate} className="on-page -ml-0.5 inline-flex min-h-11 items-center gap-1.5 pr-2 text-sm text-ink-60 hover:text-ink-90 md:not-pointer-coarse:min-h-0">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M19 12H5M12 19l-7-7 7-7" />
       </svg>
@@ -125,16 +125,17 @@ export function Crumbs({ trail }: { trail: { label: string; href?: string }[] })
 }
 
 // At the end of a page that's one of a run (a topic of the Help, a story of a
-// feed): the one before it and the one after, by their titles.
-export function PrevNext({ label, previous, next }: { label: string; previous?: Beside | null; next?: Beside | null }) {
+// feed): the one before it and the one after, by their titles. `as` is a link
+// of the page's own to draw them with, where following one says more.
+export function PrevNext({ label, previous, next, as: Go = SiteLink }: { label: string; previous?: Beside | null; next?: Beside | null; as?: typeof SiteLink }) {
   if (!previous && !next) return null;
   const link = "flex min-h-11 min-w-0 flex-1 basis-32 flex-col [overflow-wrap:anywhere] hover:underline md:not-pointer-coarse:min-h-0";
   const half = (said: string, to: Beside | null | undefined, side: string) =>
     to ? (
-      <SiteLink href={to.href} className={`${link} ${side}`}>
+      <Go href={to.href} className={`${link} ${side}`}>
         <span className="text-xs text-ink-60">{said}</span>
         <span className="line-clamp-3 font-medium text-ink-85">{to.title}</span>
-      </SiteLink>
+      </Go>
     ) : (
       <span className="flex-1 basis-32" />
     );

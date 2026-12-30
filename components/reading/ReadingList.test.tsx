@@ -37,6 +37,8 @@ const page = (more: Partial<Reading> = {}): Reading => ({
   ...more,
 });
 const draw = (reading = page()) => render(<ReadingList reading={reading} now={NOW} />);
+// These open on their sites, and each says so to a screen reader (#1431).
+const SITE = " (opens in a new tab)";
 const readOnDevice = () => JSON.parse(localStorage.getItem(READ_KEY) ?? "[]") as string[];
 
 beforeEach(() => {
@@ -129,7 +131,7 @@ describe("ReadingList (#841)", () => {
 
   it("reads a story opened with the middle button, not one right-clicked", () => {
     draw();
-    const story = screen.getByRole("link", { name: "Park reopens" });
+    const story = screen.getByRole("link", { name: `Park reopens${SITE}` });
     fireEvent(story, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
     expect(readOnDevice()).toEqual([]);
     fireEvent(story, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
@@ -180,7 +182,7 @@ describe("ReadingList (#841)", () => {
     expect(container.querySelectorAll("li[data-read]")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Mark all as read" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Read: / })).toBeNull();
-    fireEvent.click(screen.getByRole("link", { name: "Park reopens" }));
+    fireEvent.click(screen.getByRole("link", { name: `Park reopens${SITE}` }));
     expect(readOnDevice()).toEqual(["https://n/1"]);
     fireEvent.click(screen.getByRole("button", { name: "Releases" }));
     expect(screen.queryByText("Park reopens")).toBeNull();
@@ -223,14 +225,14 @@ describe("ReadingList, worth opening (#1147)", () => {
   it("leads with the day's stories, the pictured one first, and lists the rest under their days with their times", () => {
     const { container } = draw();
     const leads = within(screen.getByRole("region", { name: "Lead stories" })).getAllByRole("listitem");
-    expect(leads.map((li) => within(li).getByRole("heading").textContent)).toEqual(["Park reopens", "Version 2", "Snow on Thursday"]);
+    expect(leads.map((li) => within(li).getByRole("heading").textContent)).toEqual(["Park reopens", "Version 2", "Snow on Thursday"].map((t) => t + SITE));
     expect(leads[0].querySelector("[data-lead]")?.getAttribute("data-lead")).toBe("big");
     expect(leads[0].textContent).toContain("Today, 2:00 PM");
     const today = screen.getByRole("region", { name: /^Today/ });
     expect(within(today).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("11:00 AM")]);
     expect(within(today).getByText("1 more story")).toBeTruthy();
     const yesterday = screen.getByRole("region", { name: /^Yesterday/ });
-    expect(within(yesterday).getByRole("link", { name: "Market moves" })).toBeTruthy();
+    expect(within(yesterday).getByRole("link", { name: `Market moves${SITE}` })).toBeTruthy();
     // Every story is listed once.
     expect(container.querySelectorAll("li")).toHaveLength(5);
   });
@@ -277,7 +279,7 @@ describe("ReadingList, worth opening (#1147)", () => {
 
   it("leaves a row's failed picture as an empty space", () => {
     const { container } = draw(page({ items: [...page().items, story("https://n/5", "Bus route", NOW - 30 * H, { picture: "/api/feed/picture?feed=news&p=y" })] }));
-    const row = within(screen.getByRole("region", { name: /^Yesterday/ })).getByRole("link", { name: "Bus route" }).closest("li")!;
+    const row = within(screen.getByRole("region", { name: /^Yesterday/ })).getByRole("link", { name: `Bus route${SITE}` }).closest("li")!;
     fireEvent.error(row.querySelector("img")!);
     expect(row.querySelector("img")).toBeNull();
     expect(row.querySelector(".invisible")).toBeTruthy();
@@ -316,7 +318,7 @@ describe("ReadingList, worth opening (#1147)", () => {
     );
     expect(screen.getByText("Dated Dec 25")).toBeTruthy();
     const undated = screen.getByRole("region", { name: "No date" });
-    expect(within(undated).getByRole("link", { name: "Pinned" })).toBeTruthy();
+    expect(within(undated).getByRole("link", { name: `Pinned${SITE}` })).toBeTruthy();
   });
 
   it("says which cards have more than it shows, and tells an admin where the feeds are set", () => {

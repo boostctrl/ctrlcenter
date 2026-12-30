@@ -4,13 +4,14 @@ import { useEffect, useState, type RefObject } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { leadTime } from "@/lib/reading";
 import type { Story } from "@/lib/story";
-import { BackLink, PageHeader } from "@/components/kit/SitePage";
+import { PageHeader } from "@/components/kit/SitePage";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useViewingAs } from "@/components/SiteHref";
+import { StoryBack } from "./cameFrom";
 import { ReadGlyph } from "./Story";
 import { markRead } from "./store";
 
-// A story's page from its top to its text: back to Reading, the title, the
+// A story's page from its top to its text: the way back, the title, the
 // feed, the time and who wrote it, and what can be done with it. Opening a
 // story marks it read, as pressing it on the Reading page does; from here it
 // can be left unread. Under View as (#786) nothing is marked. All it says of
@@ -55,7 +56,7 @@ export default function StoryHeader({
   return (
     <PageHeader
       titleRef={heading}
-      above={<BackLink href="/reading">Reading</BackLink>}
+      above={<StoryBack />}
       title={
         <span className="block text-balance" lang={lang} dir="auto">
           {title}

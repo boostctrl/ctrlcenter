@@ -9,34 +9,36 @@ import { READ_KEY, markRead } from "../reading/store";
 // page keeps it on the device.
 const item = (n: number, over = {}) => ({ title: `Story ${n}`, url: `https://example.com/${n}`, publishedAt: null, ...over });
 const card = (items: ReturnType<typeof item>[], over = {}) => <FeedWidget readingCard="news" feed={{ title: "News", items }} titleOverride="" {...over} />;
+// A story that opens on its site says so to a screen reader (#1431).
+const named = (name: string) => screen.getByRole("link", { name: `${name} (opens in a new tab)` });
 const kept = () => JSON.parse(window.localStorage.getItem(READ_KEY) ?? "[]");
 beforeEach(() => markRead(kept(), false));
 
 describe("a feed card's stories", () => {
   it("are set back once read, on the card or on the Reading page, and say so", () => {
     render(card([item(1), item(2)]));
-    fireEvent.click(screen.getByRole("link", { name: "Story 1" }));
+    fireEvent.click(named("Story 1"));
     expect(kept()).toEqual(["https://example.com/1"]);
-    expect(screen.getByRole("link", { name: "Story 1, read" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Story 2" })).toBeTruthy();
+    expect(named("Story 1, read")).toBeTruthy();
+    expect(named("Story 2")).toBeTruthy();
     act(() => markRead(["https://example.com/2"], true));
-    expect(screen.getByRole("link", { name: "Story 2, read" })).toBeTruthy();
+    expect(named("Story 2, read")).toBeTruthy();
     act(() => markRead(["https://example.com/1"], false));
-    expect(screen.getByRole("link", { name: "Story 1" })).toBeTruthy();
+    expect(named("Story 1")).toBeTruthy();
   });
 
   it("aren't read by the browser's menu, only by opening them", () => {
     render(card([item(1), item(2)]));
-    fireEvent(screen.getByRole("link", { name: "Story 1" }), new MouseEvent("auxclick", { bubbles: true, button: 2 }));
+    fireEvent(named("Story 1"), new MouseEvent("auxclick", { bubbles: true, button: 2 }));
     expect(kept()).toEqual([]);
-    fireEvent(screen.getByRole("link", { name: "Story 2" }), new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    fireEvent(named("Story 2"), new MouseEvent("auxclick", { bubbles: true, button: 1 }));
     expect(kept()).toEqual(["https://example.com/2"]);
   });
 
   it("are all unread under View as, where nothing is kept", () => {
     markRead(["https://example.com/1"], true);
     render(<ViewAsAccount account="sam">{card([item(1), item(2)])}</ViewAsAccount>);
-    fireEvent.click(screen.getByRole("link", { name: "Story 2" }));
+    fireEvent.click(named("Story 2"));
     expect(screen.queryByText(/, read/)).toBeNull();
     expect(kept()).toEqual(["https://example.com/1"]);
   });
@@ -45,8 +47,10 @@ describe("a feed card's stories", () => {
     render(card([item(1), item(2)], { pageOf: (i: { title: string }) => (i.title === "Story 1" ? "/reading/news/one" : undefined) }));
     const here = screen.getByRole("link", { name: "Story 1" });
     expect([here.getAttribute("href"), here.getAttribute("target")]).toEqual(["/reading/news/one", null]);
-    const site = screen.getByRole("link", { name: "Story 2" });
+    const site = named("Story 2");
     expect([site.getAttribute("href"), site.getAttribute("target"), site.getAttribute("rel")]).toEqual(["https://example.com/2", "_blank", "noreferrer"]);
+    // Only the one that leaves is marked.
+    expect([here, site].map((a) => a.querySelectorAll("[data-leaves]").length)).toEqual([0, 1]);
   });
 
   it("stay under View as when they open here, and leave a wall screen's page up", () => {

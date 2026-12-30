@@ -6,9 +6,10 @@ import { READING_WAIT_MS } from "@/lib/reading";
 import { mayFetch, readStory, type Story, type storyCard } from "@/lib/story";
 import { storyHref } from "@/lib/story-href";
 import { within } from "@/lib/within";
-import SitePage, { BackLink, PrevNext } from "@/components/kit/SitePage";
+import SitePage, { PrevNext } from "@/components/kit/SitePage";
 import { EmptyState } from "@/components/kit/states";
 import { SiteLink } from "@/components/SiteHref";
+import { StoryBack, StoryHop } from "@/components/reading/cameFrom";
 import StoryView from "@/components/reading/StoryView";
 
 // A story read in the app (#1430): its title, where it's from, and its text in
@@ -49,7 +50,7 @@ export default function StoryPage({ card, story, now, bar }: { card: string; sto
           afresh: read, marked so, and with a text of its own. */}
       <div key={own.key} className="flex max-w-[40rem] flex-col gap-6 sm:gap-8">
         <StoryView card={card} story={own} host={own.url && hostOf(own.url)} now={now} />
-        <PrevNext label="Next and previous stories" previous={link(newer)} next={link(older)} />
+        <PrevNext label="Next and previous stories" previous={link(newer)} next={link(older)} as={StoryHop} />
       </div>
     </SitePage>
   );
@@ -65,7 +66,7 @@ export function NoStory({ missing, here, bar }: { missing: "feed" | "story"; her
   );
   return (
     <SitePage width="text" bar={bar}>
-      <BackLink href="/reading">Reading</BackLink>
+      <StoryBack />
       {missing === "story" ? (
         <EmptyState as="h1" title="This story isn't in its feed any more" action={back}>
           A feed lists only its latest stories, and CtrlCenter keeps no others.

@@ -429,8 +429,9 @@ export function YourSettings() {
             opens a story from a feed card or{" "}
             <A href="/reading">Reading</A> on a page of its own when its text
             can be read here, and on its site when it can&apos;t.{" "}
-            <em>On their sites</em> opens every one there. A kiosk always
-            does. It&apos;s listed once a board you can open has a feed card.
+            <em>On their sites</em> opens every one there, as a
+            kiosk&apos;s own cards always do. It&apos;s listed once a board you
+            can open has a feed card.
           </li>
           <li>
             <strong>Weather location and units.</strong> Search a city or
@@ -727,8 +728,10 @@ export function Pages() {
             A story opens here, on a page of its own, when its feed carries
             its text, or when the admin has the card fetch whole articles: its
             text and its pictures, then the stories before and after it.{" "}
-            <strong>Open the original</strong> leads to its own site. Any
-            other story opens on its site, in a new tab, and{" "}
+            <strong>Open the original</strong> leads to its own site, and
+            the link over the title goes back to where you were, on the board
+            or the page you opened it from. Any other story opens on its site,
+            in a new tab, and has a small arrow out of a box beside it.{" "}
             <strong>Open stories</strong>, under{" "}
             <A href="/account?section=preferences">Preferences</A>, opens them
             all there. Opening a story marks it read, and <strong>Mark as unread</strong>{" "}

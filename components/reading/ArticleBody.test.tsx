@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import ArticleBody from "./ArticleBody";
 import { MAX_CHARS, MAX_DEPTH, MAX_ELEMENTS, MAX_PICTURES, readArticle, readPlainText, type ArticleNode } from "@/lib/article";
 
@@ -27,12 +28,11 @@ function wrongs(nodes: readonly ArticleNode[]): string[] {
   holder.innerHTML = draw(nodes);
   const out: string[] = [];
   // What ArticleBody adds of its own (#1430): the place a wide table scrolls
-  // in, and the keyboard's way to it and to code.
+  // in.
   for (const place of holder.querySelectorAll("div[data-wide]")) {
     if (place.children.length !== 1 || place.childNodes.length !== 1 || place.firstElementChild!.tagName !== "TABLE") out.push(`a table's place holds ${place.innerHTML}`);
     place.replaceWith(...place.childNodes);
   }
-  for (const pre of holder.querySelectorAll("pre")) pre.removeAttribute("tabindex");
   for (const img of holder.querySelectorAll("img")) img.removeAttribute("data-guess");
   const walk = (el: Element, drawn: readonly ArticleNode[], depth: number) => {
     const read = [...el.childNodes].map((n) => (n instanceof Element ? n.tagName.toLowerCase() : (n.nodeValue ?? "")));
@@ -62,10 +62,9 @@ const show = (html: string, base = STORY) => {
   return draw(nodes)
     .replaceAll(`${PLACE}<table>`, "<table>")
     .replaceAll("</table></div>", "</table>")
-    .replaceAll('<pre tabindex="0">', "<pre>")
     .replaceAll(' data-guess="true"', "");
 };
-const PLACE = '<div data-wide="" role="group" aria-label="Table" tabindex="0">';
+const PLACE = '<div data-wide="">';
 const LINK = 'target="_blank" rel="noreferrer"';
 
 describe("a story's text", () => {
@@ -159,8 +158,22 @@ describe("a table's headers and a picture's caption", () => {
 // On the story's page (#1430).
 describe("the room a story's parts take", () => {
   const drawn = (html: string) => draw(readArticle(html, STORY).nodes);
-  it("gives a table a place to scroll in, and the keyboard a way to it and to code", () => {
-    expect(drawn("<table><tr><td>a</table><pre>b</pre>")).toBe(`${PLACE}<table><tbody><tr><td>a</td></tr></tbody></table></div><pre tabindex="0">b</pre>`);
+  it("gives a table and code a place to scroll in, and one that's cut off a sign of it and the keyboard a way to it", () => {
+    const html = "<table><tr><td>a</table><pre>b</pre>";
+    expect(drawn(html)).toBe(`${PLACE}<table><tbody><tr><td>a</td></tr></tbody></table></div><pre>b</pre>`);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    const { container } = render(<ArticleBody nodes={readArticle(html, STORY).nodes} />);
+    const fades = () => [...container.querySelectorAll<HTMLElement>("[data-wide], pre")].map((el) => [el.tabIndex, el.getAttribute("aria-label"), el.style.maskImage.replace(/\s+/g, " ")]);
+    const more = "linear-gradient(to right, black 0px, black calc(100% - 56px), transparent 100%)";
+    expect(fades()).toEqual([[0, "Table", more], [0, null, more]]);
+    // Written right to left, it starts at its right edge.
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({ direction: "rtl" } as CSSStyleDeclaration);
+    fireEvent.scroll(container.querySelector("[data-wide]")!);
+    expect(fades()[0][2]).toBe("linear-gradient(to right, transparent 0px, black 56px, black 100%)");
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("guesses at a picture's room only where it stands alone and its size isn't given", () => {

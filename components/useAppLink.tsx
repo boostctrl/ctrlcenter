@@ -25,3 +25,12 @@ export function useStoryPlace(story: StoryPlaces): StoryPlace | null {
   const chosen = useOpenStories();
   return storyPlace(story, chosen, useOnWall());
 }
+
+// Whether it leaves for the story's site where this reader's others open here:
+// what a list marks. To someone who has them all open on their sites, or on a
+// wall, it would say the same of every one.
+export function useStoryLeaves(story: StoryPlaces): boolean {
+  const here = useOpenStories() === "here";
+  const place = useStoryPlace(story);
+  return !useOnWall() && here && place !== null && "site" in place;
+}

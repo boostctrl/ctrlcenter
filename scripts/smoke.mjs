@@ -2831,6 +2831,19 @@ async function storyPages(run, say) {
       });
       if (wide.page > 0) say(`a story's page scrolls ${wide.page}px sideways on a phone`);
       if (wide.table <= 0 || wide.code <= 0) say(`the story's wide table and code aren't wider than a phone, so nothing's tested: ${JSON.stringify(wide)}`);
+      // Each fades where it's cut off, so it doesn't look like all of it.
+      const faded = await p.evaluate(() => [...document.querySelectorAll("article [data-wide], article pre")].filter((e) => e.scrollWidth > e.clientWidth + 1 && !getComputedStyle(e).maskImage.includes("gradient")).length);
+      if (faded > 0) say(`${faded} of the wide things in a story don't show there's more`);
+      // Its text follows the reader's own Text size.
+      const sizes = await p.evaluate(() => {
+        const size = () => parseFloat(getComputedStyle(document.querySelector("article")).fontSize);
+        const usual = size();
+        document.documentElement.style.setProperty("--text-size", "1.15");
+        const large = size();
+        document.documentElement.style.removeProperty("--text-size");
+        return [usual, large];
+      });
+      if (!(sizes[1] > sizes[0])) say(`a story's text is ${sizes[0]}px, and ${sizes[1]}px in large text`);
     });
     if (scheme === "light") {
       const p = await phone.newPage();
@@ -2871,14 +2884,28 @@ async function storyTaps(say) {
     await library.scrollIntoViewIfNeeded();
     await p.waitForTimeout(500);
     if (asked.length > 0) say(`${from} asked for ${asked.length} stories before one was pressed`);
-    const at = await p.evaluate(() => window.scrollY);
-    await library.tap();
-    await p.getByRole("heading", { level: 1, name: /^Library extends/ }).waitFor({ timeout: 10_000 });
-    await p.goBack();
-    await library.waitFor({ timeout: 10_000 });
-    await p.waitForTimeout(500);
-    const back = await p.evaluate(() => window.scrollY);
-    if (Math.abs(back - at) > 5) say(`back from a story, ${from} is at ${back}px and was at ${at}px`);
+    // Where the page is as it's pressed: a tap moves it first, from under the
+    // bar at a phone's foot.
+    await p.evaluate(() => document.addEventListener("click", () => (window.pressedAt = window.scrollY), true));
+    // Back, and the page's own way back, from the story and from the one after it.
+    for (const way of ["Back", "its link", "its link, a story on"]) {
+      await library.tap();
+      await p.getByRole("heading", { level: 1, name: /^Library extends/ }).waitFor({ timeout: 10_000 });
+      const at = await p.evaluate(() => window.pressedAt);
+      if (way === "Back") await p.goBack();
+      else {
+        if (way.endsWith("on")) {
+          await p.getByRole("navigation", { name: "Next and previous stories" }).getByRole("link").first().tap();
+          await p.getByRole("heading", { level: 1, name: /^Library extends/ }).waitFor({ state: "detached", timeout: 10_000 });
+        }
+        await p.locator("main header").getByRole("link", { name: from === "/reading" ? "Reading" : "Hallway", exact: true }).tap();
+      }
+      await library.waitFor({ timeout: 10_000 });
+      await p.waitForTimeout(500);
+      const back = await p.evaluate(() => window.scrollY);
+      if (Math.abs(back - at) > 5) say(`back from a story by ${way}, ${from} is at ${back}px and was at ${at}px`);
+      if (new URL(p.url()).pathname !== from) say(`back from a story by ${way} is ${p.url()}, not ${from}`);
+    }
     const dimmed = from === "/reading" ? p.locator("main li[data-read], main [data-read]").filter({ hasText: "Library extends" }) : p.getByRole("link", { name: /^Library extends.*, read/ });
     if ((await dimmed.count()) === 0) say(`a story opened from ${from} isn't read there afterwards`);
     asked.length = 0;
