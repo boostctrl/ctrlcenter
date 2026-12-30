@@ -3102,9 +3102,47 @@ h3,
       outline: none;
     }
   }
-  .widget-low:not(.look-fill-none.look-borderless) > section > .glass-card:has(> .card-scroll) > .card-scroll {
-    --fade: 0.75rem;
-    padding-block: min(var(--scroll-pad, 1.5rem), 0.75rem);
+  /* A very short card (CARD_LOW in widgets/sizing.ts) is as low as its heading
+     leaves it. A card is never lower than its own padding, so one at the least
+     height stood 10px past its place, and on a phone 34, over the card under it:
+     the link by its heading makes that 44px tall there (#1500). So the rows have
+     the padding, less of it, and the link takes its 44px from the room around
+     it, more of it above, where no card covers it. In pixels, as the height is:
+     larger text leaves none to spare. */
+  .widget-sized {
+    @variant low {
+      &:not(.look-fill-none.look-borderless) > section > .glass-card {
+        padding-block: min(var(--scroll-pad, 1.5rem), 12px);
+        &:has(> .card-scroll) {
+          padding-block: 0;
+        }
+        > .card-scroll {
+          --fade: 12px;
+          margin-block: 0;
+          padding-block: min(var(--scroll-pad, 1.5rem), 12px);
+        }
+      }
+      > section > .on-page > a {
+        align-items: flex-end;
+        margin-block: calc(1lh + 7px - 2.75rem) -7px;
+        padding-bottom: 7px;
+      }
+    }
+    /* And the least of them (CARD_LEAST) have a heading of one line, closer to
+       the card. */
+    @variant least {
+      > section > .on-page {
+        margin-bottom: 8px;
+        > .card-title {
+          overflow: hidden;
+          /* .halo-room's. */
+          margin: -14px;
+          padding: 14px;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+    }
   }
   .widget-sized[data-more-top] {
     --fade-top: transparent;
@@ -3152,11 +3190,6 @@ h3,
   .more-mark[data-end="foot"] {
     top: 100%;
   }
-  /* A card is no lower than its padding, so one in a very short cell runs past
-     the cell's foot: the mark goes by the card's, not over its words. */
-  .widget-low:has(> section > .glass-card > .card-scroll) > .more-mark[data-end="foot"] {
-    top: max(100%, calc(var(--card-top, 0px) + 3rem));
-  }
   .widget-sized[data-more-top] > .more-mark[data-end="top"],
   .widget-sized[data-more-foot] > .more-mark[data-end="foot"] {
     display: flex;
@@ -3186,6 +3219,14 @@ h3,
     margin: calc(-1 * var(--bleed-top)) calc(-1 * var(--bleed-x)) calc(-1 * var(--bleed-bottom));
     padding: var(--bleed-top) var(--bleed-x) var(--bleed-bottom);
     scroll-padding: var(--bleed-top) var(--bleed-x) var(--bleed-bottom);
+  }
+  .widget-sized {
+    @variant least {
+      > section > .widget-tiles,
+      &.look-fill-none.look-borderless > section > .glass-card {
+        --bleed-top: 8px;
+      }
+    }
   }
   /* In a section, no further than the line it ends with, which is 1.5rem
      under its last card (BoardSection), however wide the board's gap. */
@@ -4318,6 +4359,28 @@ html[data-kiosk] .skip-link:focus {
       &:where([data-failing] *) {
         @slot;
       }
+    }
+  }
+}
+/* A cell at a very short height, and one at the least (widgets/sizing.ts): a
+   `-wide` one has its height on a large screen alone. */
+@custom-variant low {
+  &.widget-low {
+    @slot;
+  }
+  &.widget-low-wide {
+    @media (width >= 64rem) {
+      @slot;
+    }
+  }
+}
+@custom-variant least {
+  &.widget-least {
+    @slot;
+  }
+  &.widget-least-wide {
+    @media (width >= 64rem) {
+      @slot;
     }
   }
 }

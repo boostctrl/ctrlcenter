@@ -121,7 +121,7 @@ export function naturalHeight(el: HTMLElement): number {
   const height = el.style.height;
   const variable = el.style.getPropertyValue("--widget-height");
   // What a card of that height is drawn with, its padding among it.
-  const cut = ["widget-short", "widget-low"].filter((c) => el.classList.contains(c));
+  const cut = ["widget-short", "widget-low", "widget-least", "widget-low-wide", "widget-least-wide"].filter((c) => el.classList.contains(c));
   el.style.height = "";
   el.style.removeProperty("--widget-height");
   el.classList.remove(...cut);

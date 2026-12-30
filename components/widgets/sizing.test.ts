@@ -15,15 +15,20 @@ describe("cellSizing", () => {
     const low = (type: "apps" | "calendar" | "mediaAdded" | "weather" | "headerCard", height: number) => cellSizing({ type, height }).className.split(" ").includes("widget-low");
     expect([low("calendar", 80), low("calendar", 139), low("mediaAdded", 100)]).toEqual([true, true, true]);
     expect([low("calendar", 140), low("mediaAdded", 200), low("headerCard", 80)]).toEqual([false, false, false]);
+    // The least of them have a heading of one line as well (#1500).
+    const least = (height: number) => cellSizing({ type: "feed", height }).className.split(" ").includes("widget-least");
+    expect([least(80), least(99), least(100)]).toEqual([true, true, false]);
     // Its height is a large screen's alone, and so it isn't one everywhere.
     expect(low("weather", 120)).toBe(false);
+    expect(cellSizing({ type: "weather", height: 120 }).className).toMatch(/ widget-low-wide$/);
+    expect(cellSizing({ type: "sky", height: 80 }).className).toMatch(/ widget-low-wide widget-least-wide$/);
   });
 
   // #1226: a height tuned on a desktop left a phone's with a gap, or cut it.
   it("gives a weather card the same on a large screen, and its content's height on a phone", () => {
-    const { className, style, scrolls } = cellSizing({ type: "weather", height: 120 });
+    const { className, style, scrolls } = cellSizing({ type: "weather", height: 160 });
     expect(className).toBe("widget-sized lg:h-[var(--widget-height)]");
-    expect(style).toEqual({ "--widget-height": "120px" });
+    expect(style).toEqual({ "--widget-height": "160px" });
     expect(scrolls).toBe(true);
   });
 

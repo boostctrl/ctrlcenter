@@ -79,6 +79,7 @@ here.
 - **The deck's *DNS queries* says when a server isn't answering** (#1441), and counts those that do, as *Downloads* does.
 - **A chart's scale** says 1 TiB, not 1000 GiB, and leaves out a middle it would round, such as 0.3% for 0.25% (#1442).
 - **Leaving a wall screen that has nothing for visitors** (#1235) leads to the home page, not to "Page not found".
+- **A very short card keeps to its own height** (#1500). With a link beside its title, it ran over the card under it on a phone.
 
 ### Security
 

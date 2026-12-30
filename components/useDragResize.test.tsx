@@ -40,7 +40,7 @@ function setup() {
 // A very short card has less padding (.widget-low), and was measured with it.
 it("measures a card's own height without what its set height is drawn with", () => {
   const el = document.createElement("div");
-  el.className = "widget-sized widget-short widget-low";
+  el.className = "widget-sized widget-short widget-low widget-least";
   el.style.height = "96px";
   el.style.setProperty("--widget-height", "96px");
   const were = { css: el.style.cssText, classes: [...el.classList].sort() };

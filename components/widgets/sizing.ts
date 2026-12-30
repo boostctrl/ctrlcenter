@@ -48,6 +48,9 @@ export const MEDIA_CARD_TALL = 380;
 // the fade at its foot, and its first row was cut short (#1478): it has less
 // of both (.widget-low).
 export const CARD_LOW = 140;
+// And under this its heading is one line, and closer to it (.widget-least):
+// there was hardly a row's room left under two of them (#1500).
+export const CARD_LEAST = 100;
 
 export type CellSizing = { className: string; style?: CSSProperties; clip?: boolean; scrolls?: boolean };
 
@@ -63,14 +66,15 @@ export function cellSizing(widget: Pick<LayoutWidget, "type" | "height"> & { spa
   const onPhones = sizedOnPhones(widget.type, instance, widget.span);
   if (!widget.height || (onPhone && !onPhones)) return { className: "" };
   if (SIZED_WIDGET_TYPES.includes(widget.type) || isList(instance, widget.span)) {
+    // `-wide`: only on a large screen, as its height is there alone.
+    const low = (widget.height < CARD_LEAST ? ["low", "least"] : widget.height < CARD_LOW ? ["low"] : []).map((k) => ` widget-${k}${onPhones ? "" : "-wide"}`).join("");
     if (!onPhones) {
       return {
-        className: "widget-sized lg:h-[var(--widget-height)]",
+        className: `widget-sized lg:h-[var(--widget-height)]${low}`,
         style: { "--widget-height": `${widget.height}px` } as CSSProperties,
         scrolls: true,
       };
     }
-    const low = widget.height < CARD_LOW ? " widget-low" : "";
     // The Media page's cards (#1246): a poster and its words under it need more
     // than this, so below it the words go beside it, and the poster is as tall
     // as there's room for.
