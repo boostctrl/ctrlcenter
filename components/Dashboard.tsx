@@ -1573,12 +1573,14 @@ export default function Dashboard({
         <div className="relative -mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap">
           <CustomizeSwitch who={who} />
           {/* One line, a long name cut to keep the rule through it on a
-              tablet: the page is headed with it whole. */}
+              tablet: the page is headed with it whole. What it says beside
+              it takes a second line first: with large text, "Home" was cut
+              to nothing (#1481). */}
           <span className="max-w-full truncate rounded-full border border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-[var(--background)] px-2.5 py-0.5 text-xs text-ink-80 md:min-w-0">
             <span className="sr-only">Board: </span>
             {boardName || "this board"}
           </span>
-          <span className="rounded text-xs text-ink-70 md:shrink-0 md:bg-[var(--background)] md:px-1.5">{forWhomLine(who ?? { level: "everyone", named: 0 })}</span>
+          <span className="rounded text-xs text-ink-70 md:min-w-32 md:shrink-[1000] md:bg-[var(--background)] md:px-1.5">{forWhomLine(who ?? { level: "everyone", named: 0 })}</span>
           <span aria-hidden className="absolute inset-x-0 top-1/2 -z-[1] hidden border-t border-dashed border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] md:block" />
         </div>
       )}
