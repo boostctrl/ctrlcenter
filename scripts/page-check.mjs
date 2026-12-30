@@ -83,6 +83,27 @@ async function motionDone(page, timeoutMs = 3000) {
   }, timeoutMs);
 }
 
+// A picture of a page, or of one thing on it. Chromium now and then loses hold
+// of what it drew of a page, with other browsers at work beside it, and answers
+// "Unable to capture screenshot" however often it's asked, with nothing wrong
+// with the page. Where it was looked into, the page's own picture came out
+// again once one had been taken by each of these other ways, so they're tried
+// before it's asked for once more.
+export async function pictureOf(what, options) {
+  try {
+    return await what.screenshot(options);
+  } catch (err) {
+    if (!String(err?.message).includes("Unable to capture screenshot")) throw err;
+    const page = what.page?.() ?? what;
+    const cdp = await page.context().newCDPSession(page);
+    for (const way of [{ fromSurface: false }, { captureBeyondViewport: true }]) await cdp.send("Page.captureScreenshot", way).catch(() => {});
+    await cdp.detach();
+    const picture = await what.screenshot(options);
+    console.log(`note  ${new URL(page.url()).pathname}: the browser refused a picture, and took it when asked another way first`);
+    return picture;
+  }
+}
+
 // Check one page. `context` is a Playwright BrowserContext (so callers control
 // cookies and color scheme); `screenshot` is an optional output path for the
 // whole page, `screen` one for the first screen as it shows (a fixed bar sits
@@ -162,8 +183,8 @@ export async function checkPage(context, url, { screenshot, screen, axe = false,
       );
     }
   }
-  if (screenshot) await page.screenshot({ path: screenshot, fullPage: true });
-  if (screen) await page.screenshot({ path: screen });
+  if (screenshot) await pictureOf(page, { path: screenshot, fullPage: true });
+  if (screen) await pictureOf(page, { path: screen });
   const finalUrl = page.url();
   await page.close();
   return { failures, warnings, finalUrl };

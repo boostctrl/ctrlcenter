@@ -29,7 +29,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { launchBrowser, checkPage, axeScript } from "./page-check.mjs";
+import { launchBrowser, checkPage, axeScript, pictureOf } from "./page-check.mjs";
 import { startFakeServices, fakeIntegrations, fakeSources } from "./fake-services.mjs";
 import { startWeatherStub, stubThirdParty } from "./third-party-stubs.mjs";
 
@@ -1129,7 +1129,7 @@ async function iconStyles() {
       const tile = page.locator("#halves");
       // The pixel in the middle of each half, and the tones it should be in.
       const read = async () => {
-        const png = (await tile.locator("img").screenshot({ animations: "disabled" })).toString("base64");
+        const png = (await pictureOf(tile.locator("img"), { animations: "disabled" })).toString("base64");
         return page.evaluate(async (png) => {
           const img = new Image();
           img.src = `data:image/png;base64,${png}`;
@@ -1156,7 +1156,7 @@ async function iconStyles() {
           el.firstChild.style.filter = filter;
         }, filter);
         const box = await tile.locator("img").boundingBox();
-        const png = (await page.screenshot({ animations: "disabled", clip: { x: box.x + 4, y: box.y, width: 4, height: 40 } })).toString("base64");
+        const png = (await pictureOf(page, { animations: "disabled", clip: { x: box.x + 4, y: box.y, width: 4, height: 40 } })).toString("base64");
         return page.evaluate(async (png) => {
           const img = new Image();
           img.src = `data:image/png;base64,${png}`;
@@ -4682,7 +4682,7 @@ async function quietText(page, where = '.glass-card [class*="text-ink-"]') {
     return found;
   }, where);
   const hide = await page.addStyleTag({ content: "*{color:transparent!important;-webkit-text-fill-color:transparent!important}" });
-  const behind = await page.screenshot({ scale: "css" });
+  const behind = await pictureOf(page, { scale: "css" });
   await hide.evaluate((el) => el.remove());
   const ratios = await page.evaluate(
     async ([base64, pieces]) => {
@@ -4727,7 +4727,7 @@ async function pageText(page, steps, where = ":is(.on-page, .on-page-plain, [dat
   for (let step = 0; step < steps; step++) {
     await page.evaluate((y) => window.scrollTo(0, y), step * 140);
     await page.waitForTimeout(100);
-    const shown = await page.screenshot({ scale: "css" });
+    const shown = await pictureOf(page, { scale: "css" });
     const pieces = await page.evaluate((where) => {
       const g = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
       const rgba = (color) => {
@@ -4760,7 +4760,7 @@ async function pageText(page, steps, where = ":is(.on-page, .on-page-plain, [dat
       for (const [el, alpha] of read) el.style.setProperty("color", `rgba(${paper.join(",")},${alpha})`, "important");
       return found;
     }, where);
-    const edges = await page.screenshot({ scale: "css" });
+    const edges = await pictureOf(page, { scale: "css" });
     await page.evaluate(() => {
       for (const el of document.querySelectorAll('[style*="!important"]')) if (el.style.getPropertyPriority("color")) el.style.removeProperty("color");
     });
