@@ -400,6 +400,49 @@ describe("Homepage's files (#544)", () => {
     expect(integrations[0]).not.toHaveProperty("note");
   });
 
+  it("brings in Gotify, What's Up Docker and #1419's, asking for what Homepage's widget didn't have", () => {
+    const text = `
+- Home:
+    - Messages:
+        widget: { type: gotify, url: "http://gotify:8070", key: gotifytoken }
+    - Updates:
+        widget: { type: whatsupdocker, url: "http://wud:3000", username: admin, password: wudpw }
+    - Updates by token:
+        widget: { type: whatsupdocker, url: "http://wud2:3000", key: wudtoken }
+    - Updates for anyone:
+        widget: { type: whatsupdocker, url: "http://wud3:3000" }
+    - Papers:
+        widget: { type: paperlessngx, url: "http://paperless:8000", key: papertoken }
+    - Papers by password:
+        widget: { type: paperlessngx, url: "http://paperless2:8000", username: admin, password: paperpw }
+    - News:
+        widget: { type: freshrss, url: "http://freshrss:8080", username: alex, password: apipw }
+    - Music:
+        widget: { type: navidrome, url: "http://navidrome:4533", user: alex, token: abcdef, salt: grains }
+    - Rack UPS:
+        widget: { type: peanut, url: "http://peanut:8080", key: rack }
+    - Office UPS:
+        widget: { type: peanut, url: "http://peanut:8080", key: office }
+`;
+    const { integrations, skipped } = read([{ name: "services.yaml", text }]);
+    expect(skipped).toEqual([]);
+    expect(integrations).toEqual([
+      expect.objectContaining({ type: "gotify", apiKey: "gotifytoken" }),
+      expect.objectContaining({ type: "wud", username: "admin", password: "wudpw" }),
+      expect.objectContaining({ type: "wud", username: "", apiKey: "", note: "Add its username and password: Homepage signed in with a token." }),
+      expect.objectContaining({ type: "wud", url: "http://wud3:3000", username: "" }),
+      expect.objectContaining({ type: "paperless", apiKey: "papertoken" }),
+      // Its password isn't kept: CtrlCenter takes a token.
+      expect.objectContaining({ type: "paperless", username: "", password: "", apiKey: "", note: "Add its key." }),
+      expect.objectContaining({ type: "freshrss", username: "alex", password: "apipw" }),
+      expect.objectContaining({ type: "navidrome", username: "alex", password: "", apiKey: "", note: "Add its password: Homepage had a token made from it." }),
+      // Two UPSes of one PeaNUT are one integration, which reads both.
+      expect.objectContaining({ type: "peanut", name: "Rack UPS", username: "", apiKey: "", note: expect.stringMatching(/^Homepage showed one UPS; CtrlCenter reads them all\./) }),
+    ]);
+    for (const i of [0, 1, 3, 4, 6]) expect(integrations[i]).not.toHaveProperty("note");
+    expect(JSON.stringify(integrations)).not.toMatch(/wudtoken|paperpw|abcdef|grains/);
+  });
+
   it("skips an Uptime Kuma widget that names no status page, or names it by a variable", () => {
     const text = `
 - Lab:

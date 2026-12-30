@@ -88,6 +88,15 @@ const WIDGETS: Record<string, ServiceId> = {
   // Homepage's Mealie widget reads Mealie 1 unless it's given a version
   // other than 1 (2, for Mealie 2 or later).
   mealie: "mealie",
+  // #1166, #1415 and #1419. Homepage's Paperless-ngx widget signs in with a
+  // password or a token, and its What's Up Docker one with a password or a
+  // bearer token.
+  gotify: "gotify",
+  whatsupdocker: "wud",
+  paperlessngx: "paperless",
+  freshrss: "freshrss",
+  navidrome: "navidrome",
+  peanut: "peanut",
 };
 
 // Why an information widget (widgets.yaml) isn't brought in.
@@ -276,7 +285,8 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
   // is Proxmox VE's token secret, whose ID Homepage calls the username.
   const key = secretValue(type === "deluge" || type === "proxmox" ? w.password : w.key);
   const signs = SERVICE_META[type].credentials !== "none" && !SERVICE_META[type].keyOptional;
-  const user = secretValue(w.username);
+  // Navidrome's widget calls its username `user`.
+  const user = secretValue(type === "navidrome" ? w.user : w.username);
   // A key's own user, beside it (Proxmox VE's token ID).
   const keyUser = type === "proxmox" ? user : null;
   const pass = secretValue(w.password);
@@ -313,6 +323,9 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
     // A key made for Homepage may have only the permissions its widget read.
     ...(type === "autobrr" && (key.value || key.file) ? ["Its key needs Read-only access to Application config, Releases, Filters and IRC: autobrr → Settings → API keys → Edit key."] : []),
     ...(type === "mealie" && (w.version ?? 1) === 1 ? ["Homepage's widget read Mealie 1; CtrlCenter reads Mealie 2 or later."] : []),
+    ...(type === "navidrome" ? ["Add its password: Homepage had a token made from it."] : []),
+    ...(type === "wud" && w.key !== undefined && !user.value ? ["Add its username and password: Homepage signed in with a token."] : []),
+    ...(type === "peanut" && w.key !== undefined ? ["Homepage showed one UPS; CtrlCenter reads them all."] : []),
     ...(type === "proxmox" && /^https:/i.test(url) ? [PROXMOX_TLS_NOTE] : []),
     ...(type === "traefik" ? ["CtrlCenter reads Traefik's metrics at this address, where Homepage read its dashboard's API: turn them on with metrics.prometheus if they aren't."] : []),
     ...(type === "caddy" ? ["CtrlCenter reads Caddy's metrics (/metrics) at this address, where Homepage read its upstreams. If that's its admin endpoint, best kept off the network, serve the metrics on a site of their own, such as :9180 { metrics }, and change the address to it."] : []),

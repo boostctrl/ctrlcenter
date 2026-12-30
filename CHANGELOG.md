@@ -59,6 +59,7 @@ here.
 - **A board template shows its cards before you make the board** (#1294), says whose calendar it takes, and asks who sees Media's tiles. On *Boards & widgets*, the widgets on no board have a list of their own, and *Remove all* clears it.
 - **A pinned app you hide keeps its pin** (#1481): it leaves your favorites while it's hidden, and *Show*, or *Back to the site's layout*, puts it back among them. A card's settings in the layout editor end with *Close*, beside the editor's own *Done*.
 - **The theme builder says more** (#1371): that the site's look changes by day and night, and which scene a theme came with, as Admin's theme editor does now too.
+- **Moving in from Homepage** (#1419) also brings its Gotify, What's Up Docker, Paperless-ngx, FreshRSS, Navidrome and PeaNUT widgets, and says what's left to add where Homepage signed in another way.
 
 ### Fixed
 
