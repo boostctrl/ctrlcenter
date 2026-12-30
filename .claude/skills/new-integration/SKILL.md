@@ -11,7 +11,10 @@ site is made from these ([site/README.md](../../../site/README.md)), and so is
 a lighter one's page in CtrlCenter (`components/monitor/detail/LiteDetail.tsx`):
 its figures, its health rules in words and a day of each reading. Give each
 health rule a `well`, the sentence it reads when all's well, unless its `says`
-is a count that reads right at 0.
+is a count that reads right at 0; and say which ones it found, by `names` where
+the card's own answer has them, or by `which` where only another request does,
+which the page alone then makes. What a figure counts that's routine goes in
+`noted`.
 
 **Every one is checked against its real service**, so a misreading of its
 documentation can't hide in both its definition and its sample data. Its

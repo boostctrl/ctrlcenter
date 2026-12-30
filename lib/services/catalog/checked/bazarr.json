@@ -3,34 +3,58 @@
   "version": "1.6.3",
   "image": "ghcr.io/linuxserver/bazarr:latest",
   "on": "container",
-  "date": "2026-12-16",
+  "date": "2026-12-30",
   "untried": [],
   "replies": {
     "status": {
       "data": {
         "bazarr_version": "1.6.3",
-        "package_version": "v1.6.3-ls377 by linuxserver.io",
+        "package_version": "v1.6.3-ls379 by linuxserver.io",
         "sonarr_version": "",
         "radarr_version": "",
-        "operating_system": "Linux-6.18.44-fc-v2641-x86_64-with",
         "python_version": "3.12.16",
-        "database_engine": "Sqlite 3.53.4",
+        "database_engine": "Sqlite 3.54.1",
         "database_migration": "unknown",
         "bazarr_directory": "/app/bazarr/bin",
         "bazarr_config_directory": "/config",
-        "start_time": 1797438945.0037777,
-        "timezone": "Etc/UTC",
-        "cpu_cores": 4
+        "start_time": 1798641162.5160122,
+        "timezone": "Etc/UTC"
       }
     },
     "badges": {
       "episodes": 0,
       "movies": 0,
-      "providers": 0,
+      "providers": 1,
       "status": 2,
       "sonarr_signalr": "DOWN",
       "radarr_signalr": "DOWN",
-      "announcements": 0
+      "announcements": 6
+    },
+    "issues": {
+      "data": [
+        {
+          "object": "Missing languages profile",
+          "issue": "You must create at least one languages profile and assign it to your content."
+        },
+        {
+          "object": "Host name checking disabled",
+          "issue": "general.allowed_hosts is empty, so Bazarr answers requests for any host name, which leaves it open to DNS rebinding attacks. Add the host names you use for Bazarr under Settings > Application > General > Allowed hosts."
+        }
+      ]
+    },
+    "providers": {
+      "data": [
+        {
+          "name": "subvault",
+          "status": "Good",
+          "retry": "-"
+        },
+        {
+          "name": "yifysubtitles",
+          "status": "TooManyRequests",
+          "retry": "in 23 years"
+        }
+      ]
     }
   }
 }

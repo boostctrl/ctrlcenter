@@ -32,5 +32,7 @@ export const glances = defineLite({
     // Version 5 wraps the disks in `data`; version 4 is the list itself.
     { label: "Fullest disk", from: "fs", path: ["$.data[*].percent", "$[*].percent"], reduce: "max", format: "percent", decimals: 0 },
   ],
-  health: [{ from: "fs", path: ["$.data[*].percent", "$[*].percent"], reduce: "max", test: ">= 95", says: "A disk is nearly full ({n}%)", well: "No disk is nearly full" }],
+  health: [
+    { from: "fs", path: ["$.data[*].percent", "$[*].percent"], reduce: "max", test: ">= 95", says: "A disk is nearly full ({n}%)", well: "No disk is nearly full", names: ["{mnt_point}", "{device_name}"] },
+  ],
 });

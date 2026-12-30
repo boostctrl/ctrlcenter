@@ -77,10 +77,11 @@ export const hasWildcard = (steps: readonly PathStep[]) => steps.includes(EVERY)
 // once into lib/json-query's comparison on the value itself; or `& 3`, any
 // of those bits set (a status made of flags); or `in ["a", "b"]`, one of
 // several (#1081), which is a definition's own: `==` is the API widget's
-// too, and means there what it always has. A `.path` before it tests
+// too, and means there what it always has; `not in` them, none of those. A
+// `.path` before it tests
 // that path inside the value (`.device.archived != true`, for `where`),
 // an item of a list in it included (`.results[-1].success == false`).
-export type Test = { sub: PathStep[] | null } & ({ kind: "compare"; query: JsonQuery } | { kind: "mask"; bits: number } | { kind: "in"; values: (string | number)[] } | { kind: "has"; word: string });
+export type Test = { sub: PathStep[] | null } & ({ kind: "compare"; query: JsonQuery } | { kind: "mask"; bits: number } | { kind: "in"; values: (string | number)[]; not?: true } | { kind: "has"; word: string });
 
 export const INSIDE = /^(?:\.[A-Za-z0-9_$-]+|\["[^"\\]+"\])(?:\.[A-Za-z0-9_$-]+|\[-?\d+\]|\["[^"\\]+"\])*/;
 export function parseTest(source: string): Test | { error: string } {
@@ -95,10 +96,10 @@ export function parseTest(source: string): Test | { error: string } {
   }
   const mask = /^&\s*(\d+)$/.exec(rest);
   if (mask) return { sub, kind: "mask", bits: Number(mask[1]) };
-  const list = /^in\s*(\[.*\])$/.exec(rest);
+  const list = /^(not\s+)?in\s*(\[.*\])$/.exec(rest);
   if (list) {
-    const values = jsonList(list[1]);
-    return values ? { sub, kind: "in", values } : { error: 'Say what it can be: in ["a", "b"]' };
+    const values = jsonList(list[2]);
+    return values ? { sub, kind: "in", values, ...(list[1] ? { not: true as const } : {}) } : { error: 'Say what it can be: in ["a", "b"]' };
   }
   const word = /^has\s*"([^"\s]+)"$/.exec(rest);
   if (word) return { sub, kind: "has", word: word[1] };
@@ -124,14 +125,14 @@ export function passes(test: Test, value: unknown): boolean {
     // Without the path, only "isn't" holds, and not of null, which nothing
     // there is as good as: an Emby session with nothing playing has no
     // NowPlayingItem at all, and was counted as if it had one.
-    if (found.length === 0) return test.kind === "compare" && test.query.op === "!=" && test.query.value !== null;
+    if (found.length === 0) return test.kind === "in" ? test.not === true : test.kind === "compare" && test.query.op === "!=" && test.query.value !== null;
     v = found[0];
   }
   if (test.kind === "mask") {
     const n = asNumber(v);
     return n !== null && Number.isInteger(n) && (n & test.bits) !== 0;
   }
-  if (test.kind === "in") return (test.values as unknown[]).includes(v);
+  if (test.kind === "in") return (test.values as unknown[]).includes(v) !== (test.not === true);
   if (test.kind === "has") return typeof v === "string" && v.trim().split(/\s+/).includes(test.word);
   return evaluateJsonQuery(test.query, v);
 }

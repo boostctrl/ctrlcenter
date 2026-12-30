@@ -23,7 +23,8 @@ export const prowlarr = defineLite({
   requests: {
     status: { path: "/api/v1/system/status" },
     indexers: { path: "/api/v1/indexer" },
-    failing: { path: "/api/v1/indexerstatus" },
+    // Each by its indexer's id, whose name the list of them has.
+    failing: { path: "/api/v1/indexerstatus", named: { at: "$", by: "indexerId", from: "indexers", path: "$[*]", id: "id", name: "name" } },
     health: { path: "/api/v1/health" },
   },
   probe: { from: "status", expect: "$.version", version: "$.version" },
@@ -34,7 +35,8 @@ export const prowlarr = defineLite({
   ],
   alertAfter: 10,
   health: [
-    { from: "failing", path: "$[*]", reduce: "count", test: "> 0", says: "{n} {indexer is|indexers are} failing", warn: true },
-    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", names: "{message}", known: "{source}" },
+    { from: "failing", path: "$[*]", reduce: "count", test: "> 0", says: "{n} {indexer is|indexers are} failing", names: "{name}", warn: true },
+    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", well: "No health check reports an error", names: "{message}", known: "{source}" },
   ],
+  noted: [{ from: "health", path: "$[*]", reduce: "count", where: ['.type != "ok"', '.type != "error"'], test: "> 0", says: "{n} health {warning|warnings}", names: "{message}" }],
 });

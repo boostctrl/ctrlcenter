@@ -211,16 +211,19 @@ export function Row({
 // The foot of a list cut short: shows the rest, or folds them away again.
 // `of`: how many there are, where the list holds fewer than that, so the
 // button says what it shows ("Show 200 of 320", #651's try-out) rather
-// than "Show all 200".
+// than "Show all 200". `inline`: under a few lines of text rather than at the
+// foot of a card (which ones a problem is about, #1442).
 export function MoreButton({
   expanded,
   total,
   of,
+  inline = false,
   onToggle,
 }: {
   expanded: boolean;
   total: number;
   of?: number;
+  inline?: boolean;
   onToggle: () => void;
 }) {
   return (
@@ -228,7 +231,9 @@ export function MoreButton({
       type="button"
       aria-expanded={expanded}
       onClick={onToggle}
-      className="w-full border-t border-fg/[0.07] px-5 py-3 text-xs font-medium text-ink-60 transition-colors hover:bg-fg/[0.03] hover:text-ink-85"
+      className={`text-xs font-medium text-ink-60 transition-colors hover:text-ink-85 ${
+        inline ? "mt-0.5 block rounded-sm py-1.5 underline underline-offset-2 pointer-coarse:py-2.5" : "w-full border-t border-fg/[0.07] px-5 py-3 hover:bg-fg/[0.03]"
+      }`}
     >
       {expanded ? "Show fewer" : of !== undefined && of > total ? `Show ${total} of ${of.toLocaleString("en-US")}` : `Show all ${total}`}
     </button>

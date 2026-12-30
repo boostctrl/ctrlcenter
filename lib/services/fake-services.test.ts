@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { startFakeServices, fakeIntegrations } from "../../scripts/fake-services.mjs";
 import { SERVICES, type LiteSnapshot } from "./registry";
 import { LITE_CATALOG, LITE_IDS } from "./catalog";
+import { withLiteWhich } from "./lite";
 import { resolveIntegration } from "./resolve";
 import { integrationSchema, type Integration } from "../schema";
 
@@ -58,6 +59,9 @@ describe("the fake services (#507)", () => {
     const snapshot = (await SERVICES[type].snapshot(cfg)) as LiteSnapshot;
     expect(snapshot.fields.filter((f) => f.value === null).map((f) => f.label)).toEqual([]);
     expect(snapshot.fields).toHaveLength(LITE_CATALOG[type].fields.length);
+    // Nor a rule it couldn't check: Speedtest Tracker's sample said nothing of
+    // how its last test went, and its page never could (#1442).
+    expect(snapshot.unread ?? [], "rules unread").toEqual([]);
     const probe = await SERVICES[type].probe({ ...cfg });
     expect(probe).toMatchObject({ ok: true });
   });
@@ -80,6 +84,27 @@ describe("the fake services (#507)", () => {
       ["Drives", "6"],
       ["Hottest", "45 °C"],
     ]);
+  });
+
+  // #1442: which ones, on its page, by the requests only that makes.
+  it("says which ones a problem is about, where its card only counts them", async () => {
+    const page = async (type: (typeof LITE_IDS)[number]) => {
+      const cfg = resolveIntegration(integrations.find((i) => i.type === type)!);
+      const { trouble, page } = (await SERVICES[type].snapshot(cfg)) as LiteSnapshot;
+      const { found, noted } = await withLiteWhich(type, cfg, page!, trouble.map((t) => t.rule));
+      return [...trouble.map((t) => [t.text, ...(found[t.rule]?.names ?? [])]), ...noted.map((n) => [n.text, ...n.names])];
+    };
+    expect(await page("deluge")).toEqual([["1 torrent has errored", "Metropolis (1927): Failed to move download folder: No such file or directory"]]);
+    expect(await page("bazarr")).toEqual([["1 provider is resting", "opensubtitlescom: TooManyRequests, back in 42 minutes"]]);
+    expect(await page("netdata")).toEqual([
+      ["1 critical alert", "Disk /mnt/media space usage: 98.2%"],
+      ["2 warnings", "System memory utilization: 91.4%", "System CPU iowait time: 24%"],
+    ]);
+    expect(await page("prowlarr")).toEqual([
+      ["1 indexer is failing", "Archive Books"],
+      ["1 health warning", "Indexers unavailable due to failures: Archive Books"],
+    ]);
+    expect((await page("lidarr")).at(-1)).toEqual(["1 routine warning", "New update is available: 3.2.0.5120"]);
   });
 
   it("says plainly when Uptime Kuma's address isn't a status page's", async () => {

@@ -54,6 +54,14 @@ async function post(url, body, headers = {}) {
 // A torrent nobody has: added, it looks for its peers for good.
 const MAGNET = `magnet:?xt=urn:btih:${"c7".repeat(20)}&dn=ctrlcenter`;
 
+// One of an empty file, which is there at once, and one of a byte (#1442):
+// moved to /sys, where nothing can be written, it's in error.
+const BROKEN = Buffer.concat([
+  Buffer.from("d4:infod5:filesld6:lengthi0e4:pathl5:emptyeed6:lengthi1e4:pathl3:oneeee4:name14:Broken torrent12:piece lengthi16384e6:pieces20:"),
+  Buffer.alloc(20, 7),
+  Buffer.from("ee"),
+]).toString("base64");
+
 // The Servarr apps write their API key into config.xml on first start.
 const servarr = (image, port) => ({
   image,
@@ -141,7 +149,15 @@ export const RECIPES = {
         if (host) await call(signIn.cookie, "web.connect", [host[0]]).catch(() => {});
         if ((await call(signIn.cookie, "web.connected", [])).result === true) {
           await call(signIn.cookie, "core.add_torrent_magnet", [MAGNET, {}]);
-          return { key: "deluge" };
+          const { result: broken } = await call(signIn.cookie, "core.add_torrent_file", ["broken.torrent", BROKEN, {}]);
+          await sleep(3_000); // checked first
+          await call(signIn.cookie, "core.move_storage", [[broken], "/sys"]);
+          for (let j = 0; j < 30; j++) {
+            const { result } = await call(signIn.cookie, "web.update_ui", [["state"], {}]);
+            if (result.torrents[broken]?.state === "Error") return { key: "deluge" };
+            await sleep(1_000);
+          }
+          throw new Error("Deluge's broken torrent never went into error");
         }
         await sleep(1000);
       }
@@ -237,7 +253,20 @@ Object.assign(RECIPES, {
     image: "ghcr.io/linuxserver/sabnzbd:latest",
     port: 8080,
     ready: "/",
-    setup: async (name) => ({ key: await fromFile(name, "grep -m1 '^api_key' /config/sabnzbd.ini | cut -d= -f2 | tr -d ' '") }),
+    // An NZB cut short, which it warns of.
+    setup: async (name, url) => {
+      const key = await fromFile(name, "grep -m1 '^api_key' /config/sabnzbd.ini | cut -d= -f2 | tr -d ' '");
+      const form = new FormData();
+      form.set("name", new Blob(['<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="a" date="1700000000" subject="x"><groups></groups>']), "cut-short.nzb");
+      const api = `${url}/api?output=json&apikey=${key}`;
+      await fetch(`${api}&mode=addfile`, { method: "POST", body: form });
+      for (let i = 0; i < 30; i++) {
+        const { warnings } = await (await fetch(`${api}&mode=warnings`)).json();
+        if (warnings.length > 0) return { key };
+        await sleep(1_000);
+      }
+      throw new Error("SABnzbd never warned of an NZB cut short");
+    },
   },
   nzbget: {
     image: "ghcr.io/linuxserver/nzbget:latest",
@@ -257,6 +286,14 @@ Object.assign(RECIPES, {
     image: "ghcr.io/linuxserver/bazarr:latest",
     port: 6767,
     ready: "/",
+    // A provider it has put to rest, as it writes one down.
+    files: {
+      to: "/config",
+      contents: {
+        "config/config.yaml": "general:\n  enabled_providers:\n  - yifysubtitles\n  - gestdown\n",
+        "config/throttled_providers.dat": "{'yifysubtitles': ('TooManyRequests', datetime.datetime(2050, 1, 1, 0, 0), '1 hour')}",
+      },
+    },
     setup: async (name) => ({ key: await fromFile(name, "sed -n '/^auth:/,/^[a-z]/p' /config/config/config.yaml | grep apikey | awk '{print $2}'") }),
   },
   komga: {
@@ -307,7 +344,26 @@ Object.assign(RECIPES, {
     image: "ghcr.io/netdata/netdata:stable",
     port: 19999,
     ready: "/api/v1/info",
-    setup: () => ({}),
+    // An alert raised at each level, one of them without the summary that an
+    // older one of someone's own hasn't.
+    files: {
+      to: "/etc/netdata",
+      contents: {
+        // Without its own, which go by the machine it's run on.
+        "netdata.conf": "[health]\n    enabled alarms = ctrlcenter_*\n",
+        "health.d/ctrlcenter.conf": [["critical", "crit", "summary: The machine is up"], ["warning", "warn", ""]]
+          .map(([name, level, summary]) => ` alarm: ctrlcenter_${name}\n    on: system.uptime\n  calc: $uptime\n units: seconds\n every: 1s\n  ${level}: $this > 0\n${summary && `${summary}\n`}  info: Up for this long\n`)
+          .join("\n"),
+      },
+    },
+    setup: async (_, url) => {
+      for (let i = 0; i < 60; i++) {
+        const { alarms } = await (await fetch(`${url}/api/v1/info`)).json();
+        if (alarms?.critical > 0 && alarms.warning > 0) return {};
+        await sleep(1_000);
+      }
+      throw new Error("Netdata never raised its alerts");
+    },
   },
   technitium: {
     image: "technitium/dns-server:latest",
@@ -1530,7 +1586,10 @@ async function main(args) {
       : spawnSync("docker", ["run", "-d", "--platform", platform, "--name", name, "-p", port, ...env, ...(recipe.flags ?? []), recipe.image, ...(recipe.args ?? [])], { encoding: "utf8" });
     if (started.status === 0 && recipe.files) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`));
-      for (const [file, contents] of Object.entries(recipe.files.contents)) fs.writeFileSync(path.join(dir, file), contents);
+      for (const [file, contents] of Object.entries(recipe.files.contents)) {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        fs.writeFileSync(path.join(dir, file), contents);
+      }
       const copied = spawnSync("docker", ["cp", `${dir}/.`, `${name}:${recipe.files.to}`], { encoding: "utf8" });
       fs.rmSync(dir, { recursive: true, force: true });
       if (copied.status !== 0) throw new Error(`its files couldn't be copied in: ${copied.stderr.trim()}`);

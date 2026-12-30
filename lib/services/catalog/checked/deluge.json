@@ -3,7 +3,7 @@
   "version": "2.2.0",
   "image": "ghcr.io/linuxserver/deluge:latest",
   "on": "container",
-  "date": "2026-12-25",
+  "date": "2026-12-30",
   "untried": [],
   "replies": {
     "ui": {
@@ -12,13 +12,16 @@
         "torrents": {
           "c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7": {
             "state": "Downloading"
+          },
+          "06f748b3dd74e3108bb9633ad58a6256c0001569": {
+            "state": "Error"
           }
         },
         "filters": {
           "state": [
             [
               "All",
-              1
+              2
             ],
             [
               "Active",
@@ -46,7 +49,7 @@
             ],
             [
               "Error",
-              0
+              1
             ],
             [
               "Queued",
@@ -60,11 +63,11 @@
           "tracker_host": [
             [
               "",
-              1
+              2
             ],
             [
               "All",
-              1
+              2
             ],
             [
               "Error",
@@ -78,7 +81,7 @@
             ],
             [
               "localclient",
-              1
+              2
             ]
           ]
         },
@@ -89,16 +92,110 @@
           "num_connections": 0,
           "upload_rate": 0,
           "download_rate": 0,
-          "download_protocol_rate": 0,
-          "upload_protocol_rate": 0,
-          "dht_nodes": 0,
-          "has_incoming_connections": 0,
-          "free_space": -1,
-          "external_ip": null
+          "download_protocol_rate": 33.5,
+          "upload_protocol_rate": 145.5,
+          "dht_nodes": 27,
+          "has_incoming_connections": 1,
+          "free_space": -1
         }
       },
       "error": null,
       "id": 2
+    },
+    "errored": {
+      "result": {
+        "connected": true,
+        "torrents": {
+          "06f748b3dd74e3108bb9633ad58a6256c0001569": {
+            "message": "Permission denied",
+            "state": "Error",
+            "name": "Broken torrent"
+          }
+        },
+        "filters": {
+          "state": [
+            [
+              "All",
+              2
+            ],
+            [
+              "Active",
+              0
+            ],
+            [
+              "Allocating",
+              0
+            ],
+            [
+              "Checking",
+              0
+            ],
+            [
+              "Downloading",
+              1
+            ],
+            [
+              "Seeding",
+              0
+            ],
+            [
+              "Paused",
+              0
+            ],
+            [
+              "Error",
+              1
+            ],
+            [
+              "Queued",
+              0
+            ],
+            [
+              "Moving",
+              0
+            ]
+          ],
+          "tracker_host": [
+            [
+              "",
+              2
+            ],
+            [
+              "All",
+              2
+            ],
+            [
+              "Error",
+              0
+            ]
+          ],
+          "owner": [
+            [
+              "",
+              0
+            ],
+            [
+              "localclient",
+              2
+            ]
+          ]
+        },
+        "stats": {
+          "max_download": -1,
+          "max_upload": -1,
+          "max_num_connections": 200,
+          "num_connections": 0,
+          "upload_rate": 0,
+          "download_rate": 0,
+          "download_protocol_rate": 33.5,
+          "upload_protocol_rate": 145.5,
+          "dht_nodes": 27,
+          "has_incoming_connections": 1,
+          "free_space": -1
+        }
+      },
+      "error": null,
+      "id": 3
     }
   }
 }

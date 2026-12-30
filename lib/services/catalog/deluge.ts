@@ -32,6 +32,13 @@ export const deluge = defineLite({
       method: "POST",
       body: { method: "web.update_ui", params: [["state"], {}], id: 2 },
     },
+    // Those in error alone, and why, for its page (#1442): every torrent's
+    // name with each reading of its card would be most of the answer.
+    errored: {
+      path: "/json",
+      method: "POST",
+      body: { method: "web.update_ui", params: [["name", "state", "message"], { state: ["Error"] }], id: 3 },
+    },
   },
   probe: { from: "ui", expect: "$.result.stats" },
   fields: [
@@ -45,6 +52,15 @@ export const deluge = defineLite({
   health: [
     { from: "ui", path: "$.result.connected", test: "== false", says: "Not connected to its daemon", well: "It's connected to its daemon" },
     // Amber, as qBittorrent's errored torrents are (#722).
-    { from: "ui", path: "$.result.torrents.*.state", reduce: "count", where: '== "Error"', test: "> 0", says: "{n} {torrent has|torrents have} errored", warn: true },
+    {
+      from: "ui",
+      path: "$.result.torrents.*.state",
+      reduce: "count",
+      where: '== "Error"',
+      test: "> 0",
+      says: "{n} {torrent has|torrents have} errored",
+      which: { from: "errored", path: "$.result.torrents.*", where: '.state == "Error"', names: ["{name}: {message}", "{name}"] },
+      warn: true,
+    },
   ],
 });

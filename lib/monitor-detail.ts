@@ -16,11 +16,12 @@
 import type { Integration } from "./schema";
 import { isServiceConfigured, serviceFingerprint, SERVICES, type DetailData, type ServiceDefinition, type ServiceId } from "./services/registry";
 import { alertConditionsOn, guardedBy, integrationLabels, isLiteType, LITE_HEALTH_CONDITION } from "./services/ids";
-import { getMonitorSnapshot, guardedClient, lastSnapshot, withBackupWait } from "./monitor";
+import { getMonitorSnapshot, guardedClient, lastSnapshot, withBackupWait, type MonitorEntry } from "./monitor";
 import { resolveIntegration } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
+import { withLiteWhich, type LitePage, type LiteSnapshot } from "./services/lite";
 import { log, errorReason } from "./log";
 import { globalSingleton } from "./singleton";
 
@@ -56,7 +57,7 @@ export type DetailResult = {
 }[ServiceId];
 
 // How long a lighter one's page waits for a reading that's due before it shows
-// the one at hand.
+// the one at hand, and then for which ones a problem is about.
 const LITE_WAIT_MS = 3_000;
 
 // The last detail that came back from each integration, by its id, with the
@@ -76,6 +77,29 @@ function newest(integration: Integration, own: LastDetail | null): Pick<LastDeta
   const { fromCard } = SERVICES[integration.type] as ServiceDefinition<unknown, unknown>;
   const data = fromCard?.(card.data, own?.data ?? null);
   return data ? { data, at: card.at } : own;
+}
+
+// What a lighter one's page has room for and its card hasn't (#1442): which ones
+// each problem is about, all of them and in full. Where that takes a request of
+// its own, it's asked for now, by the page alone, and of what's wrong alone;
+// while the service doesn't answer, it's as it said of the reading shown.
+async function litePage(integration: Integration, entry: MonitorEntry): Promise<LitePage | undefined> {
+  if (!isLiteType(integration.type) || !entry.data) return undefined;
+  const page = (lastSnapshot(integration)?.data as LiteSnapshot | undefined)?.page;
+  if (!page) return undefined;
+  const fingerprint = serviceFingerprint(integration);
+  const { trouble, news = [] } = entry.data as LiteSnapshot;
+  if (entry.error !== null) {
+    const kept = lastDetails.get(integration.id);
+    return kept?.fingerprint === fingerprint && kept.at >= (entry.readAt ?? Infinity) ? (kept.data as LitePage) : page;
+  }
+  const tripped = [...trouble, ...news].map((t) => t.rule);
+  const asked = withLiteWhich(integration.type, resolveIntegration(integration), page, tripped);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<LitePage>((resolve) => (timer = setTimeout(() => resolve(page), LITE_WAIT_MS)));
+  const whole = await Promise.race([asked, late]).finally(() => clearTimeout(timer));
+  lastDetails.set(integration.id, { fingerprint, data: whole, at: Date.now() });
+  return whole;
 }
 
 // Fetch one configured integration's detail, by id (its Monitor URL, #300).
@@ -105,12 +129,13 @@ export async function getServiceDetail(
   const openUrl = openAddress(integration, integrations, apps, expandEnvRefs);
   const base = { ...head, openUrl };
   // A lighter one's page (#1442) is made from the reading its card shows, so
-  // the two agree, a page left open asks its service for nothing more, and a
-  // rate has the reading before it to go by.
+  // the two agree, a page left open asks its service for next to nothing more,
+  // and a rate has the reading before it to go by.
   if (isLiteType(integration.type)) {
     const [entry] = await getMonitorSnapshot([integration], actionsEnabled, { waitMs: LITE_WAIT_MS });
     const alerts = alertConditionsOn(integration).includes(LITE_HEALTH_CONDITION);
-    return { ...base, data: entry.data, error: entry.error, ...(entry.readAt ? { readAt: entry.readAt } : {}), alerts } as DetailResult;
+    const page = await litePage(integration, entry);
+    return { ...base, data: page ? { ...entry.data, page } : entry.data, error: entry.error, ...(entry.readAt ? { readAt: entry.readAt } : {}), alerts } as DetailResult;
   }
   const resolved = { ...resolveIntegration(integration), ...(openUrl ? { openUrl } : {}) };
   const fingerprint = serviceFingerprint(integration);

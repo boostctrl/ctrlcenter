@@ -1,7 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { freshFor, getMonitorSnapshot, invalidateService, listedContainers, withAllowances } from "./monitor";
+import { freshFor, getMonitorSnapshot, invalidateService, lastSnapshot, listedContainers, withAllowances } from "./monitor";
 import { recordSnapshot, resetHistory } from "./monitor-history";
 import type { LiteSnapshot } from "./services/registry";
 import { swrCache } from "./swr-cache";
@@ -442,6 +442,18 @@ describe("a lighter integration's last day", () => {
     expect((await day())?.values).toEqual(expect.arrayContaining([10, 50, 20]));
     resetHistory();
     vi.unstubAllEnvs();
+  });
+});
+
+// #1442: what its own page has room for is no card's, tile's nor sensor's.
+describe("a lighter integration's page's own part", () => {
+  it("is in none of the snapshots but its page's", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json([{ key: "a", name: "Router", group: "Home", results: [{ success: false }] }])));
+    const [gatus] = [integrationSchema.parse({ id: "checks", type: "gatus", url: "http://gatus.local:8080" })];
+    const [entry] = await getMonitorSnapshot([gatus], false);
+    expect(entry.data).toMatchObject({ trouble: [{ found: ["Home/Router"] }] });
+    expect(entry.data).not.toHaveProperty("page");
+    expect(lastSnapshot(gatus)!.data).toMatchObject({ page: { found: { 0: { names: ["Home/Router"] } } } });
   });
 });
 

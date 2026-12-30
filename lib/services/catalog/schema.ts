@@ -54,14 +54,14 @@ const reduce = z.enum(["count", "sum", "max", "min", "first"]);
 // A comparison on a value, written as an operator and a JSON value:
 // `== "error"`, `> 0`, `!= 1`; or `& 3`, which passes when any of those
 // bits is set (a status that is a set of flags); or `in ["a", "b"]`, one of
-// several (#1081); or `has "OB"`, that word among several with spaces between
-// (a UPS's "OB DISCHRG", #1419).
-const TEST = /^\s*((==|!=|<=|>=|<|>)\s*\S|&\s*\d+\s*$|in\s*\[.+\]\s*$|has\s*"[^"\s]+"\s*$)/;
+// several (#1081), or `not in` them; or `has "OB"`, that word among several
+// with spaces between (a UPS's "OB DISCHRG", #1419).
+const TEST = /^\s*((==|!=|<=|>=|<|>)\s*\S|&\s*\d+\s*$|(not\s+)?in\s*\[.+\]\s*$|has\s*"[^"\s]+"\s*$)/;
 const test = z.string().regex(TEST, "a test is an operator and a value, e.g. > 0");
 // What each of several values is counted by: a test on the value, or on a
 // path inside it (`.device.archived != true`, or `["ups.status"] has "OB"`
 // for a key with a dot in it). A value without that path
-// passes only `!=`. Several tests count a value that passes all of them
+// passes only `!=` and `not in`. Several tests count a value that passes all of them
 // (`[".archived != true", ".device_status & 3"]`).
 const whereTest = z
   .string()
@@ -104,7 +104,9 @@ const request = z.object({
   // Its things are known by their ids alone, and another request has their
   // names (#1482): what's under each id at `at` gets, as `name`, the one the
   // thing with that `id` has among those at `path` of the reply to `from`.
-  named: z.object({ at: jsonPath, from: z.string().min(1), path: jsonPath, id: z.string().min(1), name: z.string().min(1) }).optional(),
+  // `by`: they come as a list, each with its id there (Prowlarr's
+  // `indexerId`), rather than under it.
+  named: z.object({ at: jsonPath, by: z.string().min(1).optional(), from: z.string().min(1), path: jsonPath, id: z.string().min(1), name: z.string().min(1) }).optional(),
 });
 
 // What reads a value from a reply: the request it comes from, the path (or
@@ -179,6 +181,10 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2
 // ones a counting rule found, "2 servers are down behind it: api@file,
 // web@docker". They can be internal addresses, so only an admin is told them
 // (#1160): `says` stays a count, which is all a tile for anyone else shows.
+// For a rule that doesn't count, they're read from what holds the value it
+// tests, of each that passes: the disks that are nearly full, why a test failed.
+// `which`: which ones, where that takes another request (#1442): asked for by
+// its page alone, once the rule has tripped.
 // `known`: what tells one from the next where its name is a sentence that
 // changes with what's wrong, so the same trouble isn't alerted on again as
 // it gets better (an *arr's health check, by its source).
@@ -190,17 +196,39 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2
 // container with an update waiting). Its card and page say it, and nothing
 // turns amber or red for it; the alert about it is a switch of its own, by
 // `id`, with these words.
+const names = z.union([nameParts, z.array(nameParts).min(1).max(3)]);
+const which = z.object({ from: z.string().min(1), path: jsonPath, where: where.optional(), names });
 const health = z.object({
   ...measure,
   test,
   says: z.string().min(1).max(80),
   well: z.string().min(1).max(80).optional(),
-  names: z.union([nameParts, z.array(nameParts).min(1).max(3)]).optional(),
+  names: names.optional(),
+  which: which.optional(),
   known: nameParts.optional(),
   warn: z.boolean().default(false),
   alerts: z.boolean().default(true),
   pressing: z.boolean().default(false),
   news: z.object({ id: z.string().regex(/^[a-z]+$/), label: z.string().min(1).max(60), hint: z.string().min(1).max(300) }).optional(),
+});
+
+// What its page alone says (#1442), of what its card reads or asked for as a
+// rule's `which` is:
+//   noted  — what the service says that's routine, and one of its figures
+//            counts ("Warnings 2"): in its health there, good to know, as a
+//            rule's `news` is, and never on its card nor in an alert.
+//   listed — everything it watches, by name and how each is, for one opened to
+//            see which there are. `is`: the first a thing passes says how.
+const noted = z.object({ ...measure, test, says: z.string().min(1).max(80), names: names.optional(), which: which.optional() });
+const listed = z.object({
+  title: z.string().min(1).max(24),
+  from: z.string().min(1),
+  path: jsonPath,
+  names,
+  is: z
+    .array(z.object({ where: whereTest, says: z.string().min(1).max(24), tone: z.enum(["up", "warn", "down", "info", "muted"]) }))
+    .min(1)
+    .max(8),
 });
 
 // What a media server is playing (#1177): each thing at `path` that passes
@@ -364,6 +392,8 @@ export const liteDefinitionSchema = z
     fields: z.array(field).min(1).max(5),
     playing: playing.optional(),
     health: z.array(health).max(4).default([]),
+    noted: z.array(noted).max(2).default([]),
+    listed: listed.optional(),
     // How many minutes a problem lasts before its alert, where a reading can
     // catch one that passes by itself, such as a restart or a check that
     // failed once (#1162). The admin can change it (the integration's
@@ -390,12 +420,17 @@ export const liteDefinitionSchema = z
       }
     });
     d.health.forEach((h, i) => check(h.from, ["health", i, "from"]));
+    d.noted.forEach((h, i) => check(h.from, ["noted", i, "from"]));
+    [...d.health, ...d.noted].forEach((h) => h.which && check(h.which.from, ["which", "from"]));
+    if (d.listed) check(d.listed.from, ["listed", "from"]);
     if (d.playing) check(d.playing.from, ["playing", "from"]);
     // Whose view a tile is goes by what's playing or by health
     // (components/monitor/glances.ts), not yet by both.
     if (d.playing && d.health.length > 0) ctx.addIssue({ code: "custom", message: "one that says what's playing can't have health rules yet", path: ["playing"] });
-    d.health.forEach((h, i) => {
-      if (h.names !== undefined && h.reduce !== "count") ctx.addIssue({ code: "custom", message: "only a rule that counts can name what it found", path: ["health", i, "names"] });
+    [...d.health, ...d.noted].forEach((h) => {
+      if (h.names !== undefined && h.reduce !== "count" && (h.reduce === "sum" || h.metric !== undefined || ![h.path ?? []].flat().every((p) => /[A-Za-z0-9_$-]$/.test(p) && p !== "$"))) {
+        ctx.addIssue({ code: "custom", message: "a rule that doesn't count names what holds each value it tests: its path ends in a name, and it adds nothing up", path: ["names"] });
+      }
     });
     if (d.alertAfter !== undefined && !d.health.some((h) => h.alerts && !h.pressing)) {
       ctx.addIssue({ code: "custom", message: "alertAfter needs a health rule that waits", path: ["alertAfter"] });
@@ -410,7 +445,7 @@ export const liteDefinitionSchema = z
         ctx.addIssue({ code: "custom", message: `${m.metric !== undefined ? "a metric" : "a path"} can't read "${m.from}", which answers in ${formatOf(m.from)}`, path });
       }
     };
-    [...d.fields.map((f, i) => ["fields", i, f] as const), ...d.health.map((h, i) => ["health", i, h] as const)].forEach(([kind, i, m]) => {
+    [...d.fields.map((f, i) => ["fields", i, f] as const), ...d.health.map((h, i) => ["health", i, h] as const), ...d.noted.map((h, i) => ["noted", i, h] as const)].forEach(([kind, i, m]) => {
       readsRight(m, [kind, i]);
       if (m.per) {
         const from = m.per.from ?? m.from;

@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
 import type { History, HistoryRange } from "@/lib/monitor-history";
 import { LITE_CATALOG, type LiteServiceId } from "@/lib/services/catalog";
 import { fieldKey, lowerFirst, sayWell, type LiteDefinition } from "@/lib/services/catalog/schema";
+import type { LiteFound, LiteNamed } from "@/lib/services/lite";
 import type { LiteSnapshot } from "@/lib/services/registry";
 import { formatLiteValue, grouped } from "@/lib/services/lite-format";
 import { useMonitorIntegration, useMonitorLabel } from "../actions";
 import { hasMoved, overADay, saysFigure } from "../glances";
-import { EmptyRow, GlyphBubble, List, Notices, Row, Section, Stat, StatGrid, UsageBar, type ChartColor, type Tone } from "../kit";
+import { EmptyRow, GlyphBubble, List, MoreButton, Notices, Row, Section, Stat, StatGrid, UsageBar, type ChartColor, type Tone } from "../kit";
 import { ChartGrid, HistoryPanel, type HistoryChart } from "../kit/timeline";
 
 // A lighter integration's page (#1442), the same for all of them and made from
@@ -100,8 +102,9 @@ function Playing({ titles, streams }: { titles: NonNullable<LiteSnapshot["playin
 }
 
 // Each health rule in words, what's wrong first: tripped, with everything it
-// found; what's news and no problem; not read this time; or fine. Two rules on one thing (Pi-hole's
-// blocking) say it's fine once, and only while neither has tripped.
+// found; what's news and no problem, or routine; not read this time; or fine.
+// Two rules on one thing (Pi-hole's blocking) say it's fine once, and only
+// while neither has tripped.
 function Health({ def, data, alerts }: { def: LiteDefinition; data: LiteSnapshot; alerts: boolean }) {
   const id = useMonitorIntegration();
   const label = useMonitorLabel();
@@ -115,9 +118,16 @@ function Health({ def, data, alerts }: { def: LiteDefinition; data: LiteSnapshot
     taken.add(well);
     return [{ well, read: !unread.has(i) }];
   });
+  const { found = {}, noted = [] } = data.page ?? {};
+  // All it's about, where the card names three. Where that takes a request of
+  // its own (`which`), it may not have answered.
+  const about = (named: LiteNamed | undefined, asks: boolean, otherwise?: string) =>
+    named && named.names.length + named.more > 0 ? <Which named={named} /> : asks ? `${label} didn’t say which this time.` : otherwise;
+  const which = (t: LiteFound) => about(found[t.rule], def.health[t.rule]?.which !== undefined, t.names);
   const items = [
-    ...wrong.map((t) => ({ tone: t.warn ? ("warn" as const) : ("down" as const), label: t.warn ? "Worth a look" : "Needs fixing", message: t.text, detail: found(t) })),
-    ...news.map((t) => ({ tone: "info" as const, label: "Good to know", message: t.text, detail: found(t) })),
+    ...wrong.map((t) => ({ tone: t.warn ? ("warn" as const) : ("down" as const), label: t.warn ? "Worth a look" : "Needs fixing", message: t.text, detail: which(t) })),
+    ...news.map((t) => ({ tone: "info" as const, label: "Good to know", message: t.text, detail: which(t) })),
+    ...noted.map((n) => ({ tone: "info" as const, label: "Good to know", message: n.text, detail: about(n, def.noted[n.rule]?.which !== undefined) })),
     ...others.filter((o) => !o.read).map((o) => ({ tone: "muted" as const, label: "Not read", message: `Couldn’t check that ${lowerFirst(o.well)}`, detail: `${label} didn’t answer that part this time, so a problem there goes unseen until it does.` })),
     ...others.filter((o) => o.read).map((o) => ({ tone: "up" as const, label: "OK", message: o.well })),
   ];
@@ -139,22 +149,21 @@ function Health({ def, data, alerts }: { def: LiteDefinition; data: LiteSnapshot
   );
 }
 
-// Everything a rule found, one to a line, where the card names three. Those
-// without a name are counted, and past what a reading keeps apart, only the
-// first are named.
+// Which ones, one to a line: a dozen, and the rest at a press. Those without a
+// name, or past what a reading keeps, are counted.
 const LISTED = 12;
-function found(t: LiteSnapshot["trouble"][number]) {
-  if (!t.found) return t.names;
-  const named = t.found.filter(Boolean);
-  const rest = t.found.length - Math.min(named.length, LISTED);
+function Which({ named: { names, more } }: { named: LiteNamed }) {
+  const [all, setAll] = useState(false);
+  const folds = names.length > LISTED;
   return (
     <>
-      {named.slice(0, LISTED).map((name, i) => (
+      {(all ? names : names.slice(0, LISTED)).map((name, i) => (
         <span key={i} className="block">
           {name}
         </span>
       ))}
-      {rest > 0 && <span className="block">and {rest} more</span>}
+      {more > 0 && (all || !folds) && <span className="block">{names.length > 0 ? `and ${grouped.format(more)} more` : `${grouped.format(more)} without a name`}</span>}
+      {folds && <MoreButton inline expanded={all} total={names.length} of={names.length + more} onToggle={() => setAll((v) => !v)} />}
     </>
   );
 }

@@ -192,6 +192,8 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
         share: 0.125,
         // Which ones a rule found are the service's own names (#1160).
         trouble: [{ rule: 0, text: "2 servers are down", names: L("10.0.0.5:9100") }],
+        // What its own page has room for (#1442), which no card has.
+        page: { found: { 0: { names: [L("page-name")], more: 0 } }, noted: [{ rule: 0, text: L("routine"), names: [L("page-noted")], more: 0 }], listed: { rows: [{ name: L("page-row"), says: "Down", tone: "down" }], more: 0 } },
         // And what a media server plays (#1177), for those who may know.
         playing: [{ title: L("title") }],
       },

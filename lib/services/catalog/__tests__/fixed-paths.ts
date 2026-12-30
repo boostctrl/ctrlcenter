@@ -44,6 +44,10 @@ export function readPaths(def: LiteDefinition, replies: Record<string, unknown>)
   const measures = [
     ...def.fields.map((m) => ({ what: m.label, field: true, m })),
     ...def.health.map((m, i) => ({ what: `health rule ${i + 1} (${m.says})`, field: false, m })),
+    // What its page alone reads (#1442).
+    ...def.noted.map((m) => ({ what: `what's routine (${m.says})`, field: false, m })),
+    ...[...def.health, ...def.noted].flatMap((r) => (r.which ? [{ what: `which ones (${r.says})`, field: false, m: { ...r.which, per: undefined } }] : [])),
+    ...(def.listed ? [{ what: def.listed.title, field: false, m: { ...def.listed, per: undefined } }] : []),
   ];
   return measures.map(({ what, field, m }) => {
     const own = reach(m, replies);
@@ -56,6 +60,15 @@ export function readPaths(def: LiteDefinition, replies: Record<string, unknown>)
 // optional may have answered nothing, and its fields with it.
 export const owed = (def: LiteDefinition, replies: Record<string, unknown>, r: PathReading) =>
   !def.requests[r.from]?.optional || replies[r.from] !== undefined;
+
+// Nor is what else says whose machine it was made on: the address Deluge finds
+// it has on the internet, and the hardware Netdata lists.
+const MACHINE = /^(external_ip|operating_system|cpu_cores|cores_total|cpu_freq|ram_total|total_disk_space|kernel_version|host_labels)$/;
+function withoutMachine(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(withoutMachine);
+  if (v === null || typeof v !== "object") return v;
+  return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (MACHINE.test(k) ? [] : [[k, withoutMachine(x)]])));
+}
 
 // What a recording keeps of a Prometheus reply: the metrics the definition
 // reads, as a whole /metrics page is mostly what it doesn't (node-exporter's
@@ -79,7 +92,7 @@ export function forRecording(def: LiteDefinition, replies: Record<string, unknow
   if (typeof version === "object") note(def.probe.from, version.metric);
   return Object.fromEntries(
     Object.entries(replies).map(([name, reply]) => {
-      if (def.requests[name]?.format !== "prometheus") return [name, reply];
+      if (def.requests[name]?.format !== "prometheus") return [name, withoutMachine(reply)];
       const kept = [...(names.get(name) ?? [])].sort().flatMap((metric) => {
         const series = seriesOf(reply, metric);
         return series ? [[metric, series.map((s) => ({ labels: { ...s.labels }, value: s.value }))]] : [];

@@ -1,6 +1,10 @@
 // Netdata (#1131): its agent's API, which answers without a key. Its
-// alerts, by how bad they are.
+// alerts, by how bad they are: how many from its info, and which from the
+// list of those raised, for its page (#1442). An alert of someone's own may
+// have no summary, and one older than Netdata 1.44 has none.
 import { defineLite } from "./schema";
+
+const NAMES = ["{summary}: {value_string}", "{info}: {value_string}", "{name} on {chart}"];
 
 export const netdata = defineLite({
   id: "netdata",
@@ -17,6 +21,7 @@ export const netdata = defineLite({
   liveMs: 30_000,
   requests: {
     info: { path: "/api/v1/info" },
+    raised: { path: "/api/v1/alarms" },
   },
   probe: { from: "info", expect: "$.alarms", version: "$.version" },
   fields: [
@@ -24,5 +29,16 @@ export const netdata = defineLite({
     { label: "Warnings", from: "info", path: "$.alarms.warning" },
     { label: "Hosts", from: "info", path: '$["hosts-available"]' },
   ],
-  health: [{ from: "info", path: "$.alarms.critical", test: "> 0", says: "{n} critical {alert|alerts}", well: "It has no critical alerts", pressing: true }],
+  health: [
+    {
+      from: "info",
+      path: "$.alarms.critical",
+      test: "> 0",
+      says: "{n} critical {alert|alerts}",
+      well: "It has no critical alerts",
+      which: { from: "raised", path: "$.alarms.*", where: '.status == "CRITICAL"', names: NAMES },
+      pressing: true,
+    },
+  ],
+  noted: [{ from: "info", path: "$.alarms.warning", test: "> 0", says: "{n} {warning|warnings}", which: { from: "raised", path: "$.alarms.*", where: '.status == "WARNING"', names: NAMES } }],
 });

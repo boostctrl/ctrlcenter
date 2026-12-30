@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { History } from "@/lib/monitor-history";
 import type { LiteSnapshot } from "@/lib/services/registry";
 import { LITE_CATALOG, LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
-import { mapLiteSnapshot } from "@/lib/services/lite";
+import { mapLitePage, mapLiteSnapshot } from "@/lib/services/lite";
 import { MonitorIntegrationContext, MonitorLabelContext } from "../actions";
 import LiteDetail from "./LiteDetail";
 
@@ -35,6 +35,11 @@ const show = (service: LiteServiceId, data: LiteSnapshot, alerts = false) =>
       </MonitorLabelContext.Provider>
     </MonitorIntegrationContext.Provider>
   );
+// A reading as its page gets it (lib/monitor-detail.ts).
+const reading = (service: LiteServiceId, answers: Record<string, unknown>, now?: number): LiteSnapshot => ({
+  ...mapLiteSnapshot(LITE_CATALOG[service], answers, undefined, now),
+  page: mapLitePage(LITE_CATALOG[service], answers),
+});
 const section = (name: string) => screen.getByRole("region", { name });
 const rows = (name: string) => within(section(name)).getAllByRole("listitem").map((li) => li.textContent);
 
@@ -44,7 +49,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("LiteDetail", () => {
   it("shows every figure, with what a card has no room for", async () => {
     answers();
-    const emby = mapLiteSnapshot(LITE_CATALOG.emby, {
+    const emby = reading("emby", {
       sessions: [{ NowPlayingItem: { Name: "Dune", Type: "Movie" }, PlayState: { PlayMethod: "Transcode", IsPaused: true } }],
       counts: { MovieCount: 48_302, SeriesCount: 143 },
     });
@@ -58,7 +63,7 @@ describe("LiteDetail", () => {
 
   it("says how long ago a moment was, and charts only the figures beside it (#1166)", async () => {
     answers({ day: { applications: [4, 4, 4], clients: [3, 3, 3] } });
-    show("gotify", mapLiteSnapshot(LITE_CATALOG.gotify, { newest: { messages: [{ date: "2026-12-30T09:00:00Z" }] }, applications: [{}, {}], clients: [{}] }, undefined, Date.UTC(2026, 11, 30, 12)));
+    show("gotify", reading("gotify", { newest: { messages: [{ date: "2026-12-30T09:00:00Z" }] }, applications: [{}, {}], clients: [{}] }, Date.UTC(2026, 11, 30, 12)));
     expect(screen.getByText("Last message").parentElement!.textContent).toBe("Last message3hago");
     await screen.findByText(/Nothing moved much/);
     expect(within(section("Over time")).queryByText("Last message")).toBeNull();
@@ -94,7 +99,7 @@ describe("LiteDetail", () => {
       { health: "up", labels: { instance: "nas:9100" } },
       ...["a", "b", "c", "d", "e"].map((n) => ({ health: "down", labels: { instance: `${n}:9100` } })),
     ];
-    const data = mapLiteSnapshot(LITE_CATALOG.prometheus, {
+    const data = reading("prometheus", {
       targets: { data: { activeTargets: targets } },
       tsdb: { data: { headStats: { numSeries: 10 } } },
       alerts: { data: { alerts: [{ state: "firing", labels: { severity: "warning", alertname: "HighLoad" } }] } },
@@ -108,6 +113,43 @@ describe("LiteDetail", () => {
     const change = screen.getByRole("link", { name: "Change its alerts" });
     expect(change.getAttribute("href")).toBe("/admin/integrations?edit=it&section=alerts");
     await screen.findByText(/Collecting readings/);
+  });
+
+  // Its try-out: 27 targets down, and no way to see past the twelfth.
+  it("names a dozen of what it found, whole, and the rest at a press", async () => {
+    answers();
+    const long = `https://nas.example/${"a-long-path/".repeat(12)}metrics`;
+    const down = (names: string[]) => reading("prometheus", { targets: { data: { activeTargets: names.map((n) => ({ health: "down", labels: { instance: n } })) } }, tsdb: {}, alerts: { data: { alerts: [] } } });
+    const { unmount } = show("prometheus", down([long, ...Array.from({ length: 26 }, (_, i) => `n${i}`)]));
+    const named = () => rows("Health")[0]!;
+    expect(named()).toContain(long);
+    expect(named()).toMatch(/n10Show all 27Needs fixing$/);
+    const press = async (name: string) => userEvent.setup().click(screen.getByRole("button", { name }));
+    await press("Show all 27");
+    expect(named()).toContain("n25Show fewer");
+    await press("Show fewer");
+    expect(named()).not.toContain("n11");
+    unmount();
+    show("prometheus", down(Array.from({ length: 260 }, (_, i) => `n${i}`)));
+    await press("Show 200 of 260");
+    expect(named()).toMatch(/n199and 60 moreShow fewer/);
+  });
+
+  // #1442: Deluge's errored torrents take a request of their own, and
+  // Lidarr's figure counts its routine warnings with those that matter.
+  it("says so where the service didn't say which, and what a figure counts that's routine", () => {
+    answers();
+    const errored = { result: { connected: true, stats: { download_rate: 0, upload_rate: 0 }, torrents: { a: { state: "Error" } } } };
+    const deluge = reading("deluge", { ui: errored });
+    const { unmount } = show("deluge", deluge);
+    expect(rows("Health")[0]).toBe("1 torrent has erroredDeluge didn’t say which this time.Worth a look");
+    unmount();
+    const which = show("deluge", { ...deluge, page: { ...deluge.page!, found: { 1: { names: ["Metropolis: No space left"], more: 0 } } } });
+    expect(rows("Health")[0]).toBe("1 torrent has erroredMetropolis: No space leftWorth a look");
+    which.unmount();
+    const says = (source: string, message: string) => ({ source, type: "warning", message });
+    show("lidarr", reading("lidarr", { queue: { totalRecords: 1 }, missing: { totalRecords: 1 }, health: [says("IndexerRssCheck", "No indexers"), says("UpdateCheck", "New update is available")] }));
+    expect(rows("Health")).toEqual(["Downloads may be held upNo indexersWorth a look", "1 routine warningNew update is availableGood to know", "No health check reports an errorOK"]);
   });
 
   it("says once what two rules tell of one thing, and what couldn't be read", () => {
@@ -129,10 +171,10 @@ describe("LiteDetail", () => {
     answers();
     const at = (name: string, more: object) => ({ name, displayName: name, updateAvailable: false, ...more });
     const waiting = at("jellyfin", { updateAvailable: true, result: { tag: "10.11.2" }, updateKind: { remoteValue: "10.11.2" } });
-    const { unmount } = show("wud", mapLiteSnapshot(LITE_CATALOG.wud, { app: {}, containers: [waiting, at("mealie", {}), at("immich", { error: { message: "HTTP 429" } })] }));
+    const { unmount } = show("wud", reading("wud", { app: {}, containers: [waiting, at("mealie", {}), at("immich", { error: { message: "HTTP 429" } })] }));
     expect(rows("Health")).toEqual(["1 container couldn't be checkedimmichWorth a look", "1 container has an updatejellyfin 10.11.2Good to know"]);
     unmount();
-    show("wud", mapLiteSnapshot(LITE_CATALOG.wud, { app: {}, containers: [at("mealie", {})] }));
+    show("wud", reading("wud", { app: {}, containers: [at("mealie", {})] }));
     expect(rows("Health")).toEqual(["Every container is up to dateOK", "Every container could be checkedOK"]);
   });
 

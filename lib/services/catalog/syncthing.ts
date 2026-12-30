@@ -27,5 +27,5 @@ export const syncthing = defineLite({
     { label: "Devices", from: "connections", path: "$.connections.*", reduce: "count" },
     { label: "Folders", from: "folders", path: "$[*]", reduce: "count" },
   ],
-  health: [{ from: "errors", path: "$.errors[*]", reduce: "count", test: "> 0", says: "{n} {error needs|errors need} a look" }],
+  health: [{ from: "errors", path: "$.errors[*]", reduce: "count", test: "> 0", says: "{n} {error needs|errors need} a look", names: "{message}" }],
 });

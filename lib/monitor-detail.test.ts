@@ -4,6 +4,7 @@ import { getMonitorSnapshot } from "./monitor";
 import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
 import type { GluetunSnapshot } from "./services/gluetun";
+import type { LiteSnapshot } from "./services/lite";
 import { guardVerdict } from "./vpn-guard";
 import { FAKE_KEY, PROXMOX_TOKEN, proxmoxAnswer } from "../scripts/fake-services.mjs";
 
@@ -287,6 +288,44 @@ describe("a lighter integration's page", () => {
     await getMonitorSnapshot([gatus()], false);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(await page({ alertOn: ["health"] })).toMatchObject({ alerts: true });
+  });
+
+  // #1442: which providers rest is asked for by the page, and only then.
+  it("says which ones a problem is about, asked for by the page alone, and as last said while it doesn't answer", async () => {
+    vi.useFakeTimers();
+    try {
+      const asked: string[] = [];
+      let [resting, up, which] = [1, true, true];
+      vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
+        const { pathname } = new URL(String(input));
+        asked.push(pathname);
+        if (!up || (!which && pathname === "/api/providers")) return new Response("", { status: 500 });
+        return Response.json(
+          pathname === "/api/badges" ? { episodes: 1, movies: 1, providers: resting, status: 0 } : pathname === "/api/providers" ? { data: [{ name: "yifysubtitles", status: "TooManyRequests", retry: "in 1 hour" }] } : { data: { bazarr_version: "1.6.3" } }
+        );
+      }));
+      const bazarr = integrationSchema.parse({ id: "subs", type: "bazarr", url: "http://bazarr.local:6767", apiKey: "k" });
+      const names = async () => ((await getServiceDetail("subs", [bazarr], true))!.data as LiteSnapshot).page!.found[1]?.names;
+      const later = () => vi.setSystemTime(Date.now() + 10 * 60_000);
+      await getMonitorSnapshot([bazarr], false);
+      expect(asked).not.toContain("/api/providers");
+      expect(await names()).toEqual(["yifysubtitles: TooManyRequests, back in 1 hour"]);
+      which = false;
+      expect(await names()).toBeUndefined();
+      which = true;
+      await names();
+      up = false;
+      later();
+      expect(await names()).toEqual(["yifysubtitles: TooManyRequests, back in 1 hour"]);
+      up = true;
+      resting = 0;
+      later();
+      asked.length = 0;
+      expect(await names()).toBeUndefined();
+      expect(asked).not.toContain("/api/providers");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the last one while the service doesn't answer, and says why", async () => {

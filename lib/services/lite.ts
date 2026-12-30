@@ -75,6 +75,22 @@ export type LiteSnapshot = {
   // The headline's last day, for its card's line (#1441): put on as it's
   // read, from what the Monitor recorded (lib/monitor.ts).
   day?: DayLine;
+  // What its own page has room for (#1442), from the same reading. An admin's
+  // page alone gets it: lib/monitor.ts takes it off for everything else.
+  page?: LitePage;
+};
+
+// Which ones, as the service names them, and how many more there are: those
+// with no name, or past what's kept.
+export type LiteNamed = { names: string[]; more: number };
+export type LitePage = {
+  // All a rule found, by its place in the definition. None for one that didn't
+  // answer which (its `which`).
+  found: Record<number, LiteNamed>;
+  // What it says that's routine, and everything it watches (the definition's
+  // `noted` and `listed`).
+  noted: ({ rule: number; text: string } & LiteNamed)[];
+  listed?: { rows: { name: string; says: string; tone: "up" | "warn" | "down" | "info" | "muted" }[]; more: number };
 };
 
 export type LiteConfig = Pick<ResolvedIntegration, "id" | "url" | "username" | "password" | "apiKey" | "allowInsecureTls">;
@@ -177,7 +193,11 @@ function readMetric(metric: string | string[], reduce: NonNullable<Source["reduc
 }
 
 // How long a name may be: one from the service is cut, and kept to a line.
+// Its page has room for a message whole (#1442), short of a log's traceback.
 const NAME_MAX = 100;
+const PAGE_NAME_MAX = 300;
+// How many things its page is given by name, of each kind.
+const PAGE_MAX = 200;
 // How many of what a rule found are told apart. With more, an alert goes by
 // how many there are.
 const FOUND_MAX = 50;
@@ -190,7 +210,7 @@ const bareAddresses = (text: string) => text.replace(/:\/\/(?:[^\s/?#]*@)?([^\s?
 
 // What names one thing: the first pattern whose every part it has, as text
 // or a number, to two digits where the pattern says.
-function nameOf(patterns: string[], part: (path: string) => unknown): string | null {
+function nameOf(patterns: string[], part: (path: string) => unknown, longest = NAME_MAX): string | null {
   for (const pattern of patterns) {
     let whole = true;
     const name = pattern.replace(/\{([^{}:]+)(:2)?\}/g, (_, path: string, two?: string) => {
@@ -200,7 +220,7 @@ function nameOf(patterns: string[], part: (path: string) => unknown): string | n
       return two ? text.padStart(2, "0") : text;
     });
     const line = name.replace(/[\s\p{Cc}]+/gu, " ").trim();
-    if (whole && line) return line.length > NAME_MAX ? `${line.slice(0, NAME_MAX - 1).trimEnd()}…` : line;
+    if (whole && line) return line.length > longest ? `${line.slice(0, longest - 1).trimEnd()}…` : line;
   }
   return null;
 }
@@ -241,7 +261,8 @@ function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Pic
 
 // A reply whose things are known by their ids alone (Uptime Kuma's heartbeats),
 // each given its name from the reply that has them: the thing itself, or every
-// item of a list of its readings. As it was where the other didn't answer.
+// item of a list of its readings; or a list of things that each say an id
+// (Prowlarr's failing indexers). As it was where the other didn't answer.
 function withNames(def: LiteDefinition, replies: Record<string, unknown>): Record<string, unknown> {
   const out = { ...replies };
   for (const [request, { named }] of Object.entries(def.requests)) {
@@ -253,6 +274,10 @@ function withNames(def: LiteDefinition, replies: Record<string, unknown>): Recor
     const nameIt = (v: unknown, name: unknown): unknown =>
       Array.isArray(v) ? v.map((x) => nameIt(x, name)) : v !== null && typeof v === "object" ? { ...v, name } : v;
     const change = (v: unknown, steps: readonly PathStep[]): unknown => {
+      if (steps.length === 0 && named.by !== undefined) {
+        const idOf = (x: unknown) => String(partOf(x)(named.by!));
+        return Array.isArray(v) ? v.map((x) => (names.has(idOf(x)) ? nameIt(x, names.get(idOf(x))) : x)) : v;
+      }
       if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
       const [step, ...rest] = steps;
       if (step === undefined) return Object.fromEntries(Object.entries(v).map(([id, x]) => [id, names.has(id) ? nameIt(x, names.get(id)) : x]));
@@ -263,19 +288,33 @@ function withNames(def: LiteDefinition, replies: Record<string, unknown>): Recor
   return out;
 }
 
-// Which ones a counting rule found (#1160), by `names`; "" for one without.
-function readNames(rule: Measure, names: string | string[] | undefined, replies: Record<string, unknown>): string[] {
+// Which ones a rule found (#1160), by `names`; "" for one without. Of one that
+// counts, those it counted; of any other, what holds each value that passes
+// its test: the disks that are nearly full, not only the fullest.
+function readNames(rule: Measure & { test?: string }, names: string | string[] | undefined, replies: Record<string, unknown>, longest = NAME_MAX): string[] {
   const where = testsOf(rule);
   if (names === undefined || where === null || !answered(rule, replies)) return [];
   const patterns = [names].flat();
   const passed = (v: unknown) => where.every((t) => passes(t, v));
   let found: (string | null)[] = [];
-  if (rule.metric !== undefined) {
+  if (rule.reduce !== "count") {
+    const test = parseTest(rule.test ?? "");
+    if ("error" in test) return [];
+    for (const path of rule.path === undefined ? [] : [rule.path].flat()) {
+      const steps = parseLitePath(path);
+      if ("error" in steps) continue;
+      const holders = readPath(replies[rule.from], steps.slice(0, -1));
+      if (holders.length === 0) continue;
+      const value = (v: unknown) => readPath(v, steps.slice(-1))[0];
+      found = holders.filter((v) => passed(value(v)) && passes(test, value(v))).map((v) => nameOf(patterns, partOf(v), longest));
+      break;
+    }
+  } else if (rule.metric !== undefined) {
     for (const source of [rule.metric].flat()) {
       const selector = parseSelector(source);
       const series = "error" in selector ? [] : (selectSeries(replies[rule.from], selector) ?? []);
       if (series.length === 0) continue;
-      found = series.filter((s) => passed(s.value)).map((s) => nameOf(patterns, (label) => (Object.hasOwn(s.labels, label) ? s.labels[label] : undefined)));
+      found = series.filter((s) => passed(s.value)).map((s) => nameOf(patterns, (label) => (Object.hasOwn(s.labels, label) ? s.labels[label] : undefined), longest));
       break;
     }
   } else {
@@ -283,7 +322,7 @@ function readNames(rule: Measure, names: string | string[] | undefined, replies:
       const steps = parseLitePath(path);
       const values = "error" in steps ? [] : readPath(replies[rule.from], steps);
       if (values.length === 0) continue;
-      found = values.filter(passed).map((v) => nameOf(patterns, partOf(v)));
+      found = values.filter(passed).map((v) => nameOf(patterns, partOf(v), longest));
       break;
     }
   }
@@ -358,6 +397,86 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
   const server = typeof id === "string" ? id.trim().slice(0, 80) : "";
   const version = versionOf(def, replies[def.probe.versionFrom ?? def.probe.from]);
   return { fields, share, trouble, ...(news.length > 0 ? { news } : {}), ...readPlaying(def, replies), ...(server ? { server } : {}), ...(version ? { version } : {}), ...(unread.length > 0 ? { unread } : {}) };
+}
+
+// What its page alone shows of the same replies (#1442): all a rule found,
+// each name whole, what's routine, and everything it watches. Exported for the
+// unit tests.
+export function mapLitePage(def: LiteDefinition, answers: Record<string, unknown>): LitePage {
+  const replies = withNames(def, answers);
+  const found = Object.fromEntries(
+    def.health.flatMap((rule, i) => {
+      const all = readNames(rule, rule.names, replies, PAGE_NAME_MAX);
+      return all.some(Boolean) ? [[i, named(all)]] : [];
+    })
+  );
+  const noted = def.noted.flatMap((rule, i) => {
+    const value = readMeasure(rule, replies);
+    const test = parseTest(rule.test);
+    if (value === undefined || "error" in test || !passes(test, value)) return [];
+    const n = asNumber(value);
+    return [{ rule: i, text: sayRule(rule.says, n !== null ? grouped.format(n) : String(value)), ...named(readNames(rule, rule.names, replies, PAGE_NAME_MAX)) }];
+  });
+  const rows = listAll(def, replies);
+  return { found, noted, ...(rows.length > 0 ? { listed: { rows: rows.slice(0, PAGE_MAX), more: Math.max(0, rows.length - PAGE_MAX) } } : {}) };
+}
+
+function named(all: string[]): LiteNamed {
+  const names = all.filter(Boolean).slice(0, PAGE_MAX);
+  return { names, more: all.length - names.length };
+}
+
+// Everything it watches (the definition's `listed`), in the service's order:
+// none of it where nothing there has a name (Uptime Kuma's page, not read).
+function listAll({ listed }: LiteDefinition, replies: Record<string, unknown>): NonNullable<LitePage["listed"]>["rows"] {
+  if (!listed || !answered(listed, replies)) return [];
+  const steps = parseLitePath(listed.path);
+  if ("error" in steps) return [];
+  const is = listed.is.map(({ where, ...state }) => ({ test: parseTest(where), ...state }));
+  const patterns = [listed.names].flat();
+  return readPath(replies[listed.from], steps).flatMap((v) => {
+    const name = nameOf(patterns, partOf(v), PAGE_NAME_MAX);
+    if (name === null) return [];
+    const state = is.find(({ test }) => !("error" in test) && passes(test, v));
+    return [{ name, says: state?.says ?? "Not checked yet", tone: state?.tone ?? "muted" }];
+  });
+}
+
+type Which = NonNullable<LiteDefinition["health"][number]["which"]>;
+
+// What its page has of a reading, with which ones each tripped rule found where
+// its card reads only how many (the definition's `which`), from the replies to
+// those requests. One that didn't answer adds nothing, and the page says so.
+// Exported for the unit tests.
+export function addWhich(def: LiteDefinition, page: LitePage, tripped: readonly number[], replies: Record<string, unknown>): LitePage {
+  const read = (which: Which | undefined): LiteNamed | null => {
+    const all = which && replies[which.from] !== undefined ? readNames({ ...which, reduce: "count" }, which.names, replies, PAGE_NAME_MAX) : [];
+    return all.length > 0 ? named(all) : null;
+  };
+  const found = tripped.flatMap((i) => {
+    const which = read(def.health[i]?.which);
+    return which ? [[i, which] as const] : [];
+  });
+  return { ...page, found: { ...page.found, ...Object.fromEntries(found) }, noted: page.noted.map((n) => ({ ...n, ...read(def.noted[n.rule]?.which) })) };
+}
+
+// Those requests, for its page: each once, and only for what tripped.
+export async function withLiteWhich(type: LiteServiceId, cfg: LiteConfig, page: LitePage, tripped: readonly number[]): Promise<LitePage> {
+  const def = LITE_CATALOG[type];
+  const wanted = [...tripped.map((i) => def.health[i]?.which), ...page.noted.map((n) => def.noted[n.rule]?.which)].flatMap((w) => w?.from ?? []);
+  if (wanted.length === 0) return page;
+  const holder = sharedHolder(type, def, cfg);
+  const replies: Record<string, unknown> = {};
+  await Promise.all(
+    [...new Set(wanted)].map(async (name) => {
+      try {
+        replies[name] = await fetchRequest(def, cfg, name, holder);
+      } catch (e) {
+        log.debug("lite integration page read failed", { type, request: name, host: hostOf(cfg.url), reason: errorReason(e) });
+      }
+    })
+  );
+  return addWhich(def, page, tripped, replies);
 }
 
 // --- Counters read as rates (#818) -----------------------------------------
@@ -969,10 +1088,13 @@ async function readAll(type: LiteServiceId, def: LiteDefinition, cfg: LiteConfig
   return replies;
 }
 
-// What the service answered to each request, before the fields read it:
-// what scripts/real-service.mjs records from a real one.
+// What the service answered to each request, its page's included, before the
+// fields read it: what scripts/real-service.mjs records from a real one.
 export async function readLiteReplies(type: LiteServiceId, cfg: LiteConfig): Promise<Record<string, unknown>> {
-  return readAll(type, LITE_CATALOG[type], cfg);
+  const def = LITE_CATALOG[type];
+  const replies = await readAll(type, def, cfg);
+  for (const { which } of [...def.health, ...def.noted]) if (which) replies[which.from] ??= await fetchRequest(def, cfg, which.from, sharedHolder(type, def, cfg));
+  return replies;
 }
 
 export async function getLiteSnapshot(type: LiteServiceId, cfg: LiteConfig): Promise<LiteSnapshot> {
@@ -983,12 +1105,12 @@ export async function getLiteSnapshot(type: LiteServiceId, cfg: LiteConfig): Pro
   const scope = `${type}\0${cfg.id ?? ""}\0${cfg.url.trim()}`;
   const replies = await readAll(type, def, cfg);
   const book = liteRateBook(scope);
-  const snapshot = mapLiteSnapshot(def, replies, book);
+  const snapshot = { ...mapLiteSnapshot(def, replies, book), page: mapLitePage(def, replies) };
   if (!book.short || rateWarmupMs <= 0) return snapshot;
   await new Promise((r) => setTimeout(r, rateWarmupMs));
   try {
     const again = await readAll(type, def, cfg);
-    return mapLiteSnapshot(def, again, liteRateBook(scope));
+    return { ...mapLiteSnapshot(def, again, liteRateBook(scope)), page: mapLitePage(def, again) };
   } catch (e) {
     // The first reading stands: it was good, only without its rates.
     log.debug("lite integration second reading failed", { type, host: hostOf(cfg.url), reason: errorReason(e) });

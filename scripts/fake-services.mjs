@@ -1444,7 +1444,9 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
     case "bazarr":
       if (bare === "/api/system/status") return { data: { bazarr_version: "1.5.2" } };
       if (bare === "/api/badges") return { episodes: 37, movies: 4, providers: 1, status: 0, announcements: 0 };
-      if (bare === "/api/system/health") return { data: [{ object: "Sonarr", issue: "Can't reach Sonarr's address" }] };
+      if (bare === "/api/system/health") return { data: [] };
+      if (bare === "/api/providers")
+        return { data: [{ name: "opensubtitlescom", status: "TooManyRequests", retry: "in 42 minutes" }, ...["gestdown", "embeddedsubtitles"].map((name) => ({ name, status: "Good", retry: "-" }))] };
       return undefined;
     case "komga":
       if (bare === "/api/v1/libraries")
@@ -1469,6 +1471,18 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       return undefined;
     case "netdata":
       if (bare === "/api/v1/info") return { version: "v2.2.6", alarms: { normal: 212, warning: 2, critical: 1 }, "hosts-available": 3 };
+      if (bare === "/api/v1/alarms") {
+        const raised = (name, chart, status, summary, value_string) => [`${chart}.${name}`, { name, chart, status, summary, info: summary, value_string, last_status_change: Math.floor(now / 1000) - 1_800 }];
+        return {
+          hostname: "nas",
+          status: true,
+          alarms: Object.fromEntries([
+            raised("disk_space_usage", "disk_space._mnt_media", "CRITICAL", "Disk /mnt/media space usage", "98.2%"),
+            raised("ram_in_use", "system.ram", "WARNING", "System memory utilization", "91.4%"),
+            raised("10min_cpu_iowait", "system.cpu", "WARNING", "System CPU iowait time", "24%"),
+          ]),
+        };
+      }
       return undefined;
     case "technitium":
       if (bare === "/api/user/session/get") return { status: "ok", info: { version: "13.4" } };
@@ -1761,9 +1775,10 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       return undefined;
     case "prowlarr":
       if (bare === "/api/v1/system/status") return { version: "1.30.2.4939" };
-      if (bare === "/api/v1/indexer") return Array.from({ length: 9 }, (_, i) => ({ id: i + 1, enable: i !== 8 }));
+      if (bare === "/api/v1/indexer")
+        return ["Linux ISOs", "Open Films", "Free Music", "Archive Books", "Podcasts", "Open Data", "Fonts", "Lectures", "Old Software"].map((name, i) => ({ id: i + 1, name, enable: i !== 8 }));
       if (bare === "/api/v1/indexerstatus") return [{ indexerId: 4, disabledTill: new Date(now + HOUR).toISOString() }];
-      if (bare === "/api/v1/health") return [{ source: "IndexerStatusCheck", type: "warning", message: "Indexers unavailable due to failures: Nyaa" }];
+      if (bare === "/api/v1/health") return [{ source: "IndexerStatusCheck", type: "warning", message: "Indexers unavailable due to failures: Archive Books" }];
       return undefined;
     case "transmission": {
       // Transmission 4.1's JSON-RPC 2.0 (RPC 6.0.0), and the RPC before it,
@@ -1803,7 +1818,18 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
             connected: true,
             stats: { download_rate: Math.round(3.1 * 1024 ** 2 * drift()), upload_rate: Math.round(410 * 1024 * drift(1)) },
             torrents: Object.fromEntries(
-              ["Downloading", "Downloading", "Seeding", "Seeding", "Seeding", "Paused", "Error"].map((state, i) => [`hash${i}`, { state }])
+              [
+                ["debian-13.2.0-amd64-netinst.iso", "Downloading"],
+                ["Night of the Living Dead (1968)", "Downloading"],
+                ["ubuntu-26.04-desktop-amd64.iso", "Seeding"],
+                ["The Cabinet of Dr. Caligari (1920)", "Seeding"],
+                ["openSUSE-Tumbleweed-NET-x86_64.iso", "Seeding"],
+                ["archlinux-2026.12.01-x86_64.iso", "Paused"],
+                ["Metropolis (1927)", "Error", "Failed to move download folder: No such file or directory"],
+              ].flatMap(([name, state, message = "OK"], i) => {
+                const [keys, { state: only }] = json.params;
+                return !only || only.includes(state) ? [[`hash${i}`, Object.fromEntries(Object.entries({ name, state, message }).filter(([k]) => keys.includes(k)))]] : [];
+              })
             ),
           },
         };
@@ -1842,7 +1868,7 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       return undefined;
     case "speedtest":
       if (bare === "/api/v1/results/latest")
-        return { data: { id: 812, ping: 11.4, download_bits: 912_400_000, upload_bits: 41_200_000, healthy: true, created_at: iso(now - 40 * MIN) } };
+        return { data: { id: 812, ping: 11.4, download_bits: 912_400_000, upload_bits: 41_200_000, status: "completed", healthy: true, created_at: iso(now - 40 * MIN) } };
       return undefined;
     case "audiobookshelf":
       if (bare === "/api/libraries") return { libraries: [{ id: "l1", name: "Audiobooks" }, { id: "l2", name: "Podcasts" }] };

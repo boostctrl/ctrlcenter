@@ -43,7 +43,7 @@ export const servarr = {
     { label: "Grabbed this week", from: "grabbed", path: "$[*]", reduce: "count", where: '.eventType == "grabbed"' },
   ],
   health: [
-    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", names: "{message}", known: "{source}" },
+    { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", well: "No health check reports an error", names: "{message}", known: "{source}" },
     // Amber, and not sent, as Sonarr's and Radarr's are (#804, #1081).
     {
       from: "health",
@@ -56,6 +56,18 @@ export const servarr = {
       names: "{message}",
       warn: true,
       alerts: false,
+    },
+  ],
+  // The routine ones, which its figure counts too (#1442).
+  noted: [
+    {
+      from: "health",
+      path: "$[*]",
+      reduce: "count",
+      where: ['.type != "ok"', '.type != "error"', `.source not in ${JSON.stringify(STOPS_DOWNLOADS)}`],
+      test: "> 0",
+      says: "{n} routine {warning|warnings}",
+      names: "{message}",
     },
   ],
 } satisfies Partial<LiteDefinitionInput>;

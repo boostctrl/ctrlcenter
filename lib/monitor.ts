@@ -23,6 +23,7 @@ import { LITE_CATALOG } from "./services/catalog";
 import { fieldKey } from "./services/catalog/schema";
 import { alertAfterMinutes, alertConditionsOn, guardedBy, integrationLabels, isLiteType, SERVICE_META } from "./services/ids";
 import type { GuardedClient } from "./services/gluetun";
+import type { LiteSnapshot } from "./services/lite";
 import { listContainers, type PortainerContainer } from "./services/portainer";
 import { resolveIntegration } from "./services/resolve";
 import { ServiceError } from "./services/http";
@@ -287,12 +288,17 @@ export function withAllowances(entries: MonitorEntry[], integrations: Integratio
 
 // Give each lighter integration the last day of its headline figure (#1441),
 // on every read as the guards are: it's recorded apart from the snapshot, and
-// grows while a snapshot is served from the cache.
+// grows while a snapshot is served from the cache. Without what its own page
+// alone has room for (#1442): no card or tile, nor the sensors and tools that
+// read this, shows it, and not all of them are an admin's
+// (lib/monitor-detail.ts takes it from the cache).
 function withDays(entries: MonitorEntry[]): MonitorEntry[] {
   return entries.map((e) => {
     if (!isLiteType(e.type) || !e.data) return e;
+    const { page: _page, ...data } = e.data as LiteSnapshot;
+    void _page;
     const day = dayLine(e.id, e.type, fieldKey(LITE_CATALOG[e.type].fields[0].label));
-    return day ? ({ ...e, data: { ...e.data, day } } as MonitorEntry) : e;
+    return { ...e, data: day ? { ...data, day } : data } as MonitorEntry;
   });
 }
 

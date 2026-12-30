@@ -1,32 +1,32 @@
 {
   "service": "netdata",
-  "version": "v2.13.0",
+  "version": "2.13.2",
   "image": "ghcr.io/netdata/netdata:stable",
   "on": "container",
-  "date": "2026-12-16",
+  "date": "2026-12-30",
   "untried": [],
   "replies": {
     "info": {
-      "version": "v2.13.0",
-      "uid": "dc5fede8-7bc4-47f0-9241-c18b60fefcd9",
+      "version": "v2.13.2",
+      "uid": "4cbdb2e6-a02e-46b0-ac2d-d32af6613f9c",
       "hosts-available": 1,
       "mirrored_hosts": [
-        "a9500b04131d"
+        "ebe50f43dc4f"
       ],
       "mirrored_hosts_status": [
         {
-          "hostname": "a9500b04131d",
+          "hostname": "ebe50f43dc4f",
           "hops": 0,
           "reachable": true,
-          "guid": "dc5fede8-7bc4-47f0-9241-c18b60fefcd9",
+          "guid": "4cbdb2e6-a02e-46b0-ac2d-d32af6613f9c",
           "node_id": null,
           "claim_id": null
         }
       ],
       "alarms": {
         "normal": 0,
-        "warning": 0,
-        "critical": 0
+        "warning": 1,
+        "critical": 1
       },
       "os_name": "unknown",
       "os_id": "unknown",
@@ -34,10 +34,6 @@
       "os_version": "unknown",
       "os_version_id": "unknown",
       "os_detection": "unknown",
-      "cores_total": "4",
-      "total_disk_space": "275318349824",
-      "cpu_freq": "2300000000",
-      "ram_total": "16868511744",
       "container_os_name": "Debian GNU/Linux",
       "container_os_id": "debian",
       "container_os_id_like": "unknown",
@@ -46,53 +42,14 @@
       "container_os_detection": "/etc/os-release",
       "is_k8s_node": "false",
       "kernel_name": "Linux",
-      "kernel_version": "6.18.44-fc-v2641",
       "architecture": "x86_64",
-      "virtualization": "kvm",
+      "virtualization": "none",
       "virt_detection": "systemd-detect-virt",
       "container": "docker",
       "container_detection": "systemd-detect-virt",
       "cloud_provider_type": "unknown",
       "cloud_instance_type": "unknown",
       "cloud_instance_region": "unknown",
-      "host_labels": {
-        "_virtualization": "kvm",
-        "_system_ram_total": "16868511744",
-        "_aclk_proxy": "none",
-        "_system_cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
-        "_cloud_instance_type": "unknown",
-        "_cloud_instance_region": "unknown",
-        "_container_detection": "systemd-detect-virt",
-        "_system_cpu_freq": "2300000000",
-        "_os_version": "unknown",
-        "_cloud_provider_type": "unknown",
-        "_kernel_version": "6.18.44-fc-v2641",
-        "_system_cores": "4",
-        "_architecture": "x86_64",
-        "_net_default_iface_ip": "172.17.0.2",
-        "_system_disk_space": "275318349824",
-        "_mqtt_version": "5",
-        "_container": "docker",
-        "_install_type": "oci",
-        "_is_k8s_node": "false",
-        "_net_default_iface": "eth0",
-        "_prebuilt_arch": "amd64",
-        "_aclk_available": "true",
-        "_virt_detection": "systemd-detect-virt",
-        "_os_name": "unknown",
-        "_aclk_ng_new_cloud_protocol": "true",
-        "_has_unstable_connection": "false",
-        "_is_parent": "false",
-        "_is_ephemeral": "false",
-        "_net_default_iface_detection": "procfs",
-        "_hw_product_type": "unknown",
-        "_hw_product_name": "unknown",
-        "_hw_sys_vendor": "unknown",
-        "_hostname": "a9500b04131d",
-        "_os": "linux",
-        "_timezone": "Etc/UTC",
-        "_abbrev_timezone": "UTC"
-      },
       "functions": {
         "netdata-streaming": {
           "help": "Shows real-time streaming connections and replication status between parent and child nodes, including connection health, data flow metrics, and ML status.",
@@ -204,6 +161,21 @@
           ],
           "priority": 33
         },
+        "systemd-list-units": {
+          "help": "View the status of systemd units",
+          "timeout": 30,
+          "version": 0,
+          "options": [
+            "GLOBAL"
+          ],
+          "tags": "top",
+          "access": [
+            "signed-in",
+            "same-space",
+            "sensitive-data"
+          ],
+          "priority": 100
+        },
         "systemd-journal": {
           "help": "View, search and analyze systemd journal entries.",
           "timeout": 60,
@@ -234,37 +206,6 @@
             "sensitive-data"
           ],
           "priority": 200
-        },
-        "systemd-list-units": {
-          "help": "View the status of systemd units",
-          "timeout": 30,
-          "version": 0,
-          "options": [
-            "GLOBAL"
-          ],
-          "tags": "top",
-          "access": [
-            "signed-in",
-            "same-space",
-            "sensitive-data"
-          ],
-          "priority": 100
-        },
-        "dem-history-status": {
-          "help": "Status of the history storage shared by RUM and synthetic monitoring: retention policy, journal size (including preallocated space) and file count, cleanup times, and any inventory, cleanup, writer or configuration reload error. It cannot show whether history is complete or how far back it reaches.",
-          "timeout": 60,
-          "version": 3,
-          "options": [
-            "GLOBAL"
-          ],
-          "tags": "dem",
-          "access": [
-            "signed-in",
-            "same-space",
-            "commercial",
-            "sensitive-data"
-          ],
-          "priority": 100
         },
         "otel-logs": {
           "help": "Query OpenTelemetry logs",
@@ -341,6 +282,65 @@
             "anonymous-data"
           ],
           "priority": 100
+        },
+        "topology:network-connections": {
+          "help": "Shows live network-connections topology with self/process/endpoint actors and ownership/socket links.",
+          "timeout": 60,
+          "version": 0,
+          "options": [
+            "GLOBAL"
+          ],
+          "tags": "top",
+          "access": [
+            "signed-in",
+            "same-space",
+            "commercial",
+            "sensitive-data"
+          ],
+          "priority": 100
+        },
+        "network-connections": {
+          "help": "Shows active network connections with protocol details, states, addresses, ports, and performance metrics.",
+          "timeout": 60,
+          "version": 0,
+          "options": [
+            "GLOBAL"
+          ],
+          "tags": "top",
+          "access": [
+            "signed-in",
+            "same-space",
+            "sensitive-data"
+          ],
+          "priority": 100
+        },
+        "dns-queries": {
+          "help": "Linux eBPF DNS query and response statistics (UDP/TCP, IPv4/IPv6)",
+          "timeout": 10,
+          "version": 0,
+          "options": [
+            "GLOBAL"
+          ],
+          "tags": "top",
+          "access": [
+            "signed-in",
+            "same-space",
+            "sensitive-data"
+          ],
+          "priority": 100
+        },
+        "sensors": {
+          "help": "Lists all hardware sensors discovered on this host, with their current readings.",
+          "timeout": 10,
+          "version": 0,
+          "options": [
+            "GLOBAL"
+          ],
+          "tags": "top",
+          "access": [
+            "anonymous-data"
+          ],
+          "priority": 100
         }
       },
       "collectors": [
@@ -353,10 +353,6 @@
           "module": "stats"
         },
         {
-          "plugin": "scripts.d",
-          "module": "jobmgr"
-        },
-        {
           "plugin": "netdata",
           "module": "pulse"
         },
@@ -365,32 +361,24 @@
           "module": "stats"
         },
         {
-          "plugin": "dem",
-          "module": "receiver"
-        },
-        {
-          "plugin": "dem",
-          "module": "chartengine"
-        },
-        {
-          "plugin": "dem",
+          "plugin": "go.d",
           "module": "jobmgr"
         },
         {
-          "plugin": "proc.plugin",
-          "module": "/proc/net/dev"
+          "plugin": "scripts.d",
+          "module": "jobmgr"
         },
         {
           "plugin": "apps.plugin",
           "module": ""
         },
         {
-          "plugin": "ml.plugin",
-          "module": "training"
+          "plugin": "proc.plugin",
+          "module": "/proc/net/dev"
         },
         {
-          "plugin": "ml.plugin",
-          "module": "detection"
+          "plugin": "cgroups.plugin",
+          "module": "/sys/fs/cgroup"
         },
         {
           "plugin": "proc.plugin",
@@ -430,11 +418,23 @@
         },
         {
           "plugin": "proc.plugin",
-          "module": "/sys/block/zram"
+          "module": "/sys/devices/system/edac/mc"
+        },
+        {
+          "plugin": "diskspace.plugin",
+          "module": ""
+        },
+        {
+          "plugin": "proc.plugin",
+          "module": "/sys/devices/pci/aer"
         },
         {
           "plugin": "proc.plugin",
           "module": "/proc/net/sockstat"
+        },
+        {
+          "plugin": "proc.plugin",
+          "module": "/proc/net/sockstat6"
         },
         {
           "plugin": "proc.plugin",
@@ -449,10 +449,6 @@
           "module": "/proc/net/stat/nf_conntrack"
         },
         {
-          "plugin": "proc.plugin",
-          "module": "/proc/net/stat/synproxy"
-        },
-        {
           "plugin": "proc",
           "module": "/proc/diskstats"
         },
@@ -465,16 +461,40 @@
           "module": "ipc"
         },
         {
-          "plugin": "cgroups.plugin",
-          "module": "/sys/fs/cgroup"
+          "plugin": "proc.plugin",
+          "module": "/sys/class/power_supply"
         },
         {
-          "plugin": "diskspace.plugin",
+          "plugin": "ml.plugin",
+          "module": "training"
+        },
+        {
+          "plugin": "ml.plugin",
+          "module": "detection"
+        },
+        {
+          "plugin": "otel-plugin",
           "module": ""
         },
         {
-          "plugin": "go.d",
-          "module": "jobmgr"
+          "plugin": "network-viewer.plugin",
+          "module": ""
+        },
+        {
+          "plugin": "proc.plugin",
+          "module": "/sys/kernel/mm/ksm"
+        },
+        {
+          "plugin": "netflow-plugin",
+          "module": ""
+        },
+        {
+          "plugin": "debugfs",
+          "module": "sensors"
+        },
+        {
+          "plugin": "timex.plugin",
+          "module": ""
         }
       ],
       "cloud-enabled": true,
@@ -492,7 +512,7 @@
       "release-channel": "stable",
       "notification-methods": null,
       "exporting-enabled": false,
-      "exporting-connectors": null,
+      "exporting-connectors": "",
       "allmetrics-prometheus-used": 0,
       "allmetrics-shell-used": 0,
       "allmetrics-json-used": 0,
@@ -515,6 +535,96 @@
         "anomaly-detection-query-duration": 300,
         "hosts-to-skip": "!*",
         "charts-to-skip": "anomaly_detection.* netdata.*"
+      }
+    },
+    "raised": {
+      "hostname": "ebe50f43dc4f",
+      "latest_alarm_log_unique_id": 1798641163,
+      "status": true,
+      "now": 1798641156,
+      "alarms": {
+        "system.uptime.ctrlcenter_critical": {
+          "id": 1798641156,
+          "config_hash_id": "fdb6e9a5-4003-43bd-b105-5706e57770fe",
+          "name": "ctrlcenter_critical",
+          "chart": "system.uptime",
+          "class": "Unknown",
+          "component": "Unknown",
+          "type": "Unknown",
+          "active": true,
+          "disabled": false,
+          "silenced": false,
+          "exec": "/usr/libexec/netdata/plugins.d/alarm-notify.sh",
+          "recipient": "root",
+          "source": "line=1,file=/etc/netdata/health.d/ctrlcenter.conf",
+          "units": "seconds",
+          "summary": "The machine is up",
+          "info": "Up for this long",
+          "status": "CRITICAL",
+          "last_status_change": 1798641155,
+          "last_updated": 1798641156,
+          "next_update": 1798641157,
+          "update_every": 1,
+          "delay_up_duration": 0,
+          "delay_down_duration": 0,
+          "delay_max_duration": 0,
+          "delay_multiplier": 1,
+          "delay": 0,
+          "delay_up_to_timestamp": 1798641155,
+          "warn_repeat_every": "0",
+          "crit_repeat_every": "0",
+          "value_string": "22 days 14:59:44",
+          "last_repeat": "0",
+          "times_repeat": 0,
+          "calc": "$uptime",
+          "calc_parsed": "${uptime}",
+          "crit": "$this > 0",
+          "crit_parsed": "(${this} > 0)",
+          "green": null,
+          "red": null,
+          "value": 1954784.023
+        },
+        "system.uptime.ctrlcenter_warning": {
+          "id": 1798641157,
+          "config_hash_id": "9fbc42e4-98b7-4887-8cbe-9c3aebfb1a2d",
+          "name": "ctrlcenter_warning",
+          "chart": "system.uptime",
+          "class": "Unknown",
+          "component": "Unknown",
+          "type": "Unknown",
+          "active": true,
+          "disabled": false,
+          "silenced": false,
+          "exec": "/usr/libexec/netdata/plugins.d/alarm-notify.sh",
+          "recipient": "root",
+          "source": "line=10,file=/etc/netdata/health.d/ctrlcenter.conf",
+          "units": "seconds",
+          "summary": "",
+          "info": "Up for this long",
+          "status": "WARNING",
+          "last_status_change": 1798641155,
+          "last_updated": 1798641156,
+          "next_update": 1798641157,
+          "update_every": 1,
+          "delay_up_duration": 0,
+          "delay_down_duration": 0,
+          "delay_max_duration": 0,
+          "delay_multiplier": 1,
+          "delay": 0,
+          "delay_up_to_timestamp": 1798641155,
+          "warn_repeat_every": "0",
+          "crit_repeat_every": "0",
+          "value_string": "22 days 14:59:44",
+          "last_repeat": "0",
+          "times_repeat": 0,
+          "calc": "$uptime",
+          "calc_parsed": "${uptime}",
+          "warn": "$this > 0",
+          "warn_parsed": "(${this} > 0)",
+          "green": null,
+          "red": null,
+          "value": 1954784.023
+        }
       }
     }
   }

@@ -33,6 +33,6 @@ export const sabnzbd = defineLite({
   ],
   health: [
     { from: "queue", path: "$.queue.paused", test: "== true", says: "Downloads are paused", well: "Downloads aren't paused", warn: true },
-    { from: "warnings", path: "$.warnings[*]", reduce: "count", test: "> 0", says: "{n} {warning|warnings}", well: "It has no warnings", warn: true },
+    { from: "warnings", path: "$.warnings[*]", reduce: "count", test: "> 0", says: "{n} {warning|warnings}", well: "It has no warnings", names: "{text}", warn: true },
   ],
 });

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { LITE_CATALOG, LITE_IDS, type LiteServiceId } from ".";
-import { mapLiteSnapshot } from "../lite";
+import { addWhich, mapLitePage, mapLiteSnapshot } from "../lite";
 import { owed, readPaths } from "./__tests__/fixed-paths";
 import { RECIPES, UNCHECKED } from "../../../scripts/real-service.mjs";
 
@@ -60,13 +60,35 @@ describe("the catalogue, checked against the real services", () => {
     expect(names("peanut")).toEqual(["rack", "rack", "garage", "cellar"]);
     // By its id in the heartbeats, and named by the status page (#1482).
     expect(names("uptimekuma")).toEqual(["Nothing there"]);
-    // What an *arr's checks say (#1081), an indexer having no name in the
-    // list of those set aside.
-    expect(names("prowlarr")).toEqual([undefined, "All indexers are unavailable due to failures"]);
+    // What an *arr's checks say (#1081), and the indexers set aside, by the
+    // name the list of them all has (#1442).
+    expect(names("prowlarr")).toEqual(["Nothing there", "All indexers are unavailable due to failures"]);
     expect(names("lidarr")).toEqual([
       "No indexers available with RSS sync enabled, Lidarr will not grab new releases automatically",
       expect.stringMatching(/^No download client is available; No indexers available with Automatic Search enabled, /),
     ]);
+  });
+
+  // #1442: which ones a problem is about, where its card only counts them.
+  it("says on its page which ones a real service's problem is about", () => {
+    const page = (id: LiteServiceId) => {
+      const def = LITE_CATALOG[id];
+      const { replies } = recordings.find((r) => r.service === id);
+      const { trouble } = mapLiteSnapshot(def, replies);
+      const { found, noted } = addWhich(def, mapLitePage(def, replies), trouble.map((t) => t.rule), replies);
+      return { wrong: trouble.map((t) => [t.text, found[t.rule]?.names]), routine: noted.map((n) => [n.text, n.names]) };
+    };
+    expect(page("netdata")).toEqual({
+      wrong: [["1 critical alert", [expect.stringMatching(/^The machine is up: \d+ days /)]]],
+      routine: [["1 warning", [expect.stringMatching(/^Up for this long: \d+ days /)]]],
+    });
+    expect(page("bazarr").wrong).toEqual([
+      ["2 health warnings", ["Missing languages profile: You must create at least one languages profile and assign it to your content.", expect.stringMatching(/^Host name checking disabled: .{200}/)]],
+      ["1 provider is resting", ["yifysubtitles: TooManyRequests, back in 23 years"]],
+    ]);
+    expect(page("deluge").wrong).toEqual([["1 torrent has errored", ["Broken torrent: Permission denied"]]]);
+    expect(page("sabnzbd").wrong).toEqual([["1 warning", ["Invalid NZB file cut-short.nzb, skipping (error: no element found: line 1, column 134)"]]]);
+    expect(page("lidarr").wrong[0][1]).toEqual(["No indexers available with RSS sync enabled, Lidarr will not grab new releases automatically"]);
   });
 
   // #1419: a scan that isn't what it says it is, by its file's name.

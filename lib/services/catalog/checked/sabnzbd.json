@@ -1,26 +1,26 @@
 {
   "service": "sabnzbd",
-  "version": "5.2.0",
+  "version": "5.2.1",
   "image": "ghcr.io/linuxserver/sabnzbd:latest",
   "on": "container",
-  "date": "2026-12-16",
+  "date": "2026-12-30",
   "untried": [],
   "replies": {
     "queue": {
       "queue": {
-        "version": "5.2.0",
+        "version": "5.2.1",
         "paused": false,
         "pause_int": "0",
         "paused_all": false,
-        "diskspace1": "46.83",
-        "diskspace2": "46.83",
-        "diskspace1_norm": "46.8 G",
-        "diskspace2_norm": "46.8 G",
-        "diskspacetotal1": "251.97",
-        "diskspacetotal2": "251.97",
+        "diskspace1": "440.83",
+        "diskspace2": "440.83",
+        "diskspace1_norm": "440.8 G",
+        "diskspace2_norm": "440.8 G",
+        "diskspacetotal1": "937.53",
+        "diskspacetotal2": "937.53",
         "speedlimit": "0",
         "speedlimit_abs": "0",
-        "have_warnings": "0",
+        "have_warnings": "1",
         "finishaction": null,
         "quota": "0 B",
         "have_quota": false,
@@ -44,7 +44,14 @@
       }
     },
     "warnings": {
-      "warnings": []
+      "warnings": [
+        {
+          "type": "WARNING",
+          "text": "Invalid NZB file cut-short.nzb, skipping (error: no element found: line 1, column 134)",
+          "time": 1798641191,
+          "origin": "object.py432"
+        }
+      ]
     }
   }
 }

@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type LiteConfig,
+  addWhich,
   fillBody,
   forgetLiteCounters,
   forgetLiteSessions,
   getLiteSnapshot,
   isOlder,
   liteRateBook,
+  mapLitePage,
   mapLiteSnapshot,
   probeLite,
   readMeasure,
@@ -471,6 +473,63 @@ describe("reading values", () => {
   });
 });
 
+// #1442: what a page has room for, and its card hasn't.
+describe("what its page alone is given", () => {
+  const thing = def({
+    requests: { main: { path: "/main" }, which: { path: "/which" } },
+    fields: [{ label: "Failing", from: "main", path: "$.failing" }],
+    health: [
+      { from: "main", path: "$.down[*]", reduce: "count", test: "> 0", says: "{n} down", names: "{name}" },
+      { from: "main", path: "$.failing", test: "> 0", says: "{n} failing", which: { from: "which", path: "$[*]", where: ".ok == false", names: ["{name}: {why}", "{name}"] } },
+    ],
+    noted: [{ from: "main", path: "$.routine", test: "> 0", says: "{n} routine" }],
+    listed: {
+      title: "Things",
+      from: "main",
+      path: "$.all[*]",
+      names: "{name}",
+      is: [
+        { where: ".up == true", says: "Up", tone: "up" },
+        { where: ".up == false", says: "Down", tone: "down" },
+      ],
+    },
+  });
+
+  it("is everything a rule found, each name whole but for a log's length", () => {
+    const names = [...Array.from({ length: 199 }, (_, i) => `n${i}`), "x".repeat(250), "y", "z"];
+    const answers = { main: { down: names.map((name) => ({ name })), failing: 0 } };
+    const { found } = mapLitePage(thing, answers);
+    expect(found[0].names).toHaveLength(200);
+    expect(found[0].names[199]).toBe("x".repeat(250));
+    expect(found[0].more).toBe(2);
+    // Its card and its alerts go by what they always did.
+    expect(mapLiteSnapshot(thing, answers).trouble[0]).toMatchObject({ text: "202 down", names: "n0, n1, n2 and 199 more" });
+    expect(mapLitePage(thing, { main: { down: [{ name: "w".repeat(999) }] } }).found[0].names[0]).toHaveLength(300);
+  });
+
+  it("is what's routine and everything it watches too, how each is", () => {
+    const page = mapLitePage(thing, { main: { routine: 2, all: [{ name: "a", up: true }, { name: "b", up: false }, { name: "c" }, { up: true }] } });
+    expect(page.noted).toEqual([{ rule: 0, text: "2 routine", names: [], more: 0 }]);
+    expect(page.listed).toEqual({
+      rows: [
+        { name: "a", says: "Up", tone: "up" },
+        { name: "b", says: "Down", tone: "down" },
+        { name: "c", says: "Not checked yet", tone: "muted" },
+      ],
+      more: 0,
+    });
+    expect(mapLitePage(thing, { main: { routine: 0, all: [] } })).toEqual({ found: {}, noted: [] });
+  });
+
+  it("names by another request only what a rule it's for found, and nothing where that didn't answer", () => {
+    const page = mapLitePage(thing, { main: { failing: 2 } });
+    const which = [{ name: "a", ok: false, why: "timed out" }, { name: "b", ok: false }, { name: "c", ok: true }];
+    expect(addWhich(thing, page, [1], { which }).found).toEqual({ 1: { names: ["a: timed out", "b"], more: 0 } });
+    expect(addWhich(thing, page, [], { which }).found).toEqual({});
+    expect(addWhich(thing, page, [1], {}).found).toEqual({});
+  });
+});
+
 // Review fixes on #755.
 // #1160: "20 servers are down behind it", and which ones only in Traefik.
 describe("naming what a rule found", () => {
@@ -524,8 +583,31 @@ describe("naming what a rule found", () => {
     expect(names(d, parsePrometheus('up{service="api@file"} 0\nup{service="web@docker"} 1\nup{job="node"} 0\n'))).toBe("api@file, node");
   });
 
-  it("is refused of a rule that counts nothing, or a pattern without a part", () => {
-    expect(() => rule({ reduce: "sum" })).toThrow(/only a rule that counts/);
+  // #1442: Glances' disks, of which its figure is the fullest one's.
+  it("reads what holds each value that trips a rule that doesn't count", () => {
+    const d = rule({ path: ["$.data[*].percent", "$[*].percent"], where: undefined, reduce: "max", test: ">= 95", says: "A disk is nearly full ({n}%)", names: ["{mnt_point}", "{device_name}"] });
+    const disks = [{ mnt_point: "/", percent: 41 }, { mnt_point: "/media", percent: 97 }, { device_name: "sdb1", percent: 95 }];
+    for (const answer of [disks, { data: disks }]) expect(mapLiteSnapshot(d, { main: answer }).trouble).toMatchObject([{ text: "A disk is nearly full (97%)", found: ["/media", "sdb1"] }]);
+    // What says why, beside a value of its own.
+    const failed = rule({ path: "$.data.status", where: undefined, reduce: "first", test: '== "failed"', says: "The last test failed", names: "{data.message}" });
+    expect(names(failed, { data: { status: "failed", data: { message: "No route to host" } } })).toBe("No route to host");
+    expect(names(failed, { data: { status: "completed", data: { message: "No route to host" } } })).toBeUndefined();
+  });
+
+  // #1442: Prowlarr's failing indexers say an id, in a list of their own.
+  it("takes a name from another answer, by the id a listed thing says", () => {
+    const d = def({
+      requests: { main: { path: "/failing", named: { at: "$", by: "indexerId", from: "all", path: "$[*]", id: "id", name: "name" } }, all: { path: "/all", optional: true } },
+      health: [{ from: "main", path: "$[*]", reduce: "count", test: "> 0", says: "{n} failing", names: "{name}" }],
+    });
+    const failing = [{ indexerId: 4 }, { indexerId: 9 }];
+    expect(mapLiteSnapshot(d, { main: failing, all: [{ id: 4, name: "Books" }] }).trouble[0]).toMatchObject({ names: "Books and 1 more", found: ["Books", ""] });
+    expect(mapLiteSnapshot(d, { main: failing }).trouble[0].names).toBeUndefined();
+  });
+
+  it("is refused of a rule that adds up, or a pattern without a part", () => {
+    expect(() => rule({ path: "$[*].size", reduce: "sum" })).toThrow(/adds nothing up/);
+    expect(() => rule({ reduce: "max" })).toThrow(/ends in a name/);
     expect(() => rule({ names: "name" })).toThrow(/a pattern of/);
     expect(() => rule({ names: "{name" })).toThrow(/a pattern of/);
   });
@@ -835,6 +917,11 @@ describe("tests on values", () => {
     const kept = ["IndexerRssCheck", "indexerrsscheck", "IndexerCheck", "DownloadClientCheck", 3, "3", null].filter((s) => passes(source, { source: s }));
     expect(kept).toEqual(["IndexerRssCheck", "DownloadClientCheck", 3]);
     expect(passes(source, {})).toBe(false);
+    // And none of them (#1442): one that says no source is none of those.
+    const other = parseTest('.source not in ["IndexerRssCheck", "DownloadClientCheck"]');
+    if ("error" in other) throw new Error(other.error);
+    expect(["IndexerRssCheck", "UpdateCheck", undefined].map((s) => passes(other, { source: s }))).toEqual([false, true, true]);
+    expect(passes(other, {})).toBe(true);
     for (const wrong of ["in []", "in [", 'in "a"', "in [{}]", "in [null]"]) expect(parseTest(wrong), wrong).toHaveProperty("error");
     expect(() => def({ health: [{ from: "main", path: "$[*]", reduce: "count", where: ".a in b", test: "> 0", says: "x" }] })).toThrow(/a test/);
   });
