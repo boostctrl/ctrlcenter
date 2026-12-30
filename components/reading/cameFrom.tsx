@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { usePathname } from "next/navigation";
 import { BackLink } from "@/components/kit/SitePage";
 import { SiteLink, useSiteHref } from "@/components/SiteHref";
@@ -34,8 +34,12 @@ export function StoriesOnBoard({ href, name, children }: Omit<CameFrom, "back"> 
 let going: { to: string; from: CameFrom } | null = null;
 const pathOf = (href: string) => new URL(href, window.location.href).pathname;
 
-const KEY = "storyFrom";
-const kept = (): string => JSON.stringify((window.history.state as Record<string, unknown> | null)?.[KEY] ?? null);
+// What this page's entry in the browser's history has by `key`, as the text of
+// it, and putting something there beside what the router keeps in it.
+const kept = (key: string): string => JSON.stringify((window.history.state as Record<string, unknown> | null)?.[key] ?? null);
+const keep = (key: string, value: unknown) => window.history.replaceState({ ...window.history.state, [key]: value }, "");
+const FROM = "storyFrom";
+const LEFT = "storyLeft";
 const never = () => () => {};
 
 // Where this page's story was opened from; null for one opened by its address.
@@ -44,24 +48,42 @@ function useCameFrom(): CameFrom | null {
   const raw = useSyncExternalStore(
     never,
     // As the page first draws, the history isn't at it yet.
-    () => (going?.to === here ? JSON.stringify(going.from) : kept()),
+    () => (going?.to === here ? JSON.stringify(going.from) : kept(FROM)),
     () => "null"
   );
   useEffect(() => {
     if (going?.to === here) going = null;
     // The router writes an entry afresh when the page is asked for again, and
     // leaves this out.
-    if (raw !== "null" && kept() !== raw) window.history.replaceState({ ...window.history.state, [KEY]: JSON.parse(raw) }, "");
+    if (raw !== "null" && kept(FROM) !== raw) keep(FROM, JSON.parse(raw));
   });
   return useMemo(() => JSON.parse(raw) as CameFrom | null, [raw]);
 }
 
-// For a story's link in a list: what's done as it's followed here.
-export function useSetsOff(page: string | undefined): () => void {
+// For a story's link in a list, by its page here: what's done as it's followed,
+// and the link itself. Back on the list, it's where it was on the screen when it
+// was pressed, with the keyboard on it. The browser sees to the place while the
+// list is still in memory, and not once the story has been reloaded, as a phone
+// does with a page that was put away.
+export function useSetsOff(page: string | undefined): { ref: RefObject<HTMLAnchorElement | null>; onNavigate: () => void } {
   const board = useContext(BoardContext);
   const siteHref = useSiteHref();
-  return () => {
-    if (page) going = { to: pathOf(siteHref(page)), from: { ...(board ?? { ...READING, href: `${READING.href}${window.location.search}` }), back: 1 } };
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const left = JSON.parse(kept(LEFT)) as { page: string; top: number } | null;
+    if (!ref.current || !left || left.page !== page) return;
+    keep(LEFT, undefined);
+    const off = ref.current.getBoundingClientRect().top - left.top;
+    if (Math.abs(off) > 8) window.scrollBy({ top: off, behavior: "instant" });
+    ref.current.focus({ preventScroll: true });
+  }, [page]);
+  return {
+    ref,
+    onNavigate: () => {
+      if (!page || !ref.current) return;
+      going = { to: pathOf(siteHref(page)), from: { ...(board ?? { ...READING, href: `${READING.href}${window.location.search}` }), back: 1 } };
+      keep(LEFT, { page, top: Math.round(ref.current.getBoundingClientRect().top) });
+    },
   };
 }
 

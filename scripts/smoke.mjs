@@ -2884,26 +2884,32 @@ async function storyTaps(say) {
     await library.scrollIntoViewIfNeeded();
     await p.waitForTimeout(500);
     if (asked.length > 0) say(`${from} asked for ${asked.length} stories before one was pressed`);
-    // Where the page is as it's pressed: a tap moves it first, from under the
-    // bar at a phone's foot.
-    await p.evaluate(() => document.addEventListener("click", () => (window.pressedAt = window.scrollY), true));
+    // Where the story is on the screen as it's pressed: a tap can move the page
+    // first, from under the bar at a phone's foot, and a list drawn afresh has a
+    // story that's been read further down: near enough its foot, by the hour
+    // this runs at, that the page can't scroll as far as that place.
+    const where = (el) => ({ top: Math.round(el.getBoundingClientRect().top), atEnd: document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 2 });
+    await p.evaluate(() => document.addEventListener("click", (e) => (window.pressedAt = e.target.closest("[data-story]")?.getBoundingClientRect().top ?? window.pressedAt), true));
     // Back, and the page's own way back, from the story and from the one after it.
-    for (const way of ["Back", "its link", "its link, a story on"]) {
+    for (const way of ["Back", "its link", "its link, a story on and reloaded"]) {
       await library.tap();
       await p.getByRole("heading", { level: 1, name: /^Library extends/ }).waitFor({ timeout: 10_000 });
-      const at = await p.evaluate(() => window.pressedAt);
+      const at = await p.evaluate(() => Math.round(window.pressedAt));
       if (way === "Back") await p.goBack();
       else {
-        if (way.endsWith("on")) {
+        if (way.endsWith("reloaded")) {
           await p.getByRole("navigation", { name: "Next and previous stories" }).getByRole("link").first().tap();
           await p.getByRole("heading", { level: 1, name: /^Library extends/ }).waitFor({ state: "detached", timeout: 10_000 });
+          // As a phone does with a page that was put away.
+          await p.reload({ waitUntil: "networkidle" });
         }
         await p.locator("main header").getByRole("link", { name: from === "/reading" ? "Reading" : "Hallway", exact: true }).tap();
       }
       await library.waitFor({ timeout: 10_000 });
       await p.waitForTimeout(500);
-      const back = await p.evaluate(() => window.scrollY);
-      if (Math.abs(back - at) > 5) say(`back from a story by ${way}, ${from} is at ${back}px and was at ${at}px`);
+      const back = await library.evaluate(where);
+      const asNear = back.atEnd && back.top > at && back.top < 844;
+      if (Math.abs(back.top - at) > 9 && !asNear) say(`back from a story by ${way}, ${from} has it ${back.top}px down the screen, and it was ${at}px`);
       if (new URL(p.url()).pathname !== from) say(`back from a story by ${way} is ${p.url()}, not ${from}`);
     }
     const dimmed = from === "/reading" ? p.locator("main li[data-read], main [data-read]").filter({ hasText: "Library extends" }) : p.getByRole("link", { name: /^Library extends.*, read/ });

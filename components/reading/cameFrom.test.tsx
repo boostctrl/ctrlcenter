@@ -100,12 +100,49 @@ it("leads back to Reading as it was, and to its top from a story opened by its a
   expect(went).toHaveBeenLastCalledWith(-1);
 });
 
-it("is put back in the history when the router writes its entry without it", () => {
+it("has the list where it was, and the keyboard on the story, when the list is drawn afresh", () => {
+  const top = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 300 } as DOMRect);
+  const by = vi.fn();
+  vi.stubGlobal("scrollBy", by);
+  render(link());
+  expect(by).not.toHaveBeenCalled();
+  press("Park reopens");
+  const list: unknown = window.history.state;
+  open(STORY);
+  cleanup();
+  window.history.replaceState(list, "", "/reading");
+  top.mockReturnValue({ top: 1_700 } as DOMRect);
+  render(link());
+  expect(by).toHaveBeenCalledWith({ top: 1_400, behavior: "instant" });
+  expect(document.activeElement).toBe(screen.getByRole("link"));
+  // Once: a reload later leaves it where the reader has gone since.
+  cleanup();
+  render(link());
+  expect(by).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
+});
+
+it("goes as near as the list's end lets it, and leaves it there", () => {
+  let top = 364;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ top }) as DOMRect);
+  // Read since, the story is near the foot of a page that has 925 to scroll.
+  const by = vi.fn(({ top: far }: { top: number }) => void (top -= Math.min(far, 925)));
+  vi.stubGlobal("scrollBy", by);
   render(link());
   press("Park reopens");
+  const list: unknown = window.history.state;
   open(STORY);
-  const entry: unknown = window.history.state;
-  expect(entry).toMatchObject({ storyFrom: { name: "Reading", back: 1 } });
+  cleanup();
+  window.history.replaceState(list, "", "/reading");
+  top = 1_330;
+  const { rerender } = render(link());
+  expect(top).toBe(405);
+  expect(document.activeElement).toBe(screen.getByRole("link"));
+  // Not tried again as the list is drawn again, under someone who reads on.
+  rerender(link());
+  window.dispatchEvent(new Event("resize"));
+  expect(by).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
 });
 
 it("stays under View as", () => {

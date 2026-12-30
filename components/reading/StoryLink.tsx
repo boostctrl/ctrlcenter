@@ -20,7 +20,7 @@ export default function StoryLink({ story, onSite, className, none, children }: 
     return (
       // Not made ready ahead of a press: it cost two requests a story, for a
       // list of sixty, and a story opened no sooner for them.
-      <SiteLink href={place.page} prefetch={false} className={className} data-story onNavigate={setsOff}>
+      <SiteLink href={place.page} prefetch={false} className={className} data-story {...setsOff}>
         {children}
         <OnItsWay />
       </SiteLink>
