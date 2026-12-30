@@ -37,6 +37,7 @@ here.
 - **The calendar says what it isn't showing** (#1476): a day tells you what a switched-off calendar has on it, and its forecast is for your own place. A wide month card lists what's next beside the month, and says which color is which.
 - **A wall screen's week says the chance of rain** (#1476), and a tablet shows a Portainer or TrueNAS container's name in full.
 - **An app's status page is shorter on a phone** (#1477), its uptime a line for each range. The tabs in Boards & widgets say which boards are empty and which only admins see.
+- **A wide Media card with one or two titles** (#1478) gives them its width, in place of a poster at one end.
 
 ### Fixed
 

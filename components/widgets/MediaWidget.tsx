@@ -65,6 +65,9 @@ export default function MediaWidget({
   const [atEnd, setAtEnd] = useState(false);
   const onScroll = (e: UIEvent<HTMLElement>) => setAtEnd(e.currentTarget.scrollLeft + e.currentTarget.clientWidth >= e.currentTarget.scrollWidth - 8);
   const unlisted = Math.max(0, cards.length - LISTED) + more;
+  // One or two on a wide card share its width, each with its words beside its
+  // poster: a row of posters left most of it empty (#1478).
+  const few = cards.length + more <= 2;
   return (
     <section>
       {showTitle && (
@@ -126,9 +129,9 @@ export default function MediaWidget({
                 aria-label={overflows ? title : undefined}
                 className={`outline-none @lg:overflow-x-auto @lg:overscroll-x-contain @lg:scroll-px-[var(--card-pad,1.5rem)] @lg:pb-2 @lg:[scrollbar-color:color-mix(in_srgb,var(--fg)_35%,transparent)_transparent] @lg:[scrollbar-width:thin] ${overflows && !atEnd ? "@lg:[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]" : ""}`}
               >
-                <ul data-rows className="flex flex-col gap-3 @lg:w-max @lg:flex-row @lg:items-start @lg:gap-4 @lg:px-[var(--card-pad,1.5rem)] @max-lg:[:not(.widget-sized)>section_&>li:nth-child(n+6)]:hidden">
+                <ul data-rows className={`flex flex-col gap-3 @lg:flex-row @lg:px-[var(--card-pad,1.5rem)] ${few ? "@lg:items-center @lg:gap-6" : "@lg:w-max @lg:items-start @lg:gap-4"} @max-lg:[:not(.widget-sized)>section_&>li:nth-child(n+6)]:hidden`}>
                   {cards.map((c) => (
-                    <Title key={c.key} card={c} kind={kind} now={now} />
+                    <Title key={c.key} card={c} kind={kind} now={now} few={few} />
                   ))}
                   {more > 0 && <li className="hidden w-24 shrink-0 self-center text-sm text-ink-60 @lg:block">And {more} more.</li>}
                 </ul>
@@ -146,20 +149,21 @@ export default function MediaWidget({
   );
 }
 
-function Title({ card, kind, now }: { card: MediaCard; kind: ShelfKind; now: number }) {
+function Title({ card, kind, now, few }: { card: MediaCard; kind: ShelfKind; now: number; few: boolean }) {
   const sub = mediaDetail(card, kind);
+  const wide = few ? "@lg:flex-1 @lg:gap-5" : "@lg:w-32 @lg:shrink-0 @lg:flex-col @lg:items-stretch @lg:gap-2 @lg:[.widget-short_&]:w-[calc(var(--short-poster)+10rem)]";
   return (
     // At a height with no room under a poster for its words, they're beside it,
     // and it's as tall as there is room for (--short-poster, #1246).
-    <li className="flex min-w-0 items-center gap-3 @lg:w-32 @lg:shrink-0 @lg:flex-col @lg:items-stretch @lg:gap-2 @lg:[.widget-short_&]:w-[calc(var(--short-poster)+10rem)] @lg:[.widget-short_&]:flex-row @lg:[.widget-short_&]:items-center @lg:[.widget-short_&]:gap-3">
+    <li className={`flex min-w-0 items-center gap-3 ${wide} @lg:[.widget-short_&]:flex-row @lg:[.widget-short_&]:items-center @lg:[.widget-short_&]:gap-3`}>
       {/* On the narrowest cards the words have the room. */}
-      <div className="w-12 shrink-0 @max-[11rem]:hidden @lg:w-auto @lg:[.widget-short_&]:w-[var(--short-poster)]">
+      <div className={`w-12 shrink-0 @max-[11rem]:hidden ${few ? "@lg:w-28" : "@lg:w-auto"} @lg:[.widget-short_&]:w-[var(--short-poster)]`}>
         <Poster src={card.poster} name={card.name} />
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
         {/* No heading, as a feed card's headlines aren't: with the card's
             own off, a tall card took its name from the first (SizedCell). */}
-        <p title={card.name} className="line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-none">
+        <p title={card.name} className={`line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-none ${few ? "@lg:text-base" : ""}`}>
           {card.name}
         </p>
         {sub && (

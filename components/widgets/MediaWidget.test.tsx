@@ -47,6 +47,20 @@ describe("a card of the Media page's", () => {
     expect(href()).toBe("/admin/view-as/sam/media#coming-soon");
   });
 
+  // #1478: one poster at the left of a wide card, and the rest of it empty.
+  it("gives one or two titles a wide card's width, and more of them a row of posters", () => {
+    const wide = (cards: MediaCard[], more = 0) => {
+      const { unmount } = render(<MediaWidget type="mediaFilms" title="Films coming" cards={cards} more={more} />);
+      const classes = screen.getAllByRole("listitem")[0].className.split(" ");
+      unmount();
+      return [classes.includes("@lg:flex-1"), classes.includes("@lg:w-32")];
+    };
+    expect(wide([film(1)])).toEqual([true, false]);
+    expect(wide([film(1), film(2)])).toEqual([true, false]);
+    expect(wide([film(1), film(2), film(3)])).toEqual([false, true]);
+    expect(wide([film(1), film(2)], 4)).toEqual([false, true]);
+  });
+
   // #1202's try-out: five of six, and twelve of thirteen, with nothing to
   // say so. CSS shows the one that fits the card: the row's, the list's, and
   // the list's at a set height, which lists all it has.
