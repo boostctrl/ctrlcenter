@@ -3997,9 +3997,15 @@ h3,
   background: none;
   font-size: inherit;
 }
-/* A picture's own size gives it its room before it's here. */
+/* A picture's own size gives it its room before it's here, and a guess does
+   until then where the story doesn't say it (data-guess). */
 .story-text img {
   border-radius: var(--control-radius);
+}
+.story-text img[data-guess] {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 /* One among words, a face say, stays in its line. */
 .story-text :is(p, li, td, th) img {
@@ -4011,6 +4017,9 @@ h3,
   font-size: 0.875rem;
   line-height: 1.5;
   @apply text-ink-60;
+}
+.story-text [data-wide] {
+  overflow-x: auto;
 }
 .story-text table {
   font-size: 0.9em;

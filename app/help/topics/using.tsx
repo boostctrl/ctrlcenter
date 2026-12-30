@@ -714,6 +714,14 @@ export function Pages() {
             It&apos;s in the menu once a board you can open has a feed
             card.
           </li>
+          <li>
+            A story can be read here, on a page of its own: its text where its
+            feed carries it, with its pictures, then the stories before and
+            after it. <strong>Open the original</strong> leads to its own
+            site, which is where the rest is when its feed has only a summary.
+            Opening a story marks it read, and <strong>Mark as unread</strong>{" "}
+            under its title takes that back.
+          </li>
         </ul>
       </Part>
     </>

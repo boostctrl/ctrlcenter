@@ -34,7 +34,8 @@ page, and a home dashboard for the whole house, in one container.
 - **Gives the household its own pages.** The weather by the hour and for the
   week; a calendar with your events, public holidays, countdowns and the moon;
   Media, with what's new on Plex and Jellyfin and what's coming from Sonarr
-  and Radarr; and Reading, with every feed's stories in one list.
+  and Radarr; and Reading, with every feed's stories in one list, to read there
+  when a feed carries their text.
 - **Fits your household.** Accounts with two-factor and passkeys, several
   boards, a kiosk for the tablet on the wall, and your own sign-in provider if
   you have one.

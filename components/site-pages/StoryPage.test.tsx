@@ -1,40 +1,54 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ViewAsAccount } from "@/components/SiteHref";
 import { READ_KEY } from "@/components/reading/store";
-import StoryPage, { NoStory, type StoryOnPage } from "./StoryPage";
+import type { ArticleElement } from "@/lib/article";
+import type { NoText, Story, StoryText } from "@/lib/story";
+import StoryPage, { NoStory } from "./StoryPage";
 
 // A story read in the app (#1430): what the page says of it, what opening it
-// remembers, and what it says when there's no text or no story.
+// remembers and asks for, and what it says when there's no text or no story.
 
 const NOW = Date.UTC(2026, 11, 30, 15);
-const story: StoryOnPage = {
+const words = (text: string): ArticleElement => ({ tag: "p", children: [text] });
+const story: Story = {
+  id: "park",
   key: "https://news.example/park",
   title: "Riverside park reopens",
   url: "https://news.example/park",
   publishedAt: NOW - 86_400_000,
   author: "Dana Whitfield",
   feed: "Local news",
+  summary: "The park is open again.",
+  text: { article: { nodes: [words("Two years after the flood.")] }, lang: "en", dir: "ltr" },
   newer: { id: "newer", title: "Library extends its hours" },
   older: { id: "older", title: "Snow on Thursday" },
 };
-const page = (over: Partial<StoryOnPage> = {}, text: React.ReactNode = <p>Two years after the flood.</p>) => (
-  <StoryPage card="news" story={{ ...story, ...over }} now={NOW} bar={null}>
-    {text}
-  </StoryPage>
-);
+const page = (over: Partial<Story> = {}) => <StoryPage card="news" story={{ ...story, ...over }} now={NOW} bar={null} />;
+const none = (why: NoText, over: Partial<Story> = {}) => page({ text: { none: why }, ...over });
 const readHere = () => JSON.parse(window.localStorage.getItem(READ_KEY) ?? "[]") as string[];
 
-beforeEach(() => window.localStorage.clear());
-afterEach(cleanup);
+const asked = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+beforeEach(() => {
+  window.localStorage.clear();
+  asked.mockReset();
+  vi.stubGlobal("fetch", asked);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("a story's page", () => {
   it("has its title, its feed, when and who, its text, the original and the stories either side", () => {
     render(page());
     expect(screen.getByRole("heading", { level: 1, name: "Riverside park reopens" })).toBeTruthy();
     expect(document.querySelector("header")!.textContent).toMatch(/Local news, Yesterday, .+, By Dana Whitfield/);
-    expect(within(screen.getByRole("article")).getByText("Two years after the flood.")).toBeTruthy();
+    const text = screen.getByRole("article");
+    expect([text.textContent, text.lang, text.dir]).toEqual(["Two years after the flood.", "en", "ltr"]);
+    // Its summary is for when there's no more.
+    expect(screen.queryByText("The park is open again.")).toBeNull();
     const original = screen.getByRole("link", { name: "Open the original" });
     expect(original.getAttribute("href")).toBe("https://news.example/park");
     // It says nothing of where it was followed from.
@@ -45,6 +59,7 @@ describe("a story's page", () => {
       ["PreviousLibrary extends its hours", "/reading/news/newer"],
       ["NextSnow on Thursday", "/reading/news/older"],
     ]);
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it("marks it read by opening it, and can leave it unread", async () => {
@@ -57,41 +72,99 @@ describe("a story's page", () => {
     expect(readHere()).toEqual([story.key]);
   });
 
-  it("marks the next one too, opened from it", async () => {
+  it("starts afresh with the next one", async () => {
     const user = userEvent.setup();
     const { rerender } = render(page());
     await user.click(screen.getByRole("button", { name: "Mark as unread" }));
-    rerender(page({ key: "older", title: "Snow on Thursday" }));
+    rerender(page({ id: "older", key: "older", title: "Snow on Thursday" }));
     expect(readHere()).toEqual(["older"]);
     expect(screen.getByRole("button", { name: "Mark as unread" })).toBeTruthy();
   });
 
-  // Neither person's is changed by the admin's look at a member's pages (#786).
-  it("marks nothing under View as, and stays there", () => {
-    render(<ViewAsAccount account="sam">{page()}</ViewAsAccount>);
+  it("offers no original where its feed gives no address", () => {
+    render(none("summaryOnly", { url: "" }));
+    expect(screen.queryByRole("link", { name: /original|Read it on/ })).toBeNull();
+  });
+
+  it("says when there's more of it than is kept, and where", () => {
+    render(page({ text: { article: { nodes: [words("A")], cut: true } } }));
+    expect(screen.getByRole("link", { name: "Read the rest on news.example" }).getAttribute("href")).toBe(story.url);
+  });
+});
+
+describe("a story with no text in its feed", () => {
+  it("has its summary, why, and the way to the original, and asks for nothing", () => {
+    for (const why of ["summaryOnly", "paywalled", "refused", "gone", "unreadable", "unreachable"] as const) {
+      const { unmount } = render(none(why));
+      expect(screen.queryByRole("article")).toBeNull();
+      expect(screen.getByText("The park is open again.")).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 2 }).textContent, why).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Read it on news.example" }).getAttribute("href")).toBe(story.url);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      unmount();
+    }
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  const picture = "/api/feed/picture?feed=news&p=lead";
+  const fetched: StoryText = { article: { nodes: [{ tag: "figure", children: [{ tag: "img", src: "/api/feed/picture?feed=news&story=park&p=own", alt: "" }] }, words("The whole of it.")] }, lang: "nl", dir: "ltr" };
+
+  // #1437: opening it is what sends the server out, by the card and its id.
+  it("asks for its article once it's opened, where that may be had", async () => {
+    let answer: (response: Response) => void = () => {};
+    asked.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(none("canFetch", { picture }));
+    expect(asked).toHaveBeenCalledOnce();
+    expect(asked.mock.calls[0][0]).toBe("/api/feed/article");
+    expect(asked.mock.calls[0][1]).toMatchObject({ method: "POST", body: JSON.stringify({ feed: "news", story: "park" }) });
+    expect(screen.getByRole("status").textContent).toContain("Loading the story");
+    expect(screen.getByText("The park is open again.")).toBeTruthy();
+    expect(document.querySelector("img")!.getAttribute("src")).toBe(picture);
+    answer(Response.json(fetched));
+    const text = await screen.findByRole("article");
+    expect([text.textContent, text.lang]).toEqual(["The whole of it.", "nl"]);
+    // Its own pictures in place of the feed's, and its text of its summary.
+    expect([...document.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/api/feed/picture?feed=news&story=park&p=own"]);
+    expect(screen.queryByText("The park is open again.")).toBeNull();
+  });
+
+  it("can be asked again when too many were being fetched, or nothing answered", async () => {
+    const user = userEvent.setup();
+    asked.mockResolvedValueOnce(Response.json({ none: "busy" }));
+    asked.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    asked.mockRejectedValueOnce(new TypeError("offline"));
+    asked.mockResolvedValueOnce(Response.json(fetched));
+    render(none("canFetch"));
+    for (const [n, why] of ["Too many are being fetched at once.", "A lot of stories were fetched from here in the last few minutes.", "This server didn't answer."].entries()) {
+      await screen.findByText(why);
+      await user.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(asked).toHaveBeenCalledTimes(n + 2));
+    }
+    expect((await screen.findByRole("article")).textContent).toBe("The whole of it.");
+  });
+
+  it("says why once the answer is that it can't be had", async () => {
+    asked.mockResolvedValue(Response.json({ none: "paywalled" }));
+    render(none("canFetch"));
+    expect(await screen.findByRole("heading", { level: 2, name: "This one isn't free to read" })).toBeTruthy();
+  });
+});
+
+// Neither person's is changed by the admin's look at a member's pages (#786).
+describe("a story under View as", () => {
+  const theirs = (what: React.ReactNode) => render(<ViewAsAccount account="sam">{what}</ViewAsAccount>);
+  it("marks nothing, and stays there", () => {
+    theirs(page());
     expect(readHere()).toEqual([]);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("link", { name: "Reading" }).getAttribute("href")).toBe("/admin/view-as/sam/reading");
     expect(screen.getByRole("link", { name: /Snow on Thursday/ }).getAttribute("href")).toBe("/admin/view-as/sam/reading/news/older");
   });
 
-  it("leads to the original where its feed has only a summary, once", () => {
-    render(page({ summary: "The park is open again." }, null));
-    expect(screen.queryByRole("article")).toBeNull();
-    expect(screen.getByText("The park is open again.")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Its text isn't in its feed" })).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "Open the original" })).toHaveLength(1);
-  });
-
-  it("offers no original where its feed gives no address", () => {
-    render(page({ url: "" }, null));
-    expect(screen.queryByRole("link", { name: "Open the original" })).toBeNull();
-    screen.getByText(/doesn't say where the rest is/);
-  });
-
-  it("says when there's more of it than is kept, and where", () => {
-    render(page({ cut: true }));
-    expect(screen.getByRole("link", { name: "Read the rest on news.example" }).getAttribute("href")).toBe(story.url);
+  it("fetches nothing", () => {
+    theirs(none("canFetch"));
+    expect(asked).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 2, name: "Its text is fetched when they open it" })).toBeTruthy();
   });
 });
 

@@ -7,11 +7,14 @@ import CalendarPage from "@/components/site-pages/CalendarPage";
 import { MediaRoutePage } from "@/components/site-pages/MediaPage";
 import { canSeeMedia } from "@/lib/media-access";
 import ReadingPage from "@/components/site-pages/ReadingPage";
+import { StoryRoutePage } from "@/components/site-pages/StoryPage";
 import StatusDetailPage from "@/components/site-pages/StatusDetailPage";
 import StatusRoutePage from "@/components/site-pages/StatusRoutePage";
 import WeatherPage from "@/components/site-pages/WeatherPage";
 import { readConfigAs, requireAdminPage } from "@/lib/api-auth";
 import { monitoredApps } from "@/lib/schema";
+import { storyCard } from "@/lib/story";
+import { storyHref } from "@/lib/story-href";
 import { NOT_SAVED, readPlace, viewAsHref, viewedAs } from "@/lib/what-they-see";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +34,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // VISITOR_ID in the account's place), for the admin alone and
 // read-only, at the site's own addresses under /admin/view-as/<account>
 // (#948): their home board, /b/<board>, and the calendar, media (#840),
-// reading (#841), weather and status pages. Under /admin, so the proxy
-// keeps everyone else out; the page checks again, and readConfigAs reads
-// the config as them only for an admin.
+// reading (#841), a story's (#1430), weather and status pages. Under /admin,
+// so the proxy keeps everyone else out; the page checks again, and
+// readConfigAs reads the config as them only for an admin.
 export default async function ViewAs({ params }: Props) {
   const { account, path = [] } = await params;
   const sitePath = `/${path.join("/")}`;
@@ -52,6 +55,10 @@ export default async function ViewAs({ params }: Props) {
   );
   // Each page draws its bar where the site bar goes; View as's frame holds
   // the page whole, so it's there already.
+  if (page === "reading" && id && rest.length === 1) {
+    const card = storyCard(pub, id);
+    if (card) return frame(<StoryRoutePage card={card} story={rest[0]} access={pub.access} here={storyHref(id, rest[0])} bar={null} />);
+  }
   if (rest.length > 0) return <NotTheirs pub={pub} current={sitePath} />;
   if (id === undefined) {
     if (page === "calendar" && pub.access.can.has("calendarPage")) return frame(<CalendarPage pub={pub} bar={null} />);

@@ -5,9 +5,10 @@ import { articlePage, keptPage, type NoPage, type PageAnswer } from "./article-p
 import { fetchFeeds, storyText, type Feed, type FeedItem, type FeedText } from "./feed";
 import { pictureId, pictureSrc } from "./feed-picture";
 import { readingFeeds } from "./nav";
-import { READING_PER_FEED, readingKey, readingName } from "./reading";
+import { READING_PER_FEED, READING_WAIT_MS, readingKey, readingName } from "./reading";
 import { feedUrls, type InstanceOf } from "./schema";
 import { globalSingleton } from "./singleton";
+import { within } from "./within";
 
 // One story, to read in the app: given a feed card and a story's id, what's
 // known of the story and its text made safe to show, or why there's none.
@@ -61,6 +62,8 @@ export type Story = {
   // text's own are in the text, at addresses like it. None at all on a card
   // kept off Reading's pictures.
   picture?: string;
+  // What its feed says of it, as the lists have it, for when there's no text.
+  summary?: string;
   text: StoryText;
   // The stories either side of it in its card's list, newest first.
   newer: { id: string; title: string } | null;
@@ -93,11 +96,18 @@ export async function readStory(card: FeedCard, id: string, fetches = false): Pr
       ...(item.author ? { author: item.author } : {}),
       feed: item.source ?? readingName(card.title, feed),
       ...(lead ? { picture: lead } : {}),
+      ...(item.summary ? { summary: item.summary } : {}),
       text,
       newer: beside(at - 1),
       older: beside(at + 1),
     },
   };
+}
+
+// A story's title alone, for the page's own, or null.
+export async function storyTitle(card: FeedCard, id: string): Promise<string | null> {
+  const found = await within(findStory(card, id), READING_WAIT_MS);
+  return found.late || "missing" in found.value ? null : found.value.feed.items[found.value.at].title;
 }
 
 // A story's text with its article fetched, if that's what it takes (#1435),

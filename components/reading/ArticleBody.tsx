@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 import type { ArticleElement, ArticleNode } from "@/lib/article";
 
 // A story's text (#1429), drawn from the tree lib/article.ts makes of it, each
@@ -10,9 +12,42 @@ import type { ArticleElement, ArticleNode } from "@/lib/article";
 // server's own address for it (lib/story.ts gives it that), so a story can't
 // send a reader's browser anywhere, and a link says nothing of where it was
 // followed from.
+//
+// A table can be wider than the page and scrolls in a place of its own, as code
+// does (.story-text, in app/globals.css); the keyboard reaches both, to scroll
+// them by its arrows.
 const PICTURES = "/api/feed/picture?";
 
-function Element({ node }: { node: ArticleElement }): ReactNode {
+// A picture, in the room it will take: by its own size where the story gives it,
+// and by a guess at one until it's here, for one that stands alone, so the
+// words under it don't jump. One among words is most often a small one, a face
+// or a badge, and gets none.
+function StoryPicture({ node, alone }: { node: ArticleElement; alone: boolean }) {
+  const [here, setHere] = useState(false);
+  const guess = alone && !here && !(node.width && node.height);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a story's picture through this server, not known at build time
+    <img
+      // One that came before the page did fired its event with nobody
+      // listening: it's found here.
+      ref={(img) => {
+        if (img?.complete) setHere(true);
+      }}
+      src={node.src}
+      alt={node.alt ?? ""}
+      title={node.title}
+      width={node.width}
+      height={node.height}
+      loading="lazy"
+      decoding="async"
+      data-guess={guess || undefined}
+      onLoad={() => setHere(true)}
+      onError={() => setHere(true)}
+    />
+  );
+}
+
+function Element({ node, alone }: { node: ArticleElement; alone: boolean }): ReactNode {
   const inside = node.children && <ArticleNodes nodes={node.children} />;
   const { tag: Tag } = node;
   switch (Tag) {
@@ -25,10 +60,15 @@ function Element({ node }: { node: ArticleElement }): ReactNode {
         inside
       );
     case "img":
-      return node.src?.startsWith(PICTURES) ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a story's picture through this server, not known at build time
-        <img src={node.src} alt={node.alt ?? ""} title={node.title} width={node.width} height={node.height} loading="lazy" decoding="async" />
-      ) : null;
+      return node.src?.startsWith(PICTURES) ? <StoryPicture node={node} alone={alone} /> : null;
+    case "table":
+      return (
+        <div data-wide="" role="group" aria-label="Table" tabIndex={0}>
+          <Tag>{inside}</Tag>
+        </div>
+      );
+    case "pre":
+      return <Tag tabIndex={0}>{inside}</Tag>;
     case "th":
     case "td":
       return (
@@ -44,13 +84,11 @@ function Element({ node }: { node: ArticleElement }): ReactNode {
     case "h3":
     case "h4":
     case "blockquote":
-    case "pre":
     case "ul":
     case "ol":
     case "li":
     case "figure":
     case "figcaption":
-    case "table":
     case "caption":
     case "thead":
     case "tbody":
@@ -70,7 +108,9 @@ function Element({ node }: { node: ArticleElement }): ReactNode {
 }
 
 function ArticleNodes({ nodes }: { nodes: readonly ArticleNode[] }): ReactNode {
-  return nodes.map((node, n) => (typeof node === "string" ? node : <Element key={n} node={node} />));
+  // Alone but for a caption, or the space around it.
+  const alone = nodes.filter((n) => (typeof n === "string" ? n.trim() !== "" : n.tag !== "figcaption")).length === 1;
+  return nodes.map((node, n) => (typeof node === "string" ? node : <Element key={n} node={node} alone={alone} />));
 }
 
 // The text alone, in no frame of its own: the story's page gives it one.

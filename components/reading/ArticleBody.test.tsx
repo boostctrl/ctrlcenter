@@ -26,6 +26,14 @@ function wrongs(nodes: readonly ArticleNode[]): string[] {
   const holder = document.createElement("div");
   holder.innerHTML = draw(nodes);
   const out: string[] = [];
+  // What ArticleBody adds of its own (#1430): the place a wide table scrolls
+  // in, and the keyboard's way to it and to code.
+  for (const place of holder.querySelectorAll("div[data-wide]")) {
+    if (place.children.length !== 1 || place.childNodes.length !== 1 || place.firstElementChild!.tagName !== "TABLE") out.push(`a table's place holds ${place.innerHTML}`);
+    place.replaceWith(...place.childNodes);
+  }
+  for (const pre of holder.querySelectorAll("pre")) pre.removeAttribute("tabindex");
+  for (const img of holder.querySelectorAll("img")) img.removeAttribute("data-guess");
   const walk = (el: Element, drawn: readonly ArticleNode[], depth: number) => {
     const read = [...el.childNodes].map((n) => (n instanceof Element ? n.tagName.toLowerCase() : (n.nodeValue ?? "")));
     const meant = drawn.map((n) => (typeof n === "string" ? n : n.tag));
@@ -50,8 +58,14 @@ function wrongs(nodes: readonly ArticleNode[]): string[] {
 const show = (html: string, base = STORY) => {
   const { nodes } = readArticle(html, base);
   expect(wrongs(nodes), html.slice(0, 300)).toEqual([]);
-  return draw(nodes);
+  // Less what ArticleBody adds of its own, which has a test below.
+  return draw(nodes)
+    .replaceAll(`${PLACE}<table>`, "<table>")
+    .replaceAll("</table></div>", "</table>")
+    .replaceAll('<pre tabindex="0">', "<pre>")
+    .replaceAll(' data-guess="true"', "");
 };
+const PLACE = '<div data-wide="" role="group" aria-label="Table" tabindex="0">';
 const LINK = 'target="_blank" rel="noreferrer"';
 
 describe("a story's text", () => {
@@ -110,6 +124,22 @@ describe("a story's text", () => {
   it("keeps a block of code as it was written", () => {
     expect(show("<pre>\n  a\n\n  b &lt;c&gt;<br>  <b>d</b></pre>")).toBe("<pre>  a\n\n  b &lt;c&gt;\n  <strong>d</strong></pre>");
     expect(show("<pre>\n\n a</pre>")).toBe("<pre> a</pre>");
+  });
+});
+
+// On the story's page (#1430).
+describe("the room a story's parts take", () => {
+  const drawn = (html: string) => draw(readArticle(html, STORY).nodes);
+  it("gives a table a place to scroll in, and the keyboard a way to it and to code", () => {
+    expect(drawn("<table><tr><td>a</table><pre>b</pre>")).toBe(`${PLACE}<table><tbody><tr><td>a</td></tr></tbody></table></div><pre tabindex="0">b</pre>`);
+  });
+
+  it("guesses at a picture's room only where it stands alone and its size isn't given", () => {
+    const guesses = (html: string) => (drawn(html).match(/data-guess/g) ?? []).length;
+    expect(guesses('<figure><img src="a.jpg"><figcaption>A cat</figcaption></figure>')).toBe(1);
+    expect(guesses('<p><img src="a.jpg"></p>')).toBe(1);
+    expect(guesses('<p><img src="a.jpg" width="640" height="480"></p>')).toBe(0);
+    expect(guesses('<p>Well <img src="face.png"> done</p>')).toBe(0);
   });
 });
 

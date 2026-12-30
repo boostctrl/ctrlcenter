@@ -48,7 +48,7 @@ const ended = (page: Promise<unknown>) =>
   );
 
 let site: Site;
-let page: Record<"board" | "account" | "calendar" | "reading" | "viewAs", (props: never) => Promise<ReactNode>>;
+let page: Record<"board" | "account" | "calendar" | "reading" | "story" | "viewAs", (props: never) => Promise<ReactNode>>;
 let others: Record<string, () => Promise<ReactNode>>;
 const SEEN: ViewerKind[] = ["visitor", "member", "group", "held", "admin"];
 const query = (searchParams: Record<string, string> = {}) => ({ searchParams: Promise.resolve(searchParams) });
@@ -58,9 +58,10 @@ beforeAll(async () => {
   const BoardPage = (await import("@/components/BoardPage")).default;
   const calendar = (await import("./calendar/page")).default;
   const reading = (await import("./reading/page")).default;
+  const story = (await import("./reading/[card]/[story]/page")).default;
   const account = (await import("./account/page")).default;
   const viewAs = (await import("./admin/view-as/[account]/[[...path]]/page")).default;
-  page = { board: BoardPage, account, calendar, reading, viewAs } as unknown as typeof page;
+  page = { board: BoardPage, account, calendar, reading, story, viewAs } as unknown as typeof page;
   const at = async (load: () => Promise<{ default: unknown }>) => (await load()).default as (props: unknown) => Promise<ReactNode>;
   const [weather, media, status, help, topic, notifications, notFound, layout, login] = await Promise.all([
     at(() => import("./weather/page")),
@@ -108,6 +109,8 @@ const mine = async (id: string, cards: string[] | null) => {
   await patchAccountPrefs(id, { "ctrlcenter:dashboard": cards && JSON.stringify({ hiddenApps: [], hiddenGroups: [], mine: cards }) });
 };
 const ACCOUNTS: Partial<Record<ViewerKind, string>> = { member: "sam", group: "olive", held: "kept", admin: "admin" };
+// The id of the story on one's feed card.
+const storyOf = async (w: CardsFor) => (await import("@/lib/story")).storyId({ url: `https://example.com/${mark(w, "card-has-story")}`, title: "", publishedAt: null });
 const board = (boardId: string | null, more: object = {}) => page.board({ boardId, edit: false, ...more } as never);
 
 describe.each(SEEN)("a card set for some people, as %s (#1235)", { timeout: 30_000 }, (viewer) => {
@@ -174,6 +177,26 @@ describe.each(SEEN)("a card set for some people, as %s (#1235)", { timeout: 30_0
     expect(reading).toEqual(expect.arrayContaining(theirs(viewer, ["has-feed", "has-story", "has-summary"])));
   });
 
+  // By its address (#1430), which a card that isn't theirs hasn't got.
+  it("has a page for each of its stories, for whoever it's for", async () => {
+    for (const w of CARDS_FOR) {
+      const id = await storyOf(w);
+      await as(viewer, `/reading/${cardId(w, "feed")}/${id}`);
+      const open = () => page.story({ params: Promise.resolve({ card: cardId(w, "feed"), story: id }) } as never);
+      if (!CARDS_THEIRS[viewer].includes(w)) {
+        expect(await ended(open()), w).toMatch(/;404$/);
+        continue;
+      }
+      const marks = await cardMarks(open());
+      expect(notTheirCards(viewer, marks)).toEqual([]);
+      expect(marks).toEqual(expect.arrayContaining([mark(w, "card-has-story"), mark(w, "card-has-summary")]));
+      // One of another card's isn't in this one's feed, and nothing's said of it.
+      const wrong = await cardMarks(page.story({ params: Promise.resolve({ card: cardId(w, "feed"), story: await storyOf(w === "admins" ? "everyone" : "admins") }) } as never));
+      expect(notTheirCards(viewer, wrong)).toEqual([]);
+      expect(wrong.filter((m) => m.includes("has-story"))).toEqual([]);
+    }
+  });
+
   it("isn't on any other page of someone it isn't for", async () => {
     for (const [path, open] of Object.entries(others)) {
       await as(viewer, path);
@@ -200,6 +223,16 @@ describe.each([["a visitor", "~visitor", "visitor"], ["a member", "sam", "member
     const marks = await cardMarks(page.viewAs({ params: Promise.resolve({ account, path: path.slice(1).split("/") }) } as never));
     expect(notTheirCards(viewer, marks)).toEqual([]);
     expect(marks).toEqual(expect.arrayContaining(theirs(viewer, whats)));
+  });
+
+  it("has a page for a story only when its card is for them", async () => {
+    for (const w of CARDS_FOR) {
+      const path = ["reading", cardId(w, "feed"), await storyOf(w)];
+      await as("admin", `/admin/view-as/${account}/${path.join("/")}`);
+      const marks = await cardMarks(page.viewAs({ params: Promise.resolve({ account, path }) } as never));
+      const stories = marks.filter((m) => /-has-(story|summary)$/.test(m));
+      expect(stories, w).toEqual(CARDS_THEIRS[viewer].includes(w) ? [mark(w, "card-has-story"), mark(w, "card-has-summary")] : []);
+    }
   });
 });
 

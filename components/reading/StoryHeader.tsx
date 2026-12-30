@@ -3,34 +3,28 @@
 import { useEffect, useState } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { leadTime } from "@/lib/reading";
+import type { Story } from "@/lib/story";
 import { BackLink, PageHeader } from "@/components/kit/SitePage";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useViewingAs } from "@/components/SiteHref";
 import { ReadGlyph } from "./Story";
 import { markRead } from "./store";
 
-// What the page says of a story beside its text (#1430). All of it is the
-// feed's, outside text, and shown as text.
-export type StoryHead = {
-  // What it's remembered by as read on the device (./store.ts).
-  key: string;
-  title: string;
-  // Its own address, or "" when its feed gives none.
-  url: string;
-  publishedAt: number | null;
-  author?: string;
-  // The name of the feed it's from.
-  feed: string;
-};
-
 // A story's page from its top to its text: back to Reading, the title, the
 // feed, the time and who wrote it, and what can be done with it. Opening a
 // story marks it read, as pressing it on the Reading page does; from here it
-// can be left unread. Under View as (#786) nothing is marked.
-//
-// `whole`: its text is on the page. With none the page leads to the original
-// where the text would be, and there's no second button for it here.
-export default function StoryHeader({ story, lang, now, whole }: { story: StoryHead; lang?: string; now: number; whole: boolean }) {
+// can be left unread. Under View as (#786) nothing is marked. All it says of
+// the story is the feed's, outside text, and shown as text.
+export default function StoryHeader({
+  story,
+  lang,
+  now,
+}: {
+  story: Pick<Story, "key" | "title" | "url" | "publishedAt" | "author" | "feed">;
+  // The language its text is in, when that's known.
+  lang?: string;
+  now: number;
+}) {
   const viewingAs = useViewingAs() !== null;
   const { timezone, timeFormat } = useViewerZone();
   const { key, title, url, publishedAt, author, feed } = story;
@@ -74,9 +68,9 @@ export default function StoryHeader({ story, lang, now, whole }: { story: StoryH
           </>
         )}
       </p>
-      {((whole && url) || !viewingAs) && (
+      {(url || !viewingAs) && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {whole && url && (
+          {url && (
             <a href={url} target="_blank" rel="noreferrer" className={small}>
               Open the original
             </a>

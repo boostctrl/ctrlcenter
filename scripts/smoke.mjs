@@ -21,7 +21,7 @@
 // contract (#355) and clip-box geometry (#354) on the seeded board, the one
 // place the engines differ (#430); see webkitSizedCells.
 import { execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import tls from "node:tls";
 import * as YAML from "js-yaml";
 import fs from "node:fs";
@@ -2757,13 +2757,88 @@ async function readingPhase(run) {
       });
       await own.close();
     }
-    console.log("ok    the reading page: with no feed, with feeds, and a feed on a private board kept from a visitor, in the page and its pictures");
+    await storyPages(run, say);
+    console.log("ok    the reading page: with no feed, with feeds, and a feed on a private board kept from a visitor, in the page and its pictures, and a story's own page");
   } catch (e) {
     say(e instanceof Error ? e.message.split("\n")[0] : String(e));
   } finally {
     for (const id of ["reading-lab", "reading-late"]) await api("delete", `/api/widgets/${id}`).catch(() => {});
     await api("put", "/api/boards", { remove: ["reading-lab"] }).catch(() => {});
     await admin.close();
+  }
+}
+
+// A story read in the app (#1430): the hallway's news as a visitor reads it,
+// whole and with only a summary, one that's gone, and one of the private
+// board's (readingPhase's). At a phone's width nothing scrolls sideways but a
+// wide table and code, each in its own place, and a picture has its room
+// before it's here.
+async function storyPages(run, say) {
+  const at = (card, url) => `/reading/${card}/${createHash("sha256").update(url).digest("base64url").slice(0, 22)}`;
+  const park = at("hall-news", "https://example.com/news/0");
+  const snow = at("hall-news", "https://example.com/news/1");
+  for (const scheme of ["light", "dark"]) {
+    const visitor = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme });
+    await run(visitor, park, `story-${scheme}`, async (p) => {
+      const text = await p.locator("article").innerText();
+      for (const said of ["Two years after the river came over its banks", "What's there now", "Opening hours", "opening-hours-and-the-boathouse.ics"]) if (!text.includes(said)) say(`a story's page doesn't have "${said}"`);
+      if (await p.evaluate(() => window.storyScript !== undefined || document.querySelector("article script") !== null)) say("a story's script reached the page");
+      const letters = await p.evaluate(() => {
+        // The first line of its first paragraph, a link and all.
+        const range = document.createRange();
+        const walk = document.createTreeWalker(document.querySelector("article p"), NodeFilter.SHOW_TEXT);
+        let first = null;
+        let count = 0;
+        while (walk.nextNode()) {
+          for (let n = 0; n < walk.currentNode.length; n++, count++) {
+            range.setStart(walk.currentNode, n);
+            range.setEnd(walk.currentNode, n + 1);
+            const { bottom } = range.getBoundingClientRect();
+            first ??= bottom;
+            if (bottom - first > 5) return count;
+          }
+        }
+        return count;
+      });
+      if (letters > 85 || letters < 55) say(`a line of a story is ${letters} letters long`);
+    });
+    if (scheme === "light") {
+      await run(visitor, snow, "story-summary", async (p) => {
+        await p.getByRole("link", { name: "Read it on example.com" }).waitFor({ timeout: 5_000 });
+      });
+      await run(visitor, `/reading/hall-news/${"A".repeat(22)}`, "story-gone", async (p) => {
+        await p.getByRole("heading", { level: 1, name: "This story isn't in its feed any more" }).waitFor({ timeout: 5_000 });
+      });
+      const hidden = await visitor.request.get(`${base}${at("reading-lab", "https://example.com/releases/0")}`);
+      if (hidden.status() !== 404 || (await hidden.text()).includes("Photo library 2.4")) say(`a visitor opening the private board's story got HTTP ${hidden.status()}, not 404`);
+    }
+    await visitor.close();
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: scheme });
+    await run(phone, park, `story-phone-${scheme}`, async (p) => {
+      const wide = await p.evaluate(() => {
+        const over = (e) => e.scrollWidth - e.clientWidth;
+        return { page: document.documentElement.scrollWidth - window.innerWidth, table: over(document.querySelector("article [data-wide]")), code: over(document.querySelector("article pre")) };
+      });
+      if (wide.page > 0) say(`a story's page scrolls ${wide.page}px sideways on a phone`);
+      if (wide.table <= 0 || wide.code <= 0) say(`the story's wide table and code aren't wider than a phone, so nothing's tested: ${JSON.stringify(wide)}`);
+    });
+    if (scheme === "light") {
+      const p = await phone.newPage();
+      let give;
+      const given = new Promise((resolve) => (give = resolve));
+      await p.route(/\/api\/feed\/picture/, async (route) => (await given, route.continue()));
+      await p.goto(`${base}${park}`, { waitUntil: "domcontentloaded" });
+      const places = () => p.evaluate(() => [document.querySelector("article h2").getBoundingClientRect().top + window.scrollY, Math.min(...[...document.querySelectorAll("article img")].map((i) => i.getBoundingClientRect().height))]);
+      const [before, least] = await places();
+      if (least < 100) say(`a story's picture has ${least}px of room before it's here`);
+      give();
+      await p.locator("article figure img").scrollIntoViewIfNeeded();
+      await p.waitForFunction(() => document.querySelector("article figure img").naturalWidth > 0, null, { timeout: 10_000 });
+      const [after] = await places();
+      if (Math.abs(after - before) > 1) say(`the words under a story's picture moved ${after - before}px as it came`);
+      await p.close();
+    }
+    await phone.close();
   }
 }
 
