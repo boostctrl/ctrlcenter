@@ -192,8 +192,9 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           back what you&apos;ve just removed or cleared. A list holds 100 things.
           It goes with the card when the card is removed, and a copy of the
           card starts with an empty one. An export has what&apos;s on it. A
-          kiosk&apos;s <strong>Ambient view</strong> shows what&apos;s still
-          to do, in large letters.
+          kiosk shows only what&apos;s still to do; its{" "}
+          <strong>Ambient view</strong> in large letters, with how many are
+          left.
         </P>
       </>
     ),

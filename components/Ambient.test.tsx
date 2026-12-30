@@ -31,7 +31,7 @@ vi.mock("./usePolling", () => ({ usePolling: () => {} }));
 vi.mock("./Icon", () => ({ default: () => null }));
 
 const { default: Ambient } = await import("./Ambient");
-const { TICK_MS, HOLD_MS, READY_MS, FONTS_MOST_MS, pageAt, weekCrowded } = await import("./ambient/turns");
+const { Dots, TICK_MS, HOLD_MS, READY_MS, FONTS_MOST_MS, pageAt, weekCrowded } = await import("./ambient/turns");
 const { SETTLE_MS, SETTLE_MOST_MS } = await import("./ambient/Favorites");
 const { FAVORITES_KEY, pinsScript } = await import("@/lib/prefs");
 
@@ -1063,6 +1063,23 @@ describe("Ambient: more panels than fit take turns (#847)", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  // A list of a hundred things had eight dots, and went round them (#1438).
+  it("counts more pages than it can show as dots", () => {
+    const { container, rerender } = render(<Dots count={8} at={7} />);
+    expect(container.querySelectorAll(".ring-inset")).toHaveLength(8);
+    expect(container.querySelectorAll("[data-on]")).toHaveLength(1);
+    rerender(<Dots count={25} at={8} />);
+    expect(container.textContent).toBe("9 of 25");
+    rerender(<Dots count={25} at={25} />);
+    expect(container.textContent).toBe("1 of 25");
+  });
+
+  it("says how many things are left on a to-do list", () => {
+    render(<Ambient data={data({ panels: [{ kind: "todo", id: "shopping", title: "Shopping", items: ["Milk", "Eggs"] }] })} apps={APPS} />);
+    expect(screen.getByRole("heading", { name: /^Shopping/ }).textContent).toBe("Shopping · 2 left");
+    expect(screen.getByRole("region", { name: "Shopping" })).toBeTruthy();
   });
 
   it("turns to the next page by itself, and round again", () => {

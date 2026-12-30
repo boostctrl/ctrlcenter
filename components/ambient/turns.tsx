@@ -587,14 +587,25 @@ function usePages(id: string): { body: RefObject<HTMLDivElement | null>; list: R
 // Which of several pages is on show, as dots: the one on show filled, the
 // rest rings, so it reads by shape and each has an edge to see (#883: they
 // were five faint pixels). The fill moves with what it stands for
-// (.ambient-turn), not ahead of it. For the eye only.
+// (.ambient-turn), not ahead of it. For the eye only. More pages than can be
+// told apart as dots are counted in words (#1438: a list of a hundred things
+// had eight, and went round them three times).
+const DOTS_MOST = 8;
+// A panel's heading is the same size on every card, whatever its text is at.
+const LABEL_SIZE = "text-[length:max(calc(0.72*var(--amb-text)*var(--label-size,1)),0.75rem)]";
 export function Dots({ count, at, of }: { count: number; at: number; of?: string }) {
   if (count < 2) return null;
+  if (count > DOTS_MOST)
+    return (
+      <span aria-hidden data-ambient-dots={of} className={`${LABEL_SIZE} leading-tight font-bold tracking-[0.08em] whitespace-nowrap text-ink-60 tabular-nums`}>
+        {(at % count) + 1} of {count}
+      </span>
+    );
   return (
     <span aria-hidden data-ambient-dots={of} className="flex shrink-0 items-center gap-[var(--amb-dot-gap)]">
-      {Array.from({ length: Math.min(count, 8) }, (_, i) => (
-        <span key={i} data-on={i === at % 8 ? "" : undefined} className="relative size-[var(--amb-dot)] rounded-full ring-[1.5px] ring-fg/60 ring-inset wall:ring-2">
-          <span className={`ambient-turn absolute inset-0 rounded-full bg-fg/80 ${i === at % 8 ? "" : "opacity-0"}`} />
+      {Array.from({ length: count }, (_, i) => (
+        <span key={i} data-on={i === at % count ? "" : undefined} className="relative size-[var(--amb-dot)] rounded-full ring-[1.5px] ring-fg/60 ring-inset wall:ring-2">
+          <span className={`ambient-turn absolute inset-0 rounded-full bg-fg/80 ${i === at % count ? "" : "opacity-0"}`} />
         </span>
       ))}
     </span>
@@ -611,6 +622,7 @@ export function Dots({ count, at, of }: { count: number; at: number; of?: string
 export function Panel({
   id,
   title,
+  note,
   label,
   columns = "1",
   list = true,
@@ -622,6 +634,8 @@ export function Panel({
   // Its heading, where it has one, and what a screen reader calls it: one
   // name to a panel (uniqueNames in lib/ambient.ts).
   title?: string;
+  // A word after the heading, whole however long that is.
+  note?: string;
   label: string;
   columns?: string;
   // A list of items (the default), or blocks of text.
@@ -649,12 +663,19 @@ export function Panel({
           // and larger in small capitals, as every label is (#1302).
           // It stops short of the dots beside it, where its list has pages.
           <h2
-            className={`truncate text-[length:max(calc(0.72*var(--amb-text)*var(--label-size,1)),0.75rem)] leading-tight font-bold tracking-[0.16em] text-ink-60 section-label ${
-              pages > 1 ? "wall:mr-[calc(var(--dots)*var(--amb-dot)+(var(--dots)-1)*var(--amb-dot-gap)+1.2vmin)]" : ""
+            className={`${note ? "flex" : "truncate"} ${LABEL_SIZE} leading-tight font-bold tracking-[0.16em] text-ink-60 section-label ${
+              pages > DOTS_MOST ? "wall:mr-[7em]" : pages > 1 ? "wall:mr-[calc(var(--dots)*var(--amb-dot)+(var(--dots)-1)*var(--amb-dot-gap)+1.2vmin)]" : ""
             }`}
-            style={{ "--dots": Math.min(pages, 8) } as CSSProperties}
+            style={{ "--dots": pages } as CSSProperties}
           >
-            {title}
+            {note ? (
+              <>
+                <span className="truncate">{title}</span>
+                <span className="shrink-0 whitespace-pre"> · {note}</span>
+              </>
+            ) : (
+              title
+            )}
           </h2>
         )}
         <div className="relative wall:min-h-0 wall:flex-1 wall:overflow-hidden">

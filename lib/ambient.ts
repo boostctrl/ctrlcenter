@@ -57,7 +57,7 @@ export const AMBIENT_FORMS: Record<WidgetType, { draws: string } | { leavesOut: 
   attention: { draws: "How many integrations need a look, as a large number. The apps that are down are a Status card's ring." },
   calendar: { draws: "Its events, and what it's set to show beside them, on the week's seven days. Later ones are listed under Coming up." },
   notes: { draws: "Its words, large, in a panel of their own." },
-  todo: { draws: "What's still to do, large, in a panel of its own. With nothing left, it isn't there." },
+  todo: { draws: "What's still to do, large, in a panel of its own, and how many are left. With nothing left, it isn't there." },
   feed: { draws: "Its headlines, large, a page at a time." },
   countdown: { draws: "Its dates, under Coming up." },
   worldClocks: { draws: "Its first six clocks, beside the large one." },

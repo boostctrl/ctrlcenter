@@ -7,6 +7,7 @@ import { useToast } from "../admin/Toast";
 import { controlClasses } from "../admin/ui";
 import { handFocus, pressAway } from "../handFocus";
 import SectionTitle from "../SectionTitle";
+import { useOnWall } from "../useAppLink";
 import CardScroll from "./CardScroll";
 import { buttonClasses } from "@/lib/buttons";
 import { newThemeId } from "@/lib/prefs";
@@ -96,7 +97,9 @@ export default function TodoWidget({
   const toast = useToast();
   const removedAt = useRef(-ONE_PRESS);
 
-  const items = unanswered.reduce<TodoItem[]>(changedTodo, last.list?.items ?? []);
+  const all = unanswered.reduce<TodoItem[]>(changedTodo, last.list?.items ?? []);
+  // A wall screen, where nobody can tick or clear, has what's left alone.
+  const items = useOnWall() ? all.filter((i) => !i.done) : all;
   const ticked = items.filter((i) => i.done);
   const notOn = (item: TodoItem) => failed.find((f) => rowOf(f.change) === item.id);
 
@@ -204,7 +207,7 @@ export default function TodoWidget({
             <p className="text-sm text-ink-60">The list can&apos;t be read just now.</p>
           ) : (
             <>
-              {items.length === 0 && <p className="text-sm text-ink-55">Nothing on the list.</p>}
+              {items.length === 0 && <p className="text-sm text-ink-55">{all.length > 0 ? "Nothing left to do." : "Nothing on the list."}</p>}
               {items.length > 0 && !changeable && (
                 <ul className="space-y-2.5" data-rows>
                   {items.map((item) => (

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "../admin/Toast";
+import { OnWall } from "../useAppLink";
 import TodoWidget from "./TodoWidget";
 import { changedTodo, type TodoChange, type TodoItem, type TodoList } from "@/lib/todo";
 
@@ -272,6 +273,16 @@ describe("a to-do list", () => {
     render(card(list(1, item("a", "Milk"), item("b", "Eggs", true)), { changeable: false }));
     expect(rows()).toEqual(["Milk", "Eggs, done"]);
     for (const role of ["checkbox", "button", "textbox"]) expect(screen.queryByRole(role)).toBeNull();
+  });
+
+  it("has only what's left on a wall screen", () => {
+    const start = list(1, item("a", "Milk"), item("b", "Eggs", true));
+    const { rerender } = render(<OnWall>{card(start, { changeable: false })}</OnWall>);
+    expect(rows()).toEqual(["Milk"]);
+    rerender(<OnWall>{card(list(2, item("a", "Milk", true)), { changeable: false })}</OnWall>);
+    expect(screen.getByText("Nothing left to do.")).toBeTruthy();
+    rerender(<OnWall>{card(list(3), { changeable: false })}</OnWall>);
+    expect(screen.getByText("Nothing on the list.")).toBeTruthy();
   });
 
   it("says when it can't be read, or is full, and goes by its kind without a title", () => {

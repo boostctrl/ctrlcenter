@@ -214,7 +214,7 @@ export function ComingUpPanel({
 // so there are no boxes to tick.
 export function TodoPanel({ id, label, title, items }: { id: string; label: string; title: string; items: string[] }) {
   return (
-    <Panel id={id} title={title} label={label} columns="12em">
+    <Panel id={id} title={title} note={`${items.length} left`} label={label} columns="12em">
       {items.map((text, i) => (
         <li key={i} className={`${item} line-clamp-[var(--amb-lines,2)] leading-snug [overflow-wrap:anywhere] text-ink-90`}>
           {text}
