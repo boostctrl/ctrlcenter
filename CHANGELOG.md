@@ -154,6 +154,7 @@ what you changed under Permissions doesn't carry back.
 - **A card just added is in sight beside its settings** (#1490, #1491), not far down the page, and Undo takes it away, where each left a spare in every board's tray. A copy that's on another board by then stays there (#1313).
 - **Boards & widgets says when a card is for admins only, or has nothing to show yet** (#1491). And a card waiting in the editor's tray no longer sends you there for settings that are beside it.
 - **A group of apps you've hidden says so in Customize** (#1481), as a hidden card does: folded on a phone, it looked like any other.
+- **The layout editor opened from another page has the keyboard at its start** (#1481), not at the top of the page.
 
 ### Security
 

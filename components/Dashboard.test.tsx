@@ -116,10 +116,10 @@ const escape = () =>
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   });
 
-function mount() {
+function mount(initialEditing = false) {
   return render(
     <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
-      <EditModeProvider isAdmin>
+      <EditModeProvider isAdmin initialEditing={initialEditing}>
         <CustomizeProvider>
           <Menu />
           <main>
@@ -190,6 +190,19 @@ describe("Dashboard's layout editor", () => {
     await choose(user, "Customize");
     escape();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu" }));
+  });
+
+  // From the search on another page (#1481), what had the keyboard went with
+  // that page.
+  it("takes the keyboard to For everyone where its address opened it, unless something has it", () => {
+    const { unmount } = mount(true);
+    expect(document.activeElement).toBe(sideButton("For everyone"));
+    unmount();
+    const typing = document.body.appendChild(document.createElement("input"));
+    typing.focus();
+    mount(true);
+    expect(document.activeElement).toBe(typing);
+    typing.remove();
   });
 });
 
@@ -1684,7 +1697,8 @@ describe("Dashboard's editor with several cards selected", () => {
     };
     const blank = { ...withCopy, instances: { ...withCopy.instances, e: { type: "notes", title: "", content: "" } } } as unknown as HomeData;
     const { rerender } = await added(data);
-    expect(seen).toEqual([]);
+    // But the switch, with the keyboard, as the editor opens.
+    seen.length = 0;
     rerender(ui(blank));
     expect(seen).toEqual(["tray e"]);
     rerender(ui(withCopy));
@@ -1925,6 +1939,8 @@ describe("a phone's own arrangement (#828)", () => {
     vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     try {
       render(ui(undefined, { editing: true }));
+      // The switch, with the keyboard, as it opens.
+      scrolled.mockClear();
       fireEvent.click(screen.getByRole("button", { name: "Phone" }));
       fireEvent.click(screen.getByRole("group", { name: "Card a" }));
       // Picked, it's brought above its controls (#1312).
@@ -1963,6 +1979,7 @@ describe("a phone's own arrangement (#828)", () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
     render(ui(undefined, { editing: true }));
+    scrolled.mockClear();
     const card = (id: string) => screen.getByRole("group", { name: `Card ${id}` });
     fireEvent.click(card("a"));
     fireEvent.click(card("c"), { shiftKey: true });

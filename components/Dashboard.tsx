@@ -32,7 +32,7 @@ import { useEditMode } from "./EditMode";
 import { livePace, useLiveTiles } from "./useLiveTiles";
 import { useRedraw } from "./useRedraw";
 import { describeChange } from "./layoutChange";
-import { focusSiteMenu, handFocus } from "./handFocus";
+import { focusLost, focusSiteMenu, handFocus } from "./handFocus";
 import { CardHide, CustomizeBanner, CustomizeSwitch, HiddenLine, forWhomLine, appsOn, cardHideable, customizingWords, focusCustomizeSwitch, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
@@ -944,10 +944,15 @@ export default function Dashboard({
   // it's on Customize's For everyone, whose next Tab stop is Skip to the
   // editor's tools (#1389; it was on the first card, and the skip a Shift
   // Tab back). Closed, on the site's Menu, where the editor is opened, or
-  // on Just for me when that's what closed it. Not on a page that opens
-  // with the editor (?edit=1).
+  // on Just for me when that's what closed it. Opened by its address
+  // (?edit=1), from the search or Admin on another page, it's there too
+  // when nothing else has it, as with Just for me's (#1481).
   const editedBefore = useRef(editing);
+  const opening = useRef(true);
   useEffect(() => {
+    const first = opening.current;
+    opening.current = false;
+    if (first && editing && focusLost()) focusCustomizeSwitch();
     if (editedBefore.current === editing) return;
     editedBefore.current = editing;
     if (!editing) {
