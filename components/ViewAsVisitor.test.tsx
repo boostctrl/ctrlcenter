@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { viewAsFrom } from "@/lib/what-they-see";
+import { VISITOR_ID, viewAsFrom } from "@/lib/what-they-see";
 import type { SaveState } from "./admin/useAutosave";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }), usePathname: () => "/" }));
@@ -36,7 +36,7 @@ describe("View as a visitor", () => {
     const { open, onLeave } = await leave("saving", "saved");
     expect(open).toHaveBeenCalledExactlyOnceWith(at);
     expect(onLeave).toHaveBeenCalledOnce();
-    expect(viewAsFrom()).toBe("/b/media?edit=1");
+    expect(viewAsFrom(VISITOR_ID)).toBe("/b/media?edit=1");
   });
 
   // #1392: it stayed in the editor with no word of why.

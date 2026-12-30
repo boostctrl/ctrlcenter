@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { PERMISSIONS, type Permission } from "@/lib/schema/permissions";
-import { viewAsHref, whatTheySee, type Hidden, type Share, type WhatTheySee } from "@/lib/what-they-see";
+import { forgetViewAsFrom, viewAsHref, whatTheySee, type Hidden, type Share, type WhatTheySee } from "@/lib/what-they-see";
 import { useAdmin } from "../AdminContext";
 import { Hint, fieldLabelClasses } from "../ui";
 import { plural } from "./peopleView";
@@ -89,6 +89,7 @@ export default function WhatTheySeeSection({
                 <li key={b.id}>
                   <Link
                     href={viewAsHref(account.id, `/b/${encodeURIComponent(b.id)}`)}
+                    onClick={forgetViewAsFrom}
                     // 44px tall on a phone, a finger's target, and
                     // underlined, as a new account's chips, which lead
                     // nowhere yet, aren't (#958).
@@ -121,7 +122,7 @@ export default function WhatTheySeeSection({
       </div>
       {account && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Link href={viewAsHref(account.id)} className={`${buttonClasses("ghost", "sm")} inline-flex items-center`}>
+          <Link href={viewAsHref(account.id)} onClick={forgetViewAsFrom} className={`${buttonClasses("ghost", "sm")} inline-flex items-center`}>
             View as {account.label}
           </Link>
           <span className="min-w-0 flex-1 basis-56 text-xs text-ink-50">

@@ -107,7 +107,7 @@ describe("View as a visitor", () => {
     expect(bar.getByText("With permissions not saved yet")).toBeTruthy();
     expect(bar.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/admin/view-as/~unsaved-~visitor");
     expect(screen.getByRole("link", { name: "Plex" }).getAttribute("href")).toBe("/admin/view-as/~unsaved-~visitor/status/plex");
-    expect(bar.getByRole("link", { name: "Done" }).getAttribute("href")).toBe("/admin/people?view=permissions&unsaved=1");
+    expect(bar.getByRole("link", { name: "Done" }).getAttribute("href")).toBe("/admin/people?view=permissions&as=%7Evisitor&unsaved=1");
     window.sessionStorage.clear();
   });
 

@@ -151,9 +151,10 @@ export function Accounts() {
             sees what any of them gives.
           </li>
           <li>
-            See what that does before anyone gets it: pick a visitor or a
-            member under <strong>See the site as</strong> and press{" "}
-            <strong>View as</strong>. The bar across the top says
+            See what that does before anyone gets it: beside{" "}
+            <strong>Save</strong>, pick a visitor or a member at{" "}
+            <strong>See the site as</strong> and press{" "}
+            <strong>View</strong>. The bar across the top says
             it&apos;s with permissions not saved yet, and{" "}
             <strong>Done</strong>, or Back in the browser, takes you back to
             your changes. Only you see them, in the browser you made them

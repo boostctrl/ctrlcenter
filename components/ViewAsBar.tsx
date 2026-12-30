@@ -81,7 +81,7 @@ export default function ViewAsBar({
         )}
         <div className="col-start-2 row-start-1 flex min-h-14 items-center gap-1 py-1.5 xl:col-start-3">
           {search && <ViewAsSearchButton />}
-          <ViewAsDone href={done} visitor={as.visitor && !as.unsaved} />
+          <ViewAsDone href={done} place={as.place} />
         </div>
       </div>
     </div>

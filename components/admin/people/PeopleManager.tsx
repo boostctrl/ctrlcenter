@@ -26,7 +26,18 @@ import { changeOf, comesTo, rebased, withChange, type SetsDraft, type SetsEdit }
 import { useAdmin } from "../AdminContext";
 import WhatTheySeeSection, { seesSummary, useSeenSource } from "./WhatTheySee";
 import { replaceAddress } from "@/lib/replace-address";
-import { UNSAVED_PARAM, viewAsHref, whatTheySee, withUnsaved } from "@/lib/what-they-see";
+import {
+  LOOKED_AS_PARAM,
+  UNSAVED_PARAM,
+  VISITOR_ID,
+  forgetViewAsFrom,
+  permissionsHref,
+  rememberViewAsFrom,
+  viewAsFromAt,
+  viewAsHref,
+  whatTheySee,
+  withUnsaved,
+} from "@/lib/what-they-see";
 import { accessOf } from "@/lib/permissions";
 import { inOrder, type Permission, type PermissionsUpdate } from "@/lib/schema/permissions";
 import {
@@ -94,7 +105,10 @@ export default function PeopleManager({
   const follow = (href: string) => {
     if (leaveGuardRef.current?.(href) ?? true) router.push(href);
   };
-  const viewAs = (id: string) => follow(viewAsHref(id));
+  const viewAs = (id: string) => {
+    forgetViewAsFrom();
+    follow(viewAsHref(id));
+  };
   const origin = useOrigin();
   const [listing, setListing] = useState<Listing | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -115,6 +129,15 @@ export default function PeopleManager({
   // changed from, kept while the page is: a look at the accounts or the
   // groups leaves them be.
   const [setsEdit, setSetsEdit] = useState<SetsEdit | null>(null);
+  // Whom Permissions looks at the site as (#1404); and, back from a look, how
+  // far down the page it was opened from.
+  const [lookAs, setLookAs] = useState(VISITOR_ID);
+  const [backAt, setBackAt] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (backAt === null) return;
+    window.scrollTo(0, backAt);
+    document.querySelector<HTMLElement>("[data-look]")?.focus({ preventScroll: true });
+  }, [backAt]);
   // An account's role and groups as they're being tried (#1195).
   const [trying, setTrying] = useState<{ id: string; role: Account["role"]; groups: string[] } | null>(null);
   const [addingGroup, setAddingGroup] = useState(false);
@@ -157,6 +180,7 @@ export default function PeopleManager({
   const [restored, setRestored] = useState(false);
   const comeBack = useCallback(async () => {
     const from = new URLSearchParams(window.location.search);
+    const as = from.get(LOOKED_AS_PARAM);
     const [read, kept] = await Promise.all([
       load(),
       fetch(PREVIEW)
@@ -164,6 +188,10 @@ export default function PeopleManager({
         .catch(() => null),
     ]);
     if (!read) return;
+    if (as !== null) {
+      setLookAs(as);
+      setBackAt(viewAsFromAt());
+    }
     if (!kept?.change) return from.has(UNSAVED_PARAM) ? toast("The permissions you were trying weren't kept: that's for half an hour", "error") : undefined;
     const draft = withChange(read.permissions, kept.change, read.groupUsage.map((g) => g.id));
     // Saved by another admin meanwhile, say: there's nothing to go on with.
@@ -182,8 +210,9 @@ export default function PeopleManager({
   useEffect(() => {
     const tidy = () => {
       const at = new URL(window.location.href);
-      if (!at.searchParams.has(UNSAVED_PARAM)) return;
-      at.searchParams.delete(UNSAVED_PARAM);
+      const said = [UNSAVED_PARAM, LOOKED_AS_PARAM].filter((p) => at.searchParams.has(p));
+      if (said.length === 0) return;
+      for (const p of said) at.searchParams.delete(p);
       replaceAddress(at.pathname + at.search);
     };
     const on = ["pointerdown", "keydown"] as const;
@@ -409,6 +438,10 @@ export default function PeopleManager({
       return void load();
     }
     held.current = true;
+    const back = permissionsHref({ account, unsaved: true });
+    rememberViewAsFrom(back, withUnsaved(account));
+    // Back in the browser finds whom it was as there too.
+    replaceAddress(back);
     router.push(viewAsHref(withUnsaved(account)));
   }
   const takeBackLink = (a: Account) => act("take the link back", () => fetch(path(a, "/invite"), { method: "DELETE" }), "The link no longer works");
@@ -923,7 +956,7 @@ export default function PeopleManager({
             <PermissionsPanel
               draft={sets}
               groups={listing.groupUsage}
-              members={accounts.filter((a) => a.role !== "admin").map((a) => ({ id: a.id, label: accountLabel(a) }))}
+              members={accounts.filter((a) => a.role !== "admin").map((a) => ({ id: a.id, label: accountLabel(a), groups: a.groups }))}
               mediaOff={!site.settings.media.enabled}
               changed={setsChange !== null}
               restored={restored}
@@ -935,6 +968,8 @@ export default function PeopleManager({
               onSave={() => void saveSets()}
               onPutBack={() => setSetsEdit(null)}
               onGroups={() => show("groups")}
+              lookAs={lookAs}
+              onLookAs={setLookAs}
               onTry={(account) => void trySets(account)}
             />
           ) : (

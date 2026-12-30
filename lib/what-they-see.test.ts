@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { UNSAVED_HREF, VISITOR_ID, readPlace, viewAsHref, viewAsPath, whatTheySee, viewedAs, withUnsaved } from "./what-they-see";
+import { VISITOR_ID, permissionsHref, readPlace, viewAsHref, viewAsPath, whatTheySee, viewedAs, withUnsaved } from "./what-they-see";
 import { USER_ID_PATTERN } from "./schema/auth";
 import { newInstance, type Board } from "./schema";
 
@@ -148,6 +148,8 @@ describe("View as a visitor (#1206)", () => {
     }
     expect(viewedAs({ account: { id: "sam", name: "Sam", enabled: true } }, true)).toMatchObject({ id: "sam", label: "Sam", unsaved: true, place: withUnsaved("sam") });
     expect(viewedAs(null, true)).toMatchObject({ id: VISITOR_ID, visitor: true, unsaved: true, place: withUnsaved(VISITOR_ID) });
-    expect(new URL(UNSAVED_HREF, "http://x").searchParams.get("view")).toBe("permissions");
+    const back = (unsaved: boolean) => Object.fromEntries(new URL(permissionsHref({ account: VISITOR_ID, unsaved }), "http://x").searchParams);
+    expect(back(true)).toEqual({ view: "permissions", as: VISITOR_ID, unsaved: "1" });
+    expect(back(false)).toEqual({ view: "permissions", as: VISITOR_ID });
   });
 });

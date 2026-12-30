@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { PERMISSION_LABELS } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/schema/permissions";
-import { VISITOR_ID, rememberViewAsFrom, viewAsHref } from "@/lib/what-they-see";
+import { VISITOR_ID, permissionsHref, rememberViewAsFrom, viewAsHref } from "@/lib/what-they-see";
 import { STUCK } from "../editor/InPlaceEditor";
 import { andList } from "../settings/AlertChannelEditor";
-import { Hint, SelectField, fieldLabelClasses } from "../ui";
+import { Hint, controlClasses, fieldLabelClasses } from "../ui";
 import { PERMISSION_HINTS, groupAdds, isDefault, membersHave, toGive, withDefaults, withEveryone, withGroup, withMembers, withoutCounts, type SetsDraft } from "./permissionsView";
 import { plural, type GroupUsage } from "./peopleView";
 
@@ -28,12 +28,14 @@ export default function PermissionsPanel({
   onSave,
   onPutBack,
   onGroups,
+  lookAs,
+  onLookAs,
   onTry,
 }: {
   draft: SetsDraft;
   groups: readonly GroupUsage[];
-  // The accounts there are to look at the site as, by name.
-  members: readonly { id: string; label: string }[];
+  // The accounts there are to look at the site as.
+  members: readonly Someone[];
   // The Media page is off for the site, whoever has it here.
   mediaOff: boolean;
   changed: boolean;
@@ -44,7 +46,10 @@ export default function PermissionsPanel({
   onSave: () => void;
   onPutBack: () => void;
   onGroups: () => void;
-  // Look at the site as someone, with the changes that aren't saved (#1404).
+  // Whom to look at the site as: an account's name, or VISITOR_ID.
+  lookAs: string;
+  onLookAs: (account: string) => void;
+  // Look at it, with the changes that aren't saved (#1404).
   onTry: (account: string) => void;
 }) {
   const extras = toGive(draft);
@@ -146,7 +151,7 @@ export default function PermissionsPanel({
       </div>
 
       {/* At the foot of the screen while there's something to save, however
-          many groups are above it. */}
+          many groups are above it, and what it would change is a look away. */}
       <div className={`-mx-3 flex flex-wrap items-center gap-2 border-t border-fg/10 px-3 py-3 ${changed ? `glass-card-solid rounded-xl ${STUCK}` : ""}`}>
         <Held off={!changed || saving} onPress={onSave} primary>
           {saving ? "Saving…" : "Save"}
@@ -157,7 +162,11 @@ export default function PermissionsPanel({
         <span role="status" className="min-w-0 flex-1 basis-48 text-xs text-ink-70 empty:basis-0">
           {changed ? `${restored ? "Here again as you left them. " : ""}Not saved yet: everyone sees what they did before.` : ""}
         </span>
+        <SeeItAs members={people} who={lookAs} onWho={onLookAs} changed={changed} busy={saving} onTry={onTry} />
       </div>
+      <Hint>
+        Tick something and see the site with it before you save: only you do, and your changes are here when you&apos;re done looking.
+      </Hint>
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 flex-1 basis-72">
           <Hint>A server&apos;s name or address, an error message, a setting and an action are for admins alone, whatever is ticked here.</Hint>
@@ -168,50 +177,64 @@ export default function PermissionsPanel({
           </button>
         )}
       </div>
-      <SeeItAs members={people} changed={changed} busy={saving} onTry={onTry} />
     </div>
   );
 }
 
-// The site as a visitor or a member has it, or would with the changes above
-// (#1404). Those go with the look, so it needs no Save and no Put back first.
-function SeeItAs({ members, changed, busy, onTry }: { members: readonly { id: string; label: string }[]; changed: boolean; busy: boolean; onTry: (account: string) => void }) {
-  const [picked, setPicked] = useState(VISITOR_ID);
+type Someone = { id: string; label: string; groups: readonly string[] };
+
+// The site as a visitor or a member has it, or would with the changes that
+// aren't saved (#1404). Those go with the look, so it needs no Save first.
+function SeeItAs({
+  members,
+  who,
+  onWho,
+  changed,
+  busy,
+  onTry,
+}: {
+  members: readonly Someone[];
+  who: string;
+  onWho: (account: string) => void;
+  changed: boolean;
+  busy: boolean;
+  onTry: (account: string) => void;
+}) {
   // One removed since is a visitor again.
-  const member = members.find((m) => m.id === picked);
-  const who = member?.id ?? VISITOR_ID;
+  const member = members.find((m) => m.id === who);
+  const as = member?.id ?? VISITOR_ID;
   const label = `View as ${member?.label ?? "a visitor"}`;
   return (
-    <div className="flex flex-col gap-2 border-t border-fg/10 pt-4">
-      <div className="flex flex-wrap items-end gap-2">
-        {members.length > 0 && (
-          <div className="min-w-0 basis-64 max-md:flex-1">
-            <SelectField label="See the site as" value={who} onChange={(e) => setPicked(e.target.value)}>
-              <option value={VISITOR_ID}>A visitor</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-        )}
-        {changed ? (
-          <Held off={busy} onPress={() => onTry(who)}>
-            {label}
-          </Held>
-        ) : (
-          <Link
-            href={viewAsHref(who)}
-            // For a visitor's Done; a member's goes to their account.
-            onClick={() => who === VISITOR_ID && rememberViewAsFrom("/admin/people?view=permissions")}
-            className={`${buttonClasses("ghost", "sm")} inline-flex items-center`}
-          >
-            {label}
-          </Link>
-        )}
-      </div>
-      <Hint>{changed ? "With the changes you haven't saved, for you alone: they're here when you're done looking, and nobody has them until you save." : "Tick something first to see what it would change, before you save it."}</Hint>
+    <div className="flex min-w-0 items-center gap-2 max-md:basis-full">
+      {members.length > 0 && (
+        <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-ink-70">
+          <span className="shrink-0">See the site as</span>
+          {/* A person is their name and groups, for as much as there's room. */}
+          <select value={as} onChange={(e) => onWho(e.target.value)} className={`${controlClasses} min-w-0 flex-1 truncate text-sm md:w-52`}>
+            <option value={VISITOR_ID}>A visitor</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.groups.length > 0 ? `${m.label} (${m.groups.join(", ")})` : m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {changed ? (
+        <Held off={busy} onPress={() => onTry(as)} look={label}>
+          {members.length > 0 ? "View" : label}
+        </Held>
+      ) : (
+        <Link
+          data-look
+          href={viewAsHref(as)}
+          aria-label={label}
+          onClick={() => rememberViewAsFrom(permissionsHref({ account: as, unsaved: false }), as)}
+          className={`${buttonClasses("ghost", "sm")} inline-flex shrink-0 items-center`}
+        >
+          {members.length > 0 ? "View" : label}
+        </Link>
+      )}
     </div>
   );
 }
@@ -229,10 +252,13 @@ function Tick({ label, title, checked, disabled, onChange }: { label: string; ti
 
 // A button that says it's off and stays where it is: a disabled one lets go
 // of the keyboard, which a save then left at the top of the page.
-export function Held({ off, onPress, primary = false, children }: { off: boolean; onPress: () => void; primary?: boolean; children: ReactNode }) {
+// `look`: it's the one that looks at the site as someone, by its full name.
+export function Held({ off, onPress, primary = false, look, children }: { off: boolean; onPress: () => void; primary?: boolean; look?: string; children: ReactNode }) {
   return (
     <button
       type="button"
+      data-look={look === undefined ? undefined : ""}
+      aria-label={look}
       aria-disabled={off || undefined}
       onClick={() => {
         if (!off) onPress();

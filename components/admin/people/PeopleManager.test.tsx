@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
 import type { Account, Listing } from "./peopleView";
+import { viewAsFrom } from "@/lib/what-they-see";
 
 vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
@@ -101,6 +102,7 @@ beforeEach(() => {
   listing = structuredClone(LISTING);
   respond = () => null;
   kept = null;
+  window.sessionStorage.clear();
   window.history.replaceState(null, "", "/admin/people");
   vi.stubGlobal(
     "ResizeObserver",
@@ -619,7 +621,7 @@ describe("Permissions", () => {
     const view = await permissions(user);
     const who = view.getByRole("combobox", { name: "See the site as" }) as HTMLSelectElement;
     // An admin has everything whatever is ticked.
-    expect([...who.options].map((o) => o.text)).toEqual(["A visitor", ...listing.accounts.filter((a) => a.role !== "admin").map((a) => a.name || a.id)]);
+    expect([...who.options].map((o) => o.text)).toEqual(["A visitor", "Sam (family)", "kim", "lee", "old"]);
     await user.selectOptions(who, "sam");
     expect(view.getByRole("link", { name: "View as Sam" }).getAttribute("href")).toBe("/admin/view-as/sam");
     await user.click(box(view, "Health, for everyone"));
@@ -628,6 +630,43 @@ describe("Permissions", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(to("/api/permissions/preview", "POST").map((s) => s.body)).toEqual([{ everyone: { give: ["health"] } }]);
     expect(to("/api/permissions", "PATCH")).toEqual([]);
+    expect(viewAsFrom("~unsaved-sam")).toBe("/admin/people?view=permissions&as=sam&unsaved=1");
+  });
+
+  it("has whom it was as, back from the look, where it was opened", async () => {
+    vi.stubGlobal("scrollTo", vi.fn());
+    vi.stubGlobal("scrollY", 420);
+    const user = userEvent.setup();
+    const view = await permissions(user);
+    await user.selectOptions(view.getByRole("combobox", { name: "See the site as" }), "sam");
+    await user.click(box(view, "Health, for everyone"));
+    await user.click(view.getByRole("button", { name: "View as Sam" }));
+    await waitFor(() => expect(pushed).toHaveLength(1));
+    const back = viewAsFrom("~unsaved-sam")!;
+    cleanup();
+    window.history.replaceState(null, "", back);
+    kept = { everyone: { give: ["health"] } };
+    render(page(undefined, "permissions"));
+    const look = await screen.findByRole("button", { name: "View as Sam" });
+    expect(document.activeElement).toBe(look);
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 420);
+    await user.keyboard("{Shift}");
+    expect(window.location.search).toBe("?view=permissions");
+  });
+
+  it("goes back to it from a member's pages it opened, and to their account from ones opened there", async () => {
+    const user = userEvent.setup();
+    const view = await permissions(user);
+    await user.selectOptions(view.getByRole("combobox", { name: "See the site as" }), "sam");
+    const look = view.getByRole("link", { name: "View as Sam" });
+    look.addEventListener("click", (e) => e.preventDefault());
+    await user.click(look);
+    expect(viewAsFrom("sam")).toBe("/admin/people?view=permissions&as=sam");
+    expect(viewAsFrom("kim")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: /^Accounts/ }));
+    await user.click(screen.getByRole("button", { name: "More for Sam" }));
+    await user.click(screen.getByRole("menuitem", { name: "View as" }));
+    expect(viewAsFrom("sam")).toBeNull();
   });
 
   it("stays, and says why, when they can't be tried", async () => {

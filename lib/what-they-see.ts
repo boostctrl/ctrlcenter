@@ -91,9 +91,12 @@ export const NOT_SAVED = "with permissions not saved yet";
 // Whose pages an address under View as means, and whether with those.
 export const readPlace = (place: string): { account: string; unsaved: boolean } =>
   place.startsWith(UNSAVED) ? { account: place.slice(UNSAVED.length), unsaved: true } : { account: place, unsaved: false };
-// Permissions with those changes in it again, which Done goes back to.
+// Permissions as a look from there left it, which Done goes back to: whom it
+// was as, and that there are changes to have again.
+export const LOOKED_AS_PARAM = "as";
 export const UNSAVED_PARAM = "unsaved";
-export const UNSAVED_HREF = `/admin/people?view=permissions&${UNSAVED_PARAM}=1`;
+export const permissionsHref = ({ account, unsaved }: { account: string; unsaved: boolean }): string =>
+  `/admin/people?${new URLSearchParams({ view: "permissions", [LOOKED_AS_PARAM]: account, ...(unsaved ? { [UNSAVED_PARAM]: "1" } : {}) })}`;
 
 // Whose pages View as shows, from the viewer it reads them for: an account,
 // or a visitor, who has none. `label` as it's said in a sentence; `place`,
@@ -127,23 +130,38 @@ export function viewAsPath(pathname: string | null | undefined): { account: stri
   }
 }
 
-// The page that opened View as a visitor in this tab, for Done to go back to:
-// a board's editor (#1206), or Permissions (#1183). Without storage, Done
-// goes to the board on show.
+// The page that opened View as in this tab, for Done to go back to: a board's
+// editor (#1206), or Permissions (#1183). For whom it did, a `place`, and how
+// far down it was: opened from somewhere else since, Done goes where it would
+// without this, as it does without storage.
 const VIEW_AS_FROM = "ctrlcenter:view-as-from";
+type From = { href: string; place: string; y: number };
 
-export function rememberViewAsFrom(href: string): void {
+export function rememberViewAsFrom(href: string, place = VISITOR_ID): void {
   try {
-    window.sessionStorage.setItem(VIEW_AS_FROM, href);
+    window.sessionStorage.setItem(VIEW_AS_FROM, JSON.stringify({ href, place, y: window.scrollY } satisfies From));
+  } catch {}
+}
+export function forgetViewAsFrom(): void {
+  try {
+    window.sessionStorage.removeItem(VIEW_AS_FROM);
   } catch {}
 }
 
-export function viewAsFrom(): string | null {
+function lastFrom(): Partial<From> | null {
   try {
-    const href = window.sessionStorage.getItem(VIEW_AS_FROM);
-    // An address of this site's, and nothing else.
-    return href && /^\/(?!\/)/.test(href) ? href : null;
+    return JSON.parse(window.sessionStorage.getItem(VIEW_AS_FROM) ?? "null") as Partial<From> | null;
   } catch {
     return null;
   }
+}
+export function viewAsFrom(place: string): string | null {
+  const from = lastFrom();
+  // An address of this site's, and nothing else.
+  return from?.place === place && typeof from.href === "string" && /^\/(?!\/)/.test(from.href) ? from.href : null;
+}
+// How far down that page was, for it to be there again.
+export function viewAsFromAt(): number {
+  const y = lastFrom()?.y;
+  return typeof y === "number" ? y : 0;
 }

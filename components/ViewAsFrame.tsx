@@ -5,7 +5,7 @@ import { homeBoard, navPages } from "@/lib/nav";
 import { buttonClasses } from "@/lib/buttons";
 import { groupName } from "@/lib/groups";
 import { boardApps } from "@/lib/schema";
-import { UNSAVED_HREF, viewAsHref, viewedAs } from "@/lib/what-they-see";
+import { permissionsHref, viewAsHref, viewedAs } from "@/lib/what-they-see";
 import { NoPrefsOfTheirs } from "@/components/PrefsProvider";
 import { ViewAsAccount } from "@/components/SiteHref";
 import ViewAsBar from "@/components/ViewAsBar";
@@ -53,14 +53,14 @@ export default function ViewAsFrame({ pub, current, children }: { pub: PublicCon
     current: isCurrent(p.path),
   }));
   const { settings } = config;
-  // Back where they came from: the member's account, or for a visitor the
-  // editor that led here, which ViewAsDone remembers, else of the board on
-  // show (#1206). One whose every card is for others isn't in their menu. With
-  // permissions not saved yet (#1404), back to those.
+  // Back where they came from, which ViewAsDone remembers for an editor and
+  // Permissions; else to the member's account, or for a visitor the editor of
+  // the board on show (#1206). One whose every card is for others isn't in
+  // their menu. With permissions not saved yet (#1404), back to those.
   const onShow = current.startsWith("/b/") ? decodeURIComponent(current.slice(3)) : null;
   const shown = config.boards.find((b) => b.id === onShow) ?? homeBoard(config.boards, viewer);
   const visitorsDone = shown ? `/b/${encodeURIComponent(shown.id)}?edit=1` : "/?edit=1";
-  const done = account.unsaved ? UNSAVED_HREF : account.visitor ? visitorsDone : `/admin/people?edit=${encodeURIComponent(account.id)}&section=sees`;
+  const done = account.unsaved ? permissionsHref({ account: account.id, unsaved: true }) : account.visitor ? visitorsDone : `/admin/people?edit=${encodeURIComponent(account.id)}&section=sees`;
   return (
     <NoPrefsOfTheirs name={account.name}>
       <ViewAsAccount account={account.place}>
@@ -188,7 +188,7 @@ export function NothingToTry() {
           </Link>
         }
       >
-        There are no unsaved permissions to look at the site with. They&apos;re kept for half an hour, or until you save them or sign out.
+        There are no unsaved permissions to look at the site with. They&apos;re kept for half an hour, or until you save them, put them back or sign out.
       </EmptyState>
     </SitePage>
   );
