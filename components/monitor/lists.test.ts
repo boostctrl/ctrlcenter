@@ -31,6 +31,7 @@ describe("who gets a list", () => {
     const item = { title: L("series"), subtitle: "S01E02", name: "Its name", at: NOW + 3600_000, poster: L("poster"), href: L("href") };
     const data = { upcoming: [item], recent: [{ title: L("recent"), subtitle: "", event: "grabbed", at: NOW }], health: [{ type: "error", message: L("health") }] };
     expect(listOf(entry("sonarr", data), NOW, "member", { releases: true })).toEqual({
+      of: "Coming up",
       rows: [{ key: `0-${L("series")}-S01E02`, title: L("series"), lead: "day", facts: ["S01E02", "Its name"], at: NOW + 3600_000 }],
     });
   });
@@ -58,7 +59,7 @@ describe("a service that can't be read", () => {
   it.each(LISTING_IDS)("%s: says so with why to an admin, and as its tile does to anyone else", (type) => {
     const down = entry(type, null, { error: "Connection refused" });
     expect(listOf(down, NOW, "admin")).toEqual({ rows: [], notice: { tone: "down", text: "Can't reach it: Connection refused" } });
-    if (seesList(type, "member")) expect(listOf(down, NOW, "member")).toEqual({ rows: [], notice: { tone: "down", text: tileContent(down, NOW, "member").lines[0] } });
+    if (seesList(type, "member")) expect(listOf(down, NOW, "member")).toEqual({ rows: [], notice: { tone: "down", text: `${tileContent(down, NOW, "member").lines[0]}. An admin can see why.` } });
   });
   it("keeps its last rows, saying how old they are", () => {
     const l = listOf(entry("docker", undefined, { error: "Couldn't connect", readAt: NOW - 5 * 60_000 } as Partial<MonitorEntry>), NOW, "admin")!;
@@ -91,8 +92,8 @@ describe("what's playing", () => {
     expect(facts(listOf(entry("plex", data), NOW, "member")!)).toEqual(["S01E04 · Its episode's name", "Playing"]);
   });
   it("is a line when nothing is, and when a server counts streams it doesn't name", () => {
-    expect(admin("plex", plex([]))).toEqual({ rows: [], empty: "Nothing playing" });
-    expect(admin("tautulli", { streamCount: 2, transcodeCount: 0, totalBandwidthKbps: 0, sessions: [] })).toEqual({ rows: [], empty: "2 streams playing" });
+    expect(admin("plex", plex([]))).toEqual({ of: "What’s playing", rows: [], empty: "Nothing playing" });
+    expect(admin("tautulli", { streamCount: 2, transcodeCount: 0, totalBandwidthKbps: 0, sessions: [] })).toEqual({ of: "What’s playing", rows: [], empty: "2 streams playing" });
   });
   it("has Tautulli's bandwidth for an admin alone, and its Buffering", () => {
     const data = { streamCount: 1, transcodeCount: 0, totalBandwidthKbps: 8200, sessions: [stream("A", { state: "buffering" })] };
@@ -115,7 +116,7 @@ describe("what's coming up", () => {
   });
   it("has a film's day whole, and a line when there's nothing", () => {
     expect(admin("radarr", { upcoming: [item(1)], recent: [], health: [] }).rows[0].whole).toBe(true);
-    expect(admin("radarr", { upcoming: [], recent: [], health: [] })).toEqual({ rows: [], empty: "Nothing scheduled in the next two weeks" });
+    expect(admin("radarr", { upcoming: [], recent: [], health: [] })).toEqual({ of: "Coming up", rows: [], empty: "Nothing scheduled in the next two weeks" });
   });
   it("has a show's episodes out together as one row", () => {
     const at = NOW + 3600_000;
@@ -130,7 +131,7 @@ describe("what's coming up", () => {
     expect(admin("sonarr", { upcoming, coming: 20, recent: [], health: [] }).foot).toBe("and 15 more in the next two weeks");
     expect(admin("sonarr", { upcoming, recent: [], health: [] }).foot).toBe("and 1 more in the next two weeks");
     expect(admin("sonarr", { upcoming: upcoming.slice(0, 5), recent: [], health: [] }).foot).toBeUndefined();
-    expect(admin("sonarr", { upcoming: [], recent: [], health: [], unread: ["calendar"] })).toEqual({ rows: [], empty: "Couldn't read its calendar" });
+    expect(admin("sonarr", { upcoming: [], recent: [], health: [], unread: ["calendar"] })).toEqual({ of: "Coming up", rows: [], empty: "Couldn't read its calendar" });
   });
   it("says first what stops its downloads", () => {
     const l = admin("sonarr", { upcoming: [], recent: [], health: [{ type: "warning", message: "No indexers available" }] });
@@ -218,6 +219,8 @@ describe("Unraid's array, parity and disks", () => {
     // Then a hot or a nearly full one, and the parity disks by their count.
     const warm = admin("unraid", unraid({ disks: [parity, disk(1, { fsUsed: 8.2e12 }), disk(2, { temperature: 51, fsUsed: 9.1e12 }), disk(3), disk(4, { errors: 12 })] }));
     expect(titles(warm).slice(2)).toEqual(["Disk 4", "Disk 2", "Disk 1", "Disk 3"]);
+    // In the word for the worse of the two: 91% full, and warm (#1487).
+    expect(warm.rows[3].pill).toEqual({ tone: "down", label: "Nearly full" });
     expect(warm.foot).toBe("1 parity disk with nothing wrong");
     // Its rows say it, so there's no line over them saying it again.
     expect(l.notice).toBeUndefined();
@@ -251,7 +254,7 @@ describe("the containers that aren't running well", () => {
     expect(l.notice).toBeUndefined();
   });
   it("are a line when all are running, and eight at most", () => {
-    expect(admin("docker", docker([box("a"), box("b")]))).toEqual({ rows: [], empty: "All 2 containers are running" });
+    expect(admin("docker", docker([box("a"), box("b")]))).toEqual({ of: "Containers", rows: [], empty: "All 2 containers are running" });
     expect(admin("docker", docker([box("a")])).empty).toBe("Its one container is running");
     expect(admin("docker", docker([])).empty).toBe("No containers");
     const l = admin("docker", docker([...Array(11).keys()].map((n) => box(`c${n}`, "exited", "Exited (1)", "stopped"))));
@@ -272,10 +275,10 @@ describe("the containers that aren't running well", () => {
     expect(l.foot).toBe("8 running");
   });
   it("go by the list, not by Portainer's older counts", () => {
-    expect(admin("portainer", portainer(env(1, "den", 1, 2)), { containers: { 1: [box("a"), box("b")] } })).toEqual({ rows: [], empty: "All 2 containers are running" });
+    expect(admin("portainer", portainer(env(1, "den", 1, 2)), { containers: { 1: [box("a"), box("b")] } })).toEqual({ of: "Containers", rows: [], empty: "All 2 containers are running" });
   });
   it("say an environment isn't reporting", () => {
     const l = admin("portainer", portainer(env(1, "den", 2, 2), env(2, "attic", 0, 0, { hasSnapshot: false })));
-    expect(l).toEqual({ rows: [], empty: "All 2 containers are running", foot: "1 environment not reporting" });
+    expect(l).toEqual({ of: "Containers", notice: { tone: "warn", text: "attic isn’t reporting" }, rows: [], empty: "All 2 containers are running" });
   });
 });

@@ -26,9 +26,8 @@ describe("IntegrationList", () => {
     });
     const [film, node] = screen.getAllByRole("listitem");
     expect(film.textContent).toBe("A film with a long namesam · PlayingTranscode45%");
-    // Two lines of a long name, at any width, and all of it to a pointer.
-    expect(screen.getByText("A film with a long name").className).toContain("line-clamp-2");
-    expect(screen.getByTitle("A film with a long name")).toBeTruthy();
+    // Three lines of a long name, at any width.
+    expect(screen.getByText("A film with a long name").className).toContain("line-clamp-3");
     expect(node.textContent).toBe("pve1CPU 10%Memory 20%");
     expect(screen.getByText("and 2 more")).toBeTruthy();
   });
@@ -62,7 +61,10 @@ describe("IntegrationList", () => {
     expect(screen.getByRole("region", { name: "Den" }).textContent).toBe("DenCan’t reach it");
   });
   it("leads where its tile does: its page, or the service itself", () => {
-    const { unmount } = show({ rows: [], empty: "x" }, { href: "/admin/integrations/den" });
+    const { container, unmount } = show({ of: "Coming up", rows: [], empty: "x" }, { href: "/admin/integrations/den" });
+    expect(screen.getByRole("heading", { name: "Den · Coming up" })).toBeTruthy();
+    // From anywhere on it, for a pointer (#1487).
+    expect([...container.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.tabIndex])).toEqual([["/admin/integrations/den", 0], ["/admin/integrations/den", -1]]);
     expect(screen.getByRole("link", { name: "Details of Den" }).getAttribute("target")).toBeNull();
     unmount();
     const lite = show({ rows: [], empty: "x" }, { href: "http://emby", newTab: true });

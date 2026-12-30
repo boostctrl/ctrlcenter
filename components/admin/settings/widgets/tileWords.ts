@@ -49,7 +49,7 @@ export function listOffer({ type, plays }: Lister): string {
 // Under that choice: how wide the card has to be, and who gets the list,
 // where the tile isn't for admins alone.
 export function listWords(who: Who, { type, plays, lite }: Lister): string {
-  const wide = "Where the card is a third of the board wide or more; on a narrower one, and an ambient kiosk, it’s the tile.";
+  const wide = "Where the card is a third of the board wide or more, and on a phone; on a narrower one, and an ambient kiosk, it’s the tile.";
   if (who === "admin") return wide;
   if (plays) return `${wide} Whoever may see what’s playing gets the titles${lite ? "" : ", an admin the rest of each row too"}; anyone else gets the tile.`;
   if (type === "sonarr" || type === "radarr")

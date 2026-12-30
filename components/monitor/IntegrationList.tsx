@@ -5,7 +5,7 @@
 // to whom, is lists.ts's; the server builds them.
 import Link from "next/link";
 import CardScroll from "@/components/widgets/CardScroll";
-import SectionTitle from "@/components/SectionTitle";
+import SectionTitle, { useHeadingShown } from "@/components/SectionTitle";
 import { useAppLink } from "@/components/useAppLink";
 import { useMinute } from "@/components/useMinute";
 import { useViewerZone } from "@/components/PrefsProvider";
@@ -16,23 +16,38 @@ import { DateBadge, EmptyRow, Glyph, GlyphBubble, List, Pill, Row, TONE_TEXT, Us
 export default function IntegrationList({ label, list, href, newTab = false, now: drawnAt }: { label: string; list: ListContent; href?: string; newTab?: boolean; now: number }) {
   const appLink = useAppLink();
   const now = useMinute(drawnAt);
-  const { rows, notice, empty, foot } = list;
+  const { of, rows, notice, empty, foot } = list;
+  const titled = useHeadingShown();
   // Where its tile leads: its page, or a lighter one's service itself.
+  const name = newTab ? `Open ${label}${appLink.target ? " (opens in a new tab)" : ""}` : `Details of ${label}`;
   const open = href && (
     <Link
       href={href}
       {...(newTab ? appLink : {})}
-      aria-label={newTab ? `Open ${label}${appLink.target ? " (opens in a new tab)" : ""}` : `Details of ${label}`}
-      className="inline-flex shrink-0 items-center text-xs text-ink-45 transition-colors hover:text-ink-80 on-phone:min-h-11 on-phone:min-w-11 on-phone:justify-end on-phone:text-sm off-phone:pointer-coarse:-my-3.5 off-phone:pointer-coarse:min-h-11"
+      aria-label={name}
+      className="group-hover/list:text-ink-80 inline-flex shrink-0 items-center text-xs text-ink-45 transition-colors hover:text-ink-80 on-phone:min-h-11 on-phone:min-w-11 on-phone:justify-end on-phone:text-sm off-phone:pointer-coarse:-my-3.5 off-phone:pointer-coarse:min-h-11"
     >
       {newTab ? "Open" : "Details"}
     </Link>
   );
   return (
-    <section aria-label={label}>
-      <SectionTitle action={open}>{label}</SectionTitle>
+    <section aria-label={label} className="group/list">
+      <SectionTitle action={open}>
+        {label}
+        {/* What it's a list of: the name alone didn't say (#1487). */}
+        {of && (
+          <>
+            {" "}
+            <span className="font-normal tracking-normal normal-case text-ink-50">· {of}</span>
+          </>
+        )}
+      </SectionTitle>
       <div className="glass-card @container [--scroll-pad:0px] [--surface-lift:0px]">
-        <CardScroll>
+        <CardScroll className="relative">
+          {/* All of it leads there, as all of its tile does (#1487), under the
+              rows that lead somewhere of their own. For a pointer: the keyboard
+              has the heading's, or this where the heading's hidden. */}
+          {href && <Link href={href} {...(newTab ? appLink : {})} {...(titled ? { "aria-hidden": true, tabIndex: -1 } : { "aria-label": name })} className="absolute inset-0 focus-visible:-outline-offset-2" />}
           {notice && (
             <p className={`flex items-start gap-3 px-5 py-3 text-sm text-ink-80 ${rows.length > 0 || empty ? "border-b border-fg/[0.07]" : ""}`}>
               {/* As wide as a row's marker, so its words start where theirs do. */}
@@ -78,8 +93,7 @@ function Item({ row: r, now }: { row: ListRow; now: number }) {
       href={r.href}
       cover
       wrap
-      primary={<span className="line-clamp-2">{r.title}</span>}
-      title={r.title}
+      primary={<span className="line-clamp-3">{r.title}</span>}
       secondary={r.facts.join(" · ")}
       trailing={trailing || undefined}
       below={

@@ -413,7 +413,7 @@ describe("integrationTiles", () => {
     };
     expect((await read({ error: "Couldn't connect" }))!.rows[0]).toMatchObject({ title: L("endpoint"), facts: ["1 stopped", "its containers couldn't be listed"] });
     const env = { id: 1, name: "den", running: 4, stopped: 0, unhealthy: 0, total: 4, hasSnapshot: true };
-    expect(await read({ data: { endpoints: [env], totals: env } })).toEqual({ rows: [], empty: "All 4 containers are running" });
+    expect(await read({ data: { endpoints: [env], totals: env } })).toEqual({ of: "Containers", rows: [], empty: "All 4 containers are running" });
     expect(listedContainers).not.toHaveBeenCalled();
   });
 

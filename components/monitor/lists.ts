@@ -51,6 +51,8 @@ export type ListRow = {
   href?: string;
 };
 export type ListContent = {
+  // What it lists, beside the integration's name in the heading.
+  of?: string;
   // What's wrong, or old, ahead of the rows.
   notice?: { tone: "down" | "warn"; text: string };
   rows: ListRow[];
@@ -256,7 +258,17 @@ function diskRow(d: UnraidDisk, parity: ServiceSnapshotMap["unraid"]["parity"]):
       used !== null ? `${percent(used)} used${d.fsFree !== null ? `, ${together(formatUnraidUse(d.fsFree))} free` : ""}` : d.size !== null && together(`${formatUnraidSize(d.size)} ${d.ssd ? "SSD" : "HDD"}`),
       d.temperature !== null ? `${d.temperature}°C` : d.spunDown && d.device ? "spun down" : null,
     ]),
-    ...(state ? { pill: { tone: "down", label: state.pill } } : d.errors > 0 ? { pill: { tone: "down", label: plural(d.errors, "error") } } : heat.tone ? { pill: { tone: heat.tone, label: heat.tone === "down" ? "Hot" : "Warm" } } : {}),
+    ...(state
+      ? { pill: { tone: "down", label: state.pill } }
+      : d.errors > 0
+        ? { pill: { tone: "down", label: plural(d.errors, "error") } }
+        : heat.tone === "down"
+          ? { pill: { tone: "down", label: "Hot" } }
+          : used !== null && fullness(used) === "down"
+            ? { pill: { tone: "down", label: "Nearly full" } }
+            : heat.tone
+              ? { pill: { tone: "warn", label: "Warm" } }
+              : {}),
     ...(used !== null ? { bars: [{ ratio: used, tone: fullness(used) }] } : {}),
   };
 }
@@ -329,11 +341,9 @@ function containerRow(c: ListedContainer & { where?: string }, i: number): ListR
   const status = c.status.toLowerCase().endsWith(` (${pill.label.toLowerCase()})`) ? c.status.slice(0, -pill.label.length - 3) : c.status;
   return { key: `${i}-${c.name}`, title: c.name, lead: { glyph: "box", tone: pill.tone }, facts: words([c.where, c.project, status]), pill };
 }
-// `rest`: rows for what couldn't be listed. `silent`: what else there's no
-// reading of, for the foot or beside the line that all are running.
-function containers(all: (ListedContainer & { where?: string })[], totals: { running: number; total: number }, rest: ListRow[] = [], silent?: string): ListContent {
-  const also = silent ? { foot: silent } : {};
-  if (totals.total === 0) return { rows: [], empty: "No containers", ...also };
+// `rest`: rows for what couldn't be listed.
+function containers(all: (ListedContainer & { where?: string })[], totals: { running: number; total: number }, rest: ListRow[] = []): ListContent {
+  if (totals.total === 0) return { rows: [], empty: "No containers" };
   const unwell = all.filter((c) => !well(c)).sort((a, b) => rankOf(a) - rankOf(b) || a.name.localeCompare(b.name));
   const rows = [...unwell.slice(0, CONTAINERS_LISTED).map(containerRow), ...rest];
   const more = unwell.length - Math.min(unwell.length, CONTAINERS_LISTED);
@@ -341,9 +351,8 @@ function containers(all: (ListedContainer & { where?: string })[], totals: { run
     return {
       rows,
       empty: totals.running >= totals.total ? (totals.total === 1 ? "Its one container is running" : `All ${totals.total} containers are running`) : `${totals.running} of ${plural(totals.total, "container")} running`,
-      ...also,
     };
-  return { rows, foot: line([more > 0 && `and ${more} more`, `${totals.running} running`, silent]) };
+  return { rows, foot: line([more > 0 && `and ${more} more`, `${totals.running} running`]) };
 }
 // Whether a Portainer's environment has a container that isn't running well,
 // by its counts: those are listed.
@@ -354,7 +363,8 @@ function environments(d: ServiceSnapshotMap["portainer"], lists: NonNullable<Lis
   const several = d.endpoints.length > 1;
   const read = d.endpoints.flatMap((e) => (lists[e.id] ? [{ e, list: lists[e.id]! }] : []));
   const unread = d.endpoints.filter((e) => hasUnwell(e) && !lists[e.id]);
-  const silent = d.endpoints.filter((e) => !e.hasSnapshot).length;
+  // Over the rows, as nothing is known of what's on it (#1487).
+  const silent = d.endpoints.filter((e) => !e.hasSnapshot);
   const all = read.flatMap(({ e, list }) => list.map((c) => ({ ...c, ...(several ? { where: e.name } : {}) })));
   // Those listed are counted from their lists: Portainer's own counts are
   // some minutes old.
@@ -363,7 +373,7 @@ function environments(d: ServiceSnapshotMap["portainer"], lists: NonNullable<Lis
     running: d.totals.running - before.running + all.filter((c) => c.state === "running").length,
     total: d.totals.total - before.total + all.length,
   };
-  return containers(
+  const body = containers(
     all,
     totals,
     unread.map((e) => ({
@@ -371,9 +381,10 @@ function environments(d: ServiceSnapshotMap["portainer"], lists: NonNullable<Lis
       title: e.name,
       lead: { glyph: "server", tone: e.unhealthy > 0 ? "down" : "warn" },
       facts: words([e.stopped > 0 && `${e.stopped} stopped`, e.unhealthy > 0 && `${e.unhealthy} unhealthy`, "its containers couldn't be listed"]),
-    })),
-    silent > 0 ? `${plural(silent, "environment")} not reporting` : undefined
+    }))
   );
+  if (silent.length === 0) return body;
+  return { ...body, notice: { tone: "warn", text: silent.length === 1 ? `${silent[0].name} isn’t reporting` : `${silent.length} environments aren’t reporting` } };
 }
 
 // --- One integration's ---
@@ -408,6 +419,14 @@ function bodyOf(entry: MonitorEntry & { data: unknown }, now: number, admin: boo
   }
 }
 
+// What a kind's list is of, for its heading.
+export function listCaption(type: ServiceId): string {
+  if (PLAYS.has(type)) return "What’s playing";
+  if (COMING.has(type)) return "Coming up";
+  if (type === "proxmox") return "Nodes and guests";
+  return type === "unraid" ? "Array and disks" : "Containers";
+}
+
 // What's wrong that no row says, for the admin: red before amber.
 function noticeOf(entry: MonitorEntry, now: number): ListContent["notice"] {
   if (entry.type === "docker" || entry.type === "portainer") return undefined;
@@ -429,13 +448,15 @@ export function listOf(entry: MonitorEntry, now: number, view: TileView, extra: 
     // As the Integrations page's list has it: "Can't reach it: Connection
     // refused", where a tile has the one under a dial that says the other.
     if (state === "unreachable" && view === "admin") return { rows: [], notice: { tone: "down", text: troubleLine(entry.error) } };
-    return tile.alert ? { rows: [], notice: { tone: "down", text: tile.lines[0] } } : { rows: [], empty: tile.lines[0] };
+    // Anyone else is told who can do something about it (#1487).
+    const text = state === "unreachable" && view !== "admin" ? `${tile.lines[0]}. An admin can see why.` : tile.lines[0];
+    return tile.alert ? { rows: [], notice: { tone: "down", text } } : { rows: [], empty: text };
   }
   const admin = view === "admin";
   const body = bodyOf(entry as MonitorEntry & { data: unknown }, now, admin, extra);
   const notice: ListContent["notice"] =
-    state === "stale" ? { tone: "warn", text: admin ? tileContent(entry, now, view).lines[0] : "Its last reading, not up to date" } : admin ? noticeOf(entry, now) : undefined;
+    state === "stale" ? { tone: "warn", text: admin ? tileContent(entry, now, view).lines[0] : "Its last reading, not up to date" } : admin ? (body.notice ?? noticeOf(entry, now)) : undefined;
   // `empty` only where there's nothing to list.
   const { empty, foot, rows } = body;
-  return { rows, ...(notice ? { notice } : {}), ...(rows.length === 0 && empty ? { empty } : {}), ...(foot ? { foot } : {}) };
+  return { of: listCaption(entry.type), rows, ...(notice ? { notice } : {}), ...(rows.length === 0 && empty ? { empty } : {}), ...(foot ? { foot } : {}) };
 }

@@ -366,7 +366,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                 />
                 {listTooNarrow(w, row) && (
                   <p className="text-sm text-ink-70">
-                    On {name} it&apos;s too narrow for a list, so it shows its tile there.{" "}
+                    On {name} it&apos;s too narrow for a list, so it shows its tile there, and the list on a phone.{" "}
                     <button
                       type="button"
                       onClick={() => updateBoardRows(board.id, (list) => withSpan(list, row.id, row.type, LIST_SPAN))}

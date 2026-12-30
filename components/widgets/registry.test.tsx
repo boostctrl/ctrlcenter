@@ -177,11 +177,12 @@ describe("an integration's card", () => {
     draw({ hideLabel: true }, true, late);
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.getByRole("region", { name: "Docker" }).textContent).toContain("backup");
+    // The keyboard's way to its page was the heading's (#1487).
+    expect(screen.getByRole("link", { name: "Details of Docker" }).tabIndex).toBe(0);
   });
-  it("is the tile on a narrower card, and for whoever has no list", () => {
-    const { unmount } = draw({ span: 7 });
-    expect(screen.queryByRole("listitem")).toBeNull();
-    expect(screen.getByText("running")).toBeTruthy();
+  it("is the tile on a narrower card, but the list where cards stack, and the tile for whoever has no list", () => {
+    const { container, unmount } = draw({ span: 7 });
+    expect([...container.children].map((x) => [x.className, x.querySelector("li") !== null])).toEqual([["off-tablet:hidden", true], ["hidden off-tablet:block", false]]);
     unmount();
     draw({}, false);
     expect(screen.queryByRole("heading")).toBeNull();

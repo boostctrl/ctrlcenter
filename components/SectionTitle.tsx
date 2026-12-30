@@ -9,6 +9,7 @@ const Shown = createContext(true);
 // For a card the server drew (components/widgets/registry.tsx): by the time
 // it reaches the board it's markup, or still on its way, with no prop left
 // to turn its heading off by.
+export const useHeadingShown = (): boolean => useContext(Shown);
 export function HeadingShown({ shown, children }: { shown: boolean; children: ReactNode }) {
   return <Shown.Provider value={shown}>{children}</Shown.Provider>;
 }

@@ -11,6 +11,7 @@ import { SECRET_PLACEHOLDER, type Integration } from "@/lib/schema";
 import { INTEGRATIONS_FULL, MAX_INTEGRATIONS, MAX_INTEGRATION_NAME } from "@/lib/schema/integrations";
 import {
   GUARDS_NOTHING,
+  LISTING_IDS,
   SERVICE_META,
   alertAfterMinutes,
   credentialWord,
@@ -1374,7 +1375,7 @@ export default function IntegrationsManager({
                   <Link href="/admin/boards" className="underline underline-offset-2 hover:text-ink-80">
                     Boards &amp; widgets
                   </Link>
-                  .
+                  {LISTING_IDS.includes(draft.type) ? ", and so is showing it as a list." : "."}
                 </Hint>
               </>
             )}

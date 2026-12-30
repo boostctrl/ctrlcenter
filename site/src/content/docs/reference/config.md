@@ -311,7 +311,7 @@ A `title` can be 60 characters on `sky`, `status`, `attention`, `todo`, `sensors
 
 ### An integration's list
 
-With `view: list`, an `integration` card at least 8 columns wide (a third of the board) is a list under a heading. A narrower one, or another kind of integration's, is its tile.
+With `view: list`, an `integration` card at least 8 columns wide (a third of the board) is a list under a heading. A narrower one is its tile, and the list on a phone; another kind of integration's is its tile.
 
 ```yaml title="config.yaml"
 widgets:

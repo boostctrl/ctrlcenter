@@ -324,7 +324,7 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
     const user = userEvent.setup();
     const editor = editTile({ view: "list" }, 6);
     expect(within(editor).getByText("Integration · too narrow for its list · for admins · a quarter width")).toBeTruthy();
-    expect(editor.textContent).toContain("On Home it's too narrow for a list, so it shows its tile there.");
+    expect(editor.textContent).toContain("On Home it's too narrow for a list, so it shows its tile there, and the list on a phone.");
     await user.click(within(editor).getByRole("button", { name: "Make it a third wide" }));
     expect(within(editor).getByText("Integration · list · for admins · a third width")).toBeTruthy();
     expect(editor.textContent).not.toContain("too narrow");
