@@ -23,7 +23,7 @@ import type { ContainerHealth } from "@/lib/services/portainer";
 import type { UnraidDisk } from "@/lib/services/unraid";
 import { OPERATION_NAMES, arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, parityTimeLeft } from "@/lib/services/unraid-health";
 import { METHOD_LABELS, type StreamMethod } from "@/lib/stream-method";
-import { arrComing, seesPlaying, tileContent, type TileView } from "./glances";
+import { arrComing, seesPlaying, tileContent, withRest, type TileView } from "./glances";
 import type { GlyphName } from "./kit/glyphs";
 import type { Tone } from "./kit/tone";
 import { troubleLine } from "@/lib/service-errors";
@@ -321,7 +321,9 @@ function containerRow(c: ListedContainer & { where?: string }, i: number): ListR
       : STOPPED.has(c.state)
         ? { tone: c.health === "stopped" ? "warn" : "muted", label: "Stopped" }
         : { tone: "warn", label: capital(c.state || "Unknown") };
-  return { key: `${i}-${c.name}`, title: c.name, lead: { glyph: "box", tone: pill.tone }, facts: words([c.where, c.project, c.status]), pill };
+  // Docker ends its line with what the pill says: "Up 3 hours (unhealthy)".
+  const status = c.status.toLowerCase().endsWith(` (${pill.label.toLowerCase()})`) ? c.status.slice(0, -pill.label.length - 3) : c.status;
+  return { key: `${i}-${c.name}`, title: c.name, lead: { glyph: "box", tone: pill.tone }, facts: words([c.where, c.project, status]), pill };
 }
 // `rest`: rows for what couldn't be listed. `silent`: what else there's no
 // reading of, for the foot or beside the line that all are running.
@@ -410,7 +412,7 @@ function noticeOf(entry: MonitorEntry, now: number): ListContent["notice"] {
   const list = integrationTrouble(entry, now).filter((t) => !(entry.type === "unraid" && t.kind === "tile"));
   const first = list.find((t) => t.tone === "down") ?? list[0];
   if (!first) return undefined;
-  return { tone: first.tone, text: list.length > 1 ? `${first.message} (and ${list.length - 1} more)` : first.message };
+  return { tone: first.tone, text: withRest(first.message, list.reduce((n, t) => (t === first ? n : n + (t.count ?? 1)), 0)) };
 }
 
 // The list for a viewer, or null where theirs is the tile. What it says when

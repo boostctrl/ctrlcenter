@@ -217,6 +217,9 @@ describe("Unraid's array, parity and disks", () => {
     expect(facts(l, 1)).toEqual(["No parity disk protects the array"]);
     const noticed = admin("unraid", unraid({ notifications: { unread: { alert: 1, warning: 0, info: 0, total: 1 }, notices: [{ id: "n", level: "alert", title: "t", message: "Disk 1 is failing", description: "", at: NOW }], complete: true } }));
     expect(noticed.notice).toEqual({ tone: "down", text: "Disk 1 is failing" });
+    // With those past the latest read, and in the words its card's foot has (#1487).
+    const several = admin("unraid", unraid({ notifications: { unread: { alert: 1, warning: 2, info: 0, total: 3 }, notices: [{ id: "n", level: "alert", title: "t", message: "Disk 1 is failing", description: "", at: NOW }], complete: false } }));
+    expect(several.notice).toEqual({ tone: "down", text: "Disk 1 is failing, and 2 more problems" });
   });
 });
 
@@ -231,6 +234,8 @@ describe("the containers that aren't running well", () => {
       ["held", "Paused", "warn"],
       ["done", "Stopped", "muted"],
     ]);
+    // What the pill says isn't said twice (#1487).
+    expect(l.rows.map((r) => r.facts)).toEqual([["Up 1 hour"], ["Exited (1) 4 minutes ago"], ["Up 2 hours"], ["Exited (0) 1 day ago"]]);
     expect(l.foot).toBe("2 running");
     expect(l.notice).toBeUndefined();
   });

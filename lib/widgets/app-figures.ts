@@ -15,7 +15,7 @@ import { SERVICE_META, integrationLabels } from "../services/ids";
 import { tileShownTo } from "../visibility";
 import { within } from "../within";
 import { blankFigures, readFigures, shownKeys, type ShownFigure } from "@/components/monitor/figures";
-import { tileContent, type TileView } from "@/components/monitor/glances";
+import { tileContent, withRest, type TileView } from "@/components/monitor/glances";
 import { amberCounts, integrationTrouble, worthALook } from "@/components/monitor/trouble";
 import type { MonitorEntry } from "../monitor";
 import { integrationPath, integrationSettings, problemAt } from "../admin-nav";
@@ -71,7 +71,7 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
   const said = (tone: "down" | "warn", count: string | null, words: string) => {
     const list = admin ? integrationTrouble(entry, now).filter((t) => t.tone === tone) : [];
     if (list.length === 0) return `${name}: ${count ?? words}`;
-    return `${name}: ${list[0].message}${list.length > 1 ? ` (and ${list.length - 1} more)` : ""}`;
+    return `${name}: ${withRest(list[0].message, list.slice(1).reduce((n, t) => n + (t.count ?? 1), 0))}`;
   };
   if (state === "stale") return { figures, mark: { word: "Stale", title: `${name}: its last reading, as it isn't answering` } };
   if (tileContent(entry, now, view, timeZone).alert) return { figures, mark: { word: "Needs fixing", title: said("down", null, "needs fixing") } };

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ArrHealthItem } from "@/lib/services/arr";
-import { GLANCES, PUBLIC_GLANCES, arrWeek, liteGlance } from "./glances";
+import { GLANCES, PUBLIC_GLANCES, arrWeek, liteGlance, withRest } from "./glances";
 import { LITE_CATALOG } from "@/lib/services/catalog";
 import { listNames } from "@/lib/services/catalog/schema";
 import { mapLiteSnapshot } from "@/lib/services/lite";
@@ -319,6 +319,12 @@ describe("a lighter integration's tile", () => {
     expect(red("1 target is down", "1 critical alert is firing")).toBe("1 target is down; 1 critical alert is firing");
     expect(red("Its last config reload failed", "1 upstream is down")).toBe("Its last config reload failed; 1 upstream is down");
     expect(red("A", "B", "C")).toBe("A, and 2 more problems");
+  });
+  it("counts the rest once, after a sentence too", () => {
+    expect(withRest("Missing root folder: /tv", 0)).toBe("Missing root folder: /tv");
+    expect(withRest(withRest("Missing root folder: /tv", 2), 1)).toBe("Missing root folder: /tv, and 3 more problems");
+    expect(withRest("An unrecoverable error.", 1)).toBe("An unrecoverable error, and 1 more problem");
+    expect(withRest("An unrecoverable error.", 0)).toBe("An unrecoverable error.");
   });
   // #818's try-out: "8.7k/s" didn't fit its badge ("8.8k…").
   it("puts a rate's a second under its figure", () => {

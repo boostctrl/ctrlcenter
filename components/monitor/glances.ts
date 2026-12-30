@@ -187,11 +187,21 @@ function truenasFull(pools: ServiceSnapshotMap["truenas"]["pools"]): string | un
   if (!full || (full.usedRatio ?? 0) < 0.9) return undefined;
   return `Pool ${full.name} is ${Math.round((full.usedRatio ?? 0) * 100)}% full`;
 }
+// The first of several problems, and how many it stands for: "Disk 2 is
+// disabled, and 2 more problems". Problems, as "1 target is down (and 1 more)"
+// read as a second target (#1116's try-out).
+// What the first already counts is counted with them, and the full stop it may
+// end with goes.
+export const withRest = (first: string, rest: number): string => {
+  if (rest <= 0) return first;
+  const [, said, counted] = /^(.*?)(?:, and (\d+) more problems?)?$/s.exec(first)!;
+  return `${said.replace(/[.\s]+$/, "")}, and ${plural(rest + Number(counted ?? 0), "more problem")}`;
+};
 // An *arr's health errors, the first as it says it.
 function arrTrouble(d: ServiceSnapshotMap["sonarr"]): string | undefined {
   const errors = d.health.filter((h) => h.type === "error");
   if (errors.length === 0) return undefined;
-  return errors.length === 1 ? errors[0].message : `${errors[0].message} (and ${errors.length - 1} more)`;
+  return withRest(errors[0].message, errors.length - 1);
 }
 
 // Each extractor takes its snapshot slice and `now` (for relative dates and the
@@ -525,15 +535,15 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   const admin = audience === "admin";
   const reds = d.trouble.filter((t) => !t.warn);
   const red = reds.map((t) => t.text);
-  // Two said in full: "1 target is down (and 1 more)" read as a second
-  // target, and hid the critical alert it was (#1116's try-out).
+  // Two said in full: "1 target is down (and 1 more)" hid the critical alert
+  // it was (#1116's try-out).
   const full = reds.map((t) => (admin ? namedRule(t) : t.text));
   const trouble =
     full.length === 0
       ? undefined
       : full.length <= 2
         ? full.map((t, i) => (i === 0 ? t : lowerFirst(t))).join("; ")
-        : `${full[0]}, and ${full.length - 1} more problems`;
+        : withRest(full[0], full.length - 1);
   // The headline can be the problem itself: "1 critical alert" under
   // Netdata's "1 critical" said it twice (#1355), so its line goes, and the
   // headline is drawn red.
