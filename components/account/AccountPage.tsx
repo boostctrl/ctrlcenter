@@ -16,6 +16,7 @@ import { signOut } from "@/lib/sign-out";
 import { secondFactorSummary } from "@/lib/sign-in-summary";
 import { keepsOwnPrefs, waitsForSignIn } from "@/lib/account-prefs-client";
 import type { Promote } from "@/lib/prefs";
+import { PageHeader } from "@/components/kit/SitePage";
 import { useLookLine } from "./useLookLine";
 import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import type { SiteThemeTile } from "@/lib/site-theme";
@@ -256,7 +257,7 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
             blurb: "How you appear. Your role and groups are set by an admin.",
             body: (
               <>
-                <div className="flex flex-col gap-4 pb-5">
+                <div className="flex max-w-xl flex-col gap-4 pb-5">
                   <ProfileCard id={account.id} name={account.name} onUnsent={onNameUnsent} onSaving={setNameSaving} />
                 </div>
                 <Row label="Role and groups" hint="Set by an admin.">
@@ -397,81 +398,83 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
   }
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 sm:gap-8">
       {/* With a section open on a phone the header goes, and its h1 with it:
           the page keeps one for a screen reader. */}
       {phoneOpen && <h1 className="sr-only md:hidden">{account ? account.name || account.id : "Your settings"}</h1>}
-      <header className={`flex flex-wrap items-center justify-between gap-5 ${phoneOpen ? "max-md:hidden" : ""}`}>
+      <div className={phoneOpen ? "max-md:hidden" : ""}>
         {account ? (
-          <div className="flex min-w-0 items-center gap-4">
-            <span
-              aria-hidden
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-from),var(--accent-to))] text-xl font-extrabold text-[var(--accent-fg,#0b0712)]"
-            >
-              {initials(account.name || account.id)}
-            </span>
-            <div className="on-page min-w-0 space-y-1.5">
-              <h1 className="flow-root text-3xl font-bold tracking-tight sm:text-4xl">
-                <span className="halo-room block truncate">{account.name || account.id}</span>
-              </h1>
-              <div className="flex flex-wrap items-center gap-2.5 text-sm text-ink-60">
-                <span>
-                  {/* The role as its chip says it (#1054). */}
-                  <span className="font-mono">{account.id}</span> · {account.role === "admin" ? "Admin" : "Member"}
-                </span>
-                {/* A browser keeping its own (#1020) still sends your
-                    dashboard and name: what's waiting is said there too
-                    (#1108), not each save. */}
-                {account && syncState !== "saved" && (synced || syncState !== "saving") ? (
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs ${
-                      troubled(syncState) && !badgeOffline ? "border-status-down/45 text-status-down" : "border-fg/20 text-ink-60"
-                    }`}
-                  >
-                    {SYNC_BADGE[badgeOffline ? "offline" : syncState]}
-                  </span>
-                ) : synced ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-status-up/45 px-2.5 py-0.5 text-xs text-status-up">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                      <path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.78A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z" />
-                      <path d="M9 14l2 2 4-4" />
-                    </svg>
-                    Saved to your account
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full border border-fg/20 px-2.5 py-0.5 text-xs text-ink-60">
-                    This browser&apos;s own settings
-                  </span>
+          <PageHeader
+            // One long name takes one line, cut short, beside its picture.
+            title={<span className="block truncate">{account.name || account.id}</span>}
+            icon={
+              <span
+                aria-hidden
+                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-from),var(--accent-to))] text-xl font-extrabold text-[var(--accent-fg,#0b0712)] sm:h-16 sm:w-16"
+              >
+                {initials(account.name || account.id)}
+              </span>
+            }
+            actions={
+              <>
+                {/* The way to the admin from here too (#793): an admin back
+                    mid-setup looked for it on their account first. */}
+                {account.isAdmin && (
+                  <a href="/admin" className={buttonClasses("ghost", "md", { onPage: true })}>
+                    Admin portal
+                  </a>
                 )}
-              </div>
+                <button type="button" onClick={() => void signOut()} className={buttonClasses("ghost", "md", { onPage: true })}>
+                  Sign out
+                </button>
+              </>
+            }
+          >
+            <div className="on-page mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-ink-60">
+              <span>
+                {/* The role as its chip says it (#1054). */}
+                <span className="font-mono">{account.id}</span> · {account.role === "admin" ? "Admin" : "Member"}
+              </span>
+              {/* A browser keeping its own (#1020) still sends your
+                  dashboard and name: what's waiting is said there too
+                  (#1108), not each save. */}
+              {account && syncState !== "saved" && (synced || syncState !== "saving") ? (
+                <span
+                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs ${
+                    troubled(syncState) && !badgeOffline ? "border-status-down/45 text-status-down" : "border-fg/20 text-ink-60"
+                  }`}
+                >
+                  {SYNC_BADGE[badgeOffline ? "offline" : syncState]}
+                </span>
+              ) : synced ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-status-up/45 px-2.5 py-0.5 text-xs text-status-up">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.78A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z" />
+                    <path d="M9 14l2 2 4-4" />
+                  </svg>
+                  Saved to your account
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-fg/20 px-2.5 py-0.5 text-xs text-ink-60">
+                  This browser&apos;s own settings
+                </span>
+              )}
             </div>
-          </div>
+          </PageHeader>
         ) : (
-          <div className="on-page space-y-1.5">
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Your settings</h1>
-            <p className="text-sm text-ink-60">Saved in this browser only. Sign in to keep them on every device.</p>
-            {waitsHere && <p className="text-sm text-status-warning-text">A change made while signed in hasn&apos;t reached its account yet: it&apos;s sent once you sign in again.</p>}
-          </div>
-        )}
-        {account ? (
-          <div className="flex flex-wrap gap-2">
-            {/* The way to the admin from here too (#793): an admin back
-                mid-setup looked for it on their account first. */}
-            {account.isAdmin && (
-              <a href="/admin" className={buttonClasses("ghost", "md", { onPage: true })}>
-                Admin portal
+          <PageHeader
+            title="Your settings"
+            intro="Saved in this browser only. Sign in to keep them on every device."
+            actions={
+              <a href="/login?next=/account" className={buttonClasses("primary")}>
+                Sign in
               </a>
-            )}
-            <button type="button" onClick={() => void signOut()} className={buttonClasses("ghost", "md", { onPage: true })}>
-              Sign out
-            </button>
-          </div>
-        ) : (
-          <a href="/login?next=/account" className={buttonClasses("primary")}>
-            Sign in
-          </a>
+            }
+          >
+            {waitsHere && <p className="on-page mt-1 text-sm text-status-warning-text">A change made while signed in hasn&apos;t reached its account yet: it&apos;s sent once you sign in again.</p>}
+          </PageHeader>
         )}
-      </header>
+      </div>
 
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
         <div

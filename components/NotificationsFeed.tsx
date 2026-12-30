@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { formatInZone, normalizeIntlSpaces, timeOpts, withZone } from "@/lib/datetime";
 import type { FeedEntry, FeedKind } from "@/lib/member-notifications";
+import { PageHeader } from "./kit/SitePage";
 import { useLocalePrefs } from "./PrefsProvider";
 import { NOTIFICATIONS_READ } from "./site-bar/Bell";
 import { useMounted } from "./monitor/kit/time";
@@ -62,24 +63,22 @@ export default function NotificationsFeed({ feed: initial, readAt, following }: 
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="on-page">
-          <h1 className="text-3xl font-bold">Notifications</h1>
-          <p className="mt-1 text-sm text-ink-60">
-            The apps you follow going down and coming back, and the site&apos;s maintenance and announcements. Kept for 30 days.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={CHOOSE} className={buttonClasses("ghost", "sm", { onPage: true })}>
-            Choose what you&apos;re told
-          </Link>
-          {feed.length > 0 && (
-            <button type="button" onClick={() => void clear()} className={buttonClasses("ghost", "sm", { onPage: true })}>
-              Clear all
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Notifications"
+        intro="The apps you follow going down and coming back, and the site's maintenance and announcements. Kept for 30 days."
+        actions={
+          <>
+            <Link href={CHOOSE} className={buttonClasses("ghost", "sm", { onPage: true })}>
+              Choose what you&apos;re told
+            </Link>
+            {feed.length > 0 && (
+              <button type="button" onClick={() => void clear()} className={buttonClasses("ghost", "sm", { onPage: true })}>
+                Clear all
+              </button>
+            )}
+          </>
+        }
+      />
       {error && (
         <p role="alert" className="on-page text-sm text-status-down">
           {error}

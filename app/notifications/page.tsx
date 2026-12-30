@@ -4,6 +4,7 @@ import { readPublicConfig } from "@/lib/api-auth";
 import { feedFor } from "@/lib/member-alerts";
 import { readMemberNotifications } from "@/lib/member-notifications";
 import SiteBar from "@/components/site-bar/SiteBar";
+import SitePage from "@/components/kit/SitePage";
 import NotificationsFeed from "@/components/NotificationsFeed";
 
 export const metadata: Metadata = { title: "Notifications" };
@@ -19,11 +20,8 @@ export default async function Notifications() {
   if (!viewer || viewer.token) redirect(`/login?next=${encodeURIComponent("/notifications")}`);
   const n = await readMemberNotifications(viewer.account.id);
   return (
-    <>
-      <SiteBar site={pub} current="notifications" here="/notifications" />
-      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-4 pt-10 pb-24 sm:px-8 md:pt-7">
-        <NotificationsFeed feed={feedFor(n.feed, viewer.isAdmin)} readAt={n.readAt} following={n.apps.length} />
-      </main>
-    </>
+    <SitePage width="text" bar={<SiteBar site={pub} current="notifications" here="/notifications" />}>
+      <NotificationsFeed feed={feedFor(n.feed, viewer.isAdmin)} readAt={n.readAt} following={n.apps.length} />
+    </SitePage>
   );
 }

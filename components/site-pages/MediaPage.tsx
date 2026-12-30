@@ -7,6 +7,7 @@ import { canSeeMedia, mediaOpenTo, readMediaPage, type MediaPage as MediaRows, t
 import MediaShelf, { type ShelfKind } from "@/components/media/MediaShelf";
 import MediaRefresh from "@/components/media/MediaRefresh";
 import LateRedraw from "@/components/LateRedraw";
+import SitePage, { PageHeader } from "@/components/kit/SitePage";
 
 // The household's Media page (#840): what's new on the media servers and
 // what's coming from the *arrs, for the people the admin chose. `rows` is
@@ -45,52 +46,48 @@ export default function MediaPage({
   // What's still being read, for the page to be drawn again with.
   const late = shelves.filter((s) => s.row.late || s.row.stale).map((s) => s.kind).join(" ");
   return (
-    <>
-      {bar}
+    <SitePage bar={bar}>
       {rows && anyFed && <MediaRefresh zone={zone} drawnAt={rows.at} />}
       {rows && late && <LateRedraw late={late} drawnAt={rows.at} />}
-      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-10 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
-        <div>
-          <h1 className="on-page-plain mt-3 text-3xl font-bold">Media</h1>
-          {rows && anyFed && <p className="on-page mt-1 text-ink-60">What&apos;s new to watch, and what&apos;s coming.</p>}
-        </div>
+      <PageHeader title="Media" intro={rows && anyFed ? "What's new to watch, and what's coming." : undefined} />
 
-        {!rows ? (
-          // Only an admin gets here while it's off.
-          <p className="on-page text-ink-60">
-            The Media page is off, so nobody else can open it. Turn it on, and choose who sees it, in{" "}
-            <Link href="/admin/general#settings-card-media-page" className="underline hover:text-ink-80">
-              Admin → General
-            </Link>
-            .
-          </p>
-        ) : !anyFed ? (
-          <p className="on-page text-ink-60">
-            Nothing feeds this page yet.
-            {isAdmin &&
-              (chosen ? (
-                // Chosen already: what they need is on their own page.
-                <>
-                  {" "}
-                  The integrations chosen for it are switched off or not set up. Switch one on, or finish setting it up, in{" "}
-                  <Link href="/admin/integrations" className="underline hover:text-ink-80">
-                    Admin → Integrations
-                  </Link>
-                  .
-                </>
-              ) : (
-                <>
-                  {" "}
-                  Choose a Plex, Jellyfin, Sonarr or Radarr for it in{" "}
-                  <Link href="/admin/general#settings-card-media-page" className="underline hover:text-ink-80">
-                    Admin → General
-                  </Link>
-                  .
-                </>
-              ))}
-          </p>
-        ) : (
-          fed.map((s) => (
+      {!rows ? (
+        // Only an admin gets here while it's off.
+        <p className="on-page text-ink-60">
+          The Media page is off, so nobody else can open it. Turn it on, and choose who sees it, in{" "}
+          <Link href="/admin/general#settings-card-media-page" className="underline hover:text-ink-80">
+            Admin → General
+          </Link>
+          .
+        </p>
+      ) : !anyFed ? (
+        <p className="on-page text-ink-60">
+          Nothing feeds this page yet.
+          {isAdmin &&
+            (chosen ? (
+              // Chosen already: what they need is on their own page.
+              <>
+                {" "}
+                The integrations chosen for it are switched off or not set up. Switch one on, or finish setting it up, in{" "}
+                <Link href="/admin/integrations" className="underline hover:text-ink-80">
+                  Admin → Integrations
+                </Link>
+                .
+              </>
+            ) : (
+              <>
+                {" "}
+                Choose a Plex, Jellyfin, Sonarr or Radarr for it in{" "}
+                <Link href="/admin/general#settings-card-media-page" className="underline hover:text-ink-80">
+                  Admin → General
+                </Link>
+                .
+              </>
+            ))}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-10">
+          {fed.map((s) => (
             <MediaShelf
               key={s.kind}
               title={s.title}
@@ -101,10 +98,10 @@ export default function MediaPage({
               notes={s.row.notes}
               trouble={s.row.trouble ?? []}
             />
-          ))
-        )}
-      </main>
-    </>
+          ))}
+        </div>
+      )}
+    </SitePage>
   );
 }
 

@@ -6,6 +6,7 @@ import { searchHelp, searchTerms } from "./search";
 import { AdminGuideNote, HelpSearch, ProjectLinks } from "./HelpChrome";
 import OldHelpAnchors from "./OldHelpAnchors";
 import SiteBar from "@/components/site-bar/SiteBar";
+import SitePage, { PageHeader } from "@/components/kit/SitePage";
 
 export const metadata: Metadata = { title: "Help" };
 export const dynamic = "force-dynamic";
@@ -36,130 +37,123 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   const topics = visibleTopics(isAdmin);
 
   return (
-    <>
-      <SiteBar site={pub} current="help" here="/help" column="max-w-6xl px-6 sm:px-10" />
-      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-10 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
-        <div className="flex flex-col gap-5">
-          <div>
-            <h1 className="on-page-plain text-4xl font-bold tracking-tight">Help</h1>
-            <p className="on-page mt-2 text-ink-60">How to use CtrlCenter{isAdmin ? ", and how to run it" : ""}.</p>
-          </div>
-          <div className="max-w-2xl">
-            <HelpSearch query={query} />
-          </div>
+    <SitePage bar={<SiteBar site={pub} current="help" here="/help" />}>
+      <PageHeader title="Help" intro={`How to use CtrlCenter${isAdmin ? ", and how to run it" : ""}.`}>
+        <div className="mt-5 max-w-2xl">
+          <HelpSearch query={query} />
         </div>
+      </PageHeader>
 
-        {hits ? (
-          <section aria-labelledby="results" className="flex max-w-3xl flex-col gap-5">
-            <div className="on-page flex flex-wrap items-baseline justify-between gap-3">
-              <h2 id="results" className="text-xl font-semibold">
-                {hits.length === 0 ? "Nothing matches" : `${hits.length} ${hits.length === 1 ? "topic matches" : "topics match"}`}{" "}
-                <span className="text-ink-60">&ldquo;{query}&rdquo;</span>
-              </h2>
-              <Link href="/help" className="inline-flex min-h-11 items-center text-sm text-ink-70 underline underline-offset-2 hover:text-fg md:not-pointer-coarse:min-h-0">
-                All of help
-              </Link>
-            </div>
-            {hits.length === 0 && (
-              <p className="on-page text-sm text-ink-60">
-                Try fewer or other words{isAdmin ? "" : ", or sign in as an admin to search the admin guide too"}.
-              </p>
-            )}
-            <ol className="flex flex-col gap-4">
-              {hits.map(({ topic, parts }) => (
-                <li key={topic.id} className="glass-card flex flex-col gap-3 p-5 max-md:pt-2.5">
-                  <Link href={helpHref(topic.id)} className="flex min-h-11 items-center text-base font-semibold text-ink-90 hover:underline md:not-pointer-coarse:min-h-0">
-                    {topic.title}
-                  </Link>
-                  <ul className="flex flex-col gap-2.5">
-                    {parts.map((p) => (
-                      // Pressed anywhere on it, its words too: the title alone
-                      // is a thin line under a finger (#1309).
-                      <li key={p.id} className="relative min-h-11 text-sm md:not-pointer-coarse:min-h-0">
-                        <Link href={helpHref(topic.id, p.id)} className="font-medium text-ink-80 after:absolute after:inset-0 hover:underline">
-                          {p.title}
-                        </Link>
-                        <p className="mt-0.5 text-ink-60">
-                          {p.snippet.before}
-                          {p.snippet.match && <mark className="rounded-sm bg-[color-mix(in_srgb,var(--accent-from)_30%,transparent)] text-fg">{p.snippet.match}</mark>}
-                          {p.snippet.after}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ol>
-          </section>
-        ) : (
-          <>
-            <section aria-labelledby="using" className="flex flex-col gap-4">
-              <div className="on-page flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h2 id="using" className="text-xl font-semibold">
-                  Using CtrlCenter
-                </h2>
-                <p className="text-sm text-ink-60">For everyone who opens the dashboard.</p>
-              </div>
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {topics
-                  .filter((t) => t.group === "using")
-                  .map((t) => (
-                    <li key={t.id}>
-                      <Link href={helpHref(t.id)} className="glass-card flex h-full items-start gap-3.5 p-4 transition-colors hover:border-fg/25">
-                        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--accent-from)_15%,transparent)] text-[color:var(--accent-from)]">
-                          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                            <path d={MARKS[t.id] ?? MARKS.search} />
-                          </svg>
-                        </span>
-                        <span className="flex flex-col gap-1">
-                          <span className="font-semibold text-ink-90">{t.title}</span>
-                          <span className="text-sm leading-snug text-ink-60">{t.line}</span>
-                        </span>
+      {hits ? (
+        <section aria-labelledby="results" className="flex max-w-3xl flex-col gap-5">
+          <div className="on-page flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="results" className="text-xl font-semibold">
+              {hits.length === 0 ? "Nothing matches" : `${hits.length} ${hits.length === 1 ? "topic matches" : "topics match"}`}{" "}
+              <span className="text-ink-60">&ldquo;{query}&rdquo;</span>
+            </h2>
+            <Link href="/help" className="inline-flex min-h-11 items-center text-sm text-ink-70 underline underline-offset-2 hover:text-fg md:not-pointer-coarse:min-h-0">
+              All of help
+            </Link>
+          </div>
+          {hits.length === 0 && (
+            <p className="on-page text-sm text-ink-60">
+              Try fewer or other words{isAdmin ? "" : ", or sign in as an admin to search the admin guide too"}.
+            </p>
+          )}
+          <ol className="flex flex-col gap-4">
+            {hits.map(({ topic, parts }) => (
+              <li key={topic.id} className="glass-card flex flex-col gap-3 p-5 max-md:pt-2.5">
+                <Link href={helpHref(topic.id)} className="flex min-h-11 items-center text-base font-semibold text-ink-90 hover:underline md:not-pointer-coarse:min-h-0">
+                  {topic.title}
+                </Link>
+                <ul className="flex flex-col gap-2.5">
+                  {parts.map((p) => (
+                    // Pressed anywhere on it, its words too: the title alone
+                    // is a thin line under a finger (#1309).
+                    <li key={p.id} className="relative min-h-11 text-sm md:not-pointer-coarse:min-h-0">
+                      <Link href={helpHref(topic.id, p.id)} className="font-medium text-ink-80 after:absolute after:inset-0 hover:underline">
+                        {p.title}
                       </Link>
+                      <p className="mt-0.5 text-ink-60">
+                        {p.snippet.before}
+                        {p.snippet.match && <mark className="rounded-sm bg-[color-mix(in_srgb,var(--accent-from)_30%,transparent)] text-fg">{p.snippet.match}</mark>}
+                        {p.snippet.after}
+                      </p>
                     </li>
                   ))}
-              </ul>
-            </section>
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : (
+        <>
+          <section aria-labelledby="using" className="flex flex-col gap-4">
+            <div className="on-page flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 id="using" className="text-xl font-semibold">
+                Using CtrlCenter
+              </h2>
+              <p className="text-sm text-ink-60">For everyone who opens the dashboard.</p>
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {topics
+                .filter((t) => t.group === "using")
+                .map((t) => (
+                  <li key={t.id}>
+                    <Link href={helpHref(t.id)} className="glass-card flex h-full items-start gap-3.5 p-4 transition-colors hover:border-fg/25">
+                      <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--accent-from)_15%,transparent)] text-[color:var(--accent-from)]">
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path d={MARKS[t.id] ?? MARKS.search} />
+                        </svg>
+                      </span>
+                      <span className="flex flex-col gap-1">
+                        <span className="font-semibold text-ink-90">{t.title}</span>
+                        <span className="text-sm leading-snug text-ink-60">{t.line}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </section>
 
-            {isAdmin ? (
-              <section aria-labelledby="running" className="flex flex-col gap-4">
-                <div className="on-page flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h2 id="running" className="text-xl font-semibold">
-                    Running CtrlCenter
-                  </h2>
-                  <p className="text-sm text-ink-60">The admin guide, grouped as the admin portal&apos;s sidebar is. Shown because you&apos;re signed in as an admin.</p>
-                </div>
-                <div className="glass-card grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {HELP_GROUPS.filter((g) => g.forAdmins).map((g) => (
-                    <div key={g.id} className="flex flex-col gap-2">
-                      <h3 className="text-[11px] font-semibold tracking-[0.15em] text-ink-60 section-label">{g.title}</h3>
-                      <ul className="flex flex-col gap-2">
-                        {topics
-                          .filter((t) => t.group === g.id)
-                          .map((t) => (
-                            <li key={t.id}>
-                              <Link href={helpHref(t.id)} className="group flex min-h-11 flex-col md:not-pointer-coarse:min-h-0">
-                                <span className="font-medium text-ink-85 group-hover:underline">{t.title}</span>
-                                <span className="text-xs leading-snug text-ink-55">{t.line}</span>
-                              </Link>
-                            </li>
-                          ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            ) : (
-              <div className="on-page">
-                <AdminGuideNote signedIn={viewer !== null} />
+          {isAdmin ? (
+            <section aria-labelledby="running" className="flex flex-col gap-4">
+              <div className="on-page flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h2 id="running" className="text-xl font-semibold">
+                  Running CtrlCenter
+                </h2>
+                <p className="text-sm text-ink-60">The admin guide, grouped as the admin portal&apos;s sidebar is. Shown because you&apos;re signed in as an admin.</p>
               </div>
-            )}
-          </>
-        )}
+              <div className="glass-card grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-3">
+                {HELP_GROUPS.filter((g) => g.forAdmins).map((g) => (
+                  <div key={g.id} className="flex flex-col gap-2">
+                    <h3 className="text-[11px] font-semibold tracking-[0.15em] text-ink-60 section-label">{g.title}</h3>
+                    <ul className="flex flex-col gap-2">
+                      {topics
+                        .filter((t) => t.group === g.id)
+                        .map((t) => (
+                          <li key={t.id}>
+                            <Link href={helpHref(t.id)} className="group flex min-h-11 flex-col md:not-pointer-coarse:min-h-0">
+                              <span className="font-medium text-ink-85 group-hover:underline">{t.title}</span>
+                              <span className="text-xs leading-snug text-ink-55">{t.line}</span>
+                            </Link>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : (
+            <div className="on-page">
+              <AdminGuideNote signedIn={viewer !== null} />
+            </div>
+          )}
+        </>
+      )}
 
-        <ProjectLinks isAdmin={isAdmin} />
-        <OldHelpAnchors />
-      </main>
-    </>
+      <ProjectLinks isAdmin={isAdmin} />
+      <OldHelpAnchors />
+    </SitePage>
   );
 }

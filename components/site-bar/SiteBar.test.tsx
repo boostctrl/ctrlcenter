@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { configSchema } from "@/lib/schema";
+import SitePage, { PAGE_COLUMN } from "../kit/SitePage";
 import type { WallBoard } from "../WallScreen";
 import type { SiteBarCurrent } from "./SiteBar";
 import type { MenuPlace } from "./SiteBarClient";
@@ -44,14 +44,14 @@ describe("the way back to a wall screen, under the site bar", () => {
 // It stood 8px in from the page on a phone's Settings, and wider than it on a
 // large screen (#1256).
 describe("the bar with the way back", () => {
-  const COLUMN = /\b(max-w-\w+)\b.*?\b(px-\d+)\b.*?\b(sm:px-\d+)\b/;
-  const columnOf = (classes = "") => COLUMN.exec(classes)?.slice(1);
-  const pages = ["app/account/page.tsx", "app/help/page.tsx", "app/help/[topic]/page.tsx", "app/not-found.tsx", "app/status/page.tsx"];
-  it.each(pages)("lines up with the page under it (%s)", (page) => {
-    const source = readFileSync(page, "utf8");
-    const main = /<main id="main-content"[^>]*className="([^"]*)"/.exec(source)?.[1] ?? /<main id="main-content"[^>]*className="([^"]*)"/.exec(readFileSync("components/site-pages/StatusRoutePage.tsx", "utf8"))![1];
-    const given = /<SiteBar[^>]*column="([^"]*)"/.exec(source)?.[1] ?? /column = "([^"]*)"/.exec(readFileSync("components/site-bar/SiteBar.tsx", "utf8"))![1];
-    expect(columnOf(given)).toEqual(columnOf(main));
+  it("lines up with the page under it", async () => {
+    await show("account");
+    const bar = screen.getByText(/Wall screens/).parentElement!;
+    const { container } = render(<SitePage>{null}</SitePage>);
+    for (const c of PAGE_COLUMN.split(" ")) {
+      expect(bar.className.split(" ")).toContain(c);
+      expect(container.querySelector("main")!.className.split(" ")).toContain(c);
+    }
   });
 });
 

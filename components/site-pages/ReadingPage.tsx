@@ -10,6 +10,7 @@ import { feedUrls } from "@/lib/schema";
 import { READING_PER_FEED, READING_WAIT_MS, readingItems, type ReadingSource } from "@/lib/reading";
 import { within } from "@/lib/widgets/load";
 import ReadingList from "@/components/reading/ReadingList";
+import SitePage, { PageHeader } from "@/components/kit/SitePage";
 
 // The reading page (#841), beside /weather and /calendar: every feed widget
 // shown on a board this visitor can open, their stories together, newest
@@ -51,36 +52,30 @@ export default async function ReadingPage({ pub, bar }: { pub: PublicConfig; bar
   );
 
   return (
-    <>
-      {bar}
-      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-6 px-6 pt-12 pb-24 sm:gap-8 sm:px-10 md:pt-7">
-        <div>
-          <h1 className="on-page-plain mt-3 text-3xl font-bold">Reading</h1>
-          {widgets.length > 0 && <p className="on-page mt-1 text-ink-60">Every feed&apos;s stories together.</p>}
-        </div>
+    <SitePage bar={bar}>
+      <PageHeader title="Reading" intro={widgets.length > 0 ? "Every feed's stories together." : undefined} />
 
-        {widgets.length === 0 ? (
-          // Adding a feed is an admin's to do; anyone else is told only
-          // that there's nothing here.
-          <p className="text-ink-60">
-            There&apos;s nothing to read here yet.
-            {pub.isAdmin && (
-              <>
-                {" "}
-                {activeFeeds(config, viewer).length > 0
-                  ? "Your boards' feed cards are all kept off this page. Change a card's On the Reading page setting, in"
-                  : "Put an RSS feed widget on a board, in"}{" "}
-                <Link href="/admin/boards" className="underline hover:text-ink-80">
-                  Boards &amp; widgets
-                </Link>
-                .
-              </>
-            )}
-          </p>
-        ) : (
-          <ReadingList reading={reading} now={now} admin={pub.isAdmin} />
-        )}
-      </main>
-    </>
+      {widgets.length === 0 ? (
+        // Adding a feed is an admin's to do; anyone else is told only
+        // that there's nothing here.
+        <p className="text-ink-60">
+          There&apos;s nothing to read here yet.
+          {pub.isAdmin && (
+            <>
+              {" "}
+              {activeFeeds(config, viewer).length > 0
+                ? "Your boards' feed cards are all kept off this page. Change a card's On the Reading page setting, in"
+                : "Put an RSS feed widget on a board, in"}{" "}
+              <Link href="/admin/boards" className="underline hover:text-ink-80">
+                Boards &amp; widgets
+              </Link>
+              .
+            </>
+          )}
+        </p>
+      ) : (
+        <ReadingList reading={reading} now={now} admin={pub.isAdmin} />
+      )}
+    </SitePage>
   );
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { readPublicConfig } from "@/lib/api-auth";
 import { buttonClasses } from "@/lib/buttons";
 import SiteBar from "@/components/site-bar/SiteBar";
+import SitePage, { PageHeader } from "@/components/kit/SitePage";
 
 export const metadata: Metadata = { title: "Page not found" };
 
@@ -19,22 +20,16 @@ export const metadata: Metadata = { title: "Page not found" };
 export default async function NotFound() {
   const pub = await readPublicConfig(undefined, { visitor: true });
   return (
-    <>
-    <SiteBar site={pub} current={null} here="/" />
-    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
-      <div>
-        <h1 className="on-page-plain mt-3 text-3xl font-bold">Page not found</h1>
-      </div>
-      <p className="on-page text-ink-50">
-        There&apos;s nothing at this address, or it isn&apos;t shared with you.
-        It may have moved, or the link may be mistyped.
-      </p>
+    <SitePage width="text" bar={<SiteBar site={pub} current={null} here="/" />}>
+      <PageHeader
+        title="Page not found"
+        intro="There's nothing at this address, or it isn't shared with you. It may have moved, or the link may be mistyped."
+      />
       <div>
         <Link href="/" className={buttonClasses("primary")}>
           Back to the dashboard
         </Link>
       </div>
-    </main>
-    </>
+    </SitePage>
   );
 }

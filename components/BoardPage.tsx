@@ -24,6 +24,7 @@ import { MEDIA_CARD_TYPES } from "@/lib/media-access";
 import { boardDefaultTheme } from "@/lib/board-theme";
 import { packKey, resolveThemeGallery } from "@/lib/theme";
 import BoardTheme from "@/components/BoardTheme";
+import { PAGE_COLUMN } from "@/components/kit/SitePage";
 import SiteBar from "@/components/site-bar/SiteBar";
 import { CustomizeProvider } from "@/components/Customize";
 import Kiosk from "@/components/Kiosk";
@@ -243,7 +244,7 @@ export default async function BoardPage({
           "--top-gap-lg": `${topGap}px`,
         } as React.CSSProperties
       }
-      className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-12 px-6 pt-[var(--top-gap)] pb-24 sm:px-10 lg:pt-[var(--top-gap-lg)]"
+      className={`${PAGE_COLUMN} flex min-h-screen flex-col gap-12 pt-[var(--top-gap)] pb-24 lg:pt-[var(--top-gap-lg)]`}
     >
       {/* The way back, on every board of a browser that showed one as its
           wall screen (#819), first on each, above the heading or the

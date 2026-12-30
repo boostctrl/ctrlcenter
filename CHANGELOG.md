@@ -12,6 +12,10 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Every page starts in the same place** (#1426): Status, Weather, the calendar, Reading, Media, My account, Notifications and the Help share their margins and the size of their title, on a phone and on a wide screen.
+
 ## [3.10.0-rc.1] - 2026-12-30
 
 This week is about who sees what, and seeing at a glance what needs you.

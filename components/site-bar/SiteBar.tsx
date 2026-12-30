@@ -10,6 +10,7 @@ import { boardNote } from "@/lib/board-notes";
 import { paletteTheme } from "@/lib/site-theme";
 import { resolveThemeGallery } from "@/lib/theme";
 import { DASHBOARD_PLACE, PREFERENCES_PLACE, lookPlace } from "@/lib/site-search";
+import { PAGE_COLUMN } from "../kit/SitePage";
 import WallScreen from "../WallScreen";
 import { visibleBoards } from "@/lib/nav";
 import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
@@ -44,16 +45,12 @@ export default async function SiteBar({
   current,
   here,
   onBoard = false,
-  column = "max-w-8xl px-6 sm:px-10",
 }: {
   site: Public;
   current: SiteBarCurrent;
   // This page's address, for Sign in to come back to.
   here: string;
   onBoard?: boolean;
-  // The page's own width and side margins, for the bar over it to line up
-  // with (#1256).
-  column?: string;
 }) {
   const { config, viewer, access, isAdmin } = site;
   const dashboard = await dashboardOf(viewer);
@@ -127,7 +124,7 @@ export default async function SiteBar({
       unread={unread}
     />
     {wallBoards && (
-      <div className={`mx-auto w-full ${column} pt-6 empty:hidden`}>
+      <div className={`${PAGE_COLUMN} pt-6 empty:hidden`}>
         <WallScreen boards={wallBoards} signedOut />
       </div>
     )}

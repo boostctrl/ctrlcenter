@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "@/components/Icon";
+import { PAGE_COLUMN } from "@/components/kit/SitePage";
 import { useEditMode } from "@/components/EditMode";
 import { useCustomize } from "@/components/Customize";
 import { signOut } from "@/lib/sign-out";
@@ -180,7 +181,7 @@ export default function SiteBarClient(given: SiteBarProps) {
           backdrop === "toolbar" ? "bg-[color-mix(in_srgb,var(--background)_55%,transparent)] backdrop-blur-xl backdrop-saturate-150" : ""
         }`}
       >
-        <div ref={barRef} className="relative mx-auto flex min-h-[3.25rem] max-w-8xl items-center gap-4 px-6 sm:px-10">
+        <div ref={barRef} className={`${PAGE_COLUMN} relative flex min-h-[3.25rem] items-center gap-4`}>
           {/* Three parts: what is on the left, the field, and the menu's group
               on the right. In the middle the two sides share what is left, so
               the field sits centred; on the left the field comes first; on the

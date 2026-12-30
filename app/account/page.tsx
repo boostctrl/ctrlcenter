@@ -11,6 +11,7 @@ import { usesEnvPassword } from "@/lib/accounts";
 import { listTokens } from "@/lib/api-tokens";
 import AccountPage, { type AccountView } from "@/components/account/AccountPage";
 import SiteBar from "@/components/site-bar/SiteBar";
+import SitePage from "@/components/kit/SitePage";
 import { openingSection } from "@/lib/account-page";
 import { nothingFor, visibleBoards } from "@/lib/nav";
 import { boardApps, boardName, monitoredApps } from "@/lib/schema";
@@ -116,46 +117,43 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const ownMark = account ? await ownPrefsMark(account.id) : "";
 
   return (
-    <>
-      <SiteBar site={pub} current="account" here="/account" column="max-w-6xl px-4 sm:px-8" />
-      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-8 px-4 pt-10 pb-24 sm:px-8 md:pt-7">
-        <AccountPage
-          account={account}
-          ownHere={account !== null && readOwnPrefsCookie((await cookies()).get(OWN_PREFS_COOKIE)?.value, ownMark) !== null}
-          ownMark={ownMark}
-          section={openingSection(query)}
-          // Not a check alone, which no board shows (#662, #775).
-          apps={boardApps(config.apps).map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, icon: a.icon }))}
-          boards={boards.map((b) => ({
-            id: b.id,
-            name: boardName(b),
-            // What it may hide there when it's the board its / opens (#716).
-            cards: shownOn(b, config, config.apps, pub.access).filter(forThem)
-              .filter((w) => w.type !== "apps")
-              .map((w) => ({ id: w.id, name: names[w.id] ?? WIDGET_LABELS[w.type] })),
-          }))}
-          groups={[...groups].map(([id, name]) => ({ id, name }))}
-          notifications={notifications}
-          widgets={
-            account
-              ? myBoardChoices(config, viewer, config.apps, pub.access).filter(forThem).map((w) => ({ id: w.id, name: names[w.id] ?? w.id }))
-              : []
-          }
-          theme={{
-            packs: resolveThemePacks(config.themes),
-            siteTheme: siteThemeTile(settings.theme, resolveThemePacks(config.themes)),
-            // What this visitor may change (#335); an admin, everything.
-            policy: isAdmin ? "all" : settings.visitorTheming,
-            // The site's own fonts and type settings go with it (#1289): a
-            // look set as the site theme stands in for them, and they're
-            // kept beside it. Against the whole gallery, since the default
-            // theme may be one hidden from visitors.
-            promote: isAdmin
-              ? { siteMode: settings.theme.mode, own: siteOwnType(settings.theme, resolveThemeGallery(config.themes).map((r) => r.pack)) }
-              : undefined,
-          }}
-        />
-      </main>
-    </>
+    <SitePage bar={<SiteBar site={pub} current="account" here="/account" />}>
+      <AccountPage
+        account={account}
+        ownHere={account !== null && readOwnPrefsCookie((await cookies()).get(OWN_PREFS_COOKIE)?.value, ownMark) !== null}
+        ownMark={ownMark}
+        section={openingSection(query)}
+        // Not a check alone, which no board shows (#662, #775).
+        apps={boardApps(config.apps).map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, icon: a.icon }))}
+        boards={boards.map((b) => ({
+          id: b.id,
+          name: boardName(b),
+          // What it may hide there when it's the board its / opens (#716).
+          cards: shownOn(b, config, config.apps, pub.access).filter(forThem)
+            .filter((w) => w.type !== "apps")
+            .map((w) => ({ id: w.id, name: names[w.id] ?? WIDGET_LABELS[w.type] })),
+        }))}
+        groups={[...groups].map(([id, name]) => ({ id, name }))}
+        notifications={notifications}
+        widgets={
+          account
+            ? myBoardChoices(config, viewer, config.apps, pub.access).filter(forThem).map((w) => ({ id: w.id, name: names[w.id] ?? w.id }))
+            : []
+        }
+        theme={{
+          packs: resolveThemePacks(config.themes),
+          siteTheme: siteThemeTile(settings.theme, resolveThemePacks(config.themes)),
+          // What this visitor may change (#335); an admin, everything.
+          policy: isAdmin ? "all" : settings.visitorTheming,
+          // The site's own fonts and type settings go with it (#1289): a
+          // look set as the site theme stands in for them, and they're
+          // kept beside it. Against the whole gallery, since the default
+          // theme may be one hidden from visitors.
+          promote: isAdmin
+            ? { siteMode: settings.theme.mode, own: siteOwnType(settings.theme, resolveThemeGallery(config.themes).map((r) => r.pack)) }
+            : undefined,
+        }}
+      />
+    </SitePage>
   );
 }

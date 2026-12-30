@@ -338,6 +338,8 @@ are no licence exceptions in a release.**
 ## UI conventions
 
 - Reuse the app's canonical button recipe instead of one-off styles.
+- A page outside the admin is laid out by `SitePage`, and its title is a
+  `PageHeader` (`components/kit/`), so they all start in the same place.
 - Secondary text uses `text-ink-NN`, not `text-fg/NN`: it lifts the opacity in
   light mode so text keeps 4.5:1 contrast (#273). Keep `fg/NN` for borders,
   fills and decorative glyphs.

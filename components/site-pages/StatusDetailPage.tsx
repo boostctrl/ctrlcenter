@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { PublicConfig } from "@/lib/api-auth";
 import StatusDetail from "@/components/StatusDetail";
 import StatusBack from "@/components/StatusBack";
+import SitePage, { PageHeader } from "@/components/kit/SitePage";
 import { checkAddresses } from "@/lib/check-address";
 
 // Per-service status detail (#150): a large uptime graph, latency analytics,
@@ -19,58 +20,52 @@ export default async function StatusDetailPage({ pub, app, bar }: { pub: PublicC
   const address = (await checkAddresses(isAdmin))(app);
 
   return (
-    <>
-      {bar}
-      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
-        <div>
-          {/* The strip's emphasized (unlinked) Status entry would strand a
-              detail page without a way back up, so here — one level below a
-              listed page — it stays a link and nothing is current. And a way
-              back on the page itself (#917). */}
-          <StatusBack />
-          <h1 className="on-page-plain mt-1 text-3xl font-bold">{app.name}</h1>
-        </div>
+    <SitePage bar={bar}>
+      {/* The menu's emphasized (unlinked) Status entry would strand a detail
+          page without a way back up, so here, one level below a listed page,
+          it stays a link and nothing is current. And a way back on the page
+          itself (#917). */}
+      <PageHeader title={app.name} above={<StatusBack />} />
 
-        {settings.statusChecks ? (
-          <StatusDetail
-            app={{
-              id: app.id,
-              name: app.name,
-              icon: app.icon,
-              subtitle: app.subtitle,
-              // For the admin's alone, as the list's (#982, #1190).
-              url: address,
-            }}
-            check={{
-              type: app.checkType,
-              // For the admin's Check configuration alone (#902).
-              url: address ?? "",
-              expectStatus: isAdmin ? app.expectStatus : "",
-              port: isAdmin ? (app.port ?? null) : null,
-              dnsName: isAdmin ? (app.dnsName ?? "") : "",
-            }}
-            defaultRange={settings.statusDefaultRange}
-            isAdmin={isAdmin}
-            style={settings.statusStyle.page}
-          />
-        ) : (
-          // Turning checks on is an admin's to do; a visitor is told only
-          // that they're off (#632).
-          <p className="on-page text-ink-60">
-            Status checks aren&apos;t turned on.
-            {isAdmin && (
-              <>
-                {" "}
-                Turn them on in{" "}
-                <Link href="/admin/checks" className="underline hover:text-ink-80">
-                  Admin → Monitors
-                </Link>
-                .
-              </>
-            )}
-          </p>
-        )}
-      </main>
-    </>
+      {settings.statusChecks ? (
+        <StatusDetail
+          app={{
+            id: app.id,
+            name: app.name,
+            icon: app.icon,
+            subtitle: app.subtitle,
+            // For the admin's alone, as the list's (#982, #1190).
+            url: address,
+          }}
+          check={{
+            type: app.checkType,
+            // For the admin's Check configuration alone (#902).
+            url: address ?? "",
+            expectStatus: isAdmin ? app.expectStatus : "",
+            port: isAdmin ? (app.port ?? null) : null,
+            dnsName: isAdmin ? (app.dnsName ?? "") : "",
+          }}
+          defaultRange={settings.statusDefaultRange}
+          isAdmin={isAdmin}
+          style={settings.statusStyle.page}
+        />
+      ) : (
+        // Turning checks on is an admin's to do; a visitor is told only
+        // that they're off (#632).
+        <p className="on-page text-ink-60">
+          Status checks aren&apos;t turned on.
+          {isAdmin && (
+            <>
+              {" "}
+              Turn them on in{" "}
+              <Link href="/admin/checks" className="underline hover:text-ink-80">
+                Admin → Monitors
+              </Link>
+              .
+            </>
+          )}
+        </p>
+      )}
+    </SitePage>
   );
 }

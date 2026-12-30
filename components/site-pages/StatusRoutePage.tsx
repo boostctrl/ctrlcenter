@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { PublicConfig } from "@/lib/api-auth";
 import StatusPage from "@/components/StatusPage";
 import StatusAnnouncements from "@/components/StatusAnnouncements";
+import SitePage, { PageHeader } from "@/components/kit/SitePage";
 import { checkAddresses } from "@/lib/check-address";
 import { monitoredApps } from "@/lib/schema";
 import { groupName } from "@/lib/groups";
@@ -31,57 +32,52 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
   const feed = `${originOf(await headers())}/status/feed.xml`;
 
   return (
-    <>
-      {bar}
-      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
-        <div>
-          <h1 className="on-page-plain mt-3 text-3xl font-bold">Status</h1>
-        </div>
+    <SitePage bar={bar}>
+      <PageHeader title="Status" />
 
-        {settings.statusChecks ? (
-          // Announcements render inside StatusPage, between its summary banner
-          // and the per-app rows (the Statuspage pattern, per #118).
-          <StatusPage
-            apps={items}
-            defaultRange={settings.statusDefaultRange}
-            groups={config.groups.map((g) => g.name)}
-            announcements={settings.statusAnnouncements}
-            isAdmin={pub.isAdmin}
-            style={settings.statusStyle.page}
-          />
-        ) : (
-          <>
-            {/* With checks off there's no summary banner to slot under, but a
-                maintenance notice is content in its own right — it renders
-                above the "turned off" note. */}
-            <StatusAnnouncements announcements={settings.statusAnnouncements} />
-            {/* Turning checks on is an admin's to do; a visitor is told only
-                that they're off (#632). */}
-            <p className="on-page text-ink-60">
-              Status checks aren&apos;t turned on.
-              {viewer?.isAdmin && (
-                <>
-                  {" "}
-                  Turn them on in{" "}
-                  <Link href="/admin/checks" className="underline hover:text-ink-80">
-                    Admin → Monitors
-                  </Link>
-                  .
-                </>
-              )}
-            </p>
-          </>
-        )}
+      {settings.statusChecks ? (
+        // Announcements render inside StatusPage, between its summary banner
+        // and the per-app rows (the Statuspage pattern, per #118).
+        <StatusPage
+          apps={items}
+          defaultRange={settings.statusDefaultRange}
+          groups={config.groups.map((g) => g.name)}
+          announcements={settings.statusAnnouncements}
+          isAdmin={pub.isAdmin}
+          style={settings.statusStyle.page}
+        />
+      ) : (
+        <>
+          {/* With checks off there's no summary banner to slot under, but a
+              maintenance notice is content in its own right — it renders
+              above the "turned off" note. */}
+          <StatusAnnouncements announcements={settings.statusAnnouncements} />
+          {/* Turning checks on is an admin's to do; a visitor is told only
+              that they're off (#632). */}
+          <p className="on-page text-ink-60">
+            Status checks aren&apos;t turned on.
+            {viewer?.isAdmin && (
+              <>
+                {" "}
+                Turn them on in{" "}
+                <Link href="/admin/checks" className="underline hover:text-ink-80">
+                  Admin → Monitors
+                </Link>
+                .
+              </>
+            )}
+          </p>
+        </>
+      )}
 
-        {/* What it's for, and its address to copy: opened in a browser, a
-            feed is a page of code (#1399). */}
-        <p className="on-page text-sm text-ink-50">
-          Outages and announcements are a feed too. To follow them, add its address to a feed reader, an app that tells you what&apos;s new on the sites you choose:{" "}
-          <a href="/status/feed.xml" className="[overflow-wrap:anywhere] underline hover:text-ink-80">
-            {feed}
-          </a>
-        </p>
-      </main>
-    </>
+      {/* What it's for, and its address to copy: opened in a browser, a
+          feed is a page of code (#1399). */}
+      <p className="on-page text-sm text-ink-50">
+        Outages and announcements are a feed too. To follow them, add its address to a feed reader, an app that tells you what&apos;s new on the sites you choose:{" "}
+        <a href="/status/feed.xml" className="[overflow-wrap:anywhere] underline hover:text-ink-80">
+          {feed}
+        </a>
+      </p>
+    </SitePage>
   );
 }
