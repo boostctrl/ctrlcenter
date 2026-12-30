@@ -12,6 +12,8 @@ here.
 
 ## [Unreleased]
 
+## [3.10.0-rc.1] - 2026-12-30
+
 This week is about who sees what, and seeing at a glance what needs you.
 *Permissions* says what visitors, members and each group get to see. A new card
 lists whatever is down or worth a look, an app's card can show its service's
@@ -8171,7 +8173,8 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.9.0...HEAD
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.10.0-rc.1...HEAD
+[3.10.0-rc.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.9.0...v3.10.0-rc.1
 [3.9.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.7.1...v3.8.0
 [3.7.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.7.0...v3.7.1
