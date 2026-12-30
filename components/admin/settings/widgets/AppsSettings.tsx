@@ -20,7 +20,7 @@ export default function AppsSettings({ w, onChange, groups, tags, tiles }: Insta
         value={apps.title}
         onChange={(e) => onChange({ title: e.target.value })}
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 @sm:grid-cols-2 @xl:grid-cols-3">
         <SelectField label="Group" value={apps.filter.group} onChange={(e) => setFilter({ group: e.target.value })}>
           <option value="">Any group</option>
           {groups.map((g) => (

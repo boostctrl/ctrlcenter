@@ -174,7 +174,7 @@ export default function WidgetPanel({
         role="dialog"
         aria-labelledby="widget-panel-title"
         aria-describedby={kept ? "widget-panel-kept" : undefined}
-        className="fixed inset-x-0 bottom-0 z-[48] flex max-h-[72vh] flex-col rounded-t-2xl border-t border-fg/10 bg-[var(--background)] shadow-2xl lg:inset-x-auto lg:top-0 lg:right-0 lg:max-h-none lg:w-[26rem] lg:rounded-none lg:border-t-0 lg:border-l"
+        className="@container fixed inset-x-0 bottom-0 z-[48] flex max-h-[72vh] flex-col rounded-t-2xl border-t border-fg/10 bg-[var(--background)] shadow-2xl lg:inset-x-auto lg:top-0 lg:right-0 lg:max-h-none lg:w-[26rem] lg:rounded-none lg:border-t-0 lg:border-l"
       >
         <div className="flex items-center gap-3 border-b border-fg/10 px-4 py-3">
           <div className="min-w-0 flex-1">

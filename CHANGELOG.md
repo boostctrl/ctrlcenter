@@ -162,6 +162,7 @@ page, don't carry back.
 - **A header card with a set height keeps its whole shadow** (#1371) on a board with narrow gaps, where it was cut straight across.
 - **Square designs square the menu and the search's list too** (#1371), on a computer and a phone.
 - **A card that grows no longer covers the one under it for a moment** (#1490), as a board loads or a card's figures change.
+- **A card's settings in the layout editor show a group's whole name** (#1481), where "Infrastructure" was cut short on a computer.
 
 ### Security
 

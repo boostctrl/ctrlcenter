@@ -150,7 +150,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
       </SelectField>
 
       {api.display === "list" ? (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 @sm:grid-cols-2 @xl:grid-cols-3">
           <TextField
             label="List path"
             placeholder="$.items"
@@ -217,7 +217,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
       </Hint>
 
       {single && (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 @sm:grid-cols-2 @xl:grid-cols-3">
           {api.display === "gauge" && (
             <NumberField
               label="Full at"
