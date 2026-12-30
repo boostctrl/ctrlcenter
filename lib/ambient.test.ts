@@ -618,7 +618,7 @@ describe("large numbers", () => {
     ).toEqual([
       // Each with what it's a share of (#905: the CPU alone said its
       // card's title there).
-      { name: "CPU", value: "37", unit: "%", detail: "of the processor" },
+      { name: "CPU", value: "37", unit: "%", detail: "in use" },
       { name: "Memory", value: "25", unit: "%", detail: "4.0 GiB of 16 GiB" },
       { name: "Data", value: "25", unit: "%", detail: "50 GiB of 200 GiB" },
     ]);
@@ -633,11 +633,16 @@ describe("large numbers", () => {
       { name: "Uptime", value: "3", unit: "days" },
     ]);
     expect([numbers(3700), numbers(59)].map((n) => `${n.at(-1)!.value} ${n.at(-1)!.unit}`)).toEqual(["1 hour", "0 minutes"]);
+    // Being measured, its place is kept.
+    expect(statNumbers("", { source: "host", cpu: null, memory: null, disks: [], network: { measuring: true, host: true } }, "metric")).toEqual([
+      { name: "Network in", value: "…" },
+      { name: "Network out", value: "…" },
+    ]);
     // In the site's units, as the sensors beside it.
     expect(numbers(59, "imperial")[1]).toEqual({ name: "CPU temperature", value: "125", unit: "°F" });
     // Not how many cores: a signed-out kiosk isn't told the server's size.
     const cpu = (cores: number) => statNumbers("This server", { source: "container", cpu: { percent: 5, cores }, memory: null, disks: [] }, "metric")[0].detail;
-    expect(cpu(1.5)).toBe("of the processor");
+    expect(cpu(1.5)).toBe("in use");
   });
 });
 

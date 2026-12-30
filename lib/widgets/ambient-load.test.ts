@@ -461,7 +461,7 @@ describe("loadAmbient", () => {
       // counts, once (#883: "0 this week" beside "0 grabbed or imported").
       { name: "Sonarr", value: "0", unit: "this week", detail: "Grabbed or imported" },
       { name: "Power", value: "412", unit: "W", detail: "Now" },
-      { name: "CPU", value: "12", unit: "%", detail: "of the processor" },
+      { name: "CPU", value: "12", unit: "%", detail: "in use" },
     ]);
     // The public view of the tile: counts, never a title from the service.
     expect(JSON.stringify(data)).not.toContain("private title");
@@ -693,7 +693,7 @@ describe("loadAmbient: a deadline for each source", () => {
     const board = [row("server", "systemStats")];
     const before = await load(board, { deadlineMs: DEADLINE });
     expect(before.late).toBeUndefined();
-    const cpu = [{ kind: "numbers", id: "ambient.numbers", items: [{ name: "CPU", value: "12", unit: "%", detail: "of the processor" }] }];
+    const cpu = [{ kind: "numbers", id: "ambient.numbers", items: [{ name: "CPU", value: "12", unit: "%", detail: "in use" }] }];
     expect(before.panels).toEqual(cpu);
     // The next reading hangs: the last one stands, and the page says it's waiting.
     let done!: () => void;

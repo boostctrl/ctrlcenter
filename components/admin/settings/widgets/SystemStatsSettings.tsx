@@ -80,8 +80,8 @@ export default function SystemStatsSettings({ w, label, onChange }: InstanceEdit
         )}
       </ListPanel>
       <Hint>
-        The data volume is always shown. A path here has to be mounted into
-        the app&apos;s container to be measurable; a path that isn&apos;t is
+        These go after the data volume, while Disks is on. A path here has to
+        be mounted into the app&apos;s container to be measurable; a path that isn&apos;t is
         simply skipped. Leave the label blank and the card shows the
         folder&apos;s name, never the full mount path.
       </Hint>

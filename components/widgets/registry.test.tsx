@@ -8,6 +8,7 @@ import CalendarWidget from "../CalendarWidget";
 import SectionTitle from "../SectionTitle";
 import { ViewAsAccount } from "../SiteHref";
 import AttentionWidget from "./AttentionWidget";
+import type { SystemStats } from "@/lib/system-stats";
 import SensorsWidget from "./SensorsWidget";
 import FeedWidget from "./FeedWidget";
 import MediaWidget from "./MediaWidget";
@@ -133,6 +134,21 @@ describe("sized widget renderers", () => {
       last.classList.contains("glass-card") || last.classList.contains("widget-tiles"),
       `last child of ${type}: ${last.className}`
     ).toBe(true);
+  });
+});
+
+// With everything on it switched off (#1234), or a server with no sensor for
+// the one that's on, the card was an empty cell: nothing to see on the page,
+// and nothing under "Not on the live page" to open it by.
+describe("a System stats card with nothing to show", () => {
+  const widget: LayoutWidget = { id: "systemStats", type: "systemStats", span: 8, hidden: false };
+  const none = { source: "host" as const, cpu: null, memory: null, disks: [] };
+  const drawn = (stats: SystemStats) => WIDGET_RENDERERS.systemStats(widget, { ...ctx, data: { ...data, systemStats: { systemStats: stats } } });
+  it("is none, for the editor to list", () => {
+    expect(drawn(none)).toBeNull();
+    expect(drawn({ ...none, memory: { usedBytes: 0, totalBytes: 0 }, disks: [{ label: "Data", usedBytes: 0, totalBytes: 0 }] })).toBeNull();
+    expect(drawn({ ...none, uptime: { seconds: 5, host: true } })).not.toBeNull();
+    expect(drawn({ ...none, network: { measuring: true, host: true } })).not.toBeNull();
   });
 });
 

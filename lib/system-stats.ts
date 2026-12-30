@@ -51,7 +51,8 @@ export type SystemStats = {
   // Always the machine's.
   temperature?: { celsius: number };
   // Bytes a second, in and out.
-  network?: { inPerSecond: number; outPerSecond: number; host: boolean };
+  // `measuring`: read, and too soon after the first time to say how much.
+  network?: ({ inPerSecond: number; outPerSecond: number } | { measuring: true }) & { host: boolean };
   uptime?: { seconds: number; host: boolean };
 };
 
@@ -265,11 +266,15 @@ async function collectCpu(
   return percent === null ? null : { percent, cores };
 }
 
+// Some network cards add up what they've carried only every second or two, so
+// two readings closer than this can say nothing went by while plenty did (ms).
+const COUNTED_MS = 2500;
 // What went over the network, a second. Null where a counter went back, as
 // when an interface was taken down and up.
-export function networkPace(prev: NetCounter, cur: NetCounter): { inPerSecond: number; outPerSecond: number; host: boolean } | null {
+export function networkPace(prev: NetCounter, cur: NetCounter): SystemStats["network"] | null {
   const seconds = (cur.at - prev.at) / 1000;
   const [got, sent] = [cur.inBytes - prev.inBytes, cur.outBytes - prev.outBytes];
+  if (seconds > 0 && cur.at - prev.at < COUNTED_MS && got === 0 && sent === 0) return { measuring: true, host: cur.host };
   return seconds > 0 && got >= 0 && sent >= 0 ? { inPerSecond: got / seconds, outPerSecond: sent / seconds, host: cur.host } : null;
 }
 

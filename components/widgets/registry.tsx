@@ -26,7 +26,7 @@ import StatusWidget from "./StatusWidget";
 import NotesWidget from "./NotesWidget";
 import TodoWidget from "./TodoWidget";
 import CountdownWidget, { isValidCountdownDate } from "./CountdownWidget";
-import SystemStatsWidget from "./SystemStatsWidget";
+import SystemStatsWidget, { hasStats } from "./SystemStatsWidget";
 import WorldClocksWidget from "./WorldClocksWidget";
 import { isValidTimeZone } from "@/lib/datetime";
 import { appMatches, groupBookmarks } from "@/lib/groups";
@@ -232,7 +232,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
   systemStats: (widget, { data }) => {
     const w = instanceOf("systemStats", widget, data);
     const stats = data.systemStats[widget.id];
-    return w && stats ? (
+    return w && stats && hasStats(stats) ? (
       <SystemStatsWidget title={w.title} stats={stats} showTitle={!widget.hideLabel} />
     ) : null;
   },

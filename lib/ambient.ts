@@ -768,10 +768,9 @@ export function attentionNumber(title: string, { lines, beyond, of }: Pick<Atten
 }
 
 // The system stats' numbers: the CPU, the memory and each disk as a share
-// in use, with how much that is of under the name; for the CPU, "of the
-// processor" (#905: it alone said its card's title there, "This server", as
-// if the memory and the disks beside it were some other machine's). Not its
-// cores: a signed-out kiosk would be told the server's size, which no other
+// in use, with how much that is of under the name; for the CPU, "in use"
+// (#905: it alone said its card's title there, "This server", as if the
+// memory and the disks beside it were some other machine's). Not its cores: a signed-out kiosk would be told the server's size, which no other
 // public card says. The rest (#1234) each as itself: the load's last minute,
 // and what comes in and goes out as two. The temperature is in the site's
 // units, as the sensors' are.
@@ -781,7 +780,7 @@ export function statNumbers(title: string, stats: SystemStats | null, units: Uni
   const share = (used: number, total: number) => String(Math.round((used / total) * 100));
   const of = (used: number, total: number) => `${formatBytes(used)} of ${formatBytes(total)}`;
   const out: AmbientNumber[] = [];
-  if (stats.cpu) out.push({ name: "CPU", value: stats.cpu.percent.toFixed(0), unit: "%", detail: "of the processor" });
+  if (stats.cpu) out.push({ name: "CPU", value: stats.cpu.percent.toFixed(0), unit: "%", detail: "in use" });
   if (stats.load) out.push({ name: "Load", value: stats.load.one.toFixed(2), detail: "over the last minute" });
   if (stats.temperature) out.push({ name: "CPU temperature", value: String(Math.round(temperatureIn(stats.temperature.celsius, "metric", units))), unit: units === "metric" ? "°C" : "°F" });
   if (stats.memory && stats.memory.totalBytes > 0)
@@ -795,9 +794,12 @@ export function statNumbers(title: string, stats: SystemStats | null, units: Uni
     if (d.totalBytes > 0) out.push({ name: d.label, value: share(d.usedBytes, d.totalBytes), unit: "%", detail: of(d.usedBytes, d.totalBytes) });
   }
   if (stats.network) {
-    for (const [name, pace] of [["Network in", stats.network.inPerSecond], ["Network out", stats.network.outPerSecond]] as const) {
-      const [value, unit] = formatSpeed(pace).split(" ");
-      out.push({ name, value, unit });
+    const pace = stats.network;
+    const [came, went] = "measuring" in pace ? [] : [pace.inPerSecond, pace.outPerSecond];
+    for (const [name, each] of [["Network in", came], ["Network out", went]] as const) {
+      // Its place kept until it's been measured.
+      const [value, unit] = each === undefined ? ["…"] : formatSpeed(each).split(" ");
+      out.push({ name, value, ...(unit ? { unit } : {}) });
     }
   }
   if (stats.uptime) {

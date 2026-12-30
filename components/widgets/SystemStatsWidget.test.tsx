@@ -51,7 +51,10 @@ describe("the System stats card", () => {
     expect(line()).toBe("Memory is this container's; uptime is the host machine's");
   });
 
-  it("isn't there with nothing to show", () => {
-    expect(draw({ ...base, cpu: null, memory: null }).container.innerHTML).toBe("");
+  // Two readings a moment apart had it at 0 B/s for half a minute.
+  it("says the network is being measured until there's something to go by", () => {
+    draw({ ...base, cpu: null, memory: null, network: { measuring: true, host: true } });
+    expect(screen.getByRole("listitem").textContent).toBe("NetworkBeing measured");
+    expect(line()).toBe("Measuring the host machine");
   });
 });

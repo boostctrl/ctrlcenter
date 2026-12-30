@@ -148,6 +148,11 @@ describe("parseNetDev", () => {
     expect(networkPace(at(1000, 100, 0), at(5000, 1100, 2000))).toEqual({ inPerSecond: 2000, outPerSecond: 500, host: true });
     expect(networkPace(at(1000, 100, 0), at(10, 200, 2000))).toBeNull();
     expect(networkPace(at(1000, 100, 0), at(1000, 100, 0))).toBeNull();
+    // Some cards count only every second or two: the same twice, a moment
+    // apart, isn't nothing. Once there's been time, it is.
+    expect(networkPace(at(1000, 100, 0), at(1000, 100, 200))).toEqual({ measuring: true, host: true });
+    expect(networkPace(at(1000, 100, 0), at(1000, 100, 30_000))).toEqual({ inPerSecond: 0, outPerSecond: 0, host: true });
+    expect(networkPace(at(1000, 100, 0), at(1100, 100, 200))).toEqual({ inPerSecond: 500, outPerSecond: 0, host: true });
   });
 });
 

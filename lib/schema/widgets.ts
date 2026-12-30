@@ -134,7 +134,7 @@ const FIRST_STAT_PARTS: StatPart[] = ["cpu", "memory", "disks"];
 // System Stats widget: CPU / memory / disk usage of the machine (or container)
 // running the app. The metrics themselves come from lib/system-stats.ts at
 // render time; the config carries only the card title and the admin's extra
-// disk rows (the data volume is always shown). Stored leniently (a half-typed
+// disk rows (the data volume is always one of them). Stored leniently (a half-typed
 // row never fails the config load); rows with a blank path are skipped at
 // collection time, and unmountable paths are skipped per-row.
 export const systemStatsDiskSchema = z.object({

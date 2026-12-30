@@ -83,6 +83,11 @@ function scopeWords({ source, cpu, memory, load, temperature, network, uptime }:
   return own.length > 0 || (machine.length === 0 && source === "container") ? "Measuring this container's resources" : "Measuring the host machine";
 }
 
+// Whether there's a row to show: with everything switched off, or a server
+// without a sensor for the one that's on, there's no card.
+export const hasStats = ({ cpu, memory, disks, load, temperature, network, uptime }: SystemStats): boolean =>
+  Boolean(cpu || (memory && memory.totalBytes > 0) || disks.some((d) => d.totalBytes > 0) || load || temperature || network || uptime);
+
 export default function SystemStatsWidget({
   title,
   stats,
@@ -125,12 +130,10 @@ export default function SystemStatsWidget({
     });
   }
   if (stats.network) {
-    const { inPerSecond, outPerSecond } = stats.network;
-    rows.push({ label: "Network", detail: sizesWhole(`${formatSpeed(inPerSecond)} in, ${formatSpeed(outPerSecond)} out`) });
+    const pace = stats.network;
+    rows.push({ label: "Network", detail: "measuring" in pace ? "Being measured" : sizesWhole(`${formatSpeed(pace.inPerSecond)} in, ${formatSpeed(pace.outPerSecond)} out`) });
   }
   if (stats.uptime) rows.push({ label: "Uptime", detail: uptimeLabel(stats.uptime.seconds) });
-  if (rows.length === 0) return null;
-
   return (
     <section>
       {showTitle && title.trim() !== "" && <SectionTitle>{title}</SectionTitle>}
