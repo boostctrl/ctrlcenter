@@ -137,6 +137,7 @@ what you changed under Permissions doesn't carry back.
 - **An empty board's words stand nearer its name** (#1477): the cards that aren't there left a gap of their own.
 - **A card's height slider starts from the height it stands at** (#1477) while that's automatic. A screen reader could be told 320, whatever the card.
 - **A wall tablet comes back from a link pressed as its board opens** (#1477). Until the page had loaded, it stayed where the link went.
+- **A small wall tablet's week shows each day's low whole** (#1479): at 800 by 480 it ran into the next day's, and the last was cut.
 
 ### Security
 

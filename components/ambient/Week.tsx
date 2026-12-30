@@ -154,6 +154,11 @@ const SIZE = {
   alone: "text-[clamp(1.05rem,2.8vmin,1.65rem)] wall-tall:text-[clamp(1.0625rem,2.8vmin,2.3rem)] wall-wide:text-[clamp(1.0625rem,min(3vmin,1.7vw),2.4rem)]",
 };
 
+// On a small tablet on its side a column is narrower than a forecast at that
+// size, "61° 44°" and its picture, whose low ran into the next day's: there
+// it follows the width, as the columns do, and goes under that least size.
+const FORECAST_FITS = "wall-wide:gap-[0.3em] wall-wide:text-[min(1.05em,1.85vw)]";
+
 // A day's name: the weekday in full where there's a row for it. In a column
 // its short form shows, and the full one is still what a screen reader
 // says. Then the day of the month, except today's.
@@ -372,7 +377,7 @@ export default function Week({
               >
                 <DayName day={day} today={i === 0} />
                 {weather && (
-                  <p className={`flex shrink-0 items-center gap-[0.4em] text-[1.05em] leading-none ${sky.line}`}>
+                  <p className={`flex shrink-0 items-center gap-[0.4em] text-[1.05em] leading-none ${FORECAST_FITS} ${sky.line}`}>
                     <span className="wx-icon text-[1.25em]" aria-hidden>
                       {weatherCodeToIcon(weather.code)}
                     </span>
@@ -384,7 +389,7 @@ export default function Week({
                   </p>
                 )}
                 {now && (
-                  <p className={`flex shrink-0 items-center gap-[0.4em] text-[1.05em] leading-none ${sky.line}`}>
+                  <p className={`flex shrink-0 items-center gap-[0.4em] text-[1.05em] leading-none ${FORECAST_FITS} ${sky.line}`}>
                     <span className="wx-icon text-[1.25em]" aria-hidden>
                       {weatherCodeToIcon(now.code, now.isDay)}
                     </span>
