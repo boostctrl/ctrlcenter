@@ -649,6 +649,15 @@ describe("WidgetFrame", () => {
     expect(props.onAnnounce).toHaveBeenLastCalledWith("Notes height 320 pixels", "height:notes-1");
   });
 
+  // #1477: 320, whatever its height, until it had one of its own.
+  it("gives the height it stands at to its slider while that's automatic", () => {
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 212.4));
+    frame({ selected: true });
+    const slider = screen.getByRole("slider", { name: "Notes height" });
+    expect([slider.getAttribute("aria-valuenow"), slider.getAttribute("aria-valuetext")]).toEqual(["212", "Automatic"]);
+    rect.mockRestore();
+  });
+
   // Auto goes away once pressed, and the least height switches Shorter off:
   // the keyboard fell to the page with them, and Shift+Down did nothing.
   it("keeps the keyboard in the height's buttons when the pressed one goes", () => {

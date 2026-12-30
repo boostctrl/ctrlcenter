@@ -521,8 +521,11 @@ export function WidgetFrame({
   // the cards around it change: read once the board is laid out, at every
   // render. Fill row shows when that's wider than it is.
   const [fillTo, setFillTo] = useState(widget.span);
+  // How tall it is while its height is automatic, which its slider says.
+  const [stands, setStands] = useState(DEFAULT_WIDGET_HEIGHT);
   const measure = () => {
     if (frameRef.current && lead && widths) setFillTo(fillSpan(frameRef.current));
+    if (previewRef.current && sizes && widget.height === undefined) setStands(Math.round(previewRef.current.getBoundingClientRect().height));
   };
   useLayoutEffect(measure);
   // A keyboard move re-inserts the cell in the DOM, which drops its focus;
@@ -1023,7 +1026,7 @@ export function WidgetFrame({
           role="slider"
           tabIndex={lead ? 0 : -1}
           aria-label={`${lead ? who : label} height`}
-          aria-valuenow={widget.height ?? DEFAULT_WIDGET_HEIGHT}
+          aria-valuenow={widget.height ?? Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, stands))}
           aria-valuemin={MIN_WIDGET_HEIGHT}
           aria-valuemax={MAX_WIDGET_HEIGHT}
           aria-valuetext={widget.height !== undefined ? `${widget.height} pixels` : "Automatic"}
