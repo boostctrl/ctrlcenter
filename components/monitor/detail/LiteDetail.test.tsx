@@ -106,8 +106,8 @@ describe("LiteDetail", () => {
     });
     show("prometheus", data, true);
     expect(rows("Health")).toEqual([
-      "5 targets are downa:9100b:9100c:9100d:9100e:9100Needs fixing",
-      "1 warning is firingHighLoadWorth a look",
+      "5 targets are downNeeds fixinga:9100b:9100c:9100d:9100e:9100",
+      "1 warning is firingWorth a lookHighLoad",
       "No critical alerts are firingOK",
     ]);
     const change = screen.getByRole("link", { name: "Change its alerts" });
@@ -123,7 +123,7 @@ describe("LiteDetail", () => {
     const { unmount } = show("prometheus", down([long, ...Array.from({ length: 26 }, (_, i) => `n${i}`)]));
     const named = () => rows("Health")[0]!;
     expect(named()).toContain(long);
-    expect(named()).toMatch(/n10Show all 27Needs fixing$/);
+    expect(named()).toMatch(/n10Show all 27$/);
     const press = async (name: string) => userEvent.setup().click(screen.getByRole("button", { name }));
     await press("Show all 27");
     expect(named()).toContain("n25Show fewer");
@@ -142,14 +142,14 @@ describe("LiteDetail", () => {
     const errored = { result: { connected: true, stats: { download_rate: 0, upload_rate: 0 }, torrents: { a: { state: "Error" } } } };
     const deluge = reading("deluge", { ui: errored });
     const { unmount } = show("deluge", deluge);
-    expect(rows("Health")[0]).toBe("1 torrent has erroredDeluge didn’t say which this time.Worth a look");
+    expect(rows("Health")[0]).toBe("1 torrent has erroredWorth a lookDeluge didn’t say which this time.");
     unmount();
     const which = show("deluge", { ...deluge, page: { ...deluge.page!, found: { 1: { names: ["Metropolis: No space left"], more: 0 } } } });
-    expect(rows("Health")[0]).toBe("1 torrent has erroredMetropolis: No space leftWorth a look");
+    expect(rows("Health")[0]).toBe("1 torrent has erroredWorth a lookMetropolis: No space left");
     which.unmount();
     const says = (source: string, message: string) => ({ source, type: "warning", message });
     show("lidarr", reading("lidarr", { queue: { totalRecords: 1 }, missing: { totalRecords: 1 }, health: [says("IndexerRssCheck", "No indexers"), says("UpdateCheck", "New update is available")] }));
-    expect(rows("Health")).toEqual(["Downloads may be held upNo indexersWorth a look", "1 routine warningNew update is availableGood to know", "No health check reports an errorOK"]);
+    expect(rows("Health")).toEqual(["Downloads may be held upWorth a lookNo indexers", "1 routine warningGood to knowNew update is available", "No health check reports an errorOK"]);
   });
 
   it("puts what's wrong before the figures where there's one column, and only then", () => {
@@ -178,7 +178,7 @@ describe("LiteDetail", () => {
     expect(rows("Health")).toEqual(["Blocking is offNeeds fixing"]);
     off.unmount();
     show("pihole", { fields, share: 0.15, trouble: [], unread: [0, 1] });
-    expect(rows("Health")).toEqual(["Couldn’t check that blocking is onPi-hole didn’t answer that part this time, so a problem there goes unseen until it does.Not read"]);
+    expect(rows("Health")).toEqual(["Couldn’t check that blocking is onNot readPi-hole didn’t answer that part this time, so a problem there goes unseen until it does."]);
   });
 
   // #1415
@@ -187,7 +187,7 @@ describe("LiteDetail", () => {
     const at = (name: string, more: object) => ({ name, displayName: name, updateAvailable: false, ...more });
     const waiting = at("jellyfin", { updateAvailable: true, result: { tag: "10.11.2" }, updateKind: { remoteValue: "10.11.2" } });
     const { unmount } = show("wud", reading("wud", { app: {}, containers: [waiting, at("mealie", {}), at("immich", { error: { message: "HTTP 429" } })] }));
-    expect(rows("Health")).toEqual(["1 container couldn't be checkedimmichWorth a look", "1 container has an updatejellyfin 10.11.2Good to know"]);
+    expect(rows("Health")).toEqual(["1 container couldn't be checkedWorth a lookimmich", "1 container has an updateGood to knowjellyfin 10.11.2"]);
     unmount();
     show("wud", reading("wud", { app: {}, containers: [at("mealie", {})] }));
     expect(rows("Health")).toEqual(["Every container is up to dateOK", "Every container could be checkedOK"]);

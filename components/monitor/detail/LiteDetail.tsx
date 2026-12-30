@@ -161,11 +161,11 @@ function Which({ named: { names, more } }: { named: LiteNamed }) {
   return (
     <>
       {(all ? names : names.slice(0, LISTED)).map((name, i) => (
-        <span key={i} className="block">
+        <span key={i} className="mt-1 block">
           {name}
         </span>
       ))}
-      {more > 0 && (all || !folds) && <span className="block">{names.length > 0 ? `and ${grouped.format(more)} more` : `${grouped.format(more)} without a name`}</span>}
+      {more > 0 && (all || !folds) && <span className="mt-1 block">{names.length > 0 ? `and ${grouped.format(more)} more` : `${grouped.format(more)} without a name`}</span>}
       {folds && <MoreButton inline expanded={all} total={names.length} of={names.length + more} onToggle={() => setAll((v) => !v)} />}
     </>
   );

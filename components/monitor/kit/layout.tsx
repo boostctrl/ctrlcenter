@@ -333,10 +333,16 @@ export function Notices({ items }: { items: { tone: Tone; label: string; message
             <Glyph name={NOTICE_GLYPH[n.tone]} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-ink-80">{n.message}</p>
+            <div className="flex items-start gap-3">
+              <p className="min-w-0 flex-1 text-sm text-ink-80 [overflow-wrap:anywhere]">{n.message}</p>
+              <span className="flex shrink-0">
+                <Pill tone={n.tone}>{n.label}</Pill>
+              </span>
+            </div>
+            {/* Under the pill as well: beside it, a phone had half its width
+                for a dozen names (#1442). */}
             {n.detail && <p className="mt-0.5 text-xs text-ink-50 [overflow-wrap:anywhere]">{n.detail}</p>}
           </div>
-          <Pill tone={n.tone}>{n.label}</Pill>
         </li>
       ))}
     </ul>
