@@ -365,6 +365,18 @@ describe("the views (#839)", () => {
     }
   });
 
+  it("outlines the day it was opened on in the week, until the week is turned", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/calendar?day=2026-12-29");
+    render(<CalendarPageView data={page()} admin={false} />);
+    await user.click(within(view()).getByRole("button", { name: "Week" }));
+    const outlined = () => [...document.querySelectorAll("[data-day-card].outline-2")].map((d) => d.getAttribute("data-day-card"));
+    expect(outlined()).toEqual(["2026-12-29"]);
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    expect(outlined()).toEqual([]);
+    window.history.replaceState(null, "", "/calendar");
+  });
+
   it("tells two of the same name on a day apart by their times (#1244)", () => {
     const run = (id: string, time: string): CalendarEntry => ({ id, source: "feed:family", title: "School run", start: at("2026-12-18", time), allDay: false });
     render(<CalendarPageView data={page({ entries: [...ENTRIES, run("a", "08:30"), run("b", "15:15")] })} admin={false} />);

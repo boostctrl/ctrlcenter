@@ -297,7 +297,7 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
         {view !== "agenda" && !canPage(view, day, 1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further than this {view}.</p>}
         {view !== "agenda" && !canPage(view, day, -1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further back than this {view}.</p>}
 
-        {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={pick} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day, weekStart)[0]} day={day} /> : <AgendaView key={day} from={day} picked={picked} />}
+        {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={pick} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day, weekStart)[0]} day={day} picked={picked} /> : <AgendaView key={day} from={day} picked={picked} />}
       </div>
     );
   };

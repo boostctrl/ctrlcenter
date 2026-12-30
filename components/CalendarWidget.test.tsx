@@ -174,6 +174,11 @@ describe("the card's week", () => {
     const { rerender } = render(<CalendarWeek entries={[...busy, holiday]} sources={[own, holidays]} now={NOW} pageOpen />);
     expect(screen.getByRole("link", { name: /Christmas Day/ }).getAttribute("href")).toBe("/calendar?day=2026-12-25");
     expect(screen.getByRole("link", { name: "+2 more on Wednesday, December 23" }).getAttribute("href")).toBe("/calendar?day=2026-12-23");
+    // Its heading too, which is all there is to press on a day with nothing
+    // on, and no Tab stop on another.
+    const [empty, busyDay] = ["Thu Dec 24", "Wed Dec 23"].map((d) => screen.getAllByRole("link").find((l) => l.textContent === d.replace(/ (?=[A-Z])/, ""))!);
+    expect([empty.getAttribute("href"), empty.tabIndex]).toEqual(["/calendar?day=2026-12-24", 0]);
+    expect([busyDay.getAttribute("href"), busyDay.tabIndex]).toEqual(["/calendar?day=2026-12-23", -1]);
     rerender(<CalendarWeek entries={[...busy, holiday]} sources={[own, holidays]} now={NOW} />);
     expect(screen.queryByRole("link")).toBeNull();
     rerender(<AgendaList entries={[holiday]} sources={[own]} now={NOW} count={5} pageOpen />);

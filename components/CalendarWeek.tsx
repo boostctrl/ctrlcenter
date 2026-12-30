@@ -112,20 +112,37 @@ export default function CalendarWeek({
       </li>
     );
   };
+  const heading = (day: string, i: number) => (
+    <>
+      <span className={`text-sm font-semibold ${i === 0 ? "text-ink-90" : "text-ink-70"}`} suppressHydrationWarning>
+        {i === 0 ? "Today" : formatDay(day, { weekday: "short" })}
+      </span>
+      <span className="text-xs text-ink-55 even-figures" suppressHydrationWarning>
+        {formatDay(day, { month: "short", day: "numeric" })}
+      </span>
+    </>
+  );
   return (
     <>
       {own && !theirs && <NothingOwn name={own} />}
       <ol ref={list} className="grid grid-cols-4 gap-y-6 @5xl:grid-cols-7">
         {days.map(({ day, picks, more }, i) => (
           <li key={day} className={`flex min-w-0 flex-col gap-2.5 ${cell(i)}`} suppressHydrationWarning>
-            <p className="flex flex-wrap items-baseline gap-x-1.5" suppressHydrationWarning>
-              <span className={`text-sm font-semibold ${i === 0 ? "text-ink-90" : "text-ink-70"}`} suppressHydrationWarning>
-                {i === 0 ? "Today" : formatDay(day, { weekday: "short" })}
-              </span>
-              <span className="text-xs text-ink-55 even-figures" suppressHydrationWarning>
-                {formatDay(day, { month: "short", day: "numeric" })}
-              </span>
-            </p>
+            {pageOpen ? (
+              // A Tab stop only on a day with nothing else to press.
+              <SiteLink
+                href={dayHref(day)}
+                tabIndex={picks.length > 0 ? -1 : undefined}
+                className="accent-focus -mx-1.5 -my-1 flex flex-wrap items-baseline gap-x-1.5 rounded-lg px-1.5 py-1 outline-none hover:bg-fg/[0.04]"
+                suppressHydrationWarning
+              >
+                {heading(day, i)}
+              </SiteLink>
+            ) : (
+              <p className="flex flex-wrap items-baseline gap-x-1.5" suppressHydrationWarning>
+                {heading(day, i)}
+              </p>
+            )}
             {picks.length > 0 && (
               <ul className="flex flex-col gap-2">
                 {picks.map((e) => {

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useLocalePrefs } from "@/components/PrefsProvider";
 import { formatDay, weekOf } from "@/lib/calendar-page";
 import { buttonClasses } from "@/lib/buttons";
+import RainChance from "@/components/RainChance";
 import { DayForecast, EntryRow, MoonMark, TodayAbove, shownOnly, useCalendar, useHeaderEntries, useSunTimes } from "./parts";
 
 // The week (#839): its seven days side by side on a wide screen and a
@@ -11,9 +12,10 @@ import { DayForecast, EntryRow, MoonMark, TodayAbove, shownOnly, useCalendar, us
 // that's on it, its forecast where the forecast reaches, the moon at its
 // quarters and the sun's times. One under another, this week starts from
 // today, with its earlier days behind a button, and what the page's header
-// lists isn't listed again under it (#1150).
-export default function WeekView({ day }: { day: string }) {
-  const { byDay, today, hiding } = useCalendar();
+// lists isn't listed again under it (#1150). The day it was opened on, or
+// picked in the month (`picked`), is outlined, as the month has it.
+export default function WeekView({ day, picked }: { day: string; picked: string | null }) {
+  const { data, byDay, today, hiding } = useCalendar();
   const header = useHeaderEntries();
   const timesOn = useSunTimes();
   const listId = useId();
@@ -42,12 +44,13 @@ export default function WeekView({ day }: { day: string }) {
           const times = timesOn(d);
           const folded = !earlier && behind.includes(d);
           const above = isToday ? header : [];
+          const rain = data.weather?.days[d]?.precip;
           return (
             <li
               key={d}
               data-day-card={d}
               aria-current={isToday ? "date" : undefined}
-              className={`glass-card flex min-w-0 flex-col gap-2 p-3 lg:min-h-[18rem] lg:p-2 xl:p-3 ${
+              className={`glass-card flex min-w-0 flex-col gap-2 p-3 lg:min-h-[18rem] lg:p-2 xl:p-3 ${d === picked ? "outline-2 outline-fg/50" : ""} ${
                 folded ? "max-lg:hidden" : "sm:max-lg:grid sm:max-lg:grid-cols-[14rem_minmax(0,1fr)] sm:max-lg:grid-rows-[auto_1fr] sm:max-lg:gap-x-6"
               }`}
               suppressHydrationWarning
@@ -93,6 +96,8 @@ export default function WeekView({ day }: { day: string }) {
                   <p className="px-2 py-1 text-sm text-ink-55 lg:max-xl:px-1">Nothing on{shownOnly(hiding)}.</p>
                 )}
               </div>
+              {/* No room for it beside the high in a column. */}
+              {rain != null && <RainChance chance={rain} className="px-2 text-xs max-lg:hidden lg:max-xl:px-1" />}
               {/* Said in full: "Sun 7:10 AM" under a day reads as Sunday. */}
               {times && (
                 <p className="flex flex-wrap gap-x-2 self-start px-2 text-xs even-figures text-ink-55 lg:max-xl:px-1">
