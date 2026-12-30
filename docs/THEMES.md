@@ -17,13 +17,13 @@ planned.
 
 ## Next
 
-_Ordered by the maintainer on 2026-12-28, after the three weeks from
-January 4 (DIRECTION.md)._
+_Ordered by the maintainer on 2026-12-28, for after the weeks in
+DIRECTION.md._
 
 1. **The next services.** Another 15 to 20 lighter integrations, from what
    home labs run most, and what the ones here still leave out: more of what
    Seerr and Audiobookshelf can say. For 1 and 3; a week, and worth
-   repeating. #817, and #1420 if January 11 doesn't reach it.
+   repeating. #817, and #1420 if January 4 doesn't reach it.
 2. **Every NAS.** Synology and UGREEN as full integrations beside TrueNAS and
    Unraid: storage, health, what's running. To settle first: how each is
    checked, as a virtual Synology can't be run without breaching its licence.
@@ -33,8 +33,8 @@ January 4 (DIRECTION.md)._
    API's has one today, so a household's own notes or camera needn't show to
    a visitor. With it, a look at what a change of permissions does before
    it's saved, and keeping a set of apps from one person. It builds on
-   January 4's test of who gets what from every route, and is that week's
-   stretch: what it doesn't reach comes here. For 1 and 2; a week. #1235,
+   3.10.0's test of who gets what from every route, and is in its second
+   half: what that doesn't reach comes here. For 1 and 2; a week. #1235,
    #1404, #970, #971.
 
 ## Later
@@ -70,7 +70,7 @@ January 4 (DIRECTION.md)._
   reaches the internet in a new way. For 1; a few days.
 - **Lighter pages for visitors**: less script on the home page a signed-out
   phone loads (674 KB, 493 KB of it script, on 2026-12-28). Why: the
-  household on a phone comes first among visitors. January 4's budget
+  household on a phone comes first among visitors. 3.10.0's budget
   guards today's size; making it smaller is the maintainer's call, once the
   budget shows what visitors are sent. For 2; half a week.
 - **The ambient view, designed again**: what its rounds left open, once

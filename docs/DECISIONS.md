@@ -251,3 +251,23 @@ week's line moves here once the release after it is out.
   same titles are on the episodes card. For 3.11.0.
 - **The deploy key** (#1405): a session of the maintainer's does the settings
   steps too, on January 3 once 3.10.0 is out.
+
+## 2026-12-30
+
+3.10.0-rc.1 went out, and the maintainer found it much smaller than the
+releases before it: 13 new features, and under half of 3.9.0's code, from
+2.6 days' work. With 102 issues open and a third of them in no week, they
+asked for far more in this release:
+
+- **3.10.0 takes a second half** (#1402): all 23 of January 4's issues, 21 of
+  the pool's, and the first 7 of integrations in depth. December 28's "no more
+  features" and "takes the pool's open bugs and stops" are set aside for this
+  week.
+- **A second candidate**, on Saturday, January 2, after features lock: a
+  Friday or a Saturday was the maintainer's to give, and Saturday leaves the
+  most time to build.
+- **What waits**: going straight to the sign-in provider (#1423), as it changes
+  signing in, and importing from Homarr (#1417).
+- **January 4 takes the two weeks after it**, the rest of integrations in depth
+  and solid ground, so that 3.11.0 isn't a small one in its turn. January 11
+  has no plan yet: the planning run drafts it.
