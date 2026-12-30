@@ -92,13 +92,11 @@ export function changeOf(stored: SetsDraft, draft: SetsDraft): PermissionsUpdate
   return { ...(everyone ? { everyone } : {}), ...(members ? { members } : {}), ...(inGroups ? { groups } : {}) };
 }
 
-// A draft's changes, made to the sets as they stand now, one permission at a
-// time, as the server makes them: what another admin ticked or unticked since
-// stays so, and a group renamed or removed under Groups isn't asked for by a
-// name that's gone. `from`: the sets the draft was made to.
-export type SetsEdit = { from: SetsDraft; draft: SetsDraft };
-export function rebased({ from, draft }: SetsEdit, stored: SetsDraft, known: readonly string[]): SetsDraft {
-  const { everyone = {}, members = {}, groups: byGroup = {} } = changeOf(from, draft) ?? {};
+// Changes made to the sets as they stand now, one permission at a time, as the
+// server makes them. A group renamed or removed under Groups isn't asked for
+// by a name that's gone.
+export function withChange(stored: SetsDraft, change: PermissionsUpdate | null, known: readonly string[]): SetsDraft {
+  const { everyone = {}, members = {}, groups: byGroup = {} } = change ?? {};
   const groups = { ...stored.groups };
   for (const [g, c] of Object.entries(byGroup)) {
     if (!known.includes(g)) continue;
@@ -108,6 +106,11 @@ export function rebased({ from, draft }: SetsEdit, stored: SetsDraft, known: rea
   }
   return { everyone: changed(stored.everyone, everyone), members: changed(stored.members, members), groups };
 }
+
+// A draft's changes, so: what another admin ticked or unticked since stays as
+// they left it. `from`: the sets the draft was made to.
+export type SetsEdit = { from: SetsDraft; draft: SetsDraft };
+export const rebased = ({ from, draft }: SetsEdit, stored: SetsDraft, known: readonly string[]): SetsDraft => withChange(stored, changeOf(from, draft), known);
 
 export const permissionList = (set: readonly Permission[]): string => set.map((p) => PERMISSION_LABELS[p]).join(", ");
 // What a group's members see that others don't, for its row under Groups and

@@ -46,7 +46,7 @@ import BoardsMenu, { type EditorBoard, type PackChoice } from "./BoardsMenu";
 import ViewAsVisitor from "./ViewAsVisitor";
 import type { LeaveSettings } from "./WidgetPanel";
 import { useViewingAs } from "./SiteHref";
-import { VISITOR_ID } from "@/lib/what-they-see";
+import { VISITOR_ID, readPlace } from "@/lib/what-they-see";
 import { createWidget, duplicateWidget } from "./admin/settingsApi";
 import { forWhom, keptBack } from "./admin/boards/boardView";
 import { gatherAt, placeAmong, stepTogether } from "./moveTogether";
@@ -437,7 +437,7 @@ export default function Dashboard({
     hiddenApps,
     hiddenGroups,
     // A visitor's board (#1206) is as a new one gets it, with none pinned.
-    viewAs: locked === true && viewingAs !== VISITOR_ID,
+    viewAs: locked === true && readPlace(viewingAs ?? "").account !== VISITOR_ID,
   };
   // What's hidden, for the line under the page (#643): the apps this board
   // would show this member (#1026), and this board's groups.

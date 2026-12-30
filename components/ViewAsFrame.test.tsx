@@ -4,6 +4,7 @@ import { configSchema } from "@/lib/schema";
 import type { PublicConfig } from "@/lib/api-auth";
 import { asWho } from "@/lib/testing/access";
 import { rememberViewAsFrom } from "@/lib/what-they-see";
+import { SiteLink } from "./SiteHref";
 import ViewAsFrame, { NotTheirs } from "./ViewAsFrame";
 
 vi.mock("next/navigation", async (original) => ({
@@ -90,6 +91,23 @@ describe("View as a visitor", () => {
   it("goes back to the editor that opened it from any page", () => {
     rememberViewAsFrom("/b/media?edit=1");
     expect(["/", "/b/home", "/weather"].map(done)).toEqual(Array(3).fill("/b/media?edit=1"));
+    window.sessionStorage.clear();
+  });
+
+  // #1404: permissions being tried, said in its name too, and at addresses
+  // that keep them.
+  it("says when it's with permissions that aren't saved, and goes back to them", () => {
+    rememberViewAsFrom("/b/media?edit=1");
+    render(
+      <ViewAsFrame pub={{ ...visitor, unsaved: true }} current="/b/media">
+        <SiteLink href="/status/plex">Plex</SiteLink>
+      </ViewAsFrame>
+    );
+    const bar = within(screen.getByRole("region", { name: "Viewing as a visitor, with permissions not saved yet" }));
+    expect(bar.getByText("With permissions not saved yet")).toBeTruthy();
+    expect(bar.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/admin/view-as/~unsaved-~visitor");
+    expect(screen.getByRole("link", { name: "Plex" }).getAttribute("href")).toBe("/admin/view-as/~unsaved-~visitor/status/plex");
+    expect(bar.getByRole("link", { name: "Done" }).getAttribute("href")).toBe("/admin/people?view=permissions&unsaved=1");
     window.sessionStorage.clear();
   });
 

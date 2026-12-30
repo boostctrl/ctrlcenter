@@ -4,6 +4,7 @@ import { FOUNDING_ACCOUNT_ID, MAX_PASSKEYS, totpAuthSchema, userSchema, type Pas
 import { accountsOf } from "../accounts";
 import { accountGroups, removeGroup, renameGroup, withGroups } from "../account-groups";
 import { changeSets, setsOf, type ResolvedSets } from "../permissions";
+import type { Config } from "../schema";
 import type { PermissionsUpdate } from "../schema/permissions";
 import { mutate, NotFoundError } from "./store";
 import { removeAccountPrefs } from "../account-prefs";
@@ -194,14 +195,20 @@ export async function removeAccountGroup(id: string): Promise<void> {
   });
 }
 
+// What to say of a change to a group there isn't, or null.
+export function unknownGroup(config: Config, update: PermissionsUpdate): string | null {
+  const known = accountGroups(config);
+  const unknown = Object.keys(update.groups ?? {}).find((g) => !known.includes(g));
+  return unknown === undefined ? null : `There's no group called ${unknown} now: it was renamed or removed. Nothing was changed.`;
+}
+
 // The permission sets (#1183), as an admin changes them; a set for a group
 // there isn't is refused, as naming one would make it. Returns the sets as
 // they now stand.
 export async function updatePermissions(update: PermissionsUpdate): Promise<ResolvedSets> {
   return mutate((config) => {
-    const known = accountGroups(config);
-    const unknown = Object.keys(update.groups ?? {}).find((g) => !known.includes(g));
-    if (unknown !== undefined) throw new NotFoundError(`There's no group called ${unknown} now: it was renamed or removed. Nothing was changed.`);
+    const unknown = unknownGroup(config, update);
+    if (unknown !== null) throw new NotFoundError(unknown);
     changeSets(config, update);
     return setsOf(config);
   });

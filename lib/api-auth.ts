@@ -13,8 +13,9 @@ import { allowedBeforeTwoFactor } from "./two-factor-gate";
 import { adminsOnly, cardShownTo, visibleTo } from "./visibility";
 import { withoutWidgets } from "./layout";
 import { boardsWithCards } from "./nav";
-import { VISITOR_ID } from "./what-they-see";
+import { VISITOR_ID, readPlace } from "./what-they-see";
 import { accessOf, signedInAccess, type Access } from "./permissions";
+import { previewOf, withChange } from "./permissions-preview";
 import { mediaCardAudiences, mediaForViewer, type MediaCardAudiences } from "./media-access";
 import { emptiedFor } from "./board-rows";
 import { boardApps } from "./schema/apps-bookmarks";
@@ -247,6 +248,9 @@ export async function readPublicConfig(request?: NextRequest, opts: { held?: boo
   // viewer (#1330), for a board of nothing else to say so. One of admins'
   // alone isn't named: it's as empty to everyone else as it looks.
   emptied: string[];
+  // Read as permissions that aren't saved yet would have it (#1404), for View
+  // as to say so.
+  unsaved?: boolean;
 }> {
   const config = await readConfigInternal();
   const viewer = opts.visitor ? null : request ? await viewerOf(request, config.auth) : await viewerFromCookies(config.auth, opts);
@@ -265,12 +269,20 @@ export type PublicConfig = Awaited<ReturnType<typeof readPublicConfig>>;
 // visibility rules, and nothing of theirs (their preferences, their
 // notifications) is read for it. For VISITOR_ID (#1206), what someone who
 // isn't signed in is sent, with no viewer, as they have none.
-export async function readConfigAs(accountId: string): Promise<PublicConfig | null> {
-  const config = await readConfigInternal();
-  const admin = await viewerFromCookies(config.auth);
+// `place` can ask for it with the permissions this admin hasn't saved yet
+// (#1404), which are held under their session (lib/permissions-preview.ts) and
+// read here and nowhere else. Null once there are none, rather than what's
+// stored passing for them.
+export async function readConfigAs(place: string): Promise<PublicConfig | null> {
+  const stored = await readConfigInternal();
+  const admin = await viewerFromCookies(stored.auth);
   if (!admin?.isAdmin) return null;
+  const { account: accountId, unsaved } = readPlace(place);
+  const change = unsaved ? previewOf(admin.session.id) : null;
+  if (unsaved && !change) return null;
+  const config = change ? withChange(stored, change) : stored;
   // Nobody signed in (#1206): what a visitor is sent.
-  if (accountId === VISITOR_ID) return publicConfigFor(config, null, accessOf(config, null));
+  if (accountId === VISITOR_ID) return { ...publicConfigFor(config, null, accessOf(config, null)), unsaved };
   const account = findAccount(config.auth, accountId);
   if (!account || account.role === "admin") return null;
   const session: SessionRecord = {
@@ -285,7 +297,7 @@ export async function readConfigAs(accountId: string): Promise<PublicConfig | nu
     account: account.id,
   };
   const viewer: Viewer = { session, account, isAdmin: false };
-  return publicConfigFor(config, viewer, accessOf(config, viewer));
+  return { ...publicConfigFor(config, viewer, accessOf(config, viewer)), unsaved };
 }
 
 function publicConfigFor(config: Config, viewer: Viewer | null, access: Access, emptyBoards = false) {

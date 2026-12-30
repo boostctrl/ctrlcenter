@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { PERMISSION_LABELS } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/schema/permissions";
 import { VISITOR_ID, rememberViewAsFrom, viewAsHref } from "@/lib/what-they-see";
 import { STUCK } from "../editor/InPlaceEditor";
 import { andList } from "../settings/AlertChannelEditor";
-import { Hint, fieldLabelClasses } from "../ui";
+import { Hint, SelectField, fieldLabelClasses } from "../ui";
 import { PERMISSION_HINTS, groupAdds, isDefault, membersHave, toGive, withDefaults, withEveryone, withGroup, withMembers, withoutCounts, type SetsDraft } from "./permissionsView";
 import { plural, type GroupUsage } from "./peopleView";
 
@@ -19,6 +19,7 @@ import { plural, type GroupUsage } from "./peopleView";
 export default function PermissionsPanel({
   draft,
   groups,
+  members: people,
   mediaOff,
   changed,
   saving,
@@ -26,9 +27,12 @@ export default function PermissionsPanel({
   onSave,
   onPutBack,
   onGroups,
+  onTry,
 }: {
   draft: SetsDraft;
   groups: readonly GroupUsage[];
+  // The accounts there are to look at the site as, by name.
+  members: readonly { id: string; label: string }[];
   // The Media page is off for the site, whoever has it here.
   mediaOff: boolean;
   changed: boolean;
@@ -37,6 +41,8 @@ export default function PermissionsPanel({
   onSave: () => void;
   onPutBack: () => void;
   onGroups: () => void;
+  // Look at the site as someone, with the changes that aren't saved (#1404).
+  onTry: (account: string) => void;
 }) {
   const extras = toGive(draft);
   const members = membersHave(draft);
@@ -158,14 +164,51 @@ export default function PermissionsPanel({
             Use the defaults
           </button>
         )}
-        <Link
-          href={viewAsHref(VISITOR_ID)}
-          onClick={() => rememberViewAsFrom("/admin/people?view=permissions")}
-          className={`${buttonClasses("ghost", "sm")} inline-flex items-center`}
-        >
-          View as a visitor
-        </Link>
       </div>
+      <SeeItAs members={people} changed={changed} busy={saving} onTry={onTry} />
+    </div>
+  );
+}
+
+// The site as a visitor or a member has it, or would with the changes above
+// (#1404). Those go with the look, so it needs no Save and no Put back first.
+function SeeItAs({ members, changed, busy, onTry }: { members: readonly { id: string; label: string }[]; changed: boolean; busy: boolean; onTry: (account: string) => void }) {
+  const [picked, setPicked] = useState(VISITOR_ID);
+  // One removed since is a visitor again.
+  const member = members.find((m) => m.id === picked);
+  const who = member?.id ?? VISITOR_ID;
+  const label = `View as ${member?.label ?? "a visitor"}`;
+  return (
+    <div className="flex flex-col gap-2 border-t border-fg/10 pt-4">
+      <div className="flex flex-wrap items-end gap-2">
+        {members.length > 0 && (
+          <div className="min-w-0 basis-64 max-md:flex-1">
+            <SelectField label="See the site as" value={who} onChange={(e) => setPicked(e.target.value)}>
+              <option value={VISITOR_ID}>A visitor</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        )}
+        {changed ? (
+          <Held off={busy} onPress={() => onTry(who)}>
+            {label}
+          </Held>
+        ) : (
+          <Link
+            href={viewAsHref(who)}
+            // For a visitor's Done; a member's goes to their account.
+            onClick={() => who === VISITOR_ID && rememberViewAsFrom("/admin/people?view=permissions")}
+            className={`${buttonClasses("ghost", "sm")} inline-flex items-center`}
+          >
+            {label}
+          </Link>
+        )}
+      </div>
+      <Hint>{changed ? "With the changes you haven't saved, for you alone: they're here when you're done looking, and nobody has them until you save." : "Tick something first to see what it would change, before you save it."}</Hint>
     </div>
   );
 }

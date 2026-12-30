@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { VISITOR_ID, viewAsHref, viewAsPath, whatTheySee, viewedAs } from "./what-they-see";
+import { UNSAVED_HREF, VISITOR_ID, readPlace, viewAsHref, viewAsPath, whatTheySee, viewedAs, withUnsaved } from "./what-they-see";
 import { USER_ID_PATTERN } from "./schema/auth";
 import { newInstance, type Board } from "./schema";
 
@@ -133,7 +133,21 @@ describe("View as a visitor (#1206)", () => {
   });
 
   it("says whose pages they are", () => {
-    expect(viewedAs(null)).toEqual({ id: VISITOR_ID, name: "", label: "a visitor", enabled: true, visitor: true });
-    expect(viewedAs({ account: { id: "sam", name: "", enabled: false } })).toEqual({ id: "sam", name: "", label: "sam", enabled: false, visitor: false });
+    expect(viewedAs(null)).toEqual({ id: VISITOR_ID, name: "", label: "a visitor", enabled: true, visitor: true, unsaved: false, place: VISITOR_ID });
+    expect(viewedAs({ account: { id: "sam", name: "", enabled: false } })).toEqual({ id: "sam", name: "", label: "sam", enabled: false, visitor: false, unsaved: false, place: "sam" });
+  });
+
+  // #1404: with permissions that aren't saved, at addresses no account has.
+  it("keeps the pages with unsaved permissions at addresses of their own", () => {
+    for (const account of ["jordan.p", VISITOR_ID]) {
+      const place = withUnsaved(account);
+      expect(USER_ID_PATTERN.test(place)).toBe(false);
+      expect(viewAsPath(viewAsHref(place, "/b/media"))).toEqual({ account: place, path: "/b/media" });
+      expect(readPlace(place)).toEqual({ account, unsaved: true });
+      expect(readPlace(account)).toEqual({ account, unsaved: false });
+    }
+    expect(viewedAs({ account: { id: "sam", name: "Sam", enabled: true } }, true)).toMatchObject({ id: "sam", label: "Sam", unsaved: true, place: withUnsaved("sam") });
+    expect(viewedAs(null, true)).toMatchObject({ id: VISITOR_ID, visitor: true, unsaved: true, place: withUnsaved(VISITOR_ID) });
+    expect(new URL(UNSAVED_HREF, "http://x").searchParams.get("view")).toBe("permissions");
   });
 });

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import BoardPage from "@/components/BoardPage";
-import ViewAsFrame, { NotTheirs } from "@/components/ViewAsFrame";
+import ViewAsFrame, { NotTheirs, NothingToTry } from "@/components/ViewAsFrame";
 import CalendarPage from "@/components/site-pages/CalendarPage";
 import { MediaRoutePage } from "@/components/site-pages/MediaPage";
 import { canSeeMedia } from "@/lib/media-access";
@@ -12,7 +12,7 @@ import StatusRoutePage from "@/components/site-pages/StatusRoutePage";
 import WeatherPage from "@/components/site-pages/WeatherPage";
 import { readConfigAs, requireAdminPage } from "@/lib/api-auth";
 import { monitoredApps } from "@/lib/schema";
-import { viewAsHref, viewedAs } from "@/lib/what-they-see";
+import { NOT_SAVED, readPlace, viewAsHref, viewedAs } from "@/lib/what-they-see";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,9 @@ type Props = { params: Promise<{ account: string; path?: string[] }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { account } = await params;
   const as = await readConfigAs(account);
-  return { title: `Viewing as ${as ? viewedAs(as.viewer).label : account}` };
+  if (!as) return { title: readPlace(account).unsaved ? "Nothing to try out" : `Viewing as ${account}` };
+  const { label, unsaved } = viewedAs(as.viewer, as.unsaved);
+  return { title: `Viewing as ${label}${unsaved ? `, ${NOT_SAVED}` : ""}` };
 }
 
 // View as (#786): a member's pages as they see them, or a visitor's (#1206,
@@ -36,10 +38,12 @@ export default async function ViewAs({ params }: Props) {
   const { account, path = [] } = await params;
   const sitePath = `/${path.join("/")}`;
   await requireAdminPage(viewAsHref(account, sitePath));
+  const pub = await readConfigAs(account);
+  // Permissions not saved yet (#1404) are held for a while and no longer.
+  if (!pub && readPlace(account).unsaved) return <NothingToTry />;
   const [page, id, ...rest] = path;
   if (page === undefined) return <BoardPage boardId={null} edit={false} viewAs={account} />;
   if (page === "b" && id && rest.length === 0) return <BoardPage boardId={id} edit={false} viewAs={account} />;
-  const pub = await readConfigAs(account);
   if (!pub) notFound();
   const frame = (children: ReactNode) => (
     <ViewAsFrame pub={pub} current={sitePath}>

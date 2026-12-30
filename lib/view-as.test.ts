@@ -110,3 +110,82 @@ describe("View as (#786)", () => {
     expect(await readConfigAs(VISITOR_ID)).toBeNull();
   });
 });
+
+// #1404: with permissions the admin hasn't saved.
+describe("View as with permissions not saved yet (#1404)", () => {
+  const change = { everyone: { take: ["counts" as const], give: ["health" as const] }, groups: { family: { give: ["calendarPage" as const] } } };
+  const can = async (place: string) => [...((await readConfigAs(place))?.access.can ?? [])].sort();
+  const sessionId = async (token: string) => {
+    const { verifySession } = await import("./auth");
+    const { readConfigInternal } = await import("./config");
+    return (await verifySession(token, (await readConfigInternal()).auth))!.session.id;
+  };
+
+  it("reads them for the admin who's making them, and says so", async () => {
+    const { holdPreview } = await import("./permissions-preview");
+    const { VISITOR_ID, withUnsaved } = await import("./what-they-see");
+    jar.session = admin;
+    // None held yet: not what's stored, passing for them.
+    expect(await readConfigAs(withUnsaved(VISITOR_ID))).toBeNull();
+    const before = [await can(VISITOR_ID), await can("jordan")];
+    expect(before[0]).toEqual(["calendarPage", "counts", "readingPage"]);
+    holdPreview(await sessionId(admin), change);
+    expect(await can(withUnsaved(VISITOR_ID))).toEqual(["calendarPage", "health", "readingPage"]);
+    expect(await can(withUnsaved("jordan"))).toEqual(before[1]);
+    expect((await readConfigAs(withUnsaved("jordan")))!.unsaved).toBe(true);
+    // Beside it, what's stored is as it was.
+    expect([await can(VISITOR_ID), await can("jordan")]).toEqual(before);
+    expect((await readConfigAs("jordan"))!.unsaved).toBe(false);
+  });
+
+  it("gives them to nobody else: another admin, a member, a visitor or a wall screen", async () => {
+    const { VISITOR_ID, withUnsaved } = await import("./what-they-see");
+    const { readPublicConfig } = await import("./api-auth");
+    for (const session of [await otherAdminSession("mo"), await adminSession(), member, ""]) {
+      jar.session = session;
+      expect(await readConfigAs(withUnsaved(VISITOR_ID))).toBeNull();
+      expect(await readConfigAs(withUnsaved("jordan"))).toBeNull();
+    }
+    for (const session of [admin, member, ""]) {
+      jar.session = session;
+      const wall = await readPublicConfig(undefined, { visitor: true });
+      expect([...wall.access.can].sort()).toEqual(["calendarPage", "counts", "readingPage"]);
+      expect(wall.unsaved).toBeUndefined();
+    }
+  });
+
+  it("changes nothing that's stored, nor the config they're read over", async () => {
+    const { readConfigInternal } = await import("./config");
+    const { withChange } = await import("./permissions-preview");
+    const { setsOf } = await import("./permissions");
+    const config = await readConfigInternal();
+    const was = structuredClone(config);
+    const as = withChange(config, { everyone: { give: ["mediaPage"] }, members: { take: ["health"] } });
+    expect(setsOf(as).everyone).toContain("mediaPage");
+    expect(as.settings.media.who).toBe("everyone");
+    expect(config).toEqual(was);
+    expect((await readConfigInternal()).auth.permissions).toBeUndefined();
+  });
+
+  it("keeps them for half an hour, or until they're saved", async () => {
+    const { PREVIEW_MS, endPreview, holdPreview, previewOf } = await import("./permissions-preview");
+    holdPreview("one", change, 1000);
+    expect(previewOf("one", 999 + PREVIEW_MS)).toEqual(change);
+    expect(previewOf("one", 1000 + PREVIEW_MS)).toBeNull();
+    expect(previewOf("two", 1000)).toBeNull();
+    // Another's comes in: what's run out isn't kept in memory.
+    holdPreview("two", {}, 1000 + PREVIEW_MS);
+    expect(previewOf("one", 1000)).toBeNull();
+    endPreview("two");
+    expect(previewOf("two", 1000 + PREVIEW_MS)).toBeNull();
+  });
+
+  // An admin made a member with the page open.
+  it("ends with their being an admin", async () => {
+    const { holdPreview } = await import("./permissions-preview");
+    const { VISITOR_ID, withUnsaved } = await import("./what-they-see");
+    holdPreview(await sessionId(member), change);
+    jar.session = member;
+    expect(await readConfigAs(withUnsaved(VISITOR_ID))).toBeNull();
+  });
+});

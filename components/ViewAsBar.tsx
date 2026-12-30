@@ -1,7 +1,7 @@
 import Link from "next/link";
 import ViewAsDone from "@/components/ViewAsDone";
 import { ViewAsSearchButton } from "@/components/site-bar/BottomBar";
-import type { ViewedAs } from "@/lib/what-they-see";
+import { NOT_SAVED, type ViewedAs } from "@/lib/what-they-see";
 
 // View as (#786): in place of the site bar while the admin looks at a
 // member's pages, saying whose they are, that nothing here is theirs to
@@ -18,8 +18,9 @@ import type { ViewedAs } from "@/lib/what-they-see";
 // from their bottom bar (#953). It's in the warning's amber, with a firm
 // edge and the name at the body's size: in the page's lavender, in small
 // type, it was easy to forget (#958).
-// `as`: whose they are, a member's or a visitor's (#1206); `done`: where
-// Done goes back to.
+// `as`: whose they are, a member's or a visitor's (#1206), and whether with
+// permissions that aren't saved yet (#1404), said on a line of its own, as a
+// phone cuts the first short; `done`: where Done goes back to.
 export default function ViewAsBar({
   as,
   done,
@@ -32,17 +33,18 @@ export default function ViewAsBar({
   search?: boolean;
 }) {
   const { label } = as;
+  const viewing = `Viewing as ${label}${as.unsaved ? `, ${NOT_SAVED}` : ""}`;
   return (
     <div
       role="region"
-      aria-label={`Viewing as ${label}`}
+      aria-label={viewing}
       data-view-as
       className="sticky top-0 z-40 border-b-2 border-status-warning-mark bg-[color-mix(in_srgb,var(--background)_84%,var(--status-warning-mark))]"
     >
       <div className="mx-auto grid w-full max-w-8xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 sm:px-10 xl:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]">
         <p
           className="min-w-0 truncate text-sm text-ink-90 sm:text-base"
-          title={as.visitor ? "Viewing as someone who isn't signed in, with nothing pinned: read-only" : `Viewing as ${label}: read-only, without what they pinned or hid`}
+          title={`${as.visitor && !as.unsaved ? "Viewing as someone who isn't signed in" : viewing}: read-only, ${as.visitor ? "with nothing pinned" : "without what they pinned or hid"}`}
         >
           <strong className="font-semibold">Viewing as {label}</strong>
           {as.name && (
@@ -54,6 +56,7 @@ export default function ViewAsBar({
           <span className="text-ink-70">
             {as.enabled ? " · read-only" : " · disabled, read-only"}
           </span>
+          {as.unsaved && <span className="block truncate text-xs text-ink-80">{NOT_SAVED[0].toUpperCase() + NOT_SAVED.slice(1)}</span>}
         </p>
         {places.length > 1 && (
           <nav
@@ -78,7 +81,7 @@ export default function ViewAsBar({
         )}
         <div className="col-start-2 row-start-1 flex min-h-14 items-center gap-1 py-1.5 xl:col-start-3">
           {search && <ViewAsSearchButton />}
-          <ViewAsDone href={done} visitor={as.visitor} />
+          <ViewAsDone href={done} visitor={as.visitor && !as.unsaved} />
         </div>
       </div>
     </div>

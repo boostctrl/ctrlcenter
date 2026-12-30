@@ -63,6 +63,8 @@ const LISTING: Listing = {
 type Sent = { url: string; method: string; body: Record<string, unknown> | null };
 let sent: Sent[];
 let listing: Listing;
+// The permissions kept for a look at the site with them (#1404).
+let kept: unknown;
 let respond: (s: Sent) => Response | Promise<Response> | null;
 const to = (url: string, method: string) => sent.filter((s) => s.url === url && s.method === method);
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-row]")].map((r) => r.getAttribute("data-row"));
@@ -73,7 +75,7 @@ function mount(edit?: string, at = edit ? `/admin/people?edit=${edit}` : "/admin
   window.history.replaceState(null, "", at);
   return render(page(edit));
 }
-const page = (edit?: string) => (
+const page = (edit?: string, view?: "permissions") => (
     <AdminShell
       initial={{
         apps: [],
@@ -88,7 +90,7 @@ const page = (edit?: string) => (
       }}
       account={{ id: "admin", name: "Jordan" }}
     >
-      <PeoplePage edit={edit} />
+      <PeoplePage edit={edit} view={view} />
     </AdminShell>
 );
 
@@ -98,6 +100,7 @@ beforeEach(() => {
   address = null;
   listing = structuredClone(LISTING);
   respond = () => null;
+  kept = null;
   window.history.replaceState(null, "", "/admin/people");
   vi.stubGlobal(
     "ResizeObserver",
@@ -113,6 +116,7 @@ beforeEach(() => {
       const method = init?.method ?? "GET";
       if (method === "GET") {
         if (url === "/api/accounts") return Response.json(listing);
+        if (url === "/api/permissions/preview") return Response.json({ change: kept });
         if (url === "/api/sessions") {
           return Response.json({ sessions: [{ id: "s1", account: "sam", ip: "10.0.0.2", userAgent: "Mozilla/5.0 (iPhone) Safari/605", createdAt: 1, lastSeenAt: 2 }] });
         }
@@ -590,7 +594,10 @@ describe("Permissions", () => {
   it("asks before a link leaves what isn't saved, and goes there on Leave", async () => {
     const user = userEvent.setup();
     const view = await permissions(user);
-    const link = view.getByRole("link", { name: "View as a visitor" });
+    const link = document.createElement("a");
+    link.href = "/admin/apps";
+    link.textContent = "Apps";
+    document.body.append(link);
     await user.click(box(view, "Health, for everyone"));
     await user.click(link);
     const ask = () => within(screen.getByRole("alertdialog", { name: "Leave without saving?" }));
@@ -602,7 +609,56 @@ describe("Permissions", () => {
     expect(leaving.defaultPrevented).toBe(true);
     await user.click(link);
     await user.click(ask().getByRole("button", { name: "Leave" }));
-    await waitFor(() => expect(pushed).toEqual(["/admin/view-as/~visitor"]));
+    await waitFor(() => expect(pushed).toEqual(["/admin/apps"]));
+    link.remove();
+  });
+
+  // #1404
+  it("looks at the site as someone with what isn't saved, without asking to leave it", async () => {
+    const user = userEvent.setup();
+    const view = await permissions(user);
+    const who = view.getByRole("combobox", { name: "See the site as" }) as HTMLSelectElement;
+    // An admin has everything whatever is ticked.
+    expect([...who.options].map((o) => o.text)).toEqual(["A visitor", ...listing.accounts.filter((a) => a.role !== "admin").map((a) => a.name || a.id)]);
+    await user.selectOptions(who, "sam");
+    expect(view.getByRole("link", { name: "View as Sam" }).getAttribute("href")).toBe("/admin/view-as/sam");
+    await user.click(box(view, "Health, for everyone"));
+    await user.click(view.getByRole("button", { name: "View as Sam" }));
+    await waitFor(() => expect(pushed).toEqual(["/admin/view-as/~unsaved-sam"]));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(to("/api/permissions/preview", "POST").map((s) => s.body)).toEqual([{ everyone: { give: ["health"] } }]);
+    expect(to("/api/permissions", "PATCH")).toEqual([]);
+    // Where Back in the browser finds them.
+    expect(window.location.search).toBe("?view=permissions&unsaved=1");
+  });
+
+  it("stays, and says why, when they can't be tried", async () => {
+    const user = userEvent.setup();
+    const view = await permissions(user);
+    await user.click(box(view, "Health, for everyone"));
+    respond = (s) => (s.url === "/api/permissions/preview" ? Response.json({ error: "There's no group called ops now" }, { status: 404 }) : null);
+    await user.click(view.getByRole("button", { name: "View as a visitor" }));
+    expect(await screen.findByText("There's no group called ops now")).toBeTruthy();
+    expect(pushed).toEqual([]);
+    expect(box(view, "Health, for everyone").checked).toBe(true);
+  });
+
+  it("has the ticks as they were, back from the look", async () => {
+    window.history.replaceState(null, "", "/admin/people?view=permissions&unsaved=1");
+    kept = { everyone: { give: ["health"], take: ["counts"] } };
+    render(page(undefined, "permissions"));
+    expect(await screen.findByRole("tab", { name: "Permissions · not saved" })).toBeTruthy();
+    const view = within(screen.getByRole("region", { name: "Permissions" }));
+    expect([box(view, "Health, for everyone").checked, box(view, "Counts and states, for everyone").checked]).toEqual([true, false]);
+    // Asked for once: a reload later has what's stored.
+    expect(window.location.search).toBe("?view=permissions");
+  });
+
+  it("says when they weren't kept", async () => {
+    window.history.replaceState(null, "", "/admin/people?view=permissions&unsaved=1");
+    render(page(undefined, "permissions"));
+    expect(await screen.findByText(/weren't kept/)).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Permissions" })).toBeTruthy();
   });
 
   it("closes an open editor for a link to it, as its tab does", async () => {

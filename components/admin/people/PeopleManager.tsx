@@ -22,13 +22,13 @@ import { editInAddress, useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
 import GroupsPanel from "./GroupsPanel";
 import PermissionsPanel, { Held } from "./PermissionsPanel";
-import { changeOf, comesTo, rebased, type SetsDraft, type SetsEdit } from "./permissionsView";
+import { changeOf, comesTo, rebased, withChange, type SetsDraft, type SetsEdit } from "./permissionsView";
 import { useAdmin } from "../AdminContext";
 import WhatTheySeeSection, { seesSummary, useSeenSource } from "./WhatTheySee";
 import { replaceAddress } from "@/lib/replace-address";
-import { viewAsHref, whatTheySee } from "@/lib/what-they-see";
+import { UNSAVED_HREF, UNSAVED_PARAM, viewAsHref, whatTheySee, withUnsaved } from "@/lib/what-they-see";
 import { accessOf } from "@/lib/permissions";
-import { inOrder, type Permission } from "@/lib/schema/permissions";
+import { inOrder, type Permission, type PermissionsUpdate } from "@/lib/schema/permissions";
 import {
   BLANK_ACCOUNT,
   accountLabel,
@@ -68,6 +68,7 @@ const json = (body: unknown) => ({ headers: { "Content-Type": "application/json"
 export const VIEWS = ["accounts", "groups", "permissions"] as const;
 export type View = (typeof VIEWS)[number];
 const BASE = "/admin/people";
+const PREVIEW = "/api/permissions/preview";
 const draftFor = (a: Account): NewAccount => ({ ...BLANK_ACCOUNT, ...draftOfAccount(a), id: a.id });
 
 export default function PeopleManager({
@@ -126,7 +127,7 @@ export default function PeopleManager({
     const res = await fetch("/api/accounts").catch(() => null);
     if (!res?.ok) {
       toast("Couldn't load the accounts", "error");
-      return;
+      return null;
     }
     const read = (await res.json()) as Listing;
     setListing(read);
@@ -134,6 +135,7 @@ export default function PeopleManager({
     setNow(Date.now());
     // The audience pickers elsewhere read the same list.
     forgetAccounts();
+    return read;
   }, [toast, readPermissions]);
   const loadDetail = useCallback(async () => {
     const [s, t] = await Promise.all([fetch("/api/sessions").catch(() => null), fetch("/api/tokens?all=1").catch(() => null)]);
@@ -141,10 +143,29 @@ export default function PeopleManager({
     const tokens = t?.ok ? (((await t.json().catch(() => null)) as { tokens?: TokenRow[] } | null)?.tokens ?? []) : [];
     setDetail({ sessions, tokens });
   }, []);
+  // Back from a look at the site with permissions that aren't saved (#1404):
+  // the ticks as they were, from the server that kept them for the look. The
+  // address says so once, or a reload after a Save would ask for them again.
+  const comeBack = useCallback(async () => {
+    const at = new URL(window.location.href);
+    if (!at.searchParams.has(UNSAVED_PARAM)) return void load();
+    at.searchParams.delete(UNSAVED_PARAM);
+    replaceAddress(at.pathname + at.search);
+    const [read, kept] = await Promise.all([
+      load(),
+      fetch(PREVIEW)
+        .then((r) => (r.ok ? (r.json() as Promise<{ change: PermissionsUpdate | null }>) : null))
+        .catch(() => null),
+    ]);
+    if (!read) return;
+    if (!kept?.change) return toast("The permissions you were trying weren't kept: that's for half an hour", "error");
+    const draft = withChange(read.permissions, kept.change, read.groupUsage.map((g) => g.id));
+    setSetsEdit((edit) => edit ?? { from: read.permissions, draft });
+  }, [load, toast]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of the list after mount
-    void load();
-  }, [load]);
+    void comeBack();
+  }, [comeBack]);
 
   const accounts = listing?.accounts ?? [];
   const self = listing?.current ?? "";
@@ -338,6 +359,23 @@ export default function PeopleManager({
     setSetsEdit((s) => (s === setsEdit ? null : s));
     const saved = ((await res.json().catch(() => null)) as { permissions?: SetsDraft } | null)?.permissions;
     if (saved) adoptPermissions(saved);
+  }
+  // The site as someone would have it with the ticks as they are (#1404),
+  // which the server keeps for this admin meanwhile, so leaving needs no word
+  // about those. Back in the browser finds them here too.
+  async function trySets(account: string) {
+    if (!setsChange) return;
+    const other = unsavedRole ? triedOn : undefined;
+    if (other && !(await confirm({ title: "Leave without saving?", message: `${accountLabel(other)}'s role and groups stay as they were.`, confirmLabel: "Leave" }))) return;
+    setBusy(true);
+    const res = await fetch(PREVIEW, { method: "POST", ...json(setsChange) }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) {
+      toast(apiErrorMessage(await res?.json().catch(() => null), "Couldn't show the site with these permissions"), "error");
+      return void load();
+    }
+    replaceAddress(UNSAVED_HREF);
+    router.push(viewAsHref(withUnsaved(account)));
   }
   const takeBackLink = (a: Account) => act("take the link back", () => fetch(path(a, "/invite"), { method: "DELETE" }), "The link no longer works");
   const endSessions = (a: Account) => act("sign them out", () => fetch(path(a, "/sessions/end"), { method: "POST" }), `${accountLabel(a)} signed out everywhere`);
@@ -851,6 +889,7 @@ export default function PeopleManager({
             <PermissionsPanel
               draft={sets}
               groups={listing.groupUsage}
+              members={accounts.filter((a) => a.role !== "admin").map((a) => ({ id: a.id, label: accountLabel(a) }))}
               mediaOff={!site.settings.media.enabled}
               changed={setsChange !== null}
               saving={busy}
@@ -858,6 +897,7 @@ export default function PeopleManager({
               onSave={() => void saveSets()}
               onPutBack={() => setSetsEdit(null)}
               onGroups={() => show("groups")}
+              onTry={(account) => void trySets(account)}
             />
           ) : (
             <Loading what="the permissions" rows={5} shape="rows" className="p-2" />

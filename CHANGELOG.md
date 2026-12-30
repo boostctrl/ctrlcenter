@@ -21,6 +21,7 @@ here.
 - **Icons for a printer, a router or a lamp** (#1418): a search in the icon picker also finds Material Design Icons and selfh.st/icons, some 9,000 more. Homepage's and Dashy's `mdi-` and `sh-` icons come in with an import.
 - **Whole articles in Reading** (#1437): *Fetch full articles*, on a feed card, has CtrlCenter fetch a story's page when someone opens it and its feed has only a summary. It's off until you turn it on, and for members unless *Permissions* says otherwise.
 - **Every lighter integration has a page of its own** (#1442), as Sonarr and Unraid do: all its figures, each thing it checks in words, everything a problem is about, and its last 24 hours. Its card, tiles and alerts lead there, and *Open* on it leads to the service.
+- **See what permissions do before you save them** (#1404): with changes on *Permissions* you haven't saved, *View as a visitor*, or as a member, shows the site as they'd make it. Only you see it, and *Done* brings you back to them.
 
 ### Changed
 

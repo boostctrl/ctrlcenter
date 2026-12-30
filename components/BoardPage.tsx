@@ -78,7 +78,7 @@ export default async function BoardPage({
   const pub = viewAs !== undefined ? await readConfigAs(viewAs) : await readPublicConfig(undefined, { visitor: kiosk, emptyBoards: kiosk });
   if (!pub) notFound();
   const { config, isAdmin, viewer, access } = pub;
-  const viewing = viewAs !== undefined ? viewedAs(viewer) : null;
+  const viewing = viewAs !== undefined ? viewedAs(viewer, pub.unsaved) : null;
   const { settings, apps, bookmarks } = config;
 
   // A member's own dashboard (#643): their start board opens at `/` in
@@ -113,7 +113,7 @@ export default async function BoardPage({
       if (viewing) return <NotTheirs pub={pub} current={`/b/${boardId}`} />;
       notFound();
     }
-    if (pick.kind === "home") redirect(viewing ? viewAsHref(viewing.id) : kiosk ? "/?kiosk" : edit && isAdmin ? "/?edit=1" : "/");
+    if (pick.kind === "home") redirect(viewing ? viewAsHref(viewing.place) : kiosk ? "/?kiosk" : edit && isAdmin ? "/?edit=1" : "/");
     board = pick.board;
   }
 
@@ -157,9 +157,9 @@ export default async function BoardPage({
   const nav = navPages(config, viewer, access, start, Boolean(dashboard?.mine));
   // The site's address of this board; under View as, at its own (#948).
   const sitePath = mine ? (startsOnMine ? "/" : MY_BOARD_HREF) : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
-  const here = viewing ? viewAsHref(viewing.id, sitePath) : sitePath;
+  const here = viewing ? viewAsHref(viewing.place, sitePath) : sitePath;
   // Their boards, at View as's addresses, so moving between them stays there.
-  const boardLinks = viewing ? nav.boards.map((b) => ({ ...b, href: viewAsHref(viewing.id, b.href) })) : nav.boards;
+  const boardLinks = viewing ? nav.boards.map((b) => ({ ...b, href: viewAsHref(viewing.place, b.href) })) : nav.boards;
   // The greeting is the page's heading; a board without one still names
   // itself to screen readers.
   const hasGreeting = widgets.some((w) => w.type === "greeting" && !w.hidden);

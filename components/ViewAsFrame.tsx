@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { PublicConfig } from "@/lib/api-auth";
 import { homeBoard, navPages } from "@/lib/nav";
+import { buttonClasses } from "@/lib/buttons";
 import { groupName } from "@/lib/groups";
 import { boardApps } from "@/lib/schema";
-import { viewAsHref, viewedAs } from "@/lib/what-they-see";
+import { UNSAVED_HREF, viewAsHref, viewedAs } from "@/lib/what-they-see";
 import { NoPrefsOfTheirs } from "@/components/PrefsProvider";
 import { ViewAsAccount } from "@/components/SiteHref";
 import ViewAsBar from "@/components/ViewAsBar";
@@ -20,7 +21,7 @@ import type { MenuPlace } from "@/components/site-bar/SiteBarClient";
 export default function ViewAsFrame({ pub, current, children }: { pub: PublicConfig; current: string; children: ReactNode }) {
   const { config, viewer } = pub;
   // Whose they are: a member's, or a visitor's (#1206).
-  const account = viewedAs(viewer);
+  const account = viewedAs(viewer, pub.unsaved);
   // Their start board and My board are theirs alone: the site's first is home.
   const nav = navPages(config, viewer, pub.access);
   const boardPlaces = nav.boards.map((b) => ({ id: b.id, name: b.name, path: b.href, icon: b.icon }));
@@ -39,7 +40,7 @@ export default function ViewAsFrame({ pub, current, children }: { pub: PublicCon
   const boards: MenuPlace[] = boardPlaces.map((b) => ({
     id: b.id,
     name: b.name,
-    href: viewAsHref(account.id, b.path),
+    href: viewAsHref(account.place, b.path),
     ...(b.icon ? { icon: b.icon } : {}),
     glyph: "board",
     current: isCurrent(b.path),
@@ -47,24 +48,22 @@ export default function ViewAsFrame({ pub, current, children }: { pub: PublicCon
   const sitePages: MenuPlace[] = pagePlaces.map((p) => ({
     id: p.id,
     name: p.name,
-    href: viewAsHref(account.id, p.path),
+    href: viewAsHref(account.place, p.path),
     glyph: p.id,
     current: isCurrent(p.path),
   }));
   const { settings } = config;
   // Back where they came from: the member's account, or for a visitor the
   // editor that led here, which ViewAsDone remembers, else of the board on
-  // show (#1206). One whose every card is for others isn't in their menu.
+  // show (#1206). One whose every card is for others isn't in their menu. With
+  // permissions not saved yet (#1404), back to those.
   const onShow = current.startsWith("/b/") ? decodeURIComponent(current.slice(3)) : null;
   const shown = config.boards.find((b) => b.id === onShow) ?? homeBoard(config.boards, viewer);
-  const done = account.visitor
-    ? shown
-      ? `/b/${encodeURIComponent(shown.id)}?edit=1`
-      : "/?edit=1"
-    : `/admin/people?edit=${encodeURIComponent(account.id)}&section=sees`;
+  const visitorsDone = shown ? `/b/${encodeURIComponent(shown.id)}?edit=1` : "/?edit=1";
+  const done = account.unsaved ? UNSAVED_HREF : account.visitor ? visitorsDone : `/admin/people?edit=${encodeURIComponent(account.id)}&section=sees`;
   return (
     <NoPrefsOfTheirs name={account.name}>
-      <ViewAsAccount account={account.id}>
+      <ViewAsAccount account={account.place}>
         {/* The page's own box, as tall as all of it, for the bar to stick in:
             the body, which a page can outgrow, lets it go part way down. */}
         <div>
@@ -74,7 +73,7 @@ export default function ViewAsFrame({ pub, current, children }: { pub: PublicCon
             places={places.map((p) => ({
               id: p.id,
               name: p.name,
-              href: viewAsHref(account.id, p.path),
+              href: viewAsHref(account.place, p.path),
               current: isCurrent(p.path),
             }))}
             search={settings.search.field}
@@ -97,7 +96,7 @@ export default function ViewAsFrame({ pub, current, children }: { pub: PublicCon
               you: null,
               admin: false,
               onBoard: false,
-              here: viewAsHref(account.id, current),
+              here: viewAsHref(account.place, current),
               current: null,
             }}
           />
@@ -113,7 +112,7 @@ export default function ViewAsFrame({ pub, current, children }: { pub: PublicCon
 // and their account page are theirs, though View as doesn't show them:
 // "can't open this page" was untrue of those (#958).
 export function NotTheirs({ pub, current }: { pub: PublicConfig; current: string }) {
-  const { id, label, visitor } = viewedAs(pub.viewer);
+  const { id, label, visitor } = viewedAs(pub.viewer, pub.unsaved);
   const under = (path: string) => current === path || current.startsWith(`${path}/`) || current.startsWith(`${path}?`);
   // One set for them is left out until it has something (#1193).
   const boardNote = under("/b") ? "A board set for them opens once it has a card on show. " : "";
@@ -172,5 +171,23 @@ export function NotTheirs({ pub, current }: { pub: PublicConfig; current: string
         </EmptyState>
       </SitePage>
     </ViewAsFrame>
+  );
+}
+
+// An address of View as with permissions that weren't saved (#1404), and none
+// held: they've been saved since, or it was a while ago.
+export function NothingToTry() {
+  return (
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
+      <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
+        <h1 className="text-2xl font-bold">Nothing to try out</h1>
+        <p className="text-sm text-ink-80">
+          There are no unsaved permissions to look at the site with. They&apos;re kept for half an hour, or until you save them or sign out.
+        </p>
+        <Link href="/admin/people?view=permissions" className={`${buttonClasses("primary")} inline-flex min-h-11 items-center self-start`}>
+          Open Permissions
+        </Link>
+      </div>
+    </main>
   );
 }

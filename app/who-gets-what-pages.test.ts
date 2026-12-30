@@ -202,3 +202,49 @@ describe.each([["a visitor", "~visitor", "visitor"], ["a member", "sam", "member
     expect(marks).toEqual(expect.arrayContaining(theirs(viewer, whats)));
   });
 });
+
+// #1404: with permissions an admin is trying, the pages are what they'd make
+// them, for that admin and at that address alone.
+describe("View as with permissions not saved yet (#1404)", () => {
+  const change = { everyone: { take: ["counts", "calendarPage"], give: ["mediaPage"] } };
+  const look = async (account: string, path: string) => page.viewAs({ params: Promise.resolve({ account, path: path.slice(1).split("/").filter(Boolean) }) } as never);
+  // The admin whose they are, signed in once.
+  let session: string;
+  const text = async (account: string, path: string) => {
+    Object.assign(jar, { session, path: `/admin/view-as/${account}${path}` });
+    return onPage(await look(account, path));
+  };
+
+  beforeAll(async () => {
+    const { POST } = await import("./api/permissions/preview/route");
+    const { request } = await import("@/lib/testing/routes");
+    session = (await site.as("admin")).session!;
+    expect((await POST(request("/api/permissions/preview", { method: "POST", session, body: change }))).status).toBe(200);
+  });
+
+  it("shows a visitor's pages as they'd be", async () => {
+    const had = marksIn(await text("~visitor", "/b/cards"));
+    expect(had).toContain(mark("everyone", "card-has-tile"));
+    const marks = marksIn(await text("~unsaved-~visitor", "/b/cards"));
+    expect(marks).not.toContain(mark("everyone", "card-has-tile"));
+    expect(marks).toContain(mark("everyone", "card-has-note"));
+    expect(notTheirCards("visitor", marks.filter((m) => /^zz-\w+-card-/.test(m)))).toEqual([]);
+    // Which pages are theirs to open.
+    const { NotTheirs } = await import("@/components/ViewAsFrame");
+    const isOpen = async (account: string, path: string) => ((await look(account, path)) as { type?: unknown }).type !== NotTheirs;
+    expect(await Promise.all(["~visitor", "~unsaved-~visitor"].flatMap((a) => ["/calendar", "/media"].map((p) => isOpen(a, p))))).toEqual([true, false, false, true]);
+  });
+
+  it("changes no page anyone else is sent", async () => {
+    await as("visitor", "/b/cards");
+    expect(marksIn(await onPage(await page.board({ boardId: "cards", edit: false } as never)))).toContain(mark("everyone", "card-has-tile"));
+    for (const viewer of ["visitor", "member", "held"] as const) {
+      await as(viewer, "/admin/view-as/~unsaved-~visitor");
+      expect(await ended(look("~unsaved-~visitor", "/")), viewer).toMatch(/^NEXT_REDIRECT/);
+    }
+    // Nor the same admin's, signed in somewhere else.
+    await as("admin", "/admin/view-as/~unsaved-~visitor/b/cards");
+    const { NothingToTry } = await import("@/components/ViewAsFrame");
+    expect(await look("~unsaved-~visitor", "/b/cards")).toMatchObject({ type: NothingToTry, props: {} });
+  });
+});

@@ -16,7 +16,7 @@ import { groupRemovalEffects, plural, sharedText, type GroupUsage, type Listing 
 // bookmark with a group saves naming each account.
 const json = (body: unknown) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export default function GroupsPanel({ listing, adding, onAdded, reload }: { listing: Listing; adding: boolean; onAdded: () => void; reload: () => Promise<void> }) {
+export default function GroupsPanel({ listing, adding, onAdded, reload }: { listing: Listing; adding: boolean; onAdded: () => void; reload: () => Promise<unknown> }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);

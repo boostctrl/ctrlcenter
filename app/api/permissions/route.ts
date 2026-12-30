@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { NotFoundError, readConfigInternal, updatePermissions } from "@/lib/config";
 import { changeInWords } from "@/lib/permissions";
+import { endPreview } from "@/lib/permissions-preview";
 import { requireRecentAuth } from "@/lib/reauth";
 import { permissionsUpdateSchema } from "@/lib/schema/permissions";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
@@ -26,6 +27,8 @@ export async function PATCH(request: NextRequest) {
   if (!words) return NextResponse.json({ error: "Send a set to change" }, { status: 400 });
   try {
     const permissions = await updatePermissions(parsed.data);
+    // What this admin was looking at the site with (#1404) is how it is now.
+    endPreview(viewer.session.id);
     await recordSecurityEvent("permissions.changed", eventMeta(request, viewer.account.id), words);
     return NextResponse.json({ permissions });
   } catch (e) {

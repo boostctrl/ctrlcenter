@@ -82,15 +82,31 @@ const VIEW_AS = "/admin/view-as/";
 // account can have the name, a sign-in name starting with a letter or digit.
 export const VISITOR_ID = "~visitor";
 
+// The same pages as permissions the admin hasn't saved would make them
+// (#1404) are at an address of their own, so what's stored and what would be
+// are never taken for each other. No account can have this name either.
+const UNSAVED = "~unsaved-";
+export const withUnsaved = (account: string): string => `${UNSAVED}${account}`;
+export const NOT_SAVED = "with permissions not saved yet";
+// Whose pages an address under View as means, and whether with those.
+export const readPlace = (place: string): { account: string; unsaved: boolean } =>
+  place.startsWith(UNSAVED) ? { account: place.slice(UNSAVED.length), unsaved: true } : { account: place, unsaved: false };
+// Permissions with those changes in it again, which Done goes back to.
+export const UNSAVED_PARAM = "unsaved";
+export const UNSAVED_HREF = `/admin/people?view=permissions&${UNSAVED_PARAM}=1`;
+
 // Whose pages View as shows, from the viewer it reads them for: an account,
-// or a visitor, who has none. `label` as it's said in a sentence.
-export type ViewedAs = { id: string; name: string; label: string; enabled: boolean; visitor: boolean };
-export function viewedAs(viewer: { account: { id: string; name: string; enabled: boolean } } | null): ViewedAs {
-  if (!viewer) return { id: VISITOR_ID, name: "", label: "a visitor", enabled: true, visitor: true };
+// or a visitor, who has none. `label` as it's said in a sentence; `place`,
+// whose they are in an address there.
+export type ViewedAs = { id: string; name: string; label: string; enabled: boolean; visitor: boolean; unsaved: boolean; place: string };
+export function viewedAs(viewer: { account: { id: string; name: string; enabled: boolean } } | null, unsaved = false): ViewedAs {
+  const at = (id: string) => ({ unsaved, place: unsaved ? withUnsaved(id) : id });
+  if (!viewer) return { id: VISITOR_ID, name: "", label: "a visitor", enabled: true, visitor: true, ...at(VISITOR_ID) };
   const { id, name, enabled } = viewer.account;
-  return { id, name, label: name || id, enabled, visitor: false };
+  return { id, name, label: name || id, enabled, visitor: false, ...at(id) };
 }
 
+// `account`: an account's name or VISITOR_ID, or a `place`.
 export function viewAsHref(account: string, path = "/"): string {
   const base = `${VIEW_AS}${encodeURIComponent(account)}`;
   return path === "/" ? base : `${base}${path}`;

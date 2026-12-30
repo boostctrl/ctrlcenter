@@ -1654,6 +1654,10 @@ describe("readConfigInternal stays off public surfaces", () => {
     "app/api/accounts/[id]/provider/route.ts",
     "app/api/provider-link/route.ts",
     "app/api/permissions/route.ts",
+    // An admin's alone (#1404): changes to them that aren't saved, kept for the
+    // admin's own session. Reads the accounts and the groups' ids, and answers
+    // with what that admin sent.
+    "app/api/permissions/preview/route.ts",
     "app/api/accounts/route.ts",
     "app/api/accounts/[id]/password/route.ts",
     "app/api/accounts/[id]/route.ts",

@@ -164,6 +164,8 @@ const ROUTES: Record<string, Case> = {
   "PATCH /api/account-groups/[id]": admins(200, { ...id("ops"), body: { id: "crew" } }),
   "DELETE /api/account-groups/[id]": admins(204, id("ops")),
   "PATCH /api/permissions": admins(200, { body: { everyone: { give: ["health"] } } }),
+  "GET /api/permissions/preview": admins(200),
+  "POST /api/permissions/preview": admins(200, { body: { everyone: { give: ["health"] } } }),
   "GET /api/sign-in": admins(200, { query: "?check=1" }),
   "PUT /api/sign-in": admins(200, { body: { forwardAuth: { enabled: false, userHeader: "Remote-User", groupsHeader: "", proxies: [], createAccounts: false, enforcesTwoFactor: false, logoutUrl: "" } } }),
   "GET /api/security": admins(200),

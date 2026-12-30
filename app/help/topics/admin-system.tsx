@@ -151,10 +151,18 @@ export function Accounts() {
             sees what any of them gives.
           </li>
           <li>
-            Press <strong>Save</strong>, and see it with{" "}
-            <strong>View as a visitor</strong>, or <strong>View as</strong>{" "}
-            on an account. <strong>Use the defaults</strong> gives everyone
-            and members what they have on a new install, once you save it.
+            See what that does before anyone gets it: pick a visitor or a
+            member under <strong>See the site as</strong> and press{" "}
+            <strong>View as</strong>. The bar across the top says
+            it&apos;s with permissions not saved yet, and{" "}
+            <strong>Done</strong> takes you back to your changes. Only you
+            see them, in the browser you made them in, and they&apos;re kept
+            for half an hour.
+          </li>
+          <li>
+            Press <strong>Save</strong>. <strong>Use the defaults</strong>{" "}
+            gives everyone and members what they have on a new install, once
+            you save it.
           </li>
         </ol>
         <P>
