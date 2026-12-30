@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type InputHTMLAttributes,
@@ -18,7 +19,7 @@ import {
   type ButtonVariant,
 } from "@/lib/buttons";
 import { settingsCardId } from "@/lib/nav";
-import { pressAway } from "../handFocus";
+import { focusLost, handFocus, pressAway } from "../handFocus";
 import { useIsPhone } from "../useIsLarge";
 
 // The admin form chrome, in one place. The layout rules these primitives
@@ -611,11 +612,23 @@ export function RemoveButton({
 const listRuleClasses = "max-md:border-b max-md:border-fg/10 max-md:pb-3";
 export function ListRow({ move, first, second, remove, ruled = true }: { move?: ReactNode; first: ReactNode; second?: ReactNode; remove: ReactNode; ruled?: boolean }) {
   const phone = useIsPhone();
+  // What's drawn again where a phone's width ends, an arrow or what removes
+  // the entry, keeps the keyboard if it had it.
+  const row = useRef<HTMLDivElement>(null);
+  const held = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (held.current && focusLost()) handFocus(row.current?.querySelector<HTMLElement>(`button[aria-label="${CSS.escape(held.current)}"]`));
+  }, [phone]);
   const arrows = move && <div className="order-3 md:contents">{move}</div>;
   const remover = <div className={`md:contents ${move ? "order-4 ml-auto" : "order-2"}`}>{remove}</div>;
   const besideFirst = phone && !move;
   return (
-    <div className={`flex items-center gap-2 max-md:flex-wrap ${ruled ? listRuleClasses : ""}`}>
+    <div
+      ref={row}
+      onFocus={(e) => (held.current = e.target.getAttribute("aria-label"))}
+      onBlur={() => (held.current = null)}
+      className={`flex items-center gap-2 max-md:flex-wrap ${ruled ? listRuleClasses : ""}`}
+    >
       {!phone && arrows}
       <div className={`order-1 flex min-w-0 flex-1 items-center gap-2 md:contents ${move ? "basis-full" : ""}`}>{first}</div>
       {besideFirst && remover}

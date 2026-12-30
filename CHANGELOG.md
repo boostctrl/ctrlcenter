@@ -155,6 +155,7 @@ what you changed under Permissions doesn't carry back.
 - **Boards & widgets says when a card is for admins only, or has nothing to show yet** (#1491). And a card waiting in the editor's tray no longer sends you there for settings that are beside it.
 - **A group of apps you've hidden says so in Customize** (#1481), as a hidden card does: folded on a phone, it looked like any other.
 - **The layout editor opened from another page has the keyboard at its start** (#1481), not at the top of the page.
+- **Turning a phone no longer loses the keyboard's place in Admin's lists** (#1313), when it's on a row's arrow or on what removes it.
 
 ### Security
 

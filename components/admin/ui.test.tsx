@@ -226,6 +226,25 @@ describe("a list's row", () => {
     expect(order()[0]).toBe("Move clock up");
     expect(document.activeElement).toBe(field);
   });
+
+  it("leaves it on an arrow, or what removes the entry, drawn again as the phone is turned", () => {
+    on(true);
+    stops(true);
+    for (let turns = 0; turns < 2; turns++) {
+      screen.getByRole("button", { name: "Move clock down" }).focus();
+      act(() => turn());
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move clock down" }));
+    }
+    cleanup();
+    stops(false);
+    screen.getByRole("button", { name: "Remove clock" }).focus();
+    act(() => turn());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove clock" }));
+    // Not taken back once it has left the row.
+    (document.activeElement as HTMLElement).blur();
+    act(() => turn());
+    expect(document.activeElement).toBe(document.body);
+  });
 });
 
 // What was pressed goes with its row, or off at an end of the list, and took
