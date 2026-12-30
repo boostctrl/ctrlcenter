@@ -158,6 +158,74 @@ describe("a to-do list", () => {
     expect((screen.getByRole("checkbox", { name: "Milk" }) as HTMLInputElement).checked).toBe(false);
   });
 
+  // On a phone, the words were 4,000px under the row that unticked itself.
+  it("says a change wasn't saved on the row it was made on", async () => {
+    const start = list(1, item("a", "Milk"), item("b", "Eggs"), item("c", "Bread"));
+    const s = server(start);
+    s.refuse(() => Promise.reject(new TypeError("offline")));
+    const { rerender } = render(card(start));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Milk" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Bread" }));
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    const said = () => screen.queryAllByRole("alert").map((a) => a.closest("li")?.querySelector("label")?.textContent);
+    expect(said()).toEqual(["Milk", "Bread"]);
+    // Bread is still there: nothing says it was removed.
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    // Someone else ticked it meanwhile.
+    rerender(card(list(2, item("a", "Milk", true), item("b", "Eggs"), item("c", "Bread"))));
+    expect(said()).toEqual(["Bread"]);
+    // And took that back again, which is no failure of the one here.
+    rerender(card(start));
+    expect(said()).toEqual(["Bread"]);
+    s.refuse(null);
+    await act(aWhile);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Bread" }));
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+  });
+
+  it("says it over the page where the row is out of sight, to try again there", async () => {
+    const start = list(1, item("a", "Milk"), item("b", "Eggs"));
+    const s = server(start);
+    s.refuse(() => Promise.reject(new TypeError("offline")));
+    const seen = vi.fn((): Element | null => null);
+    Object.assign(document, { elementFromPoint: seen });
+    try {
+      render(card(start));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Milk" }));
+      expect(await screen.findByText("Milk: CtrlCenter didn't answer, so that wasn't saved. Try again.")).toBeTruthy();
+      s.refuse(null);
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect((screen.getByRole("checkbox", { name: "Milk" }) as HTMLInputElement).checked).toBe(true));
+      expect(screen.queryByRole("alert")).toBeNull();
+      // Signed out: trying again here won't do it. In sight, it's said once.
+      s.refuse(() => Response.json({ error: "Unauthorized" }, { status: 401 }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Eggs" }));
+      expect(await screen.findByText(/^Eggs: You're signed out/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      seen.mockImplementation(() => document.querySelector('[data-failed="a"]'));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Milk" }));
+      await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+      expect(screen.queryByText(/^Milk: /)).toBeNull();
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
+  });
+
+  it("offers an Undo that wasn't saved again", async () => {
+    const start = list(1, item("a", "Milk"), item("b", "Eggs"));
+    const s = server(start);
+    render(card(start));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Milk" }));
+    s.refuse(() => Promise.reject(new TypeError("offline")));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await screen.findByRole("alert");
+    expect(rows()).toEqual(["Eggs"]);
+    s.refuse(null);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(rows()).toEqual(["Milk", "Eggs"]));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("isn't taken back by a board drawn before its answer, and follows the next", async () => {
     const start = list(5, item("a", "Milk"));
     server(start);

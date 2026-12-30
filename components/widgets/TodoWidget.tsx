@@ -15,7 +15,37 @@ import { MAX_TODO_ITEMS, MAX_TODO_TEXT, TODO_TITLE, changedTodo, todoText, type 
 // Two presses this close are one, made twice (ms): the next row has moved up
 // under the pointer, or has the keyboard, and would go as well.
 const ONE_PRESS = 500;
+// How long to wait for an answer (ms): in a shop with little signal one can
+// take minutes to fail, and whoever ticked it has gone on by then.
+const ANSWER_MS = 20_000;
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
+// A change on its way: what it's about, for saying it wasn't saved, what to
+// say to a screen reader now, and for one that takes things off, how to put
+// them back.
+type Sent = { change: TodoChange; about?: string; said?: string; off?: { words: string; back: TodoPut[] } };
+type Failed = { change: TodoChange; why: string; retry?: () => void };
+
+// The row a change is made on; null for one made to the list.
+const rowOf = (change: TodoChange): string | null => (change.do === "tick" ? change.id : change.do === "remove" && change.ids.length === 1 ? change.ids[0] : null);
+
+// Whether a change that wasn't saved still isn't so: someone else may have
+// ticked it, or taken it off, since.
+const stillNot = (list: TodoList | null) => (f: Failed) => {
+  const row = rowOf(f.change);
+  const item = list?.items.find((i) => i.id === row);
+  return row === null || !list || (item !== undefined && !(f.change.do === "tick" && f.change.done === item.done));
+};
+
+// Whether something can be seen where it is: on the screen, and not scrolled
+// out of its card or under a bar. Taken to be where nothing can tell.
+function inSight(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  if (!document.elementFromPoint) return true;
+  const { left, top, width, height } = el.getBoundingClientRect();
+  return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+}
+
 const short = (text: string) => (text.length > 60 ? `${text.slice(0, 58).trimEnd()}…` : text);
 
 // A list the household shares (#1438). Whoever's signed in and sees the card
@@ -44,6 +74,7 @@ export default function TodoWidget({
   // The server's last list, and whether an answer to a change here brought it.
   const [last, setLast] = useState({ list, answer: false });
   const [drawn, setDrawn] = useState(list);
+  const [failed, setFailed] = useState<Failed[]>([]);
   if (list !== drawn) {
     setDrawn(list);
     // A board drawn while the change was on its way has the list from before
@@ -51,13 +82,14 @@ export default function TodoWidget({
     // one put back from a backup.
     const before = last.answer && list && last.list && list.at < last.list.at;
     setLast({ list: before ? last.list : list, answer: false });
+    if (!before) setFailed((f) => f.filter(stillNot(list)));
   }
   const [unanswered, setUnanswered] = useState<TodoChange[]>([]);
   const sending = useRef(Promise.resolve());
   // `as`: the id it was sent under, for one that's back as it wasn't saved. Sent
   // again as it is, it counts once, in case only the answer was lost.
   const [draft, setDraft] = useState<{ text: string; as?: string }>({ text: "" });
-  const [problem, setProblem] = useState("");
+  const card = useRef<HTMLElement>(null);
   const [said, setSaid] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const fieldId = useId();
@@ -66,10 +98,14 @@ export default function TodoWidget({
 
   const items = unanswered.reduce<TodoItem[]>(changedTodo, last.list?.items ?? []);
   const ticked = items.filter((i) => i.done);
+  const notOn = (item: TodoItem) => failed.find((f) => rowOf(f.change) === item.id);
 
-  const send = async (change: TodoChange, off?: { words: string; back: TodoPut[] }) => {
+  const send = async (sent: Sent) => {
+    const { change, off } = sent;
+    const row = rowOf(change);
     let list: TodoList | null = null;
     let why = "CtrlCenter didn't answer, so that wasn't saved. Try again.";
+    let again = true;
     try {
       const res = await fetch(`/api/todo/${encodeURIComponent(id)}`, {
         method: "PATCH",
@@ -77,42 +113,52 @@ export default function TodoWidget({
         body: JSON.stringify(change),
         // Ticked on the way out of the page, it's still sent.
         keepalive: true,
+        signal: AbortSignal.timeout(ANSWER_MS),
       });
       const data: unknown = await res.json().catch(() => null);
       if (res.ok) list = (data as { list?: TodoList } | null)?.list ?? null;
-      else if (res.status === 401) why = "You're signed out, so that wasn't saved. Sign in to change the list.";
-      else why = apiErrorMessage(data, "That wasn't saved. Try again.");
+      else if (res.status === 401) {
+        why = "You're signed out, so that wasn't saved. Sign in to change the list.";
+        again = false;
+      } else why = apiErrorMessage(data, "That wasn't saved. Try again.");
     } catch {
       // Said above.
     }
     setUnanswered((u) => u.filter((c) => c !== change));
     if (list) {
       setLast({ list, answer: true });
+      setFailed((f) => f.filter(stillNot(list)));
       // Once it's so: one that wasn't saved is on the list still.
-      if (off) toast(`Removed ${off.words}`, "success", { label: "Undo", onClick: () => make({ do: "put", items: off.back }, `Put back ${off.words}`) });
+      if (off) toast(`Removed ${off.words}`, "success", { label: "Undo", onClick: () => make({ change: { do: "put", items: off.back }, about: off.words, said: `Put back ${off.words}` }) });
       return;
     }
-    setProblem(why);
-    if (change.do !== "add") return;
-    // Back to where it was typed, unless something else is being typed there.
-    setDraft((d) => (d.text.trim() === "" ? { text: change.text, as: change.id } : d));
+    flushSync(() => {
+      setFailed((f) => [...f, { change, why, retry: again && change.do === "put" ? () => make(sent) : undefined }]);
+      // Back to where it was typed, unless something else is being typed there.
+      if (change.do === "add") setDraft((d) => (d.text.trim() === "" ? { text: change.text, as: change.id } : d));
+    });
+    // Said on the row it's about, or by the field; over the page as well where
+    // that's out of sight, a list's length away or on a board since left.
+    if (inSight(card.current?.querySelector(`[data-failed="${row ?? ""}"]`))) return;
+    toast(sent.about ? `${sent.about}: ${why}` : why, "error", again && change.do !== "add" ? { label: "Try again", onClick: () => make(sent) } : undefined);
   };
-  const make = (change: TodoChange, words = "", off?: { words: string; back: TodoPut[] }) => {
-    setProblem("");
-    setSaid(words);
-    setUnanswered((u) => [...u, change]);
-    sending.current = sending.current.then(() => send(change, off));
+  const make = (sent: Sent) => {
+    // What it failed at before, on that row or by the field.
+    setFailed((f) => f.filter((was) => rowOf(was.change) !== rowOf(sent.change)));
+    setSaid(sent.said ?? "");
+    setUnanswered((u) => [...u, sent.change]);
+    sending.current = sending.current.then(() => send(sent));
   };
   // Where each was, to go back there.
   const takeOff = (change: TodoChange, those: TodoItem[], words: string) =>
-    make(change, "", { words, back: items.flatMap((i, at) => (those.includes(i) ? [{ ...i, at }] : [])) });
+    make({ change, about: words, off: { words, back: items.flatMap((i, at) => (those.includes(i) ? [{ ...i, at }] : [])) } });
 
   const add = (e: FormEvent) => {
     e.preventDefault();
     const text = todoText(draft.text);
     if (text === "") return;
     flushSync(() => {
-      make({ do: "add", id: draft.as ?? newThemeId(), text }, `Added ${text}`);
+      make({ change: { do: "add", id: draft.as ?? newThemeId(), text }, about: short(text), said: `Added ${text}` });
       setDraft({ text: "" });
     });
     // The new item pushed the field down, out of a card at a set height.
@@ -120,7 +166,7 @@ export default function TodoWidget({
   };
 
   return (
-    <section>
+    <section ref={card}>
       {showTitle && <SectionTitle>{name}</SectionTitle>}
       <div className="glass-card p-6">
         <CardScroll>
@@ -143,12 +189,12 @@ export default function TodoWidget({
               {items.length > 0 && changeable && (
                 <ul className="-my-1" data-rows>
                   {items.map((item) => (
-                    <li key={item.id} className="group flex items-start gap-1">
+                    <li key={item.id} className="group flex flex-wrap items-start gap-x-1">
                       <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 py-1.5 text-sm leading-relaxed on-phone:py-[calc(1.375rem-0.5lh)] off-phone:pointer-coarse:py-[calc(1.375rem-0.5lh)]">
                         <input
                           type="checkbox"
                           checked={item.done}
-                          onChange={(e) => make({ do: "tick", id: item.id, done: e.target.checked })}
+                          onChange={(e) => make({ change: { do: "tick", id: item.id, done: e.target.checked }, about: short(item.text) })}
                           className="accent-focus mt-[calc(0.5lh-0.5rem)] h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent-from)]"
                         />
                         <Words item={item} />
@@ -171,6 +217,7 @@ export default function TodoWidget({
                           <path d="M6 6l12 12M18 6L6 18" />
                         </svg>
                       </button>
+                      <NotSaved of={item.id} failed={notOn(item)} className="mb-1.5 basis-full pl-7" />
                     </li>
                   ))}
                 </ul>
@@ -200,11 +247,7 @@ export default function TodoWidget({
                   ) : (
                     <p className="mt-3 text-xs text-ink-55">The list is full. Clear what&apos;s ticked, or remove something, to add more.</p>
                   )}
-                  {problem !== "" && (
-                    <p role="alert" className="mt-2 text-xs text-status-down">
-                      {problem}
-                    </p>
-                  )}
+                  <NotSaved of="" failed={failed.findLast((f) => rowOf(f.change) === null)} className="mt-2" />
                   {ticked.length > 0 && (
                     <button
                       type="button"
@@ -233,6 +276,19 @@ export default function TodoWidget({
 const Words = ({ item }: { item: TodoItem }) => (
   <span className={`min-w-0 [overflow-wrap:anywhere] ${item.done ? "text-ink-50 line-through" : "text-ink-80"}`}>{item.text}</span>
 );
+
+// Why a change wasn't saved, where it was made.
+const NotSaved = ({ of, failed, className }: { of: string; failed: Failed | undefined; className: string }) =>
+  failed ? (
+    <p role="alert" data-failed={of} className={`${className} text-xs text-status-down`}>
+      {failed.why}
+      {failed.retry && (
+        <button type="button" onClick={failed.retry} className={`${buttonClasses("ghost", "sm")} ml-3`}>
+          Try again
+        </button>
+      )}
+    </p>
+  ) : null;
 
 // The box of an item nobody here can tick.
 function Box({ done }: { done: boolean }) {
