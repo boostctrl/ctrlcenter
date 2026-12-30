@@ -19,6 +19,9 @@ export type CardStory = {
   picture?: string;
 };
 
+// A picture's place, while the list has one that came or may yet.
+const PICTURE = "size-14 shrink-0 @max-md:hidden in-[ul:not(:has([data-picture]))]:hidden";
+
 // Read is shared with the Reading page (#1228), on this device: a story
 // opened from either is set back on both. Under View as, where nothing of
 // the admin's is read or kept, every story is unread.
@@ -47,12 +50,14 @@ export default function FeedStory({ story, pictures }: { story: CardStory; pictu
           border had pictures where the others had none (#1335). A
           story with none keeps the room, so the dates stand in a line and
           every row is as tall: one whose picture failed looks no different
-          (#1228's try-out: a gap). Two lines of title and its feed fill it. */}
+          (#1228's try-out: a gap). Two lines of title and its feed fill it.
+          Once every picture on the card has failed nothing keeps the room
+          (#1257): it was a gap down the whole card. */}
       {pictures &&
         (story.picture ? (
-          <Picture src={story.picture} dim={read} className="size-14 shrink-0 rounded-[var(--surface-radius-inner)] @max-md:hidden" />
+          <Picture src={story.picture} dim={read} className={`${PICTURE} rounded-[var(--surface-radius-inner)]`} />
         ) : (
-          <span aria-hidden className="size-14 shrink-0 @max-md:hidden" />
+          <span aria-hidden className={PICTURE} />
         ))}
     </>
   );

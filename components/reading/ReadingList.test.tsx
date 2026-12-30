@@ -284,6 +284,26 @@ describe("ReadingList, worth opening (#1147)", () => {
     expect(container.querySelectorAll("[data-picture]")).toHaveLength(1);
   });
 
+  // #1257: where a feed's host refuses its pictures, every row had a gap.
+  it("closes the gaps of a feed whose pictures all fail, and of no other", () => {
+    const at = (n: number, feeds: string[]) => story(`https://${feeds[0]}/p${n}`, `${feeds[0]} ${n}`, NOW - (30 + n) * H, { picture: `/api/feed/picture?feed=${feeds[0]}&p=${n}`, feeds });
+    const rows = [1, 2, 3, 4].flatMap((n) => [at(n, ["n"]), at(n + 10, ["v"])]);
+    const { container } = draw(page({ items: [...page().items, ...rows] }));
+    const img = (n: number, feed: string) => container.querySelector(`img[src="/api/feed/picture?feed=${feed}&p=${n}"]`)!;
+    const gaps = () => container.querySelectorAll("li .invisible").length;
+    Object.defineProperty(img(11, "v"), "complete", { value: true });
+    Object.defineProperty(img(11, "v"), "naturalWidth", { value: 640 });
+    fireEvent.load(img(11, "v"));
+    for (const n of [1, 2]) fireEvent.error(img(n, "n"));
+    for (const n of [12, 13, 14]) fireEvent.error(img(n, "v"));
+    expect(gaps()).toBe(5);
+    fireEvent.error(img(3, "n"));
+    // The other feed's keep theirs: one of its pictures came.
+    expect(gaps()).toBe(3);
+    fireEvent.error(img(4, "n"));
+    expect(gaps()).toBe(3);
+  });
+
   it("puts a story with no date to go by last, and says a date ahead of now", () => {
     draw(
       page({

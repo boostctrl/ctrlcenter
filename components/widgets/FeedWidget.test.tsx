@@ -53,6 +53,20 @@ describe("a feed card's stories", () => {
     expect(container.querySelector("li .size-14, img")).toBeNull();
   });
 
+  // #1257: the room is there while a picture came or may yet.
+  it("keep no room for pictures once every one on the card has failed", () => {
+    const { container } = render(card([item(1, { image: "a" }), item(2), item(3, { image: "b" })], { pictureOf: (i: string) => i }));
+    const places = () => [...container.querySelectorAll("li .size-14")];
+    expect(places()).toHaveLength(3);
+    const kept = "ul:not(:has([data-picture]))";
+    for (const place of places()) expect(place.className).toContain(`in-[${kept}]:hidden`);
+    fireEvent.error(container.querySelector("img[src=a]")!);
+    expect(places()).toHaveLength(3);
+    expect(container.querySelector(kept)).toBeNull();
+    fireEvent.error(container.querySelector("img[src=b]")!);
+    expect(places().every((place) => place.closest(kept))).toBe(true);
+  });
+
   // Whether there's room for them goes by the card's own width: a container on
   // the card itself is as wide as what's inside its border, so a design with
   // no border had pictures where the others had none (#1335).

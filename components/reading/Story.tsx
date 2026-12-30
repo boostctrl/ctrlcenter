@@ -26,6 +26,10 @@ export type StoryProps = {
   // Marks it read (true) or unread; absent under View as, where nothing
   // is marked.
   onMark?: (on: boolean) => void;
+  // Whether its picture came, once that's known; and whether one that didn't
+  // takes no room, as none of its feed's do (./usePictureLuck.ts).
+  onPicture?: (came: boolean) => void;
+  noGap?: boolean;
 };
 
 export function ReadGlyph({ read }: { read: boolean }) {
@@ -124,15 +128,35 @@ const WASH = {
 // on the first, which a small picture (a feed's thumbnail) doesn't fill:
 // stretched to it, it was a blur, so it's shown at its own size over a soft
 // copy of itself. A lead's frame whose picture failed stays, as the wash
-// with the feed's name on it; a row's stays as an empty space.
-export function Picture({ src, dim, lead, eager = false, className }: { src: string; dim: boolean; lead?: { big: boolean; from: string }; eager?: boolean; className: string }) {
+// with the feed's name on it; a row's stays as an empty space, but for one
+// with `noGap`.
+export function Picture({
+  src,
+  dim,
+  lead,
+  eager = false,
+  className,
+  onPicture,
+  noGap = false,
+}: {
+  src: string;
+  dim: boolean;
+  lead?: { big: boolean; from: string };
+  eager?: boolean;
+  className: string;
+} & Pick<StoryProps, "onPicture" | "noGap">) {
   const [state, setState] = useState<"loading" | "full" | "small" | "failed">("loading");
   const look = (img: HTMLImageElement | null) => {
     if (!img || !img.complete) return;
-    if (img.naturalWidth === 0) setState("failed");
-    else setState(lead?.big && img.naturalWidth < img.clientWidth * 0.5 ? "small" : "full");
+    if (img.naturalWidth === 0) return fail();
+    setState(lead?.big && img.naturalWidth < img.clientWidth * 0.5 ? "small" : "full");
+    onPicture?.(true);
   };
-  if (state === "failed" && !lead) return <div aria-hidden className={`${className} invisible`} />;
+  const fail = () => {
+    setState("failed");
+    onPicture?.(false);
+  };
+  if (state === "failed" && !lead) return noGap ? null : <div aria-hidden className={`${className} invisible`} />;
   return (
     <div aria-hidden className={`relative overflow-hidden ${className} ${dim ? "opacity-60" : ""}`} style={WASH} data-picture={state}>
       {state === "small" && (
@@ -154,7 +178,7 @@ export function Picture({ src, dim, lead, eager = false, className }: { src: str
           loading={eager ? "eager" : "lazy"}
           decoding="async"
           onLoad={(e) => look(e.currentTarget)}
-          onError={() => setState("failed")}
+          onError={fail}
           className={`absolute inset-0 h-full w-full ${state === "small" ? "object-scale-down" : "object-cover"} ${state === "loading" ? "opacity-0" : ""}`}
         />
       )}
@@ -165,7 +189,7 @@ export function Picture({ src, dim, lead, eager = false, className }: { src: str
 // A lead story: its picture large, its title set large, its summary under
 // it. `big` is the first of them, across two thirds of a wide screen with
 // its picture beside its words; the others stand beside it.
-export function Lead({ item, time, from, feed, read, fresh, onMark, big }: StoryProps & { big: boolean }) {
+export function Lead({ item, time, from, feed, read, fresh, onMark, onPicture, big }: StoryProps & { big: boolean }) {
   const title = read ? "font-medium text-ink-60" : "font-semibold text-fg";
   const frame = "shrink-0 rounded-[var(--surface-radius-inner)]";
   // The first: its picture over its words, and beside them on a wide
@@ -179,7 +203,7 @@ export function Lead({ item, time, from, feed, read, fresh, onMark, big }: Story
     : { box: "flex-row-reverse sm:flex-row", picture: "h-16 w-20 sm:h-auto sm:min-h-32 sm:w-[38%]", words: `py-1 pl-2 sm:py-2 sm:pr-3 ${item.picture ? "" : "max-sm:pr-2"}` };
   return (
     <div className={`flex h-full gap-4 p-3 ${shape.box}`} data-lead={big ? "big" : "small"}>
-      {item.picture && <Picture src={item.picture} dim={read} lead={{ big, from: feed }} eager className={`${frame} ${shape.picture}`} />}
+      {item.picture && <Picture src={item.picture} dim={read} lead={{ big, from: feed }} eager onPicture={onPicture} className={`${frame} ${shape.picture}`} />}
       <div className={`${HEAD} min-w-0 flex-1 content-start gap-y-2 ${shape.words} ${item.picture ? (big ? "lg:pl-0" : "sm:pl-0") : "sm:pl-3"}`}>
         <Meta time={time} from={from} fresh={fresh} read={read} />
         <Title
@@ -199,7 +223,7 @@ export function Lead({ item, time, from, feed, read, fresh, onMark, big }: Story
 
 // A story under its day: its time and feed, its title, its summary, and a
 // small picture beside them.
-export function Row({ item, time, from, read, fresh, onMark }: StoryProps) {
+export function Row({ item, time, from, read, fresh, onMark, onPicture, noGap }: StoryProps) {
   return (
     <div className={`${HEAD} gap-y-1`}>
       <Meta time={time} from={from} fresh={fresh} read={read} />
@@ -215,7 +239,7 @@ export function Row({ item, time, from, read, fresh, onMark }: StoryProps) {
           />
           {item.summary && <p className={`line-clamp-3 max-w-[80ch] text-sm leading-relaxed [overflow-wrap:anywhere] ${read ? "text-ink-50" : "text-ink-70"}`}>{item.summary}</p>}
         </div>
-        {item.picture && <Picture src={item.picture} dim={read} className="h-16 w-20 shrink-0 rounded-[var(--control-radius)] sm:h-[4.5rem] sm:w-24" />}
+        {item.picture && <Picture src={item.picture} dim={read} onPicture={onPicture} noGap={noGap} className="h-16 w-20 shrink-0 rounded-[var(--control-radius)] sm:h-[4.5rem] sm:w-24" />}
       </div>
       <ReadToggle item={item} read={read} onMark={onMark} />
     </div>

@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/kit/states";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useViewingAs } from "@/components/SiteHref";
 import { GroupHeading, Lead, Row } from "./Story";
+import { usePictureLuck } from "./usePictureLuck";
 import { markRead, readKeys, restoreRead, useLook, useMounted, usePickedFeeds, useReadBefore, useReadKeys } from "./store";
 
 // The reading page under its heading (#841, #1147): what's new since the
@@ -148,6 +149,7 @@ export default function ReadingList({ reading, now: drawn, admin = false }: { re
   const freshIn = new Map<string, number>();
   for (const item of items) if (freshUnread(item)) for (const f of item.feeds) freshIn.set(f, (freshIn.get(f) ?? 0) + 1);
 
+  const { without, onPicture } = usePictureLuck(items);
   const story = (item: ReadingItem) => {
     const isRead = readSet.has(item.key);
     return {
@@ -157,6 +159,8 @@ export default function ReadingList({ reading, now: drawn, admin = false }: { re
       read: isRead,
       fresh: freshUnread(item),
       onMark: viewingAs ? undefined : (on: boolean) => mark([item.key], on),
+      onPicture: (came: boolean) => onPicture(item, came),
+      noGap: without.has(item.feeds[0]),
     };
   };
   // With some feeds picked, only what's about their cards is said.

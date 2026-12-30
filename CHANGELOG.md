@@ -38,6 +38,7 @@ here.
 ### Fixed
 
 - **Tautulli's and Gotify's icons show again** (#1370), and those of 15 others whose drawing a browser couldn't use, in place of a letter.
+- **Reading, and a feed card with pictures**, no longer keep an empty column where none of a feed's pictures load (#1257).
 
 ### Security
 

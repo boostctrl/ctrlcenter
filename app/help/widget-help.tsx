@@ -260,7 +260,9 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           setting keeps its pictures, or the whole card, off the page; the
           card on its board stays as it is. What you&apos;ve read on this
           device is set back on both: opening a story on a card marks it
-          read. It follows the boards: a feed
+          read, and the page is where one is marked unread again. On a card
+          that&apos;s kept off the page, a story you&apos;ve opened stays set
+          back, as a link you&apos;ve followed does. It follows the boards: a feed
           card on a private board is read there only for the people who can open that board. A
           feed&apos;s pictures come through CtrlCenter, from the
           public internet or the feed&apos;s own address (not another port
