@@ -215,7 +215,7 @@ export default function GeneralSection({
           placeholder="https://home.example.com"
           value={settings.siteUrl}
           onChange={(e) => setSettings({ ...settings, siteUrl: e.target.value })}
-          hint="Where you open CtrlCenter. An alert about a widget links to its board here; leave blank for no link."
+          hint="Where you open CtrlCenter. An alert about an integration or a widget links to its page here; leave blank for no link."
         />
         <ToggleRow
           label="Ask search engines not to list this site"
