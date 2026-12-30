@@ -1229,7 +1229,7 @@ describe("My account: a display name that can't reach the account", () => {
     online(false);
     const profile = within(panel("Profile"));
     await user.type(profile.getByRole("textbox", { name: /^Display name/ }), " P");
-    await profile.findByText("You're offline: kept in this browser, and sent when you're back.", undefined, { timeout: 2000 });
+    await profile.findByText("You're offline: your name is kept in this browser, and sent when you're back.", undefined, { timeout: 2000 });
     expect(screen.queryByText(/Failed to fetch/)).toBeNull();
     // The badge by the name says so too, where it said "Saved to your account".
     await screen.findByText("Offline · kept here for now");
@@ -1255,7 +1255,7 @@ describe("My account: a display name that can't reach the account", () => {
     await user.type(profile.getByRole("textbox", { name: /^Display name/ }), " P");
     await waitFor(() => expect(tab(/^Profile/).querySelector("[data-waiting]")).toBeTruthy(), { timeout: 3000 });
     await screen.findByText("Not saved to your account yet");
-    expect(profile.getAllByRole("status").map((el) => el.textContent).join("")).toBe("Not saved to your account yet: kept in this browser, and sent when it can be.");
+    expect(profile.getAllByRole("status").map((el) => el.textContent).join("")).toBe("Not saved to your account yet: your name is kept in this browser, and sent when it can be.");
     expect(JSON.parse(localStorage.getItem("ctrlcenter:pending-name:sam")!)).toEqual({ name: "Sam P", from: "Sam" });
     vi.mocked(fetch).mockImplementation(async () => Response.json({ ok: true }));
     await user.click(profile.getByRole("button", { name: "Save now" }));

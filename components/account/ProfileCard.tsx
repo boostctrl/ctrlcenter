@@ -10,9 +10,10 @@ import { keptOnceSaved, useAutosave } from "@/components/admin/useAutosave";
 
 // What the line under the name says when it couldn't reach the account
 // (#1052), in the words the sections that save with the account use: not
-// the browser's own ("Failed to fetch").
-export const NAME_OFFLINE = "You're offline: kept in this browser, and sent when you're back.";
-export const NAME_UNSENT = "Not saved to your account yet: kept in this browser, and sent when it can be.";
+// the browser's own ("Failed to fetch"). And that it's the name, for beside
+// the page's own line, on a look that waits too (#1480).
+export const NAME_OFFLINE = "You're offline: your name is kept in this browser, and sent when you're back.";
+export const NAME_UNSENT = "Not saved to your account yet: your name is kept in this browser, and sent when it can be.";
 
 // An account's display name, saved to it as it's typed (#581), and where
 // that stands. One that can't reach the account is kept and sent once it
@@ -201,7 +202,7 @@ export default function ProfileCard({
       </div>
       <div className="flex min-h-8 items-center justify-between gap-3 text-xs">
         <NameLine line={line} idle={idle} className={trouble ? "text-status-down" : "text-ink-50"} />
-        <button type="button" onClick={saveNow} disabled={!canSaveNow} className={buttonClasses("ghost", "sm")}>
+        <button type="button" onClick={saveNow} disabled={!canSaveNow} className={`${buttonClasses("ghost", "sm")} shrink-0`}>
           Save now
         </button>
       </div>

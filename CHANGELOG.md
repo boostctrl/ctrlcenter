@@ -156,6 +156,7 @@ what you changed under Permissions doesn't carry back.
 - **A group of apps you've hidden says so in Customize** (#1481), as a hidden card does: folded on a phone, it looked like any other.
 - **The layout editor opened from another page has the keyboard at its start** (#1481), not at the top of the page.
 - **Turning a phone no longer loses the keyboard's place in Admin's lists** (#1313), when it's on a row's arrow or on what removes it.
+- **Offline, My account says it's your name that waits** (#1480), where it repeated the line under it about another change.
 
 ### Security
 
