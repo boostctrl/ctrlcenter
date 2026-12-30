@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { shownElsewhere } from "./admin/boards/boardView";
+import { reaches, shownElsewhere } from "./admin/boards/boardView";
 import Dashboard from "@/components/Dashboard";
 import { ToastProvider } from "@/components/admin/Toast";
 import BoardKeys from "@/components/BoardKeys";
@@ -9,9 +9,10 @@ import { EditModeProvider } from "@/components/EditMode";
 import { areasUsed, inKnownAreas } from "@/lib/areas";
 import { phoneFor, phoneWidgets, resolveLayout, smallScreenTopGap } from "@/lib/layout";
 import { readConfigInternal } from "@/lib/config";
+import { setsOf } from "@/lib/permissions";
 import { templateLooks } from "@/lib/board-template-plan";
 import { anyoneSignedIn, readConfigAs, readPublicConfig, type PublicConfig } from "@/lib/api-auth";
-import { adminsOnly, boardOpeners, emptyNote, forOthers, visibleTo } from "@/lib/visibility";
+import { adminsOnly, emptyNote, forOthers, visibleTo } from "@/lib/visibility";
 import { nothingOnWall } from "@/lib/board-notes";
 import { NOTHING_ON_WALL } from "@/lib/wall-words";
 import { boardsWithCards, editorInstead, homeBoard, navPages, pickBoard, startWorthOpening, visibleBoards, waitsForCards } from "@/lib/nav";
@@ -22,7 +23,7 @@ import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { loadHomeData } from "@/lib/widgets/load";
 import { publicApp } from "@/lib/widgets/public";
 import { ambientOffered, loadAmbient } from "@/lib/widgets/ambient-load";
-import { hasSomeOf, rowsFor, setForOthers } from "@/lib/board-rows";
+import { hasSomeOf, rowsFor } from "@/lib/board-rows";
 import { MEDIA_CARD_TYPES } from "@/lib/media-access";
 import { boardDefaultTheme } from "@/lib/board-theme";
 import { packKey, resolveThemeGallery } from "@/lib/theme";
@@ -160,6 +161,8 @@ export default async function BoardPage({
   const withSome = editable ? widgets : widgets.filter((w) => !w.hidden && hasSomeOf(byId.get(w.id)!, apps, bookmarks));
   const areas = areasUsed(board.layout.areas, withSome);
   const waiting = isAdmin ? setupWaiting(config) : null;
+  // The site's own config, for its editor alone.
+  const site = editable ? await readConfigInternal() : null;
   const nav = navPages(config, viewer, access, start, Boolean(dashboard?.mine));
   // The site's address of this board; under View as, at its own (#948).
   const sitePath = mine ? (startsOnMine ? "/" : MY_BOARD_HREF) : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
@@ -324,10 +327,10 @@ export default async function BoardPage({
         // The Media page's cards aren't offered while it's off (#1202), which
         // is the editor's to know.
         notOffered={editable && config.mediaCards.mediaAdded === "off" ? MEDIA_CARD_TYPES : undefined}
-        templates={editable ? templateLooks(await readConfigInternal()) : undefined}
-        // What its visitors or members don't get, by their permissions too: a
-        // tile for everyone takes "Counts and states" to see (#1481).
-        withheld={editable ? withheldFrom(board, pub) : undefined}
+        templates={site ? templateLooks(site) : undefined}
+        // By their permissions too: a tile for everyone takes "Counts and
+        // states" to see (#1481).
+        reach={site ? reaches(config.widgets, config.mediaCards, setsOf(site)) : undefined}
         packs={editable ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
       />
       {/* A kiosk has no keyboard to jump between boards with. */}
@@ -365,13 +368,6 @@ export default async function BoardPage({
       </EditModeProvider>
     </StatusProvider>
   );
-}
-
-// The cards none of those a board is open to get, for its editor.
-function withheldFrom(board: Parameters<typeof boardOpeners>[0], { config, visitorAccess, signedInAccess }: PublicConfig): string[] {
-  const { level } = boardOpeners(board);
-  const access = level === "everyone" ? visitorAccess : level === "members" ? signedInAccess : null;
-  return access ? config.widgets.filter((w) => setForOthers(w, access, config.mediaCards)).map((w) => w.id) : [];
 }
 
 // View as (#786) for an account that can open no board, or for a visitor

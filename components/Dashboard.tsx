@@ -49,7 +49,7 @@ import type { LeaveSettings } from "./WidgetPanel";
 import { useViewingAs } from "./SiteHref";
 import { VISITOR_ID, readPlace } from "@/lib/what-they-see";
 import { createWidget, duplicateWidget } from "./admin/settingsApi";
-import { forWhom, keptBack } from "./admin/boards/boardView";
+import { forWhom, keptBack, type Reaches } from "./admin/boards/boardView";
 import { gatherAt, placeAmong, stepTogether } from "./moveTogether";
 import { MAX_AREAS, flowOf, gathered, inArea, type Area, type FlowItem } from "@/lib/areas";
 import { AreaFrame } from "./AreaFrame";
@@ -155,7 +155,7 @@ export default function Dashboard({
   full,
   notOffered,
   templates,
-  withheld,
+  reach,
   widgets,
   phone,
   areas,
@@ -195,9 +195,8 @@ export default function Dashboard({
   notOffered?: readonly string[];
   // What each board template would make here (#1294), for the board menu.
   templates?: TemplateLooks;
-  // The cards none of those the board is open to get (#1481): visitors of a
-  // public one, members of one of theirs.
-  withheld?: readonly string[];
+  // Who gets each card, where that isn't everyone, for the editor's tags.
+  reach?: Reaches;
   // The board's resolved widget arrangement (order + span + hidden).
   widgets: LayoutWidget[];
   // A phone's own arrangement of it (#828), of the cards above alone.
@@ -469,7 +468,7 @@ export default function Dashboard({
   // Who opens it, whom Customize's side that isn't Just for me is for.
   const editorBoard = boards.find((b) => b.id === boardId);
   const who = editorBoard ? boardOpeners(editorBoard) : undefined;
-  const keptOf = ({ id }: LayoutWidget) => (who ? keptBack(data.instances[id], { ...data, checked: data.statusApps[id], withheld }, who) : null);
+  const keptOf = ({ id }: LayoutWidget) => (who ? keptBack(data.instances[id], { ...data, checked: data.statusApps[id], reach }, who) : null);
 
   // Why a widget's cell is empty right now — shown in its edit-mode placeholder.
   const emptyReason = ({ id, type }: LayoutWidget): string => {
@@ -1193,7 +1192,7 @@ export default function Dashboard({
       >
         <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{label}</span>
           {/* Two tiles of one service, told apart as Boards & widgets does. */}
-          {forWhom(data.instances[widget.id]) && <span>{forWhom(data.instances[widget.id])}</span>}
+          {forWhom(data.instances[widget.id], reach?.[widget.id]) && <span>{forWhom(data.instances[widget.id], reach?.[widget.id])}</span>}
         <span className="rounded bg-fg/10 px-1.5 py-0.5 text-[10px] text-ink-60">
           {/* Theirs alone: someone with pins has it on the page (#1250). */}
           {!widget.hidden ? (widget.type === "favorites" ? "Empty for you" : "Empty") : widget.area && !trayAreas.includes(widget.area) ? `Hidden in ${titleOf(widget.area)}` : phoneView ? "Wide screens only" : (elsewhere[widget.id]?.length ?? 0) > 0 ? `On ${elsewhere[widget.id].join(", ")}` : "Hidden"}

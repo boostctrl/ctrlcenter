@@ -907,10 +907,12 @@ export function Boards() {
           order you place them. Others may see it differently: favorites are
           each person&apos;s own, with no row on a larger screen for someone
           who hasn&apos;t pinned any, and a card or an app that&apos;s only
-          for members or admins isn&apos;t there for a visitor: the
-          card&apos;s name tag says so (&ldquo;2 not for visitors&rdquo;), and
-          the top of its settings which they are. On a board for members it counts what
-          they don&apos;t get (&ldquo;2 not for members&rdquo;).
+          for members or admins isn&apos;t there for a visitor. The
+          card&apos;s name tag says who the card is for, where that&apos;s
+          fewer than can open the board (&ldquo;for admins&rdquo;), or how
+          many of its apps aren&apos;t for them (&ldquo;2 not for
+          visitors&rdquo;, or on a board for members &ldquo;2 not for
+          members&rdquo;), and the top of its settings which they are.
           What&apos;s below then moves up to fill the gap, at times in another column, so
           check a board open to everyone with{" "}
           <strong>View as a visitor</strong>.

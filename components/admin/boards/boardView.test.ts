@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { configSchema, newInstance, type Board, type WidgetInstance } from "@/lib/schema";
+import { NO_MEDIA_CARDS } from "@/lib/media-access";
 import type { ResolvedSets } from "@/lib/permissions";
 import type { Audience } from "@/lib/schema/audience";
 import type { Openers } from "@/lib/visibility";
-import { WIDTHS, boardRows, boardsNow, landing, listShows, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, forWhom, keptBack, visitorsHome } from "./boardView";
+import { WIDTHS, boardRows, boardsNow, landing, listShows, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, forWhom, keptBack, reaches, visitorsHome } from "./boardView";
 
 // A board as the Boards & widgets page lists it (#588).
 const config = configSchema.parse({});
@@ -171,31 +172,47 @@ describe("the words for a row", () => {
     expect(kept(apps({}))).toBe("2 not for visitors");
     expect(kept(apps({ group: "media" }))).toBe("B not for visitors");
     expect(kept(apps({ group: "lab" }))).toBe("not for visitors");
+    expect(kept(apps({ group: "media", private: "only" }))).toBe("not for visitors");
+    // Nobody but an admin gets any of it.
+    expect(keptBack(apps({}), { ...items, apps: [app("d", "media", { private: true })] }, { level: "everyone", named: 0 })?.tag).toBe("for admins");
     expect(kept(apps({ private: "hide" }))).toBeNull();
     expect(kept(newInstance("bookmarks", "b"))).toBe("Router not for visitors");
-    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }))).toEqual(["for admins", "for members", null]);
     // A Needs a look card goes by its own Who sees it (#1230).
-    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("attention", "l"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("attention", "l"), visibility }))).toEqual(["for admins", "for members", null]);
     // And one of Home Assistant's sensors (#1233).
-    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("sensors", "s"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("sensors", "s"), visibility }))).toEqual(["for admins", "for members", null]);
     expect([kept(newInstance("notes", "n")), kept(undefined)]).toEqual([null, null]);
     // Nor any card that's set for fewer (#1235); one for everyone still says what of it isn't theirs.
-    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("notes", "n"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
-    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...apps({}), visibility }, "members"))).toEqual(["not for members", "C not for members", "C not for members"]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("notes", "n"), visibility }))).toEqual(["for admins", "for members", null]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...apps({}), visibility }, "members"))).toEqual(["for admins", "C not for members", "C not for members"]);
     // The others that list apps: a status card's are checked alone too.
     const status = (view: "list" | "summary") => ({ ...newInstance("status", "s"), view });
     expect([kept(status("list")), kept(status("summary")), kept(newInstance("favorites", "f"))]).toEqual(["2 not for visitors", null, null]);
     // On a board of members', what they miss; nothing on one that's private.
     expect([kept(apps({}), "members"), kept(apps({ group: "media" }), "members"), kept(apps({ group: "lab" }), "members")]).toEqual(["C not for members", null, "not for members"]);
-    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }, "members"))).toEqual(["not for members", null, null]);
-    expect((["admin", "public"] as const).map((visibility) => kept({ ...newInstance("api", "a"), visibility }))).toEqual(["not for visitors", null]);
-    for (const level of ["some", "admins"] as const) expect([kept(apps({}), level), kept({ ...newInstance("integration", "p"), visibility: "admin" }, level)]).toEqual([null, null]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }, "members"))).toEqual(["for admins", null, null]);
+    expect((["admin", "public"] as const).map((visibility) => kept({ ...newInstance("api", "a"), visibility }))).toEqual(["for admins", null]);
+    // On one for admins and a few more, whether the card is for them; nothing
+    // on one that only admins open.
+    const tile = (visibility: "admin" | "members") => ({ ...newInstance("integration", "p"), visibility });
+    expect([kept(apps({}), "some"), kept(tile("admin"), "some"), kept(tile("members"), "some")]).toEqual([null, "for admins", null]);
+    expect([kept(apps({}), "admins"), kept(tile("admin"), "admins")]).toEqual([null, null]);
     // Which they are, in its settings (#1481), as far as they can be read.
     const all = (many: number, w = apps({})) => keptBack(w, { ...items, apps: [app("a", ""), ...Array.from({ length: many }, (_, i) => app(`s${i + 1}`, "", { private: true }))] }, { level: "everyone", named: 0 })?.all;
     expect([all(2), all(10)]).toEqual(["not for visitors: S1, S2", "not for visitors: S1, S2, S3, S4, S5, S6, S7, S8 and 2 more"]);
-    // A tile for everyone that visitors' permissions don't have.
+  });
+
+  // By their permissions too, as Boards & widgets says it.
+  it("says who gets a tile for everyone that takes a permission to see", () => {
     const tile = { ...newInstance("integration", "p"), visibility: "public" as const };
-    expect(keptBack(tile, { ...items, withheld: ["p"] }, { level: "everyone", named: 0 })).toEqual({ tag: "not for visitors", all: "not for visitors" });
+    const on = (level: Openers["level"], sets: Partial<ResolvedSets>) =>
+      keptBack(tile, { apps: [], bookmarks: [], reach: reaches([tile, newInstance("notes", "n")], NO_MEDIA_CARDS, { everyone: [], members: [], groups: {}, ...sets }) }, { level, named: 0 })?.tag ?? null;
+    const counts = ["counts" as const];
+    expect((["everyone", "members", "some", "admins"] as const).map((l) => on(l, { members: counts }))).toEqual(["for members", null, null, null]);
+    expect((["everyone", "members", "some"] as const).map((l) => on(l, { groups: { ops: counts } }))).toEqual(Array(3).fill("for some groups"));
+    expect(on("everyone", { everyone: counts })).toBeNull();
+    expect(reaches([tile, newInstance("notes", "n")], NO_MEDIA_CARDS, { everyone: [], members: [], groups: {} })).toEqual({ p: "admins" });
   });
 
   // #1250: with no board open to everyone, they get none.
