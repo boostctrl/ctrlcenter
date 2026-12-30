@@ -13,6 +13,7 @@ import {
 } from "@/lib/theme";
 import { buttonClasses } from "@/lib/buttons";
 import { ChipGroup } from "../ChipGroup";
+import { focusWhereLost } from "../focusWhereLost";
 import { OptionCard, OptionGrid } from "./OptionCard";
 import { Slider } from "./Slider";
 
@@ -22,6 +23,9 @@ const onThisSite = (src: string): string => {
   const own = `${window.location.origin}/`;
   return src.toLowerCase().startsWith(own) ? src.slice(own.length - 1) : src;
 };
+
+// Whether what's typed is a color, by any of its names in CSS.
+const isColor = (typed: string) => /^#?([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(typed) || (typeof CSS !== "undefined" && !!CSS.supports?.("color", typed));
 
 const LET_GO = ["mouseup", "dragend", "pointercancel"] as const;
 
@@ -102,11 +106,18 @@ export function WallpaperFields({
   // (#1393): a wrong address, a site that's gone, one that isn't an image.
   // Asked for as the page itself asks for it.
   const [dead, setDead] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!outside) return;
     const picture = new Image();
     picture.onload = () => setDead(null);
-    picture.onerror = () => setDead(outside);
+    picture.onerror = () => {
+      // Blur, Dim and Fit go: the keyboard on one goes to the address, which
+      // says why.
+      if (root.current?.contains(document.activeElement)) focusWhereLost(() => box.current);
+      setDead(outside);
+    };
     picture.src = outside;
     return () => {
       picture.onload = picture.onerror = null;
@@ -128,7 +139,11 @@ export function WallpaperFields({
       return;
     }
     if (!isWallpaperSrc(next)) {
-      setSrcError(`Use an https:// image address${canUpload ? ", an upload" : ""} or a bundled pattern above.`);
+      setSrcError(
+        isColor(next)
+          ? "That's a color, not a picture. For a plain background, pick None above and set Background among the theme's colors."
+          : `Use an https:// image address${canUpload ? ", an upload" : ""} or a bundled pattern above.`
+      );
       return;
     }
     setSrcError(null);
@@ -184,7 +199,7 @@ export function WallpaperFields({
   const bundled = BUNDLED_BACKGROUNDS.find((b) => b.src === value?.src);
   const srcId = `${idPrefix}-src`;
   return (
-    <div className={compact ? "space-y-2" : "grid grid-cols-1 gap-x-6 gap-y-3 @[28rem]:grid-cols-2"}>
+    <div ref={root} className={compact ? "space-y-2" : "grid grid-cols-1 gap-x-6 gap-y-3 @[28rem]:grid-cols-2"}>
       {/* None and the bundled backgrounds (#348): patterns shipped with the
           app, so a wallpaper needs no address or upload. The row is sized by
           its own width, not the viewport: the tile's name is its only
@@ -235,6 +250,7 @@ export function WallpaperFields({
         </label>
         <div className="flex gap-2">
           <input
+            ref={box}
             id={srcId}
             type="url"
             value={src}
@@ -304,7 +320,8 @@ export function WallpaperFields({
           )
         )}
       </div>
-      {value && (
+      {/* Not for one that isn't there (#1480). */}
+      {value && !notLoading && (
         <>
           <div className="space-y-1">
             <div className="flex items-baseline justify-between gap-2">

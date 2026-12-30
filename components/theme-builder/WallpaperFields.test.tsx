@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WallpaperFields } from "./WallpaperFields";
 import type { Wallpaper } from "@/lib/theme";
@@ -99,11 +99,35 @@ describe("WallpaperFields' own image", () => {
     act(() => asked.at(-1)!.onerror!());
     expect(screen.getByRole("alert").textContent).toMatch(/^No picture loads from that address/);
     expect(box.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+    // With nothing there to blur, dim or fit (#1480).
+    expect(screen.queryByRole("slider")).toBeNull();
     await user.clear(box);
     await user.type(box, "https://img.example/sky.jpg");
     await user.tab();
     expect(screen.queryByRole("alert")).toBeNull();
     act(() => asked.at(-1)!.onload!());
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getAllByRole("slider").length).toBe(2);
+    // The keyboard on one that goes is taken to why, and not from anywhere else.
+    act(() => screen.getAllByRole("slider")[0].focus());
+    act(() => asked.at(-1)!.onerror!());
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    act(() => asked.at(-1)!.onload!());
+    box.blur();
+    act(() => asked.at(-1)!.onerror!());
+    await new Promise((r) => setTimeout(r, 250));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  // #1480: it asked for an https:// address, whatever was typed.
+  it("says where a plain color goes, when one is typed as the address", async () => {
+    const user = userEvent.setup();
+    render(<Fields />);
+    const box = screen.getByLabelText<HTMLInputElement>("Your own image");
+    await user.type(box, "#1a2b3c{Enter}");
+    expect(screen.getByRole("alert").textContent).toMatch(/^That's a color, not a picture\./);
+    await user.clear(box);
+    await user.type(box, "sky.jpg{Enter}");
+    expect(screen.getByRole("alert").textContent).toMatch(/^Use an https:\/\/ image address/);
   });
 });

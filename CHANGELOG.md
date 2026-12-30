@@ -157,6 +157,7 @@ what you changed under Permissions doesn't carry back.
 - **The layout editor opened from another page has the keyboard at its start** (#1481), not at the top of the page.
 - **Turning a phone no longer loses the keyboard's place in Admin's lists** (#1313), when it's on a row's arrow or on what removes it.
 - **Offline, My account says it's your name that waits** (#1480), where it repeated the line under it about another change.
+- **A color typed as a wallpaper's address says where a plain background is set** (#1480), and Blur, Dim and Fit wait for an address with a picture.
 
 ### Security
 
