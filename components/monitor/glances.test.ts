@@ -421,6 +421,14 @@ describe("a lighter integration's last day", () => {
     expect(visual([0, 1, 0])).toBeDefined();
   });
 
+  // The line and what it's of took the room of the problem over them.
+  it("gives way to what's wrong", () => {
+    const full = { ...glances, trouble: [{ rule: 0, text: "A disk is nearly full (97%)", names: "/mnt/media", warn: true as const }] };
+    expect(GLANCES.glances(full, NOW).visual).toBeUndefined();
+    // Amber isn't said to anyone else, and nor is its place.
+    expect(PUBLIC_GLANCES.glances(full, NOW).visual).toBeDefined();
+  });
+
   // Its streams over a day say when someone was watching.
   it("is an admin's alone for a media server", () => {
     const emby: LiteSnapshot = { ...glances, fields: [{ label: "Streams", value: "1", number: 1 }], share: null, playing: [{ title: "Dune" }] };

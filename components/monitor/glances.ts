@@ -620,7 +620,9 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   // "1 stream", not "1 streams" (#1159).
   const named = lowerFirst((head?.number === 1 && head.one) || (head?.label ?? ""));
   const caption = perSecond ? `${named} a second` : named;
-  const visual = head ? dayVisual(d, overADay(head)) : undefined;
+  // Not while something's wrong: the line and what it's of took the room of
+  // that, and its page has it.
+  const visual = head && told.length === 0 ? dayVisual(d, overADay(head)) : undefined;
   return {
     center: figure,
     caption: unit.length > 0 ? `${unit.join(" ")} ${caption}` : caption,
