@@ -1,3 +1,4 @@
+import { isExcerpt } from "./feed-excerpt";
 import { readCapped } from "./fetch-body";
 import { fetchFollowing, REDIRECT_REFUSED, RedirectRefused } from "./outside-fetch";
 import { readAnswered, readFailed } from "./failure-log";
@@ -418,24 +419,22 @@ export const MAX_FEED_TEXT_BYTES = 1024 * 1024;
 // words. An element that's there for the full text (content:encoded, Atom's
 // content) is once it says more than the card's own snippet does. RSS's
 // description is more often a summary, so it has to be as long as an article.
-// One that trails off ("… Read more") is a summary however it's carried,
-// unless there's a good deal of it.
-const TRAILS_OFF = /(?:\u2026|\.\.\.)\s*[\])]?\s*(?:(?:read|continue|see) [^.]{0,60})?$/i;
+// One that ends in a way to the rest is a summary however it's carried,
+// unless there's a good deal of it (lib/feed-excerpt.ts).
 type Body = { text: string; html: boolean; only: boolean };
-function isWhole({ text, html, only }: Body): boolean {
-  const words = html ? htmlText(text) : text.trim();
-  if (words.length <= (only ? SUMMARY_MAX_CHARS : 1_000)) return false;
-  return words.length > 2_000 || !TRAILS_OFF.test(words.slice(-100));
+function isWhole(body: Body, link: string): boolean {
+  const words = body.html ? htmlText(body.text) : body.text.trim();
+  return words.length > (body.only ? SUMMARY_MAX_CHARS : 1_000) && !isExcerpt(body, words, link, htmlText);
 }
 
 // The first of an entry's bodies that's the whole story, as it's kept, or
 // null when none is or the feed has no room left for it.
-function keepText(bodies: (Body | null)[], room: number, lang: string): FeedText | null {
+function keepText(bodies: (Body | null)[], link: string, room: number, lang: string): FeedText | null {
   for (const body of bodies) {
     if (!body) continue;
     // A character is a byte at least, so no more than this can be kept.
     const clipped = { ...body, text: body.text.slice(0, MAX_TEXT_BYTES) };
-    if (!isWhole(clipped)) continue;
+    if (!isWhole(clipped, link)) continue;
     const bytes = Buffer.from(clipped.text);
     let end = Math.min(bytes.length, MAX_TEXT_BYTES);
     // Not in the middle of a character.
@@ -561,7 +560,7 @@ export function readXmlFeed(xml: string): ParsedFeed {
       ? [atomBody(content)]
       : [encoded, bodyHtml].map((b, n): Body | null => (b === null ? null : { text: carriedHtml(b), html: true, only: n === 0 }));
     const saidIn = langOf(attrOf(content?.attrs ?? "", "xml:lang")) || lang;
-    const text = items.length < READING_PER_FEED ? keepText(bodies, room, saidIn) : null;
+    const text = items.length < READING_PER_FEED ? keepText(bodies, url, room, saidIn) : null;
     const author = isAtom
       ? atomAuthor(body, bodyLower)
       : authorName(titleText(firstTag(body, bodyLower, "dc:creator") ?? "")) || authorName(titleText(firstTag(body, bodyLower, "author") ?? ""));
@@ -679,7 +678,7 @@ export function readJsonFeed(body: string): ParsedFeed | null {
       (typeof it.content_html === "string" ? firstImg(it.content_html, url) : "");
     const bodies = [it.content_html, it.content_text].map((b, n): Body | null => (typeof b === "string" ? { text: b, html: n === 0, only: true } : null));
     const saidIn = langOf(plain(it.language)) || langOf(plain(d.language));
-    const text = items.length < READING_PER_FEED ? keepText(bodies, room, saidIn) : null;
+    const text = items.length < READING_PER_FEED ? keepText(bodies, url, room, saidIn) : null;
     const author = authorOf(it) || everyones;
     const item: FeedItem = {
       title,
