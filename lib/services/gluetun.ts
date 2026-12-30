@@ -54,6 +54,8 @@ export type GluetunSnapshot = {
   // Attached by lib/monitor.ts when a qBittorrent runs behind this tunnel
   // and its own snapshot was read.
   guarding?: GuardedClient;
+  // On its page, the name of that qBittorrent while it can't be read.
+  guardingUnread?: string;
 };
 
 // --- Raw API shapes (only the fields the snapshot uses) ---

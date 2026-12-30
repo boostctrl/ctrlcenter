@@ -74,6 +74,19 @@ describe("a Gluetun's detail (#205)", () => {
     expect(second?.service === "gluetun" && second.data?.guarding).toMatchObject({ id: "qb-2", label: "qBittorrent 2", address: { v4: "198.51.100.7" } });
     const none = await getServiceDetail("vpn", list({ guards: false }), false);
     expect(none?.service === "gluetun" && none.data && "guarding" in none.data).toBe(false);
+    expect(none?.service === "gluetun" && none.data && "guardingUnread" in none.data).toBe(false);
+  });
+
+  // Its page said no qBittorrent was set to run behind it.
+  it("names one that's set and can't be read, but not one that's off", async () => {
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => (String(input).includes("//qb.local") ? Promise.reject(new TypeError("fetch failed")) : answer(input))));
+    const down = await getServiceDetail("vpn", list(), false);
+    expect(down).toMatchObject({ error: null, data: { tunnel: "running", guardingUnread: "qBittorrent" } });
+    expect(down?.service === "gluetun" && down.data?.guarding).toBeUndefined();
+    const off = list({ guards: "qb" }).map((i) => (i.id === "qb" ? { ...i, enabled: false } : i));
+    const unset = await getServiceDetail("vpn", off, false);
+    expect(unset?.service === "gluetun" && unset.data && "guardingUnread" in unset.data).toBe(false);
   });
 
   it("offers no link to open: its address is an API, not a page", async () => {

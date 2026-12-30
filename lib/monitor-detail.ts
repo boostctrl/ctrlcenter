@@ -122,12 +122,14 @@ export async function getServiceDetail(
   // was exposed once the VPN had come back at another address.
   const guarded = async (data: unknown): Promise<unknown> => {
     if (integration.type !== "gluetun") return data;
-    const { guarding: _old, ...tunnel } = data as DetailData["gluetun"];
-    void _old;
+    const { guarding: _old, guardingUnread: _unread, ...tunnel } = data as DetailData["gluetun"];
+    void [_old, _unread];
     const behind = guardedBy(integration, integrations);
     const client = behind ? guardedClient((await getMonitorSnapshot([behind], actionsEnabled))[0]) : null;
     // Named as the whole list names it ("qBittorrent 2").
-    return client ? { ...tunnel, guarding: { ...client, label: integrationLabels(integrations)[client.id] } } : tunnel;
+    const label = behind ? integrationLabels(integrations)[behind.id] : "";
+    if (client) return { ...tunnel, guarding: { ...client, label } };
+    return behind && isServiceConfigured(behind) ? { ...tunnel, guardingUnread: label } : tunnel;
   };
   try {
     const data = await SERVICES[integration.type].detail(resolved);
