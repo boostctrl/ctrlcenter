@@ -30,7 +30,7 @@ export const speedtest = defineLite({
   // speeds: its fields are then empty. `healthy` is null without
   // thresholds set.
   health: [
-    { from: "latest", path: "$.data.status", test: '== "failed"', says: "The last speed test failed", well: "The last speed test didn't fail" },
+    { from: "latest", path: "$.data.status", test: '== "failed"', says: "The last speed test failed", well: "The last speed test didn't fail", names: "{data.message}", known: "{status}" },
     // Where the thresholds are set, which nothing here offers (#916).
     { from: "latest", path: "$.data.healthy", test: "== false", says: "The last test was below the thresholds set in Speedtest Tracker", well: "The last test wasn't below a threshold set in Speedtest Tracker" },
   ],

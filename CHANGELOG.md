@@ -62,7 +62,7 @@ here.
 - **The theme builder says more** (#1371): that the site's look changes by day and night, and which scene a theme came with, as Admin's theme editor does now too.
 - **Moving in from Homepage** (#1419) also brings its Gotify, What's Up Docker, Paperless-ngx, FreshRSS, Navidrome and PeaNUT widgets, and says what's left to add where Homepage signed in another way.
 - **A long board takes fewer steps to arrange** (#1313): a card's *More* sends it straight to the top or the end, and copies several at once. On an upright tablet, what phones leave out is beside the phone, in a drag's reach.
-- **More problems say what they're about** (#1442): Prowlarr's failing indexers, SABnzbd's warnings, Syncthing's errors and the disks Glances finds nearly full, on their cards and in their alerts. Only an admin is told which.
+- **More problems say what they're about** (#1442): Prowlarr's failing indexers, SABnzbd's warnings, Syncthing's errors, the disks Glances finds nearly full and why Speedtest Tracker's last test failed, on their cards and in their alerts. Only an admin is told which.
 - **An integration's name in the search leads to its page** (#1442), with its settings next in the list. *Sonarr API key* still opens those at the key.
 
 ### Fixed

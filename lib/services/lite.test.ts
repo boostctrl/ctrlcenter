@@ -524,6 +524,13 @@ describe("what its page alone is given", () => {
     expect(mapLitePage(thing, { main: { all: [{ up: true }, { up: false }] } }).listed).toBeUndefined();
   });
 
+  // Its API has the reason in the result's own data (RunSpeedtestJob.php).
+  it("says why the last speed test failed, and tells it by that it did", () => {
+    const answers = { latest: { data: { status: "failed", healthy: null, data: { type: "log", level: "error", message: "Cannot open socket: Timeout occurred in connect." } } } };
+    expect(mapLitePage(LITE_CATALOG.speedtest, answers).found[0].names).toEqual(["Cannot open socket: Timeout occurred in connect."]);
+    expect(mapLiteSnapshot(LITE_CATALOG.speedtest, answers).trouble).toEqual([expect.objectContaining({ text: "The last speed test failed", known: ["failed"] })]);
+  });
+
   it("names by another request only what a rule it's for found, and nothing where that didn't answer", () => {
     const page = mapLitePage(thing, { main: { failing: 2 } });
     const which = [{ name: "a", ok: false, why: "timed out" }, { name: "b", ok: false }, { name: "c", ok: true }];
