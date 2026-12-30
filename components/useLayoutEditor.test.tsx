@@ -97,6 +97,21 @@ describe("useLayoutEditor", () => {
     expect(spans()).toEqual([8, 6]);
   });
 
+  // #1481: a drag that made one wider and came back stopped at its kind's least.
+  it("lets a drag take a narrow card back to where it began", () => {
+    const narrow = { id: "rules", type: "notes" as const, span: 3, hidden: false };
+    const { result } = renderHook(() =>
+      useLayoutEditor({ boardId: "home", isHome: true, canEdit: true, initial: { ...initial, sections: [narrow] }, editing: true, setEditing: () => {}, gridRef: { current: null } })
+    );
+    const to = (span: number, from?: number) => {
+      act(() => result.current.setWidgetSpan("rules", span, from));
+      return spanOf(result.current.layout, "rules");
+    };
+    expect([to(10, 3), to(3, 3)]).toEqual([10, 3]);
+    // Let go of wider, it's any other card of its kind.
+    expect([to(10, 3), to(3)]).toEqual([10, 6]);
+  });
+
   it("ignores Escape while a resize drag or a held stepper is in progress (#400)", () => {
     const { result, setEditing } = setup();
     act(() => result.current.gesture.begin());

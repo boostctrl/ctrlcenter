@@ -2,7 +2,8 @@ import { expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 
 const favorites: string[] = [];
-vi.mock("../PrefsProvider", () => ({ useFavorites: () => ({ favorites }) }));
+const hiddenApps = new Set<string>();
+vi.mock("../PrefsProvider", () => ({ useFavorites: () => ({ favorites }), useMyDashboard: () => ({ hiddenApps }) }));
 const { default: PlaceNote } = await import("./PlaceNote");
 
 // #1343: a board with nothing but Favorites is empty for whoever has none.
@@ -16,4 +17,7 @@ it("is left out for someone with favorites pinned, where that's what it goes by"
   expect([said(), said(true), said(true, "Only admins")]).toEqual([", Empty", ", Empty", ", Empty"]);
   favorites.push("plex");
   expect([said(), said(true), said(true, "Only admins")]).toEqual([", Empty", "", ", Only admins"]);
+  // Pinned and hidden, it isn't among them.
+  hiddenApps.add("plex");
+  expect(said(true)).toBe(", Empty");
 });

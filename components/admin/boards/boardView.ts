@@ -141,29 +141,37 @@ export const forWhom = (w: { type: string; visibility?: string } | undefined): s
 
 // What of a card isn't for those its board is open to, for its tag in the
 // layout editor (#1250): visitors on a public one, members on one of theirs.
-// The whole of a card that's set for others, or how many of the apps or bookmarks it lists. Nothing
-// where they get all of it, nor on a board only admins and those they've named
-// open. `pins`: the apps on Favorites; `checked`: the ids of those a status
-// card is about.
-type Kept = Pick<AppItem, "private" | "audience">;
+// The whole of a card that's set for others, or which of the apps or bookmarks
+// it lists (#1481: it said how many), one by its name on the tag, and all of
+// them, `all`, in its settings. Nothing where they get all of it, nor on a
+// board only admins and those they've named open, nor of Favorites, whose pins
+// are each person's own. `checked`: the ids of the apps a status card is about;
+// `withheld`: the cards of the board they don't get at all, by what their
+// permissions give them too.
+type Kept = Pick<AppItem, "private" | "audience" | "name">;
+type KeptBack = { tag: string; all: string };
+const NAMED_MOST = 8;
 export function keptBack(
-  w: PublicInstance | undefined,
-  { apps, bookmarks, pins = [], checked = [] }: { apps: readonly (Kept & Pick<AppItem, "id" | "group" | "tags" | "onBoards" | "url">)[]; bookmarks: readonly (Kept & Pick<BookmarkItem, "group">)[]; pins?: readonly Kept[]; checked?: readonly string[] },
+  w: (PublicInstance & { id?: string }) | undefined,
+  { apps, bookmarks, checked = [], withheld = [] }: { apps: readonly (Kept & Pick<AppItem, "id" | "group" | "tags" | "onBoards" | "url">)[]; bookmarks: readonly (Kept & Pick<BookmarkItem, "group">)[]; checked?: readonly string[]; withheld?: readonly string[] },
   { level }: Openers
-): string | null {
+): KeptBack | null {
   if (level !== "everyone" && level !== "members") return null;
   const members = level === "members";
   const words = members ? "not for members" : "not for visitors";
   // An admin's page has it as stored.
   const { visibility = "public" } = (w ?? {}) as { visibility?: string };
-  if (visibility !== "public" && !(members && visibility === "members")) return words;
+  const whole = { tag: words, all: words };
+  if ((w?.id && withheld.includes(w.id)) || (visibility !== "public" && !(members && visibility === "members"))) return whole;
   const kept = (items: readonly Kept[]) => {
-    const count = items.filter((i) => i.private && !(members && i.audience?.members)).length;
-    return count === 0 ? null : count === items.length ? words : `${count} ${words}`;
+    const names = items.filter((i) => i.private && !(members && i.audience?.members)).map((i) => i.name);
+    if (names.length === 0) return null;
+    if (names.length === items.length) return whole;
+    const more = names.length > NAMED_MOST ? ` and ${names.length - NAMED_MOST} more` : "";
+    return { tag: `${names.length === 1 ? names[0] : names.length} ${words}`, all: `${words}: ${names.slice(0, NAMED_MOST).join(", ")}${more}` };
   };
   if (w?.type === "apps") return kept(apps.filter((a) => appMatches(a, w.filter)));
   if (w?.type === "bookmarks") return kept(bookmarks.filter((b) => !w.filter.group || b.group === w.filter.group));
-  if (w?.type === "favorites") return kept(pins);
   // As a line it only names the ones that are down.
   if (w?.type === "status" && w.view === "list") return kept(apps.filter((a) => checked.includes(a.id)));
   return null;

@@ -155,6 +155,7 @@ export default function Dashboard({
   full,
   notOffered,
   templates,
+  withheld,
   widgets,
   phone,
   areas,
@@ -194,6 +195,9 @@ export default function Dashboard({
   notOffered?: readonly string[];
   // What each board template would make here (#1294), for the board menu.
   templates?: TemplateLooks;
+  // The cards none of those the board is open to get (#1481): visitors of a
+  // public one, members of one of theirs.
+  withheld?: readonly string[];
   // The board's resolved widget arrangement (order + span + hidden).
   widgets: LayoutWidget[];
   // A phone's own arrangement of it (#828), of the cards above alone.
@@ -407,9 +411,8 @@ export default function Dashboard({
 
 
   // Pinned apps, in pin order, dropping any that no longer exist or are
-  // checks alone, on no board (#662), and any this person hid: hiding
-  // unpins, but two devices, one pinning offline while the other hid it,
-  // could leave one pinned and hidden (#1056), shown here and under Hidden.
+  // checks alone, on no board (#662), and any this person hid, whose pin is
+  // kept for when they show it again (#1481).
   const favoriteApps = useMemo(() => {
     const byId = new Map(boardApps(apps).map((a) => [a.id, a]));
     return favorites
@@ -462,7 +465,7 @@ export default function Dashboard({
   // Who opens it, whom Customize's side that isn't Just for me is for.
   const editorBoard = boards.find((b) => b.id === boardId);
   const who = editorBoard ? boardOpeners(editorBoard) : undefined;
-  const keptOf = ({ id }: LayoutWidget) => (who ? keptBack(data.instances[id], { ...data, pins: favoriteApps, checked: data.statusApps[id] }, who) : null);
+  const keptOf = ({ id }: LayoutWidget) => (who ? keptBack(data.instances[id], { ...data, checked: data.statusApps[id], withheld }, who) : null);
 
   // Why a widget's cell is empty right now — shown in its edit-mode placeholder.
   const emptyReason = ({ id, type }: LayoutWidget): string => {
@@ -1743,7 +1746,7 @@ export default function Dashboard({
             key={panelWidget.id}
             id={panelWidget.id}
             label={labelFor(panelWidget)}
-            kept={panelWidget.hidden ? null : keptOf(panelWidget)}
+            kept={panelWidget.hidden ? null : (keptOf(panelWidget)?.all ?? null)}
             leaveRef={leaveRef}
             onHeld={heldPanel}
             onStay={stay}

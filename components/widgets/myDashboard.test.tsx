@@ -80,7 +80,7 @@ function Board() {
   const ctx = {
     data,
     editing: false,
-    favoriteApps: apps.filter((a) => favorites.includes(a.id)),
+    favoriteApps: apps.filter((a) => favorites.includes(a.id) && !hiddenApps.has(a.id)),
     hasApps: true,
     boardTitle: null,
     firstAppsId: "media",
@@ -192,7 +192,7 @@ describe("hiding from your dashboard (#643)", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
-  it("unpins an app it hides", async () => {
+  it("leaves an app it hides out of the favorites, and brings it back pinned (#1481)", async () => {
     const user = userEvent.setup();
     mount();
     await user.click(customize());
@@ -201,8 +201,13 @@ describe("hiding from your dashboard (#643)", () => {
     // The favorites' own card has its star, not a hide badge.
     expect(screen.getAllByRole("button", { name: "Hide Plex" })).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Hide Plex" }));
-    expect(JSON.parse(localStorage.getItem("ctrlcenter:favorites")!)).toEqual([]);
     screen.getByText(/No favorites pinned/);
+    // Out of sight, a P on its faded tile doesn't unpin it.
+    screen.getByRole("link", { name: "Plex" }).focus();
+    await user.keyboard("p");
+    await user.click(screen.getByRole("button", { name: "Back to the site's layout, on every board" }));
+    expect(screen.queryByText(/No favorites pinned/)).toBeNull();
+    expect(JSON.parse(localStorage.getItem("ctrlcenter:favorites")!)).toEqual(["plex"]);
   });
 
   it("hides a whole group, and counts it with the apps as a card (#1392)", async () => {

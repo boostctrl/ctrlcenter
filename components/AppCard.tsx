@@ -104,7 +104,7 @@ export default function AppCard({
           {...link}
           aria-keyshortcuts="P"
           onKeyDown={(e) => {
-            if ((e.key === "p" || e.key === "P") && !locked && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            if ((e.key === "p" || e.key === "P") && !locked && !hidden && !e.ctrlKey && !e.metaKey && !e.altKey) {
               e.preventDefault();
               pressAway(e.currentTarget, 'a[aria-keyshortcuts="P"]', () => toggleFavorite(app.id));
             }

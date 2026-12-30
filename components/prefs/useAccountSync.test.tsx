@@ -1332,7 +1332,7 @@ describe("a waiting change to your dashboard, merged (#1056)", () => {
     expect(result.current.state).toBe("saving");
     // Changed from what was sent, at the time before the merge, so the
     // account merges it rather than taking this page's list over Mealie.
-    answer = (b) => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: mergeDashboardPref(true, b.base![FAV], b.values[FAV], both, null)! }, changed: { [FAV]: 400 } });
+    answer = (b) => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: mergeDashboardPref(true, b.base![FAV], b.values[FAV], both)! }, changed: { [FAV]: 400 } });
     await act(() => flushAccountPrefs());
     expect(bodies.at(-1)).toEqual({ values: { [FAV]: list("plex", "jellyfin", "nas") }, base: { [FAV]: list("plex", "jellyfin") }, at: { [FAV]: 100 }, fresh: [FAV] });
     expect(localStorage.getItem(FAV)).toBe(list("plex", "mealie", "jellyfin", "nas"));
@@ -1357,7 +1357,7 @@ describe("a waiting change to your dashboard, merged (#1056)", () => {
     let theirs = list("plex", "mealie");
     let time = 300;
     answer = (b) => {
-      if (time > b.at![FAV]) theirs = mergeDashboardPref(true, b.base![FAV], b.values[FAV], theirs, null)!;
+      if (time > b.at![FAV]) theirs = mergeDashboardPref(true, b.base![FAV], b.values[FAV], theirs)!;
       else theirs = b.values[FAV]!;
       time += 100;
       return Response.json({ ok: true, conflicts: {}, merged: { [FAV]: theirs }, changed: { [FAV]: time } });
@@ -1382,7 +1382,7 @@ describe("a waiting change to your dashboard, merged (#1056)", () => {
     await offlinePin(result);
     localStorage.setItem(FAV, list("plex"));
     act(() => result.current.changed());
-    answer = (b) => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: mergeDashboardPref(true, b.base![FAV], b.values[FAV], list("plex", "jellyfin"), null)! }, changed: { [FAV]: 300 } });
+    answer = (b) => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: mergeDashboardPref(true, b.base![FAV], b.values[FAV], list("plex", "jellyfin"))! }, changed: { [FAV]: 300 } });
     await act(() => flushAccountPrefs());
     expect(bodies.at(-1)!.values).toEqual({ [FAV]: list("plex") });
     expect(localStorage.getItem(FAV)).toBe(list("plex"));

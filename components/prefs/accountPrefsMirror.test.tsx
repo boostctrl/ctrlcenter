@@ -346,14 +346,14 @@ describe("bringing an account's preferences in (#637)", () => {
       expect(localStorage.getItem(FAV)).toBe(list("mealie"));
     });
 
-    it("merges the dashboard first, so merged favorites leave out what it comes to hide", () => {
+    it("merges favorites and the dashboard, keeping the pin of an app it comes to hide (#1481)", () => {
       localStorage.setItem(FAV, list("plex", "nas"));
       localStorage.setItem(DASH, board({ hiddenApps: ["mealie"], start: "media" }));
       waiting([FAV, DASH], { [FAV]: list("plex"), [DASH]: board({ start: "home" }) }, { [FAV]: 100, [DASH]: 100 });
       const account = { [FAV]: list("plex", "mealie"), [DASH]: board({ hiddenGroups: ["media"], start: "kitchen" }) };
       load("sam", account, { changed: { [FAV]: 200, [DASH]: 200 } });
       expect(JSON.parse(localStorage.getItem(DASH)!)).toEqual({ hiddenApps: ["mealie"], hiddenGroups: ["media"], start: "kitchen" });
-      expect(localStorage.getItem(FAV)).toBe(list("plex", "nas"));
+      expect(localStorage.getItem(FAV)).toBe(list("plex", "mealie", "nas"));
       expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toMatchObject({ keys: [FAV, DASH], at: { [FAV]: 200, [DASH]: 200 } });
     });
 

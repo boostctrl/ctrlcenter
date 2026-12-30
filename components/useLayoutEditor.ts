@@ -734,8 +734,10 @@ export function useLayoutEditor({
     );
     mutateSections((sections) => sections.map((w) => ({ ...w, ...next.get(w.id) })));
   };
-  const setWidgetSpan = (key: string, span: number) =>
-    editSelected(key, (w) => ({ ...w, span: spanWithin(span, w.span, w.type) }));
+  // `from`: the width a drag took it from, which it may go back to in the same
+  // go, however narrow for its kind (#1481).
+  const setWidgetSpan = (key: string, span: number, from?: number) =>
+    editSelected(key, (w) => ({ ...w, span: spanWithin(span, (w.id === key && from) || w.span, w.type) }));
   // Cards per row for the card-grid widgets; undefined returns to auto.
   const setWidgetCards = (key: string, cards: number | undefined) =>
     editWidget(key, (w) => withOptional(w, "cards", cards));

@@ -382,9 +382,11 @@ describe("WidgetFrame", () => {
 
   // #1250: an app only for members looked like any other.
   it("says on its tag what a visitor doesn't get, and to a screen reader", () => {
-    const { card } = frame({ kept: "2 not for visitors" });
+    const { card } = frame({ kept: { tag: "2 not for visitors", all: "not for visitors: Plex, NAS" } });
     expect(card.textContent).toContain("Notes· 2 not for visitors");
     expect(card.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)?.textContent)).toContain("· 2 not for visitors");
+    // Which they are, under a pointer (#1481).
+    expect(card.querySelector("[title^='Not for']")!.getAttribute("title")).toBe("Not for visitors: Plex, NAS");
   });
 
   describe("puts its toolbar", () => {

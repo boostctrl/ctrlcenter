@@ -298,11 +298,7 @@ export function mirrorAccountPrefs(
       const newer = (k: string) => (timed(k) ? (times[k] as number) > (at[k] as number) : k in base && base[k] !== held(k));
       // What's left to send, from what and when.
       const left: Record<string, { base?: unknown; at?: unknown }> = {};
-      // What this browser will hold for the dashboard, whose hidden apps
-      // merged favorites leave out: so the dashboard goes first.
-      const dashboardHere = () => (dashboardKey in merged ? merged[dashboardKey] : dashboardKey in left ? here(dashboardKey) : held(dashboardKey));
-      const order = unsent.filter((k) => k !== favoritesKey).concat(unsent.filter((k) => k === favoritesKey));
-      for (const k of order) {
+      for (const k of unsent) {
         if (lost.indexOf(k) >= 0) {
           replaced.push(k);
           // Which choices, as the page that sent it worked out from what it
@@ -312,7 +308,7 @@ export function mirrorAccountPrefs(
         if (settled(k)) continue;
         if (!newer(k)) left[k] = { base: base[k], at: at[k] };
         else if (timed(k) && k in base && (k === favoritesKey || k === dashboardKey)) {
-          const m = merge(k === favoritesKey, text(base[k]), here(k), held(k), dashboardHere());
+          const m = merge(k === favoritesKey, text(base[k]), here(k), held(k));
           if (k === dashboardKey && choose(dropped(text(base[k]), here(k), m), m) && replaced.indexOf(k) < 0) replaced.push(k);
           // All of it the account has already: settled.
           if (m === held(k)) continue;

@@ -222,9 +222,7 @@ export function patchAccountPrefsFrom(
       if (typeof v === "string") next[k] = v;
       else delete next[k];
     };
-    // The dashboard before favorites, which leave out what it comes to hide.
-    const keys = Object.keys(changes).sort((a, b) => Number(a === FAVORITES_KEY) - Number(b === FAVORITES_KEY));
-    for (const k of keys) {
+    for (const k of Object.keys(changes)) {
       if (!isAccountPrefKey(k)) continue;
       const v = changes[k];
       const held = next[k] ?? null;
@@ -233,7 +231,7 @@ export function patchAccountPrefsFrom(
       const timed = typeof time === "number" && typeof at[k] === "number";
       const newer = timed ? time > at[k] : k in base && held !== base[k] && !fresh.includes(k);
       if (newer && timed && k in base && (k === FAVORITES_KEY || k === DASHBOARD_KEY)) {
-        merged[k] = mergeDashboardPref(k === FAVORITES_KEY, base[k], v, held, next[DASHBOARD_KEY] ?? null, fresh.includes(k));
+        merged[k] = mergeDashboardPref(k === FAVORITES_KEY, base[k], v, held, fresh.includes(k));
         if (k === DASHBOARD_KEY && droppedChoices(base[k], v, merged[k]).length > 0) replaced.push(k);
         set(k, merged[k]);
       } else if (newer) conflicts[k] = held;

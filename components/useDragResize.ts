@@ -140,7 +140,8 @@ export function useDragResize({
 }: {
   span: number;
   height: number | undefined;
-  onSpan: (span: number) => void;
+  // `from`: how wide it was as the drag began.
+  onSpan: (span: number, from: number) => void;
   onHeight: (height: number | undefined) => void;
 }) {
   // The cell's root (its parent is the grid — used to size a column) and the
@@ -198,7 +199,7 @@ export function useDragResize({
       if (nextSpan === curSpan && nextHeight === curHeight) return;
       // Drawn and laid out at once (useGridLayout), to be measured.
       flushSync(() => {
-        if (nextSpan !== curSpan) onSpan(nextSpan);
+        if (nextSpan !== curSpan) onSpan(nextSpan, span);
         if (nextHeight !== curHeight) onHeight(nextHeight);
       });
       [curSpan, curHeight] = [nextSpan, nextHeight];
@@ -223,7 +224,7 @@ export function useDragResize({
       // Each card its own size, where several were sized together (#830).
       if (gesture.restore) gesture.restore();
       else {
-        if (curSpan !== span) onSpan(span);
+        if (curSpan !== span) onSpan(span, span);
         if (curHeight !== height) onHeight(height);
       }
       up();

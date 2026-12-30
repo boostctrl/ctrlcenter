@@ -397,7 +397,7 @@ describe("merging a waiting change to your dashboard (#1056)", () => {
     expect(unstamped).toMatchObject({ conflicts: { [FAV]: list("mealie") }, merged: {} });
   });
 
-  it("merges the rest of the dashboard, and leaves out of merged favorites what it comes to hide", async () => {
+  it("merges the rest of the dashboard, and keeps the pin of an app it comes to hide (#1481)", async () => {
     const board = (d: Record<string, unknown>) => JSON.stringify({ hiddenApps: [], hiddenGroups: [], ...d });
     await replaceAccountPrefs("sam", { [FAV]: list("plex"), [DASH]: board({ start: "home" }) });
     const seen = (await readStoredPrefs("sam"))!.changed;
@@ -412,8 +412,7 @@ describe("merging a waiting change to your dashboard (#1056)", () => {
       { [FAV]: seen[FAV]!, [DASH]: seen[DASH]! }
     );
     expect(JSON.parse(res.values[DASH]!)).toEqual({ hiddenApps: ["mealie"], hiddenGroups: ["media", "network"], start: "kitchen" });
-    // Mealie, hidden, is unpinned.
-    expect(res.values[FAV]).toBe(list("plex", "nas"));
+    expect(res.values[FAV]).toBe(list("plex", "mealie", "nas"));
     expect(Object.keys(res.merged).sort()).toEqual([DASH, FAV]);
     // The laptop's start board wasn't kept, and the answer says so.
     expect(res.replaced).toEqual([DASH]);

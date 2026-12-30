@@ -50,6 +50,7 @@ here.
 - **Monitors lists what's down first** (#1479), and a name shared by two cards says which is which on *My board*: *Weather, now* and *Weather, 7 days*. On a wall screen, the first press of Tab reaches the way out.
 - **A tall sun, moon and holidays card lists up to six holidays** (#1261) on a large screen. Its times name their clock where that can't be the place's own, its settings say when no place is chosen, and a kiosk says how much of the moon is lit.
 - **A board template shows its cards before you make the board** (#1294), says whose calendar it takes, and asks who sees Media's tiles. On *Boards & widgets*, the widgets on no board have a list of their own, and *Remove all* clears it.
+- **A pinned app you hide keeps its pin** (#1481): it leaves your favorites while it's hidden, and *Show*, or *Back to the site's layout*, puts it back among them. A card's settings in the layout editor end with *Close*, beside the editor's own *Done*.
 
 ### Fixed
 

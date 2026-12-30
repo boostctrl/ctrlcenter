@@ -4,11 +4,10 @@ import { droppedChoices, droppedPrefs, mergeDashboardPref, sinceSent } from "./a
 // #1056: Jellyfin pinned on a laptop offline, then Mealie on the phone: the
 // laptop's change, older, lost to the phone's list, and Jellyfin went.
 const list = (...ids: string[]) => JSON.stringify(ids);
-const favorites = (base: string | null, mine: string | null, theirs: string | null, dashboard: string | null = null) =>
-  mergeDashboardPref(true, base, mine, theirs, dashboard);
+const favorites = (base: string | null, mine: string | null, theirs: string | null) => mergeDashboardPref(true, base, mine, theirs);
 const board = (d: Record<string, unknown>) => JSON.stringify({ hiddenApps: [], hiddenGroups: [], ...d });
 const dashboard = (base: string | null, mine: string | null, theirs: string | null) => {
-  const out = mergeDashboardPref(false, base, mine, theirs, null);
+  const out = mergeDashboardPref(false, base, mine, theirs);
   return out === null ? null : JSON.parse(out);
 };
 
@@ -34,12 +33,6 @@ describe("merging favorites three ways (#1056)", () => {
   it("keeps the account's order: a reorder made here is lost", () => {
     const theirs = list("a", "b", "c", "d");
     expect(favorites(list("a", "b", "c"), list("c", "b", "a"), theirs)).toBe(theirs);
-  });
-
-  it("leaves out an app the dashboard hides, as hiding unpins", () => {
-    expect(favorites(list(), list("nas"), list("plex"), board({ hiddenApps: ["nas"] }))).toBe(list("plex"));
-    // Hidden on the other device, still pinned there too.
-    expect(favorites(list("plex"), list("plex", "nas"), list("plex", "mealie"), board({ hiddenApps: ["mealie"] }))).toBe(list("plex", "nas"));
   });
 
   it("reads none, or what isn't a list, as nothing pinned", () => {
@@ -84,7 +77,7 @@ describe("merging the rest of the dashboard (#1056)", () => {
   // #1110: a start board chosen on this page isn't undone by one it hadn't
   // heard of yet; what's hidden is merged either way.
   it("keeps a choice made here just now, and only one that was", () => {
-    const latest = (mine: string) => JSON.parse(mergeDashboardPref(false, board({ start: "home" }), mine, board({ start: "kitchen", hiddenApps: ["nas"] }), null, true)!);
+    const latest = (mine: string) => JSON.parse(mergeDashboardPref(false, board({ start: "home" }), mine, board({ start: "kitchen", hiddenApps: ["nas"] }), true)!);
     expect(latest(board({ start: "media" }))).toEqual({ hiddenApps: ["nas"], hiddenGroups: [], start: "media" });
     expect(latest(board({ start: "home", hiddenApps: ["plex"] }))).toEqual({ hiddenApps: ["nas", "plex"], hiddenGroups: [], start: "kitchen" });
   });
@@ -126,9 +119,9 @@ describe("merging the rest of the dashboard (#1056)", () => {
 
   it("gives back the account's own when it has it all, and none for nothing hidden or chosen", () => {
     const theirs = JSON.stringify({ start: "kitchen", hiddenGroups: ["g"], hiddenApps: ["a"] });
-    expect(mergeDashboardPref(false, board({}), board({ hiddenApps: ["a"] }), theirs, null)).toBe(theirs);
-    expect(mergeDashboardPref(false, board({ hiddenApps: ["a"] }), null, board({ hiddenApps: ["a"] }), null)).toBeNull();
-    expect(mergeDashboardPref(false, board({ hiddenApps: ["a"] }), board({}), null, null)).toBeNull();
+    expect(mergeDashboardPref(false, board({}), board({ hiddenApps: ["a"] }), theirs)).toBe(theirs);
+    expect(mergeDashboardPref(false, board({ hiddenApps: ["a"] }), null, board({ hiddenApps: ["a"] }))).toBeNull();
+    expect(mergeDashboardPref(false, board({ hiddenApps: ["a"] }), board({}), null)).toBeNull();
   });
 
   it("runs as script on its own, with nothing from outside it", () => {
@@ -141,7 +134,7 @@ describe("merging the rest of the dashboard (#1056)", () => {
 // and the page said only "Saved to your account".
 describe("knowing a single choice made here wasn't kept", () => {
   const base = board({ start: "home", mine: ["clock"] });
-  const merged = (mine: string, theirs: string) => mergeDashboardPref(false, base, mine, theirs, null);
+  const merged = (mine: string, theirs: string) => mergeDashboardPref(false, base, mine, theirs);
 
   it("says so when both changed the start board or My board, and the account's stayed", () => {
     const mine = board({ start: "media" });

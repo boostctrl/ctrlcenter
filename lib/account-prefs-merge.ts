@@ -11,8 +11,7 @@
 //   what was pinned here that it doesn't have yet, in this device's order.
 //   An unpin removes the app even where the other device still has it
 //   pinned, as that device didn't touch it; a pin made on both appears
-//   once; the account's order wins, so a reorder made here is lost. None
-//   that `dashboard` hides: hiding an app unpins it.
+//   once; the account's order wins, so a reorder made here is lost.
 // - The dashboard: hidden apps and hidden groups the same way, as sets.
 //   The start board and My board are single choices: the account's stays
 //   if both changed it, otherwise whichever side changed. But one chosen
@@ -30,7 +29,6 @@ export function mergeDashboardPref(
   base: string | null,
   mine: string | null,
   theirs: string | null,
-  dashboard: string | null,
   latest?: boolean
 ): string | null {
   const parse = (s: string | null): unknown => {
@@ -53,9 +51,8 @@ export function mergeDashboardPref(
     return out;
   };
   if (favorites) {
-    const hidden = ids(fields(parse(dashboard)).hiddenApps);
     const now = ids(parse(theirs));
-    const out = merge(ids(parse(base)), ids(parse(mine)), now).filter((x) => hidden.indexOf(x) < 0);
+    const out = merge(ids(parse(base)), ids(parse(mine)), now);
     return JSON.stringify(out) === JSON.stringify(now) ? theirs : JSON.stringify(out);
   }
   const was = fields(parse(base));

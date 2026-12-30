@@ -140,6 +140,8 @@ describe("useDragResize", () => {
     expect(drag("edge", [0, 152])).toEqual([[360, false]]);
     Object.assign(move, { taller: false, wider: true });
     expect(drag("corner", [0, 152], [60, 152])).toEqual([[353, true], [360, false]]);
+    // With how wide it was as the drag began (#1481).
+    expect(onSpan).toHaveBeenLastCalledWith(expect.any(Number), 8);
   });
 
   it("ends the drag when the handle unmounts mid-drag (#400)", () => {

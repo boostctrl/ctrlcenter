@@ -150,7 +150,9 @@ export type MyDashboardValue = {
   canHide: boolean;
   hiddenApps: ReadonlySet<string>;
   hiddenGroups: ReadonlySet<string>;
-  // Hiding an app unpins it too: a favorite is something you want to see.
+  // A hidden app that's pinned keeps its place in the favorites, which leave
+  // it out until it's shown again (#1481: hiding one took its pin, and "Back
+  // to the site's layout" brought the app back without it).
   hideApp: (id: string) => void;
   showApp: (id: string) => void;
   hideGroup: (id: string) => void;
@@ -455,15 +457,7 @@ export function PrefsProvider({
     });
   }, []);
   const hideApp = useCallback(
-    (id: string) => {
-      editDashboard((d) => (d.hiddenApps.includes(id) ? d : { ...d, hiddenApps: [...d.hiddenApps, id] }));
-      setFavorites((prev) => {
-        if (!prev.includes(id)) return prev;
-        const next = prev.filter((x) => x !== id);
-        saveFavorites(next);
-        return next;
-      });
-    },
+    (id: string) => editDashboard((d) => (d.hiddenApps.includes(id) ? d : { ...d, hiddenApps: [...d.hiddenApps, id] })),
     [editDashboard]
   );
   const showApp = useCallback(

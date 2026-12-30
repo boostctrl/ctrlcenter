@@ -427,7 +427,7 @@ export function WidgetFrame({
   // its tag says so, and its toolbar this about it.
   yours?: ReactNode;
   // What of it isn't for a visitor (#1250), which its tag says.
-  kept?: string | null;
+  kept?: { tag: string; all: string } | null;
   // It's a phone's view being arranged (#828): its place there, and whether
   // it's there. What else its toolbar has is the card's on every screen.
   onPhone?: boolean;
@@ -469,7 +469,7 @@ export function WidgetFrame({
   // of, once that has stopped changing (useAnnouncer).
   onAnnounce: (message: string, of?: string) => void;
   onMove: (from: number, to: number) => void;
-  onSpan: (key: string, span: number) => void;
+  onSpan: (key: string, span: number, from?: number) => void;
   onCards: (key: string, cards: number | undefined) => void;
   onHeight: (key: string, height: number | undefined) => void;
   onSpace: (key: string, side: SpaceSide, value: number | undefined) => void;
@@ -512,7 +512,7 @@ export function WidgetFrame({
     {
       span: widget.span,
       height: widget.height,
-      onSpan: (span) => onSpan(key, span),
+      onSpan: (span, from) => onSpan(key, span, from),
       onHeight: (height) => onHeight(key, height),
     }
   );
@@ -923,7 +923,9 @@ export function WidgetFrame({
           card, so the tag is hidden from assistive tech. */}
       <span
         aria-hidden
-        className={`absolute right-3 bottom-[calc(100%-1px)] z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-full border px-2 py-px text-[10px] leading-4 font-medium whitespace-nowrap shadow-sm ${placeholder ? "invisible" : ""} ${
+        // Which they are, under a pointer: the tag has room for one.
+        title={kept && kept.all !== kept.tag ? kept.all.charAt(0).toUpperCase() + kept.all.slice(1) : undefined}
+        className={`absolute right-3 bottom-[calc(100%-1px)] z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-full border px-2 py-px text-[11px] leading-4 font-medium whitespace-nowrap shadow-sm ${placeholder ? "invisible" : ""} ${
           selected
             ? "border-violet-500 bg-violet-600 text-white"
             : "border-fg/15 bg-[var(--background)] text-ink-70"
@@ -932,7 +934,11 @@ export function WidgetFrame({
         <span aria-hidden>⠿</span>
         <span className="truncate">{label}</span>
         {yours && <span>· your own</span>}
-        {kept && <span id={away ? undefined : `kept-${key}`}>· {kept}</span>}
+        {kept && (
+          <span id={away ? undefined : `kept-${key}`} className="min-w-0 truncate">
+            · {kept.tag}
+          </span>
+        )}
         {offPhone && <span>· not on phones</span>}
       </span>
       {/* What the keys do, in sight while the card has the keyboard (#796),

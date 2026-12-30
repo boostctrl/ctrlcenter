@@ -298,10 +298,10 @@ describe("Customize's two sides, for an admin", () => {
   });
 
   // #1250: a card's tag spoke of visitors on a board none can open, and an
-  // Uptime card's counted nothing.
+  // Uptime card's counted nothing; and one app is named (#1481).
   it.each<["public" | "private", Audience | undefined, string | null]>([
     ["public", undefined, "2 not for visitors"],
-    ["private", { members: true }, "1 not for members"],
+    ["private", { members: true }, "c not for members"],
     ["private", { users: ["sam"] }, null],
     ["private", undefined, null],
   ])("counts what isn't for those a %s board (%o) is open to: %s", async (visibility, audience, kept) => {
@@ -1333,7 +1333,7 @@ describe("Dashboard's editor, a card's settings that couldn't be saved", () => {
     return { user, sent: () => save.mock.calls.map(([w]) => (w as { title?: string }).title) };
   };
   const ways: [string, (user: ReturnType<typeof userEvent.setup>) => Promise<unknown>][] = [
-    ["its Done", (user) => user.click(inPanel(/^Done/))],
+    ["its Close", (user) => user.click(inPanel(/^Close/))],
     ["Escape", (user) => user.keyboard("{Escape}")],
     ["the editor's Done", (user) => user.click(within(editor()!).getByRole("button", { name: "Done" }))],
     ["Just for me", (user) => user.click(sideButton("Just for me"))],
@@ -1424,7 +1424,7 @@ describe("Dashboard's editor, a card's settings that couldn't be saved", () => {
     await user.click(again);
     await within(panel()!).findByText("Saved");
     expect(reload()).toBe(false);
-    expect(document.activeElement).toBe(inPanel(/^Done/));
+    expect(document.activeElement).toBe(inPanel(/^Close/));
   });
 });
 
@@ -2660,7 +2660,7 @@ describe("Dashboard's cards with a look of their own", () => {
     await screen.findByText(/Couldn't save/);
     // Still what the panel says, while it's open.
     expect(looks("Card b")).toContain("look-borderless");
-    await user.click(within(screen.getByRole("dialog", { name: /Card b/ })).getByRole("button", { name: /^Done/ }));
+    await user.click(within(screen.getByRole("dialog", { name: /Card b/ })).getByRole("button", { name: /^Close/ }));
     await user.click(await screen.findByRole("button", { name: "Leave without them" }));
     await waitFor(() => expect(looks("Card b")).toEqual([]));
     vi.mocked(api.saveWidget).mockReset();

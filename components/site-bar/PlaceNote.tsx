@@ -1,4 +1,4 @@
-import { useFavorites } from "../PrefsProvider";
+import { useFavorites, useMyDashboard } from "../PrefsProvider";
 
 // A place's note, at the end of its line in the menu and the phone's
 // sheet: My board's "Only you" (#643), and for an admin a board only admins
@@ -11,7 +11,8 @@ export default function PlaceNote({ note, unlessPinned = false, pinned }: { note
 
 function UnlessPinned({ note, pinned }: { note: string; pinned?: string }) {
   const { favorites } = useFavorites();
-  const said = favorites.length === 0 ? note : pinned;
+  const { hiddenApps } = useMyDashboard();
+  const said = favorites.every((id) => hiddenApps.has(id)) ? note : pinned;
   return said ? <Note note={said} /> : null;
 }
 

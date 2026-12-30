@@ -160,19 +160,19 @@ describe("the words for a row", () => {
 
   // #1250: in the layout editor an app only for members looked like any other.
   it("says what of a card isn't for those the board is open to", () => {
-    const app = (id: string, group: string, more: { private?: boolean; onBoards?: boolean; audience?: Audience } = {}) => ({ id, group, tags: [], private: false, url: "http://a.lan", onBoards: true, ...more });
+    const app = (id: string, group: string, more: { private?: boolean; onBoards?: boolean; audience?: Audience } = {}) => ({ id, name: id.toUpperCase(), group, tags: [], private: false, url: "http://a.lan", onBoards: true, ...more });
     const items = {
       apps: [app("a", "media"), app("b", "media", { private: true, audience: { members: true, users: [], groups: [] } }), app("c", "lab", { private: true, audience: { members: false, users: [], groups: ["ops"] } }), app("d", "media", { private: true, onBoards: false })],
-      bookmarks: [{ group: "", private: true }, { group: "docs", private: false }],
+      bookmarks: [{ name: "Router", group: "", private: true }, { name: "Docs", group: "docs", private: false }],
     };
     const apps = (filter: object) => ({ ...newInstance("apps", "apps"), filter: { group: "", tag: "", private: "any" as const, ...filter } });
-    const kept = (w: WidgetInstance | undefined, level: Openers["level"] = "everyone") => keptBack(w, { ...items, pins: items.apps.slice(0, 3), checked: ["a", "c", "d"] }, { level, named: 0 });
+    const kept = (w: WidgetInstance | undefined, level: Openers["level"] = "everyone") => keptBack(w, { ...items, checked: ["a", "c", "d"] }, { level, named: 0 })?.tag ?? null;
     // One that's only checked is on no card, so it isn't counted.
     expect(kept(apps({}))).toBe("2 not for visitors");
-    expect(kept(apps({ group: "media" }))).toBe("1 not for visitors");
+    expect(kept(apps({ group: "media" }))).toBe("B not for visitors");
     expect(kept(apps({ group: "lab" }))).toBe("not for visitors");
     expect(kept(apps({ private: "hide" }))).toBeNull();
-    expect(kept(newInstance("bookmarks", "b"))).toBe("1 not for visitors");
+    expect(kept(newInstance("bookmarks", "b"))).toBe("Router not for visitors");
     expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
     // A Needs a look card goes by its own Who sees it (#1230).
     expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("attention", "l"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
@@ -181,15 +181,21 @@ describe("the words for a row", () => {
     expect([kept(newInstance("notes", "n")), kept(undefined)]).toEqual([null, null]);
     // Nor any card that's set for fewer (#1235); one for everyone still says what of it isn't theirs.
     expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("notes", "n"), visibility }))).toEqual(["not for visitors", "not for visitors", null]);
-    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...apps({}), visibility }, "members"))).toEqual(["not for members", "1 not for members", "1 not for members"]);
+    expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...apps({}), visibility }, "members"))).toEqual(["not for members", "C not for members", "C not for members"]);
     // The others that list apps: a status card's are checked alone too.
     const status = (view: "list" | "summary") => ({ ...newInstance("status", "s"), view });
-    expect([kept(status("list")), kept(status("summary")), kept(newInstance("favorites", "f"))]).toEqual(["2 not for visitors", null, "2 not for visitors"]);
+    expect([kept(status("list")), kept(status("summary")), kept(newInstance("favorites", "f"))]).toEqual(["2 not for visitors", null, null]);
     // On a board of members', what they miss; nothing on one that's private.
-    expect([kept(apps({}), "members"), kept(apps({ group: "media" }), "members"), kept(apps({ group: "lab" }), "members")]).toEqual(["1 not for members", null, "not for members"]);
+    expect([kept(apps({}), "members"), kept(apps({ group: "media" }), "members"), kept(apps({ group: "lab" }), "members")]).toEqual(["C not for members", null, "not for members"]);
     expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }, "members"))).toEqual(["not for members", null, null]);
     expect((["admin", "public"] as const).map((visibility) => kept({ ...newInstance("api", "a"), visibility }))).toEqual(["not for visitors", null]);
     for (const level of ["some", "admins"] as const) expect([kept(apps({}), level), kept({ ...newInstance("integration", "p"), visibility: "admin" }, level)]).toEqual([null, null]);
+    // Which they are, in its settings (#1481), as far as they can be read.
+    const all = (many: number, w = apps({})) => keptBack(w, { ...items, apps: [app("a", ""), ...Array.from({ length: many }, (_, i) => app(`s${i + 1}`, "", { private: true }))] }, { level: "everyone", named: 0 })?.all;
+    expect([all(2), all(10)]).toEqual(["not for visitors: S1, S2", "not for visitors: S1, S2, S3, S4, S5, S6, S7, S8 and 2 more"]);
+    // A tile for everyone that visitors' permissions don't have.
+    const tile = { ...newInstance("integration", "p"), visibility: "public" as const };
+    expect(keptBack(tile, { ...items, withheld: ["p"] }, { level: "everyone", named: 0 })).toEqual({ tag: "not for visitors", all: "not for visitors" });
   });
 
   // #1250: with no board open to everyone, they get none.

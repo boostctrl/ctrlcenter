@@ -188,17 +188,17 @@ export default function WidgetPanel({
             >
               {label}
             </h2>
-            {kept && <p id="widget-panel-kept" className="truncate text-xs text-ink-60">{kept.charAt(0).toUpperCase() + kept.slice(1)}</p>}
+            {kept && <p id="widget-panel-kept" className="line-clamp-3 text-xs text-ink-60 [overflow-wrap:anywhere]">{kept.charAt(0).toUpperCase() + kept.slice(1)}</p>}
           </div>
           <button
             type="button"
             data-done
-            // Not heard as the editor's own Done, which is on the page too.
-            aria-label={`Done with ${label}`}
+            // The editor's own Done is on the page too (#1481).
+            aria-label={`Close the settings of ${label}`}
             onClick={close}
             className={buttonClasses("ghost", "sm")}
           >
-            Done
+            Close
           </button>
         </div>
         {error ? (

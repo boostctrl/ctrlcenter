@@ -200,8 +200,8 @@ export function Favorites() {
           <strong>Hide</strong> on its corner too: the clocks, the weather,
           a list you never read. While you customize, what
           you hid stays in view, faded, with a <strong>+</strong> or{" "}
-          <strong>Show</strong> to bring it back; hiding a pinned app unpins
-          it. Under the page a line counts what is hidden, and{" "}
+          <strong>Show</strong> to bring it back; a pinned app leaves your
+          favorites while it&apos;s hidden. Under the page a line counts what is hidden, and{" "}
           <strong>Back to the site&apos;s layout, on every board</strong>{" "}
           shows it all again, with an <strong>Undo</strong> after it.
           What you hide goes with your account to every device.
