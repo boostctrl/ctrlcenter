@@ -3076,6 +3076,23 @@ h3,
   .widget-sized[data-more-foot] > .more-mark[data-end="foot"] {
     display: flex;
   }
+  /* Where the rows fade in the open (the mask below), they've only begun to at
+     the edge, and the mark was over the last one's words (#1477): there it's
+     halfway through the fade. */
+  :root[class*="design-"]:not(.design-aero):not(.design-frost):not(.design-gradient)
+    .widget-sized:not(.look-fill-glass):has(> section > .widget-tiles),
+  .widget-sized.look-fill-none:has(> section > .widget-tiles),
+  .widget-sized.look-fill-none.look-borderless {
+    > .more-mark[data-end="top"] {
+      top: calc(var(--card-top, 0px) - 0.625rem);
+    }
+    > .more-mark[data-end="foot"] {
+      top: calc(100% + var(--open-fade, var(--cell-bleed, 2rem)) / 2);
+    }
+  }
+  [data-area-grid] .widget-sized {
+    --open-fade: min(var(--cell-bleed, 2rem), 1.5rem);
+  }
   .widget-sized > section > .widget-tiles,
   .widget-sized.look-fill-none.look-borderless > section > .glass-card {
     --bleed-x: 1rem;
