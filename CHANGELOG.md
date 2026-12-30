@@ -165,6 +165,7 @@ page, don't carry back.
 - **A card's settings in the layout editor show a group's whole name** (#1481), where "Infrastructure" was cut short on a computer.
 - **A weather card opens the forecast wherever you press it** (#1476): on a light theme, the pictures of the sky did nothing.
 - **Pages no longer mix languages in a browser that isn't set to English**: weekdays on the Weather page, and figures on some integrations' pages, were written its way, and those pages were drawn twice.
+- **Addresses your DNS server never answers for no longer hold up the others**: with two of them, healthy apps could read as down, and cards and icons waited, for 5 seconds or more at a time.
 
 ### Security
 

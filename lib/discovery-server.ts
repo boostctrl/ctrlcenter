@@ -178,29 +178,51 @@ function foundOnDocker(containers: DockerListing[], place: DockerPlace, icons: I
   });
 }
 
-// A name's addresses, for telling that the proxy's 192.168.1.10 is the
+// How many names a reading looks up at once, and how long it spends on them
+// all. A name nothing answers for holds one of the few places the whole app
+// has for looking names up (UV_THREADPOOL_SIZE in the Dockerfile) for 5 to 15
+// seconds, whether or not anyone still waits for it: asked all at once, a
+// proxy's dead names kept every check and card behind them.
+const LOOKUPS = 4;
+const LOOKUP_MS = 1500;
+
+const bare = (host: string) => host.replace(/^\[|\]$/g, "").toLowerCase();
+
+// Each name's addresses, for telling that the proxy's 192.168.1.10 is the
 // nas.lan a service was found at. A bare name (a container's, on a Docker
 // network) is compared as it is. Best effort, and quick.
-async function addressesOf(host: string, cache: Map<string, Promise<string[]>>): Promise<string[]> {
-  const h = host.replace(/^\[|\]$/g, "").toLowerCase();
-  if (isIP(h)) return [h];
-  if (!h.includes(".")) return [];
-  let hit = cache.get(h);
-  if (!hit) {
-    hit = Promise.race([
-      lookup(h, { all: true }).then((all) => all.map((a) => a.address.toLowerCase())),
-      new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 1500).unref?.()),
-    ]).catch(() => []);
-    cache.set(h, hit);
+async function addressesOf(hosts: Iterable<string>): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const names: string[] = [];
+  for (const h of new Set([...hosts].map(bare))) {
+    if (isIP(h)) out.set(h, [h]);
+    else if (h.includes(".")) names.push(h);
   }
-  return hit;
+  let over = false;
+  const worker = async () => {
+    for (let h = names.shift(); h !== undefined && !over; h = names.shift()) {
+      const all = await lookup(h, { all: true }).catch(() => []);
+      if (!over) out.set(h, all.map((a) => a.address.toLowerCase()));
+    }
+  };
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    Promise.all(Array.from({ length: LOOKUPS }, worker)),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, LOOKUP_MS);
+      timer.unref?.();
+    }),
+  ]);
+  clearTimeout(timer);
+  over = true;
+  return out;
 }
 
 // "host:port" and the same port at each of the host's addresses.
-async function keysOf(target: string, cache: Map<string, Promise<string[]>>): Promise<string[]> {
+function keysOf(target: string, addresses: Map<string, string[]>): string[] {
   const at = target.lastIndexOf(":");
   const [host, port] = [target.slice(0, at), target.slice(at + 1)];
-  return [target, ...(await addressesOf(host, cache)).map((ip) => `${ip}:${port}`)];
+  return [target, ...(addresses.get(bare(host)) ?? []).map((ip) => `${ip}:${port}`)];
 }
 
 // The services found offered at the domains Nginx Proxy Manager gives them
@@ -219,17 +241,15 @@ export async function throughProxies(found: Found[], routes: ProxyRoute[], icons
     ...(x.service && services.get(x.service.name) === 1 ? x.service.ports.map((p) => `${x.service!.name}:${p}`) : []),
   ];
   // Every name's addresses, looked up together.
-  const cache = new Map<string, Promise<string[]>>();
-  const hosts = new Set<string>([
+  const addresses = await addressesOf([
     ...routes.map((r) => r.forwardHost),
     ...found.filter(movable).flatMap((x) => targetsOf(x).map((t) => t.slice(0, t.lastIndexOf(":")))),
   ]);
-  await Promise.all([...hosts].map((h) => addressesOf(h, cache)));
   // Each place routes forward to, and the routes to it: one with a usable
   // address (not a wildcard alone) first, then one with a certificate.
   const byTarget = new Map<string, ProxyRoute[]>();
   for (const r of routes) {
-    for (const k of await keysOf(`${r.forwardHost}:${r.forwardPort}`, cache)) byTarget.set(k, [...(byTarget.get(k) ?? []), r]);
+    for (const k of keysOf(`${r.forwardHost}:${r.forwardPort}`, addresses)) byTarget.set(k, [...(byTarget.get(k) ?? []), r]);
   }
   const rank = (r: ProxyRoute) => (routeAddress(r) ? 2 : 0) + (r.https ? 1 : 0);
   const used = new Set<ProxyRoute>();
@@ -240,7 +260,7 @@ export async function throughProxies(found: Found[], routes: ProxyRoute[], icons
       continue;
     }
     const hits = new Set<ProxyRoute>();
-    for (const t of targetsOf(x)) for (const k of await keysOf(t, cache)) for (const r of byTarget.get(k) ?? []) hits.add(r);
+    for (const t of targetsOf(x)) for (const k of keysOf(t, addresses)) for (const r of byTarget.get(k) ?? []) hits.add(r);
     // Every route to a service found is that service's, not one of its own.
     for (const r of hits) used.add(r);
     const best = [...hits].sort((a, b) => rank(b) - rank(a))[0];

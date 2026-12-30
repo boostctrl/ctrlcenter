@@ -20,6 +20,10 @@ ENV PORT=3000
 # interfaces, so the published port and the healthcheck can't reach it.
 ENV HOSTNAME=0.0.0.0
 ENV CONFIG_PATH=/config/config.yaml
+# Node looks names up on half of these threads. With its own default of 4,
+# two addresses no DNS server answers for held up every other lookup for as
+# long as 15 seconds, and healthy apps read as down.
+ENV UV_THREADPOOL_SIZE=16
 # Which build this is, when it isn't a release (#815): the nightly passes
 # "nightly-YYYYMMDD <commit>", and the admin's Overview shows it beside the
 # version. Empty for a release, whose version says it all.
