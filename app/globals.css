@@ -4055,6 +4055,15 @@ a.row-open:has(> [data-going])::after {
   display: inline-block;
   vertical-align: middle;
 }
+.story-text [data-lost] {
+  display: block;
+  padding: 0.9em 1.1em;
+  border-radius: var(--control-radius);
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  font-size: calc(0.875rem * var(--text-size));
+  line-height: 1.5;
+  @apply text-ink-60;
+}
 .story-text figcaption {
   margin-top: 0.7em;
   font-size: calc(0.875rem * var(--text-size));

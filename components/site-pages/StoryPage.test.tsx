@@ -91,6 +91,17 @@ describe("a story's page", () => {
     render(page({ text: { article: { nodes: [words("A")], cut: true } } }));
     expect(screen.getByRole("link", { name: "Read the rest on news.example" }).getAttribute("href")).toBe(story.url);
   });
+
+  it("says at both ends when it may not be all of an article, or that it isn't, and never both", () => {
+    const { rerender } = render(page({ text: { article: { nodes: [words("A")], partial: true } } }));
+    expect(screen.getAllByText(/This may not be the whole article/)).toHaveLength(2);
+    expect(document.querySelector("[data-missing]")!.compareDocumentPosition(screen.getByRole("article")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Read it on news.example" }).getAttribute("href")).toBe(story.url);
+    rerender(page({ text: { article: { nodes: [words("A")], partial: true, cut: true } } }));
+    expect(screen.queryByText(/may not be/)).toBeNull();
+    expect(screen.getByText("This isn't the whole story. The original has the rest.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "There's more of this story" })).toBeTruthy();
+  });
 });
 
 // #1433. jsdom lays nothing out, so the page here is what this says it is: a
@@ -204,7 +215,8 @@ describe("a story with no text in its feed", () => {
       expect(screen.queryByRole("article")).toBeNull();
       expect(screen.getByText("The park is open again.")).toBeTruthy();
       expect(screen.getByRole("heading", { level: 2 }).textContent, why).toBeTruthy();
-      expect(screen.getByRole("link", { name: "Read it on news.example" }).getAttribute("href")).toBe(story.url);
+      // One way to it, and at the top only where it leads to a page that's gone.
+      expect(screen.getAllByRole("link", { name: /original|Read it on/ }).map((a) => [a.textContent, a.getAttribute("href")]), why).toEqual([[why === "gone" ? "Open the original" : "Read it on news.example", story.url]]);
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       unmount();
     }

@@ -24,8 +24,13 @@ const PICTURES = "/api/feed/picture?";
 // and by a guess at one until it's here, for one that stands alone, so the
 // words under it don't jump. One among words is most often a small one, a face
 // or a badge, and gets none.
+//
+// One that can't be had is said in words, its own when it has some, where the
+// browser drew a broken one.
 function StoryPicture({ node, alone }: { node: ArticleElement; alone: boolean }) {
   const [here, setHere] = useState(false);
+  const [lost, setLost] = useState(false);
+  if (lost) return alone ? <span data-lost="">{node.alt ? `A picture that couldn\u2019t be had: ${node.alt}` : "A picture that couldn\u2019t be had"}</span> : node.alt;
   const guess = alone && !here && !(node.width && node.height);
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a story's picture through this server, not known at build time
@@ -33,7 +38,9 @@ function StoryPicture({ node, alone }: { node: ArticleElement; alone: boolean })
       // One that came before the page did fired its event with nobody
       // listening: it's found here.
       ref={(img) => {
-        if (img?.complete) setHere(true);
+        if (!img?.complete) return;
+        setHere(true);
+        if (img.naturalWidth === 0) setLost(true);
       }}
       src={node.src}
       alt={node.alt ?? ""}
@@ -44,7 +51,7 @@ function StoryPicture({ node, alone }: { node: ArticleElement; alone: boolean })
       decoding="async"
       data-guess={guess || undefined}
       onLoad={() => setHere(true)}
-      onError={() => setHere(true)}
+      onError={() => setLost(true)}
     />
   );
 }

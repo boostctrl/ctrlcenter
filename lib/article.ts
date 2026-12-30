@@ -98,6 +98,22 @@ const GONE = new Set([
 ]);
 // What plays or shows something from elsewhere.
 const EMBEDS: Record<string, "video" | "audio" | "other"> = { iframe: "other", frame: "other", object: "other", embed: "other", portal: "other", video: "video", audio: "audio" };
+// Where a video in a player's frame is watched, by its own page there: its
+// player alone says nothing, or refuses to play, in a tab of its own.
+const PLAYERS: { host: RegExp; path: RegExp; page: string; name: string }[] = [
+  { host: /(?:^|\.)youtube(?:-nocookie)?\.com$/, path: /^\/embed\/(?!videoseries)([\w-]{6,20})\/?$/, page: "https://www.youtube.com/watch?v=", name: "YouTube" },
+  { host: /^player\.vimeo\.com$/, path: /^\/video\/(\d{1,15})\/?$/, page: "https://vimeo.com/", name: "Vimeo" },
+  { host: /(?:^|\.)dailymotion\.com$/, path: /^\/embed\/video\/(\w{1,20})\/?$/, page: "https://www.dailymotion.com/video/", name: "Dailymotion" },
+];
+function watchedAt(src: string): { href: string; on: string } | null {
+  if (!src) return null;
+  const { hostname, pathname } = new URL(src);
+  for (const { host, path, page, name } of PLAYERS) {
+    const id = host.test(hostname) && path.exec(pathname)?.[1];
+    if (id) return { href: `${page}${id}`, on: name };
+  }
+  return null;
+}
 const VIDEO_HOSTS = /(?:^|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|dailymotion\.com|twitch\.tv)$/;
 
 // Where words may stand as they are, and where only in a paragraph.
@@ -429,17 +445,18 @@ class Builder {
     if ([has("width"), has("height")].some((v) => /^\s*[0-2](?:px)?\s*$/i.test(v ?? ""))) return;
     const src = webAddress(has("src") ?? has("data"), this.base);
     if (kind === "other" && !src) return;
-    const href = webAddress(this.base, "");
+    const watched = watchedAt(src);
+    const href = watched?.href ?? webAddress(this.base, "");
     if (!href) return;
-    const site = new URL(href).hostname.replace(/^www\./, "");
+    const site = watched?.on ?? new URL(href).hostname.replace(/^www\./, "");
     const video = kind === "video" || (src !== "" && VIDEO_HOSTS.test(new URL(src).hostname));
     const says = video ? `Watch the video on ${site}` : kind === "audio" ? `Listen to it on ${site}` : `See what\u2019s shown here on ${site}`;
-    if (says === this.lastEmbed) return;
+    if (says + href === this.lastEmbed) return;
     const way = this.blocksOnTheWay().filter((s) => !isText(s.tag));
     fillIn(way);
     this.put([...way, { of: {}, tag: "p" }], { tag: "a", href, children: [says] });
     this.placed.length = way.length;
-    this.lastEmbed = says;
+    this.lastEmbed = says + href;
   }
 }
 

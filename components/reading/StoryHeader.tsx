@@ -20,6 +20,7 @@ export default function StoryHeader({
   story,
   lang,
   minutes,
+  original,
   now,
   heading,
 }: {
@@ -28,6 +29,8 @@ export default function StoryHeader({
   lang?: string;
   // How long its text takes to read, once there is one.
   minutes?: number;
+  // Whether the way to the original is here, and not under the story.
+  original: boolean;
   now: number;
   heading: RefObject<HTMLHeadingElement | null>;
 }) {
@@ -88,9 +91,9 @@ export default function StoryHeader({
           </>
         )}
       </p>
-      {(url || !viewingAs) && (
+      {((url && original) || !viewingAs) && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {url && (
+          {url && original && (
             <a href={url} target="_blank" rel="noreferrer" className={small}>
               Open the original
             </a>

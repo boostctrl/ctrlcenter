@@ -156,6 +156,12 @@ describe("a table's headers and a picture's caption", () => {
 });
 
 // On the story's page (#1430).
+it("says in words that a picture couldn't be had, by its own when it has some", () => {
+  const { container } = render(<ArticleBody nodes={ours([{ tag: "figure", children: [{ tag: "img", src: "a", alt: "A heron" }] }, { tag: "figure", children: [{ tag: "img", src: "b" }] }, { tag: "p", children: ["Well ", { tag: "img", src: "c", alt: "done" }] }])} />);
+  for (const img of container.querySelectorAll("img")) fireEvent.error(img);
+  expect(container.innerHTML).toBe('<figure><span data-lost="">A picture that couldn\u2019t be had: A heron</span></figure><figure><span data-lost="">A picture that couldn\u2019t be had</span></figure><p>Well done</p>');
+});
+
 describe("the room a story's parts take", () => {
   const drawn = (html: string) => draw(readArticle(html, STORY).nodes);
   it("gives a table and code a place to scroll in, and one that's cut off a sign of it and the keyboard a way to it", () => {
@@ -287,6 +293,17 @@ describe("what a story can't carry in", () => {
     expect(to("b.html", "")).toBeUndefined();
     expect(to("https://a.example/", "")).toBe("https://a.example/");
     expect(to(`https://a.example/${"a".repeat(3_000)}`)).toBeUndefined();
+  });
+
+  it("makes a video from a site of videos a link to it there", () => {
+    const on = (src: string) => /href="([^"]*)"[^>]*>([^<]*)</.exec(show(`<iframe src="${src}"></iframe>`))?.slice(1);
+    expect(on("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0")).toEqual(["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "Watch the video on YouTube"]);
+    expect(on("//player.vimeo.com/video/76979871?h=8272103f6e")).toEqual(["https://vimeo.com/76979871", "Watch the video on Vimeo"]);
+    expect(on("https://www.dailymotion.com/embed/video/x7tgad0")).toEqual(["https://www.dailymotion.com/video/x7tgad0", "Watch the video on Dailymotion"]);
+    // One that isn't a video's own player, or only says it's one, is the story's.
+    for (const src of ["https://www.youtube.com/embed/videoseries?list=PL1", "https://www.youtube.com/embed/../redirect?q=x", "https://youtube.com.evil.example/embed/dQw4w9WgXcQ"]) expect(on(src)?.[0]).toBe(STORY);
+    // Two of them are two links.
+    expect(show('<iframe src="https://www.youtube.com/embed/aaaaaaaaaaa"></iframe><iframe src="https://www.youtube.com/embed/bbbbbbbbbbb"></iframe>').match(/<a /g)).toHaveLength(2);
   });
 
   it("makes a frame or a video a link to the story", () => {

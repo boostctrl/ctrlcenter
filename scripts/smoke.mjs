@@ -3017,7 +3017,7 @@ async function storyByKeys(say) {
   await p.waitForTimeout(300);
   await p.keyboard.press("Tab");
   const first = await p.evaluate(() => document.activeElement.textContent);
-  if (first !== "Open the original") say(`after the next story by the keyboard, Tab is on "${first}"; it met ${met.join(", ")}`);
+  if (first !== "Mark as unread") say(`after the next story by the keyboard, Tab is on "${first}"; it met ${met.join(", ")}`);
   await ctx.close();
 }
 

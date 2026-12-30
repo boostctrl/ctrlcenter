@@ -134,7 +134,9 @@ export function PrevNext({ label, previous, next, as: Go = SiteLink }: { label: 
     to ? (
       <Go href={to.href} className={`${link} ${side}`}>
         <span className="text-xs text-ink-60">{said}</span>
-        <span className="line-clamp-3 font-medium text-ink-85">{to.title}</span>
+        {/* The "…" of a cut one has its own room past the edge: at the end of a
+            line set to the right, it was cut off itself. */}
+        <span className="-mr-[1em] line-clamp-3 pr-[1em] font-medium text-ink-85">{to.title}</span>
       </Go>
     ) : (
       <span className="flex-1 basis-32" />

@@ -14,7 +14,7 @@ import { Picture } from "./Story";
 export type Answer = Text | { none: "failed" | "often" | "theirs" };
 // The last three can be otherwise next time.
 const WHY: Record<Exclude<NoText, "canFetch"> | "failed" | "often" | "theirs", [title: string, line: string]> = {
-  summaryOnly: ["Its text isn't in its feed", "The feed has only a summary of it."],
+  summaryOnly: ["This is all its feed has", "The rest is on its site."],
   theirs: ["Its text is fetched when they open it", "The feed has only a summary of it."],
   paywalled: ["This one isn't free to read", "Its site asks readers to pay or to sign in."],
   refused: ["Its site turned this server away", "It doesn't give its pages to a server like this one."],
@@ -101,20 +101,32 @@ export default function StoryText({
   const lead = picture && !(text && "article" in text && pictured(text.article.nodes)) && (
     <Picture src={picture} dim={false} lead={{ big: true, from: feed }} eager className="aspect-[2/1] w-full rounded-[var(--surface-radius-inner)]" />
   );
-  if (text && "article" in text)
+  if (text && "article" in text) {
+    // One thing is said when both are so, the one that's certain.
+    const { cut, partial } = text.article;
+    const missing = cut
+      ? { above: "This isn't the whole story. The original has the rest.", title: "There's more of this story", line: "It's longer than what's kept here.", label: `Read the rest on ${host}` }
+      : partial && { above: "This may not be the whole article. The original has all of it.", title: "This may not be the whole article", line: "Some of its page couldn't be told from the rest of it.", label: `Read it on ${host}` };
     return (
       <>
+        {/* Under the button for the original (StoryHeader). */}
+        {missing && url && (
+          <p data-missing className="on-page -my-2 text-sm text-ink-70 sm:-my-4">
+            {missing.above}
+          </p>
+        )}
         {lead}
         <article ref={article} className="page-sheet story-text" lang={text.lang} dir={text.dir ?? "auto"}>
           <ArticleBody nodes={text.article.nodes} />
         </article>
-        {text.article.cut && (
-          <EmptyState title="There's more of this story" action={url && original(`Read the rest on ${host}`)}>
-            It&apos;s longer than what&apos;s kept here.
+        {missing && (
+          <EmptyState title={missing.title} action={url && original(missing.label)}>
+            {missing.line}
           </EmptyState>
         )}
       </>
     );
+  }
   const why = text && WHY[text.none as keyof typeof WHY];
   return (
     <>
@@ -128,14 +140,15 @@ export default function StoryText({
         <EmptyState
           title={why[0]}
           action={
-            (url || AGAIN.has(text.none)) && (
+            // Not to a page that's gone: the way to it is still at the top.
+            ((url && text.none !== "gone") || AGAIN.has(text.none)) && (
               <>
                 {AGAIN.has(text.none) && (
                   <button type="button" className={buttonClasses("ghost", "sm")} onClick={onAgain}>
                     Try again
                   </button>
                 )}
-                {url && original(`Read it on ${host}`)}
+                {url && text.none !== "gone" && original(`Read it on ${host}`)}
               </>
             )
           }
