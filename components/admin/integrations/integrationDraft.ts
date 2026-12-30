@@ -105,21 +105,32 @@ export function validateIntegration(d: IntegrationDraft, isNew: boolean): string
   return open && !isEnvReference(open) ? addressProblem("The address to open", open) : null;
 }
 
+// Where an integration opens while *Address to open* is empty, as openPlace
+// says it.
+type OpensAt = { url: string; app?: string; twins?: string } | null;
+
+// Whether an address is one only the server's network knows: a container's
+// name.
+const inside = (address: string): boolean => {
+  const host = URL.canParse(address) ? new URL(address).hostname : "";
+  return host !== "" && host !== "localhost" && !/[.:]/.test(host);
+};
+
+// Whether a new integration is asked where Open leads (#1474): when it would
+// open an address that a browser may not reach. Once the port is typed, as
+// http://sonarr.lan is http://sonarr half way.
+export const asksWhereItOpens = (at: OpensAt): boolean => !!at && !at.app && inside(at.url) && new URL(at.url).port !== "";
+
 // What *Address to open* says of itself (#1409): which button it's for, and
-// where that leads while it's empty, with whose address it is.
-export function openHint(meta: { label: string; noWebUi?: boolean }, at: { url: string; app?: string } | null): string {
+// where that leads while it's empty, with whose address it is, or why it's
+// no app's (#1474).
+export function openHint(meta: { label: string; noWebUi?: boolean }, at: OpensAt): string {
   const what = `Where Open ${meta.label}, on its page, leads.`;
   if (!at) return `${what} ${meta.noWebUi ? `Empty, there's no such button: ${meta.label} has no website of its own.` : "Empty opens the address above."}`;
   if (at.app) return `${what} Empty opens your app ${at.app}, ${at.url}.`;
-  let host = "";
-  try {
-    host = new URL(at.url).hostname;
-  } catch {
-    // Not one to say more of.
-  }
-  // A container's name, which only the server's network knows.
-  const inside = host !== "" && host !== "localhost" && !/[.:]/.test(host);
-  return `${what} Empty opens ${at.url}${inside ? ", which your browser may not reach: give the address you open it at" : ""}.`;
+  const reach = inside(at.url) ? ", which your browser may not reach: give the address you open it at" : "";
+  const twins = at.twins ? ` More than one of your apps is called ${at.twins}, so it doesn't open any of them.` : "";
+  return `${what} Empty opens ${at.url}${reach}.${twins}`;
 }
 
 // A new integration's id: its type's while that is free (so the pre-3.0

@@ -12,6 +12,7 @@ import {
   integrationPayload,
   integrationSummaries,
   newIntegrationId,
+  asksWhereItOpens,
   openHint,
   shownSecret,
   typedSecret,
@@ -241,7 +242,18 @@ describe("an integration's address to open", () => {
     expect(openHint(sonarr, { url: "https://tv.example.com", app: "TV" })).toBe("Where Open Sonarr, on its page, leads. Empty opens your app TV, https://tv.example.com.");
     expect(openHint({ label: "Mealie" }, { url: "http://192.168.1.9:9925" })).toBe("Where Open Mealie, on its page, leads. Empty opens http://192.168.1.9:9925.");
     expect(openHint(sonarr, { url: "http://sonarr:8989" })).toBe("Where Open Sonarr, on its page, leads. Empty opens http://sonarr:8989, which your browser may not reach: give the address you open it at.");
+    expect(openHint(sonarr, { url: "http://192.168.1.9:8989", twins: "Sonarr" })).toBe(
+      "Where Open Sonarr, on its page, leads. Empty opens http://192.168.1.9:8989. More than one of your apps is called Sonarr, so it doesn't open any of them."
+    );
     expect(openHint({ label: "Docker", noWebUi: true }, null)).toBe("Where Open Docker, on its page, leads. Empty, there's no such button: Docker has no website of its own.");
+  });
+  it("is asked of a new one whose address a browser may not reach, once that's typed", () => {
+    expect(asksWhereItOpens({ url: "http://sonarr:8989" })).toBe(true);
+    expect(asksWhereItOpens({ url: "http://sonarr:8989", twins: "Sonarr" })).toBe(true);
+    for (const url of ["http://sonarr", "http://sonarr.lan:8989", "http://192.168.1.9:8989", "http://localhost:8989", "http://[::1]:8989"])
+      expect(asksWhereItOpens({ url }), url).toBe(false);
+    expect(asksWhereItOpens({ url: "http://sonarr:8989", app: "TV" })).toBe(false);
+    expect(asksWhereItOpens(null)).toBe(false);
   });
   it("has to be a web address, or name a variable", () => {
     expect(validateIntegration({ ...nas, openUrl: "ftp://nas" }, false)).toMatch(/^The address to open has to start with http/);

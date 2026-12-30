@@ -41,6 +41,7 @@ here.
 - **A wide Media card with one or two titles** (#1478) gives them its width, in place of a poster at one end.
 - **qBittorrent's page opens on its torrents** (#1475), before the charts, when one has failed or stalled, and keeps the order you pick.
 - **An import says more about checks** (#1474): which app a monitor is already here as, and which of the apps it left alone have another check and which have none. The *Application URL* of an inbound webhook is now *Address to open*, as an integration's is.
+- **Connecting a service by its container's name asks where *Open* should lead** (#1474), as your browser may not reach that name. *Address to open* also says when two of your apps share the service's name, so *Open* leads to neither.
 
 ### Fixed
 

@@ -392,10 +392,11 @@ export function Integrations() {
           can&apos;t open, such as a container&apos;s name. So{" "}
           <strong>Open</strong> takes you to your app&apos;s address for it,
           when you have one: the app at the same address, or checked there, or
-          named as the integration is. The links on its page go there too. To
-          send them somewhere else, set{" "}
-          <strong>Address to open</strong> under the integration&apos;s{" "}
-          <strong>Configure</strong>. A report from an inbound webhook that
+          named as the integration is. With two apps of that name, it takes
+          neither. The links on its page go there too. To send them somewhere
+          else, set <strong>Address to open</strong> under the
+          integration&apos;s <strong>Configure</strong>; connecting a service
+          by its container&apos;s name asks for it at once. A report from an inbound webhook that
           names no address of its own leads there too.
         </P>
       </Part>

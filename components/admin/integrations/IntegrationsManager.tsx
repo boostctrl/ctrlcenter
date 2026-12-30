@@ -76,6 +76,7 @@ import {
   typedSecret,
   validateIntegration,
   type IntegrationDraft,
+  asksWhereItOpens,
   openHint,
 } from "./integrationDraft";
 import { fetchConfirming } from "@/components/admin/reauth";
@@ -1193,7 +1194,7 @@ export default function IntegrationsManager({
                 {legacy && <> The {legacy} variable, if set, wins over this field.</>}
               </Hint>
             )}
-            {!isNew && (
+            {(!isNew || !!draft.openUrl || asksWhereItOpens(opensAt)) && (
               <TextField
                 label="Address to open"
                 inputMode="url"

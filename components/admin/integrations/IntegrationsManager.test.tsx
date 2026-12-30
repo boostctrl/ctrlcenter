@@ -1230,6 +1230,32 @@ describe("Integrations: connecting (#586)", () => {
     expect(screen.queryByRole("region", { name: "Connect a service" })).toBeNull();
   });
 
+  // #1474: it was only in the settings of one already here, so the first
+  // Open on a new one's page led to an address a browser can't reach.
+  it("asks where a new one opens, when its address is a container's and no app is there for it", async () => {
+    const user = userEvent.setup();
+    mount([nas], undefined, configSchema.parse({ apps: [{ id: "radarr", name: "Radarr", url: "https://radarr.example.com" }] }).apps);
+    await user.click(screen.getByRole("button", { name: "Connect a service" }));
+    const editor = editorOf("Connect a service");
+    const service = within(editor).getByLabelText<HTMLSelectElement>(/^Service/);
+    const opens = () => within(editor).queryByRole("textbox", { name: /^Address to open/ });
+    await user.selectOptions(service, "sonarr");
+    expect(opens()).toBeNull();
+    await user.type(within(editor).getByLabelText("URL"), "http://sonarr:8989");
+    await user.type(opens()!, "https://tv.example.com");
+    // One that's filled in stays, wherever the service is.
+    await user.clear(within(editor).getByLabelText("URL"));
+    await user.type(within(editor).getByLabelText("URL"), "http://192.168.1.9:8989");
+    expect((opens() as HTMLInputElement).value).toBe("https://tv.example.com");
+    await user.clear(opens()!);
+    expect(opens()).toBeNull();
+    // Radarr's app is where its Open leads.
+    await user.selectOptions(service, "radarr");
+    await user.clear(within(editor).getByLabelText("URL"));
+    await user.type(within(editor).getByLabelText("URL"), "http://radarr:7878");
+    expect(opens()).toBeNull();
+  });
+
   // #1159: Escape closed the panel only from inside it, not from the
   // button that opened it, where the keyboard stays.
   it("closes Connect a service on Escape from the button that opened it", async () => {
