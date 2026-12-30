@@ -79,15 +79,15 @@ export function formatDuration(seconds: number): string {
 }
 
 // A moment as services write one (#1166), in milliseconds: an ISO date and
-// time, or a count of seconds or milliseconds since 1970. One with no zone is
-// taken as UTC. Null for anything else, and for the zero a service writes for
+// time, or a count of seconds, or of thousandths or millionths of one, since
+// 1970. One with no zone is taken as UTC. Null for anything else, and for the zero a service writes for
 // what never happened ("0001-01-01T00:00:00Z", 0).
 const FIRST = Date.UTC(1980, 0, 1);
 export function momentOf(value: unknown): number | null {
   const text = typeof value === "string" ? value.trim() : "";
   const n = typeof value === "number" ? value : /^\d+(\.\d+)?$/.test(text) ? Number(text) : null;
   let at: number;
-  if (n !== null) at = n < 1e11 ? n * 1000 : n;
+  if (n !== null) at = n < 1e11 ? n * 1000 : n < 1e14 ? n : Math.floor(n / 1000);
   else {
     const iso = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}:?\d{2})?)?$/i.exec(text);
     if (!iso) return null;

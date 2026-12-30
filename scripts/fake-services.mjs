@@ -1277,6 +1277,7 @@ function unifi(path) {
 // a system down, a failing indexer, a drive failing its checks.
 const PIHOLE_SID = "fake-pihole-sid";
 const BESZEL_TOKEN = "fake-beszel-token";
+const FRESHRSS_TOKEN = `${FAKE_USER}/fake-freshrss`;
 const TRANSMISSION_SESSION = "fake-transmission-session";
 const basicOk = (h) => h.authorization === `Basic ${Buffer.from(`${FAKE_USER}:${FAKE_PASSWORD}`).toString("base64")}`;
 
@@ -1694,6 +1695,18 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
         };
       if (bare === "/api/ui_settings/") return { user: { id: 3, username: "ctrlcenter" }, settings: { version: "3.6.3" }, permissions: ["view_document", "view_paperlesstask"] };
       return undefined;
+    case "freshrss": {
+      const at = bare.replace("/api/greader.php/reader/api/0", "");
+      const feeds = [58, 21, 0, 12, 9, 0, 27];
+      const usec = String(Math.floor((now - 18 * MIN) / 1000)) + "000000";
+      if (at === "/unread-count")
+        return {
+          max: feeds.reduce((a, b) => a + b, 0),
+          unreadcounts: [...feeds.map((count, i) => ({ id: `feed/${i + 1}`, count, newestItemTimestampUsec: usec })), { id: "user/-/state/com.google/reading-list", count: feeds.reduce((a, b) => a + b, 0), newestItemTimestampUsec: usec }],
+        };
+      if (at === "/subscription/list") return { subscriptions: feeds.map((_, i) => ({ id: `feed/${i + 1}`, title: `Feed ${i + 1}`, url: `https://feed-${i + 1}.example/rss` })) };
+      return undefined;
+    }
     case "wud":
       if (bare === "/api/app") return { name: "wud", version: "9.12.0" };
       if (bare === "/api/containers")
@@ -1840,6 +1853,11 @@ function liteService(service, req, res, bare, now) {
       const ok = json.params?.[0] === FAKE_KEY;
       return send(res, 200, { id: json.id, error: null, result: ok }, ok ? { "set-cookie": "_session_id=fake-deluge; Path=/json" } : {});
     }
+    if (service === "freshrss" && bare === "/api/greader.php/accounts/ClientLogin") {
+      const form = new URLSearchParams(raw);
+      if (form.get("Email") !== FAKE_USER || form.get("Passwd") !== FAKE_PASSWORD) return send(res, 401, "Unauthorized!");
+      return send(res, 200, `SID=${FRESHRSS_TOKEN}\nLSID=null\nAuth=${FRESHRSS_TOKEN}\n`);
+    }
     const query = new URL(req.url ?? "/", "http://x").searchParams;
     // Technitium answers a wrong token with 200, as it does (#1131).
     if (service === "technitium" && query.get("token") !== FAKE_KEY) {
@@ -1884,6 +1902,7 @@ function liteService(service, req, res, bare, now) {
       gotify: h["x-gotify-key"] === FAKE_KEY,
       wud: basicOk(h),
       paperless: h.authorization === `Token ${FAKE_KEY}`,
+      freshrss: h.authorization === `GoogleLogin auth=${FRESHRSS_TOKEN}`,
     }[service];
     if (!ok) return send(res, 401, { error: "Unauthorized" });
     const body = liteBody(service, bare, json, now, query);
@@ -1928,6 +1947,7 @@ const LITE_SERVICES = new Set([
   "gotify",
   "wud",
   "paperless",
+  "freshrss",
 ]);
 
 // --- The server ---
@@ -2989,6 +3009,7 @@ export function fakeIntegrations(base) {
     row("gotify", "gotify", "", key),
     row("wud", "wud", "", login),
     row("paperless", "paperless", "", key),
+    row("freshrss", "freshrss", "", login),
   ];
 }
 

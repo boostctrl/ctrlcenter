@@ -53,6 +53,7 @@ const KINDS = {
   uptimekuma: { up: [7, 0], monitors: [8, 0], down: [1, 0] },
   wud: { updates: [3, 0.7], containers: [11, 0] },
   paperless: { documents: [1248, 0.002], "in-the-inbox": [3, 1] },
+  freshrss: { unread: [127, 0.3], feeds: [7, 0] },
 };
 
 const MINUTE = 60_000;

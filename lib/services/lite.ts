@@ -622,19 +622,24 @@ const cookiePairs = (setCookie: string[]) =>
 
 const loginOf = (def: LiteDefinition) => (def.auth.type === "session" ? def.auth.login : null);
 
+// A reply of `name=value` lines, as an object of them.
+const readLines = (text: string): Record<string, string> => Object.fromEntries([...text.matchAll(/^([A-Za-z]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim()]));
+
 async function signIn(def: LiteDefinition, cfg: LiteConfig): Promise<SignedIn> {
   const login = loginOf(def);
   if (!login) return { headers: {}, signedIn: false };
   // Nothing to sign in with, where the service may have no password.
   if (login.tokenOptional && !cfg.username && !cfg.password && !cfg.apiKey) return { headers: {}, signedIn: false };
+  const body = fillBody(login.body, cfg);
   const reply = await send(cfg, requestUrl(cfg.url, login.path, false), {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(fillBody(login.body, cfg)),
+    headers: { "Content-Type": login.form ? "application/x-www-form-urlencoded" : "application/json", Accept: login.lines ? "text/plain" : "application/json" },
+    body: login.form ? new URLSearchParams(body as Record<string, string>).toString() : JSON.stringify(body),
   });
   if (login.refused.includes(reply.status)) throw new ServiceError(signInRefused(def, cfg));
+  if (reply.status === login.off?.status) throw new ServiceError(login.off.says);
   if (!reply.ok) throw new ServiceError(`Sign-in failed: HTTP ${reply.status}`);
-  const data = reply.text.trim() === "" ? null : parseJson<unknown>(reply.text);
+  const data = reply.text.trim() === "" ? null : login.lines ? readLines(reply.text) : parseJson<unknown>(reply.text);
   if (login.ok) {
     const value = readMeasure({ from: "login", path: login.ok.path }, { login: data });
     // No word on the sign-in either way: something else answers there, and
@@ -647,6 +652,8 @@ async function signIn(def: LiteDefinition, cfg: LiteConfig): Promise<SignedIn> {
   if (login.token) {
     const token = readMeasure({ from: "login", path: login.token.path }, { login: data });
     if (typeof token === "string" && token !== "") headers[login.token.header] = `${login.token.prefix}${token}`;
+    // Another app's page, which reads as lines with none of these.
+    else if (login.lines) throw notTheService(def.label);
     else if (!login.tokenOptional) throw new ServiceError("Signed in, but no session came back");
   } else {
     const cookies = cookiePairs(reply.setCookie);

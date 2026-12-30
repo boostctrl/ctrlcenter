@@ -37,9 +37,9 @@ describe("a moment", () => {
   const MIN = 60_000;
   const DAY = 86_400_000;
 
-  it("is an ISO date and time, or seconds or milliseconds since 1970", () => {
+  it("is an ISO date and time, or seconds, milliseconds or microseconds since 1970", () => {
     const at = Date.UTC(2026, 11, 30, 9, 15);
-    for (const v of ["2026-12-30T09:15:00Z", "2026-12-30T10:15:00.000000000+01:00", "2026-12-30 09:15:00", "2026-12-30T09:15", at, at / 1000, String(at / 1000)]) {
+    for (const v of ["2026-12-30T09:15:00Z", "2026-12-30T10:15:00.000000000+01:00", "2026-12-30 09:15:00", "2026-12-30T09:15", at, at / 1000, String(at / 1000), at * 1000, String(at * 1000)]) {
       expect(momentOf(v), String(v)).toBe(at);
     }
     expect(momentOf("2026-12-30")).toBe(Date.UTC(2026, 11, 30));

@@ -18,6 +18,7 @@ import {
 import { formatLiteValue } from "./lite-format";
 import { parsePrometheus } from "./prometheus";
 import { insecureHttpsRequest } from "./http";
+import { log } from "../log";
 import { LITE_CATALOG } from "./catalog";
 import { liteDefinitionSchema, type LiteDefinition, type LiteDefinitionInput } from "./catalog/schema";
 import { parseLitePath, readPath, reduceValues, parseTest, passes } from "./lite-path";
@@ -153,6 +154,66 @@ describe("auth styles", () => {
     expect((await run(d)).fields[0].value).toBe("2");
     forgetLiteSessions();
     await expect(run(d, { ...cfg, apiKey: "wrong" })).rejects.toThrow("Sign-in refused");
+  });
+
+  // #1419: FreshRSS's sign-in.
+  it("session signs in with a web form, and reads a reply of lines", async () => {
+    answer = (call) => (call.url.endsWith("/login") ? new Response("SID=a/1\nLSID=null\nAuth=a/1=\n") : call.headers.authorization === "Login auth=a/1=" ? ok({ n: 1 }) : new Response("", { status: 401 }));
+    const d = def({
+      credentials: "userPass",
+      auth: {
+        type: "session",
+        login: {
+          path: "/login",
+          form: true,
+          body: { Email: "{username}", Passwd: "{password}" },
+          lines: true,
+          token: { path: "$.Auth", header: "Authorization", prefix: "Login auth=" },
+          off: { status: 503, says: "Its API is off" },
+        },
+      },
+    });
+    expect((await run(d, { ...cfg, password: "a&b=c é" })).fields[0].value).toBe("1");
+    expect(calls[0].headers["content-type"]).toBe("application/x-www-form-urlencoded");
+    expect([...new URLSearchParams(calls[0].body!)]).toEqual([["Email", "u"], ["Passwd", "a&b=c é"]]);
+    forgetLiteSessions();
+    answer = () => new Response("Service Unavailable!", { status: 503 });
+    await expect(run(d)).rejects.toThrow("Its API is off");
+    answer = () => new Response("Unauthorized!", { status: 401 });
+    await expect(run(d)).rejects.toThrow("check the username and password");
+    // Another app's sign-in page, answered to anything.
+    answer = () => new Response("<!doctype html>\n<title>Sign in</title>");
+    await expect(run(d)).rejects.toThrow("Is the URL a Test?");
+  });
+
+  // What a form holds is in no address, no error and no line of the log,
+  // whatever comes back: refused, broken, not the service, or nothing at all.
+  it("keeps what a sign-in's form holds out of errors and the log", async () => {
+    const logged: string[] = [];
+    for (const level of ["debug", "info", "warn", "error"] as const) vi.spyOn(log, level).mockImplementation((...said) => void logged.push(JSON.stringify(said)));
+    const shown: string[] = [];
+    const d = def({
+      credentials: "userPass",
+      auth: { type: "session", login: { path: "/login", form: true, body: { Email: "{username}", Passwd: "{password}" }, lines: true, token: { path: "$.Auth", header: "Authorization" } } },
+    });
+    const mine = { ...cfg, username: "someone", password: "s3cret & more" };
+    const form = "Email=someone&Passwd=s3cret+%26+more";
+    const answers = [
+      () => new Response(form, { status: 401 }),
+      () => new Response(form, { status: 500 }),
+      () => new Response(form),
+      () => Promise.reject(new TypeError("fetch failed", { cause: new Error("ECONNREFUSED") })),
+    ];
+    for (answer of answers) {
+      const error = await run(d, mine).then(() => null, (e: unknown) => e as Error);
+      expect(error).toBeInstanceOf(Error);
+      shown.push(error!.message);
+    }
+    expect(calls.map((c) => c.body)).toEqual(answers.map(() => form));
+    expect(calls.every((c) => c.url === "http://svc.lan:8080/login")).toBe(true);
+    expect(logged.join()).toContain("svc.lan");
+    expect([...shown, ...logged].join("\n")).not.toMatch(/s3cret|someone/);
+    vi.restoreAllMocks();
   });
 
   it("answers a 409 that names a session header, once", async () => {

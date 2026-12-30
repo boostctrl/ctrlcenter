@@ -35,7 +35,8 @@ const jsonPath = z.string().regex(/^\$/, "a path starts with $");
 //   perSecond — how often a second (12.3/s), for a counter read as a `rate`
 //   duration — seconds, as how long that is (1h 20m)
 //   since    — a moment, as how long ago it was (3h ago, #1166): an ISO date
-//              and time, or seconds or milliseconds since 1970. It has no
+//              and time, or a count of seconds (or of thousandths or
+//              millionths of one) since 1970. It has no
 //              number, so nothing of it is recorded or charted.
 // Numbers and moments only, on purpose: a tile set to "Everyone" shows its
 // fields, and neither can carry a name, a title or an address from the
@@ -232,8 +233,13 @@ const playing = z.object({
 const sessionLogin = z.object({
   path: z.string().regex(/^\//),
   // The JSON body, with "{username}", "{password}" or "{apiKey}" standing
-  // for the integration's own values.
+  // for the integration's own values. `form`: sent as a web form instead
+  // (FreshRSS, #1419).
   body: z.unknown(),
+  form: z.boolean().default(false),
+  // Its reply is lines of `name=value` rather than JSON, read as an object
+  // of them.
+  lines: z.boolean().default(false),
   // The token in the reply, and the header that carries it; without one,
   // the cookies it sets are sent.
   token: z.object({ path: jsonPath, header: z.string().min(1), prefix: z.string().default("") }).optional(),
@@ -246,6 +252,8 @@ const sessionLogin = z.object({
   // The statuses its sign-in answers a wrong password with (PocketBase's
   // is 400).
   refused: z.array(z.number().int().min(400).max(499)).default([401, 403]),
+  // The status it answers while its API is turned off, and what to say then.
+  off: z.object({ status: z.number().int().min(400).max(599), says: z.string().min(1).max(120) }).optional(),
   // A reply that says the session is over although it's a 2xx (Deluge
   // answers `{"error": {"code": 1}}`): signed in again once, as a 401 is.
   expired: z.object({ path: jsonPath, test }).optional(),

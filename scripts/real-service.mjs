@@ -1060,6 +1060,20 @@ async function paperlessSetup(name, url) {
   throw new Error("Paperless-ngx never took the two scans in");
 }
 
+// Two feeds of its own making, served by its own web server and fetched as its
+// timer would, with articles from years ago: when the newest came in can't be
+// taken for when it was written.
+const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Example</title><link>http://127.0.0.1:8073/</link><description>Example</description>${[1, 2]
+  .map((n) => `<item><title>Article ${n}</title><link>http://127.0.0.1:8073/${n}</link><guid>${n}</guid><pubDate>Tue, 0${n} Jan 2019 08:00:00 GMT</pubDate></item>`)
+  .join("")}</channel></rss>`;
+const OPML = `<?xml version="1.0"?><opml version="2.0"><head><title>x</title></head><body>${[1, 2].map((n) => `<outline type="rss" text="Example ${n}" xmlUrl="http://127.0.0.1:8073/ctrlcenter-${n}.xml"/>`).join("")}</body></opml>`;
+async function freshrssSetup(name) {
+  const inside = (script) => sh("docker", ["exec", name, "sh", "-c", script]);
+  inside(`cat > /tmp/feeds.opml <<'EOF'\n${OPML}\nEOF\nfor n in 1 2; do cat > /var/www/FreshRSS/p/ctrlcenter-$n.xml <<'EOF'\n${FEED}\nEOF\ndone`);
+  inside("./cli/import-for-user.php --user admin --filename /tmp/feeds.opml && ./cli/actualize-user.php --user admin");
+  return { user: "admin", pass: PASS };
+}
+
 Object.assign(RECIPES, {
   paperless: {
     image: "ghcr.io/paperless-ngx/paperless-ngx:latest",
@@ -1074,6 +1088,19 @@ Object.assign(RECIPES, {
     },
     beside: { broker: { image: "docker.io/valkey/valkey:8" } },
     setup: paperlessSetup,
+  },
+  freshrss: {
+    image: "ghcr.io/freshrss/freshrss:latest",
+    port: 8073,
+    ready: "/api/greader.php",
+    env: {
+      LISTEN: "0.0.0.0:8073",
+      // It fetches from nothing on its own network unless told to.
+      INTERNAL_HOST_ALLOWLIST: "127.0.0.1:8073",
+      FRESHRSS_INSTALL: "--api-enabled --base-url http://127.0.0.1:8073 --db-type sqlite --default-user admin --auth-type form",
+      FRESHRSS_USER: `--user admin --password ${PASS}-web --api-password ${PASS} --language en`,
+    },
+    setup: freshrssSetup,
   },
 });
 

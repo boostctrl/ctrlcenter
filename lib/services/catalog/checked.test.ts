@@ -78,6 +78,13 @@ describe("the catalogue, checked against the real services", () => {
     expect(without).not.toHaveProperty("version");
   });
 
+  // #1419: its feeds' articles are from 2019, and came in when it was checked.
+  it("reads when FreshRSS's last article came in, not when it was written", () => {
+    const r = recordings.find((x) => x.service === "freshrss");
+    const at = Date.parse(`${r.date}T00:00:00Z`) + 86_400_000 * 2;
+    expect(mapLiteSnapshot(LITE_CATALOG.freshrss, r.replies, undefined, at).fields.map((f) => f.value)).toEqual(["14", "3", "1d ago"]);
+  });
+
   // #1415: with the tag each would move to, and known by it.
   it("tells a container's update apart from trouble, in a real What's Up Docker's answer", () => {
     const { news, trouble } = mapLiteSnapshot(LITE_CATALOG.wud, recordings.find((r) => r.service === "wud").replies);

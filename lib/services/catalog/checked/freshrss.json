@@ -1,0 +1,86 @@
+{
+  "service": "freshrss",
+  "version": "1.31.1",
+  "image": "ghcr.io/freshrss/freshrss:latest",
+  "on": "container",
+  "date": "2026-12-30",
+  "untried": [],
+  "replies": {
+    "unread": {
+      "max": 14,
+      "unreadcounts": [
+        {
+          "id": "feed/2",
+          "count": 2,
+          "newestItemTimestampUsec": "1798640532004612"
+        },
+        {
+          "id": "feed/3",
+          "count": 2,
+          "newestItemTimestampUsec": "1798640532004613"
+        },
+        {
+          "id": "feed/1",
+          "count": 10,
+          "newestItemTimestampUsec": "1798640530729878"
+        },
+        {
+          "id": "user/-/label/Uncategorized",
+          "count": 14,
+          "newestItemTimestampUsec": "1798640532004613"
+        },
+        {
+          "id": "user/-/state/com.google/reading-list",
+          "count": 14,
+          "newestItemTimestampUsec": "1798640532004613"
+        }
+      ]
+    },
+    "feeds": {
+      "subscriptions": [
+        {
+          "id": "feed/2",
+          "title": "Example 1",
+          "categories": [
+            {
+              "id": "user/-/label/Uncategorized",
+              "label": "Uncategorized"
+            }
+          ],
+          "url": "http://127.0.0.1:8073/ctrlcenter-1.xml",
+          "htmlUrl": "http://127.0.0.1:8073/",
+          "iconUrl": "http://127.0.0.1:8073/f.php?h=_EF-_gYkTb8",
+          "frss:priority": "main"
+        },
+        {
+          "id": "feed/3",
+          "title": "Example 2",
+          "categories": [
+            {
+              "id": "user/-/label/Uncategorized",
+              "label": "Uncategorized"
+            }
+          ],
+          "url": "http://127.0.0.1:8073/ctrlcenter-2.xml",
+          "htmlUrl": "http://127.0.0.1:8073/",
+          "iconUrl": "http://127.0.0.1:8073/f.php?h=_EF-_gYkTb8",
+          "frss:priority": "main"
+        },
+        {
+          "id": "feed/1",
+          "title": "FreshRSS releases",
+          "categories": [
+            {
+              "id": "user/-/label/Uncategorized",
+              "label": "Uncategorized"
+            }
+          ],
+          "url": "https://github.com/FreshRSS/FreshRSS/releases.atom",
+          "htmlUrl": "https://github.com/FreshRSS/FreshRSS/",
+          "iconUrl": "http://127.0.0.1:8073/f.php?h=3gBsrzwpS_Y",
+          "frss:priority": "main"
+        }
+      ]
+    }
+  }
+}
