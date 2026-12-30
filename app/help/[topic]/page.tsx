@@ -9,7 +9,7 @@ import { navPages } from "@/lib/nav";
 import { partsOf, withoutLinks } from "../ui";
 import { AdminGuideNote, HelpSearch, TopicList } from "../HelpChrome";
 import SiteBar from "@/components/site-bar/SiteBar";
-import SitePage, { Crumbs, PageHeader } from "@/components/kit/SitePage";
+import SitePage, { Crumbs, PageHeader, PrevNext } from "@/components/kit/SitePage";
 
 export const dynamic = "force-dynamic";
 
@@ -90,24 +90,11 @@ export default async function HelpTopicPage({ params }: Params) {
             </div>
           )}
 
-          {(prev || next) && (
-            <nav aria-label="Next and previous topics" className="on-page flex flex-wrap justify-between gap-4 border-t border-fg/10 pt-5 text-sm">
-              {prev ? (
-                <Link href={helpHref(prev.id)} className="flex min-h-11 flex-col justify-center hover:underline md:not-pointer-coarse:min-h-0">
-                  <span className="text-xs text-ink-60">Previous</span>
-                  <span className="font-medium text-ink-85">{prev.title}</span>
-                </Link>
-              ) : (
-                <span />
-              )}
-              {next && (
-                <Link href={helpHref(next.id)} className="flex min-h-11 flex-col justify-center text-right hover:underline md:not-pointer-coarse:min-h-0">
-                  <span className="text-xs text-ink-60">Next</span>
-                  <span className="font-medium text-ink-85">{next.title}</span>
-                </Link>
-              )}
-            </nav>
-          )}
+          <PrevNext
+            label="Next and previous topics"
+            previous={prev && { href: helpHref(prev.id), title: prev.title }}
+            next={next && { href: helpHref(next.id), title: next.title }}
+          />
         </article>
 
         {parts.length > 1 && (

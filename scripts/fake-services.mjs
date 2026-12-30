@@ -2627,6 +2627,27 @@ const SUMMARIES = [
   "The 14 runs every twenty minutes from the station, by way of the high street.",
   "Forty stalls take over the old market hall from the first weekend of December.",
 ];
+// The whole text of some, as a feed that carries it has it (#1430): the first's
+// with every kind of thing a story is made of, and what's in one that isn't for
+// reading. The rest have their summary alone, as most papers' feeds do.
+const PARK = (pictures) => `
+<p>Two years after the river came over its banks, <a href="/parks/riverside">Riverside park</a> reopens on Saturday with new paths, a playground and a path that floods <em>on purpose</em>. The council says the <strong>next high water</strong> will run off it in an afternoon and not a fortnight, and that the grass will be dry by the time anybody wants to sit on it.</p>
+<figure><img src="${pictures}/2.png" width="640" height="420" alt="The new playground, with the hills behind it"><figcaption>The new playground on Friday, before the fences came down. Photo: Dana Whitfield</figcaption></figure>
+<script>window.storyScript = true</script>
+<h2>What's there now</h2>
+<p>The old car park has gone. In its place:</p>
+<ul><li>a playground, with a slide for the under-fives and one for everyone else</li><li>forty trees, most of them oaks</li><li>the boathouse, which lets boats by the hour</li></ul>
+<blockquote><p>We didn't want to build the same thing twice, and watch it float away twice.</p></blockquote>
+<h3>When it's open</h3>
+<table><caption>Opening hours</caption><thead><tr><th>Season</th><th>Weekdays</th><th>Weekends</th><th>Boathouse</th><th>Playground</th></tr></thead><tbody><tr><td>Spring</td><td>7 AM to 8 PM</td><td>7 AM to 9 PM</td><td>Weekends only</td><td>From 9 AM</td></tr><tr><td>Summer</td><td>6 AM to 10 PM</td><td>6 AM to 10 PM</td><td>10 AM to 6 PM</td><td>From 8 AM</td></tr></tbody></table>
+<p><img src="${pictures}/4.png" alt="A boat on the river"></p>
+<p>The times are at the gate too, and as a calendar for a phone:</p>
+<pre><code>https://example.com/parks/riverside/opening-hours-and-the-boathouse.ics?year=2027</code></pre>
+<p>The fair on the lawn goes on until dusk.</p>`;
+const LIBRARY = `<p>From next month the library opens until six on Saturdays and from noon on Sundays, after a trial in the spring that filled its reading room both days.</p>
+<p>The children's floor keeps its Saturday story hour, at ten. The study rooms can be booked for the new hours from Monday, at the desk or by phone, and the café downstairs stays open as long as the library does.</p>
+<p>It's paid for until next autumn, when the council looks at it again.</p>`;
+const WHOLE = { 0: PARK, 2: () => LIBRARY };
 // Every other story has a picture, as a local paper's feed has.
 function householdNews(state, now, base) {
   const titles = state === "empty" ? [] : state === "overfull" ? Array.from({ length: 60 }, (_, i) => `${HEADLINES[i % HEADLINES.length]} (${i + 1})`) : HEADLINES;
@@ -2634,10 +2655,11 @@ function householdNews(state, now, base) {
     (title, i) =>
       `<item><title>${title}</title><link>https://example.com/news/${i}</link><guid>news-${i}</guid>` +
       `<pubDate>${new Date(now - i * 3 * HOUR).toUTCString()}</pubDate><description>${SUMMARIES[i % SUMMARIES.length]}</description>` +
+      (WHOLE[i] ? `<dc:creator>Dana Whitfield</dc:creator><content:encoded><![CDATA[${WHOLE[i](`${base}/pictures`)}]]></content:encoded>` : "") +
       (i % 2 === 0 ? `<enclosure url="${base}/pictures/${i % 6}.png" type="image/png" length="0"/>` : "") +
       `</item>`
   );
-  return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Local news</title><link>https://example.com/news</link><description>Sample</description>${items.join("")}</channel></rss>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Local news</title><link>https://example.com/news</link><language>en</language><description>Sample</description>${items.join("")}</channel></rss>`;
 }
 
 // Release notes, without pictures, between the news's stories in time.

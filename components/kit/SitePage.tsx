@@ -118,3 +118,26 @@ export function Crumbs({ trail }: { trail: { label: string; href?: string }[] })
     </nav>
   );
 }
+
+// At the end of a page that's one of a run (a topic of the Help, a story of a
+// feed): the one before it and the one after, by their titles.
+export function PrevNext({ label, previous, next }: { label: string; previous?: Beside | null; next?: Beside | null }) {
+  if (!previous && !next) return null;
+  const link = "flex min-h-11 min-w-0 flex-1 basis-32 flex-col [overflow-wrap:anywhere] hover:underline md:not-pointer-coarse:min-h-0";
+  const half = (said: string, to: Beside | null | undefined, side: string) =>
+    to ? (
+      <SiteLink href={to.href} className={`${link} ${side}`}>
+        <span className="text-xs text-ink-60">{said}</span>
+        <span className="line-clamp-3 font-medium text-ink-85">{to.title}</span>
+      </SiteLink>
+    ) : (
+      <span className="flex-1 basis-32" />
+    );
+  return (
+    <nav aria-label={label} className="on-page flex gap-6 border-t border-fg/10 pt-5 text-sm">
+      {half("Previous", previous, "")}
+      {half("Next", next, "text-right")}
+    </nav>
+  );
+}
+type Beside = { href: string; title: string };

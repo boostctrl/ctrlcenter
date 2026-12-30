@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { ViewAsAccount } from "@/components/SiteHref";
-import SitePage, { BackLink, Crumbs, PageHeader } from "./SitePage";
+import SitePage, { BackLink, Crumbs, PageHeader, PrevNext } from "./SitePage";
 
 describe("a page's frame", () => {
   it("has the bar over one main, which Skip to content can reach", () => {
@@ -57,5 +57,15 @@ describe("a page's heading", () => {
       </ViewAsAccount>
     );
     expect(screen.getByRole("link", { name: "Reading" }).getAttribute("href")).toBe("/admin/view-as/sam/reading");
+  });
+
+  it("leads to the one before and the one after, whichever there is, and isn't there with neither", () => {
+    const { container, rerender } = render(<PrevNext label="Topics" previous={{ href: "/help/a", title: "Favorites" }} next={{ href: "/help/b", title: "Widgets" }} />);
+    const links = () => screen.getAllByRole("link").map((a) => `${a.textContent} ${a.getAttribute("href")}`);
+    expect(links()).toEqual(["PreviousFavorites /help/a", "NextWidgets /help/b"]);
+    rerender(<PrevNext label="Topics" previous={null} next={{ href: "/help/b", title: "Widgets" }} />);
+    expect(links()).toEqual(["NextWidgets /help/b"]);
+    rerender(<PrevNext label="Topics" previous={null} next={null} />);
+    expect(container.innerHTML).toBe("");
   });
 });

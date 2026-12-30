@@ -32,8 +32,8 @@ export default function ViewAsFrame({ pub, current, children }: { pub: PublicCon
     ...(nav.reading ? [{ id: "reading" as const, name: "Reading", path: "/reading" }] : []),
   ];
   const places = [...boardPlaces, ...pagePlaces];
-  // A status page for one app is under Status.
-  const isCurrent = (path: string) => path === current || (path === "/status" && current.startsWith("/status/"));
+  // A status page for one app is under Status, and a story under Reading.
+  const isCurrent = (path: string) => path === current || ((path === "/status" || path === "/reading") && current.startsWith(`${path}/`));
   // Their bottom bar and search (#953), at View as's addresses: what a
   // phone shows them, and what their search would offer.
   const boards: MenuPlace[] = boardPlaces.map((b) => ({
