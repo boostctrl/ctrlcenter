@@ -155,9 +155,9 @@ export function Accounts() {
             member under <strong>See the site as</strong> and press{" "}
             <strong>View as</strong>. The bar across the top says
             it&apos;s with permissions not saved yet, and{" "}
-            <strong>Done</strong> takes you back to your changes. Only you
-            see them, in the browser you made them in, and they&apos;re kept
-            for half an hour.
+            <strong>Done</strong>, or Back in the browser, takes you back to
+            your changes. Only you see them, in the browser you made them
+            in, and they&apos;re kept for half an hour.
           </li>
           <li>
             Press <strong>Save</strong>. <strong>Use the defaults</strong>{" "}

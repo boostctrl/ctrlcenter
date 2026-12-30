@@ -628,8 +628,6 @@ describe("Permissions", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(to("/api/permissions/preview", "POST").map((s) => s.body)).toEqual([{ everyone: { give: ["health"] } }]);
     expect(to("/api/permissions", "PATCH")).toEqual([]);
-    // Where Back in the browser finds them.
-    expect(window.location.search).toBe("?view=permissions&unsaved=1");
   });
 
   it("stays, and says why, when they can't be tried", async () => {
@@ -650,8 +648,68 @@ describe("Permissions", () => {
     expect(await screen.findByRole("tab", { name: "Permissions · not saved" })).toBeTruthy();
     const view = within(screen.getByRole("region", { name: "Permissions" }));
     expect([box(view, "Health, for everyone").checked, box(view, "Counts and states, for everyone").checked]).toEqual([true, false]);
-    // Asked for once: a reload later has what's stored.
+    expect(view.getByText(/^Here again as you left them\. Not saved yet/)).toBeTruthy();
+    // Until something's done here: a reload after a Save has what's stored.
+    expect(window.location.search).toBe("?view=permissions&unsaved=1");
+    await userEvent.setup().click(box(view, "Health, for members (everyone has it)").closest("td")!);
     expect(window.location.search).toBe("?view=permissions");
+    await userEvent.setup().click(box(view, "Health, for everyone"));
+    expect(view.getByText(/^Not saved yet/)).toBeTruthy();
+  });
+
+  // The page promised they'd be there, and Back in the browser had them as
+  // last saved, without a word.
+  it("has them however someone comes back to it, until they're put back", async () => {
+    const user = userEvent.setup();
+    kept = { everyone: { give: ["health"] } };
+    mount();
+    await user.click(await screen.findByRole("tab", { name: "Permissions · not saved" }));
+    const view = within(screen.getByRole("region", { name: "Permissions" }));
+    expect(view.getByText(/^Here again/)).toBeTruthy();
+    expect(box(view, "Health, for everyone").checked).toBe(true);
+    const ended = () => to("/api/permissions/preview", "DELETE").length;
+    expect(ended()).toBe(0);
+    await user.click(view.getByRole("button", { name: "Put back" }));
+    expect([box(view, "Health, for everyone").checked, ended()]).toEqual([false, 1]);
+    // Nothing the server knows of now: there's nothing to end.
+    await user.click(box(view, "Health, for everyone"));
+    await user.click(box(view, "Health, for everyone"));
+    expect(ended()).toBe(1);
+  });
+
+  it("doesn't bring back what someone left without saving", async () => {
+    const user = userEvent.setup();
+    kept = { everyone: { give: ["health"] } };
+    mount();
+    await screen.findByRole("tab", { name: "Permissions · not saved" });
+    const link = document.createElement("a");
+    link.href = "/admin/apps";
+    document.body.append(link);
+    await user.click(link);
+    link.remove();
+    expect(to("/api/permissions/preview", "DELETE")).toEqual([]);
+    await user.click(within(screen.getByRole("alertdialog", { name: "Leave without saving?" })).getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(pushed).toEqual(["/admin/apps"]));
+    expect(to("/api/permissions/preview", "DELETE")).toHaveLength(1);
+  });
+
+  // Back in the browser draws the page from before, and again as it's read.
+  it("has them when the page is drawn again after they came", async () => {
+    kept = { everyone: { give: ["health"] } };
+    window.history.replaceState(null, "", "/admin/people?view=permissions&unsaved=1");
+    const { unmount } = render(page(undefined, "permissions"));
+    await screen.findByRole("tab", { name: "Permissions · not saved" });
+    unmount();
+    render(page(undefined, "permissions"));
+    expect(await screen.findByRole("tab", { name: "Permissions · not saved" })).toBeTruthy();
+    expect(window.location.search).toBe("?view=permissions&unsaved=1");
+  });
+
+  it("says nothing of kept ones that are as saved by now", async () => {
+    kept = { members: { give: [listing.permissions.members[0]] } };
+    mount();
+    await screen.findByRole("button", { name: "Edit Sam" });
+    expect(screen.getByRole("tab", { name: "Permissions" })).toBeTruthy();
   });
 
   it("says when they weren't kept", async () => {

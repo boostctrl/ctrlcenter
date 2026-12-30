@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { readConfigInternal, unknownGroup } from "@/lib/config";
-import { holdPreview, previewOf } from "@/lib/permissions-preview";
+import { endPreview, holdPreview, previewOf } from "@/lib/permissions-preview";
 import { permissionsUpdateSchema } from "@/lib/schema/permissions";
 
 // Changes to what people see that aren't saved yet (#1404), for the admin
@@ -9,7 +9,7 @@ import { permissionsUpdateSchema } from "@/lib/schema/permissions";
 // /api/permissions takes, kept for this session alone and for a while
 // (lib/permissions-preview.ts): it changes nothing for anyone, so it asks for
 // no confirmation. GET hands it back to the same session, for the page to have
-// its ticks as they were.
+// its ticks as they were, and DELETE ends it, once they're put back.
 export async function POST(request: NextRequest) {
   const config = await readConfigInternal();
   const viewer = await viewerOf(request, config.auth);
@@ -32,4 +32,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   return NextResponse.json({ change: previewOf(viewer.session.id) }, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function DELETE(request: NextRequest) {
+  const viewer = await viewerOf(request);
+  if (!viewer?.isAdmin) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  endPreview(viewer.session.id);
+  return NextResponse.json({ ok: true });
 }

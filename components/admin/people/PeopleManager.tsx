@@ -26,7 +26,7 @@ import { changeOf, comesTo, rebased, withChange, type SetsDraft, type SetsEdit }
 import { useAdmin } from "../AdminContext";
 import WhatTheySeeSection, { seesSummary, useSeenSource } from "./WhatTheySee";
 import { replaceAddress } from "@/lib/replace-address";
-import { UNSAVED_HREF, UNSAVED_PARAM, viewAsHref, whatTheySee, withUnsaved } from "@/lib/what-they-see";
+import { UNSAVED_PARAM, viewAsHref, whatTheySee, withUnsaved } from "@/lib/what-they-see";
 import { accessOf } from "@/lib/permissions";
 import { inOrder, type Permission, type PermissionsUpdate } from "@/lib/schema/permissions";
 import {
@@ -143,14 +143,20 @@ export default function PeopleManager({
     const tokens = t?.ok ? (((await t.json().catch(() => null)) as { tokens?: TokenRow[] } | null)?.tokens ?? []) : [];
     setDetail({ sessions, tokens });
   }, []);
-  // Back from a look at the site with permissions that aren't saved (#1404):
-  // the ticks as they were, from the server that kept them for the look. The
-  // address says so once, or a reload after a Save would ask for them again.
+  // The server has the changes of a look at the site with permissions that
+  // aren't saved (#1404), or may: they go once there's nothing left to save.
+  const held = useRef(false);
+  const forget = useCallback(() => {
+    if (!held.current) return;
+    held.current = false;
+    void fetch(PREVIEW, { method: "DELETE", keepalive: true }).catch(() => {});
+  }, []);
+  // Back from that look, the ticks as they were: by its Done, or by Back in
+  // the browser or a link, which the address knows nothing of. Done's says so,
+  // for a word when they weren't kept.
+  const [restored, setRestored] = useState(false);
   const comeBack = useCallback(async () => {
-    const at = new URL(window.location.href);
-    if (!at.searchParams.has(UNSAVED_PARAM)) return void load();
-    at.searchParams.delete(UNSAVED_PARAM);
-    replaceAddress(at.pathname + at.search);
+    const from = new URLSearchParams(window.location.search);
     const [read, kept] = await Promise.all([
       load(),
       fetch(PREVIEW)
@@ -158,14 +164,34 @@ export default function PeopleManager({
         .catch(() => null),
     ]);
     if (!read) return;
-    if (!kept?.change) return toast("The permissions you were trying weren't kept: that's for half an hour", "error");
+    if (!kept?.change) return from.has(UNSAVED_PARAM) ? toast("The permissions you were trying weren't kept: that's for half an hour", "error") : undefined;
     const draft = withChange(read.permissions, kept.change, read.groupUsage.map((g) => g.id));
+    // Saved by another admin meanwhile, say: there's nothing to go on with.
+    if (!changeOf(read.permissions, draft)) return;
+    held.current = true;
+    setRestored(true);
     setSetsEdit((edit) => edit ?? { from: read.permissions, draft });
   }, [load, toast]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of the list after mount
     void comeBack();
   }, [comeBack]);
+  // The address says it until something's done here, and no longer, or a reload
+  // after a Save would ask for them again. Not as they come: Back in the
+  // browser draws the page from before, and once more as it's read again.
+  useEffect(() => {
+    const tidy = () => {
+      const at = new URL(window.location.href);
+      if (!at.searchParams.has(UNSAVED_PARAM)) return;
+      at.searchParams.delete(UNSAVED_PARAM);
+      replaceAddress(at.pathname + at.search);
+    };
+    const on = ["pointerdown", "keydown"] as const;
+    for (const e of on) window.addEventListener(e, tidy, true);
+    return () => {
+      for (const e of on) window.removeEventListener(e, tidy, true);
+    };
+  }, []);
 
   const accounts = listing?.accounts ?? [];
   const self = listing?.current ?? "";
@@ -173,6 +199,11 @@ export default function PeopleManager({
   const stored = listing?.permissions ?? null;
   const sets = stored && setsEdit ? rebased(setsEdit, stored, listing?.groupUsage.map((g) => g.id) ?? []) : stored;
   const setsChange = stored && sets ? changeOf(stored, sets) : null;
+  // Put back, or ticked back to how they were.
+  const someTried = setsChange !== null;
+  useEffect(() => {
+    if (!someTried) forget();
+  }, [someTried, forget]);
   const triedOn = trying ? accounts.find((a) => a.id === trying.id) : undefined;
   const unsavedRole = trying !== null && triedOn !== undefined && !asStored(triedOn, trying);
   const unsaved = setsChange !== null || unsavedRole;
@@ -200,6 +231,7 @@ export default function PeopleManager({
       confirmLabel: "Leave",
     }).then((ok) => {
       if (!ok) return;
+      forget();
       // The open editor still has its say.
       letGo.current = true;
       follow(href);
@@ -356,13 +388,15 @@ export default function PeopleManager({
     // Refused, perhaps for a group another admin removed: read again, so the
     // next Save goes by what's there.
     if (!res) return void load();
+    // A save ends them there.
+    held.current = false;
     setSetsEdit((s) => (s === setsEdit ? null : s));
     const saved = ((await res.json().catch(() => null)) as { permissions?: SetsDraft } | null)?.permissions;
     if (saved) adoptPermissions(saved);
   }
   // The site as someone would have it with the ticks as they are (#1404),
   // which the server keeps for this admin meanwhile, so leaving needs no word
-  // about those. Back in the browser finds them here too.
+  // about those.
   async function trySets(account: string) {
     if (!setsChange) return;
     const other = unsavedRole ? triedOn : undefined;
@@ -374,7 +408,7 @@ export default function PeopleManager({
       toast(apiErrorMessage(await res?.json().catch(() => null), "Couldn't show the site with these permissions"), "error");
       return void load();
     }
-    replaceAddress(UNSAVED_HREF);
+    held.current = true;
     router.push(viewAsHref(withUnsaved(account)));
   }
   const takeBackLink = (a: Account) => act("take the link back", () => fetch(path(a, "/invite"), { method: "DELETE" }), "The link no longer works");
@@ -892,8 +926,12 @@ export default function PeopleManager({
               members={accounts.filter((a) => a.role !== "admin").map((a) => ({ id: a.id, label: accountLabel(a) }))}
               mediaOff={!site.settings.media.enabled}
               changed={setsChange !== null}
+              restored={restored}
               saving={busy}
-              onChange={(draft) => setSetsEdit({ from: stored, draft })}
+              onChange={(draft) => {
+                setRestored(false);
+                setSetsEdit({ from: stored, draft });
+              }}
               onSave={() => void saveSets()}
               onPutBack={() => setSetsEdit(null)}
               onGroups={() => show("groups")}

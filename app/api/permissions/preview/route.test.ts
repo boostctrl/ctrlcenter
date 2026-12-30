@@ -54,6 +54,16 @@ describe("/api/permissions/preview", () => {
     expect(await held(admin)).toEqual(change);
   });
 
+  it("goes when that admin puts them back, and for nobody else", async () => {
+    const end = async (session?: string, headers?: Record<string, string>) => (await route.DELETE(request(at, { method: "DELETE", session, headers }))).status;
+    expect([await end(), await end(await memberSession("sam")), await end(admin, { "sec-fetch-site": "cross-site" })]).toEqual([401, 401, 401]);
+    expect(await end(await adminSession())).toBe(200);
+    expect(await held(admin)).toEqual(change);
+    expect(await end(admin)).toBe(200);
+    expect(await held(admin)).toBeNull();
+    expect((await post(change, admin)).status).toBe(200);
+  });
+
   it("goes once they're saved", async () => {
     expect((await save(request("/api/permissions", { method: "PATCH", body: change, session: admin }))).status).toBe(200);
     expect(await held(admin)).toBeNull();

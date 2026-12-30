@@ -22,6 +22,7 @@ export default function PermissionsPanel({
   members: people,
   mediaOff,
   changed,
+  restored,
   saving,
   onChange,
   onSave,
@@ -36,6 +37,8 @@ export default function PermissionsPanel({
   // The Media page is off for the site, whoever has it here.
   mediaOff: boolean;
   changed: boolean;
+  // The changes are those of a look at the site with them (#1404), here again.
+  restored: boolean;
   saving: boolean;
   onChange: (next: SetsDraft) => void;
   onSave: () => void;
@@ -152,7 +155,7 @@ export default function PermissionsPanel({
           Put back
         </Held>
         <span role="status" className="min-w-0 flex-1 basis-48 text-xs text-ink-70 empty:basis-0">
-          {changed ? "Not saved yet: everyone sees what they did before." : ""}
+          {changed ? `${restored ? "Here again as you left them. " : ""}Not saved yet: everyone sees what they did before.` : ""}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
