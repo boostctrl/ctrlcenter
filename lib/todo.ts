@@ -17,8 +17,8 @@ export type TodoItem = { id: string; text: string; done: boolean };
 // before a change doesn't take the card back to it.
 export type TodoList = { at: number; items: TodoItem[] };
 
-// One put back on the list after it was taken off: `at` the place it had,
-// ticked as it was.
+// One of several put on the list together: at its end, or, for one that was
+// taken off, back `at` the place it had, ticked as it was.
 export type TodoPut = TodoItem & { at?: number };
 
 // `clear` names the ticked items whoever pressed it could see, so it takes
@@ -32,6 +32,14 @@ export type TodoChange =
 
 // An item's words as they're kept: on one line, whatever was pasted.
 export const todoText = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, MAX_TODO_TEXT);
+
+// What a pasted text would put on the list: each line that says something,
+// without the dash, dot or box a list in a note has before it.
+export const todoLines = (pasted: string): string[] =>
+  pasted
+    .split(/\r\n|\r|\n/)
+    .map((line) => todoText(line.replace(/^\s*(?:[-*•]\s+)?(?:\[[ xX]?\]\s+)?/, "")))
+    .filter(Boolean);
 
 const added = (change: TodoChange): readonly TodoPut[] => (change.do === "put" ? change.items : change.do === "add" ? [{ id: change.id, text: change.text, done: false }] : []);
 

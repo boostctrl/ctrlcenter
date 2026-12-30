@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { MAX_TODO_ITEMS, MAX_TODO_TEXT, changedTodo, todoFull, todoText, type TodoItem } from "./todo";
+import { MAX_TODO_ITEMS, MAX_TODO_TEXT, changedTodo, todoFull, todoLines, todoText, type TodoItem } from "./todo";
 
 const item = (id: string, done = false): TodoItem => ({ id, text: id, done });
 
@@ -26,6 +26,10 @@ describe("a change to a to-do list (#1438)", () => {
     expect(changedTodo(list, { ...back, items: [...back.items] })).toEqual(list);
     // The rest has gone meanwhile: at the end.
     expect(changedTodo([], { do: "put", items: [{ ...item("d", true), at: 3 }] })).toEqual([item("d", true)]);
+  });
+
+  it("has a thing for each line that says something", () => {
+    expect(todoLines("Flour\r\n\r\n - Sugar\r* Butter\n[ ] Yeast\n- [x] Salt\n-5 °C pizza\n[brown] rice\n -\n")).toEqual(["Flour", "Sugar", "Butter", "Yeast", "Salt", "-5 °C pizza", "[brown] rice", "-"]);
   });
 
   it("clears what whoever pressed it saw ticked, and is ticked still", () => {

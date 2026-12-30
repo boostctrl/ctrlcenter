@@ -211,6 +211,32 @@ describe("a to-do list", () => {
     }
   });
 
+  it("adds each line of what's pasted, and takes them all off again", async () => {
+    const s = server(list(1, item("a", "Milk")));
+    render(card(list(1, item("a", "Milk"))));
+    const field = screen.getByRole("textbox") as HTMLInputElement;
+    await userEvent.type(field, "Te");
+    await userEvent.paste("Flour\r\n\n- [ ] Sugar\n  • Butter\n* Yeast  ");
+    expect(rows()).toEqual(["Milk", "Flour", "Sugar", "Butter", "Yeast"]);
+    // What was being typed is there still, and one line goes in beside it.
+    await userEvent.paste("a\n");
+    expect(field.value).toBe("Tea");
+    expect(s.sent).toHaveLength(1);
+    expect(screen.getByText("Added 4 things")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(rows()).toEqual(["Milk"]));
+  });
+
+  it("adds as much of what's pasted as there's room for, and says so", async () => {
+    const start = list(1, ...Array.from({ length: 98 }, (_, i) => item(`i${i}`, `Thing ${i}`)));
+    server(start);
+    render(card(start));
+    await userEvent.click(screen.getByRole("textbox"));
+    await userEvent.paste("Flour\nSugar\nButter\nYeast");
+    expect(await screen.findByText("Added 2 of 4 things. A list holds 100 at most.")).toBeTruthy();
+    expect(rows().slice(98)).toEqual(["Flour", "Sugar"]);
+  });
+
   it("offers an Undo that wasn't saved again", async () => {
     const start = list(1, item("a", "Milk"), item("b", "Eggs"));
     const s = server(start);

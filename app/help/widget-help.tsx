@@ -180,7 +180,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         <P>
           A list everyone who sees the card shares, for the shopping or the
           chores. Anyone signed in types into it, ticks things off and
-          removes them, on the board itself; a visitor only reads it. Two
+          removes them, on the board itself; a visitor only reads it. A list
+          pasted from a note goes on as a thing to a line. Two
           people can change one list at once: each change is made to the list
           as it is by then, and a board left open shows the other&apos;s
           within half a minute.

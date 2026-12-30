@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { apiErrorMessage } from "../admin/apiError";
 import { useToast } from "../admin/Toast";
@@ -10,7 +10,7 @@ import SectionTitle from "../SectionTitle";
 import CardScroll from "./CardScroll";
 import { buttonClasses } from "@/lib/buttons";
 import { newThemeId } from "@/lib/prefs";
-import { MAX_TODO_ITEMS, MAX_TODO_TEXT, TODO_TITLE, changedTodo, todoText, type TodoChange, type TodoItem, type TodoList, type TodoPut } from "@/lib/todo";
+import { MAX_TODO_ITEMS, MAX_TODO_TEXT, TODO_TITLE, changedTodo, todoLines, todoText, type TodoChange, type TodoItem, type TodoList } from "@/lib/todo";
 
 // Two presses this close are one, made twice (ms): the next row has moved up
 // under the pointer, or has the keyboard, and would go as well.
@@ -21,9 +21,9 @@ const ANSWER_MS = 20_000;
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 // A change on its way: what it's about, for saying it wasn't saved, what to
-// say to a screen reader now, and for one that takes things off, how to put
-// them back.
-type Sent = { change: TodoChange; about?: string; said?: string; off?: { words: string; back: TodoPut[] } };
+// say to a screen reader now, and what to say once it's saved, for one that
+// can be undone.
+type Sent = { change: TodoChange; about?: string; said?: string; undo?: { words: string; by: Sent } };
 type Failed = { change: TodoChange; why: string; retry?: () => void };
 
 // The row a change is made on; null for one made to the list.
@@ -101,7 +101,7 @@ export default function TodoWidget({
   const notOn = (item: TodoItem) => failed.find((f) => rowOf(f.change) === item.id);
 
   const send = async (sent: Sent) => {
-    const { change, off } = sent;
+    const { change, undo } = sent;
     const row = rowOf(change);
     let list: TodoList | null = null;
     let why = "CtrlCenter didn't answer, so that wasn't saved. Try again.";
@@ -111,8 +111,9 @@ export default function TodoWidget({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(change),
-        // Ticked on the way out of the page, it's still sent.
-        keepalive: true,
+        // Ticked on the way out of the page, it's still sent. A browser takes
+        // no more than 64 KB of such, which a long list pasted can be over.
+        keepalive: change.do !== "put",
         signal: AbortSignal.timeout(ANSWER_MS),
       });
       const data: unknown = await res.json().catch(() => null);
@@ -129,11 +130,11 @@ export default function TodoWidget({
       setLast({ list, answer: true });
       setFailed((f) => f.filter(stillNot(list)));
       // Once it's so: one that wasn't saved is on the list still.
-      if (off) toast(`Removed ${off.words}`, "success", { label: "Undo", onClick: () => make({ change: { do: "put", items: off.back }, about: off.words, said: `Put back ${off.words}` }) });
+      if (undo) toast(undo.words, "success", { label: "Undo", onClick: () => make(undo.by) });
       return;
     }
     flushSync(() => {
-      setFailed((f) => [...f, { change, why, retry: again && change.do === "put" ? () => make(sent) : undefined }]);
+      setFailed((f) => [...f, { change, why, retry: again && row === null && change.do !== "add" && change.do !== "clear" ? () => make(sent) : undefined }]);
       // Back to where it was typed, unless something else is being typed there.
       if (change.do === "add") setDraft((d) => (d.text.trim() === "" ? { text: change.text, as: change.id } : d));
     });
@@ -151,7 +152,37 @@ export default function TodoWidget({
   };
   // Where each was, to go back there.
   const takeOff = (change: TodoChange, those: TodoItem[], words: string) =>
-    make({ change, about: words, off: { words, back: items.flatMap((i, at) => (those.includes(i) ? [{ ...i, at }] : [])) } });
+    make({
+      change,
+      about: words,
+      undo: {
+        words: `Removed ${words}`,
+        by: { change: { do: "put", items: items.flatMap((i, at) => (those.includes(i) ? [{ ...i, at }] : [])) }, about: words, said: `Put back ${words}` },
+      },
+    });
+  // What's added pushed the field down, out of a card at a set height.
+  const stay = () => field.current?.scrollIntoView?.({ block: "nearest" });
+  // A list pasted from a note or a message, a thing to a line: as many as
+  // there's room for. One line goes into the field as it does anywhere.
+  const paste = (e: ClipboardEvent) => {
+    const lines = todoLines(e.clipboardData.getData("text"));
+    if (lines.length < 2) return;
+    e.preventDefault();
+    const put = lines.slice(0, MAX_TODO_ITEMS - items.length).map((text) => ({ id: newThemeId(), text, done: false }));
+    if (put.length === 0) return;
+    const words = count(put.length, "thing");
+    flushSync(() =>
+      make({
+        change: { do: "put", items: put },
+        about: words,
+        undo: {
+          words: put.length < lines.length ? `Added ${put.length} of ${lines.length} things. A list holds ${MAX_TODO_ITEMS} at most.` : `Added ${words}`,
+          by: { change: { do: "remove", ids: put.map((i) => i.id) }, about: words, said: `Removed ${words}` },
+        },
+      })
+    );
+    stay();
+  };
 
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -161,8 +192,7 @@ export default function TodoWidget({
       make({ change: { do: "add", id: draft.as ?? newThemeId(), text }, about: short(text), said: `Added ${text}` });
       setDraft({ text: "" });
     });
-    // The new item pushed the field down, out of a card at a set height.
-    field.current?.scrollIntoView?.({ block: "nearest" });
+    stay();
   };
 
   return (
@@ -238,6 +268,7 @@ export default function TodoWidget({
                         enterKeyHint="done"
                         placeholder="Add to the list"
                         onChange={(e) => setDraft({ text: e.target.value })}
+                        onPaste={paste}
                         className={`${controlClasses} min-w-0 flex-1 text-sm`}
                       />
                       <button type="submit" className={`${buttonClasses("ghost", "sm")} shrink-0`}>
