@@ -76,7 +76,7 @@ function said(type: ServiceId, data: unknown, view: TileView): (value: string) =
   const charted = view === "admin" ? [...Object.values(metricsOf(type, data) ?? {}), ...listed] : [];
   const has = (v: string) => new RegExp(`(^|[^\\w./])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\w.%/])`).test(words);
   return (value) => {
-    if (has(value) || has(value.replace("/", " of ")) || has(`${value}/${value}`) || has(value.replace(/\/s$/, ""))) return true;
+    if (has(value) || has(value.replace("/", " of ")) || has(`${value}/${value}`) || has(value.replace(/\/s$/, "")) || has(value.replace(/ ago$/, ""))) return true;
     if (value === "0" && /\bNone \w/.test(words)) return true;
     if (value === "Up" || value === "Down") return /tunnel|VPN/.test(words);
     if (drawn.some((n) => String(n) === value)) return true;

@@ -146,7 +146,7 @@ function integrationPage(id) {
   if (!lite && fs.existsSync(fullRecording(id))) out.push(checkedLine(id, m.label, fullRecording(id)), "");
 
   if (lite) {
-    out.push("## What it shows", "", ...lite.fields.map((f) => `- ${f.label}${f.format === "rate" ? " (speed)" : f.format === "perSecond" ? " (a second)" : ""}`), "");
+    out.push("## What it shows", "", ...lite.fields.map((f) => `- ${f.label}${f.format === "rate" ? " (speed)" : f.format === "perSecond" ? " (a second)" : f.format === "since" ? " (how long ago)" : ""}`), "");
     out.push(checkedLine(id, m.label), "");
   }
 

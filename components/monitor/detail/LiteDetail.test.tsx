@@ -56,6 +56,14 @@ describe("LiteDetail", () => {
     await screen.findByText(/Collecting readings/);
   });
 
+  it("says how long ago a moment was, and charts only the figures beside it (#1166)", async () => {
+    answers({ day: { applications: [4, 4, 4], clients: [3, 3, 3] } });
+    show("gotify", mapLiteSnapshot(LITE_CATALOG.gotify, { newest: { messages: [{ date: "2026-12-30T09:00:00Z" }] }, applications: [{}, {}], clients: [{}] }, undefined, Date.UTC(2026, 11, 30, 12)));
+    expect(screen.getByText("Last message").parentElement!.textContent).toBe("Last message3hago");
+    await screen.findByText(/Nothing moved much/);
+    expect(within(section("Over time")).queryByText("Last message")).toBeNull();
+  });
+
   it("says why a figure is missing, and marks the one that's the trouble", async () => {
     answers();
     const { unmount } = show("glances", {

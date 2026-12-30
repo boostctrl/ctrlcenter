@@ -1,7 +1,7 @@
 // How a lighter integration's figures read (#755), from its definition's
 // formats. Apart from the engine that reads them (./lite.ts, the server's), as
 // the charts on its page say theirs in the browser (#1442).
-import { formatBytes, formatSpeed } from "../format";
+import { formatBytes, formatDuration, formatSince, formatSpeed, momentOf } from "../format";
 import type { LiteFormat } from "./catalog/schema";
 import { asNumber } from "./lite-path";
 
@@ -42,8 +42,12 @@ function bits(n: number): string {
   return `${v >= 100 || u === 0 ? Math.round(v) : v.toFixed(1)} ${units[u]}`;
 }
 
-export function formatLiteValue(value: unknown, format: LiteFormat, decimals?: number, scale?: number): string | null {
+export function formatLiteValue(value: unknown, format: LiteFormat, decimals?: number, scale?: number, now = Date.now()): string | null {
   if (value === undefined || value === null) return null;
+  if (format === "since") {
+    const at = momentOf(value);
+    return at === null ? null : formatSince(at, now);
+  }
   // Numbers only (LITE_FORMATS): anything else reads as not reported.
   const raw = asNumber(value);
   if (raw === null) return null;
@@ -66,6 +70,8 @@ export function formatLiteValue(value: unknown, format: LiteFormat, decimals?: n
       return `${fixed(n, d)} ms`;
     case "celsius":
       return `${fixed(n, d)} °C`;
+    case "duration":
+      return formatDuration(n);
     case "perSecond":
       return `${perSecond(n, decimals)}/s`;
     default:

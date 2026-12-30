@@ -69,3 +69,41 @@ export function formatEta(seconds: number): string {
   if (seconds >= 60) return `${Math.floor(seconds / 60)}m`;
   return `${Math.floor(seconds)}s`;
 }
+
+// How long something lasts, its two largest parts: "3d 4h", "1h 20m", "45s".
+export function formatDuration(seconds: number): string {
+  if (seconds < 86_400) return formatEta(Math.max(0, seconds));
+  const d = Math.floor(seconds / 86_400);
+  const h = Math.floor((seconds % 86_400) / 3600);
+  return h > 0 ? `${d}d ${h}h` : `${d}d`;
+}
+
+// A moment as services write one (#1166), in milliseconds: an ISO date and
+// time, or a count of seconds or milliseconds since 1970. One with no zone is
+// taken as UTC. Null for anything else, and for the zero a service writes for
+// what never happened ("0001-01-01T00:00:00Z", 0).
+const FIRST = Date.UTC(1980, 0, 1);
+export function momentOf(value: unknown): number | null {
+  const text = typeof value === "string" ? value.trim() : "";
+  const n = typeof value === "number" ? value : /^\d+(\.\d+)?$/.test(text) ? Number(text) : null;
+  let at: number;
+  if (n !== null) at = n < 1e11 ? n * 1000 : n;
+  else {
+    const iso = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}:?\d{2})?)?$/i.exec(text);
+    if (!iso) return null;
+    at = Date.parse(`${iso[1]}T${iso[2] ?? "00:00"}${iso[3] ?? "Z"}`);
+  }
+  return Number.isFinite(at) && at >= FIRST && at < 8.64e15 ? at : null;
+}
+
+// How long ago a moment was, or how long until one that's still to come:
+// "3h ago", "just now", "in 5d". A service's clock a little ahead of this one
+// reads as now.
+export function formatSince(at: number, now: number): string {
+  const minutes = Math.floor(Math.abs(now - at) / 60_000);
+  if (minutes < 1) return "just now";
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  const span = minutes < 60 ? `${minutes}m` : hours < 24 ? `${hours}h` : days < 60 ? `${days}d` : days < 730 ? `${Math.floor(days / 30.44)}mo` : `${Math.floor(days / 365.25)}y`;
+  return at > now ? `in ${span}` : `${span} ago`;
+}

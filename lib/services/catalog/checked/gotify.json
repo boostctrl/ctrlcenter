@@ -1,0 +1,54 @@
+{
+  "service": "gotify",
+  "version": "3.2.0",
+  "image": "ghcr.io/gotify/server:latest",
+  "on": "container",
+  "date": "2026-12-30",
+  "untried": [],
+  "replies": {
+    "version": {
+      "version": "3.2.0",
+      "commit": "f9b1bc6572545ab1aaec99c5d928d7708711233b",
+      "buildDate": "2026-12-04-20:41:00"
+    },
+    "newest": {
+      "paging": {
+        "size": 1,
+        "since": 0,
+        "limit": 1
+      },
+      "messages": [
+        {
+          "id": 1,
+          "appid": 1,
+          "message": "The nightly backup finished",
+          "title": "Backup",
+          "priority": 5,
+          "date": "2026-12-30T13:27:29.979443499Z"
+        }
+      ]
+    },
+    "applications": [
+      {
+        "id": 1,
+        "name": "Backup",
+        "description": "",
+        "internal": false,
+        "image": "static/defaultapp.png",
+        "defaultPriority": 0,
+        "createdAt": "2026-12-30T13:27:29.973294102Z",
+        "lastUsed": "2026-12-30T13:27:29.977882693Z",
+        "sortKey": "a0"
+      }
+    ],
+    "clients": [
+      {
+        "id": 1,
+        "name": "CtrlCenter",
+        "createdAt": "2026-12-30T13:27:29.89924279Z",
+        "lastUsed": "2026-12-30T13:27:30.845522865Z",
+        "expiresAfterInactivitySeconds": 0
+      }
+    ]
+  }
+}

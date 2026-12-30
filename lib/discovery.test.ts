@@ -309,6 +309,9 @@ describe("integrations for known images (#543)", () => {
     expect(serviceOfImage("adguard/adguardhome")).toBe("adguard");
     expect(serviceOfImage("adguard-home")).toBe("adguard");
     expect(serviceOfImage("fallenbagel/jellyseerr:2")).toBe("seerr");
+    // "server" alone is anyone's (#1166).
+    expect(serviceOfImage("ghcr.io/gotify/server:latest")).toBe("gotify");
+    expect(serviceOfImage("vaultwarden/server")).toBeNull();
     expect(serviceOfImage("portainer/agent")).toBeNull();
     expect(serviceOfImage("postgres:16")).toBeNull();
   });

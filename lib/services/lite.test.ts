@@ -366,6 +366,19 @@ describe("reading values", () => {
     expect(formatLiteValue(38, "celsius")).toBe("38 °C");
   });
 
+  it("says how long ago a moment was, which has no number (#1166)", () => {
+    const now = Date.UTC(2026, 11, 30, 12);
+    const gotify = (messages: unknown[]) => mapLiteSnapshot(LITE_CATALOG.gotify, { newest: { messages }, applications: [{}, {}], clients: [{}] }, undefined, now).fields;
+    expect(gotify([{ date: "2026-12-30T08:40:00Z", title: "Backup" }])).toEqual([
+      { label: "Last message", value: "3h ago", number: null, since: true },
+      { label: "Applications", value: "2", number: 2 },
+      { label: "Clients", value: "1", number: 1 },
+    ]);
+    expect(gotify([])[0]).toEqual({ label: "Last message", value: null, number: null, since: true, note: "No messages yet" });
+    // It isn't a number to add up or divide.
+    expect(liteDefinitionSchema.safeParse({ ...LITE_CATALOG.gotify, fields: [{ label: "Last message", from: "newest", path: "$.messages[0].date", format: "since", scale: 2 }] }).success).toBe(false);
+  });
+
   it("turns the rules that trip into what the tile says", () => {
     const d = def({
       fields: [{ label: "Blocked", from: "main", path: "$.p", format: "percent" }],

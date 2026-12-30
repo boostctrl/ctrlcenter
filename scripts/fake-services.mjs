@@ -1672,6 +1672,16 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       // The household's recipes, and its group's categories and tags.
       if (bare === "/api/households/statistics") return { totalRecipes: 186, totalUsers: 4, totalCategories: 14, totalTags: 52, totalTools: 9 };
       return undefined;
+    case "gotify":
+      if (bare === "/version") return { version: "3.2.0", commit: "0000000", buildDate: "2026-12-04-20:41:00" };
+      if (bare === "/message")
+        return {
+          paging: { size: 1, since: 412, limit: 1, next: "" },
+          messages: [{ id: 412, appid: 1, message: "The nightly backup finished", title: "Backup", priority: 5, date: iso(now - 3 * HOUR) }],
+        };
+      if (bare === "/application") return ["Backup", "Watchtower", "Front door", "UPS"].map((name, i) => ({ id: i + 1, name, description: "", internal: false, image: "static/defaultapp.png", lastUsed: iso(now - (i + 3) * HOUR) }));
+      if (bare === "/client") return ["Phone", "Laptop", "CtrlCenter"].map((name, i) => ({ id: i + 1, name, lastUsed: iso(now - i * MIN) }));
+      return undefined;
     case "prowlarr":
       if (bare === "/api/v1/system/status") return { version: "1.30.2.4939" };
       if (bare === "/api/v1/indexer") return Array.from({ length: 9 }, (_, i) => ({ id: i + 1, enable: i !== 8 }));
@@ -1835,6 +1845,7 @@ function liteService(service, req, res, bare, now) {
       kavita: h["x-api-key"] === FAKE_KEY,
       autobrr: h["x-api-token"] === FAKE_KEY,
       mealie: h.authorization === `Bearer ${FAKE_KEY}`,
+      gotify: h["x-gotify-key"] === FAKE_KEY,
     }[service];
     if (!ok) return send(res, 401, { error: "Unauthorized" });
     const body = liteBody(service, bare, json, now, query);
@@ -1876,6 +1887,7 @@ const LITE_SERVICES = new Set([
   "kavita",
   "autobrr",
   "mealie",
+  "gotify",
 ]);
 
 // --- The server ---
@@ -2931,6 +2943,7 @@ export function fakeIntegrations(base) {
     row("kavita", "kavita", "", key),
     row("autobrr", "autobrr", "", key),
     row("mealie", "mealie", "", key),
+    row("gotify", "gotify", "", key),
   ];
 }
 

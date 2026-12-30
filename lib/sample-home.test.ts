@@ -51,7 +51,7 @@ describe("the sample home lab (#848)", () => {
     for (const i of config.integrations) {
       const day = series[i.id];
       if (!day || !isLiteType(i.type)) continue;
-      expect({ [i.id]: day.metrics }).toEqual({ [i.id]: LITE_CATALOG[i.type].fields.map((f) => fieldKey(f.label)) });
+      expect({ [i.id]: day.metrics }).toEqual({ [i.id]: LITE_CATALOG[i.type].fields.filter((f) => f.format !== "since").map((f) => fieldKey(f.label)) });
     }
     // Some have none yet, as one added a moment ago does.
     expect(config.integrations.filter((i) => isLiteType(i.type) && !series[i.id]).map((i) => i.id)).toEqual(expect.arrayContaining(["netdata", "komga"]));

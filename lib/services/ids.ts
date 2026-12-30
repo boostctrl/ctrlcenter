@@ -163,11 +163,13 @@ export function credentialWord(type: ServiceId): "key" | "token" | "password" {
 }
 
 // The integration a container image or a TrueNAS catalog app is (#543):
-// "lscr.io/linuxserver/sonarr:latest" and "sonarr" are Sonarr's.
+// "lscr.io/linuxserver/sonarr:latest" and "sonarr" are Sonarr's. One whose
+// name alone says little goes by whose it is too ("gotify/server").
 export function serviceOfImage(image: string): ServiceId | null {
-  const name = image.trim().toLowerCase().split("@")[0].replace(/:[^/]*$/, "").split("/").pop() ?? "";
+  const parts = image.trim().toLowerCase().split("@")[0].replace(/:[^/]*$/, "").split("/");
+  const name = parts[parts.length - 1];
   if (!name) return null;
-  return SERVICE_IDS.find((id) => SERVICE_META[id].images.includes(name)) ?? null;
+  return SERVICE_IDS.find((id) => SERVICE_META[id].images.some((i) => i === name || i === parts.slice(-2).join("/"))) ?? null;
 }
 
 // The Monitor face's clusters, in order: the infrastructure leads, the

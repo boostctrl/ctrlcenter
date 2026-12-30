@@ -33,10 +33,14 @@ const jsonPath = z.string().regex(/^\$/, "a path starts with $");
 //   ms       — milliseconds (12 ms)
 //   celsius  — a temperature (38 °C)
 //   perSecond — how often a second (12.3/s), for a counter read as a `rate`
-// Numbers only, on purpose: a tile set to "Everyone" shows its fields, and
-// a count can't carry a name, a title or an address from the service
-// (lib/widgets/integration-tiles.test.ts).
-export const LITE_FORMATS = ["number", "compact", "percent", "ratio", "bytes", "rate", "bits", "ms", "celsius", "perSecond"] as const;
+//   duration — seconds, as how long that is (1h 20m)
+//   since    — a moment, as how long ago it was (3h ago, #1166): an ISO date
+//              and time, or seconds or milliseconds since 1970. It has no
+//              number, so nothing of it is recorded or charted.
+// Numbers and moments only, on purpose: a tile set to "Everyone" shows its
+// fields, and neither can carry a name, a title or an address from the
+// service (lib/widgets/integration-tiles.test.ts).
+export const LITE_FORMATS = ["number", "compact", "percent", "ratio", "bytes", "rate", "bits", "ms", "celsius", "perSecond", "duration", "since"] as const;
 
 // How a path that reads several values becomes one:
 //   count — how many there are (with `where`, how many pass it)
@@ -351,6 +355,9 @@ export const liteDefinitionSchema = z
     if (d.probe.signedIn !== undefined) check(d.probe.signedIn, ["probe", "signedIn"]);
     d.fields.forEach((f, i) => check(f.from, ["fields", i, "from"]));
     d.fields.forEach((f, i) => {
+      if (f.format === "since" && (f.of ?? f.scale ?? f.rate ?? f.per ?? f.complement ?? f.none) !== undefined) {
+        ctx.addIssue({ code: "custom", message: "a moment isn't a number to work with", path: ["fields", i, "format"] });
+      }
       if (f.of !== undefined && !d.fields.some((w) => w !== f && w.label === f.of)) {
         ctx.addIssue({ code: "custom", message: `no other field labelled "${f.of}"`, path: ["fields", i, "of"] });
       }

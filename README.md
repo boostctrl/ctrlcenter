@@ -24,13 +24,14 @@ page, and a home dashboard for the whole house, in one container.
   charts, for
   TrueNAS, Unraid, Proxmox VE, Home Assistant, UniFi, Docker, Portainer,
   Plex, Jellyfin, Tautulli, Seerr, AdGuard Home, Nginx Proxy Manager,
-  Sonarr, Radarr, qBittorrent and Gluetun. A card each for
+  Sonarr, Radarr, qBittorrent and Gluetun. A simpler one each, with the last
+  day of its numbers, for
   <!-- lite-integrations -->**Pi-hole, Uptime Kuma, Speedtest Tracker,
   Glances, Beszel, Scrutiny, Immich, Audiobookshelf, Lidarr, Prowlarr,
   Transmission, Deluge, SABnzbd, NZBGet, Bazarr, Komga, Tdarr, Syncthing,
-  Netdata, Technitium DNS, Changedetection.io, Traefik, Caddy, Node
-  exporter, Nextcloud, Emby, Prometheus, Grafana, Healthchecks, Gatus,
-  Kavita, autobrr and Mealie**<!-- /lite-integrations -->.
+  Netdata, Technitium DNS, Changedetection.io, Traefik, Caddy, Node exporter,
+  Nextcloud, Emby, Prometheus, Grafana, Healthchecks, Gatus, Kavita, autobrr,
+  Mealie and Gotify**<!-- /lite-integrations -->.
 - **Gives the household its own pages.** The weather by the hour and for the
   week; a calendar with your events, public holidays, countdowns and the moon;
   Media, with what's new on Plex and Jellyfin and what's coming from Sonarr

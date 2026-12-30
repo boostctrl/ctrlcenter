@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatDecimalBytes, formatSpeed, formatUnraidSize, formatUnraidUse, sizesWhole } from "./format";
+import { formatBytes, formatDecimalBytes, formatDuration, formatSince, formatSpeed, formatUnraidSize, formatUnraidUse, momentOf, sizesWhole } from "./format";
 
 // #1134: sizes counted in 1,024s had GB's and TB's names, so an 18 TB disk
 // read 16 TB, and a 1 TB one 931 GB.
@@ -28,5 +28,38 @@ describe("a size", () => {
   it("stays with its unit where its line ends", () => {
     expect(sizesWhole("48 GiB this session · 18 TiB in all")).toBe("48\u00a0GiB this session · 18\u00a0TiB in all");
     expect(sizesWhole("187 MB/s · 512 B, 3 Backups")).toBe("187\u00a0MB/s · 512\u00a0B, 3 Backups");
+  });
+});
+
+// #1166: when something last happened, as a service gives it.
+describe("a moment", () => {
+  const NOW = Date.UTC(2026, 11, 30, 12);
+  const MIN = 60_000;
+  const DAY = 86_400_000;
+
+  it("is an ISO date and time, or seconds or milliseconds since 1970", () => {
+    const at = Date.UTC(2026, 11, 30, 9, 15);
+    for (const v of ["2026-12-30T09:15:00Z", "2026-12-30T10:15:00.000000000+01:00", "2026-12-30 09:15:00", "2026-12-30T09:15", at, at / 1000, String(at / 1000)]) {
+      expect(momentOf(v), String(v)).toBe(at);
+    }
+    expect(momentOf("2026-12-30")).toBe(Date.UTC(2026, 11, 30));
+  });
+
+  it("isn't what never happened, or what isn't one", () => {
+    for (const v of ["0001-01-01T00:00:00Z", 0, "0", "", null, undefined, true, "yesterday", "2026-13-40", "Backup 2026-12-30", {}, Infinity, 9e18]) {
+      expect(momentOf(v), String(v)).toBeNull();
+    }
+  });
+
+  it("reads as how long ago it was, or how long until it", () => {
+    const ago = (ms: number) => formatSince(NOW - ms, NOW);
+    expect([0, 30_000, -30_000, 5 * MIN, 3.9 * 60 * MIN, 25 * 60 * MIN, 59 * DAY, 75 * DAY, 800 * DAY].map(ago)).toEqual(["just now", "just now", "just now", "5m ago", "3h ago", "1d ago", "59d ago", "2mo ago", "2y ago"]);
+    expect([-3 * 60 * MIN, -9 * DAY].map(ago)).toEqual(["in 3h", "in 9d"]);
+  });
+});
+
+describe("a duration", () => {
+  it("says its two largest parts", () => {
+    expect([0, 45, 720, 4800, 7200, 86_400, 273_600].map(formatDuration)).toEqual(["0s", "45s", "12m", "1h 20m", "2h", "1d", "3d 4h"]);
   });
 });

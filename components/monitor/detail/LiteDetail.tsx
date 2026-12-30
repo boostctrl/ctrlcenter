@@ -59,7 +59,8 @@ const readsOf = ({ from, path, metric, reduce, where, per }: Field | Rule) => JS
 
 function Figure({ field, read, data, def }: { field: Field; read: Read; data: LiteSnapshot; def: LiteDefinition }) {
   const { value, number, note, label } = read;
-  const [shown, ...unit] = (value ?? "—").split(" ");
+  // "just now" is one thing, where "3h ago" is a figure and what it's in.
+  const [shown, ...unit] = value === "just now" ? ["Just now"] : (value ?? "—").split(" ");
   // Red or amber where it's what a rule found.
   const about = data.trouble.filter((t) => (value !== null && saysFigure(t.text, value, label)) || (def.health[t.rule] && readsOf(def.health[t.rule]) === readsOf(field)));
   const tone: Tone | undefined = about.length === 0 ? undefined : about.every((t) => t.warn) ? "warn" : "down";
@@ -162,10 +163,12 @@ const says = (f: Field) => (v: number) => formatLiteValue(v, f.format, f.decimal
 const SPEEDS = ["rate", "bits"];
 
 // One chart to a figure, but for what belongs on one: the parts of a whole
-// (streams, and those transcoding), and a speed down beside the one up.
+// (streams, and those transcoding), and a speed down beside the one up. A
+// moment has none: how long ago it was only climbs until it's now again.
 function chartsOf(def: LiteDefinition, data: LiteSnapshot): { chart: HistoryChart; fields: Field[] }[] {
   const groups: Field[][] = [];
   for (const f of def.fields) {
+    if (f.format === "since") continue;
     const beside = groups.find(([g]) => (f.of ? g.label === f.of || g.of === f.of : SPEEDS.includes(f.format) && g.format === f.format));
     if (beside) beside.push(f);
     else groups.push([f]);
@@ -187,6 +190,7 @@ function chartsOf(def: LiteDefinition, data: LiteSnapshot): { chart: HistoryChar
 // stays put for days, and five flat lines said nothing five times.
 function Charts({ def, data }: { def: LiteDefinition; data: LiteSnapshot }) {
   const all = chartsOf(def, data);
+  if (all.length === 0) return null;
   return (
     <HistoryPanel opens="day">
       {(history, range) => {

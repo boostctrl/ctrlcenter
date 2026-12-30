@@ -20,6 +20,7 @@ const KINDS = {
   emby: { streams: [2, 1], transcoding: [1, 1], movies: [812, 0], shows: [143, 0], paused: [0, 0] },
   gatus: { up: [6, 0], endpoints: [7, 0] },
   glances: { cpu: [27.6, 0.7], memory: [61.8, 0.1], load: [0.71, 0.7], "fullest-disk": [87.5, 0.01] },
+  gotify: { applications: [4, 0], clients: [3, 0] },
   healthchecks: { up: [6, 0], checks: [8, 0], paused: [1, 0], new: [0, 0] },
   homeassistant: { entities: [159, 0], unavailable: [5, 0.6] },
   immich: { photos: [48_302, 0.001], videos: [2117, 0.001], storage: [871_878_000_000, 0.001], users: [3, 0] },

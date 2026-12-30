@@ -24,6 +24,7 @@ here.
 - **Alerts from AdGuard Home, Nginx Proxy Manager, Plex, Jellyfin and Seerr, and about the internet from UniFi** (#1443): protection left off, a certificate about to expire, an update waiting, a scheduled task that fails, requests piling up. Each is off until you turn it on.
 - **See what permissions do before you save them** (#1404): with changes on *Permissions* you haven't saved, *View as a visitor*, or as a member, shows the site as they'd make it. Only you see it, and *Done* brings you back to them.
 - **A story has a page of its own in Reading** (#1430): its text and its pictures in a column that's easy to read, when its feed carries them, with the stories before and after it. With only a summary in its feed, the page leads to the original.
+- **Gotify** (#1166), as a lighter integration: how long ago the last message came, and how many applications and clients it has. It reads when a message came, never what it says.
 
 ### Changed
 

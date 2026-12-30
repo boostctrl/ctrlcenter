@@ -289,6 +289,13 @@ describe("a lighter integration's tile", () => {
       expect(JSON.stringify(liteGlance({ fields, share: null, trouble: two }, audience))).not.toMatch(/api@file|web@docker/);
     }
   });
+  it("heads a card with how long since something happened (#1166)", () => {
+    const now = Date.UTC(2026, 11, 30, 12);
+    const at = (date?: string) => liteGlance(mapLiteSnapshot(LITE_CATALOG.gotify, { newest: { messages: date ? [{ date }] : [] }, applications: [{}], clients: [] }, undefined, now), "public");
+    expect(at("2026-12-30T09:00:00Z")).toMatchObject({ center: "3h", caption: "since last message", lines: ["Applications 1", "Clients 0"] });
+    expect(at("2026-12-30T12:00:00Z")).toMatchObject({ center: "now", caption: "last message" });
+    expect(at()).toMatchObject({ center: "–", caption: "last message", lines: ["No messages yet", "Applications 1", "Clients 0"] });
+  });
   // #1482: an empty Mealie was headed "Categories 0", and a node exporter that
   // can't see the host's disk left it out without a word.
   it("says there's none of what it counts, and to an admin what it isn't told", () => {

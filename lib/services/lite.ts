@@ -40,7 +40,9 @@ export type LiteSnapshot = {
   // `one`: the label for one of it, where that differs; `of`, the field
   // it's a part of (the definition's). `note`: what's said where there's none
   // of it, or it isn't reported (the definition's `none` and `missing`).
-  fields: { label: string; one?: string; of?: string; value: string | null; number: number | null; note?: string }[];
+  // `since`: a moment, whose value says how long ago it was (#1166); it has no
+  // number.
+  fields: { label: string; one?: string; of?: string; value: string | null; number: number | null; note?: string; since?: true }[];
   share: number | null;
   // `warn`: an amber rule's (the definition's `warn`), worth a look.
   // `level`: how many a counting rule found, so an alert can say when it
@@ -285,10 +287,14 @@ function readNames(rule: Measure, names: string | string[] | undefined, replies:
 // Fold the replies (by request name; undefined for an optional one that
 // failed) into the snapshot. Exported for the unit tests. A field or rule
 // read as a rate reads nothing without a book of earlier readings.
-export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unknown>, rates?: RateBook): LiteSnapshot {
+export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unknown>, rates?: RateBook, now = Date.now()): LiteSnapshot {
   const replies = withNames(def, answers);
-  const fields = def.fields.map((f) => {
+  const fields = def.fields.map((f): LiteSnapshot["fields"][number] => {
     const value = readMeasure(f, replies, rates);
+    if (f.format === "since") {
+      const said = formatLiteValue(value, "since", undefined, undefined, now);
+      return { label: f.label, value: said, number: null, since: true, ...(said === null && f.missing ? { note: f.missing } : {}) };
+    }
     const number = asNumber(value);
     const note = number === 0 ? f.none : number === null ? f.missing : undefined;
     return {

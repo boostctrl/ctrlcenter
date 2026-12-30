@@ -558,7 +558,7 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   const wrong = red.find((text) => !isHead(text));
   // The three a card has room for; a fifth field is read beside them. Ahead
   // of them, that there's none of what the headline counts.
-  const none = head?.number === 0 && head.note ? [head.note] : [];
+  const none = head?.note && (head.number === 0 || head.since) ? [head.note] : [];
   const figures = rest.slice(0, 3).flatMap((f) => {
     if (f.value === null) return admin && f.note ? [f.note] : [];
     // Not a second time: "Down 1" under "1 monitor is down", "Servers down
@@ -594,10 +594,20 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     return [line(t.text), namesLine(t)];
   }).slice(0, 3);
   const lines = [...problems, ...playing, ...fitted([...none, ...figures], Math.max(playing.length > 0 ? 1 : 0, 3 - problems.length - playing.length))];
+  const state = trouble ? { alert: true, ...(red.some(isHead) ? {} : { calm: true }), trouble, ...(wrong ? { wrong: line(wrong) } : {}) } : {};
   // The headline's unit goes to its caption, so the number fits its badge:
   // "912 Mbps" reads 912 over "Mbps download", and "8.7k/s" 8.7k over
   // "requests a second" (#818's try-out: "8.8k…").
   const [shown, ...unit] = (head?.value ?? "–").split(" ");
+  // A moment is how long since it: "3h" over "since last message" (#1166).
+  const [when, ...ago] = head?.since && head.value ? head.value.split(" ") : [];
+  if (head && when) {
+    const what = lowerFirst(head.label);
+    const [center, caption] = when === "in" ? [ago[0], `until ${what}`] : when === "just" ? ["now", what] : [when, `since ${what}`];
+    return { center, caption, ...state, lines: lines.length > 0 ? lines : ["Connected"] };
+  }
+  // The largest part of a duration, which is all its badge holds.
+  if (/^\d+[dhm] \d+[hms]$/.test(head?.value ?? "")) unit.length = 0;
   const perSecond = unit.length === 0 && shown.endsWith("/s");
   const figure = perSecond ? shown.slice(0, -2) : shown;
   // "1 stream", not "1 streams" (#1159).
@@ -608,7 +618,7 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     center: figure,
     caption: unit.length > 0 ? `${unit.join(" ")} ${caption}` : caption,
     ...(d.share !== null ? { ring: d.share } : {}),
-    ...(trouble ? { alert: true, ...(red.some(isHead) ? {} : { calm: true }), trouble, ...(wrong ? { wrong: line(wrong) } : {}) } : {}),
+    ...state,
     lines: lines.length > 0 ? lines : ["Connected"],
     ...(visual ? { visual } : {}),
   };

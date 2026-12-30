@@ -866,6 +866,19 @@ async function mealieSetup(_, url) {
   return { key, version: (await call(`${url}/api/app/about`)).version.replace(/^v(?=\d)/, "") };
 }
 
+// Gotify's admin makes a client, whose token CtrlCenter is given, and an
+// application, which sends a message.
+async function gotifySetup(_, url) {
+  const admin = basic("admin", PASS);
+  const { token: key } = await post(`${url}/client`, { name: "CtrlCenter" }, admin);
+  const { token } = await post(`${url}/application`, { name: "Backup" }, admin);
+  await post(`${url}/message`, { title: "Backup", message: "The nightly backup finished", priority: 5 }, { "X-Gotify-Key": token });
+  // The one that sends can't read: its token is refused, as the hint says.
+  const refused = await fetch(`${url}/message?limit=1`, { headers: { "X-Gotify-Key": token } });
+  if (refused.ok) throw new Error("Gotify let an application's token read messages");
+  return { key };
+}
+
 // The next services on the engine, from what home labs run most (#1116).
 Object.assign(RECIPES, {
   nextcloud: {
@@ -939,6 +952,14 @@ Object.assign(RECIPES, {
     ready: "/api/app/about",
     env: { API_PORT: "9925" },
     setup: mealieSetup,
+  },
+  gotify: {
+    // Its port moved from 80, which this machine's own may hold.
+    image: "ghcr.io/gotify/server:latest",
+    port: 8070,
+    ready: "/version",
+    env: { GOTIFY_SERVER_PORT: "8070", GOTIFY_DEFAULTUSER_NAME: "admin", GOTIFY_DEFAULTUSER_PASS: PASS },
+    setup: gotifySetup,
   },
 });
 
