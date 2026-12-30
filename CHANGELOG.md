@@ -141,6 +141,7 @@ what you changed under Permissions doesn't carry back.
 - **The calendar's month has the forecast on the next month's first days** (#1476), which December's grid showed without any.
 - **A forecast says when it's from while a newer one can't be loaded** (#1476), on the Weather page and a weather card: hours old, it stood there as if it were new.
 - **A calendar is the same colour for everyone who sees it** (#1243), on the calendar page and the boards. With more than eight calendars on the site, some can still differ.
+- **A very short card shows more of its first row** (#1476, #1478), an event or a film's words, with less of its height left to padding.
 
 ### Security
 

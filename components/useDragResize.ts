@@ -120,14 +120,15 @@ export function fillSpan(frame: HTMLElement): number {
 export function naturalHeight(el: HTMLElement): number {
   const height = el.style.height;
   const variable = el.style.getPropertyValue("--widget-height");
-  const short = el.classList.contains("widget-short");
+  // What a card of that height is drawn with, its padding among it.
+  const cut = ["widget-short", "widget-low"].filter((c) => el.classList.contains(c));
   el.style.height = "";
   el.style.removeProperty("--widget-height");
-  el.classList.remove("widget-short");
+  el.classList.remove(...cut);
   const natural = el.getBoundingClientRect().height;
   el.style.height = height;
   if (variable) el.style.setProperty("--widget-height", variable);
-  if (short) el.classList.add("widget-short");
+  el.classList.add(...cut);
   return natural;
 }
 

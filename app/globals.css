@@ -3026,6 +3026,10 @@ h3,
       outline: none;
     }
   }
+  .widget-low:not(.look-fill-none.look-borderless) > section > .glass-card:has(> .card-scroll) > .card-scroll {
+    --fade: 0.75rem;
+    padding-block: min(var(--scroll-pad, 1.5rem), 0.75rem);
+  }
   .widget-sized[data-more-top] {
     --fade-top: transparent;
   }
@@ -3071,6 +3075,11 @@ h3,
   }
   .more-mark[data-end="foot"] {
     top: 100%;
+  }
+  /* A card is no lower than its padding, so one in a very short cell runs past
+     the cell's foot: the mark goes by the card's, not over its words. */
+  .widget-low:has(> section > .glass-card > .card-scroll) > .more-mark[data-end="foot"] {
+    top: max(100%, calc(var(--card-top, 0px) + 3rem));
   }
   .widget-sized[data-more-top] > .more-mark[data-end="top"],
   .widget-sized[data-more-foot] > .more-mark[data-end="foot"] {

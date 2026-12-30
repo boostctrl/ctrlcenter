@@ -11,6 +11,14 @@ describe("cellSizing", () => {
     expect(clip).toBeUndefined();
   });
 
+  it("marks a very short one, which has less padding and fade (#1478)", () => {
+    const low = (type: "apps" | "calendar" | "mediaAdded" | "weather" | "headerCard", height: number) => cellSizing({ type, height }).className.split(" ").includes("widget-low");
+    expect([low("calendar", 80), low("calendar", 139), low("mediaAdded", 100)]).toEqual([true, true, true]);
+    expect([low("calendar", 140), low("mediaAdded", 200), low("headerCard", 80)]).toEqual([false, false, false]);
+    // Its height is a large screen's alone, and so it isn't one everywhere.
+    expect(low("weather", 120)).toBe(false);
+  });
+
   // #1226: a height tuned on a desktop left a phone's with a gap, or cut it.
   it("gives a weather card the same on a large screen, and its content's height on a phone", () => {
     const { className, style, scrolls } = cellSizing({ type: "weather", height: 120 });

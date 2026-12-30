@@ -44,6 +44,11 @@ export function hasHeading(type: LayoutWidget["type"], instance?: PublicInstance
 // the card's heading over them.
 export const MEDIA_CARD_TALL = 380;
 
+// Under this (px), its heading counted, a card was mostly its own padding and
+// the fade at its foot, and its first row was cut short (#1478): it has less
+// of both (.widget-low).
+export const CARD_LOW = 140;
+
 export type CellSizing = { className: string; style?: CSSProperties; clip?: boolean; scrolls?: boolean };
 
 // Whether a card's height is kept below lg, where its editor offers one: a
@@ -65,13 +70,14 @@ export function cellSizing(widget: Pick<LayoutWidget, "type" | "height"> & { spa
         scrolls: true,
       };
     }
+    const low = widget.height < CARD_LOW ? " widget-low" : "";
     // The Media page's cards (#1246): a poster and its words under it need more
     // than this, so below it the words go beside it, and the poster is as tall
     // as there's room for.
     if (isMediaCard(widget.type) && widget.height < MEDIA_CARD_TALL) {
-      return { className: "widget-sized widget-short", style: { height: widget.height, "--widget-height": `${widget.height}px` } as CSSProperties, scrolls: true };
+      return { className: `widget-sized widget-short${low}`, style: { height: widget.height, "--widget-height": `${widget.height}px` } as CSSProperties, scrolls: true };
     }
-    return { className: "widget-sized", style: { height: widget.height }, scrolls: true };
+    return { className: `widget-sized${low}`, style: { height: widget.height }, scrolls: true };
   }
   return {
     className: "widget-centered lg:flex lg:h-[var(--widget-height)] lg:flex-col lg:justify-center",

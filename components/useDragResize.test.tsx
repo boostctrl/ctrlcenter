@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { packGrid } from "./packGrid";
-import { fillSpan, useDragResize } from "./useDragResize";
+import { fillSpan, naturalHeight, useDragResize } from "./useDragResize";
 import { UndoGestureContext } from "./useUndoHistory";
 
 // Drag-to-resize (#312): how a drag ends, and that it always does (#400).
@@ -36,6 +36,23 @@ function setup() {
   expect(screen.queryByTestId("dragging")).not.toBeNull();
   return { ...view, gesture, handle };
 }
+
+// A very short card has less padding (.widget-low), and was measured with it.
+it("measures a card's own height without what its set height is drawn with", () => {
+  const el = document.createElement("div");
+  el.className = "widget-sized widget-short widget-low";
+  el.style.height = "96px";
+  el.style.setProperty("--widget-height", "96px");
+  const were = { css: el.style.cssText, classes: [...el.classList].sort() };
+  let measured = "";
+  el.getBoundingClientRect = () => {
+    measured = `${el.className}|${el.style.cssText}`;
+    return { height: 150 } as DOMRect;
+  };
+  expect(naturalHeight(el)).toBe(150);
+  expect(measured).toBe("widget-sized|");
+  expect({ css: el.style.cssText, classes: [...el.classList].sort() }).toEqual(were);
+});
 
 describe("useDragResize", () => {
   it("ends the drag, and its undo gesture, on release", () => {
