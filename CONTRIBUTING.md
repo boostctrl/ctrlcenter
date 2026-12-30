@@ -106,6 +106,10 @@ npx playwright-core install chromium   # once
 npm run smoke
 ```
 
+A new API route fails `npm test` until `app/api/who-gets-what.test.ts` says
+what each viewer gets from it: a visitor, a member, someone in a custom group,
+an account held for two-factor setup, a read-only token and an admin.
+
 `npm run smoke` serves the production build and renders the key pages in a
 real browser, in light and dark, auditing each for accessibility. It also
 fails when the home, Status or Weather page has grown by more than a tenth
