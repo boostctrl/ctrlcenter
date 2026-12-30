@@ -563,6 +563,14 @@ describe("Dashboard with nothing on the board", () => {
     expect(page(MY_BOARD_ID, [GREETING, { id: "notes-1", type: "notes" }], blank)?.textContent).toMatch(/^The card on My board has nothing in it right now\. To pin an app here, /);
   });
 
+  // #1477: a grid of no height still took the page's gap, on both sides.
+  it("leaves no room for the cards that aren't there", () => {
+    const says = page("kitchen", [])!;
+    const grid = says.parentElement!.querySelector(".grid")!;
+    expect(grid.childNodes.length).toBe(0);
+    expect(grid.className).toContain("empty:hidden");
+  });
+
   it("says so in the middle of a wall screen, with apps on the site or none", () => {
     expect(page("kitchen", [], { kiosk: true })?.className).toContain("m-auto");
     cleanup();

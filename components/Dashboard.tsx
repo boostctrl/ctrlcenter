@@ -1421,7 +1421,10 @@ export default function Dashboard({
       // The grid's first layout sets its rows before React (#957).
       suppressHydrationWarning
       data-phone-view={phoneView || undefined}
-      className={`grid grid-cols-1 gap-x-8 gap-y-8 ${phoneView ? "" : "md:max-lg:grid-cols-2 lg:grid-cols-24 md:items-start"}`}
+      // With no card in it, or none on a phone, it's no row of the page: what
+      // says so stood twice the page's gap under the board's name (#1477).
+      // Not in the editor, where a card can be dropped on it.
+      className={`grid grid-cols-1 gap-x-8 gap-y-8 ${phoneView ? "" : "md:max-lg:grid-cols-2 lg:grid-cols-24 md:items-start"} ${editing ? "" : `empty:hidden ${noneOnPhone ? "max-lg:hidden" : ""}`}`}
       // How far a sized cell may let its cards' shadows (and a cut-off row's
       // fade) reach past its edge: the row gap, capped (#353).
       // And how far it's slid aside for a card's settings (keepBeside).
