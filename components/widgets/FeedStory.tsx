@@ -2,7 +2,9 @@
 
 import { markRead, useReadKeys } from "@/components/reading/store";
 import { Picture } from "@/components/reading/Story";
+import StoryLink from "@/components/reading/StoryLink";
 import { useViewingAs } from "@/components/SiteHref";
+import { useStoryPlace } from "@/components/useAppLink";
 import FeedDate from "./FeedDate";
 
 // One story on a feed card. Its text is the feed's, shown as text, never as
@@ -12,6 +14,8 @@ export type CardStory = {
   key: string;
   title: string;
   url: string;
+  // Its page here, where there's something to read on it (#1431).
+  page?: string;
   source?: string;
   summary?: string;
   publishedAt: number | null;
@@ -29,6 +33,7 @@ export default function FeedStory({ story, pictures }: { story: CardStory; pictu
   const viewingAs = useViewingAs() !== null;
   const read = useReadKeys().includes(story.key) && !viewingAs;
   const open = viewingAs ? undefined : () => markRead([story.key], true);
+  const opens = useStoryPlace(story) !== null;
   const row = (
     <>
       <span className="min-w-0 flex-1">
@@ -68,23 +73,15 @@ export default function FeedStory({ story, pictures }: { story: CardStory; pictu
     // (#819: 20px, the title's line), with the row's padding in it, and on
     // any screen that's touched (#1257: an upright tablet). An entry with no
     // link keeps the padding.
-    <li className={`py-2 first:pt-0 last:pb-0 ${story.url ? "on-phone:py-0 pointer-coarse:py-0" : ""}`}>
-      {story.url ? (
-        <a
-          data-feed-item
-          href={story.url}
-          target="_blank"
-          rel="noreferrer"
-          onClick={open}
-          // The middle button opens it too; the right one doesn't.
-          onAuxClick={(e) => e.button === 1 && open?.()}
-          className={`${line} transition-colors hover:text-fg on-phone:min-h-11 on-phone:items-center on-phone:py-1 on-phone:in-data-[text-size=large]:py-2 pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:py-1 pointer-coarse:in-data-[text-size=large]:py-2`}
-        >
-          {row}
-        </a>
-      ) : (
-        <span className={line}>{row}</span>
-      )}
+    <li className={`py-2 first:pt-0 last:pb-0 ${opens ? "on-phone:py-0 pointer-coarse:py-0" : ""}`}>
+      <StoryLink
+        story={story}
+        onSite={open}
+        className={`${line} transition-colors hover:text-fg on-phone:min-h-11 on-phone:items-center on-phone:py-1 on-phone:in-data-[text-size=large]:py-2 pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:py-1 pointer-coarse:in-data-[text-size=large]:py-2`}
+        none={<span className={line}>{row}</span>}
+      >
+        {row}
+      </StoryLink>
     </li>
   );
 }

@@ -13,7 +13,7 @@ import AccountPage, { type AccountView } from "@/components/account/AccountPage"
 import SiteBar from "@/components/site-bar/SiteBar";
 import SitePage from "@/components/kit/SitePage";
 import { openingSection } from "@/lib/account-page";
-import { nothingFor, visibleBoards } from "@/lib/nav";
+import { nothingFor, readingFeeds, visibleBoards } from "@/lib/nav";
 import { boardApps, boardName, monitoredApps } from "@/lib/schema";
 import { readMemberNotifications } from "@/lib/member-notifications";
 import { chosenZone, emailOffered, emailView } from "@/lib/member-email";
@@ -135,6 +135,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         }))}
         groups={[...groups].map(([id, name]) => ({ id, name }))}
         notifications={notifications}
+        reads={pub.access.can.has("readingPage") && readingFeeds(config, viewer).length > 0}
         widgets={
           account
             ? myBoardChoices(config, viewer, config.apps, pub.access).filter(forThem).map((w) => ({ id: w.id, name: names[w.id] ?? w.id }))

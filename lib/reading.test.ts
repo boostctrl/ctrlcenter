@@ -44,6 +44,17 @@ const of = (id: string) => `https://${id}.example/feed`;
 const story = (title: string, at: number | null, more: Partial<Feed["items"][number]> = {}) => ({ title, url: `https://s.example/${encodeURIComponent(title)}`, publishedAt: at, ...more });
 
 describe("readingItems (#841)", () => {
+  it("has a story's page here from whichever of its cards has one (#1431)", () => {
+    const both = { title: "a", url: "https://n/1", publishedAt: H };
+    const { items } = readingItems(
+      [card("news", "", feed("News", [both, { title: "b", url: "https://n/2", publishedAt: H }])), card("more", "", feed("More", [both]))],
+      pic,
+      NOW,
+      (widget, i) => (widget === "more" ? `/reading/more/${i.title}` : undefined)
+    );
+    expect(items.map((i) => i.page)).toEqual(["/reading/more/a", undefined]);
+  });
+
   it("puts every card's stories together, newest first, each with its feed", () => {
     const { items, feeds } = readingItems(
       [

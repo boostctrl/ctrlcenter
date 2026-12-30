@@ -28,6 +28,7 @@ here.
 - **Sizes, dates and durations on an API card** (#1416): say what a value is, and it reads as a size, a speed, a percentage, a duration, a date, or how long ago it was. The cards you have stay as they are.
 - **Ask search engines not to list your site** (#1421), in Admin → General, under *Site*. It's on for a new install, and an existing one stays as it is. The Security checklist says which it is once someone signs in from outside your network.
 - **An editor can help with `config.yaml`** (#1422): with one line at the top of the file, VS Code and others suggest its keys and mark what CtrlCenter wouldn't read. The [reference](https://boostctrl.github.io/ctrlcenter/reference/config/#help-from-your-editor) has the line.
+- **Press a story to read it here** (#1431): on a feed card or in Reading it opens on its own page when its text can be read here, and on its site when it can't. *Open stories*, in Preferences, opens them all on their sites.
 
 ### Changed
 

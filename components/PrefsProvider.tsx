@@ -31,7 +31,7 @@ import {
 import { isValidTimeZone, localZone, zoneTag, type TimeFormat, type WeekStart } from "@/lib/datetime";
 import { hasWall, onWallChange } from "@/lib/kiosk";
 import { MY_BOARD_ID } from "@/lib/my-board-ids";
-import type { OpenApps } from "@/lib/open-apps";
+import type { OpenApps, OpenStories } from "@/lib/open-apps";
 import type { Mode, Theme } from "./prefs/themeApply";
 import { useLocationDetect } from "./prefs/useLocationDetect";
 import { useLook, type DefaultTheme, type LookValue } from "./prefs/useLook";
@@ -98,6 +98,8 @@ export type LocaleValue = {
   openApps: OpenApps;
   chosenOpenApps: OpenApps | "";
   siteOpenApps: OpenApps;
+  // Where a story opens (#1431): each person's own, with none of the site's.
+  openStories: OpenStories;
   units: Units;
   location: EffectiveLocation;
   detecting: boolean;
@@ -114,6 +116,7 @@ export type LocaleValue = {
   setTimeFormat: (format: TimeFormat | "") => void;
   setWeekStart: (day: WeekStart | "") => void;
   setOpenApps: (open: OpenApps | "") => void;
+  setOpenStories: (open: OpenStories) => void;
   setUnits: (units: Units) => void;
   setGreetingName: (name: string) => void;
   useMyLocation: () => void;
@@ -251,6 +254,8 @@ export const useChosenZone = (): string => useContext(LocaleContext)?.chosenTime
 // Where an app opens (#1407), for a list that's also drawn on its own in
 // tests: there, outside the provider, in a new tab.
 export const useOpenApps = (): OpenApps => useContext(LocaleContext)?.openApps ?? "new-tab";
+// And a story, the same way.
+export const useOpenStories = (): OpenStories => useContext(LocaleContext)?.openStories ?? "here";
 export const useLookPrefs = (): LookPrefs => useRequired(LookContext, "useLookPrefs");
 export const useFavorites = (): FavoritesValue => useRequired(FavoritesContext, "useFavorites");
 export const useMyDashboard = (): MyDashboardValue => useRequired(MyDashboardContext, "useMyDashboard");
@@ -543,6 +548,11 @@ export function PrefsProvider({
     [prefs, persist]
   );
 
+  const setOpenStories = useCallback(
+    (openStories: OpenStories) => persist({ ...prefs, openStories }),
+    [prefs, persist]
+  );
+
   const setUnits = useCallback(
     (units: Units) => persist({ ...prefs, units }),
     [prefs, persist]
@@ -600,6 +610,7 @@ export function PrefsProvider({
       openApps: goesBack ? "new-tab" : prefs.openApps || siteOpenApps,
       chosenOpenApps: prefs.openApps ?? "",
       siteOpenApps,
+      openStories: prefs.openStories ?? "here",
       siteUnits: defaults.units,
       units: prefs.units || defaults.units,
       location,
@@ -614,6 +625,7 @@ export function PrefsProvider({
       setTimeFormat,
       setWeekStart,
       setOpenApps,
+      setOpenStories,
       setUnits,
       setGreetingName,
       useMyLocation,
@@ -631,6 +643,7 @@ export function PrefsProvider({
     setTimeFormat,
     setWeekStart,
     setOpenApps,
+    setOpenStories,
     setUnits,
     setGreetingName,
     useMyLocation,

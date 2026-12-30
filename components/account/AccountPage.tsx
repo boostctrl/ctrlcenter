@@ -81,6 +81,8 @@ export default function AccountPage(props: {
   // What its bell tells it about (#635); null while an admin has members'
   // notifications off.
   notifications?: NotificationChoices | null;
+  // The Reading page has something on it for them (#1431).
+  reads?: boolean;
   theme: { packs: ThemePack[]; policy: VisitorTheming; promote?: Promote; siteTheme?: SiteThemeTile };
 }) {
   return (
@@ -99,7 +101,7 @@ function initials(name: string): string {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : (words[0]?.[1] ?? ""))).toUpperCase();
 }
 
-function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked, apps, boards = [], groups = [], widgets = [], notifications = null, theme }: Parameters<typeof AccountPage>[0]) {
+function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked, apps, boards = [], groups = [], widgets = [], notifications = null, reads = false, theme }: Parameters<typeof AccountPage>[0]) {
   const locale = useLocalePrefs();
   const { favorites } = useFavorites();
   const { hiddenApps, hiddenGroups, start } = useMyDashboard();
@@ -291,7 +293,7 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
       blurb: `Your greeting, times, units and weather, and where apps open, ${kept}.`,
       saves: true,
       body: (
-        <PreferencesSection signedIn={Boolean(account)} accountId={account?.id} ownMark={ownMark} ownHere={ownHere} switched={switched} onProfile={() => choose("profile")} />
+        <PreferencesSection signedIn={Boolean(account)} accountId={account?.id} ownMark={ownMark} ownHere={ownHere} switched={switched} stories={reads} onProfile={() => choose("profile")} />
       ),
     },
     {

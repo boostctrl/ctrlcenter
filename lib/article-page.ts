@@ -59,8 +59,15 @@ export function keptPage(address: string): PageAnswer | null {
   const now = Date.now();
   const kept = state.kept.get(address);
   if (kept && now - kept.at < KEEP_MS) return JSON.parse(kept.page.toString()) as PageText;
+  const none = failedLately(address);
+  return none ? { none } : null;
+}
+
+// Why the page at `address` couldn't be had, when it was asked for in the last
+// half an hour, or null.
+export function failedLately(address: string): NoPage | null {
   const failed = state.failures.get(address);
-  return failed && now - failed.at < FAILURE_MS ? { none: failed.none } : null;
+  return failed && Date.now() - failed.at < FAILURE_MS ? failed.none : null;
 }
 
 // The article at `address`, as it's kept or fetched now. Never throws.

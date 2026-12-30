@@ -9,6 +9,7 @@ import { hostOf } from "@/lib/log";
 import { activeFeeds, readingFeeds } from "@/lib/nav";
 import { feedUrls } from "@/lib/schema";
 import { READING_PER_FEED, READING_WAIT_MS, readingItems, type ReadingSource } from "@/lib/reading";
+import { storyPage } from "@/lib/story";
 import { within } from "@/lib/widgets/load";
 import ReadingList from "@/components/reading/ReadingList";
 import SitePage, { PageHeader } from "@/components/kit/SitePage";
@@ -47,10 +48,12 @@ export default async function ReadingPage({ pub, bar }: { pub: PublicConfig; bar
   );
   const now = new Date().getTime();
   const plain = new Set(widgets.filter((w) => w.reading === "noPictures").map((w) => w.id));
+  const cards = new Map(widgets.map((w) => [w.id, w]));
   const reading = readingItems(
     sources,
     (widget, image) => (plain.has(widget) ? null : pictureSrc(widget, image)),
-    now
+    now,
+    (widget, item) => storyPage(cards.get(widget)!, item, pub.access)
   );
 
   return (

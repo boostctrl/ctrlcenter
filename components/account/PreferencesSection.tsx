@@ -7,7 +7,7 @@ import CitySearch from "@/components/admin/CitySearch";
 import { useConfirm } from "@/components/admin/Confirm";
 import { supportedTimezones } from "@/lib/prefs";
 import { TIME_FORMATS, TIME_FORMAT_NAMES, WEEK_STARTS, WEEK_START_NAMES, greetingFor, hourIn, isValidTimeZone, timeOfDay } from "@/lib/datetime";
-import { OPEN_APPS, OPEN_APPS_NAMES } from "@/lib/open-apps";
+import { OPEN_APPS, OPEN_APPS_NAMES, OPEN_STORIES, OPEN_STORIES_NAMES } from "@/lib/open-apps";
 import { buttonClasses } from "@/lib/buttons";
 import { placeLine } from "@/lib/weather";
 import { followAccountPrefs, keepOwnPrefsHere } from "@/lib/account-prefs-client";
@@ -33,7 +33,7 @@ const FIELD =
   "accent-focus w-full min-w-0 rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-sm text-fg outline-none transition-colors sm:w-72";
 
 // Your preferences (#638): the greeting, time zone, clock, weeks, where apps
-// open, units and weather place, whether this browser follows the account or keeps its own (#1020),
+// and stories open, units and weather place, whether this browser follows the account or keeps its own (#1020),
 // and a way back to the site's defaults.
 export default function PreferencesSection({
   signedIn,
@@ -41,6 +41,7 @@ export default function PreferencesSection({
   ownMark = "",
   ownHere = false,
   switched = null,
+  stories = false,
   onProfile,
 }: {
   signedIn: boolean;
@@ -52,6 +53,8 @@ export default function PreferencesSection({
   // The way it was just switched, as the page opens again after it: the
   // choice takes focus.
   switched?: "account" | "own" | null;
+  // There are stories they can read here, so where one opens is asked.
+  stories?: boolean;
   onProfile: () => void;
 }) {
   const {
@@ -76,6 +79,8 @@ export default function PreferencesSection({
     chosenOpenApps,
     siteOpenApps,
     setOpenApps,
+    openStories,
+    setOpenStories,
     setUnits,
     setGreetingName,
     useMyLocation,
@@ -268,6 +273,11 @@ export default function PreferencesSection({
           onChange={setOpenApps}
         />
       </Row>
+      {stories && (
+        <Row label="Open stories" hint="From a feed card or Reading. One with only a summary to read here opens on its own site either way.">
+          <ChipGroup label="Open stories" size="md" fit options={OPEN_STORIES.map((o) => ({ value: o, label: OPEN_STORIES_NAMES[o] }))} value={openStories} onChange={setOpenStories} />
+        </Row>
+      )}
       {weatherEnabled && (
         <>
           <Row label="Units">

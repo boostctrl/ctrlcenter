@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import type { PublicConfig } from "./api-auth";
 import { readArticle, readPlainText, type Article, type ArticleElement, type ArticleNode } from "./article";
-import { articlePage, keptPage, type NoPage, type PageAnswer } from "./article-page";
+import { articlePage, failedLately, keptPage, type NoPage, type PageAnswer } from "./article-page";
 import { fetchFeeds, storyText, type Feed, type FeedItem, type FeedText } from "./feed";
 import { pictureId, pictureSrc } from "./feed-picture";
 import { readingFeeds } from "./nav";
 import { READING_PER_FEED, READING_WAIT_MS, readingKey, readingName } from "./reading";
 import { feedUrls, type InstanceOf } from "./schema";
 import { globalSingleton } from "./singleton";
+import { storyHref } from "./story-href";
 import { within } from "./within";
 
 // One story, to read in the app: given a feed card and a story's id, what's
@@ -36,6 +37,16 @@ export function storyCard({ config, viewer, access }: Pick<PublicConfig, "config
 // Whether this viewer's opening a story of this card may fetch its article
 // (#1437): the card is set to, and their permission set has it.
 export const mayFetch = (card: FeedCard, access: PublicConfig["access"]): boolean => card.fullArticles && access.can.has("fullArticles");
+
+// A story's page here, for a list to lead to (#1431): when its feed carries
+// its text, or opening it may have its article fetched, and that didn't fail
+// in the last while. For any other the page says no more than the list does,
+// so there's none, and the list leads to its site. For a card on the Reading
+// page of someone who may open it (storyCard). Asks nothing of anyone.
+export function storyPage(card: FeedCard, item: FeedItem, access: PublicConfig["access"]): string | undefined {
+  const reads = item.full || (mayFetch(card, access) && item.url !== "" && !failedLately(item.url));
+  return reads ? storyHref(card.id, storyId(item)) : undefined;
+}
 
 // Why a story has no text here:
 // - summaryOnly: its feed carries only a summary, or nothing that can be

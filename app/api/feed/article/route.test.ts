@@ -12,6 +12,7 @@ let picture: typeof import("../picture/route").GET;
 let pictureId: typeof import("@/lib/feed-picture").pictureId;
 let story: typeof import("@/lib/story");
 let forget: typeof import("@/lib/article-page").forgetArticlePages;
+let fetchFeeds: typeof import("@/lib/feed").fetchFeeds;
 let readPublicConfig: typeof import("@/lib/api-auth").readPublicConfig;
 let world: Awaited<ReturnType<typeof outsideWorld>>;
 let admin: string;
@@ -76,6 +77,7 @@ beforeAll(async () => {
   ({ pictureId } = await import("@/lib/feed-picture"));
   story = await import("@/lib/story");
   ({ forgetArticlePages: forget } = await import("@/lib/article-page"));
+  ({ fetchFeeds } = await import("@/lib/feed"));
   ({ readPublicConfig } = await import("@/lib/api-auth"));
   admin = await adminSession();
   sam = await memberSession("sam");
@@ -203,6 +205,27 @@ describe("reading a story", () => {
     // Turned off, what was fetched isn't shown either.
     await write({ town: { fullArticles: false } });
     expect(await read("bridge", kim)).toEqual({ none: "summaryOnly" });
+  });
+
+  it("is offered by a list when there's something to read, or to fetch, and asks no site (#1431)", async () => {
+    await write();
+    const pages = async (session?: string) => {
+      const pub = await readPublicConfig(request("/reading", { session }));
+      const card = story.storyCard(pub, "town")!;
+      const { items } = (await fetchFeeds(["https://feeds.example/town.xml"], 4))!;
+      return items.map((i) => story.storyPage(card, i, pub.access));
+    };
+    const page = (path: string) => `/reading/town/${idOf(path)}`;
+    // In the feed's order: bridge, shut, whole, and one with no address.
+    expect(await pages()).toEqual([undefined, undefined, page("whole"), undefined]);
+    expect(await pages(kim)).toEqual([page("bridge"), page("shut"), page("whole"), undefined]);
+    expect(world.asked).toEqual([]);
+    // One that couldn't be had leads to its site until it's worth asking again.
+    await ask("shut", { session: kim });
+    await ask("bridge", { session: kim });
+    expect(await pages(kim)).toEqual([page("bridge"), undefined, page("whole"), undefined]);
+    await write({ town: { fullArticles: false } });
+    expect(await pages(kim)).toEqual([undefined, undefined, page("whole"), undefined]);
   });
 
   it("has a fetched article's pictures for whoever may have the article", async () => {

@@ -7,13 +7,13 @@ import { OWN_PREFS_COOKIE, VISITORS, ownPrefsCookie, readOwnPrefsCookie } from "
 const valueOf = (set: string) => decodeURIComponent(set.split(";")[0].slice(OWN_PREFS_COOKIE.length + 1));
 
 describe("the cookie of a browser that keeps its own", () => {
-  it("holds the zone, clock, weeks, where apps open and units, and nothing of where the weather is", () => {
-    const set = ownPrefsCookie("m1", { timezone: "Asia/Tokyo", timeFormat: "24h", weekStart: "monday", openApps: "same-tab", units: "metric", location: { label: "Osaka", latitude: 34.7, longitude: 135.5, source: "manual" } }, true);
+  it("holds the zone, clock, weeks, where apps and stories open and units, and nothing of where the weather is", () => {
+    const set = ownPrefsCookie("m1", { timezone: "Asia/Tokyo", timeFormat: "24h", weekStart: "monday", openApps: "same-tab", openStories: "site", units: "metric", location: { label: "Osaka", latitude: 34.7, longitude: 135.5, source: "manual" } }, true);
     // Nor the account by name: every service at the address is sent it.
-    expect(JSON.parse(valueOf(set))).toEqual({ for: "m1", prefs: { timezone: "Asia/Tokyo", timeFormat: "24h", weekStart: "monday", openApps: "same-tab", units: "metric" } });
+    expect(JSON.parse(valueOf(set))).toEqual({ for: "m1", prefs: { timezone: "Asia/Tokyo", timeFormat: "24h", weekStart: "monday", openApps: "same-tab", openStories: "site", units: "metric" } });
     expect(set).toMatch(/; Path=\/; Max-Age=\d+; SameSite=Lax; Secure$/);
     expect(ownPrefsCookie("m1", {}, false)).not.toContain("Secure");
-    expect(readOwnPrefsCookie(valueOf(set), "m1")).toEqual({ timezone: "Asia/Tokyo", timeFormat: "24h", weekStart: "monday", openApps: "same-tab", units: "metric" });
+    expect(readOwnPrefsCookie(valueOf(set), "m1")).toEqual({ timezone: "Asia/Tokyo", timeFormat: "24h", weekStart: "monday", openApps: "same-tab", openStories: "site", units: "metric" });
   });
 
   it("is taken away once the browser follows the account", () => {

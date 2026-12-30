@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterAll, afterEach, beforeEach } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
 import type { AccountView } from "./AccountPage";
@@ -46,6 +46,8 @@ type Options = Partial<AccountView> & {
   // Widgets on the site besides the usual ones.
   extraWidgets?: { id: string; name: string }[];
   notifications?: NotificationChoices;
+  // There are stories they can read here.
+  reads?: boolean;
   // The keys the page-load script found a change made here wasn't kept for.
   replaced?: string[];
   // Of those, which of the dashboard's single choices.
@@ -91,7 +93,7 @@ const line = () => document.querySelector<HTMLElement>("[data-save-bar]")!;
 const says = () => line().querySelector("span")!.textContent;
 const heard = () => screen.getAllByRole("status").map((el) => el.textContent).join("");
 
-const mount = ({ passkeys = [], extraWidgets = [], section, visitor, tokenList = [], notifications, replaced, replacedChoices, unsynced, prefsAnswer, accountValues, ...over }: Options = {}) => {
+const mount = ({ passkeys = [], extraWidgets = [], section, visitor, tokenList = [], notifications, replaced, replacedChoices, unsynced, prefsAnswer, accountValues, reads, ...over }: Options = {}) => {
   sent = [];
   vi.stubGlobal(
     "fetch",
@@ -147,6 +149,7 @@ const mount = ({ passkeys = [], extraWidgets = [], section, visitor, tokenList =
         groups={visitor ? [] : GROUPS}
         widgets={visitor ? [] : [...WIDGETS, ...extraWidgets]}
         notifications={notifications ?? null}
+        reads={reads}
         theme={{ packs: [], policy: "all" }}
       />
     </PrefsProvider>
@@ -279,6 +282,19 @@ describe("My account: one page for your own settings (#638)", () => {
     for (const name of ["Weeks start on", "Open apps in"]) await user.click(within(prefs.getAllByRole("group", { name })[0]).getByRole("button", { name: "As the site" }));
     expect(kept()).not.toHaveProperty("weekStart");
     expect(kept()).not.toHaveProperty("openApps");
+  });
+
+  it("asks where stories open once there are some, and keeps it (#1431)", async () => {
+    const user = userEvent.setup();
+    mount({ section: "preferences" });
+    expect(within(panel("Preferences")).queryByRole("group", { name: "Open stories" })).toBeNull();
+    cleanup();
+    mount({ section: "preferences", reads: true });
+    const row = within(within(panel("Preferences")).getAllByRole("group", { name: "Open stories" })[0]);
+    expect(row.getByRole("button", { name: "Here" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(row.getByRole("button", { name: "On their sites" }));
+    expect(row.getByRole("button", { name: "On their sites" }).getAttribute("aria-pressed")).toBe("true");
+    expect(JSON.parse(localStorage.getItem("ctrlcenter:prefs") ?? "{}")).toMatchObject({ openStories: "site" });
   });
 
   it("gives the Look Mode buttons capitalized accessible names matching what is shown", () => {

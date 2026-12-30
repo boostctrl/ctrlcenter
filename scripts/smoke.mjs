@@ -2758,6 +2758,7 @@ async function readingPhase(run) {
       await own.close();
     }
     await storyPages(run, say);
+    await storyTaps(say);
     console.log("ok    the reading page: with no feed, with feeds, and a feed on a private board kept from a visitor, in the page and its pictures, and a story's own page");
   } catch (e) {
     say(e instanceof Error ? e.message.split("\n")[0] : String(e));
@@ -2840,6 +2841,47 @@ async function storyPages(run, say) {
     }
     await phone.close();
   }
+}
+
+// Where a tap on a story goes (#1431), on a phone: its page here when its feed
+// carries its text, from Reading and from a feed card, and Back to where the
+// list was, with the story read; the site of one that's only a summary; and
+// every story's site for who chose that, or on a kiosk. No story is asked for
+// before it's pressed.
+async function storyTaps(say) {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const p = await phone.newPage();
+  const asked = [];
+  p.on("request", (r) => /\/reading\/hall-news\//.test(r.url()) && asked.push(r.url()));
+  const library = p.getByRole("link", { name: /^Library extends/ });
+  const opens = async (link) => `${await link.getAttribute("target")} ${await link.getAttribute("href")}`;
+  for (const from of ["/reading", "/b/hall"]) {
+    await p.goto(`${base}${from}`, { waitUntil: "networkidle" });
+    const snow = await opens(p.getByRole("link", { name: /^Snow expected/ }));
+    if (snow !== "_blank https://example.com/news/1") say(`on ${from}, a story that's only a summary opens ${snow}`);
+    await library.scrollIntoViewIfNeeded();
+    await p.waitForTimeout(500);
+    if (asked.length > 0) say(`${from} asked for ${asked.length} stories before one was pressed`);
+    const at = await p.evaluate(() => window.scrollY);
+    await library.tap();
+    await p.getByRole("heading", { level: 1, name: /^Library extends/ }).waitFor({ timeout: 10_000 });
+    await p.goBack();
+    await library.waitFor({ timeout: 10_000 });
+    await p.waitForTimeout(500);
+    const back = await p.evaluate(() => window.scrollY);
+    if (Math.abs(back - at) > 5) say(`back from a story, ${from} is at ${back}px and was at ${at}px`);
+    const dimmed = from === "/reading" ? p.locator("main li[data-read], main [data-read]").filter({ hasText: "Library extends" }) : p.getByRole("link", { name: /^Library extends.*, read/ });
+    if ((await dimmed.count()) === 0) say(`a story opened from ${from} isn't read there afterwards`);
+    asked.length = 0;
+  }
+  await p.goto(`${base}/b/hall?kiosk`, { waitUntil: "networkidle" });
+  const wall = library.first();
+  if ((await wall.count()) > 0 && !(await opens(wall)).startsWith("_blank https://")) say(`a story on a kiosk opens ${await opens(wall)}`);
+  await p.goto(`${base}/account?section=preferences`, { waitUntil: "networkidle" });
+  await p.getByRole("group", { name: "Open stories" }).getByRole("button", { name: "On their sites" }).tap();
+  await p.goto(`${base}/reading`, { waitUntil: "networkidle" });
+  if ((await opens(library)) !== "_blank https://example.com/news/2") say(`with stories opening on their sites, one opens ${await opens(library)}`);
+  await phone.close();
 }
 
 // A board's sections (#829), made by the editor's own controls: two cards put
@@ -5296,7 +5338,7 @@ async function phonePhase(run) {
         // and the bookmarks.
         for (const [address, name] of [["/b/hall", "hall"], ["/b/media", "media"]]) {
           await run(ctx, address, `phone-targets-${name}-${who}-${scheme}`, async (page) => {
-            const links = 'a:text-is("View calendar"), a:text-is("More in Reading"), a[data-feed-item], a[data-bookmark]';
+            const links = 'a:text-is("View calendar"), a:text-is("More in Reading"), a[data-story], a[data-bookmark]';
             if ((await page.locator(links).count()) === 0) failures.push(`${address} at 390px (${who}): no calendar, feed or bookmark links to measure`);
             const tiny = await small(page, links);
             if (tiny.length) failures.push(`${address} at 390px (${who}): tap targets under 44px: ${tiny.join(", ")}`);

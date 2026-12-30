@@ -26,6 +26,7 @@ import { calendarColors, readCalendarExtras } from "../calendar-page-load";
 import { buildMonthGrid, dayKeyAt } from "../calendar";
 import { fetchFeeds, knownFeedTitle } from "../feed";
 import { pictureSrc } from "../feed-picture";
+import { storyPage } from "../story";
 import { cardForecast, fetchForecast, fetchWeather } from "../weather";
 import { readSky } from "../sky-load";
 import { collectSystemStats, statsShown, type SystemStats } from "../system-stats";
@@ -317,13 +318,15 @@ const LOADERS: Loader[] = [
         const urls = feedUrls(feed);
         if (urls.length === 0) return;
         const read = fetchFeeds(urls, feed.count).catch(() => null);
+        const inReading = feed.reading !== "hidden" && ctx.access.can.has("readingPage");
         const card = (value: Awaited<typeof read>, showTitle?: boolean) => (
           <FeedWidget
             feed={value}
-            readingCard={feed.reading === "hidden" || !ctx.access.can.has("readingPage") ? null : feed.id}
+            readingCard={inReading ? feed.id : null}
             titleOverride={feed.title}
             showSummaries={feed.summaries}
             pictureOf={feed.pictures ? (image) => pictureSrc(feed.id, image) : undefined}
+            pageOf={inReading ? (item) => storyPage(feed, item, ctx.access) : undefined}
             {...(showTitle === undefined ? {} : { showTitle })}
           />
         );

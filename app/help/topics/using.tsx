@@ -419,9 +419,17 @@ export function YourSettings() {
             dashboard open behind the app; <em>The same tab</em> puts the
             app in its place, and the browser&apos;s Back returns here. It
             covers apps, bookmarks and searches of the web, wherever you
-            open one. A news story or a link in a note always opens in a new
-            tab, and so does everything on a kiosk, or on a tablet that goes
-            back to one by itself.
+            open one. A story&apos;s own site and a link in a note always
+            open in a new tab, and so does everything on a kiosk, or on a
+            tablet that goes back to one by itself.
+          </li>
+          <li>
+            <strong>Open stories.</strong> <em>Here</em>, where it starts,
+            opens a story from a feed card or{" "}
+            <A href="/reading">Reading</A> on a page of its own when its text
+            can be read here, and on its site when it can&apos;t.{" "}
+            <em>On their sites</em> opens every one there. A kiosk always
+            does. It&apos;s listed once a board you can open has a feed card.
           </li>
           <li>
             <strong>Weather location and units.</strong> Search a city or
@@ -715,11 +723,14 @@ export function Pages() {
             card.
           </li>
           <li>
-            A story can be read here, on a page of its own: its text where its
-            feed carries it, with its pictures, then the stories before and
-            after it. <strong>Open the original</strong> leads to its own
-            site, which is where the rest is when its feed has only a summary.
-            Opening a story marks it read, and <strong>Mark as unread</strong>{" "}
+            A story opens here, on a page of its own, when its feed carries
+            its text, or when the admin has the card fetch whole articles: its
+            text and its pictures, then the stories before and after it.{" "}
+            <strong>Open the original</strong> leads to its own site. Any
+            other story opens on its site, in a new tab, and{" "}
+            <strong>Open stories</strong>, under{" "}
+            <A href="/account?section=preferences">Preferences</A>, opens them
+            all there. Opening a story marks it read, and <strong>Mark as unread</strong>{" "}
             under its title takes that back.
           </li>
         </ul>

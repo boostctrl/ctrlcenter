@@ -2,7 +2,7 @@ import SectionTitle from "../SectionTitle";
 import CardScroll from "./CardScroll";
 import { SiteLink } from "../SiteHref";
 import FeedStory from "./FeedStory";
-import type { Feed } from "@/lib/feed";
+import type { Feed, FeedItem } from "@/lib/feed";
 import { readingKey } from "@/lib/reading";
 
 // Home-page RSS/Atom feed section. Server-rendered (like CalendarWidget) with
@@ -18,6 +18,7 @@ export default function FeedWidget({
   showSummaries = false,
   readingCard,
   pictureOf,
+  pageOf,
 }: {
   feed: Feed | null;
   titleOverride: string;
@@ -32,6 +33,8 @@ export default function FeedWidget({
   // This server's address for a story's picture, on a card that shows them
   // (#1228).
   pictureOf?: (image: string) => string;
+  // A story's page here, for one that has something to read on it (#1431).
+  pageOf?: (item: FeedItem) => string | undefined;
 }) {
   const title = titleOverride.trim() || feed?.title.trim() || "Feed";
   // With no picture among its stories, a card keeps no room for them.
@@ -70,6 +73,7 @@ export default function FeedWidget({
                     key: readingKey(item),
                     title: item.title,
                     url: item.url,
+                    page: pageOf?.(item),
                     source: item.source,
                     summary: showSummaries ? item.summary : undefined,
                     publishedAt: item.publishedAt,

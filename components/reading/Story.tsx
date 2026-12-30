@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import type { ReadingItem } from "@/lib/reading";
+import StoryLink from "./StoryLink";
 
 // A story on the reading page (#841, #1147), as a lead or as a row under
 // its day. Its text is the feed's, outside text: shown as text, never as
@@ -90,27 +91,14 @@ function Meta({ time, from, fresh, read }: Pick<StoryProps, "time" | "from" | "f
   );
 }
 
-// A story's title, and the link that opens it where it has one. Opening it
-// marks it read.
+// A story's title, and the link that opens it where it has one: its page
+// here, or its site (#1431).
 function Title({ item, onMark, className, ring = "" }: Pick<StoryProps, "item" | "onMark"> & { className: string; ring?: string }) {
   return (
     <h3 className={`[overflow-wrap:anywhere] ${className}`}>
-      {item.url ? (
-        <a
-          href={item.url}
-          target="_blank"
-          rel="noreferrer"
-          className={`row-open group-hover:underline ${ring}`}
-          onClick={() => onMark?.(true)}
-          // The middle button opens it too; the right one, for the
-          // browser's menu, doesn't.
-          onAuxClick={(e) => e.button === 1 && onMark?.(true)}
-        >
-          {item.title}
-        </a>
-      ) : (
-        item.title
-      )}
+      <StoryLink story={item} onSite={() => onMark?.(true)} className={`row-open group-hover:underline ${ring}`} none={item.title}>
+        {item.title}
+      </StoryLink>
     </h3>
   );
 }

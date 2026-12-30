@@ -34,7 +34,7 @@ import { TEXT_SIZE_IDS, sanitizeTypography, typographyEqual, type TextSize, type
 import { missingParts } from "./theme-missing";
 import { recordOwnType, type OwnType } from "./theme-schedule";
 import { TIME_FORMATS, WEEK_STARTS, isValidTimeZone, type TimeFormat, type WeekStart } from "./datetime";
-import { OPEN_APPS, type OpenApps } from "./open-apps";
+import { OPEN_APPS, OPEN_STORIES, type OpenApps, type OpenStories } from "./open-apps";
 
 // A value chosen independently per resolved mode. Light and dark each carry their
 // own design/scene/font (and colors), so the two can be wholly different themes.
@@ -54,6 +54,7 @@ export type VisitorPrefs = {
   timeFormat?: TimeFormat;
   weekStart?: WeekStart;
   openApps?: OpenApps;
+  openStories?: OpenStories;
   units?: Units;
   location?: VisitorLocation;
   // The "Good evening, <name>!" greeting name. Per-visitor (there is no shared
@@ -97,6 +98,8 @@ export function sanitizePrefs(input: unknown): VisitorPrefs {
   if (weekStart) prefs.weekStart = weekStart;
   const openApps = OPEN_APPS.find((o) => o === raw.openApps);
   if (openApps) prefs.openApps = openApps;
+  const openStories = OPEN_STORIES.find((o) => o === raw.openStories);
+  if (openStories) prefs.openStories = openStories;
   if (raw.dismissedAuto === true) {
     prefs.dismissedAuto = true;
   }
@@ -266,11 +269,12 @@ export type FirstPrefs = { prefs: VisitorPrefs; favorites: string[]; dashboard: 
 
 // Of the preferences, those the first render shows: also what a browser
 // keeping its own puts in its cookie.
-export const firstShown = ({ timezone, timeFormat, weekStart, openApps, units }: VisitorPrefs): VisitorPrefs => ({
+export const firstShown = ({ timezone, timeFormat, weekStart, openApps, openStories, units }: VisitorPrefs): VisitorPrefs => ({
   ...(timezone ? { timezone } : {}),
   ...(timeFormat ? { timeFormat } : {}),
   ...(weekStart ? { weekStart } : {}),
   ...(openApps ? { openApps } : {}),
+  ...(openStories ? { openStories } : {}),
   ...(units ? { units } : {}),
 });
 

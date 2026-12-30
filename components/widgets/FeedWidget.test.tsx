@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import FeedWidget from "./FeedWidget";
 import { ViewAsAccount } from "../SiteHref";
+import { OnWall } from "../useAppLink";
 import { READ_KEY, markRead } from "../reading/store";
 
 // A feed card's stories and what's read of them (#1228), as the Reading
@@ -38,6 +39,23 @@ describe("a feed card's stories", () => {
     fireEvent.click(screen.getByRole("link", { name: "Story 2" }));
     expect(screen.queryByText(/, read/)).toBeNull();
     expect(kept()).toEqual(["https://example.com/1"]);
+  });
+
+  it("open here when there's something to read here, or on their sites (#1431)", () => {
+    render(card([item(1), item(2)], { pageOf: (i: { title: string }) => (i.title === "Story 1" ? "/reading/news/one" : undefined) }));
+    const here = screen.getByRole("link", { name: "Story 1" });
+    expect([here.getAttribute("href"), here.getAttribute("target")]).toEqual(["/reading/news/one", null]);
+    const site = screen.getByRole("link", { name: "Story 2" });
+    expect([site.getAttribute("href"), site.getAttribute("target"), site.getAttribute("rel")]).toEqual(["https://example.com/2", "_blank", "noreferrer"]);
+  });
+
+  it("stay under View as when they open here, and leave a wall screen's page up", () => {
+    const pageOf = () => "/reading/news/one";
+    const { unmount } = render(<ViewAsAccount account="sam">{card([item(1)], { pageOf })}</ViewAsAccount>);
+    expect(screen.getByRole("link", { name: "Story 1" }).getAttribute("href")).toBe("/admin/view-as/sam/reading/news/one");
+    unmount();
+    render(<OnWall>{card([item(1)], { pageOf })}</OnWall>);
+    expect(screen.getByRole("link", { name: "Story 1" }).getAttribute("target")).toBe("_blank");
   });
 
   it("have a picture through this server, only on a card that shows them", () => {
