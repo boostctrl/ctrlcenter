@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { LITE_CATALOG, LITE_IDS } from "./services/catalog";
 import { fieldKey } from "./services/catalog/schema";
-import { historyOf, loadHistory, metricsOf, recordSnapshot, resetHistory, forgetHistory, writeSpool } from "./monitor-history";
+import { dayLine, historyOf, loadHistory, metricsOf, recordSnapshot, resetHistory, forgetHistory, writeSpool } from "./monitor-history";
 
 // The Monitor's recorded history (#530): readings from the snapshots, a
 // minute to a slot, charted as the last hour or the last day, and kept
@@ -70,6 +70,8 @@ describe("metricsOf", () => {
       stopped: 2,
       unhealthy: 1,
     });
+    // AdGuard Home's total, for the deck's DNS queries (#1441).
+    expect(metricsOf("adguard", { totalQueries: 4_200, blockedRatio: 0.1 })).toEqual({ queries: 4_200 });
     expect(metricsOf("sonarr", { upcoming: [] })).toBeNull();
     expect(metricsOf("qbittorrent", null)).toBeNull();
     expect(metricsOf("seerr", { pending: "3" })).toBeNull();
@@ -133,6 +135,33 @@ describe("recording and reading back", () => {
     forgetHistory((id) => id === "b");
     expect(historyOf("a", "hour", T0).series).toEqual({});
     expect(historyOf("b", "hour", T0).series.pending.at(-1)).toBe(2);
+  });
+});
+
+// A card's small line (#1441).
+describe("dayLine", () => {
+  const cpu = (n: number | null) => ({ fields: [{ label: "CPU", value: n === null ? null : `${n}%`, number: n }] });
+  const line = () => dayLine("g", "glances", "cpu", T0);
+
+  it("is half an hour to a point, a gap held at the reading before it", () => {
+    recordSnapshot("g", "glances", cpu(90), T0 - 25 * 60 * MIN);
+    recordSnapshot("g", "glances", cpu(10), T0 - 120 * MIN);
+    recordSnapshot("g", "glances", cpu(20), T0 - 100 * MIN);
+    // Nothing for an hour, but for one that didn't say.
+    recordSnapshot("g", "glances", cpu(null), T0 - 60 * MIN);
+    recordSnapshot("g", "glances", cpu(40), T0 - 10 * MIN);
+    expect(line()).toEqual({ values: [15, 15, 15, 40], hours: 2 });
+  });
+
+  it("is nothing until there's an hour of it, or for another kind under the same id", () => {
+    expect(line()).toBeNull();
+    recordSnapshot("g", "glances", cpu(10), T0 - 61 * MIN);
+    recordSnapshot("g", "glances", cpu(10), T0 - 31 * MIN);
+    expect(line()).toBeNull();
+    recordSnapshot("g", "glances", cpu(10), T0 - 1 * MIN);
+    expect(line()).toEqual({ values: [10, 10, 10], hours: 1 });
+    expect(dayLine("g", "beszel", "cpu", T0)).toBeNull();
+    expect(dayLine("g", "glances", "memory", T0)).toBeNull();
   });
 });
 

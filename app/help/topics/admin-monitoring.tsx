@@ -330,7 +330,8 @@ export function Integrations() {
         <P>
           Some services connect more lightly:{" "}
           {listOf(LITE_IDS.map((id) => LITE_CATALOG[id].label))}. Each gets a
-          card with up to four of its numbers, the same test-connection
+          card with up to four of its numbers, the first one&apos;s last 24
+          hours as a line where it moved, the same test-connection
           button, a red ring and a line on the deck&apos;s list when it
           reports a problem (a system down, a drive failing its checks,
           blocking turned off), amber for what&apos;s often chosen or

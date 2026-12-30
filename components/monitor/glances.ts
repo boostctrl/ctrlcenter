@@ -25,8 +25,9 @@ import { clusterUse, proxmoxBackupsUnsure, proxmoxPartsNotRead, proxmoxProblemLi
 import { HELD_CARD, counted, grouped, haLead, haTrouble } from "@/lib/services/homeassistant-health";
 
 // A service's tile visual — chosen so it always means something:
-//   spark    — a line sparkline over a per-unit series (AdGuard query volume),
-//              and `said`, what it's of
+//   spark    — a line sparkline over a per-unit series (AdGuard query volume,
+//              a lighter integration's headline over a day, #1441), and
+//              `said`, what it's of
 //   days     — a 7-day activity strip, normalized, each day's initial under
 //              its bar (Sonarr/Radarr recent grabs); `days` are "Mon", "Tue"
 //   segments — a stacked breakdown bar (Seerr pending/processing/available,
@@ -531,7 +532,9 @@ function namesLine(t: LiteSnapshot["trouble"][number]): string {
 // room. An amber rule's
 // (`warn`) is a line here, and worth a look there (trouble.ts). Which ones
 // a rule found (`names`: a server, a check, often an internal address) is
-// an admin's to know, and leaves nothing in anyone else's (#1160).
+// an admin's to know, and leaves nothing in anyone else's (#1160). Under them
+// is the headline's last day (#1441), for whoever has the headline
+// (withoutHours, for whose it isn't).
 export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "public" = "member"): Glance {
   const [head, ...rest] = d.fields;
   const admin = audience === "admin";
@@ -600,20 +603,47 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   // "1 stream", not "1 streams" (#1159).
   const named = lowerFirst((head?.number === 1 && head.one) || (head?.label ?? ""));
   const caption = perSecond ? `${named} a second` : named;
+  const visual = head ? dayVisual(d, overADay(head)) : undefined;
   return {
     center: figure,
     caption: unit.length > 0 ? `${unit.join(" ")} ${caption}` : caption,
     ...(d.share !== null ? { ring: d.share } : {}),
     ...(trouble ? { alert: true, ...(red.some(isHead) ? {} : { calm: true }), trouble, ...(wrong ? { wrong: line(wrong) } : {}) } : {}),
     lines: lines.length > 0 ? lines : ["Connected"],
+    ...(visual ? { visual } : {}),
   };
 }
 
+// The headline's line over the last day (#1441), or as much of one as has
+// been recorded. One that never moved enough to see is no line: "7 up" all
+// day drew a rule across the card.
+const MOVED = 0.04;
+
+// A figure's label over a day of it: "Queries in 24 hours, last 24 hours" said
+// it twice, and "Down, last 24 hours" read as an outage.
+export function overADay({ label, value }: Pick<LiteSnapshot["fields"][number], "label" | "value">): string {
+  if (value?.endsWith("/s") && (label === "Down" || label === "Up")) return `${label}load speed`;
+  return label.replace(/ in 24 hours$/, "");
+}
+
+function dayVisual({ day }: LiteSnapshot, label: string): GlanceVisual | undefined {
+  if (!day) return undefined;
+  const top = Math.max(...day.values);
+  if (top <= 0 || top - Math.min(...day.values) < top * MOVED) return undefined;
+  return { kind: "spark", values: day.values, said: `${label}, last ${day.hours === 1 ? "hour" : `${day.hours} hours`}` };
+}
+
 function liteGlances(audience: "admin" | "member" | "public"): { [K in LiteServiceId]: (d: LiteSnapshot) => Glance } {
-  return Object.fromEntries(LITE_IDS.map((id) => [id, (d: LiteSnapshot) => liteGlance(d, audience)])) as {
+  return Object.fromEntries(
+    LITE_IDS.map((id) => [id, (d: LiteSnapshot) => liteGlance(audience !== "admin" && PLAYING_IDS.includes(id) ? withoutHours(d) : d, audience)])
+  ) as {
     [K in LiteServiceId]: (d: LiteSnapshot) => Glance;
   };
 }
+
+// A media server's streams over the last day say when someone was watching,
+// which its count now doesn't: an admin's alone.
+const withoutHours = ({ day: _day, ...d }: LiteSnapshot): LiteSnapshot => (void _day, d);
 
 // An Unraid (#1133): how full the array is, its lines led by what's wrong
 // when anything is (a red card says why), then its space, a parity check
@@ -1158,7 +1188,7 @@ function memberStreams(d: { streamCount: number; transcodeCount: number; unsaid?
 // over its counts. With nothing playing, what a visitor sees: its headline
 // says that, and its counts are still worth having.
 function memberPlaying(d: LiteSnapshot): Glance {
-  const g = liteGlance(d, "member");
+  const g = liteGlance(withoutHours(d), "member");
   const count = d.fields[0].number ?? 0;
   if (count === 0 || !d.playing?.length) return g;
   const transcoding = d.fields.find((f) => f.label === "Transcoding");

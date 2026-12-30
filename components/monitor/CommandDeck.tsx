@@ -173,6 +173,10 @@ const TREND: Partial<Record<MonitorEntry["type"], { key: string; combine: "sum" 
   jellyfin: { key: "streams", combine: "sum", as: "tautulli" },
   plex: { key: "streams", combine: "sum", as: "tautulli" },
   emby: { key: "streams", combine: "sum", as: "tautulli" },
+  // DNS queries (#1441): AdGuard Home's, Pi-hole's and Technitium's.
+  adguard: { key: "queries", combine: "sum" },
+  pihole: { key: "queries-in-24-hours", combine: "sum", as: "adguard" },
+  technitium: { key: "queries-in-24-hours", combine: "sum", as: "adguard" },
   unifi: { key: "clients", combine: "sum" },
   truenas: { key: "used", combine: "max" },
   unraid: { key: "used", combine: "max", as: "truenas" },
@@ -340,6 +344,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
             : `${off.length === 1 ? `${off[0].label} isn't` : `${off.length} aren't`} blocking. ${share}`,
       tone: off.length > 0 ? "down" : undefined,
       ...opens([...ag, ...ph, ...technitium]),
+      trend: trends.adguard,
     });
   }
   const un = ofType("unifi");

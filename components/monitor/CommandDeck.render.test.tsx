@@ -73,6 +73,25 @@ describe("the deck's totals", () => {
   });
 });
 
+// #1441: DNS queries had none at all.
+describe("the DNS queries total's trend", () => {
+  it("adds up AdGuard Home's and Pi-hole's last hour", async () => {
+    const data = {
+      adguard: { protectionEnabled: true, totalQueries: 100, blockedRatio: 0.1, windowLabel: null, avgProcessingMs: null, topBlocked: [], series: [] },
+      pihole: { fields: [{ label: "Queries in 24 hours", value: "200", number: 200 }], share: null, trouble: [] },
+    };
+    const entry = (type: keyof typeof data) => ({ ...offline(1), id: type, type, label: type, error: null, data: data[type] }) as unknown as MonitorEntry;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json({ range: "hour", at: [0, 1], series: url.includes("pihole") ? { "queries-in-24-hours": [0, 200] } : { queries: [100, 100] } })));
+    try {
+      const { container } = render(<CommandDeck snapshot={[entry("adguard"), entry("pihole")]} now={0} />);
+      // From 100 to 300, of a scale to 300.
+      await vi.waitFor(() => expect(container.querySelector("li svg polyline")?.getAttribute("points")).toBe("0.0,11.7 100.0,1.0"));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // #1357: Downloads had no trend with any client but qBittorrent.
 describe("the Downloads total's trend", () => {
   it("adds up every download client's last hour", async () => {

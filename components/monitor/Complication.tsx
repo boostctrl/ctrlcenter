@@ -317,7 +317,7 @@ function Visual({ visual }: { visual: GlanceVisual }) {
   if (visual.kind === "spark")
     return (
       <>
-        <Sparkline data={visual.values} className="mt-1.5 h-4 w-full" />
+        <Sparkline data={visual.values} points={visual.values.length} className="mt-1.5 h-4 w-full" />
         <span className="text-[11px] leading-4 text-ink-45">{visual.said}</span>
       </>
     );

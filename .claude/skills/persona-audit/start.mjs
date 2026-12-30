@@ -7,8 +7,8 @@
 //            wizard is waiting.
 // populated  A home lab in use (populated.mjs): the README screenshots'
 //            configuration, every kind of widget, every integration connected
-//            to the sample services (scripts/fake-services.mjs), and a member
-//            account.
+//            to the sample services (scripts/fake-services.mjs) with a day
+//            of readings (sample-history.mjs), and a member account.
 //
 // Needs a production build (`npm run build`). Third-party weather comes from
 // a local stub, so nothing leaves the machine but icon lookups. Once healthy
@@ -24,6 +24,7 @@ import { request } from "playwright-core";
 import { startFakeServices, fakeSources } from "../../../scripts/fake-services.mjs";
 import { startWeatherStub } from "../../../scripts/third-party-stubs.mjs";
 import { populatedConfig } from "./populated.mjs";
+import { sampleHistory } from "./sample-history.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -78,7 +79,9 @@ const timeZoneOf = () =>
 let fake = null;
 if (state === "populated") {
   fake = await startFakeServices(0);
-  fs.writeFileSync(configPath, YAML.dump(populatedConfig(fake.base)));
+  const config = populatedConfig(fake.base);
+  fs.writeFileSync(configPath, YAML.dump(config));
+  fs.writeFileSync(path.join(dataDir, "monitor-history.json"), JSON.stringify(sampleHistory(config.integrations)));
 }
 // The weather in the instance's own zone, as Open-Meteo gives a place's
 // (#959): the populated site's, or Chicago, where a fresh install's people

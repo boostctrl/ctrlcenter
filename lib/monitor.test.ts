@@ -1,5 +1,9 @@
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshFor, getMonitorSnapshot, invalidateService, listedContainers, withAllowances } from "./monitor";
+import { recordSnapshot, resetHistory } from "./monitor-history";
+import type { LiteSnapshot } from "./services/registry";
 import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
 import { SERVICE_IDS, type ServiceId } from "./services/ids";
@@ -422,6 +426,25 @@ describe("the VPN guard's client", () => {
 
 // #723: the devices a UniFi may have offline, set on the integration, joined
 // to its cached snapshot on every read, so a change shows at once.
+// #1441: its card's line, from what the Monitor has recorded.
+describe("a lighter integration's last day", () => {
+  it("comes with its reading, and grows while the reading is served from the cache", async () => {
+    resetHistory();
+    vi.stubEnv("CONFIG_PATH", path.join(os.tmpdir(), "nothing-here", "config.yaml"));
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL) => Response.json(String(url).includes("quicklook") ? { cpu: 30, mem: 40 } : String(url).includes("/fs") ? [{ percent: 50 }] : { min5: 0.4 })));
+    const on = integrations({ glances: { enabled: true, url: "http://nas.local:61208" } }).filter((i) => i.type === "glances");
+    const cpu = (n: number) => ({ fields: [{ label: "CPU", value: `${n}%`, number: n }] });
+    const day = async () => (at(await getMonitorSnapshot(on, false), "glances").data as LiteSnapshot).day;
+    expect(await day()).toBeUndefined();
+    resetHistory();
+    for (const [ago, n] of [[180, 10], [120, 50]]) recordSnapshot("glances", "glances", cpu(n), Date.now() - ago * 60_000);
+    recordSnapshot("glances", "glances", cpu(20), Date.now());
+    expect((await day())?.values).toEqual(expect.arrayContaining([10, 50, 20]));
+    resetHistory();
+    vi.unstubAllEnvs();
+  });
+});
+
 describe("UniFi's devices allowed offline", () => {
   const entry = (id: string): MonitorEntry => ({
     id,

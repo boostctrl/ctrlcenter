@@ -48,8 +48,7 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 // The numbers worth charting for each type, from its tile snapshot. A type
-// whose service keeps its own history (AdGuard's stats window) or whose
-// numbers barely move within a day (Sonarr, Radarr) records nothing. A
+// whose numbers barely move within a day (Sonarr, Radarr) records nothing. A
 // lighter integration's are its definition's fields (#844), each by its label
 // (fieldKey): "down" is Transmission's Down, as it's qBittorrent's.
 export function metricsOf(type: ServiceId, data: unknown): Record<string, number> | null {
@@ -62,6 +61,9 @@ export function metricsOf(type: ServiceId, data: unknown): Record<string, number
   };
   if (isLiteId(type)) return pick(Object.fromEntries((data as LiteSnapshot).fields.map((f) => [fieldKey(f.label), f.number])));
   switch (type) {
+    // Its own stats chart its page; its total is for the deck's (#1441).
+    case "adguard":
+      return pick({ queries: d.totalQueries });
     case "qbittorrent":
       return pick({ down: d.downSpeed, up: d.upSpeed });
     case "tautulli":
@@ -190,6 +192,33 @@ export function historyOf(id: string, range: HistoryRange, now = Date.now()): Hi
     series[key] = buckets.map((b) => (b.length ? sum(b) / b.length : null));
   }
   return { range, at, series };
+}
+
+// One metric's last day as a card's small line (#1441): half an hour to a
+// point, from its first reading to its last, a gap held at the reading before
+// it. Null until there's an hour of it. `hours`: how much of a day it is.
+export type DayLine = { values: number[]; hours: number };
+const LINE_STEP_MS = 30 * MINUTE;
+export function dayLine(id: string, type: ServiceId, metric: string, now = Date.now()): DayLine | null {
+  const series = state.series.get(id);
+  if (!series || series.type !== type) return null;
+  const readings = series.readings.filter((r) => r.at >= now - HISTORY_WINDOW_MS && finite(r.values[metric]));
+  const slots = new Map<number, number[]>();
+  for (const { at, values } of readings) {
+    const v = values[metric];
+    const slot = Math.floor(at / LINE_STEP_MS);
+    slots.set(slot, [...(slots.get(slot) ?? []), v]);
+  }
+  const first = Math.min(...slots.keys());
+  const count = slots.size > 0 ? Math.max(...slots.keys()) - first + 1 : 0;
+  if (count < 3) return null;
+  let held = 0;
+  const values = Array.from({ length: count }, (_, i) => {
+    const got = slots.get(first + i);
+    if (got) held = Number((sum(got) / got.length).toPrecision(4));
+    return held;
+  });
+  return { values, hours: Math.max(1, Math.round((readings[readings.length - 1].at - readings[0].at) / 3_600_000)) };
 }
 
 // --- The spool ---

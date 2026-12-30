@@ -146,6 +146,10 @@ export function populatedConfig(base) {
     { id: "news", type: "feed", title: "Local news", urls: [sources.news.ordinary], pictures: true },
     { id: "server", type: "systemStats", title: "This server", look: { accent: "emerald", title: "large" } },
     { id: "sonarr-tile", type: "integration", integration: "sonarr", visibility: "public" },
+    // Lighter ones, with their day's line (#1441): for everyone, and with a
+    // problem to count for anyone signed in.
+    { id: "pihole-tile", type: "integration", integration: "pihole", visibility: "public" },
+    { id: "sabnzbd-tile", type: "integration", integration: "sabnzbd", visibility: "members" },
     // What's playing, for anyone signed in (#1165).
     { id: "plex-tile", type: "integration", integration: "plex", visibility: "members" },
     // Lists (#1232): what's playing for anyone signed in, and what's coming,

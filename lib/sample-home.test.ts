@@ -2,11 +2,15 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { shownKeys } from "@/components/monitor/figures";
 import { startFakeServices, fakeSources } from "../scripts/fake-services.mjs";
 import { populatedConfig } from "../.claude/skills/persona-audit/populated.mjs";
+import { sampleHistory } from "../.claude/skills/persona-audit/sample-history.mjs";
 import { fetchCalendarRange } from "./calendar-fetch";
 import { DAY_MS } from "./calendar";
 import { fetchFeeds } from "./feed";
 import { phoneWidgets, resolveLayout } from "./layout";
 import { configSchema } from "./schema";
+import { LITE_CATALOG } from "./services/catalog";
+import { fieldKey } from "./services/catalog/schema";
+import { isLiteType } from "./services/ids";
 import { WIDGET_DEFS } from "./widgets/defs";
 import { LIST_SPAN } from "./widgets/list-span";
 
@@ -38,6 +42,19 @@ describe("the sample home lab (#848)", () => {
     expect(config.widgets.map((w) => w.id)).toEqual(raw.widgets.map((w) => w.id));
     expect(config.boards.map((b) => b.id)).toEqual(["home", "kitchen", "everything", "server-room", "lab"]);
     for (const [i, board] of config.boards.entries()) expect(board.layout.sections).toHaveLength(raw.boards[i].layout.sections.length);
+  });
+
+  // Its charts were all "Collecting readings" (#1441). A figure renamed or
+  // added has to be here too, or its chart is empty and nobody sees why.
+  it("has a day of readings, of every figure its lighter integrations read", () => {
+    const { series } = sampleHistory(config.integrations);
+    for (const i of config.integrations) {
+      const day = series[i.id];
+      if (!day || !isLiteType(i.type)) continue;
+      expect({ [i.id]: day.metrics }).toEqual({ [i.id]: LITE_CATALOG[i.type].fields.map((f) => fieldKey(f.label)) });
+    }
+    // Some have none yet, as one added a moment ago does.
+    expect(config.integrations.filter((i) => isLiteType(i.type) && !series[i.id]).map((i) => i.id)).toEqual(expect.arrayContaining(["netdata", "komga"]));
   });
 
   it("has a board a phone shows in an order of its own (#828)", () => {

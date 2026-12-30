@@ -10,7 +10,7 @@
 // Everything here is admin-only data — the /api/monitor route and the
 // /admin/monitor page are the only consumers, both behind the session gate.
 
-import { recordSnapshot } from "./monitor-history";
+import { dayLine, loadHistory, recordSnapshot } from "./monitor-history";
 import type { Integration } from "./schema";
 import {
   SERVICES,
@@ -19,7 +19,9 @@ import {
   type ServiceId,
   type ServiceSnapshotMap,
 } from "./services/registry";
-import { guardedBy, integrationLabels, SERVICE_META } from "./services/ids";
+import { LITE_CATALOG } from "./services/catalog";
+import { fieldKey } from "./services/catalog/schema";
+import { guardedBy, integrationLabels, isLiteType, SERVICE_META } from "./services/ids";
 import type { GuardedClient } from "./services/gluetun";
 import { listContainers, type PortainerContainer } from "./services/portainer";
 import { resolveIntegration } from "./services/resolve";
@@ -271,6 +273,17 @@ export function withAllowances(entries: MonitorEntry[], integrations: Integratio
   });
 }
 
+// Give each lighter integration the last day of its headline figure (#1441),
+// on every read as the guards are: it's recorded apart from the snapshot, and
+// grows while a snapshot is served from the cache.
+function withDays(entries: MonitorEntry[]): MonitorEntry[] {
+  return entries.map((e) => {
+    if (!isLiteType(e.type) || !e.data) return e;
+    const day = dayLine(e.id, e.type, fieldKey(LITE_CATALOG[e.type].fields[0].label));
+    return day ? ({ ...e, data: { ...e.data, day } } as MonitorEntry) : e;
+  });
+}
+
 // `waitMs`: how long to wait for one that's due, for the sampler, whose
 // alerts were otherwise a minute behind while nobody had a page open. A page
 // has what's at hand at once, and the new one the next time it asks.
@@ -290,5 +303,6 @@ export async function getMonitorSnapshot(
         ({ id: i.id, type: i.type, label: labels[i.id], ...(await statusFor(i, actionsEnabled, waitMs)) }) as MonitorEntry
     )
   );
-  return withAllowances(withGuards(entries, integrations), integrations);
+  if (entries.some((e) => isLiteType(e.type))) await loadHistory();
+  return withDays(withAllowances(withGuards(entries, integrations), integrations));
 }

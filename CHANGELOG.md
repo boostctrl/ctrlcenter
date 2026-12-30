@@ -12,6 +12,10 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **A lighter integration's card draws its last day** (#1441): a line of its first figure, such as Pi-hole's blocked share, a node exporter's CPU or SABnzbd's speed. The deck's *DNS queries* shows its last hour too.
+
 ### Changed
 
 - **Every page starts in the same place** (#1426): Status, Weather, the calendar, Reading, Media, My account, Notifications and the Help share their margins and the size of their title, on a phone and on a wide screen.

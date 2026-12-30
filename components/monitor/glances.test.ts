@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { ArrHealthItem } from "@/lib/services/arr";
-import { GLANCES, PUBLIC_GLANCES, arrWeek, liteGlance, withRest } from "./glances";
+import type { MonitorEntry } from "@/lib/monitor";
+import { GLANCES, PUBLIC_GLANCES, arrWeek, liteGlance, tileContent, withRest } from "./glances";
 import { LITE_CATALOG } from "@/lib/services/catalog";
 import { listNames } from "@/lib/services/catalog/schema";
 import { mapLiteSnapshot } from "@/lib/services/lite";
@@ -360,6 +361,45 @@ describe("a lighter integration's tile", () => {
 
 // #986: the transcode count was put beside the top stream's viewer, so
 // "Alex · 1 transcode" read as Alex's, though Alex was on direct play.
+// #1441: a lighter integration's headline over the last day.
+describe("a lighter integration's last day", () => {
+  const day = { values: [2, 9, 4, 12], hours: 24 };
+  const glances: LiteSnapshot = { fields: [{ label: "CPU", value: "12%", number: 12 }], share: 0.12, trouble: [], day };
+
+  it("is a line under its card, for whoever has the headline", () => {
+    const line = { kind: "spark", values: day.values, said: "CPU, last 24 hours" };
+    for (const of of [GLANCES, PUBLIC_GLANCES]) expect(of.glances(glances, NOW).visual).toEqual(line);
+    expect(GLANCES.glances({ ...glances, day: { ...day, hours: 5 } }, NOW).visual).toMatchObject({ said: "CPU, last 5 hours" });
+    expect(GLANCES.glances({ ...glances, day: { ...day, hours: 1 } }, NOW).visual).toMatchObject({ said: "CPU, last hour" });
+  });
+
+  it("says what it's of once, and never that a download client was down", () => {
+    const said = (label: string, value: string) => GLANCES.pihole({ ...glances, share: null, fields: [{ label, value, number: 1 }] }, NOW).visual;
+    expect(said("Queries in 24 hours", "44k")).toMatchObject({ said: "Queries, last 24 hours" });
+    expect(said("Down", "15 MiB/s")).toMatchObject({ said: "Download speed, last 24 hours" });
+  });
+
+  it("isn't drawn for one that stayed where it was", () => {
+    const visual = (values: number[]) => GLANCES.uptimekuma({ ...glances, day: { values, hours: 24 } }, NOW).visual;
+    expect(visual([7, 7, 7])).toBeUndefined();
+    expect(visual([0, 0, 0])).toBeUndefined();
+    expect(visual([48_211, 48_230, 48_260])).toBeUndefined();
+    expect(visual([7, 6, 7])).toBeDefined();
+    expect(visual([0, 1, 0])).toBeDefined();
+  });
+
+  // Its streams over a day say when someone was watching.
+  it("is an admin's alone for a media server", () => {
+    const emby: LiteSnapshot = { ...glances, fields: [{ label: "Streams", value: "1", number: 1 }], share: null, playing: [{ title: "Dune" }] };
+    const entry = { id: "e", type: "emby", label: "Emby", configured: true, enabled: true, urlSet: true, actionsAllowed: false, data: emby, error: null, at: NOW } as MonitorEntry;
+    expect(tileContent(entry, NOW, "admin").visual).toBeDefined();
+    for (const view of ["member", "playing", "health", "public"] as const) {
+      expect(tileContent(entry, NOW, view).visual, view).toBeUndefined();
+      expect(tileContent({ ...entry, data: { ...emby, playing: undefined } } as MonitorEntry, NOW, view).visual, view).toBeUndefined();
+    }
+  });
+});
+
 describe("a media server's streams", () => {
   const session = (user: string, playback: "direct" | "transcode", method?: "direct-stream") => ({ user, title: "Severance", playback, ...(method ? { method } : {}) });
   const snapshot = (sessions: ReturnType<typeof session>[]) => ({

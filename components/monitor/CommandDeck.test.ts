@@ -356,6 +356,12 @@ describe("the totals with the lighter integrations", () => {
     expect(vital([adguard(1000, 0.1), main, quiet], "DNS queries")).toMatchObject({ value: "4000", sums: ["adguard", "pihole-main"] });
   });
 
+  // #1441: as its other totals have one.
+  it("draws DNS queries' last hour", () => {
+    const line = [2900, 2950, 3000];
+    const entries = [lite("pihole", { "Queries in 24 hours": 3000, Blocked: 30 })];
+    expect(vitalsOf(entries, 0, { adguard: line }).find((v) => v.label === "DNS queries")?.trend).toBe(line);
+  });
   it("shows DNS queries for a Pi-hole alone, and says when its blocking is off", () => {
     expect(vital([lite("pihole", { "Queries in 24 hours": 500, Blocked: 12 })], "DNS queries")).toMatchObject({
       value: "500",

@@ -30,6 +30,7 @@ import {
 import { asNumber, hasWildcard, parseLitePath, parseTest, passes, readPath, readsNoList, reduceValues, type PathStep, type Test } from "./lite-path";
 import { parsePrometheus, parseSelector, selectSeries } from "./prometheus";
 import type { ResolvedIntegration } from "./resolve";
+import type { DayLine } from "../monitor-history";
 
 // A lite integration's snapshot: its fields, formatted, and what needs a
 // look. `value` is null when the service didn't say (an optional request
@@ -63,6 +64,9 @@ export type LiteSnapshot = {
   // The health rules whose request didn't answer this time: neither
   // tripped nor clear.
   unread?: number[];
+  // The headline's last day, for its card's line (#1441): put on as it's
+  // read, from what the Monitor recorded (lib/monitor.ts).
+  day?: DayLine;
 };
 
 export type LiteConfig = Pick<ResolvedIntegration, "id" | "url" | "username" | "password" | "apiKey" | "allowInsecureTls">;
