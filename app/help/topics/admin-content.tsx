@@ -83,7 +83,8 @@ export function AdminPortal() {
           <em>Import</em> of the whole configuration. Import asks you to
           confirm first — showing how many apps and bookmarks the file holds,
           and the title it will set — and saves your previous configuration
-          to <Code>config.yaml.bak</Code> beside the config file, so a
+          to <Code>config.yaml.bak</Code> beside the config file, and
+          what&apos;s on your to-do lists to <Code>todo.bak</Code>, so a
           mistaken import can be undone.
         </P>
       </Part>

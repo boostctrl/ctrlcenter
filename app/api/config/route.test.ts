@@ -259,11 +259,14 @@ describe("/api/config", () => {
   it.each([
     ["the second wallpaper", (to: string) => to.endsWith("wallpaper-lake-0a1b2c3d.png")],
     ["the config after them", (to: string) => to === configPath],
+    ["the to-do lists as they are", (to: string) => to.endsWith("todo.bak")],
   ])("changes nothing, and leaves nothing, when there's no room for %s", async (_what, full) => {
     const uploads = path.join(path.dirname(configPath), "uploads");
     const names = ["wallpaper-hill-0a1b2c3d.png", "nas-0a1b2c3d.png", "wallpaper-lake-0a1b2c3d.png"];
     await fs.mkdir(uploads, { recursive: true });
     await fs.writeFile(path.join(uploads, names[1]), "png");
+    await fs.mkdir(path.join(path.dirname(configPath), "todo"), { recursive: true });
+    await fs.writeFile(path.join(path.dirname(configPath), "todo", "shopping.json"), JSON.stringify({ version: 1, at: 1, items: [] }));
     const rename = fs.rename;
     const disk = vi.spyOn(fs, "rename").mockImplementation(async (from, to) => {
       if (full(String(to))) throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
@@ -275,6 +278,7 @@ describe("/api/config", () => {
     expect((await res.json()).error).toMatch(/^There's no room on the server's disk for that backup, so nothing was changed\./);
     expect(await fs.readFile(configPath, "utf8")).toContain("Before");
     expect(await fs.readdir(uploads)).toEqual([names[1]]);
+    expect((await fs.readdir(path.dirname(configPath))).filter((f) => f.endsWith(".tmp"))).toEqual([]);
     await fs.rm(uploads, { recursive: true });
   });
 
@@ -523,6 +527,44 @@ describe("the to-do lists in a backup (#1438)", () => {
     expect((await readTodoList("shopping")).items.map((i) => i.text)).toEqual(["Milk"]);
     // One whose card the file doesn't have goes with it.
     expect((await readTodoList("later")).items).toEqual([]);
+  });
+
+  // The page said what was here is in config.yaml.bak, which has no lists.
+  it("keeps the lists an import replaces beside them, as they were", async () => {
+    const { changeTodoList } = await import("@/lib/todo-lists");
+    const beside = path.dirname(configPath);
+    const kept = () => fs.readdir(path.join(beside, "todo.bak"));
+    await fs.rm(path.join(beside, "todo"), { recursive: true, force: true });
+    await fs.rm(path.join(beside, "todo.bak"), { recursive: true, force: true });
+    const cards = [{ id: "shopping", type: "todo" }];
+    // None to keep: no folder, and nothing said of one.
+    expect(await (await importConfig({ settings: { title: "One" }, widgets: cards })).json()).not.toHaveProperty("keptLists");
+    await expect(kept()).rejects.toThrow();
+
+    await changeTodoList("shopping", { do: "add", id: "a", text: "Milk" });
+    await fs.writeFile(path.join(beside, "todo", "later.json"), "{half a li");
+    const was = await fs.readFile(path.join(beside, "todo", "shopping.json"), "utf8");
+    expect(await (await importConfig({ settings: { title: "Two" }, todoLists: { shopping: [{ id: "b", text: "Bread" }] }, widgets: cards })).json()).toMatchObject({ keptLists: true });
+    expect(await kept()).toEqual(["later.json", "shopping.json"]);
+    expect(await fs.readFile(path.join(beside, "todo.bak", "shopping.json"), "utf8")).toBe(was);
+    expect(await fs.readFile(path.join(beside, "todo.bak", "later.json"), "utf8")).toBe("{half a li");
+    expect((await fs.stat(path.join(beside, "todo.bak"))).mode & 0o777).toBe(0o700);
+
+    // Without a card for one, the lists go; and an import after that, with
+    // none here to keep, leaves what was kept.
+    expect((await importConfig({ settings: { title: "Three" }, widgets: [] })).status).toBe(200);
+    expect(await kept()).toEqual(["shopping.json"]);
+    expect((await importConfig({ settings: { title: "Four" }, widgets: cards })).status).toBe(200);
+    expect(await fs.readFile(path.join(beside, "todo.bak", "shopping.json"), "utf8")).toContain("Bread");
+  });
+
+  it("leaves a list as it is where the backup has none for its card", async () => {
+    const { changeTodoList, readTodoList } = await import("@/lib/todo-lists");
+    const cards = [{ id: "shopping", type: "todo" }];
+    await importConfig({ settings: { title: "Before" }, widgets: cards });
+    const list = await changeTodoList("shopping", { do: "add", id: "kept", text: "Milk" });
+    expect((await importConfig({ settings: { title: "After" }, widgets: cards })).status).toBe(200);
+    expect(await readTodoList("shopping")).toEqual(list);
   });
 
   it("refuses lists that aren't before replacing anything", async () => {

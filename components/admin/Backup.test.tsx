@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "./Toast";
 import { ConfirmProvider } from "./Confirm";
@@ -101,7 +101,33 @@ describe("Backup", () => {
       </ToastProvider>
     );
     await user.upload(screen.getByLabelText("Import configuration file"), new File([JSON.stringify({ apps: [] })], "c.json", { type: "application/json" }));
-    expect((await screen.findByRole("alertdialog")).textContent).toContain("as config.yaml.bak, in place of any copy kept there before");
+    expect((await screen.findByRole("alertdialog")).textContent).toContain(
+      "as config.yaml.bak, and what's on your to-do lists as todo.bak, in place of any copies kept there before"
+    );
+  });
+
+  // #1438: it said "What was here before is in config.yaml.bak", which has no
+  // lists, once they had been replaced.
+  it("says an import replaces what's on the to-do lists, and where they were kept", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keptLists: true })));
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <Backup />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    const file = { apps: [], outageNotes: [{}], todoLists: { shopping: [], chores: [] } };
+    await user.upload(screen.getByLabelText("Import configuration file"), new File([JSON.stringify(file)], "c.json", { type: "application/json" }));
+    expect((await screen.findByRole("alertdialog")).textContent).toContain(
+      "It also brings back 1 incident note and what was on 2 to-do lists, in place of what's on them now."
+    );
+    await user.click(screen.getByRole("button", { name: "Replace configuration" }));
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem("ctrlcenter:config-imported")).toMatch(/What was here before is in config\.yaml\.bak, and its to-do lists in todo\.bak\.$/)
+    );
+    window.sessionStorage.clear();
   });
 
   // #1400: "Config imported" was gone within a second, and the page that

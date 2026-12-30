@@ -16,6 +16,8 @@ import { log, errorReason } from "./log";
 import { MAX_TODO_ITEMS, MAX_TODO_TEXT, changedTodo, todoFull, todoText, type TodoChange, type TodoItem, type TodoList } from "./todo";
 
 const DIR_NAME = "todo";
+// The lists from before the last import that had any to replace.
+const KEPT_NAME = `${DIR_NAME}.bak`;
 const FILE_VERSION = 1;
 // A card's id, as lib/schema/instances.ts has it: checked again here since it
 // names a file.
@@ -39,10 +41,10 @@ export class TodoFullError extends Error {}
 const writing = globalSingleton("__ctrlcenterTodoLists", () => new Map<string, Promise<unknown>>());
 
 // Resolved lazily so tests can point CONFIG_PATH at a scratch directory.
-function dir(): string {
+function dir(name = DIR_NAME): string {
   const configPath =
     process.env.CONFIG_PATH || path.join(/* turbopackIgnore: true */ process.cwd(), "config", "config.yaml");
-  return path.join(/* turbopackIgnore: true */ path.dirname(configPath), DIR_NAME);
+  return path.join(/* turbopackIgnore: true */ path.dirname(configPath), name);
 }
 function fileOf(card: string): string {
   if (!CARD_ID.test(card)) throw new Error(`Not a card's id: ${card}`);
@@ -138,6 +140,35 @@ export async function pruneTodoLists(cards: readonly string[]): Promise<void> {
   const known = new Set(cards);
   const files = await fs.readdir(dir()).catch(() => [] as string[]);
   await removeTodoLists(files.flatMap((f) => (f.endsWith(".json") && !known.has(f.slice(0, -5)) ? [f.slice(0, -5)] : [])));
+}
+
+// Before an import puts other lists in their place: a copy of every list's
+// file as it is, readable or not, in a folder beside theirs, as the config is
+// kept in config.yaml.bak. Answers whether there were any. With none, what an
+// earlier import kept stays: the first of two in a row may have been the
+// mistake, and have left none here.
+export async function keepTodoLists(): Promise<boolean> {
+  let files: string[];
+  try {
+    files = (await fs.readdir(dir())).filter((f) => f.endsWith(".json"));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw e;
+  }
+  if (files.length === 0) return false;
+  const kept = dir(KEPT_NAME);
+  const next = `${kept}.tmp`;
+  await fs.rm(next, { recursive: true, force: true });
+  try {
+    await fs.mkdir(next, { recursive: true, mode: 0o700 });
+    for (const f of files) await fs.copyFile(path.join(/* turbopackIgnore: true */ dir(), f), path.join(/* turbopackIgnore: true */ next, f));
+    await fs.rm(kept, { recursive: true, force: true });
+    await fs.rename(next, kept);
+  } catch (e) {
+    await fs.rm(next, { recursive: true, force: true }).catch(() => undefined);
+    throw e;
+  }
+  return true;
 }
 
 // For Admin → Backup: what's on each card's list, by the card's id. One that

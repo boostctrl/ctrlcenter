@@ -65,6 +65,7 @@ next-env.d.ts
 /config/alert-state.json
 /config/prefs/
 /config/todo/
+/config/todo.bak/
 
 # browser smoke-test screenshots (npm run smoke)
 /smoke-screenshots/

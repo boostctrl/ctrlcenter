@@ -115,7 +115,12 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
     const title = typeof settings.title === "string" ? settings.title.trim() : "";
     const titleClause = title ? ` and sets the title to “${title}”` : "";
     const noteCount = Array.isArray(c.outageNotes) ? c.outageNotes.length : 0;
-    const notesClause = noteCount > 0 ? ` It also brings back ${plural(noteCount, "incident note")}.` : "";
+    const listCount = c.todoLists && typeof c.todoLists === "object" ? Object.keys(c.todoLists).length : 0;
+    const back = [
+      ...(noteCount > 0 ? [plural(noteCount, "incident note")] : []),
+      ...(listCount > 0 ? [`what was on ${plural(listCount, "to-do list")}, in place of what's on ${listCount === 1 ? "it" : "them"} now`] : []),
+    ];
+    const backClause = back.length > 0 ? ` It also brings back ${back.join(" and ")}.` : "";
     const ok = await confirm({
       title: "Replace the entire configuration?",
       message:
@@ -126,8 +131,8 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
         "aren't here are added. Your current configuration is first saved beside " +
         // It replaces the copy the Security checklist may be warning about
         // (#960), which the question didn't say.
-        "the config file as config.yaml.bak, in place of any copy kept there before, so you can restore it." +
-        notesClause,
+        "the config file as config.yaml.bak, and what's on your to-do lists as todo.bak, in place of any copies kept there before, so you can restore them." +
+        backClause,
       confirmLabel: "Replace configuration",
       danger: true,
     });
@@ -148,12 +153,12 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
         return;
       }
       toast("Config imported — reloading…");
-      const { leftOut } = (await res.json().catch(() => ({}))) as { leftOut?: string };
+      const { leftOut, keptLists } = (await res.json().catch(() => ({}))) as { leftOut?: string; keptLists?: boolean };
       try {
         if (leftOut) window.sessionStorage.setItem(LEFT_KEY, leftOut);
         window.sessionStorage.setItem(
           IMPORTED_KEY,
-          `Imported ${file.name}: ${plural(appCount, "app")}, ${plural(bookmarkCount, "bookmark")} and the rest of its configuration. What was here before is in config.yaml.bak.`
+          `Imported ${file.name}: ${plural(appCount, "app")}, ${plural(bookmarkCount, "bookmark")} and the rest of its configuration. What was here before is in config.yaml.bak${keptLists ? ", and its to-do lists in todo.bak" : ""}.`
         );
       } catch {
         // As above.
@@ -210,7 +215,7 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
 
       <Card
         title="Import"
-        intro="Replace the whole configuration with an exported file. What you have now is first saved beside the config file as config.yaml.bak, in place of any copy kept there before."
+        intro="Replace the whole configuration with an exported file. What you have now is first saved beside the config file as config.yaml.bak, and what's on your to-do lists as todo.bak, in place of any copies kept there before."
       >
         <div>
           <Button variant="ghost" type="button" onClick={() => fileRef.current?.click()}>

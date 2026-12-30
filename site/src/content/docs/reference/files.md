@@ -38,6 +38,7 @@ To restore it, stop CtrlCenter, put the folder back, and start it again.
 | `icons/` | Saved copies of icons. They're fetched again if you delete it. |
 | `prefs/` | Each account's own look, favorites and settings |
 | `todo/` | What's on each to-do list card. An export from **Admin → Backup** has it too. |
+| `todo.bak/` | What was on them just before the last import that had any to replace |
 | `api-tokens.json`, `sessions.json`, `invites.json` | API tokens, who's signed in, and unused invite links |
 | `security-events.jsonl` | The security log |
 | `alert-state.json`, `webhook-digest.json` | Alerts still open, or waiting to be sent |
@@ -65,6 +66,13 @@ docker compose start
 ```
 
 A copy kept before an upgrade is in the older version's format. That version reads it as it was; this one rewrites it again the next time it starts. To go back to the older version as well, see [Going back](/start/upgrading/#going-back).
+
+An import can replace what's on your to-do lists too. The ones from before it are in `todo.bak/`, a file for each card, and go back the same way, while CtrlCenter is stopped:
+
+```bash
+sudo mv config/todo config/todo.current
+sudo cp -a config/todo.bak config/todo
+```
 
 ## Keep it in git
 

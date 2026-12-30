@@ -12,7 +12,7 @@ import { instanceLabels } from "@/lib/widgets/labels";
 import { importAccountPrefs, parseBundledPrefs, pruneAccountPrefs } from "@/lib/account-prefs";
 import { importMemberNotifications, parseBundledNotifications, pruneMemberNotifications } from "@/lib/member-notifications";
 import { parseBundledIgnored, replaceIgnored } from "@/lib/discovery-server";
-import { importTodoLists, parseBundledTodoLists, pruneTodoLists } from "@/lib/todo-lists";
+import { importTodoLists, keepTodoLists, parseBundledTodoLists, pruneTodoLists } from "@/lib/todo-lists";
 import { errorReason, log } from "@/lib/log";
 import { noteUnreadable } from "@/lib/unreadable-config";
 
@@ -163,9 +163,13 @@ export async function POST(request: NextRequest) {
   // The files first: with no room for them on the disk, or for the config
   // after them, nothing is replaced and nothing stays behind.
   let config: Awaited<ReturnType<typeof replaceConfig>>;
+  let keptLists: boolean;
   try {
     const undo = await writeBundledFiles(fontFiles.fonts, icons);
     try {
+      // As they are, before the ones it brings: replaceConfig keeps the
+      // config's own copy.
+      keptLists = await keepTodoLists();
       config = await replaceConfig(parsed.data);
     } catch (e) {
       await undo();
@@ -194,5 +198,5 @@ export async function POST(request: NextRequest) {
     await flush();
   }
   const leftOut = [leftOutWords(left), feedsLeftBlank(config.widgets)].filter(Boolean).join(" ");
-  return NextResponse.json({ ...stripAuth(config), ...(leftOut ? { leftOut } : {}) });
+  return NextResponse.json({ ...stripAuth(config), ...(leftOut ? { leftOut } : {}), ...(keptLists ? { keptLists } : {}) });
 }
