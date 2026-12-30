@@ -320,6 +320,16 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     const title = w.title.trim() || "Applications";
     // Customize's Hide for the whole group (#643), beside its title.
     const hide = editing ? null : <GroupHide id={widget.id} name={title} />;
+    // Said of a hidden one as of a hidden card (#1481): folded on a phone, it
+    // looked the same as any other.
+    const hideHere = groupHidden ? (
+      <span className="flex shrink-0 items-center gap-1">
+        <span className="text-sm font-normal tracking-normal text-ink-55 normal-case">hidden</span>
+        {hide}
+      </span>
+    ) : (
+      hide
+    );
     const grid = (box: { id?: string; className?: string } = {}) => (
       <TilesBox id={box.id} className={`${box.className ?? ""} ${groupHidden ? "opacity-50" : ""}`}>
         <div className={appGridClass(widget, customizing)} data-rows>
@@ -335,7 +345,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
           <>
             {!widget.hideLabel && <SectionTitle>{title}</SectionTitle>}
             {/* No title to sit beside: the Hide sits over the group alone. */}
-            {widget.hideLabel && customizing && hide && <div className="mb-2 flex justify-end">{hide}</div>}
+            {widget.hideLabel && customizing && hide && <div className="mb-2 flex justify-end">{hideHere}</div>}
             {grid()}
           </>
         ) : (
@@ -343,12 +353,12 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
             // Folded or not again as another becomes the first.
             key={String(phoneView && widget.id === firstAppsId)}
             title={title}
-            count={list.length === 1 ? "1 app" : `${list.length} apps`}
+            count={`${list.length === 1 ? "1 app" : `${list.length} apps`}${groupHidden ? " · hidden" : ""}`}
             apps={list.map((a) => a.id)}
             initiallyOpen={widget.id === firstAppsId}
             action={hide}
             desktopTitle={
-              <SectionTitle className="on-phone:hidden" action={hide}>
+              <SectionTitle className="on-phone:hidden" action={hideHere}>
                 {title}
               </SectionTitle>
             }

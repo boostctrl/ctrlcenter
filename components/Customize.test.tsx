@@ -19,7 +19,10 @@ beforeEach(() => {
   at.sync = "saved";
   at.mine = null;
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function Toggle() {
   const { toggle } = useCustomize();
@@ -129,18 +132,32 @@ describe("Just for me's bar (#1392)", () => {
         disconnect() {}
       }
     );
-    const { rerender } = render(ui({ apps: true, cards: true, home: true }));
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ height: 44 } as DOMRect);
+    const { rerender } = render(
+      <>
+        <style>{".fixed { position: fixed }"}</style>
+        {ui({ apps: true, cards: true, home: true })}
+      </>
+    );
     await open();
     expect(screen.getAllByRole("button", { name: "Done" })).toHaveLength(1);
     act(() => see(false));
     const [, floating] = screen.getAllByRole("button", { name: "Done" });
     // Where the change stands goes along with it.
     expect(floating.parentElement!.textContent).toBe("CustomizingDone");
+    // What the keyboard reaches is scrolled clear of it (#1481).
+    expect(document.documentElement.style.getPropertyValue("scroll-padding-bottom")).toBe("52px");
     at.sync = "unsent";
-    rerender(ui({ apps: true, cards: true, home: true }));
+    rerender(
+      <>
+        <style>{".fixed { position: fixed }"}</style>
+        {ui({ apps: true, cards: true, home: true })}
+      </>
+    );
     expect(floating.parentElement!.textContent).toBe("Not saved to your account yetDone");
     await userEvent.click(floating);
     expect(document.querySelector("[data-customize-banner]")).toBeNull();
+    expect(document.documentElement.style.getPropertyValue("scroll-padding-bottom")).toBe("");
     // Opened again, it starts from what's in sight.
     await open();
     expect(screen.getAllByRole("button", { name: "Done" })).toHaveLength(1);

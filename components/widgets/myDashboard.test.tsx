@@ -212,6 +212,9 @@ describe("hiding from your dashboard (#643)", () => {
     await user.click(screen.getAllByRole("button", { name: "Hide Tools" })[0]);
     // Faded while customizing, with Show beside its title.
     expect(screen.getAllByRole("button", { name: "Show Tools" }).length).toBeGreaterThan(0);
+    // And said to be, folded on a phone too (#1481).
+    screen.getByText("1 app · hidden");
+    screen.getByText("hidden");
     await user.click(screen.getByRole("button", { name: "Hide Jellyfin" }));
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByTestId("tools").childElementCount).toBe(0);

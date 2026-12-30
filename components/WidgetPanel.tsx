@@ -191,6 +191,8 @@ export default function WidgetPanel({
           <button
             type="button"
             data-done
+            // Not heard as the editor's own Done, which is on the page too.
+            aria-label={`Done with ${label}`}
             onClick={close}
             className={buttonClasses("ghost", "sm")}
           >

@@ -15,6 +15,7 @@ import { useEditMode } from "./EditMode";
 import { dropEditorSession } from "./editorSession";
 import { FoldedApps, useFoldedApps } from "./FoldedApps";
 import { focusLost, focusSiteMenu, handFocus } from "./handFocus";
+import { useClearOfFocus } from "./useClearOfFocus";
 import { useEscapeAround } from "./useEscapeAround";
 import type { Openers } from "@/lib/visibility";
 import type { PublicApp } from "@/lib/widgets/public";
@@ -433,9 +434,12 @@ function FloatingDone({ bar, end }: { bar: { current: HTMLElement | null }; end:
     return () => seen.disconnect();
   }, [bar]);
   const { state } = useAccountSyncStatus();
+  // A Hide the keyboard reaches is scrolled clear of it, not left under it.
+  const pill = useRef<HTMLDivElement>(null);
+  useClearOfFocus(pill, away);
   if (!away) return null;
   return (
-    <div className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-fg/15 bg-[var(--background)] py-1.5 pr-1.5 pl-4 shadow-lg md:right-6 md:bottom-6">
+    <div ref={pill} className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-fg/15 bg-[var(--background)] py-1.5 pr-1.5 pl-4 shadow-lg md:right-6 md:bottom-6">
       {/* What the bar out of sight says of the account, in short: heard from
           it, so only seen here. */}
       <span className="min-w-0 text-ink-70">{(canHide && NOT_SAVED[state]) || "Customizing"}</span>
