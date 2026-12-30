@@ -25,10 +25,10 @@ type Field = LiteDefinition["fields"][number];
 type Rule = LiteDefinition["health"][number];
 type Read = LiteSnapshot["fields"][number];
 
-export default function LiteDetail({ service, data, alerts = false, overTime = true }: { service: LiteServiceId; data: LiteSnapshot; alerts?: boolean; overTime?: boolean }) {
+export default function LiteDetail({ service, data, alerts = false, overTime = true, stale = false }: { service: LiteServiceId; data: LiteSnapshot; alerts?: boolean; overTime?: boolean; stale?: boolean }) {
   const def = LITE_CATALOG[service];
   const stats = data.fields.map((read, i) => <Figure key={read.label} field={def.fields[i]} read={read} data={data} def={def} />);
-  const health = def.health.length > 0 ? <Health def={def} data={data} alerts={alerts} /> : null;
+  const health = def.health.length > 0 ? <Health def={def} data={data} alerts={alerts} stale={stale} /> : null;
   const playing = data.playing ? <Playing titles={data.playing} streams={data.fields[0].number ?? 0} /> : null;
   const listed = data.page?.listed && def.listed ? <Listed title={def.listed.title} {...data.page.listed} /> : null;
   const charts = overTime && def.fields.some((f) => f.format !== "since") ? <Charts def={def} data={data} /> : null;
@@ -111,8 +111,9 @@ function Playing({ titles, streams }: { titles: NonNullable<LiteSnapshot["playin
 // Each health rule in words, what's wrong first: tripped, with everything it
 // found; what's news and no problem, or routine; not read this time; or fine.
 // Two rules on one thing (Pi-hole's blocking) say it's fine once, and only
-// while neither has tripped.
-function Health({ def, data, alerts }: { def: LiteDefinition; data: LiteSnapshot; alerts: boolean }) {
+// while neither has tripped. While it doesn't answer (`stale`), what was fine
+// is so as of the last reading, and no alert comes of one.
+function Health({ def, data, alerts, stale }: { def: LiteDefinition; data: LiteSnapshot; alerts: boolean; stale: boolean }) {
   const id = useMonitorIntegration();
   const label = useMonitorLabel();
   const unread = new Set(data.unread ?? []);
@@ -136,14 +137,14 @@ function Health({ def, data, alerts }: { def: LiteDefinition; data: LiteSnapshot
     ...news.map((t) => ({ tone: "info" as const, label: "Good to know", message: t.text, detail: which(t) })),
     ...noted.map((n) => ({ tone: "info" as const, label: "Good to know", message: n.text, detail: about(n, def.noted[n.rule]?.which !== undefined) })),
     ...others.filter((o) => !o.read).map((o) => ({ tone: "muted" as const, label: "Not read", message: `Couldn’t check that ${lowerFirst(o.well)}`, detail: `${label} didn’t answer that part this time, so a problem there goes unseen until it does.` })),
-    ...others.filter((o) => o.read).map((o) => ({ tone: "up" as const, label: "OK", message: o.well })),
+    ...others.filter((o) => o.read).map((o) => ({ tone: "up" as const, label: "OK", message: o.well })).map((o) => (stale ? { ...o, tone: "muted" as const, label: "Was OK" } : o)),
   ];
   return (
     <Section
       title="Health"
       description={
         <>
-          {alerts ? "You’re sent an alert about a problem here. " : "No alert is sent about a problem here. "}
+          {!alerts ? "No alert is sent about a problem here. " : stale ? `You’re sent an alert about a problem here once ${label} answers again. ` : "You’re sent an alert about a problem here. "}
           <Link href={`${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}&section=alerts`} className="underline underline-offset-2 hover:text-fg">
             {alerts ? "Change its alerts" : "Turn its alerts on"}
           </Link>

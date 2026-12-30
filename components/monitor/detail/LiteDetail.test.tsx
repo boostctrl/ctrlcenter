@@ -181,6 +181,19 @@ describe("LiteDetail", () => {
     expect(rows("Health")).toEqual(["Couldn’t check that blocking is onNot readPi-hole didn’t answer that part this time, so a problem there goes unseen until it does."]);
   });
 
+  // Its try-out: "OK" and "You're sent an alert" of a service that didn't answer.
+  it("says what was fine as of the last reading, while it doesn't answer", () => {
+    answers();
+    const data = reading("healthchecks", { checks: { checks: [{ name: "Backup", status: "grace" }] } });
+    render(
+      <MonitorLabelContext.Provider value="Jobs">
+        <LiteDetail service="healthchecks" data={data} alerts stale />
+      </MonitorLabelContext.Provider>
+    );
+    expect(rows("Health")).toEqual(["1 check is lateWorth a lookBackup", "No checks are downWas OK"]);
+    expect(within(section("Health")).getByText(/^You’re sent an alert about a problem here once Jobs answers again\./)).toBeDefined();
+  });
+
   // #1415
   it("says what's news beside what's wrong, as no problem", () => {
     answers();
