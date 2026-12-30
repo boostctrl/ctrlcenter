@@ -951,9 +951,18 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                     w.id === openId ? "border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-fg/10" : "border-fg/10 bg-fg/[0.04] hover:bg-fg/10"
                   }`}
                 >
-                  <span className="truncate font-medium text-ink-90">
-                    <span className="sr-only">Edit</span> {widgetLabels[w.id]}
-                    {forFewer(w.id) && <span className="font-normal text-ink-60"> · {forFewer(w.id)}</span>}
+                  {/* On a phone, who it's for has a line of its own: after the
+                      name, a third of the board had room for "· f…". */}
+                  <span className="min-w-0 font-medium text-ink-90 max-sm:leading-tight sm:truncate">
+                    <span className="max-sm:block max-sm:truncate">
+                      <span className="sr-only">Edit</span> {widgetLabels[w.id]}
+                    </span>
+                    {forFewer(w.id) && (
+                      <span className="font-normal text-ink-60 max-sm:block max-sm:truncate max-sm:text-[length:calc(11px*var(--text-grow))]">
+                        <span className="max-sm:hidden"> · </span>
+                        {forFewer(w.id)}
+                      </span>
+                    )}
                   </span>
                 </button>
               </Fragment>
