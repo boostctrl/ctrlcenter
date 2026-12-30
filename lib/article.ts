@@ -46,8 +46,9 @@ export type ArticleElement = {
   // What a header is the header of (lib/article-headers.ts).
   scope?: "col" | "row";
 };
-// Its blocks, in order. `cut`: there was more than is kept.
-export type Article = { nodes: ArticleElement[]; cut?: true };
+// Its blocks, in order. `cut`: there was more than is kept. `partial`: it's
+// from a page, and some of what the page has as its article may not be in it.
+export type Article = { nodes: ArticleElement[]; cut?: true; partial?: true };
 
 // What's built, and what's read to build it. A long article has some hundreds
 // of elements and tens of thousands of characters. Past the last two the

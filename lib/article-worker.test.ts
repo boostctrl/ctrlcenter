@@ -1,0 +1,235 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type http from "node:http";
+import { articlePage, forgetArticlePages } from "./article-page";
+import type { ArticleNode } from "./article";
+import { outsideWorld } from "./testing/outside";
+
+// What's taken of a page as its article (#1437), from pages with the shapes
+// that sites' have, read by the real thread.
+const PAGES = new Map<string, string>();
+let world: Awaited<ReturnType<typeof outsideWorld>>;
+beforeAll(async () => {
+  const answer = (req: http.IncomingMessage, res: http.ServerResponse) => void res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(PAGES.get(req.url ?? ""));
+  world = await outsideWorld({ "news.example": { at: "93.184.216.34", answer } });
+});
+afterAll(async () => {
+  forgetArticlePages();
+  await world.close();
+});
+
+const page = (main: string, head = "") => `<!doctype html><html lang="en"><head><title>Ferry back by spring - The Harbor Post</title>${head}</head><body>
+  <header><a href="/">The Harbor Post</a><nav><a href="/news">News</a><a href="/tides">Tides</a></nav></header>${main}<footer>About us</footer></body></html>`;
+// What's read of it: a line for each block, and whether it says it's partial.
+async function read(html: string) {
+  const path = `/${PAGES.size}`;
+  PAGES.set(path, html);
+  const got = await articlePage(`https://news.example${path}`);
+  if ("none" in got) return { none: got.none, lines: [], partial: undefined };
+  const flat = (nodes: readonly ArticleNode[]): string => nodes.map((n) => (typeof n === "string" ? n : n.tag === "img" ? "[picture]" : flat(n.children ?? []))).join("");
+  const lines = (nodes: readonly ArticleNode[]): string[] =>
+    nodes.flatMap((n) => (typeof n !== "string" && /^(?:figure|ul|ol|blockquote)$/.test(n.tag) ? lines(n.children ?? []) : [flat([n]).trim()]));
+  return { none: undefined, lines: lines(got.article.nodes).filter(Boolean), partial: got.article.partial };
+}
+
+const said = (n: number) => `Paragraph ${n} says what the harbor board heard about the ferry, the pier it needs and who is to pay for the two of them by the spring, which was point ${n}.`;
+const story = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => said(from + i));
+const p = (text: string) => `<p>${text}</p>`;
+// A page built of blocks, each in boxes of its own.
+const block = (inside: string, kind = "text") => `<div data-component="${kind}-block" class="c${kind.length}x"><div class="inner">${inside}</div></div>`;
+
+describe("an article made of blocks (#1437)", () => {
+  // What stands between them makes the middle look like something else.
+  const between = `${block('<ul><li><a href="/a">Ferry times for the week</a></li><li><a href="/b">Where the pier money went</a></li></ul>', "links")}`;
+  it("keeps every paragraph, its headings and lists, and not the links to other stories", async () => {
+    const body = [
+      ...story(1, 4).map((s) => block(p(s))),
+      between,
+      block("<h2>What the pier needs</h2>", "heading"),
+      ...story(5, 7).map((s) => block(p(`${s} <a href="/c">The board's own report has the figures</a> and <a href="/d">the pier's history</a>.`))),
+      block(`<p>It needs three things:</p><ul><li>new piles</li><li>a longer ramp</li><li>lights</li></ul>`),
+      ...story(8, 14).map((s) => block(p(s))),
+      block("<h2>More on this story</h2>", "heading"),
+      between,
+    ].join("");
+    const got = await read(page(`<main><article>${body}</article></main>`));
+    expect(got.lines.filter((l) => l.startsWith("Paragraph")).map((l) => Number(l.split(" ")[1]))).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+    expect(got.lines).toEqual(expect.arrayContaining(["What the pier needs", "It needs three things:", "new piles", "a longer ramp", "lights"]));
+    for (const gone of ["More on this story", "Ferry times for the week"]) expect(got.lines).not.toContain(gone);
+    expect(got.partial).toBeUndefined();
+  });
+
+  it("keeps them where the page's <main> holds them with no <article>", async () => {
+    const got = await read(page(`<main id="content">${story(1, 9).map((s, n) => (n % 4 === 3 ? `<section class="sidebar-like">${p(s)}</section>` : block(p(s)))).join("")}</main>`));
+    expect(got.lines).toEqual(story(1, 9));
+    expect(got.partial).toBeUndefined();
+  });
+});
+
+describe("an article that isn't all there", () => {
+  const nine = story(1, 9).map(p).join("");
+  it.each([
+    ["the rest is folded away", page(`<main><article>${nine}<div hidden>${story(10, 16).map(p).join("")}</div></article></main>`)],
+    ["the page says it's longer", page(`<main><article>${nine}</article></main>`, `<script type="application/ld+json">{"@graph":[{"@type":"NewsArticle","wordCount":1200}]}</script>`)],
+    ["the page has other stories as long beside it", page(`<main>${[1, 2, 3].map(() => `<article>${nine}</article>`).join("")}</main>`)],
+  ])("says so when %s", async (_, html) => {
+    const got = await read(html);
+    expect(got.lines.slice(0, 9)).toEqual(story(1, 9));
+    expect(got.partial).toBe(true);
+  });
+
+  it("isn't one whose page has its styles among its paragraphs", async () => {
+    const styled = story(1, 9).map((s, n) => `<div><style>.box-${n} { ${"margin: 0; ".repeat(40)} }</style>${s}</div>`).join("");
+    expect(await read(page(`<main><article>${styled}</article></main>`))).toEqual({ none: undefined, lines: story(1, 9), partial: undefined });
+  });
+
+  it("doesn't say so of one that's as long as the page says", async () => {
+    const head = `<script type="application/ld+json">{"@type":"NewsArticle","wordCount":${9 * said(1).split(" ").length}}</script><script type="application/ld+json">not JSON</script>`;
+    expect(await read(page(`<main><article>${nine}</article></main>`, head))).toEqual({ none: undefined, lines: story(1, 9), partial: undefined });
+  });
+});
+
+describe("a page that's mostly links", () => {
+  const entries = (n: number) => Array.from({ length: n }, (_, i) => `<li><a href="/e/${i}">Episode ${i}: the harbor through the year, with guests from the pier and the board</a></li>`).join("");
+  it.each([
+    ["a list of episodes", page(`<main><h1>Harbor Hour</h1><p>${said(1)}</p><ul>${entries(60)}</ul></main>`)],
+    ["menus outside any <main>", `<!doctype html><html lang="en"><title>Harbor Hour</title><body><div class="content"><p>${said(1)}</p>${`<div><h2>Shows</h2><ul>${entries(20)}</ul></div>`.repeat(4)}</div></body></html>`],
+    ["cards that lead elsewhere", page(`<main>${Array.from({ length: 30 }, (_, i) => `<div class="card"><a href="/s/${i}"><h3>Story ${i}</h3><p>${said(i)}</p></a></div>`).join("")}</main>`)],
+  ])("is no article: %s", async (_, html) => {
+    expect((await read(html)).none).toBe("unreadable");
+  });
+
+  it("is one where they lead elsewhere, as a roundup's do", async () => {
+    const links = Array.from({ length: 30 }, (_, n) => `<li><a href="https://site${n}.example/post">What the harbors of the coast did in week ${n} of the year</a></li>`);
+    const got = await read(page(`<main><article><p>${said(1)}</p><h2>Harbors</h2><ul>${links.slice(0, 15).join("")}</ul><p>${said(2)}</p><h2>Piers</h2><ul>${links.slice(15).join("")}</ul></article></main>`));
+    expect(got.lines).toHaveLength(34);
+    expect(got.partial).toBeUndefined();
+  });
+
+  it("is one where a sentence leads up to its list of links", async () => {
+    const got = await read(page(`<main><article>${story(1, 5).map(p).join("")}<p>The board's papers:</p><ul>${entries(3)}</ul></article></main>`));
+    expect(got.lines.filter((l) => l.startsWith("Episode"))).toHaveLength(3);
+  });
+});
+
+describe("what isn't an article's words", () => {
+  const rest = story(3, 9).map(p).join("");
+  it("goes by what the markup says of it: hidden words, times, credits, boxes with a button", async () => {
+    const got = await read(
+      page(`<main><article>
+        <header><h1>Ferry back by spring</h1></header>
+        <div class="Byline-x1"><span>By</span><span>Ada Marsh</span><span>Harbor reporter</span></div>
+        <div><span>Published <time datetime="2026-03-04T09:00:00Z">4 March</time></span></div>
+        <figure><div><img src="/pier.jpg" width="900" height="600" alt="The pier"></div><span>Image source, <b>Harbor Pictures</b></span><figcaption>The pier in March</figcaption></figure>
+        <h2>Ferry back by spring</h2>
+        <p>${said(1)} <a href="https://board.example/">The board<span class="visually-hidden">, external</span></a> meets in May.</p>
+        <p>${said(2)}<span hidden> Hidden words.</span></p>
+        <div class="promo-box"><h3>Get in touch</h3><p>Tell us about your crossing.</p><button>Send your story</button></div>
+        ${rest}
+        <p>It opens at noon on the first day. <button>Copy</button></p>
+        <p rel="author"><a rel="author" href="/ada">Ada Marsh</a></p>
+        <div><button>Share</button> <span>Share this page</span></div>
+      </article></main>`),
+    );
+    expect(got.lines).toEqual(["[picture]", "The pier in March", `${said(1)} The board meets in May.`, said(2), ...story(3, 9), "It opens at noon on the first day."]);
+    expect(got.partial).toBeUndefined();
+  });
+
+  it("isn't a heading or a quote that says something of its own", async () => {
+    const got = await read(page(`<main><article><h1>Ferry back by spring</h1>${story(1, 4).map(p).join("")}<h2>Ferry times</h2>${rest}<blockquote><p>We said it would be back.</p></blockquote><p>A short last line.</p></article></main>`));
+    expect(got.lines).toEqual([...story(1, 4), "Ferry times", ...story(3, 9), "We said it would be back.", "A short last line."]);
+  });
+});
+
+// A leftover line is a smaller fault than a lost sentence: what looks like a
+// byline, a date or a box of the page's stays where it stands between an
+// article's paragraphs and says something.
+describe("a short line between the paragraphs", () => {
+  const withIn = (what: string) => page(`<main><article><h1>Ferry back by spring</h1>${story(1, 3).map(p).join("")}${what}${story(4, 6).map(p).join("")}</article></main>`);
+  it.each<[string, string, string[]]>([
+    ["a sentence with a date", '<p>It ended on <time datetime="2026-03-12">12 March</time>.</p>', ["It ended on 12 March."]],
+    ["one that says how long ago", "<p>The shop closed 10 years ago.</p>", ["The shop closed 10 years ago."]],
+    ["one with no full stop", "<div>The shop closed 10 years ago</div>", ["The shop closed 10 years ago"]],
+    ["a timeline", "<ul><li><time>1998</time> Company founded</li><li><time>2004</time> Sold to a rival</li></ul>", ["1998 Company founded", "2004 Sold to a rival"]],
+    ["a table's rows", "<table><tr><th><time>1998</time></th><td>Founded</td></tr><tr><th><time>2004</time></th><td>Sold</td></tr></table>", ["1998Founded2004Sold"]],
+    ["a list of terms", "<dl><dt><time>1998</time></dt><dd>Founded</dd></dl>", ["1998", "Founded"]],
+    ["a log's times", ["09:10", "09:25", "09:40", "09:55"].map((t) => `<div><time>${t}</time></div><p>Seen from the pier.</p>`).join(""), ["09:10", "09:25", "09:40", "09:55"].flatMap((t) => [t, "Seen from the pier."])],
+    ["someone who's written of", '<p>As <a rel="author" href="/j">Jane Doe</a> wrote in May, nobody was told of the plan.</p>', ["As Jane Doe wrote in May, nobody was told of the plan."]],
+    ["a step with a button", "<div><p>Run the installer again and choose Repair when it asks you to.</p><button>Copy</button></div>", ["Run the installer again and choose Repair when it asks you to."]],
+    ["a row with a button", "<ol><li>Open it <button>Copy</button></li><li>Close it <button>Copy</button></li></ol>", ["Open it", "Close it"]],
+    ["a caption that isn't marked as one", '<figure><img src="/a.jpg" width="800" height="600"><p>The old lighthouse at dusk</p></figure>', ["[picture]", "The old lighthouse at dusk"]],
+    ["a roundup's links", '<h2>Tools</h2><ul><li><a href="https://a.example/x">A backup tool in one file</a></li><li><a href="https://b.example/y">A map of your network</a> by Bo</li></ul>', ["Tools", "A backup tool in one file", "A map of your network by Bo"]],
+    ["a long list of the site's own", `<h2>The year's stories</h2><ul>${Array.from({ length: 9 }, (_, n) => `<li><a href="/y/${n}">Story ${n} of the year</a></li>`).join("")}</ul>`, ["The year's stories", ...Array.from({ length: 9 }, (_, n) => `Story ${n} of the year`)]],
+    ["a quote's source", "<blockquote><p>We will rebuild it.</p><footer>Mayor Ann Lee</footer></blockquote>", ["We will rebuild it.", "Mayor Ann Lee"]],
+    ["a label and a button in a sentence", "<p>Press <label>Save</label> or <button>Send</button> and wait for the <span role=\"status\">Ready</span> light.</p>", ["Press Save or Send and wait for the Ready light."]],
+    ["a box named for its subject", ["social-housing", "related-work", "comment"].map((name) => `<div class="${name}"><p>The flats by the pier are older than it is.</p></div>`).join(""), Array(3).fill("The flats by the pier are older than it is.")],
+    ["a note of its own", "<aside><strong>Note:</strong> The ramp is steep at low water.</aside>", ["Note: The ramp is steep at low water."]],
+    ["a post that's quoted", '<div class="social-embed"><blockquote><p>We said it would be back.</p></blockquote></div>', ["We said it would be back."]],
+  ])("stays: %s", async (_, what, lines) => {
+    expect(await read(withIn(what))).toEqual({ none: undefined, lines: [...story(1, 3), ...lines, ...story(4, 6)], partial: undefined });
+  });
+
+  it.each([
+    ["a time on its own", '<p>Updated <time datetime="2026-03-12T10:00:00Z">2 hours ago</time></p>'],
+    ["a name on its own", '<div>By <a rel="author" href="/j">Jane Doe</a></div>'],
+    ["a button and its words", "<div><span>Share this page</span><button>Share</button></div>"],
+    ["what else its site has", '<h2>More on this</h2><ul><li><a href="/x">Storm hits the coast</a></li><li><a href="https://es.news.example/y">Harbor wall to be rebuilt</a></li></ul>'],
+    ["a box to sign up in", '<div class="newsletter"><h3>The Post by mail</h3><p>Get it each morning.</p></div>'],
+    ["a label in a form", '<form><label>Your name</label><input name="n"></form>'],
+    ["links in a box that's beside it", '<div class="related-links"><ul><li><a href="https://a.example/x">Storm hits the coast</a></li><li><a href="https://b.example/y">Harbor wall</a></li></ul></div>'],
+  ])("goes: %s", async (_, what) => {
+    expect(await read(withIn(what))).toEqual({ none: undefined, lines: story(1, 6), partial: undefined });
+  });
+
+  it("goes before the first of them, where it's who and when", async () => {
+    const top = '<p>By <a rel="author" href="/j">Jane Doe</a> in the harbor, for the Post</p><ul><li><time>12 March</time></li><li>Harbor</li></ul><p>Published on Thursday, <time>12 March</time></p><div class="byline"><span>By</span><span>Ada Marsh, who has written about the harbor since the spring of last year</span></div>';
+    const got = await read(page(`<main><article>${top}${story(1, 8).map(p).join("")}<p>First published by the Post on <time>12 March</time></p></article></main>`));
+    expect(got.lines.filter((l) => l !== "Harbor")).toEqual(story(1, 8));
+  });
+
+  it("says the article may not be whole when more than a line or two went", async () => {
+    const boxes = ["The pier is shut", "The ramp is open", "The lights are out"].map((l) => `<div><span>${l}</span><button>Copy</button></div>`).join("");
+    expect(await read(withIn(boxes))).toEqual({ none: undefined, lines: story(1, 6), partial: true });
+  });
+});
+
+describe("a page that's all one form", () => {
+  it("is read, with the pictures its buttons enlarge", async () => {
+    const got = await read(page(`<form id="site" action="/"><main><article>${story(1, 4).map(p).join("")}<figure><button><img src="/pier.jpg" width="800" height="600"></button><figcaption>The pier</figcaption></figure>${story(5, 8).map(p).join("")}</article></main><input name="q"><button>Search</button></form>`));
+    expect(got.lines).toEqual([...story(1, 4), "[picture]", "The pier", ...story(5, 8)]);
+  });
+});
+
+describe("a time that's only right for a while", () => {
+  const body = story(1, 8).map(p).join("");
+  it("is left out on its own, and is the day it was in a sentence", async () => {
+    const got = await read(
+      page(`<main><article><p>Updated 41 minutes ago</p><div><span>3 hours ago</span></div>${body}<p>The board met <time datetime="2026-03-04T09:00:00Z">2 hours ago</time>, and it will meet again before the ferry is back on the water.</p><p>The first ferry ran 100 years ago, from the old pier, and the board has the ticket.</p></article></main>`),
+    );
+    expect(got.lines).toEqual([...story(1, 8), "The board met March 4, 2026, and it will meet again before the ferry is back on the water.", "The first ferry ran 100 years ago, from the old pier, and the board has the ticket."]);
+  });
+});
+
+describe("a video in an article", () => {
+  const eight = story(1, 8).map(p);
+  const withIn = (what: string) => page(`<main><article>${eight.slice(0, 3).join("")}${what}${eight.slice(3).join("")}</article></main>`);
+  const watch = "Watch the video on news.example";
+  it.each([
+    ["a player a script fills", '<div data-component="video-block"><div class="media-player"><div class="placeholder"></div></div></div>', watch],
+    ["a <video>", '<figure><video src="/v.mp4" poster="/v.jpg"></video></figure>', watch],
+    ["a <video> with no address", '<div class="x"><video></video></div>', watch],
+    ["another site's player", '<div><iframe src="https://play.example/embed/1" width="640" height="360"></iframe></div>', "See what’s shown here on news.example"],
+  ])("says so where it was, with a way to it: %s", async (_, what, line) => {
+    const got = await read(withIn(what));
+    expect(got.lines).toEqual([...story(1, 3), line, ...story(4, 8)]);
+  });
+
+  it("isn't a counter's pixel, or a picture", async () => {
+    const got = await read(withIn('<iframe src="https://count.example/p" width="1" height="1"></iframe><img src="/a.jpg" class="media-player-thumb" width="800" height="600">'));
+    expect(got.lines).toEqual([...story(1, 3), "[picture]", ...story(4, 8)]);
+  });
+
+  it("is said first where the page has one and doesn't say where", async () => {
+    const head = '<script type="application/ld+json">{"@type":"VideoObject","name":"The ferry"}</script>';
+    expect((await read(page(`<main><article>${eight.join("")}</article></main>`, head))).lines).toEqual([watch, ...story(1, 8)]);
+  });
+});

@@ -131,7 +131,8 @@ async function fetchArticle(address: string): Promise<PageAnswer> {
   if (article.nodes.length === 0) return { none: "unreadable" };
   const lang = langOf(found.lang);
   const dir = found.dir === "rtl" || found.dir === "ltr" ? found.dir : null;
-  return { article: found.cut ? { ...article, cut: true } : article, ...(lang ? { lang } : {}), ...(dir ? { dir } : {}) };
+  const marks = { ...(found.cut ? { cut: true as const } : {}), ...(found.partial ? { partial: true as const } : {}) };
+  return { article: { ...article, ...marks }, ...(lang ? { lang } : {}), ...(dir ? { dir } : {}) };
 }
 
 // The thread, for one page. It's given nothing of this process's environment,
