@@ -107,8 +107,10 @@ npm run smoke
 ```
 
 `npm run smoke` serves the production build and renders the key pages in a
-real browser, in light and dark, auditing each for accessibility. If you
-can't run it, CI will. For a change people can see, add screenshots to the
+real browser, in light and dark, auditing each for accessibility. It also
+fails when the home, Status or Weather page has grown by more than a tenth
+for a signed-out phone (`scripts/page-weight.json`). If you can't run it, CI
+will. For a change people can see, add screenshots to the
 pull request: light and dark, and at a phone's width if the page is one a
 phone user would open.
 

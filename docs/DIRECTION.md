@@ -132,8 +132,9 @@ scorecard read it), and then moves to DECISIONS.md.
   service can report trouble (December 28: 17 of 50 have a page).
 - An update from any release since 3.0 loses nothing, checked on every
   push (December 28: only 2.x is checked).
-- The home page a signed-out phone loads stays within its budget (December
-  28: 674 KB, 493 KB of it script).
+- The home page a signed-out phone loads stays within its budget, which the
+  smoke run checks (`scripts/page-weight.json`; December 30: 676 KB, 536 KB
+  of it script).
 - One-off styles only go down (December 28: 132 hand-styled buttons, 7
   page widths, 12 greys).
 - Open try-out follow-ups fall each week (December 28: 25 issues, 124 items

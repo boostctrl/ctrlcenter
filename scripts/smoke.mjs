@@ -32,6 +32,7 @@ import { isDeepStrictEqual } from "node:util";
 import { launchBrowser, checkPage, axeScript, pictureOf } from "./page-check.mjs";
 import { startFakeServices, fakeIntegrations, fakeSources } from "./fake-services.mjs";
 import { startWeatherStub, stubThirdParty } from "./third-party-stubs.mjs";
+import { describeWeight, outgrown, PHONE as WEIGHED_PHONE, weigh } from "./page-weight.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -134,6 +135,7 @@ const UNIT_SECONDS = {
   fonts: 12,
   backup: 6,
   files: 4,
+  weight: 5,
 };
 
 if (!fs.existsSync(path.join(STANDALONE, "server.js"))) {
@@ -299,6 +301,8 @@ try {
 // setup and upgrade swap the config out and come last (#807).
 function chromiumUnits(run) {
   return [
+    // First, on the boards as addBoards leaves them, whichever shard it's in.
+    ["weight", () => weightPhase()],
     ["public-light", () => publicPages("light", run)],
     ["public-dark", () => publicPages("dark", run)],
     ["theme-matrix", () => themeMatrixPhase(run)],
@@ -336,6 +340,21 @@ async function chromiumPhases(run) {
     }
     console.log(`time  ${name} ${Math.round((Date.now() - started) / 1000)}s`);
   }
+}
+
+// What a signed-out phone downloads for the pages people open most (#1440),
+// against the baseline kept in scripts/page-weight.json.
+async function weightPhase() {
+  const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts", "page-weight.json"), "utf8"));
+  const now = {};
+  for (const page of Object.keys(baseline)) {
+    const phone = await browser.newContext(WEIGHED_PHONE);
+    now[page] = await weigh(phone, base + page).finally(() => phone.close());
+  }
+  const found = outgrown(now, baseline);
+  for (const f of found) failures.push(`page weight: ${f}`);
+  for (const [page, kinds] of Object.entries(now)) console.log(`${found.length ? "note" : "ok  "}  ${page} takes a signed-out phone ${describeWeight(kinds)}`);
+  if (found.length) console.log(`note  a change that's meant to weigh this puts it in scripts/page-weight.json, and its commit says why: ${JSON.stringify(now)}`);
 }
 
 // Signed out: the public pages, in one scheme.

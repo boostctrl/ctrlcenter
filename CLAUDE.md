@@ -289,7 +289,10 @@ from `develop` (`gh workflow run docs.yml --ref develop`).
 - `npm run smoke` renders the build's key pages in Chromium in both color
   schemes, audits each with axe-core (WCAG 2.1 AA plus best practices),
   checks the user side at a phone's 390px for sideways scroll and 44px tap
-  targets, and signs in through the real login form. It runs in shards, one
+  targets, and signs in through the real login form. It weighs what a
+  signed-out phone downloads for three pages too, and fails on one a tenth
+  over `scripts/page-weight.json`: a commit that means to grow one moves the
+  baseline and says why (#1440). It runs in shards, one
   per four cores up to four (`SMOKE_SHARDS=1` for one). `npm run
   smoke:webkit` runs the sized cards' keyboard and clip-box checks in
   Safari's engine. They need `npx playwright-core install chromium` (or
