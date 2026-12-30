@@ -1,6 +1,6 @@
-// What the app knows about the icon set's drawings, measured once from the
-// drawings themselves and shipped as names (lib/icon-facts.json), so that no
-// page has to look at a picture:
+// What the app knows about the icon sets' drawings (lib/icon-sets.ts),
+// measured once from the drawings themselves and shipped as names
+// (lib/icon-facts.json), so that no page has to look at a picture:
 //
 //   faint     the icons that hardly show on a dark card, and those that
 //             hardly show on a light one (#1328). Each gets a thin edge there.
@@ -9,15 +9,21 @@
 //   asPng     the icons whose SVG is too large to serve, or one a browser
 //             can't draw, and whose PNG is fine: that's served (#1370).
 //   refused   the icons with neither, so nothing offers them.
+//   variant   selfh.st's icons that hardly show on a card, and have a pale or
+//             a dark file for it (#1418): that one is served there.
+//
+// And the names of Material Design Icons, whose list doesn't change
+// (lib/material-icons/names.json), without those its licence isn't for.
 //
 //   node scripts/icon-facts.mjs [--cache DIR]
 //
 //   --cache DIR   keep the icons there, and read the ones it has. Without it
-//                 all of them are downloaded again, about 120 MB in 7 minutes.
+//                 all of them are downloaded again, about 160 MB in 10 minutes.
 //
 // It reads dashboard-icons (Apache 2.0) where the app does, on jsDelivr: the
 // list of its files (tree.json), its index (metadata.json) and each SVG, or
-// the PNG of a name that has no SVG. Run
+// the PNG of a name that has no SVG. And selfh.st/icons (CC BY 4.0) the same
+// way, by its index.json. Run
 // it when an icon someone uses shows badly or in the wrong one of its two
 // files, or for the icons the set has added; the names are sorted, so the
 // diff says what changed. An icon it couldn't read this time keeps what it
@@ -26,7 +32,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const SET = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main";
+const SELFHST = "https://cdn.jsdelivr.net/gh/selfhst/icons@main";
 const OUT = path.resolve(import.meta.dirname, "..", "lib", "icon-facts.json");
+const MATERIAL_OUT = path.resolve(import.meta.dirname, "..", "lib", "material-icons", "names.json");
 // Larger than this, the app doesn't serve it (lib/icon-cache.ts).
 const MAX_BYTES = 512 * 1024;
 // Each is measured this many pixels square.
@@ -141,9 +149,13 @@ export function lightness(px) {
 
 // --- The set ---
 
+// A file of dashboard-icons, or one of selfh.st's by the name the app has for
+// it ("svg/sh-plex.svg").
+const addressOf = (name) => (name.includes("/sh-") ? `${SELFHST}/${name.replace("/sh-", "/")}` : `${SET}/${name}`);
+
 async function download(name) {
   for (let tries = 1; ; tries++) {
-    const res = await fetch(`${SET}/${name}`, { signal: AbortSignal.timeout(60_000) }).catch((e) => ({ ok: false, status: e.message }));
+    const res = await fetch(/^https:/.test(name) ? name : addressOf(name), { signal: AbortSignal.timeout(60_000) }).catch((e) => ({ ok: false, status: e.message }));
     if (res.ok) return Buffer.from(await res.arrayBuffer());
     // jsDelivr turns down a less-used file now and then, and serves it a
     // moment later (#1084): with a 403, or with a 404 as if it had none.
@@ -170,6 +182,7 @@ async function main(argv) {
     }
     return bytes;
   };
+  await materialNames();
   // Loaded here, so that a test of the measuring needs no browser.
   const { launchBrowser } = await import("./page-check.mjs");
   const { pairOf } = await import("../lib/icon-facts.ts");
@@ -185,6 +198,12 @@ async function main(argv) {
   for (const f of tree.png) files.add(f.replace(/\.png$/, ""));
   const pngs = new Set([...files].filter((name) => !drawn.has(name)));
   for (const [slug, { colors }] of pairs) for (const name of [slug, colors.light, colors.dark]) if (name) files.add(name);
+  // selfh.st's, which has a PNG of each, and a pale and a dark file of most.
+  const selfhst = new Map(JSON.parse(await download(`${SELFHST}/index.json`)).map((icon) => [`sh-${icon.Reference}`, icon]));
+  for (const [name, icon] of selfhst) {
+    files.add(name);
+    if (icon.SVG !== "Yes") pngs.add(name);
+  }
   const unread = new Map();
   const refused = new Set();
   const asPng = new Set();
@@ -230,6 +249,14 @@ async function main(argv) {
     await browser.close();
   }
 
+  const variant = { dark: new Set(), light: new Set() };
+  for (const card of ["dark", "light"])
+    for (const name of faint[card]) {
+      if (selfhst.get(name)?.[card === "dark" ? "Light" : "Dark"] !== "Yes") continue;
+      faint[card].delete(name);
+      variant[card].add(name);
+    }
+
   const swapped = {};
   for (const [slug, { colors }] of pairs) {
     const named = [colors.light ?? slug, colors.dark ?? slug].map((name) => light.get(name));
@@ -241,13 +268,15 @@ async function main(argv) {
   // What was known of an icon that couldn't be read is kept.
   const was = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : null;
   for (const card of ["dark", "light"])
-    for (const name of was?.faint[card].flatMap((line) => line.split(" ")) ?? []) if (unread.has(name) && files.has(name)) faint[card].add(name);
+    for (const [had, to] of [[was?.faint, faint], [was?.variant, variant]])
+      for (const name of had?.[card].flatMap((line) => line.split(" ")) ?? []) if (unread.has(name) && files.has(name)) to[card].add(name);
 
   const facts = {
     faint: { dark: lines(faint.dark), light: lines(faint.light) },
     swapped: Object.fromEntries(Object.entries(swapped).sort(([a], [b]) => (a < b ? -1 : 1)).map(([pair, slugs]) => [pair, lines(slugs)])),
     asPng: lines(asPng),
     refused: lines(refused),
+    variant: { dark: lines(variant.dark), light: lines(variant.light) },
   };
   fs.writeFileSync(OUT, `${JSON.stringify(facts, null, 2)}\n`);
   console.log(`${light.size} icons measured: ${faint.dark.size} hardly show on a dark card, ${faint.light.size} on a light one, and ${Object.values(swapped).flat().length} have their two files the wrong way round.`);
@@ -258,10 +287,22 @@ async function main(argv) {
   return 0;
 }
 
-// Names by their first letter, a line for each, so a diff stays small.
+// Material Design Icons' names, of the version the app serves. Its licence
+// isn't for the "Brand / Logo" category, whose icons are being removed, nor
+// are deprecated ones kept (https://pictogrammers.com/docs/general/license/).
+async function materialNames() {
+  const { MATERIAL_VERSION } = await import("../lib/icon-sets.ts");
+  const icons = JSON.parse(await download(`https://cdn.jsdelivr.net/npm/@mdi/svg@${MATERIAL_VERSION}/meta.json`));
+  const kept = icons.filter((icon) => !icon.deprecated && !icon.tags.some((tag) => tag.startsWith("Brand")));
+  fs.writeFileSync(MATERIAL_OUT, `${JSON.stringify(lines(kept.map((icon) => icon.name)), null, 2)}\n`);
+  console.log(`${path.relative(process.cwd(), MATERIAL_OUT)}: ${kept.length} of Material Design Icons' ${icons.length} names`);
+}
+
+// Names by their first letter, a line for each, so a diff stays small. One of
+// another set's goes by the letter after its prefix.
 function lines(names) {
   const by = {};
-  for (const name of [...names].sort()) (by[name[0]] ??= []).push(name);
+  for (const name of [...names].sort()) (by[name.replace(/^sh-/, "")[0]] ??= []).push(name);
   return Object.keys(by).sort().map((letter) => by[letter].join(" "));
 }
 

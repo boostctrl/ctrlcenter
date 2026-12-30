@@ -5,7 +5,14 @@ import { useScratchConfig, request, adminSession, memberSession } from "@/lib/te
 let route: typeof import("./route");
 let admin: string;
 let sam: string;
-const cdn = vi.fn(async (_url: string) => new Response(JSON.stringify({ svg: ["plex.svg"], png: ["plex.png", "ghost.png"] })));
+const answers: Record<string, unknown> = {
+  "homarr-labs/dashboard-icons@main/tree.json": { svg: ["plex.svg"], png: ["plex.png", "ghost.png"] },
+  "selfhst/icons@main/index.json": [{ Reference: "apprise", SVG: "Yes", Light: "Yes", Dark: "Yes" }, { Reference: "zigbee2mqtt", SVG: "No" }],
+};
+const cdn = vi.fn<(url: string) => Promise<Response>>(async (url) => {
+  const file = url.replace("https://cdn.jsdelivr.net/gh/", "");
+  return answers[file] ? Response.json(answers[file]) : new Response("no", { status: 404 });
+});
 
 beforeAll(async () => {
   await useScratchConfig();
@@ -30,7 +37,16 @@ describe("/api/icons/names", () => {
     expect((await call(admin)).status).toBe(502);
   });
 
-  it("names the icons that are drawings and those that are only a PNG", async () => {
-    expect(await (await call(admin)).json()).toEqual({ names: ["ghost", "plex"] });
+  // #1418: a set of its own that can't be had is left out.
+  it("names each set's icons, drawings and those that are only a PNG, but not the files that are for a card", async () => {
+    const index = answers["selfhst/icons@main/index.json"];
+    delete answers["selfhst/icons@main/index.json"];
+    const read = async () => ((await (await call(admin)).json()) as { sets: { id: string; names: string[] }[] }).sets;
+    const without = await read();
+    expect(without.map((s) => s.id)).toEqual(["dashboard-icons", "mdi"]);
+    expect(without[0].names).toEqual(["ghost", "plex"]);
+    expect(without[1].names).toContain("printer");
+    answers["selfhst/icons@main/index.json"] = index;
+    expect((await read())[1]).toEqual({ id: "selfhst", names: ["apprise", "zigbee2mqtt"] });
   });
 });

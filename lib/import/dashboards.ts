@@ -10,8 +10,8 @@ type Read = { as: string; items: ImportItems };
 
 // An icon the way these dashboards name one: Dashy's "hl-plex" (its
 // homelab set) and "sh-plex", a file under Homer's assets
-// ("assets/tools/plex.png"), Font Awesome and Material names (none here:
-// the item's own name is matched instead), or an address.
+// ("assets/tools/plex.png"), Material names ("mdi-printer"), Font Awesome's
+// (none here: the item's own name is matched instead), or an address.
 function dashboardIcon(raw: unknown, names: string[], ctx: ReadContext): string {
   const v = text(raw, 500);
   if (/^https?:\/\//i.test(v)) return v;

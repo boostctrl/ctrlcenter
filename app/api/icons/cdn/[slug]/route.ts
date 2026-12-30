@@ -1,18 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ICON_POLICY } from "@/lib/csp";
-import { getCdnIcon } from "@/lib/icon-cache";
+import { getIconFor } from "@/lib/icon-cache";
 
-// Public: one dashboard-icons slug, proxied-and-cached server-side (#128) so
-// slug icons render without every visitor's browser reaching the CDN — and
-// keep rendering offline once cached. The slug is strictly validated in
+// Public: one of the icon sets' icons (lib/icon-sets.ts), proxied-and-cached
+// server-side (#128) so slug icons render without every visitor's browser
+// reaching the CDN — and keep rendering offline once cached. `on` says the
+// card it's for, dark or light, for the sets the server draws for it (#1418). The slug is strictly validated in
 // lib/icon-cache; unknown/unfetchable slugs 404 and the client falls back to
 // its letter avatar.
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  const icon = await getCdnIcon(slug);
+  const on = request.nextUrl.searchParams.get("on");
+  const icon = await getIconFor(slug, on === "dark" || on === "light" ? on : null);
   if (!icon) {
     return NextResponse.json(
       { error: "Not found" },

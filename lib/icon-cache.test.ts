@@ -72,7 +72,7 @@ async function cachedBytes(): Promise<number> {
 
 // The CDN with these files, a 404 for anything else. Its list is as given, or
 // names no icon that matters here.
-const at = (file: string) => `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/${file}`;
+const at = (file: string) => (/^https:/.test(file) ? file : `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/${file}`);
 const TREE = { svg: ["plex.svg"], png: ["plex.png"] };
 function cdn(files: Record<string, string | Uint8Array | (() => Response)>, tree: unknown = TREE) {
   const all: typeof files = { "tree.json": JSON.stringify(tree), ...files };
@@ -190,7 +190,7 @@ describe("getCdnIcon", () => {
   it("bounds the negative cache so a flood of distinct bogus slugs can't grow it without limit", async () => {
     const fetchMock = vi.fn(async () => new Response("nope", { status: 404 }));
     vi.stubGlobal("fetch", fetchMock);
-    await cache.iconNames(); // the list, which this CDN doesn't have either
+    await cache.iconNames("dashboard-icons"); // the list, which this CDN doesn't have either
     // Far more distinct failing slugs than the 4096-entry cap.
     for (let i = 0; i < 5000; i++) {
       expect(await cache.getCdnIcon(`missing-${i}`)).toBeNull();
@@ -364,19 +364,94 @@ describe("an icon that's only a PNG", () => {
 
   it("is among the picker's names, once, and one the app doesn't serve isn't", async () => {
     const fetchMock = cdn({}, LIST);
-    const names = await cache.iconNames();
+    const names = await cache.iconNames("dashboard-icons");
     expect([[...names!.svg], [...names!.png]]).toEqual([["plex"], ["drawn", "ghost"]]);
     // Kept as names alone, and not asked for again within the day.
     expect(JSON.parse(await fs.readFile(path.join(iconsDir, "names.json"), "utf8"))).toEqual({ svg: ["plex"], png: ["drawn", "ghost"] });
-    await cache.iconNames();
+    await cache.iconNames("dashboard-icons");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("has no names to give when the list can't be had, or isn't one", async () => {
     cdn({ "tree.json": () => new Response("no", { status: 404 }) });
-    expect(await cache.iconNames()).toBeNull();
+    expect(await cache.iconNames("dashboard-icons")).toBeNull();
     cdn({}, { moved: true });
-    expect(await cache.iconNames()).toBeNull();
+    expect(await cache.iconNames("dashboard-icons")).toBeNull();
+  });
+});
+
+// #1418: the sets beside dashboard-icons, on the same CDN.
+describe("the other sets' icons", () => {
+  const SELFHST = "https://cdn.jsdelivr.net/gh/selfhst/icons@main";
+  const MATERIAL = "https://cdn.jsdelivr.net/npm/@mdi/svg@7.4.47/svg";
+  const line = (Reference: string, has: string) => ({
+    Name: Reference,
+    Reference,
+    SVG: has.includes("s") ? "Yes" : "No",
+    PNG: "Yes",
+    Light: has.includes("l") ? "Yes" : "No",
+    Dark: has.includes("d") ? "Yes" : "No",
+  });
+  const INDEX = JSON.stringify([line("plex", "sld"), line("apprise", "s"), line("only-png", ""), { Reference: 7 }, null, line("../up", "s")]);
+  const DRAWN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M1 1h9v9z" /></svg>`;
+  const asked = (mock: ReturnType<typeof cdn>) => mock.mock.calls.map(([url]) => url);
+
+  it("come from the set the name says, kept under the whole name", async () => {
+    const fetchMock = cdn({ [`${SELFHST}/index.json`]: INDEX, [`${SELFHST}/svg/plex.svg`]: SVG, [`${SELFHST}/png/only-png.png`]: png(), [`${MATERIAL}/printer.svg`]: DRAWN });
+    expect((await cache.getCdnIcon("sh-plex"))?.type).toBe("image/svg+xml");
+    expect((await cache.getCdnIcon("sh-only-png"))?.type).toBe("image/png");
+    expect((await cache.getCdnIcon("mdi-printer"))?.type).toBe("image/svg+xml");
+    expect((await fs.readdir(iconsDir)).sort()).toEqual(["mdi-printer.svg", "names-selfhst.json", "sh-only-png.png", "sh-plex.svg"]);
+    expect(asked(fetchMock)).toEqual([`${SELFHST}/index.json`, `${SELFHST}/svg/plex.svg`, `${SELFHST}/png/only-png.png`, `${MATERIAL}/printer.svg`]);
+  });
+
+  it("are asked for only when the set's list has them, so Material's brands never are", async () => {
+    const fetchMock = cdn({ [`${SELFHST}/index.json`]: INDEX, [`${MATERIAL}/github.svg`]: DRAWN, [`${MATERIAL}/nope.svg`]: DRAWN });
+    for (const slug of ["sh-nope", "mdi-github", "mdi-nope", "mdi-", "sh-"]) expect(await cache.getCdnIcon(slug), slug).toBeNull();
+    expect(asked(fetchMock)).toEqual([`${SELFHST}/index.json`]);
+  });
+
+  it("are named by their lists, without what isn't a name", async () => {
+    cdn({ [`${SELFHST}/index.json`]: INDEX });
+    const names = await cache.iconNames("selfhst");
+    expect([[...names!.svg], [...names!.png]]).toEqual([["apprise", "plex", "plex-dark", "plex-light"], ["only-png"]]);
+    const material = await cache.iconNames("mdi");
+    expect(material!.svg.size).toBeGreaterThan(7_000);
+    for (const name of ["printer", "router-wireless", "nas", "calendar"]) expect(material!.svg.has(name), name).toBe(true);
+    // Its licence isn't for its brands.
+    for (const name of ["github", "plex", "docker", "microsoft-windows"]) expect(material!.svg.has(name), name).toBe(false);
+  });
+
+  it("are drawn for the card: Material's in its ink, selfh.st's by the file that shows on it", async () => {
+    const pale = SVG.replace("r=", 'fill="#fff" r=');
+    // Hardly shows on a dark card, and has a pale file for it.
+    const { VARIANT_ICONS } = await import("./icon-facts");
+    expect(VARIANT_ICONS.dark.has("sh-github")).toBe(true);
+    cdn({
+      [`${SELFHST}/index.json`]: JSON.stringify([line("github", "sld"), line("plex", "sld")]),
+      [`${SELFHST}/svg/github.svg`]: SVG,
+      [`${SELFHST}/svg/github-light.svg`]: pale,
+      [`${SELFHST}/svg/plex.svg`]: SVG,
+      [`${SELFHST}/svg/plex-light.svg`]: pale,
+      [`${MATERIAL}/printer.svg`]: DRAWN,
+    });
+    const text = async (slug: string, card: "dark" | "light" | null) => new TextDecoder().decode((await cache.getIconFor(slug, card))!.bytes);
+    expect(await text("sh-github", "dark")).toBe(pale);
+    expect(await text("sh-github", "light")).toBe(SVG);
+    expect(await text("sh-plex", "dark")).toBe(SVG);
+    const fill = (svg: string) => /^<svg fill="(#[0-9a-f]{6})" /.exec(svg)?.[1];
+    const [onDark, onLight] = [fill(await text("mdi-printer", "dark")), fill(await text("mdi-printer", "light"))];
+    expect(onDark! > "#c").toBe(true);
+    expect(onLight! < "#4").toBe(true);
+    // In a browser's tab there's no card to go by.
+    expect(await text("mdi-printer", null)).toContain("prefers-color-scheme:dark");
+    // What's kept is the set's own.
+    expect(await fs.readFile(path.join(iconsDir, "mdi-printer.svg"), "utf8")).toBe(DRAWN);
+  });
+
+  it("fall back to the first file when the one for the card can't be had", async () => {
+    cdn({ [`${SELFHST}/index.json`]: JSON.stringify([line("github", "s")]), [`${SELFHST}/svg/github.svg`]: SVG });
+    expect((await cache.getIconFor("sh-github", "dark"))?.type).toBe("image/svg+xml");
   });
 });
 

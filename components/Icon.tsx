@@ -77,10 +77,11 @@ export default function Icon({ icon, name, size = 28, className = "", filter, on
   }, []);
 
   // Prefer the variant that suits the current surface; before metadata loads (or
-  // on failure) fall back to the base icon. A variant the CDN refuses falls
+  // on failure) fall back to the base icon, which one the server draws for the
+  // surface doesn't wait for (#1418). A variant the CDN refuses falls
   // back to the base icon too, and only then to the letter (#1093).
   const base = resolveIconUrl(icon);
-  const themed = metadata ? resolveThemedIconUrl(icon, metadata, surfaceIsLight) : base;
+  const themed = resolveThemedIconUrl(icon, metadata ?? {}, surfaceIsLight);
   const url = themed && !failed.has(themed) ? themed : base && !failed.has(base) ? base : null;
   const fail = (u: string) => {
     setFailed((was) => new Set(was).add(u));

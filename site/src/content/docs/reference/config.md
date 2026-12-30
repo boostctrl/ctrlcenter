@@ -63,7 +63,7 @@ apps:
 | --- | --- |
 | `id` | Any name that no other app has |
 | `name`, `subtitle`, `url` | What the tile says, and what it opens. Only a `push` check can go without a `url`, and then it has no tile. |
-| `icon` | A name from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons), or an image's address |
+| `icon` | A name from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (`plex`), one from [selfh.st/icons](https://selfh.st/icons/) after `sh-` (`sh-plex`), one from [Material Design Icons](https://pictogrammers.com/library/mdi/) after `mdi-` (`mdi-printer`), or an image's address |
 | `group` | A group's `id` |
 | `tags` | Words an Applications card can filter by |
 | `private` | `true` hides it from people who aren't signed in |

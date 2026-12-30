@@ -1,4 +1,5 @@
-// Server-side proxy cache for the dashboard-icons CDN set (#128). Slug icons
+// Server-side proxy cache for the icon sets on the CDN (#128, and more sets
+// than dashboard-icons since #1418: lib/icon-sets.ts). Slug icons
 // used to be fetched from cdn.jsdelivr.net by every visitor's browser at
 // render time, so an offline/air-gapped install showed no icons at all and a
 // CDN hiccup blanked random tiles. Now the client asks this server
@@ -10,19 +11,23 @@
 //
 // SSRF posture: the upstream URL is a fixed template on one host; the only
 // caller-controlled part is the slug, validated to the CDN set's own shape
-// (lowercase alphanumerics and dashes). No redirect following.
+// (lowercase alphanumerics and dashes). No redirect following. A name of
+// another set than dashboard-icons has to be on the set's list too, which
+// also keeps out Material's icons that its licence isn't for.
 //
-// Most of the set's icons are drawings (SVG); some 800 exist only as a PNG
-// (#1370). A drawing is always asked for first, and a PNG only for a name the
-// set's own list has as nothing else, so an icon that has a drawing is never
-// kept as the lesser one because the CDN turned it down for a moment. The few
-// drawings known to be no use (PNG_INSTEAD) aren't asked for.
+// Most of dashboard-icons' icons are drawings (SVG); some 800 exist only as a
+// PNG (#1370). A drawing is always asked for first, and a PNG only for a name
+// the set's own list has as nothing else, so an icon that has a drawing is
+// never kept as the lesser one because the CDN turned it down for a moment.
+// The few drawings known to be no use (PNG_INSTEAD) aren't asked for.
 
 import fs from "fs/promises";
 import path from "path";
 import { readCapped, readCappedBytes } from "./fetch-body";
-import { FAINT_ICONS, PNG_INSTEAD, REFUSED_ICONS, rightPair } from "./icon-facts";
+import { FAINT_ICONS, PNG_INSTEAD, REFUSED_ICONS, VARIANT_ICONS, rightPair } from "./icon-facts";
+import { MATERIAL_VERSION, inSet, type IconSetId } from "./icon-sets";
 import { log, hostOf, errorReason } from "./log";
+import materialNames from "./material-icons/names.json" with { type: "json" };
 import { pngSize } from "./png";
 import { globalSingleton } from "./singleton";
 
@@ -40,14 +45,23 @@ function cacheDir(): string {
   return path.join(/* turbopackIgnore: true */ path.dirname(configPath), "icons");
 }
 
-const DASHBOARD_ICONS = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main";
+// Where each set's files are: an icon is under svg/ or png/ there.
+const SETS: Record<IconSetId, string> = {
+  "dashboard-icons": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main",
+  selfhst: "https://cdn.jsdelivr.net/gh/selfhst/icons@main",
+  mdi: `https://cdn.jsdelivr.net/npm/@mdi/svg@${MATERIAL_VERSION}`,
+};
 
-// The set's own files about itself, kept beside the icons: its index
-// (compactIconMetadata), and the list of the files it has, of which only the
-// names are kept (iconNames).
+// The sets' own files about themselves, kept beside the icons:
+// dashboard-icons' index (compactIconMetadata), and the lists of what the sets
+// have, of which only the names are kept (iconNames). Material's names don't
+// change, and are the app's own.
 type SetFile = { name: string; url: string; keep?: (text: string) => string };
-const METADATA: SetFile = { name: "metadata.json", url: `${DASHBOARD_ICONS}/metadata.json` };
-const NAMES: SetFile = { name: "names.json", url: `${DASHBOARD_ICONS}/tree.json`, keep: namesInTree };
+const METADATA: SetFile = { name: "metadata.json", url: `${SETS["dashboard-icons"]}/metadata.json` };
+const NAMES = {
+  "dashboard-icons": { name: "names.json", url: `${SETS["dashboard-icons"]}/tree.json`, keep: namesInTree },
+  selfhst: { name: "names-selfhst.json", url: `${SETS.selfhst}/index.json`, keep: namesInIndex },
+} satisfies Record<string, SetFile>;
 
 // Same per-file cap as uploaded icons; the set's own files are big indexes and
 // get their own generous bound.
@@ -296,7 +310,8 @@ const iconFile = (slug: string, kind: keyof typeof TYPES) => path.join(/* turbop
 // #1084); "none" when the set doesn't have it; or null when nothing came, or
 // something that isn't an icon.
 async function fetchOnce(slug: string, folder: keyof typeof TYPES): Promise<CdnIcon | "again" | "none" | null> {
-  const url = `${DASHBOARD_ICONS}/${folder}/${slug}.${folder}`;
+  const { set, name } = inSet(slug);
+  const url = `${SETS[set]}/${folder}/${name}.${folder}`;
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -334,12 +349,21 @@ async function fetchFile(slug: string, folder: keyof typeof TYPES): Promise<CdnI
 
 // Fetch one icon from the CDN, store it, return it — or null, with the slug
 // negative-cached. Its drawing is asked for first, and its PNG only when the
-// set has no drawing of that name, or none that's any use. Only a good copy is ever written, so a
-// refusal never touches an icon already stored; and one stored is served from
-// disk without asking the CDN again (getCdnIcon).
+// set has no drawing of that name, or none that's any use. Only a good copy is
+// ever written, so a refusal never touches an icon already stored; and one
+// stored is served from disk without asking the CDN again (getCdnIcon).
 async function fetchAndStore(slug: string): Promise<CdnIcon | null> {
-  let got = await fetchFile(slug, PNG_INSTEAD.has(slug) ? "png" : "svg");
-  if ((got === "none" || got === "again") && (await iconNames())?.png.has(slug)) got = await fetchFile(slug, "png");
+  const { set, name } = inSet(slug);
+  let got: Awaited<ReturnType<typeof fetchFile>> = null;
+  if (set === "dashboard-icons") {
+    got = await fetchFile(slug, PNG_INSTEAD.has(slug) ? "png" : "svg");
+    if ((got === "none" || got === "again") && (await iconNames(set))?.png.has(slug)) got = await fetchFile(slug, "png");
+  } else {
+    // Asked for by the list alone: one that isn't on it isn't asked for.
+    const names = await iconNames(set);
+    if (names?.png.has(name) || PNG_INSTEAD.has(slug)) got = await fetchFile(slug, "png");
+    else if (names?.svg.has(name)) got = await fetchFile(slug, "svg");
+  }
   if (got && typeof got === "object") return got;
   rememberNegative(slug);
   return null;
@@ -454,39 +478,86 @@ export function getCdnIconMetadata(): Promise<string | null> {
   return readSetFile(METADATA);
 }
 
-// The names in the set's list of files, by whether each is a drawing or only a
+// A set's names as its list gives them, by whether each is a drawing or only a
 // PNG, without the few the app won't serve (REFUSED_ICONS).
+function listed(prefix: string, svg: string[], png: string[]): string {
+  const good = (names: string[]) => [...new Set(names)].filter((name) => isCdnIconSlug(prefix + name) && !REFUSED_ICONS.has(prefix + name)).sort();
+  if (svg.length === 0) throw new Error("no names in the icon set's list");
+  const drawn = new Set(svg);
+  return JSON.stringify({ svg: good(svg), png: good(png.filter((name) => !drawn.has(name))) });
+}
+
+const isText = (v: unknown): v is string => typeof v === "string";
+
+// dashboard-icons': its folders' files.
 function namesInTree(text: string): string {
   const tree = JSON.parse(text) as { svg?: unknown; png?: unknown } | null;
   const names = (files: unknown, kind: string) =>
-    (Array.isArray(files) ? files : [])
-      .filter((f): f is string => typeof f === "string" && f.endsWith(`.${kind}`))
-      .map((f) => f.slice(0, -kind.length - 1))
-      .filter((name) => isCdnIconSlug(name) && !REFUSED_ICONS.has(name))
-      .sort();
-  const svg = names(tree?.svg, "svg");
-  // (PNG_INSTEAD's have a drawing in the list, and are found by it.)
-  if (svg.length === 0) throw new Error("no names in the icon set's list");
-  const drawn = new Set(svg);
-  return JSON.stringify({ svg, png: names(tree?.png, "png").filter((name) => !drawn.has(name)) });
+    (Array.isArray(files) ? files : []).filter((f): f is string => isText(f) && f.endsWith(`.${kind}`)).map((f) => f.slice(0, -kind.length - 1));
+  return listed("", names(tree?.svg, "svg"), names(tree?.png, "png"));
 }
 
-let namesMemo: { source: string; names: IconNames } | null = null;
-export type IconNames = { svg: ReadonlySet<string>; png: ReadonlySet<string> };
-
-// The set's names, or null when its list has never been had.
-export async function iconNames(): Promise<IconNames | null> {
-  const text = await readSetFile(NAMES);
-  if (text === null) return null;
-  if (namesMemo?.source !== text) {
-    try {
-      const { svg, png } = JSON.parse(text) as { svg: string[]; png: string[] };
-      namesMemo = { source: text, names: { svg: new Set(svg), png: new Set(png) } };
-    } catch {
-      return null; // a copy on disk that isn't ours
-    }
+// selfh.st's: a line an icon, which says whether it's an SVG, and whether it
+// has a pale file and a dark one beside it.
+function namesInIndex(text: string): string {
+  const icons = JSON.parse(text) as unknown;
+  const svg: string[] = [];
+  const png: string[] = [];
+  for (const icon of Array.isArray(icons) ? (icons as Record<string, unknown>[]) : []) {
+    const name = icon?.Reference;
+    if (!isText(name)) continue;
+    const to = icon.SVG === "Yes" ? svg : png;
+    to.push(name);
+    if (icon.Light === "Yes") to.push(`${name}-light`);
+    if (icon.Dark === "Yes") to.push(`${name}-dark`);
   }
-  return namesMemo.names;
+  return listed("sh-", svg, png);
+}
+
+export type IconNames = { svg: ReadonlySet<string>; png: ReadonlySet<string> };
+const material: IconNames = { svg: new Set(materialNames.flatMap((line) => line.split(" "))), png: new Set() };
+const namesMemo = new Map<string, { source: string; names: IconNames }>();
+
+// A set's names, or null when its list has never been had.
+export async function iconNames(set: IconSetId): Promise<IconNames | null> {
+  if (set === "mdi") return material;
+  const text = await readSetFile(NAMES[set]);
+  if (text === null) return null;
+  const held = namesMemo.get(set);
+  if (held?.source === text) return held.names;
+  try {
+    const { svg, png } = JSON.parse(text) as { svg: string[]; png: string[] };
+    const names = { svg: new Set(svg), png: new Set(png) };
+    namesMemo.set(set, { source: text, names });
+    return names;
+  } catch {
+    return null; // a copy on disk that isn't ours
+  }
+}
+
+// --- An icon for the card it's on ---
+
+// Near white and near black, as text is on either card.
+const INK = { dark: "#e6e7ec", light: "#383b44" };
+
+// An icon of the sets the server draws for the card (lib/icon-sets.ts
+// drawnForCard): Material's in the ink that shows on it, as each is one color
+// and black as it comes, and selfh.st's by its pale or dark file where the
+// first hardly shows. Any other is as it is. On no card, as in a browser's
+// tab, Material's goes by the browser's own dark or light.
+export async function getIconFor(slug: string, card: "dark" | "light" | null): Promise<CdnIcon | null> {
+  const { set } = inSet(slug);
+  if (card && set === "selfhst" && VARIANT_ICONS[card].has(slug)) {
+    const other = await getCdnIcon(`${slug}-${card === "dark" ? "light" : "dark"}`);
+    if (other) return other;
+  }
+  const icon = await getCdnIcon(slug);
+  if (!icon || set !== "mdi") return icon;
+  const svg = new TextDecoder().decode(icon.bytes);
+  const inked = card
+    ? svg.replace("<svg ", `<svg fill="${INK[card]}" `)
+    : svg.replace(/<svg [^>]*>/, (tag) => `${tag}<style>path{fill:${INK.light}}@media(prefers-color-scheme:dark){path{fill:${INK.dark}}}</style>`);
+  return { ...icon, bytes: new TextEncoder().encode(inked) };
 }
 
 // What a page needs of the icon set: from metadata.json, which slugs have

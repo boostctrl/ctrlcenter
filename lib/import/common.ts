@@ -82,15 +82,11 @@ export function webAddress(v: unknown): string | null {
 }
 
 // An icon as CtrlCenter stores one: an address as it is, else a name from
-// the icon set, by what the file named and then by the item's own names.
-// Without the set at hand (offline), a name the file gave is kept as it is.
+// the icon sets, by what the file named and then by the item's own names.
+// Without the sets at hand (offline), a name the file gave is kept as it is.
 export function iconFor(raw: unknown, names: string[], icons: IconIndex | null): string {
-  let v = typeof raw === "string" ? raw.trim() : "";
-  // Homepage's selfh.st icons ("sh-plex") are named as the set names them.
-  v = v.replace(/^sh-/i, "");
-  const named = labelIcon(v);
-  if (/^https?:\/\//i.test(named)) return named;
-  if (named && !icons) return named;
+  const named = labelIcon(typeof raw === "string" ? raw : "", icons);
+  if (/^https?:\/\//i.test(named) || (named && (!icons || icons.get(named) === named))) return named;
   return guessIcon([named, ...names].filter(Boolean), icons);
 }
 

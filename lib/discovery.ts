@@ -164,7 +164,12 @@ export function caddyAddress(labels: Record<string, string>): string | null {
 // The dashboard-icons set by name and alias, squashed ("Home Assistant",
 // "home-assistant" and "homeassistant" are one), built from its
 // metadata.json, without the few this server doesn't serve (REFUSED_ICONS).
+// Then the other sets' (#1418, lib/icon-sets.ts): selfh.st's the same way,
+// for what the first doesn't have, and every one of either by its whole name
+// ("sh-plex", "mdi-printer"), which a squashed one, without its dash, is
+// never taken for.
 export type IconIndex = Map<string, string>;
+export type OtherSets = { selfhst?: Iterable<string>; mdi?: Iterable<string> };
 
 const squash = (v: string): string => v.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -183,7 +188,7 @@ export function namesItself(slug: string, alias: string): boolean {
   return words.length >= 2 && a === words.map((w) => w[0]).join("");
 }
 
-export function iconIndexOf(metadata: unknown, refused: ReadonlySet<string> = new Set()): IconIndex {
+export function iconIndexOf(metadata: unknown, refused: ReadonlySet<string> = new Set(), others: OtherSets = {}): IconIndex {
   const index: IconIndex = new Map();
   if (!metadata || typeof metadata !== "object") return index;
   const entries = Object.entries(metadata as Record<string, unknown>).filter(([slug]) => !refused.has(slug));
@@ -193,6 +198,11 @@ export function iconIndexOf(metadata: unknown, refused: ReadonlySet<string> = ne
     if (!Array.isArray(aliases)) continue;
     for (const a of aliases)
       if (typeof a === "string" && namesItself(slug, a) && !index.has(squash(a))) index.set(squash(a), slug);
+  }
+  for (const name of others.mdi ?? []) index.set(`mdi-${name}`, `mdi-${name}`);
+  for (const name of others.selfhst ?? []) {
+    index.set(`sh-${name}`, `sh-${name}`);
+    if (!/-(light|dark)$/.test(name) && !index.has(squash(name))) index.set(squash(name), `sh-${name}`);
   }
   return index;
 }
@@ -227,16 +237,24 @@ export function guessIcon(names: string[], index: IconIndex | null): string {
 }
 
 // An icon a label names, as CtrlCenter stores one: an address as it is, or a
-// dashboard-icons name ("sonarr.png" is sonarr). Homepage's Material and
-// Simple Icons ("mdi-…", "si-…") and its own folder's images have no
-// equivalent here, so they're left to the guess.
-export function labelIcon(raw: string | undefined): string {
+// set's name for it: "sonarr.png" is sonarr, and Material's and selfh.st's
+// ("mdi-nas", "sh-sonarr") are named the same way here (#1418), when the set
+// has one, without the color Homepage can end one with ("mdi-nas-#f0d453").
+// Simple Icons' ("si-sonarr") aren't here (lib/icon-sets.ts), so one is the
+// same thing's icon in another set. An image in Homepage's own folder has no
+// equivalent, and is left to the guess. Without the sets at hand (offline), a
+// name they may have is kept as it is.
+export function labelIcon(raw: string | undefined, icons: IconIndex | null): string {
   const v = raw?.trim() ?? "";
-  if (!v) return "";
   if (/^https?:\/\//i.test(v)) return v;
-  if (/^(mdi|si)-/i.test(v) || v.startsWith("/")) return "";
-  const slug = v.toLowerCase().replace(/\.(png|svg|webp)$/, "");
-  return /^[a-z0-9][a-z0-9-]{0,99}$/.test(slug) ? slug : "";
+  const slug = v.toLowerCase().replace(/\.(png|svg|webp)$/, "").replace(/-#[0-9a-f]{3,8}$/, "");
+  if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(slug)) return "";
+  const [, set, name] = /^(mdi|sh|si)-(.+)$/.exec(slug) ?? [];
+  if (!set) return slug;
+  if (!icons) return set === "si" ? "" : slug;
+  if (set === "mdi") return icons.get(slug) ?? "";
+  // Theirs writes "Node.js" nodedotjs.
+  return icons.get(slug) ?? icons.get(squash(name)) ?? icons.get(squash(name.replaceAll("dot", ""))) ?? "";
 }
 
 // --- From what the sources list ---
@@ -319,7 +337,7 @@ export function foundFromContainer(c: DockerListing, place: DockerPlace, icons: 
     subtitle: clip(label(labels, "description"), SUBTITLE_MAX),
     url,
     ...(place.host ? { machine: place.host } : {}),
-    icon: labelIcon(label(labels, "icon")) || guessIcon([name, service, ...imageNames(c.image)], icons),
+    icon: labelIcon(label(labels, "icon"), icons) || guessIcon([name, service, ...imageNames(c.image)], icons),
     group: clip(label(labels, "group"), GROUP_MAX),
     via,
     integration: kind,

@@ -7,21 +7,26 @@ afterEach(() => {
 
 // The picker's list of every icon, from this server (app/api/icons/names).
 describe("the picker's icon list", () => {
+  const LISTS = [
+    { id: "dashboard-icons", names: ["ghost", "plex"] },
+    { id: "mdi", names: ["printer"] },
+  ];
+
   it("is asked for once", async () => {
-    const fetchMock = vi.fn(async (_url: string) => Response.json({ names: ["ghost", "plex"] }));
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () => Response.json({ sets: LISTS }));
     vi.stubGlobal("fetch", fetchMock);
-    const { fetchIconSlugs } = await import("./icons");
-    expect(await fetchIconSlugs()).toEqual(["ghost", "plex"]);
-    expect(await fetchIconSlugs()).toEqual(["ghost", "plex"]);
+    const { fetchIconLists } = await import("./icons");
+    expect(await fetchIconLists()).toEqual(LISTS);
+    expect(await fetchIconLists()).toEqual(LISTS);
     expect(fetchMock.mock.calls).toEqual([["/api/icons/names"]]);
   });
 
   it("says when it couldn't be had, and asks again the next time", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Couldn't get the icon list" }, { status: 502 })));
-    const { fetchIconSlugs } = await import("./icons");
-    await expect(fetchIconSlugs()).rejects.toThrow("Failed to load icon list");
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ names: ["plex"] })));
-    expect(await fetchIconSlugs()).toEqual(["plex"]);
+    const { fetchIconLists } = await import("./icons");
+    await expect(fetchIconLists()).rejects.toThrow("Failed to load icon list");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ sets: LISTS })));
+    expect(await fetchIconLists()).toEqual(LISTS);
   });
 });
 
@@ -47,6 +52,15 @@ describe("which of an icon's files is drawn, and whether it shows (#1304, #1328)
     expect([on("portainer-dark", false), on("portainer", true)]).toEqual([false, false]);
     expect([on("portainer", false), on("portainer-dark", true)]).toEqual([true, true]);
     expect(on("plex", false)).toBe(false);
+  });
+
+  // #1418: the server draws those of the other sets for the card.
+  it("tells the server which card another set's icon is on", async () => {
+    const { isFaintIcon, resolveIconUrl, resolveThemedIconUrl } = await import("./icons");
+    expect(resolveThemedIconUrl("mdi-printer", {}, false)).toBe("/api/icons/cdn/mdi-printer?on=dark");
+    expect(resolveThemedIconUrl("sh-plex", {}, true)).toBe("/api/icons/cdn/sh-plex?on=light");
+    expect(resolveIconUrl("mdi-printer")).toBe("/api/icons/cdn/mdi-printer");
+    expect(isFaintIcon("/api/icons/cdn/sh-odd?on=dark", { "sh-odd": { faint: "dark" } }, false)).toBe(true);
   });
 
   it("isn't known of an uploaded icon or one from an address", async () => {

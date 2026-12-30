@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import IconPicker, { uploadedIconLabel, uploadedIconLabels } from "./IconPicker";
+import IconPicker, { iconMatches, uploadedIconLabel, uploadedIconLabels } from "./IconPicker";
+import type { IconList } from "@/lib/icons";
 
 vi.mock("@/components/PrefsProvider", () => ({ useLookPrefs: () => ({ surfaceIsLight: false }) }));
 // The icon set's list, from jsDelivr: as a test asks.
-const LIST = async (): Promise<string[]> => ["plex", "radarr", "sonarr"];
-const iconList = vi.hoisted(() => ({ load: null as null | (() => Promise<string[]>) }));
-vi.mock("@/lib/icons", async (real) => ({ ...(await real<typeof import("@/lib/icons")>()), fetchIconSlugs: () => (iconList.load ?? LIST)() }));
+const first = (names: string[]): IconList[] => [{ id: "dashboard-icons", names }];
+const LIST = async () => first(["plex", "radarr", "sonarr"]);
+const iconList = vi.hoisted(() => ({ load: null as null | (() => Promise<IconList[]>) }));
+vi.mock("@/lib/icons", async (real) => ({ ...(await real<typeof import("@/lib/icons")>()), fetchIconLists: () => (iconList.load ?? LIST)() }));
 
 // jsdom has no decode(): each image loads.
 beforeEach(() => {
@@ -123,7 +125,7 @@ describe("CtrlCenter's own logo in the icon picker", () => {
 
   // #1401: found alone, it had "Showing 0 of 0" under it.
   it("is counted with the library's while it's shown", async () => {
-    iconList.load = async () => ["ctrl-alt", "plex", "radarr"];
+    iconList.load = async () => first(["ctrl-alt", "plex", "radarr"]);
     const user = userEvent.setup();
     render(<IconPicker onPick={() => {}} onClose={() => {}} />);
     await screen.findByTitle("plex");
@@ -163,7 +165,7 @@ describe("the icon picker's results", () => {
     render(<IconPicker onPick={onPick} onClose={() => {}} />);
     // Once the list is in: CtrlCenter's own is there before.
     await screen.findByTitle("plex");
-    const library = screen.getByRole("group", { name: "Icon library" });
+    const library = screen.getByRole("group", { name: "Dashboard Icons" });
     // CtrlCenter's own logo first (#962), then the library's.
     const icons = within(library).getAllByRole("button");
     expect(icons.map((b) => b.title)).toEqual(["CtrlCenter", "plex", "radarr", "sonarr"]);
@@ -181,6 +183,42 @@ describe("the icon picker's results", () => {
     expect(document.activeElement).toBe(icons[3]);
     await user.keyboard("{Enter}");
     expect(onPick).toHaveBeenCalledWith("sonarr");
+  });
+});
+
+// #1418: a printer or a router has no logo, so a search looks in more sets.
+describe("the other icon sets", () => {
+  const LISTS: IconList[] = [
+    { id: "dashboard-icons", names: ["plex", "printer-app", "zwave-printer"] },
+    { id: "selfhst", names: ["plex", "blueprinter"] },
+    { id: "mdi", names: ["3d-printer", "printer", ...Array.from({ length: 60 }, (_, i) => `printer-${i}`)] },
+  ];
+
+  it("are looked in by a search, each under its name with whose it is", async () => {
+    iconList.load = async () => LISTS;
+    const onPick = vi.fn();
+    const user = userEvent.setup();
+    render(<IconPicker onPick={onPick} onClose={() => {}} />);
+    await screen.findByTitle("plex");
+    // Only the first to browse, with a word on the rest.
+    expect(screen.queryByRole("group", { name: "Material Design Icons" })).toBeNull();
+    screen.getByText("A search also finds icons in selfh.st/icons and Material Design Icons.");
+    await user.type(screen.getByRole("textbox"), "printer");
+    const titles = (set: string) => within(screen.getByRole("group", { name: set })).getAllByRole("button").map((b) => b.title);
+    expect(titles("Dashboard Icons")).toEqual(["printer-app", "zwave-printer"]);
+    expect(titles("selfh.st/icons")).toEqual(["sh-blueprinter"]);
+    expect(titles("Material Design Icons").slice(0, 3)).toEqual(["mdi-printer", "mdi-printer-0", "mdi-printer-1"]);
+    screen.getByText("Showing 48 of 62. Type more of a name to narrow it down.");
+    expect(screen.getByRole("link", { name: "CC BY 4.0" }).getAttribute("href")).toBe("https://creativecommons.org/licenses/by/4.0/");
+    await user.click(screen.getByTitle("mdi-printer"));
+    expect(onPick).toHaveBeenCalledWith("mdi-printer");
+  });
+
+  it("are searched with spaces as with dashes, or by the name an app keeps", () => {
+    const names = ["home", "home-assistant", "my-home-assistant-x"];
+    expect(iconMatches(names, "", "Home Assistant")).toEqual(["home-assistant", "my-home-assistant-x"]);
+    expect(iconMatches(["printer", "router"], "mdi-", "mdi-pr")).toEqual(["printer"]);
+    expect(iconMatches(["printer", "router"], "mdi-", "mdi-")).toEqual(["printer", "router"]);
   });
 });
 

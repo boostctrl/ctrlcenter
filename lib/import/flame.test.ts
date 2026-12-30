@@ -51,17 +51,22 @@ describe("Flame's database (#756)", () => {
     expect(notes.some((n) => /have no icon here/.test(n))).toBe(true);
   });
 
-  it("matches icons by the item's name, not Flame's Material Design names", () => {
-    const icons = new Map([
-      ["plex", "plex"],
-      ["sonarr", "sonarr"],
-      ["cancel", "cancel"],
-    ]);
-    const p = readImport([{ name: "db.sqlite", text: "", data: sample().toString("base64") }], { icons }, nothing);
+  // #1418: its own are Material's, which are here too.
+  it("matches icons by the item's name, and keeps Flame's own for one nothing matches", () => {
+    const icons = new Map(["plex", "sonarr", "cancel", "mdi-cancel", "mdi-router-wireless", "mdi-plex"].map((n) => [n, n]));
+    const bytes = database((db) => {
+      app(db, { name: "Plex", url: "http://plex.lan", icon: "plex" });
+      app(db, { name: "Router", url: "http://router.lan", icon: "router-wireless" });
+      // None chosen, which Flame shows as a crossed circle.
+      app(db, { name: "Boiler", url: "http://boiler.lan" });
+      app(db, { name: "Mine", url: "http://mine.lan", icon: "1638000000000--mine.png" });
+    });
+    const p = readImport([{ name: "db.sqlite", text: "", data: bytes.toString("base64") }], { icons }, nothing);
     expect(p.apps.map((a) => [a.name, a.icon])).toEqual([
-      ["Sonarr", "sonarr"],
       ["Plex", "plex"],
-      ["Router", ""],
+      ["Router", "mdi-router-wireless"],
+      ["Boiler", ""],
+      ["Mine", ""],
     ]);
   });
 

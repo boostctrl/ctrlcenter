@@ -1,4 +1,5 @@
-// What the server adds to the icon set's index before a page gets it
+// What the server knows of the icon sets' drawings (lib/icon-sets.ts), and
+// adds to dashboard-icons' index before a page gets it
 // (lib/icon-cache.ts): which icons hardly show on a dark card or on a light
 // one, which pairs the index has the wrong way round, and which have a drawing
 // the app can't serve (#1370). Measured from the
@@ -28,6 +29,10 @@ export const PNG_INSTEAD: ReadonlySet<string> = new Set(names(data.asPng));
 // The icons whose PNG is no better: they'd show as a letter, so nothing offers
 // them.
 export const REFUSED_ICONS: ReadonlySet<string> = new Set(names(data.refused));
+
+// selfh.st's icons that hardly show on a card, and have another file for it
+// (#1418), by the card.
+export const VARIANT_ICONS: Record<"dark" | "light", ReadonlySet<string>> = { dark: new Set(names(data.variant.dark)), light: new Set(names(data.variant.light)) };
 
 // The icons that hardly show, by the card they hardly show on.
 export const FAINT_ICONS: Record<"dark" | "light", string[]> = { dark: names(data.faint.dark), light: names(data.faint.light) };

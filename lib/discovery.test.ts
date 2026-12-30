@@ -114,11 +114,26 @@ describe("icons", () => {
   });
 
   it("takes a label's icon as CtrlCenter stores one", () => {
-    expect(labelIcon("sonarr.png")).toBe("sonarr");
-    expect(labelIcon("https://example.com/x.png")).toBe("https://example.com/x.png");
-    expect(labelIcon("mdi-home")).toBe("");
-    expect(labelIcon("/icons/mine.png")).toBe("");
-    expect(labelIcon(undefined)).toBe("");
+    expect(labelIcon("sonarr.png", icons)).toBe("sonarr");
+    expect(labelIcon("https://example.com/x.png", icons)).toBe("https://example.com/x.png");
+    expect(labelIcon("/icons/mine.png", icons)).toBe("");
+    expect(labelIcon(undefined, icons)).toBe("");
+  });
+
+  // #1418: Material's and selfh.st's are named here as Homepage names them.
+  it("takes one from the set its name says, and Simple Icons' as the same thing's", () => {
+    const all = iconIndexOf({ sonarr: {}, nodejs: {} }, new Set(), { selfhst: ["sonarr", "sonarr-light", "apprise"], mdi: ["nas", "flask-outline"] });
+    expect(["mdi-nas", "MDI-NAS.svg", "mdi-flask-outline-#f0d453", "sh-sonarr.webp", "sh-sonarr-light"].map((n) => labelIcon(n, all))).toEqual(["mdi-nas", "mdi-nas", "mdi-flask-outline", "sh-sonarr", "sh-sonarr-light"]);
+    expect(["si-sonarr", "si-nodedotjs", "si-apprise"].map((n) => labelIcon(n, all))).toEqual(["sonarr", "nodejs", "sh-apprise"]);
+    // Not in the set: left to the guess, but for one another set has.
+    expect(["mdi-github", "si-nothing", "sh-nothing", "sh-nodejs"].map((n) => labelIcon(n, all))).toEqual(["", "", "", "nodejs"]);
+    // Offline, what the sets may have is kept.
+    expect(["mdi-nas", "sh-sonarr", "si-sonarr"].map((n) => labelIcon(n, null))).toEqual(["mdi-nas", "sh-sonarr", ""]);
+  });
+
+  it("guesses from selfh.st's what dashboard-icons doesn't have, and never from Material's", () => {
+    const all = iconIndexOf({ plex: {} }, new Set(), { selfhst: ["plex", "apprise", "apprise-dark"], mdi: ["printer"] });
+    expect(["Plex", "Apprise", "apprise dark", "Printer"].map((n) => guessIcon([n], all))).toEqual(["plex", "sh-apprise", "", ""]);
   });
 });
 

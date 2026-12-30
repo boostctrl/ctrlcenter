@@ -39,6 +39,8 @@ const SQLITE = Buffer.from("SQLite format 3\0", "latin1");
 export const isSqlite = (b: Uint8Array): boolean => b.length >= 16 && Buffer.from(b.subarray(0, 16)).equals(SQLITE);
 
 type Table = "apps" | "categories" | "bookmarks";
+// What Flame gives an item with no icon chosen: Material's crossed circle.
+const NO_ICON = "cancel";
 const IMAGE = /\.(png|jpe?g|svg|ico|webp|gif)$/i;
 
 // The zip's caps: a Flame data folder is a database and a few icons.
@@ -168,8 +170,9 @@ export function readFlame(data: FlameData, ctx: ReadContext): FlameRead {
   let iconBytes = 0;
   const counts = { publicApps: 0, publicBookmarks: 0, pinned: 0, unmatched: 0, notUploaded: 0, overCap: 0 };
 
-  // An item's icon: an uploaded one from the zip, an address, or a match
-  // by its name (Flame's own are Material Design's, which aren't here).
+  // An item's icon: an uploaded one from the zip, an address, a match by its
+  // name, or else the one it had in Flame, whose own are Material Design's
+  // ("cloud-outline", #1418).
   const icon = (raw: unknown, name: string): string => {
     const v = text(raw, 500);
     if (/^https?:\/\//i.test(v)) return v;
@@ -189,7 +192,7 @@ export function readFlame(data: FlameData, ctx: ReadContext): FlameRead {
         }
       } else if (!data.uploads) counts.notUploaded++;
     }
-    const guessed = iconFor("", [name], ctx.icons);
+    const guessed = iconFor("", [name], ctx.icons) || (ctx.icons && !IMAGE.test(v) && v !== NO_ICON ? iconFor(`mdi-${v}`, [], ctx.icons) : "");
     if (!guessed) counts.unmatched++;
     return guessed;
   };

@@ -29,6 +29,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { ICON_SETS } from "../lib/icon-sets.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const OUT = path.join(ROOT, "public", "third-party-notices.txt");
@@ -120,7 +121,10 @@ const TEXT_FROM = {
 
 // Other people's code kept in this repository rather than installed, each
 // folder with its own licence file.
-const KEPT_HERE = [{ name: "holiday-rules", licence: "MIT", dir: path.join("lib", "holiday-rules") }];
+const KEPT_HERE = [
+  { name: "holiday-rules", licence: "MIT", dir: path.join("lib", "holiday-rules") },
+  { name: "Material Design Icons (the icons' names)", licence: "Apache-2.0", dir: path.join("lib", "material-icons") },
+];
 
 function readPackage(dir) {
   const file = path.join(dir, "package.json");
@@ -245,6 +249,9 @@ function main() {
   for (const p of all) {
     parts.push(rule, `${p.name}${p.kind === "package" ? "" : ` (${p.kind})`}`, `Licence: ${p.licence}`, "", textsOf(p).join("\n\n"), "");
   }
+  // The icons themselves don't ship, but the app has them from these.
+  parts.push(rule, "The icon sets", "", "CtrlCenter ships none of their icons. It fetches the ones that are used while it", "runs, and draws Material Design Icons' in the color of the text around them.", "");
+  for (const set of ICON_SETS) parts.push(`${set.name}, by ${set.by}: ${set.home}`, `Licence: ${set.licence}, ${set.licenceUrl}`, "");
   fs.writeFileSync(OUT, parts.join("\n"));
   console.log(`notices: ${all.length} packages and fonts → ${path.relative(ROOT, OUT)}`);
   return 0;

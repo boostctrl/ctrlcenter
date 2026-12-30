@@ -7,7 +7,7 @@ import { MAX_INTEGRATIONS } from "@/lib/schema/integrations";
 
 // Bringing another dashboard's setup in (#544): read and shown first, then
 // what's picked merged into the config, nothing replaced.
-vi.mock("@/lib/icon-cache", () => ({ getCdnIconMetadata: vi.fn(async () => JSON.stringify({ plex: {}, sonarr: {} })) }));
+vi.mock("@/lib/icon-cache", () => ({ iconNames: async () => null, getCdnIconMetadata: vi.fn(async () => JSON.stringify({ plex: {}, sonarr: {} })) }));
 
 let preview: typeof import("./preview/route").POST;
 let apply: typeof import("./route").POST;

@@ -21,7 +21,7 @@ import { listPortainerServices } from "./services/portainer";
 import { dockerPortsHost, listDockerServices } from "./services/docker";
 import { expandEnvRefs } from "./secrets";
 import { listNpmProxyHosts } from "./services/npm";
-import { getCdnIconMetadata } from "./icon-cache";
+import { getCdnIconMetadata, iconNames, type IconNames } from "./icon-cache";
 import { REFUSED_ICONS } from "./icon-facts";
 import { writeFileAtomic } from "./config/files";
 import { readConfigInternal } from "./config";
@@ -61,7 +61,7 @@ type State = {
   reading: { fingerprint: string; at: number; result: Promise<Discovery> } | null;
   // The last reading that came back, kept past FRESH_MS for the counts.
   last: { fingerprint: string; at: number; discovery: Discovery } | null;
-  icons: { source: string; index: IconIndex } | null;
+  icons: { source: string; selfhst: IconNames | null; index: IconIndex } | null;
   ignored: Set<string> | null;
   writing: Promise<unknown>;
   started: boolean;
@@ -84,19 +84,21 @@ export const sourcesOf = (config: Pick<Config, "integrations">) => config.integr
 
 const nameOf = (i: Integration) => i.name.trim() || SERVICE_META[i.type].label;
 
-// The icon set's names, from its metadata, parsed once a refresh. An
-// import matches its icons by them too (#544).
+// The icon sets' names, from dashboard-icons' metadata and the others' lists
+// (#1418), put together once a refresh. An import matches its icons by them
+// too (#544).
 export async function iconSetIndex(): Promise<IconIndex | null> {
-  const text = await getCdnIconMetadata().catch(() => null);
+  const [text, selfhst, mdi] = await Promise.all([getCdnIconMetadata().catch(() => null), iconNames("selfhst"), iconNames("mdi")]);
   if (text === null) return null;
-  if (state.icons?.source !== text) {
+  if (state.icons?.source !== text || state.icons.selfhst !== selfhst) {
     let parsed: unknown = null;
     try {
       parsed = JSON.parse(text);
     } catch {
       // A bad copy names nothing.
     }
-    state.icons = { source: text, index: iconIndexOf(parsed, REFUSED_ICONS) };
+    const all = (names: IconNames | null) => (names ? [...names.svg, ...names.png] : []);
+    state.icons = { source: text, selfhst, index: iconIndexOf(parsed, REFUSED_ICONS, { selfhst: all(selfhst), mdi: all(mdi) }) };
   }
   return state.icons.index;
 }

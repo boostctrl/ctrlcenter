@@ -18,7 +18,7 @@ CtrlCenter reads other dashboards' own files. Nothing you already have is replac
 | **Dashy** | `conf.yml` | Apps by section, with their checks |
 | **Homer** | `config.yml` | Apps, the top links as bookmarks, and some integrations |
 | **Heimdall** | `HeimdallExport.json`, from its settings | Apps, grouped by their first tag |
-| **Flame** | `db.sqlite` from its `data` folder, or a zip of the whole folder | Apps in Flame's order, in a group called Apps, with a card for them on the home page if you like, and bookmarks grouped by category. The zip brings the icons you uploaded to Flame too. |
+| **Flame** | `db.sqlite` from its `data` folder, or a zip of the whole folder | Apps in Flame's order, in a group called Apps, with a card for them on the home page if you like, and bookmarks grouped by category. The zip brings the icons you uploaded to Flame too. An icon CtrlCenter doesn't know by the app's name stays the one Flame had. |
 | **Uptime Kuma** | The JSON from **Settings → Backup** | Checks, and the notifications CtrlCenter can send too |
 | **A browser** | The HTML file its bookmarks export to | Bookmarks, by folder |
 

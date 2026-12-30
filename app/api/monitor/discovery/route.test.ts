@@ -10,6 +10,7 @@ import type { FoundService } from "@/lib/discovery";
 // TrueNAS and Portainer through the real clients. The icon set's index is
 // the one thing not fetched.
 vi.mock("@/lib/icon-cache", () => ({
+  iconNames: async () => null,
   getCdnIconMetadata: vi.fn(async () =>
     JSON.stringify({ immich: {}, syncthing: {}, minio: {}, plex: {}, sonarr: {}, radarr: {}, traefik: {}, qbittorrent: {} })
   ),

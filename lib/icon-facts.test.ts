@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { hardlyShows, lightness, SIZE } from "../scripts/icon-facts.mjs";
 import data from "./icon-facts.json";
-import { FAINT_ICONS, PNG_INSTEAD, REFUSED_ICONS, pairOf, rightPair } from "./icon-facts";
+import { FAINT_ICONS, PNG_INSTEAD, REFUSED_ICONS, VARIANT_ICONS, pairOf, rightPair } from "./icon-facts";
 import { isCdnIconSlug } from "./icon-cache";
 
 type RGB = [number, number, number];
@@ -70,8 +70,16 @@ describe("what was measured (icon-facts.json)", () => {
     for (const n of ["plex", "jellyfin", "home-assistant", "grafana"]) expect(all).not.toContain(n);
   });
 
+  // #1418: selfh.st's, which has a pale and a dark file of most.
+  it("says which of selfh.st's have another file for a card, and those have no edge there", () => {
+    expect([...VARIANT_ICONS.dark, ...VARIANT_ICONS.light].filter((n) => !isCdnIconSlug(n) || !n.startsWith("sh-"))).toEqual([]);
+    expect(FAINT_ICONS.dark.filter((n) => VARIANT_ICONS.dark.has(n))).toEqual([]);
+    expect(FAINT_ICONS.light.filter((n) => VARIANT_ICONS.light.has(n))).toEqual([]);
+    expect([VARIANT_ICONS.dark.has("sh-github"), VARIANT_ICONS.dark.has("sh-plex")]).toEqual([true, false]);
+  });
+
   it("stays small: names, not a table of colors", () => {
-    expect(JSON.stringify(data).length).toBeLessThan(24_000);
+    expect(JSON.stringify(data).length).toBeLessThan(36_000);
   });
 });
 

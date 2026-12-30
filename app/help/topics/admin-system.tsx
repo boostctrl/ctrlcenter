@@ -461,8 +461,9 @@ export function Backup() {
           an app of yours can take. An app that
           shares only its name with one of yours, at another address, says{" "}
           <em>same name here</em>: tick it to have both. What can&apos;t
-          come in is listed with the reason, and icons are matched to the
-          built-in set by name.
+          come in is listed with the reason, and icons come by the name the
+          file gives them (<Code>mdi-nas</Code>, <Code>sh-plex</Code>) or by
+          the app&apos;s.
         </P>
         <ul className={LIST_CLASS}>
           <li>
@@ -525,9 +526,9 @@ export function Backup() {
             category becomes a group with its bookmarks in it. When the home
             page doesn&apos;t show that group, the preview offers an
             Applications card for it. An address Flame kept without{" "}
-            <Code>http://</Code> gets it. Flame&apos;s own icons are Material
-            Design&apos;s, so they&apos;re matched by each item&apos;s name
-            instead. Everything comes in for members, as every import does,
+            <Code>http://</Code> gets it. Icons are matched by each
+            item&apos;s name, and one nothing matches keeps the icon Flame
+            had. Everything comes in for members, as every import does,
             unless you tick <strong>Show them to everyone</strong>: then what
             Flame showed to everyone is shown to everyone here too. Flame&apos;s
             settings (weather, search, theme) stay behind.
