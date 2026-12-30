@@ -142,8 +142,9 @@ export default function ThemeEditor({
   // theme goes on in that theme's (#1270).
   tab: EditTab;
   onTab: (tab: EditTab) => void;
-  // Opened on a look that was just saved as this theme: what's said of that.
-  justSaved?: string;
+  // Opened on a look that was just saved as this theme: what's said of that,
+  // under its name, or `here`, at its foot, where the button was (#1480).
+  justSaved?: { says: string; here: boolean };
   onClose: () => void;
   // The look saved as one of yours: that theme, and what to say of it where
   // it isn't the one that was asked for.
@@ -222,8 +223,9 @@ export default function ThemeEditor({
           : how;
   // What a rename or a save came to, where the look's own line doesn't say:
   // said until that has something new to say.
-  const [said, setSaid] = useState<{ text: string; over: string } | null>(justSaved ? { text: justSaved, over: standing } : null);
+  const [said, setSaid] = useState<{ text: string; over: string } | null>(justSaved ? { text: justSaved.says, over: standing } : null);
   if (said && said.over !== standing) setSaid(null);
+  const atFoot = justSaved?.here && said?.text === justSaved.says ? said.text : null;
   // What the browser wouldn't store.
   const [notStored, setNotStored] = useState<"save" | "delete" | null>(null);
   // The looks that had changes when this was opened, or were given some by
@@ -448,7 +450,7 @@ export default function ThemeEditor({
             <h3 ref={heading} tabIndex={-1} className="accent-focus rounded text-base font-bold [overflow-wrap:anywhere] outline-none">Editing {name}</h3>
           )}
           <p className="text-xs [overflow-wrap:anywhere] text-ink-60" role="status">
-            {typingNote ?? said?.text ?? standing}
+            {typingNote ?? (atFoot ? null : said?.text) ?? standing}
           </p>
           {away && !own && !renaming && (
             <button type="button" onClick={() => void putOnHere()} className={`${buttonClasses("ghost", "sm")} mt-1.5`}>
@@ -606,6 +608,11 @@ export default function ThemeEditor({
           </>
         ) : theme ? (
           <>
+            {atFoot && (
+              <p data-just-saved tabIndex={-1} className="accent-focus w-full rounded text-xs [overflow-wrap:anywhere] text-ink-60 outline-none">
+                {atFoot}
+              </p>
+            )}
             <button type="button" onClick={() => void d.copyCode(theme)} className={buttonClasses("ghost", "sm")}>
               Copy as code
             </button>

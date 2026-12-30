@@ -2073,6 +2073,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
   // #1393: its editor went to its tile, 1,000px down the page.
   it("keeps it with Save as my theme, and its editor stays where it is", async () => {
     const user = userEvent.setup();
+    const held = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
     mount();
     await user.click(newTheme());
     await user.click(within(editor()).getByRole("tab", { name: "Design" }));
@@ -2084,7 +2085,10 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     const open = screen.getByRole("region", { name: "Editing My theme" });
     within(open).getByText("Saved as one of your themes");
     expect(open.compareDocumentPosition(site()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(within(open).getByRole("tab", { name: "Design" })));
+    // Where the button was, the page held there (#1480): on a phone its title
+    // is far above.
+    await waitFor(() => expect(document.activeElement).toBe(within(open).getByText("Saved as one of your themes")));
+    expect(held).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Edit My theme" }).getAttribute("aria-expanded")).toBe("true");
     expect(newTheme().getAttribute("aria-expanded")).toBe("false");
     const [saved] = JSON.parse(localStorage.getItem(THEMES_KEY)!) as CustomTheme[];
@@ -2418,5 +2422,20 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
     screen.getByText(/^Dark and light: My theme\./);
     await waitFor(() => expect(document.activeElement).toBe(newTheme()));
+  });
+
+  // #1480: it became Lagoon 2 without a word of why.
+  it("says why one saved so has a number after its name", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(THEMES_KEY, JSON.stringify([{ ...SAVED, name: "Lagoon" }]));
+    mount();
+    await user.click(newTheme());
+    await user.click(within(editor()).getByRole("button", { name: "Navy" }));
+    const field = within(editor()).getByRole("textbox", { name: "Name for your theme" });
+    await user.clear(field);
+    await user.type(field, "Lagoon");
+    await user.click(screen.getByRole("button", { name: "Close the editor" }));
+    await user.click((await ask()).getByRole("button", { name: "Save it" }));
+    await screen.findByText("You have a theme called “Lagoon” already, so this one is saved as “Lagoon 2”.");
   });
 });

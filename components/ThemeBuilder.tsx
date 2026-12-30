@@ -184,7 +184,7 @@ export default function ThemeBuilder({
   // The part of the theme that's open in its editor, and the theme a look
   // was just saved as: the editor goes on to it, where it was (#1270).
   const [tab, setTab] = useState<EditTab>("colors");
-  const [justSaved, setJustSaved] = useState<{ id: string; says: string } | null>(null);
+  const [justSaved, setJustSaved] = useState<{ id: string; says: string; here: boolean } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const editorId = useId();
   const packsLabel = useId();
@@ -263,7 +263,7 @@ export default function ThemeBuilder({
         return false;
       }
       close(!!next);
-      d.say(`Saved “${kept.name}” as one of your themes.`);
+      d.say(kept.name === name ? `Saved “${name}” as one of your themes.` : `You have a theme called “${name}” already, so this one is saved as “${kept.name}”.`);
       return true;
     }
     d.dropNew(open.kept);
@@ -368,10 +368,22 @@ export default function ThemeBuilder({
 
   // The look saved as one of yours: the editor follows it there, but for a
   // new one's, which stays where it is.
-  const saved = (t: CustomTheme, says = "Saved as one of your themes") => {
-    setOpen({ kind: "saved", id: t.id, ...(open?.kind === "new" || (open?.kind === "saved" && open.above) ? { above: true } : {}) });
-    setJustSaved({ id: t.id, says });
-    toEditor();
+  const saved = (t: CustomTheme, says?: string) => {
+    const stays = open?.kind === "new" || (open?.kind === "saved" && open.above);
+    const foot = document.getElementById(editorId)?.getBoundingClientRect().bottom;
+    setOpen({ kind: "saved", id: t.id, ...(stays ? { above: true } : {}) });
+    const here = !!stays && !says && foot !== undefined;
+    setJustSaved({ id: t.id, says: says ?? "Saved as one of your themes", here });
+    // With nothing more to say than that, it's said where the button was, at
+    // the foot of the one that stays: on a phone, its title is some 2,200px
+    // up (#1480).
+    if (!here) return toEditor();
+    requestAnimationFrame(() => {
+      const editor = document.getElementById(editorId);
+      if (!editor) return;
+      window.scrollBy({ top: editor.getBoundingClientRect().bottom - foot, behavior: "instant" });
+      editor.querySelector<HTMLElement>("[data-just-saved]")?.focus({ preventScroll: true });
+    });
   };
   // Your own look's editor, a new theme's, and that one's once it's saved,
   // are above the themes.
@@ -379,7 +391,7 @@ export default function ThemeBuilder({
   const editorFor = (o: Open) => {
     if (packsOnly) return null;
     const editor = (of: { pack?: ThemePack; theme?: CustomTheme; fresh?: { offered: string; typed?: string; onType: (typed: string) => void } }) => (
-      <ThemeEditor key={tileKey(o)} id={editorId} d={d} {...of} promote={promote} tab={tab} onTab={setTab} justSaved={of.theme && of.theme.id === justSaved?.id ? justSaved.says : undefined} onClose={() => void leave()} onSaved={saved} />
+      <ThemeEditor key={tileKey(o)} id={editorId} d={d} {...of} promote={promote} tab={tab} onTab={setTab} justSaved={of.theme && of.theme.id === justSaved?.id ? justSaved : undefined} onClose={() => void leave()} onSaved={saved} />
     );
     if (o.kind === "own") return editor({});
     if (o.kind === "new") return editor({ fresh: { offered: o.name, typed: o.typed, onType: (typed) => setOpen((now) => (now?.kind === "new" ? { ...now, typed } : now)) } });
