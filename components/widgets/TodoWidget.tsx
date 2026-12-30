@@ -174,6 +174,10 @@ export default function TodoWidget({
     field.current.focus({ preventScroll: true });
     field.current.scrollIntoView?.({ block: "nearest" });
   };
+  // What has the keyboard once there's nothing left to press where it was: the
+  // field, or after a finger, which it would open a phone's keyboard for, the
+  // button by it. `presses`: a click's, none for one made with a key.
+  const beside = (presses: number) => (presses === 0 ? field.current : field.current?.form?.querySelector("button"));
   // A list pasted from a note or a message, a thing to a line: as many as
   // there's room for. One line goes into the field as it does anywhere.
   const paste = (e: ClipboardEvent) => {
@@ -251,7 +255,7 @@ export default function TodoWidget({
                         onClick={(e) => {
                           if (e.detail > 1 || e.timeStamp - removedAt.current < ONE_PRESS) return;
                           removedAt.current = e.timeStamp;
-                          pressAway(e.currentTarget, "[data-remove]", () => takeOff({ do: "remove", ids: [item.id] }, [item], short(item.text)), () => field.current);
+                          pressAway(e.currentTarget, "[data-remove]", () => takeOff({ do: "remove", ids: [item.id] }, [item], short(item.text)), () => beside(e.detail));
                         }}
                         className="-mr-2 flex h-[calc(1lh+0.75rem)] w-8 shrink-0 items-center justify-center rounded-[var(--control-radius)] text-sm leading-relaxed text-ink-55 transition-colors group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-fg/10 hover:text-fg on-phone:-mr-3 on-phone:h-11 on-phone:w-11 off-phone:not-pointer-coarse:opacity-0 off-phone:pointer-coarse:-mr-3 off-phone:pointer-coarse:h-11 off-phone:pointer-coarse:w-11"
                       >
@@ -281,7 +285,8 @@ export default function TodoWidget({
                         placeholder="Add to the list"
                         onChange={(e) => setDraft({ text: e.target.value })}
                         onPaste={paste}
-                        className={`${controlClasses} min-w-0 flex-1 text-sm`}
+                        // With room under it for a word over the page, on a phone.
+                        className={`${controlClasses} min-w-0 flex-1 text-sm on-phone:scroll-mb-20`}
                       />
                       {/* Pressed, it leaves the field the focus it has. */}
                       <button type="submit" onMouseDown={(e) => e.preventDefault()} className={`${buttonClasses("ghost", "sm")} shrink-0`}>
@@ -295,9 +300,9 @@ export default function TodoWidget({
                   {ticked.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={(e) => {
                         flushSync(() => takeOff({ do: "clear", ids: ticked.map((i) => i.id) }, ticked, count(ticked.length, "ticked thing")));
-                        handFocus(field.current);
+                        handFocus(beside(e.detail));
                       }}
                       className={`${buttonClasses("ghost", "sm")} mt-3`}
                     >

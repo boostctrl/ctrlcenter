@@ -111,7 +111,8 @@ describe("a to-do list", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove Eggs" }));
     await userEvent.click(screen.getByRole("button", { name: "Clear 1 ticked" }));
     expect(rows()).toEqual(["Eggs"]);
-    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+    // Not to the field, which would bring up a phone's keyboard.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(s.sent.at(-1)).toEqual({ do: "clear", ids: ["c"] }));
     expect(screen.queryByRole("button", { name: /^Clear/ })).toBeNull();
   });
@@ -157,6 +158,11 @@ describe("a to-do list", () => {
     await act(aWhile);
     await userEvent.keyboard("{Enter}");
     expect(rows()).toEqual(["Tea"]);
+    // The last by a key: on to the field.
+    await act(aWhile);
+    await userEvent.keyboard("{Enter}");
+    expect(rows()).toEqual([]);
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
   });
 
   it("takes back what the server refused, says why, and gives back what was typed", async () => {
