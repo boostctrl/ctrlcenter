@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { fetchPicture, LAN_NAME, type Picture, type Reach } from "./outside-fetch";
 import { globalSingleton } from "./singleton";
 import { log, hostOf, errorReason } from "./log";
+import { turns } from "./turns";
 
 export { isPublicAddress, pictureType } from "./outside-fetch";
 
@@ -85,23 +86,8 @@ const state = globalSingleton("__ctrlcenterFeedPictures", () => ({
   bytes: 0,
   failures: new Map<string, number>(),
   inflight: new Map<string, Promise<Picture | null>>(),
-  fetching: 0,
-  waiting: [] as (() => void)[],
 }));
-
-// `run` once fewer than AT_ONCE others are, first come, first served.
-async function inTurn<T>(run: () => Promise<T>): Promise<T> {
-  if (state.fetching >= AT_ONCE) await new Promise<void>((go) => state.waiting.push(go));
-  else state.fetching++;
-  try {
-    return await run();
-  } finally {
-    // The place goes straight to the next in line, or is free.
-    const next = state.waiting.shift();
-    if (next) next();
-    else state.fetching--;
-  }
-}
+const inTurn = turns("feed-pictures", AT_ONCE);
 
 function remember(key: string, picture: Picture): void {
   const old = state.cache.get(key);

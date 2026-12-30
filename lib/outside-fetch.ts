@@ -115,9 +115,10 @@ export function isPublicAddress(address: string): boolean {
   return false;
 }
 
-// Outside text named an address the server won't ask, or was answered with
-// something it won't take.
+// Outside text named an address the server won't ask, or (Unfit) one whose
+// answer it won't take.
 export class Refused extends Error {}
+export class Unfit extends Refused {}
 
 // dns.lookup, answering only with public addresses: the socket connects to
 // what this returns, so the check and the connection see the same address.
@@ -247,12 +248,12 @@ async function outsideGet(
       }
       if (res.status !== 200) throw new NotGiven(res.status);
       takes?.(res);
-      if (Number(res.headers.get("content-length")) > maxBytes) throw new Refused("too large");
+      if (Number(res.headers.get("content-length")) > maxBytes) throw new Unfit("too large");
       const chunks: Uint8Array[] = [];
       let total = 0;
       for await (const chunk of res.body ?? []) {
         total += chunk.length;
-        if (total > maxBytes) throw new Refused("too large");
+        if (total > maxBytes) throw new Unfit("too large");
         chunks.push(chunk);
       }
       return { bytes: Buffer.concat(chunks), url, headers: res.headers };
@@ -283,7 +284,7 @@ export async function fetchPicture(address: string, limits: Omit<Limits, "accept
   const accept = "image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9";
   const { bytes } = await outsideGet(address, { ...limits, accept }, { reach });
   const type = pictureType(bytes);
-  if (!type) throw new Refused("not a picture");
+  if (!type) throw new Unfit("not a picture");
   return { bytes: new Uint8Array(bytes), type };
 }
 
@@ -292,8 +293,8 @@ export async function fetchPicture(address: string, limits: Omit<Limits, "accept
 export async function fetchPage(address: string, limits: Omit<Limits, "accept">): Promise<{ html: string; url: string }> {
   const { bytes, url, headers } = await outsideGet(address, { ...limits, accept: "text/html" }, {
     takes: (res) => {
-      if (!/^\s*text\/html\s*(?:;|$)/i.test(res.headers.get("content-type") ?? "")) throw new Refused("not a page");
-      if (!/^(?:identity)?$/i.test(res.headers.get("content-encoding")?.trim() ?? "")) throw new Refused("compressed");
+      if (!/^\s*text\/html\s*(?:;|$)/i.test(res.headers.get("content-type") ?? "")) throw new Unfit("not a page");
+      if (!/^(?:identity)?$/i.test(res.headers.get("content-encoding")?.trim() ?? "")) throw new Unfit("compressed");
     },
   });
   return { html: decodePage(bytes, headers.get("content-type") ?? ""), url: url.href };
