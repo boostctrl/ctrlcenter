@@ -21,7 +21,8 @@ and Sonarr and Radarr when a download gets stuck.
 
 Before going back to 3.9 from here, see
 [Upgrading](https://boostctrl.github.io/ctrlcenter/start/upgrading/#going-back):
-what you changed under Permissions doesn't carry back.
+what you changed under Permissions, and the libraries you left off the Media
+page, don't carry back.
 
 ### Added
 
