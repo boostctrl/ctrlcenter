@@ -14,6 +14,7 @@ const rss = (title: string, items: string) => `<rss><channel><title>${title}</ti
 const FEEDS: Record<string, string> = {
   "https://a.example/feed": rss("The Courier", item(1, `<content:encoded><![CDATA[<h1>Up</h1><p>${LONG} <a href="/more">More</a></p><p><img src="/a.png"></p><script>x()</script>]]></content:encoded>`, "<dc:creator>Ada</dc:creator>") + item(2, "<description>Only a summary.</description>") + item(3, `<content:encoded><![CDATA[<figure><img src="/b.png"><figcaption>${LONG}</figcaption></figure>]]></content:encoded>`) + item(4, '<description>A summary.</description><enclosure url="/lead.png" type="image/png"/>')),
   "https://b.example/feed": rss("The Post", Array.from({ length: 40 }, (_, n) => item(100 + n, "")).join("")),
+  "https://c.example/feed": rss("The Copy", item(2, `<content:encoded><![CDATA[<p>${LONG} These are another feed's words.</p>]]></content:encoded>`)),
   "https://long.example/feed": rss("Long", item(1, `<content:encoded>&lt;p&gt;${"word ".repeat(60_000)}</content:encoded>`)),
 };
 beforeAll(() => {
@@ -88,6 +89,17 @@ describe("readStory", () => {
     // No further than the list goes.
     expect((await near(READING_PER_FEED - 1)).newer).toEqual([21, 22, 23, 24, 25, 26, 27, 28]);
     expect((await near(10, { fullArticles: true }, true)).pages).toBe(8);
+  });
+
+  // Two feeds may have a story at one address, each with words of its own.
+  it("has the text its own feed carries, and never another's on the card", async () => {
+    const both = card(["https://a.example/feed", "https://c.example/feed"]);
+    const got = story(await readStory(both, idOf(2)));
+    expect([got?.feed, got?.text]).toEqual(["The Courier", { none: "summaryOnly" }]);
+    const alone = story(await readStory(card(["https://c.example/feed"]), idOf(2)));
+    expect(JSON.stringify(alone?.text)).toContain("another feed's words");
+    // Which of them it's from is the server's to know.
+    expect(JSON.stringify(got)).not.toContain("a.example");
   });
 
   it("says when a story was cut short", async () => {

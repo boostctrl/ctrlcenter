@@ -12,6 +12,7 @@ import {
   parseJsonFeed,
   readJsonFeed,
   readXmlFeed,
+  feedOf,
   storyText,
   type Feed,
   type ParsedFeed,
@@ -448,9 +449,8 @@ describe("a story's full text (#1428)", () => {
     expect(textOf(readXmlFeed(atom(content.replace(' xml:lang="ar"', "")).replace("<feed", '<feed xml:lang="fr"')))?.lang).toBe("fr");
   });
 
-  it("hands one story's text over by its key, from what was last read, and asks nothing", async () => {
+  it("hands one story's text over from what was last read of its feed, and asks nothing", async () => {
     const url = "https://full.example/feed";
-    expect(storyText([url], "https://x.example/a")).toBeNull();
     const fetchMock = vi.fn().mockImplementation(async () => new Response(rss(story(`<content:encoded>${LONG}</content:encoded>`))));
     vi.stubGlobal("fetch", fetchMock);
     try {
@@ -458,9 +458,10 @@ describe("a story's full text (#1428)", () => {
       expect(feed?.items[0].full).toBe(true);
       // No list a page is drawn from has the words themselves.
       expect(JSON.stringify(feed)).not.toContain(LONG);
-      expect(storyText(["https://other.example/feed", url], "https://x.example/a")?.body.toString()).toBe(LONG);
-      expect(storyText([url], "https://x.example/b")).toBeNull();
-      expect(storyText(["https://other.example/feed"], "https://x.example/a")).toBeNull();
+      expect(feedOf(feed!.items[0])).toBe(url);
+      expect(storyText(feed!.items[0])?.body.toString()).toBe(LONG);
+      // One that no feed handed out has none, whatever its address.
+      expect(storyText({ ...feed!.items[0] })).toBeNull();
       expect(fetchMock).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();

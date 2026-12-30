@@ -162,7 +162,7 @@ export async function storyPicture(card: FeedCard, id: string, picture: string, 
   const found = await findStory(card, id);
   if ("missing" in found) return null;
   const item = found.feed.items[found.at];
-  const carried = articleIn(card, item);
+  const carried = articleIn(item);
   const page = carried || !fetches ? null : keptPage(item.url);
   const nodes = carried?.nodes ?? (page && "article" in page ? page.article.nodes : []);
   const address = picturesIn(nodes).find((src) => pictureId(src) === picture);
@@ -188,16 +188,16 @@ async function findStory(card: FeedCard, id: string): Promise<{ feed: Feed; at: 
 
 // The text its feed carries, its pictures at the addresses they have
 // elsewhere: not to be sent to a browser as it is.
-function articleIn(card: FeedCard, item: FeedItem): Article | null {
-  const text = storyText(feedUrls(card), readingKey(item));
+function articleIn(item: FeedItem): Article | null {
+  const text = storyText(item);
   return text && articleOf(text, item.url);
 }
 
 // A story's text from what's here already, asking nothing of anyone.
 function textOf(card: FeedCard, item: FeedItem, id: string, fetches: boolean): StoryText {
-  const carried = articleIn(card, item);
+  const carried = articleIn(item);
   if (carried) {
-    const lang = storyText(feedUrls(card), readingKey(item))?.lang;
+    const lang = storyText(item)?.lang;
     return shown(card, id, { article: carried, ...(lang ? { lang, dir: RIGHT_TO_LEFT.test(lang) ? "rtl" : "ltr" } : {}) });
   }
   // A story with no address has no page to fetch.

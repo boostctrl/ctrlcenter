@@ -927,7 +927,7 @@ async function fetchOneFeed(url: string, cap: number): Promise<Feed | null> {
   const feed = (await feeds.get(target, (prev) => loadFeed(target, prev)))
     ?.feed;
   if (!feed) return null;
-  return { ...feed, items: feed.items.slice(0, cap) };
+  return { ...feed, items: feed.items.slice(0, cap).map((item) => withFeed(item, target)) };
 }
 
 // Merge several parsed feeds into one list, newest-first. Dated items sort by
@@ -963,7 +963,7 @@ export function mergeFeeds(
     for (const item of feed.items) {
       if (item.publishedAt !== null) inherited = item.publishedAt;
       tagged.push({
-        item: label ? { ...item, source } : item,
+        item: label ? withFeed({ ...item, source }, feedOf(item)) : item,
         effective: inherited,
         order: order++,
       });
@@ -1020,14 +1020,22 @@ export function knownFeedTitle(urls: readonly string[]): string {
 // nothing.
 export const storyAddresses = (url: string): string[] => feeds.peek(url.trim())?.value.feed.items.map((i) => i.url) ?? [];
 
-// The full text of a story in one of these feeds, by its key, from what was
-// last read of them; null when none of them carries it. Fetches nothing.
-export function storyText(urls: readonly string[], key: string): FeedText | null {
-  for (const target of feedTargets(urls)) {
-    const text = feeds.peek(target)?.value.texts.get(key);
-    if (text) return text;
-  }
-  return null;
+// Which of a card's feeds a story came from, by the story as fetchFeeds hands
+// it out. It's kept here and never on the story, which goes to browsers as it
+// is.
+const feedsOf = globalSingleton("__ctrlcenterStoryFeeds", () => new WeakMap<FeedItem, string>());
+export const feedOf = (item: FeedItem): string | null => feedsOf.get(item) ?? null;
+function withFeed(item: FeedItem, feed: string | null): FeedItem {
+  if (feed) feedsOf.set(item, feed);
+  return item;
+}
+
+// A story's full text, from what was last read of its own feed; null when that
+// doesn't carry it. Another of the card's may have a story at the same address,
+// with a text of its own. Fetches nothing.
+export function storyText(item: FeedItem): FeedText | null {
+  const feed = feedOf(item);
+  return (feed && feeds.peek(feed)?.value.texts.get(readingKey(item))) || null;
 }
 
 export async function fetchFeeds(
