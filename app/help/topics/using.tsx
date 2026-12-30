@@ -590,8 +590,8 @@ export function YourSettings() {
           To carry a look elsewhere, <em>Copy as code</em> in
           one of your themes&apos; editors puts it on the clipboard as a short
           code; <em>Paste a code</em> in another browser applies and saves
-          it, and a link of the form <Code>/account#theme=&lt;code&gt;</Code>{" "}
-          offers to do the same on arrival, and changes nothing until you
+          it. <em>Copy as link</em> makes a link to this site that
+          offers the theme to whoever opens it, and changes nothing until they
           accept. Both name any wallpaper host that isn&apos;t this
           site&apos;s first, and say when the theme has a part this version
           doesn&apos;t.{" "}

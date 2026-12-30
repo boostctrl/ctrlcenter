@@ -735,7 +735,7 @@ export function makeThemePaint() {
   ): PaintInput {
     // What this visitor may change (#335): under "packs" only the mode, the
     // Reduce motion switch, their own text size (#824) and the chosen
-    // pack's name are read; under "none" only the switch and the size.
+    // theme's name are read; under "none" only the switch and the size.
     // Everything else stored is left be, unread — so a browser customized
     // before the policy changed falls back at once.
     const policy = dt.policy === "packs" || dt.policy === "none" ? dt.policy : "all";
@@ -791,11 +791,18 @@ export function makeThemePaint() {
     // (#1265), its density (#1297) and its icons (#832).
     // The choice is the pack's key, or its name for one saved before keys
     // were stored.
+    // Before that, the one last put on, though everything could be changed
+    // then (lib/prefs.ts loadPackPicks): its name alone, of what's kept of it.
     if (policy === "packs" && dt.packs) {
       const choice = get("ctrlcenter:pack");
-      const ref = isObj(choice) ? (dark ? choice.dark : choice.light) : null;
+      const kept = get("ctrlcenter:activeTheme", source);
+      const from = isObj(kept) && isObj(kept.from) ? (dark ? kept.from.dark : kept.from.light) : null;
+      const on = typeof from === "string" ? /^(?:pack|before):(.+)$/.exec(from) : null;
+      const refs = [on ? on[1] : null, isObj(choice) ? (dark ? choice.dark : choice.light) : null];
       let pack: PaintPack | null = null;
-      if (typeof ref === "string") {
+      for (let r = 0; r < refs.length; r++) {
+        const ref = refs[r];
+        if (typeof ref !== "string") continue;
         for (let i = 0; i < dt.packs.length && !pack; i++) {
           if ((dt.packs[i].key === undefined ? dt.packs[i].name : dt.packs[i].key) === ref) pack = dt.packs[i];
         }

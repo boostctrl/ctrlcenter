@@ -79,7 +79,7 @@ export function SceneField({ value, colors, mode, onPick }: { value: SceneId; co
           onClick={() => setOpen(!open)}
           className={`${controlClasses} flex w-full items-center gap-2.5 text-left max-md:min-h-11 max-md:text-base pointer-coarse:min-h-11 pointer-coarse:text-base`}
         >
-          <SceneSwatch id={current.id} ink={ink} className="-my-0.5 h-6 w-9 shrink-0" />
+          <SceneSwatch id={current.id} ink={ink} className="-my-0.5 h-6 w-14 shrink-0" />
           <span className="min-w-0 flex-1 truncate">
             <span className="sr-only">Scene</span> {current.name}
             {current.still && <span className="text-ink-60"> (still)</span>}

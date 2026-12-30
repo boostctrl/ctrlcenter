@@ -166,7 +166,9 @@ export default function GeneralSection({
             focusWhereLost(() => document.getElementById(id));
           }}
         >
-          Use the {old ? "new" : "earlier"} {whole ? "look" : "look in light mode"}
+          {/* As a visitor's says it (ThemeBuilder). */}
+          Use its {old ? "new look" : "look from before 3.9"}
+          {!whole && " in light mode"}
         </button>
       </div>
     );

@@ -877,7 +877,7 @@ export type VisitorTheming = "all" | "packs" | "none";
 
 export const VISITOR_THEMING: { id: VisitorTheming; name: string; description: string }[] = [
   { id: "all", name: "Everything", description: "The whole theme builder: themes, colors, design, scene, fonts." },
-  { id: "packs", name: "Themes only", description: "Pick from the site's themes and the light/dark mode. A density of their own waits until this is Everything again." },
+  { id: "packs", name: "Themes only", description: "Pick from the site's themes and the light/dark mode. A theme or a density of their own waits until this is Everything again." },
   { id: "none", name: "Nothing", description: "The site theme is final — for kiosks and shared screens." },
 ];
 

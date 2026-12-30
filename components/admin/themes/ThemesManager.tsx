@@ -361,6 +361,7 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
     });
     const idBase = `theme-${(openKey ?? "new").replace(/\W+/g, "-")}`;
     const r = openEntry;
+    const shipped = shippedOf(r);
     return (
       <InPlaceEditor
         label={isNew ? "New theme" : `Edit ${r?.pack.name ?? pack.name}`}
@@ -479,6 +480,12 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
                 {dark && !(pack.designLight && pack.sceneLight) && (
                   <Hint>The light look has the same {pack.designLight ? "scene" : pack.sceneLight ? "design" : "design and scene"} until it&apos;s given its own.</Hint>
                 )}
+                {/* As Palette has the original colors first (#1371). */}
+                {shipped && packScene(shipped, dark) !== packScene(pack, dark) && (
+                  <Hint>
+                    {shipped.name} came with {packScene(shipped, dark) === "none" ? "no scene" : `the ${SCENES.find((s) => s.id === packScene(shipped, dark))?.name} scene`}.
+                  </Hint>
+                )}
                 {/* The builder's palettes (#937): a site theme's colors
                     could only be picked one by one, or made in your own
                     look and added from there. */}
@@ -486,7 +493,7 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
                   key={idBase}
                   theme={openKey ?? "new"}
                   colors={pack}
-                  shipped={shippedOf(r)}
+                  shipped={shipped}
                   solid={accent.chosen(pack)}
                   onPick={(colors) => field(colors)}
                   note={palette?.intensity !== undefined && !PLAIN.has(packScene(pack, dark)) ? "Black and white read best over a Paper & texture scene, or none." : undefined}
@@ -496,7 +503,7 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
                     <span id={`${idBase}-colors`} className={fieldLabelClasses}>
                       Colors of the {mode} look
                     </span>
-                    <AccentStyle solid={solid} onChange={(one) => field({ [mode]: accent.choose(pack, mode, one, shippedOf(r)) })} />
+                    <AccentStyle solid={solid} onChange={(one) => field({ [mode]: accent.choose(pack, mode, one, shipped) })} />
                   </div>
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
                     {[...BASE_COLORS, ...(solid ? SOLID : GRADIENT)].map((f) => (
@@ -643,6 +650,7 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
                     canUpload
                     compact
                   />
+                  {!dark && !wallpaper && pack.wallpaper && <Hint>Without one of its own, the light look has dark&apos;s.</Hint>}
                 </div>
               </>
             ),

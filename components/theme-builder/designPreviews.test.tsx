@@ -67,6 +67,16 @@ describe("a theme an update gave another card", () => {
   });
 });
 
+// #1371: with a mouse, a whole page of settings changed its edge, and in some
+// designs rose, as the pointer went into it.
+it("leaves a panel still under the pointer: what's in it is pressed, not the panel", () => {
+  const still = ':not(:where(.settings-card, [class*="[--surface-lift:0px]"]))';
+  const hovers = css.match(/^ +(?:\.design-corners )?\.glass-card:hover.*/gm)!.map((s) => s.trim());
+  expect(hovers.length).toBe(5);
+  for (const s of hovers) expect(s, s).toContain(`.glass-card:hover${still}`);
+  expect(readFileSync("components/admin/ui.tsx", "utf8")).toContain('className="settings-card glass-card p-5"');
+});
+
 // Poster's dots made a seam across the theme editor, and Corners' marks two
 // ticks, under a strip that has more of the card below it.
 it("draws a card's foot on a band only where the band is at its foot", () => {

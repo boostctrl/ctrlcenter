@@ -538,16 +538,22 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   const [pasteText, setPasteText] = useState("");
   // A saved theme is copied as it's saved, not as the look on screen,
   // which may be changed and unsaved (#660).
-  async function copyCode(saved: CustomTheme) {
+  // `as`: the code, or a link to this site that offers it (#1371).
+  async function copyTheme(saved: CustomTheme, as: "code" | "link") {
     const code = encodeThemeCode(saved, uploaded);
+    const text = as === "link" ? `${window.location.origin}/account#theme=${code}` : code;
     try {
-      await navigator.clipboard.writeText(code);
-      say(`Copied “${saved.name}” as a code — paste it into another browser's theme builder.`);
+      await navigator.clipboard.writeText(text);
+      say(
+        as === "link"
+          ? `Copied a link to “${saved.name}”. Whoever opens it here is asked whether to put it on.`
+          : `Copied “${saved.name}” as a code — paste it into another browser's theme builder.`
+      );
     } catch {
-      // No clipboard (plain HTTP, denied): show the code to copy by hand.
-      setPasteText(code);
+      // No clipboard (plain HTTP, denied): show it to copy by hand.
+      setPasteText(text);
       setPasteOpen(true);
-      say("Couldn't reach the clipboard — the code is in the box, ready to copy.");
+      say(`Couldn't reach the clipboard — the ${as} is in the box, ready to copy.`);
     }
   }
   // The theme in the box, or what's wrong with what's there (#1197).
@@ -991,7 +997,7 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     setPasteOpen,
     pasteText,
     setPasteText,
-    copyCode,
+    copyTheme,
     readPasted,
     hostsNote,
     takeTheme,

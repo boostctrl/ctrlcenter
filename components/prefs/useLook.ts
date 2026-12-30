@@ -66,6 +66,7 @@ import {
   loadWallpaper,
   saveWallpaper,
   loadPackChoice,
+  loadPackPicks,
   savePackChoice,
   loadFollowSchedule,
   saveFollowSchedule,
@@ -1608,8 +1609,14 @@ export function useLook(
     }
     // A chosen pack by its gallery key, or by name for a choice saved before
     // keys were stored (#395).
-    const choice = policy === "packs" ? loadPackChoice() : { dark: null, light: null };
-    const packOf = (dark: boolean): ThemePack | null => packByRef(gate.packs, dark ? choice.dark : choice.light) ?? null;
+    const picks = policy === "packs" ? loadPackPicks() : { dark: [], light: [] };
+    const packOf = (dark: boolean): ThemePack | null => {
+      for (const ref of dark ? picks.dark : picks.light) {
+        const pack = packByRef(gate.packs, ref);
+        if (pack) return pack;
+      }
+      return null;
+    };
     const dp = packOf(true);
     const lp = packOf(false);
     const fromPacks = <T,>(f: (p: ThemePack, dark: boolean) => T | null): ModePair<T | null> => ({

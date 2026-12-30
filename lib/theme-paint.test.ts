@@ -804,6 +804,21 @@ describe("visitor theming policy (#335)", () => {
     const renamed = { ...pack, key: "Shore", name: "Beach" };
     expect(themePaint.readStored(storage({ "ctrlcenter:pack": { dark: "Shore" } }), { ...dt, packs: [renamed] }, IDS, true).design).toBe("flat");
   });
+
+  // The one last put on comes first, though it was while everything could be
+  // changed (#1371), and the one picked before that where it's gone.
+  it("resolves the theme last put on under \"packs\", then the one picked there", () => {
+    const dt = { ...DT, policy: "packs", packs: [{ ...pack, key: "a", design: "flat" }, { ...pack, key: "b", design: "paper" }] };
+    const read = (from: unknown, picked?: string) =>
+      themePaint.readStored(storage({ "ctrlcenter:activeTheme": { dark: {}, light: {}, from }, ...(picked ? { "ctrlcenter:pack": { dark: picked } } : {}) }), dt, IDS, true).design;
+    expect(read({ dark: "pack:a" })).toBe("flat");
+    expect(read({ dark: "before:b" })).toBe("paper");
+    expect(read({ dark: "pack:b" }, "a")).toBe("paper");
+    expect(read({ dark: "pack:gone" }, "a")).toBe("flat");
+    // A theme of their own isn't the site's, nor is the other look's.
+    for (const from of [{ dark: "saved:a" }, { dark: "site" }, { light: "pack:a" }, { dark: 1 }, "pack:a", undefined]) expect(read(from), JSON.stringify(from)).toBe("glass");
+    expect(read({ dark: "saved:x" }, "b")).toBe("paper");
+  });
 });
 
 describe("a stored \"none\" over the site default (#395)", () => {

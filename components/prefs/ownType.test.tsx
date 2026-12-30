@@ -134,6 +134,26 @@ describe("a theme without fonts or type settings of its own (#1289)", () => {
   });
 });
 
+// #1371: moving visitors from Everything to Themes only took the site's theme
+// they had on off, though it's one they could pick.
+describe("a site's theme put on while everything could be changed", () => {
+  it("stays on under \"Themes only\", as the site has it, by the page and by the no-flash script alike", () => {
+    const first = show(SITE);
+    act(() => screen.getByText("fonted").click());
+    first.unmount();
+    expect(stored("pack")).toBeNull();
+    const second = show(SITE, "packs");
+    expect(look()).toEqual(["inter", "playfair", { headingCase: "normal" }]);
+    expect(script(SITE, "packs")).toMatchObject({ design: "paper", font: "inter", headingFont: "playfair" });
+    // One picked there is the one from then on.
+    act(() => screen.getByText("plain").click());
+    second.unmount();
+    show(SITE, "packs");
+    expect(look()).toEqual(["jakarta", null, null]);
+    expect(script(SITE, "packs")).toMatchObject({ design: "flat", font: "jakarta" });
+  });
+});
+
 // #1297: a theme can set the density, and it leaves with the theme.
 describe("a theme's density", () => {
   const density = () => screen.getByTestId("density").textContent;

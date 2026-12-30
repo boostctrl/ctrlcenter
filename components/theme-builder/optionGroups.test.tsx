@@ -46,7 +46,7 @@ const SAVED = {
 };
 
 function Tab({ children }: { children: (d: ThemeDraft) => ReactNode }) {
-  return children(useThemeDraft());
+  return children(useThemeDraft(undefined, THEME_PACKS));
 }
 
 function renderTab(tab: (d: ThemeDraft) => ReactNode) {
@@ -183,6 +183,28 @@ describe("the scene in use", () => {
     expect(pick()).toMatch(/your light one has Aurora\.$/);
     await user.click(screen.getByRole("button", { name: "none in light" }));
     expect(pick()).toMatch(/your light one has none\.$/);
+  });
+
+  // #1371: Palette has a theme's own colors first, and nothing marked its own
+  // scene.
+  it("says which scene the theme came with, once it's another", async () => {
+    const user = userEvent.setup();
+    const mariana = THEME_PACKS.find((p) => p.name === "Mariana")!;
+    renderTab((d) => (
+      <>
+        <button type="button" onClick={() => d.applyPack(mariana, "dark")}>
+          put Mariana on
+        </button>
+        <SceneTab d={d} />
+      </>
+    ));
+    const pick = () => screen.getByText(/^Every scene takes your palette's colors/).textContent;
+    await user.click(screen.getByRole("button", { name: "put Mariana on" }));
+    expect(pick()).not.toMatch(/came with/);
+    await user.click(screen.getByRole("button", { name: /^Vellum/ }));
+    expect(pick()).toMatch(/ Mariana came with Abyss\.$/);
+    await user.click(screen.getByRole("button", { name: /^Abyss/ }));
+    expect(pick()).not.toMatch(/came with/);
   });
 
   // #1335: nothing said why it was gone.

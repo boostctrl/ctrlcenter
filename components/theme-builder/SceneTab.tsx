@@ -6,6 +6,7 @@ import {
   MOTION_LEVELS,
   SCENES,
   isDefaultSceneFx,
+  packScene,
   type MotionLevel,
 } from "@/lib/theme";
 import { ChipGroup } from "../ChipGroup";
@@ -44,6 +45,11 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
   const other = editMode === "dark" ? "light" : "dark";
   const otherScene = sceneFor(other);
   const otherHas = otherScene === "none" ? "none" : `${SCENES.find((s) => s.id === otherScene)?.name}${otherScene === scene ? " too" : ""}`;
+  // The one its theme came with, once another is picked (#1371), as Palette has
+  // the theme's own colors to go back to.
+  const from = d.base(editMode);
+  const cameWith = from?.pack ? packScene(from.pack, editMode === "dark") : from?.theme && (editMode === "dark" ? from.theme.scene : from.theme.sceneLight);
+  const ownScene = cameWith && cameWith !== scene ? (cameWith === "none" ? "no scene" : SCENES.find((s) => s.id === cameWith)?.name) : undefined;
   // The scene as designed is an explicit "none", so it holds even when the
   // site default calms or dims the scene (#395).
   const update = (patch: Partial<typeof fx>) => {
@@ -175,7 +181,7 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
       <section aria-labelledby="tb-scene-pick" className="space-y-4">
         <SectionHeading id="tb-scene-pick" eyebrow="Choose a scene">
           Every scene takes your palette&apos;s colors. Still scenes never move. One picked here is for your {editMode} theme alone: your {other}{" "}
-          one has {otherHas}.
+          one has {otherHas}.{ownScene && ` ${(from?.pack ?? from?.theme)?.name} came with ${ownScene}.`}
         </SectionHeading>
         <SceneTiles
           id="tb-scene"

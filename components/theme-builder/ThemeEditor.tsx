@@ -613,8 +613,11 @@ export default function ThemeEditor({
                 {atFoot}
               </p>
             )}
-            <button type="button" onClick={() => void d.copyCode(theme)} className={buttonClasses("ghost", "sm")}>
+            <button type="button" onClick={() => void d.copyTheme(theme, "code")} className={buttonClasses("ghost", "sm")}>
               Copy as code
+            </button>
+            <button type="button" onClick={() => void d.copyTheme(theme, "link")} className={buttonClasses("ghost", "sm")}>
+              Copy as link
             </button>
             <button
               type="button"

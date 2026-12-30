@@ -706,18 +706,18 @@ describe("site default theme by pack key (#446)", () => {
     render(<Picker theme={theme} packs={[...THEME_PACKS]} />);
     screen.getByText("Halftone has new cards and icons since 3.9. The site still has the ones from before, until you change it here. A board or a schedule set to Halftone has the new ones already.");
     screen.getByText("Bloom has new cards since 3.9. Light mode still has the ones from before, until you change it here.");
-    const press = screen.getByRole("button", { name: "Use the new look" });
+    const press = screen.getByRole("button", { name: "Use its new look" });
     press.focus();
     fireEvent.click(press);
     await screen.findByText("Halftone has new cards and icons since 3.9, and the site has them.");
     // Focus stays, on the press that takes it back, and light mode keeps its own theme.
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Use the earlier look" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Use its look from before 3.9" }));
     expect([selected("Default theme"), selected("Light mode look")]).toEqual(["Halftone", "Bloom"]);
-    fireEvent.click(screen.getByRole("button", { name: "Use the new look in light mode" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use its new look in light mode" }));
     await screen.findByText("Bloom has new cards since 3.9, and light mode has them.");
     expect(selected("Light mode look")).toBe("Bloom");
     // Chosen again after another, a theme has its new look, and it's said.
-    fireEvent.click(screen.getByRole("button", { name: "Use the earlier look" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use its look from before 3.9" }));
     await screen.findByText(/^Halftone .* The site still has the ones from before/);
     fireEvent.change(screen.getByRole("combobox", { name: /^Default theme/ }), { target: { value: "Mariana" } });
     expect(screen.queryByText(/^Halftone has new cards/)).toBeNull();

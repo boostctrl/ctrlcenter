@@ -15,6 +15,7 @@ import { savedType, useWornType } from "./theme-builder/wornType";
 import { focusWhereLost } from "./focusWhereLost";
 import ThemeEditor, { ModeSwitch, lookName, type EditTab } from "./theme-builder/ThemeEditor";
 import type { Base } from "./theme-builder/wornTheme";
+import { useLookPrefs } from "./PrefsProvider";
 import type { Mode } from "./prefs/themeApply";
 
 // Your themes (#639), in the admin's Themes pattern (#587): the site's themes
@@ -150,6 +151,7 @@ export default function ThemeBuilder({
   const router = useRouter();
   const d = useThemeDraft(promote, packs, () => router.refresh());
   const { editMode, customThemes } = d;
+  const { themeSchedule } = useLookPrefs();
   const [open, setOpen] = useState<Open | null>(null);
   // Back to a new theme left open, where a look still has it on, once the
   // look's known; and from then on, kept by this page while it's open.
@@ -324,6 +326,8 @@ export default function ThemeBuilder({
   const names = inDark === inLight ? `Dark and light: ${inDark}` : `Dark: ${inDark} · Light: ${inLight}`;
   // A name 3.8.0 cut ends the sentence with its own "…".
   const line = names.endsWith("…") ? names : `${names}.`;
+  // Where the site's look is on, it can change by itself (#1371).
+  const changes = themeSchedule?.follow && (bothLooks || (d.hydrated && !BOTH.every(d.chosenFor)));
   // What Edit is for: the theme whose editor is open, else the one the look
   // being edited is wearing or was made from (#1353), to go on with, save
   // into or go back to; else, a look of your own that came from none, that
@@ -462,7 +466,12 @@ export default function ThemeBuilder({
         <div className="min-w-0 flex-[1_1_16rem] space-y-1">
           <h2 className="text-sm font-semibold text-ink-90">Theme</h2>
           <p className="text-[0.8125rem] leading-relaxed [overflow-wrap:anywhere] text-ink-60">
-            {bothLooks ? "Press a theme to use it, in light and dark alike. My account can give each its own." : <>{line} {before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look. Making one of your own is off on this site.` : "Press a theme to use it, Edit to change it, or New theme to start one from blank."}</>}
+            {bothLooks ? (
+              <>
+                {changes && "This site changes its theme by day and night, until you choose one. "}
+                Press a theme to use it, in light and dark alike. My account can give each its own.
+              </>
+            ) : <>{line} {changes && `The site's changes by day and night: this is its ${themeSchedule.phase === "day" ? "daytime" : "night"} one. `}{before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look. Making one of your own is off on this site.` : "Press a theme to use it, Edit to change it, or New theme to start one from blank."}</>}
           </p>
           {earlier && (
             <button

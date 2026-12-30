@@ -44,7 +44,7 @@ export function PreviewCard({ mode, textSize, icons, tones, onScene = false }: {
       </div>
       {/* The greeting and a section's name are headings on the dashboard,
           so here they're in the theme's heading font too (#823). */}
-      <p className={`${words}type-heading mt-2 text-xl leading-tight font-bold tracking-tight text-fg`} style={HEADING_FACE}>
+      <p className={`${onScene ? "on-page-plain " : ""}type-heading mt-2 text-xl leading-tight font-bold tracking-tight text-fg`} style={HEADING_FACE}>
         <span suppressHydrationWarning>{greeting}</span>
         <span className="gradient-text">!</span>
       </p>

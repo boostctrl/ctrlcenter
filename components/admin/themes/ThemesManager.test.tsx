@@ -566,6 +566,28 @@ describe("Themes: fonts and type settings per look (#1265, #824)", () => {
   }, 30_000);
 });
 
+// #1371: Palette has Original colors first, and nothing marked the scene a
+// theme came with.
+describe("Themes: what the light look and a changed scene go back to", () => {
+  it("says which scene a built-in came with, once it's another, and whose wallpaper light has", async () => {
+    const user = userEvent.setup();
+    mount([{ key: "Mariana", builtin: "Mariana", wallpaper: { src: "/wall.jpg", blur: 0, dim: 0, fit: "cover" } }] as ThemeEntryConfig[]);
+    await user.click(screen.getByRole("button", { name: "Edit Mariana" }));
+    const editor = within(editorOf("Edit Mariana"));
+    expect(editor.queryByText(/came with/)).toBeNull();
+    await user.click(editor.getByRole("button", { name: /^Scene / }));
+    await user.click(editor.getByRole("button", { name: /^Vellum/ }));
+    editor.getByText("Mariana came with the Abyss scene.");
+    await user.click(editor.getByRole("button", { name: /^Abyss/ }));
+    expect(editor.queryByText(/came with/)).toBeNull();
+    const words = "Without one of its own, the light look has dark's.";
+    await user.click(editor.getByRole("tab", { name: /^Fine-tune/ }));
+    expect(editor.queryByText(words)).toBeNull();
+    await user.click(editor.getByRole("button", { name: "light" }));
+    editor.getByText(words);
+  });
+});
+
 describe("Themes: a theme's density (#1297)", () => {
   it("is the site's own until it's set, and can be left to the site again", async () => {
     const user = userEvent.setup();

@@ -11,6 +11,8 @@ import { THEMES_KEY, decodeThemeCode, encodeThemeCode, packFromCustomTheme, them
 import type { SiteThemeTile } from "@/lib/site-theme";
 import { buttonClasses } from "@/lib/buttons";
 import * as downloads from "@/lib/download";
+import { settingsSchema } from "@/lib/schema";
+import { themeWithPack } from "@/lib/theme-schedule";
 import ThemeBuilder from "../ThemeBuilder";
 import { SCENE_ROWS } from "./sceneFamilies";
 
@@ -654,6 +656,65 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     await user.click(within(editor).getByRole("button", { name: "Copy as code" }));
     const copied = decodeThemeCode(await navigator.clipboard.readText());
     expect(copied).toMatchObject({ name: "Lagoon", design: "flat" });
+  });
+
+  // #1371: there was only the code, and Help had the link made by hand.
+  it("copies a theme as a link that offers it, or puts the link in the box where the clipboard's out of reach", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(THEMES_KEY, JSON.stringify([SAVED]));
+    mount();
+    await user.click(within(yours()).getByRole("button", { name: /^Lagoon/ }));
+    await user.click(screen.getByRole("button", { name: "Edit Lagoon" }));
+    const press = () => user.click(within(screen.getByRole("region", { name: "Editing Lagoon" })).getByRole("button", { name: "Copy as link" }));
+    await press();
+    const link = new URL(await navigator.clipboard.readText());
+    expect([link.origin, link.pathname]).toEqual([window.location.origin, "/account"]);
+    expect(decodeThemeCode(link.hash.replace("#theme=", ""))).toMatchObject({ name: "Lagoon", design: "flat" });
+    screen.getByText("Copied a link to “Lagoon”. Whoever opens it here is asked whether to put it on.");
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    await press();
+    screen.getByText("Couldn't reach the clipboard — the link is in the box, ready to copy.");
+    screen.getByDisplayValue(link.href);
+    write.mockRestore();
+  });
+
+  // #1371: nothing here said the site's look changes by itself.
+  it.each([
+    [false, "day", /^Dark and light: [^.]+\. The site's changes by day and night: this is its daytime one\. Press a theme/],
+    [false, "night", /this is its night one\. Press a theme/],
+    [true, "day", /^This site changes its theme by day and night, until you choose one\. Press a theme to use it, in light and dark alike\./],
+  ] as const)("says that the site changes its theme by day and night (in the welcome: %s, %s)", async (bothLooks, phase, words) => {
+    const user = userEvent.setup();
+    const theme = settingsSchema.parse({}).theme;
+    const site = themeWithPack(theme, THEME_PACKS[1]);
+    render(
+      <PrefsProvider
+        defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }}
+        weatherEnabled={false}
+        defaultTheme={site}
+        schedule={{
+          config: { enabled: true, mode: "fixed", day: "Frostbite", night: "Halftone", dayStart: phase === "day" ? "00:00" : "23:59", nightStart: phase === "day" ? "23:59" : "00:00" },
+          base: theme,
+          day: site,
+          night: site,
+          phase,
+          location: { latitude: 0, longitude: 0 },
+          timeZone: "UTC",
+        }}
+      >
+        <ConfirmProvider>
+          <ThemeBuilder packs={THEME_PACKS} policy="all" bothLooks={bothLooks} />
+        </ConfirmProvider>
+      </PrefsProvider>
+    );
+    const line = () => screen.getByRole("heading", { name: "Theme" }).nextElementSibling!.textContent!;
+    await waitFor(() => expect(line()).toMatch(words));
+    if (bothLooks) return;
+    // With a theme of their own for both, it isn't theirs to know.
+    await user.click(within(screen.getByRole("group", { name: "The site's themes" })).getByRole("button", { name: /^Bloom/ }));
+    await user.click(within(screen.getByRole("group", { name: /^Theme for/ })).getByRole("button", { name: "light" }));
+    await user.click(within(screen.getByRole("group", { name: "The site's themes" })).getByRole("button", { name: /^Bloom/ }));
+    expect(line()).toMatch(/^Dark and light: Bloom\. Press/);
   });
 });
 

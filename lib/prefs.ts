@@ -1520,6 +1520,17 @@ export function loadPackChoice(): ModePair<string | null> {
   return loadModePair(PACK_KEY, (v): v is string => typeof v === "string" && v.length > 0 && v.length <= 80);
 }
 
+// The site's themes a reader has under "themes only", for each look, the first
+// that's still there: the one last put on, though it was while they could change
+// everything (#1371: it came off, and could be picked again), then the one
+// picked while themes were all there was, for a browser from before the first
+// was kept. The no-flash script reads the same (theme-paint.ts readStored).
+export function loadPackPicks(): ModePair<string[]> {
+  const [on, picked] = [loadPutOn(), loadPackChoice()];
+  const of = (m: "dark" | "light") => [/^(?:pack|before):(.+)$/.exec(on[m] ?? "")?.[1], picked[m]].filter((ref): ref is string => !!ref);
+  return { dark: of("dark"), light: of("light") };
+}
+
 export function savePackChoice(pair: ModePair<string | null> | null): void {
   saveModePair(PACK_KEY, pair);
 }

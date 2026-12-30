@@ -2904,9 +2904,12 @@ h3,
     transition: all 0.3s ease;
   }
   /* Under a pointer, not after a tap: on a phone the card last touched kept its
-     hover color until the next one was (#1371). As Tailwind's `hover:` is. */
+     hover color until the next one was (#1371). As Tailwind's `hover:` is.
+     Not a panel, a settings card or one that says it doesn't lift: it holds
+     things to press and isn't one, and its edge changed around a whole page of
+     settings as the pointer went in. */
   @media (hover: hover) {
-    .glass-card:hover {
+    .glass-card:hover:not(:where(.settings-card, [class*="[--surface-lift:0px]"])) {
       --refill: color-mix(in srgb, var(--surface-bg-hover) calc(100% * var(--fill-share) * var(--veil)), transparent);
       transform: translateY(var(--surface-lift));
       border-color: var(--surface-border-hover);
@@ -2937,8 +2940,8 @@ h3,
     background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat, repeat;
   }
   @media (hover: hover) {
-    .design-corners .glass-card:hover,
-    .design-corners .glass-card:hover > .glass-card-solid::after {
+    .design-corners .glass-card:hover:not(:where(.settings-card, [class*="[--surface-lift:0px]"])),
+    .design-corners .glass-card:hover:not(:where(.settings-card, [class*="[--surface-lift:0px]"])) > .glass-card-solid::after {
       --mark: var(--surface-mark-hover);
     }
   }
@@ -2971,7 +2974,7 @@ h3,
       );
   }
   @media (hover: hover) {
-    .glass-card:hover > .glass-card-solid {
+    .glass-card:hover:not(:where(.settings-card, [class*="[--surface-lift:0px]"])) > .glass-card-solid {
       --surface-bg: var(--surface-bg-hover);
     }
   }
@@ -2990,7 +2993,7 @@ h3,
     pointer-events: none;
   }
   @media (hover: hover) {
-    .glass-card:hover > .glass-card-solid::after {
+    .glass-card:hover:not(:where(.settings-card, [class*="[--surface-lift:0px]"])) > .glass-card-solid::after {
       box-shadow: var(--surface-edge-hover);
     }
   }

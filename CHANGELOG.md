@@ -31,6 +31,7 @@ here.
 - **Press a story to read it here** (#1431): on a feed card or in Reading it opens on its own page when its text can be read here, and on its site when it can't. *Open stories*, in Preferences, opens them all on their sites.
 - **What's Up Docker** (#1415), as a lighter integration: how many containers it watches, which have an update waiting, and any it couldn't check. An alert can tell you of each new update; it's off until you turn it on.
 - **Paperless-ngx** (#1419), as a lighter integration: how many documents it holds, how many wait in the inbox, how long ago the last one was added, and which imports failed, with an alert for those that's off until you turn it on.
+- **Copy a theme as a link** (#1371): *Copy as link*, in the editor of a theme of yours, makes a link that offers it to whoever opens it on this site.
 
 ### Changed
 
@@ -53,6 +54,7 @@ here.
 - **A tall sun, moon and holidays card lists up to six holidays** (#1261) on a large screen. Its times name their clock where that can't be the place's own, its settings say when no place is chosen, and a kiosk says how much of the moon is lit.
 - **A board template shows its cards before you make the board** (#1294), says whose calendar it takes, and asks who sees Media's tiles. On *Boards & widgets*, the widgets on no board have a list of their own, and *Remove all* clears it.
 - **A pinned app you hide keeps its pin** (#1481): it leaves your favorites while it's hidden, and *Show*, or *Back to the site's layout*, puts it back among them. A card's settings in the layout editor end with *Close*, beside the editor's own *Done*.
+- **The theme builder says more** (#1371): that the site's look changes by day and night, and which scene a theme came with, as Admin's theme editor does now too.
 
 ### Fixed
 
@@ -61,6 +63,7 @@ here.
 - **Reading, and a feed card with pictures**, no longer keep an empty column where none of a feed's pictures load (#1257).
 - **A theme's preview in Admin shows its wallpaper** (#1480), and its scene around the sample card. A new theme says the number it gets where its name is taken, and, signed out, your settings say a change is kept.
 - **A pin or a change of units your account hasn't had yet shows from the start of the next page** (#1362), not a second late. And a first pin made on your phone no longer moves a board while you're using it on another screen.
+- **Moving visitors to *Themes only* keeps the theme they have on** (#1371), where it's one of the site's, and a settings card stays still under the pointer.
 
 ### Security
 
