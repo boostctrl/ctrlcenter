@@ -87,7 +87,9 @@ export default function SkyWidget({
             }`}
           >
             {above && (
-              <div data-rows className={`grid items-center gap-5 ${both ? (holidays.length > 0 ? "@min-[56rem]:col-span-2 @min-[56rem]:grid-cols-2 @min-[56rem]:gap-x-8" : "@min-[34rem]:grid-cols-2 @min-[34rem]:gap-x-8") : ""}`}>
+              // Wide enough for all three, each is larger, in the middle of its
+              // own room (#1261): the sun and the moon were small at one end.
+              <div data-rows className={`grid items-center gap-5 @min-[56rem]:justify-items-center ${both ? (holidays.length > 0 ? "@min-[56rem]:col-span-2 @min-[56rem]:grid-cols-2 @min-[56rem]:gap-x-8" : "@min-[34rem]:grid-cols-2 @min-[34rem]:gap-x-8") : ""}`}>
                 {has("sun") && <Sun sky={{ ...sky, place }} today={today} timezone={timezone} timeFormat={timeFormat} />}
                 {has("moon") && <Moon sky={sky} today={today} />}
               </div>
@@ -119,25 +121,25 @@ function Sun({ sky, today, timezone, timeFormat }: { sky: SkyData; today: string
   const where = skyWhere(sky, timezone, typeof sun !== "string");
   return (
     <div className="flex min-w-0 items-center gap-4 @max-[13rem]:gap-3">
-      <SunGlyph className="@max-[11rem]:hidden" />
+      <SunGlyph className="@max-[11rem]:hidden @min-[56rem]:size-14" />
       <div className="min-w-0 flex-1">
         {typeof sun === "string" ? (
-          <p className="text-sm font-medium text-ink-90">{dayLength(sun)}</p>
+          <p className="text-sm font-medium text-ink-90 @min-[56rem]:text-lg">{dayLength(sun)}</p>
         ) : (
           <>
             <dl className="flex flex-wrap gap-x-6 gap-y-1">
               {(["Sunrise", "Sunset"] as const).map((name, i) => (
                 <div key={name} className="flex flex-col">
-                  <dt className="text-xs text-ink-60">{name}</dt>
-                  <dd className="text-lg leading-tight font-semibold whitespace-nowrap tabular-nums">{clock(sun[i], sky.placeZone, timeFormat)}</dd>
+                  <dt className="text-xs text-ink-60 @min-[56rem]:text-sm">{name}</dt>
+                  <dd className="text-lg leading-tight font-semibold whitespace-nowrap tabular-nums @min-[56rem]:text-2xl">{clock(sun[i], sky.placeZone, timeFormat)}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-1 text-xs text-ink-60">{dayLength(sun)} of daylight</p>
+            <p className="mt-1 text-xs text-ink-60 @min-[56rem]:text-sm">{dayLength(sun)} of daylight</p>
           </>
         )}
         {where && (
-          <p className="truncate text-xs text-ink-55" title={where}>
+          <p className="truncate text-xs text-ink-55 @min-[56rem]:text-sm" title={where}>
             {where}
           </p>
         )}
@@ -152,15 +154,15 @@ function Moon({ sky, today }: { sky: SkyData; today: string }) {
   const next = nextMoonWords(sky.moons, today, sky.placeZone);
   return (
     <div className="flex min-w-0 items-center gap-4 @max-[13rem]:gap-3">
-      <MoonGlyph phase={moon[0]} lit={moon[1]} southern={sky.southern} size={36} className="@max-[11rem]:hidden" />
+      <MoonGlyph phase={moon[0]} lit={moon[1]} southern={sky.southern} size={36} className="@max-[11rem]:hidden @min-[56rem]:size-14" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-ink-90">
+        <p className="text-sm font-medium text-ink-90 @min-[56rem]:text-lg">
           {MOON_PHASES[moon[0]]}
           <span className="font-normal text-ink-60">
             , <span className="whitespace-nowrap">{moon[1]}% lit</span>
           </span>
         </p>
-        {next && <p className="text-xs text-ink-60">{next}</p>}
+        {next && <p className="text-xs text-ink-60 @min-[56rem]:text-sm">{next}</p>}
       </div>
     </div>
   );
