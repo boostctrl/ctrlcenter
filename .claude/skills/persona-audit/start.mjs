@@ -101,6 +101,9 @@ const server = spawn(process.execPath, [path.join(app, "server.js")], {
     NODE_ENV: "production",
     PORT: String(port),
     HOSTNAME: "127.0.0.1",
+    // As the image has it (Dockerfile): with Node's own four, every sample app
+    // could time out at the first check and read as down.
+    UV_THREADPOOL_SIZE: "16",
     CONFIG_PATH: configPath,
     ADMIN_PASSWORD: ADMIN.password,
     TRUSTED_PROXY_HOPS: "0",
