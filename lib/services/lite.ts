@@ -207,6 +207,8 @@ function nameOf(patterns: string[], part: (path: string) => unknown): string | n
 
 // A part of a value, by its path in it.
 const partOf = (value: unknown) => (part: string) => {
+  // A key with a dot in it, as NUT names what a UPS says.
+  if (part.includes(".") && value !== null && typeof value === "object" && Object.hasOwn(value, part)) return (value as Record<string, unknown>)[part];
   const inside = parseLitePath(`$.${part}`);
   return "error" in inside ? undefined : readPath(value, inside)[0];
 };

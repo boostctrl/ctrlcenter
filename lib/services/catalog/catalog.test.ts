@@ -92,6 +92,7 @@ describe("the catalogue of lite integrations", () => {
       healthchecks: 2,
       gatus: 2,
       autobrr: 2,
+      peanut: 2,
     });
     expect(SERVICE_META.autobrr.alertConditions?.[0].after).toEqual({ label: "Alert after (minutes)", minutes: 2, min: 1, max: 1440 });
     // Not for one with nothing that waits.

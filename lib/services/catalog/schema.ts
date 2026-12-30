@@ -54,11 +54,13 @@ const reduce = z.enum(["count", "sum", "max", "min", "first"]);
 // A comparison on a value, written as an operator and a JSON value:
 // `== "error"`, `> 0`, `!= 1`; or `& 3`, which passes when any of those
 // bits is set (a status that is a set of flags); or `in ["a", "b"]`, one of
-// several (#1081).
-const TEST = /^\s*((==|!=|<=|>=|<|>)\s*\S|&\s*\d+\s*$|in\s*\[.+\]\s*$)/;
+// several (#1081); or `has "OB"`, that word among several with spaces between
+// (a UPS's "OB DISCHRG", #1419).
+const TEST = /^\s*((==|!=|<=|>=|<|>)\s*\S|&\s*\d+\s*$|in\s*\[.+\]\s*$|has\s*"[^"\s]+"\s*$)/;
 const test = z.string().regex(TEST, "a test is an operator and a value, e.g. > 0");
 // What each of several values is counted by: a test on the value, or on a
-// path inside it (`.device.archived != true`). A value without that path
+// path inside it (`.device.archived != true`, or `["ups.status"] has "OB"`
+// for a key with a dot in it). A value without that path
 // passes only `!=`. Several tests count a value that passes all of them
 // (`[".archived != true", ".device_status & 3"]`).
 const whereTest = z
@@ -158,7 +160,8 @@ const field = z.object({
 
 // What names each thing a rule counts (#1160), read from inside it: a path in
 // a counted value (`{labels.instance}`), or a label of a counted series
-// (`{service}`), several with what goes between them (`{group}/{name}`), a
+// (`{service}`), several with what goes between them (`{group}/{name}`), a key
+// with a dot in it as it is (`{peanut.device_id}`), a
 // number to two digits with `:2` (`S{season:2}E{episode:2}`). Of several
 // patterns, the first whose every part is there.
 const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2)?\}[^{}]*)+$/, "a pattern of {parts}, e.g. {name}");

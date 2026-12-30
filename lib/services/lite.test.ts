@@ -860,6 +860,20 @@ describe("tests on values", () => {
     expect(mapLiteSnapshot(scrutiny, { summary: healthy }).trouble).toEqual([]);
   });
 
+  // #1419: a UPS's status, "OB DISCHRG" of "ups.status".
+  it("count what has a word among several, by a key with a dot in it", () => {
+    const d = def({
+      requests: { main: { path: "/a" } },
+      health: [{ from: "main", path: "$[*]", reduce: "count", where: '["ups.status"] has "OB"', names: "{ups.name}", test: "> 0", says: "{n} on battery" }],
+    });
+    const said = (...statuses: unknown[]) => mapLiteSnapshot(d, { main: statuses.map((s, i) => ({ "ups.status": s, "ups.name": `ups${i}` })) }).trouble;
+    expect(said("OL CHRG", "OB DISCHRG LB", "LB OB", " OB ")).toMatchObject([{ text: "3 on battery", names: "ups1, ups2, ups3" }]);
+    for (const s of ["OBX", "NOB", "ob", "", null, 3, ["OB"]]) expect(said(s), String(s)).toEqual([]);
+    for (const wrong of ['has ""', 'has "A B"', "has OB", "has"]) expect(parseTest(wrong), wrong).toHaveProperty("error");
+    // A path of parts is still one.
+    expect(mapLiteSnapshot(d, { main: [{ "ups.status": "OB", ups: { name: "by its parts" } }] }).trouble[0].names).toBe("by its parts");
+  });
+
   it("leave a rule whose request didn't answer unread", () => {
     const d = def({
       requests: { main: { path: "/a" }, extra: { path: "/b", optional: true } },

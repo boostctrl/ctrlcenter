@@ -80,9 +80,9 @@ export const hasWildcard = (steps: readonly PathStep[]) => steps.includes(EVERY)
 // too, and means there what it always has. A `.path` before it tests
 // that path inside the value (`.device.archived != true`, for `where`),
 // an item of a list in it included (`.results[-1].success == false`).
-export type Test = { sub: PathStep[] | null } & ({ kind: "compare"; query: JsonQuery } | { kind: "mask"; bits: number } | { kind: "in"; values: (string | number)[] });
+export type Test = { sub: PathStep[] | null } & ({ kind: "compare"; query: JsonQuery } | { kind: "mask"; bits: number } | { kind: "in"; values: (string | number)[] } | { kind: "has"; word: string });
 
-export const INSIDE = /^\.[A-Za-z0-9_$-]+(?:\.[A-Za-z0-9_$-]+|\[-?\d+\])*/;
+export const INSIDE = /^(?:\.[A-Za-z0-9_$-]+|\["[^"\\]+"\])(?:\.[A-Za-z0-9_$-]+|\[-?\d+\]|\["[^"\\]+"\])*/;
 export function parseTest(source: string): Test | { error: string } {
   let rest = source.trim();
   let sub: PathStep[] | null = null;
@@ -100,6 +100,8 @@ export function parseTest(source: string): Test | { error: string } {
     const values = jsonList(list[1]);
     return values ? { sub, kind: "in", values } : { error: 'Say what it can be: in ["a", "b"]' };
   }
+  const word = /^has\s*"([^"\s]+)"$/.exec(rest);
+  if (word) return { sub, kind: "has", word: word[1] };
   const q = parseJsonQuery(`$ ${rest}`);
   if ("error" in q) return q;
   if (q.op === null) return { error: "A test needs an operator" };
@@ -130,6 +132,7 @@ export function passes(test: Test, value: unknown): boolean {
     return n !== null && Number.isInteger(n) && (n & test.bits) !== 0;
   }
   if (test.kind === "in") return (test.values as unknown[]).includes(v);
+  if (test.kind === "has") return typeof v === "string" && v.trim().split(/\s+/).includes(test.word);
   return evaluateJsonQuery(test.query, v);
 }
 

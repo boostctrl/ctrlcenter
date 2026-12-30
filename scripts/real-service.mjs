@@ -1100,7 +1100,41 @@ async function navidromeSetup(name, url) {
   throw new Error("Navidrome never found its songs");
 }
 
+// Four sample UPSes on NUT's own simulator, as nobody has one to plug in here:
+// one on mains, one on a battery that's nearly empty, one whose battery wants
+// replacing, and one whose driver never started.
+const upses = Object.entries({
+  office: "ups.status: OL CHRG\\nbattery.charge: 97\\nbattery.runtime: 2460\\nups.load: 18",
+  rack: "ups.status: OB DISCHRG LB\\nbattery.charge: 14\\nbattery.runtime: 240\\nups.load: 61",
+  cellar: "ups.status: OL RB\\nbattery.charge: 100\\nups.load: 7",
+});
+const NUT = [
+  "cd /etc/nut && mkdir -p /run/nut",
+  ...upses.map(([name, says]) => `printf 'device.model: Example ${name}\\n${says}\\n' > ${name}.dev`),
+  `printf '${[...upses.map(([name]) => name), "garage"].map((name) => `[${name}]\\ndriver=dummy-ups\\nport=${name}.dev\\n`).join("")}' > ups.conf`,
+  "echo 'LISTEN 0.0.0.0' > upsd.conf",
+  ...upses.map(([name]) => `/usr/lib/nut/dummy-ups -a ${name} -u root`),
+  "exec /usr/sbin/upsd -F -u root",
+].join("\n");
+async function peanutSetup(_, url) {
+  const headers = basic("admin", PASS);
+  for (let i = 0; i < 30; i++) {
+    const all = await call(`${url}/api/v1/devices`, { headers }).catch(() => []);
+    if (all.length === upses.length + 1) return { user: "admin", pass: PASS };
+    await sleep(1_000);
+  }
+  throw new Error("PeaNUT never listed the four UPSes");
+}
+
 Object.assign(RECIPES, {
+  peanut: {
+    image: "docker.io/brandawg93/peanut:latest",
+    port: 8074,
+    ready: "/api/ping",
+    env: { WEB_PORT: "8074", WEB_USERNAME: "admin", WEB_PASSWORD: PASS, NUT_HOST: "nut", NUT_PORT: "3493" },
+    beside: { nut: { image: "docker.io/instantlinux/nut-upsd:latest", flags: ["--entrypoint", "sh"], args: ["-c", NUT] } },
+    setup: peanutSetup,
+  },
   navidrome: {
     image: "ghcr.io/navidrome/navidrome:latest",
     port: 4533,
@@ -1487,7 +1521,7 @@ async function main(args) {
     };
     for (const { image } of [recipe, ...beside]) await pull(image);
     if (beside.length) sh("docker", ["network", "create", name]);
-    for (const b of beside) sh("docker", ["run", "-d", "--platform", platform, "--name", b.name, "--network", name, "--network-alias", b.alias, ...envOf(b), b.image]);
+    for (const b of beside) sh("docker", ["run", "-d", "--platform", platform, "--name", b.name, "--network", name, "--network-alias", b.alias, ...envOf(b), ...(b.flags ?? []), b.image, ...(b.args ?? [])]);
     const port = `127.0.0.1:${recipe.port}:${recipe.port}`;
     // A service whose files go in before it first starts is made, given
     // them, then started.

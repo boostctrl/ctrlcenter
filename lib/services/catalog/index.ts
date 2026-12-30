@@ -48,6 +48,7 @@ import { wud } from "./wud";
 import { paperless } from "./paperless";
 import { freshrss } from "./freshrss";
 import { navidrome } from "./navidrome";
+import { peanut } from "./peanut";
 
 export const LITE_IDS = [
   "pihole",
@@ -88,6 +89,7 @@ export const LITE_IDS = [
   "paperless",
   "freshrss",
   "navidrome",
+  "peanut",
 ] as const;
 export type LiteServiceId = (typeof LITE_IDS)[number];
 
@@ -130,6 +132,7 @@ const WRITTEN = {
   paperless,
   freshrss,
   navidrome,
+  peanut,
 } satisfies Record<LiteServiceId, { id: LiteServiceId }>;
 
 export const LITE_CATALOG: Record<LiteServiceId, LiteDefinition> = Object.fromEntries(

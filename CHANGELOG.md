@@ -35,6 +35,7 @@ here.
 - **A story opens where you left off** (#1433), on the device you read it on, and says about how long it takes to read. A screen reader starts at its title, names a picture by its caption, and reads a table's cells with their headers.
 - **FreshRSS** (#1419), as a lighter integration: how many articles are unread, how many feeds it follows and how long ago the last article came in. It signs in with the API password from your FreshRSS profile.
 - **Navidrome** (#1419), as a lighter integration: how many people are listening and to what, by title, the songs in its library and how long ago it last looked for new ones. Any of its users can sign in, admin or not.
+- **PeaNUT** (#1419), as a lighter integration, for the UPS your home lab is on: how full its battery is, its load and how long it would last. An alert can tell you when the power goes; it's off until you turn it on.
 
 ### Changed
 

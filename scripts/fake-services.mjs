@@ -1695,6 +1695,22 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
         };
       if (bare === "/api/ui_settings/") return { user: { id: 3, username: "ctrlcenter" }, settings: { version: "3.6.3" }, permissions: ["view_document", "view_paperlesstask"] };
       return undefined;
+    case "peanut":
+      if (bare === "/api/v1/info") return { name: "peanut", version: "6.5.0", description: "A Tiny Dashboard for Network UPS Tools" };
+      if (bare === "/api/v1/devices") {
+        const ups = (id, model, status, charge, load, runtime) => ({
+          "battery.charge": charge,
+          "battery.runtime": runtime,
+          "device.mfr": "Example",
+          "device.model": model,
+          "device.type": "ups",
+          "ups.load": load,
+          "ups.status": status,
+          ...(query.get("meta") === "true" ? { "peanut.device_id": id, "peanut.server": "nut.home.lan:3493" } : {}),
+        });
+        return [ups("rack", "Rack 1500", "OB DISCHRG", 82, Math.round(34 * drift()), 1_620), ups("office", "Office 700", "OL RB", 100, Math.round(12 * drift()), 2_940)];
+      }
+      return undefined;
     case "navidrome":
       if (bare === "/rest/getScanStatus") return subsonic({ scanStatus: { scanning: false, count: 14_382, folderCount: 1_207, lastScan: iso(now - 46 * MIN), scanType: "quick", elapsedTime: 4_812_000_000 } });
       if (bare === "/rest/getNowPlaying")
@@ -1925,6 +1941,7 @@ function liteService(service, req, res, bare, now) {
       paperless: h.authorization === `Token ${FAKE_KEY}`,
       freshrss: h.authorization === `GoogleLogin auth=${FRESHRSS_TOKEN}`,
       navidrome: true,
+      peanut: basicOk(h),
     }[service];
     if (!ok) return send(res, 401, { error: "Unauthorized" });
     const body = liteBody(service, bare, json, now, query);
@@ -1971,6 +1988,7 @@ const LITE_SERVICES = new Set([
   "paperless",
   "freshrss",
   "navidrome",
+  "peanut",
 ]);
 
 // --- The server ---
@@ -3034,6 +3052,7 @@ export function fakeIntegrations(base) {
     row("paperless", "paperless", "", key),
     row("freshrss", "freshrss", "", login),
     row("navidrome", "navidrome", "", login),
+    row("peanut", "peanut", "", login),
   ];
 }
 
