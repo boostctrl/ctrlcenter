@@ -436,16 +436,24 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       <>
         <P>
           CPU load, memory pressure, and disk fill of whatever runs the
-          app, refreshed on each page load. Show the card from the
+          app, kept current while the page is open. Show the card from the
           home-page layout editor; its title and extra disk rows live in its settings on{" "}
-          <strong>Admin → Boards &amp; widgets</strong>.
+          <strong>Admin → Boards &amp; widgets</strong>, and so does what
+          it <strong>Shows</strong>: the load average, the CPU&apos;s
+          temperature, the network in and out, and the uptime are there to
+          switch on. The temperature is left out where the server has no
+          sensor for it that CtrlCenter can read, as in most virtual
+          machines.
         </P>
         <P>
           The card names what it measures, because the two are genuinely
           different. In a container (the usual Docker install) it reads{" "}
           <em>this container&apos;s</em> CPU and memory against its
-          configured limits — a container can&apos;t see the rest of the
-          machine, and the card won&apos;t pretend it does. Run directly on
+          configured limits, and its own network: a container can&apos;t
+          see the rest of the machine&apos;s, and the card won&apos;t
+          pretend it does. The load, the temperature and the uptime are the
+          whole machine&apos;s even there, and the line under them says
+          which is whose. Run directly on
           a machine and it reads the whole host. To get host numbers from
           inside a container, add{" "}
           <code>/proc:/host/proc:ro</code> to its <code>volumes:</code> and

@@ -27,7 +27,7 @@ import { fetchFeeds, knownFeedTitle } from "../feed";
 import { pictureSrc } from "../feed-picture";
 import { cardForecast, fetchForecast, fetchWeather } from "../weather";
 import { readSky } from "../sky-load";
-import { collectSystemStats, type SystemStats } from "../system-stats";
+import { collectSystemStats, statsShown, type SystemStats } from "../system-stats";
 import { greetingFor, hourIn, shortDate } from "../datetime";
 import { getCalendarAuth, getFigureApps, getSiteConfig } from "../config";
 import { attentionIntegrations, attentionLines, readForAttention } from "./attention";
@@ -390,7 +390,7 @@ export async function loadSystemStats(ctx: NumbersContext): Promise<{ systemStat
   const systemStats: Record<string, SystemStats | null> = {};
   await Promise.all(
     shownOf(ctx, "systemStats").map(async (w) => {
-      systemStats[w.id] = await collectSystemStats(w.disks);
+      systemStats[w.id] = await statsShown(await collectSystemStats(w.disks), w.parts);
     })
   );
   return { systemStats };

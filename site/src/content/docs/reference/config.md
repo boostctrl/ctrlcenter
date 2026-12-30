@@ -301,7 +301,7 @@ widgets:
 | `feed` | `title`, `urls`, `count`, `summaries`, `pictures`, `reading` (on the Reading page: `shown`, `noPictures` or `hidden`) |
 | `countdown` | `title`, `items` with a `label` and a `date` |
 | `worldClocks` | `title`, `items` with a `label` and a `timeZone`, `seconds` |
-| `systemStats` | `title`, `disks` with a `label` and a `path` |
+| `systemStats` | `title`, `parts` (any of `cpu`, `load`, `temperature`, `memory`, `disks`, `network` and `uptime`; `cpu`, `memory` and `disks` unless you say), `disks` with a `label` and a `path` |
 | `mediaAdded`, `mediaEpisodes`, `mediaFilms` ([the Media page's](#the-media-page) rows as cards) | None |
 | `integration` | `integration` (its `id`), `visibility` (`admin`, `members` or `public`), `view` (`glance`, its tile, or [`list`](#an-integrations-list)) |
 | `sensors` (what entities of a Home Assistant say) | `title`, `integration` (its `id`), `entities` (up to 12, in order: each an `id`, such as `lock.front_door`, and a `name` of your own if you like), `visibility` (`admin`, unless you say `members` or `public`: whoever sees the card sees every state on it, a lock's too) |

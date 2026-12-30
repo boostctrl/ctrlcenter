@@ -15,7 +15,7 @@
 // No "use client": the server builds these, and only the rows reach a page.
 import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState } from "@/lib/monitor-state";
-import { formatBytes, formatUnraidSize, formatUnraidUse } from "@/lib/format";
+import { formatBytes, formatUnraidSize, formatUnraidUse, uptimeLabel } from "@/lib/format";
 import { LISTING_IDS, PLAYING_IDS, type ServiceId } from "@/lib/services/ids";
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
 import type { ArrUpcomingItem } from "@/lib/services/arr";
@@ -91,11 +91,7 @@ const words = (parts: (string | null | false | undefined)[]): string[] => parts.
 const line = (parts: (string | null | false | undefined)[]): string | undefined => words(parts).join(" · ") || undefined;
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function uptime(secs: number): string {
-  const d = Math.floor(secs / 86_400);
-  const h = Math.floor((secs % 86_400) / 3600);
-  return `up${NBSP}${d > 0 ? `${d}d${NBSP}${h}h` : `${h}h${NBSP}${Math.floor((secs % 3600) / 60)}m`}`;
-}
+const uptime = (secs: number): string => `up${NBSP}${uptimeLabel(secs)}`;
 function ago(at: number, now: number): string {
   const hours = Math.max(0, Math.round((now - at) / 3_600_000));
   if (hours < 1) return "just now";

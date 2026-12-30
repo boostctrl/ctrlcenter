@@ -22,6 +22,7 @@ export function whyBlank(w: WidgetInstance): string | null {
     case "api":
       return w.url.trim() === "" ? "It has no address yet." : null;
     case "sky":
+    case "systemStats":
       return w.parts.length === 0 ? "Nothing on it is switched on." : null;
     default:
       return null;

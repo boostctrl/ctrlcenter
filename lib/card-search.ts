@@ -23,7 +23,7 @@ const HELP: Record<WidgetType, { topic: string; section?: string; words?: string
   feed: { topic: "boards", section: "rss-feed-card", words: "news headlines" },
   countdown: { topic: "boards", section: "countdown-card" },
   worldClocks: { topic: "boards", section: "world-clocks-card", words: "time zones" },
-  systemStats: { topic: "boards", section: "system-stats-card", words: "cpu memory disk" },
+  systemStats: { topic: "boards", section: "system-stats-card", words: "cpu memory disk load average temperature network uptime" },
   integration: { topic: "boards", section: "integration-tiles", words: "service" },
   sensors: { topic: "boards", section: "home-assistant-sensors-card", words: "hass entities temperature humidity doors locks motion" },
   api: { topic: "boards", section: "api-widgets" },

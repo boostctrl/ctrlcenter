@@ -10,7 +10,7 @@
 
 import { DAY_MS, dayKeyAt, eventDayKey, eventOverAt, type CalendarEvent } from "./calendar";
 import { formatInZone, isCalendarDate, normalizeIntlSpaces, timeOpts, type TimeFormat } from "./datetime";
-import { formatBytes } from "./format";
+import { formatBytes, formatSpeed } from "./format";
 import type { AppStatus } from "./status";
 import type { CurrentWeather } from "./weather";
 import type { WidgetType } from "./layout";
@@ -750,7 +750,8 @@ export function sensorNumbers(title: string, { rows, note }: SensorsView, clock:
 // processor" (#905: it alone said its card's title there, "This server", as
 // if the memory and the disks beside it were some other machine's). Not its
 // cores: a signed-out kiosk would be told the server's size, which no other
-// public card says.
+// public card says. The rest (#1234) each as itself: the load's last minute,
+// and what comes in and goes out as two.
 export function statNumbers(title: string, stats: SystemStats | null): AmbientNumber[] {
   const card = title.trim() || "System stats";
   if (!stats) return [{ name: card, ...UNREAD }];
@@ -758,6 +759,8 @@ export function statNumbers(title: string, stats: SystemStats | null): AmbientNu
   const of = (used: number, total: number) => `${formatBytes(used)} of ${formatBytes(total)}`;
   const out: AmbientNumber[] = [];
   if (stats.cpu) out.push({ name: "CPU", value: stats.cpu.percent.toFixed(0), unit: "%", detail: "of the processor" });
+  if (stats.load) out.push({ name: "Load", value: stats.load.one.toFixed(2), detail: "over the last minute" });
+  if (stats.temperature) out.push({ name: "CPU temperature", value: String(Math.round(stats.temperature.celsius)), unit: "°C" });
   if (stats.memory && stats.memory.totalBytes > 0)
     out.push({
       name: "Memory",
@@ -767,6 +770,17 @@ export function statNumbers(title: string, stats: SystemStats | null): AmbientNu
     });
   for (const d of stats.disks) {
     if (d.totalBytes > 0) out.push({ name: d.label, value: share(d.usedBytes, d.totalBytes), unit: "%", detail: of(d.usedBytes, d.totalBytes) });
+  }
+  if (stats.network) {
+    for (const [name, pace] of [["Network in", stats.network.inPerSecond], ["Network out", stats.network.outPerSecond]] as const) {
+      const [value, unit] = formatSpeed(pace).split(" ");
+      out.push({ name, value, unit });
+    }
+  }
+  if (stats.uptime) {
+    const { seconds } = stats.uptime;
+    const [n, unit] = seconds >= 86_400 ? [seconds / 86_400, "day"] : seconds >= 3600 ? [seconds / 3600, "hour"] : [seconds / 60, "minute"];
+    out.push({ name: "Uptime", value: String(Math.floor(n)), unit: `${unit}${Math.floor(n) === 1 ? "" : "s"}` });
   }
   return out.length > 0 ? out : [{ name: card, ...UNREAD }];
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { TruenasApp, TruenasDetail as TruenasDetailData, TruenasDisk, TruenasPool, TruenasPoolDetail } from "@/lib/services/truenas";
-import { formatBytes } from "@/components/widgets/SystemStatsWidget";
+import { formatBytes, uptimeLabel } from "@/lib/format";
 import { useNow } from "@/components/useNow";
 import {
   Donut,
@@ -67,12 +67,6 @@ function heat(d: TruenasDisk): { tone: Tone | undefined; ratio: number } {
   const t = d.temperature ?? 0;
   const [warn, hot, top] = d.kind === "SSD" ? [60, 70, 85] : [45, 55, 65];
   return { tone: t >= hot ? "down" : t >= warn ? "warn" : undefined, ratio: Math.min(1, t / top) };
-}
-
-function uptimeLabel(secs: number): string {
-  const d = Math.floor(secs / 86400);
-  const h = Math.floor((secs % 86400) / 3600);
-  return d > 0 ? `${d}d ${h}h` : `${h}h ${Math.floor((secs % 3600) / 60)}m`;
 }
 
 function PoolRow({ pool, scan, now }: { pool: TruenasPool; scan?: TruenasPoolDetail["scan"]; now: number | null }) {

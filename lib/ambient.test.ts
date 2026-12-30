@@ -609,6 +609,17 @@ describe("large numbers", () => {
       { name: "Memory", value: "25", unit: "%", detail: "4.0 GiB of 16 GiB" },
       { name: "Data", value: "25", unit: "%", detail: "50 GiB of 200 GiB" },
     ]);
+    // And the rest of its rows, where it has them (#1234).
+    const more = { load: { one: 0.5, five: 1, fifteen: 2, host: true }, temperature: { celsius: 51.6 }, network: { inPerSecond: 1.5 * 1024 ** 2, outPerSecond: 0, host: true } };
+    const numbers = (seconds: number) => statNumbers("", { source: "host", cpu: null, memory: null, disks: [], ...more, uptime: { seconds, host: true } });
+    expect(numbers(3 * 86_400 + 5)).toEqual([
+      { name: "Load", value: "0.50", detail: "over the last minute" },
+      { name: "CPU temperature", value: "52", unit: "°C" },
+      { name: "Network in", value: "1.5", unit: "MiB/s" },
+      { name: "Network out", value: "0", unit: "B/s" },
+      { name: "Uptime", value: "3", unit: "days" },
+    ]);
+    expect([numbers(3700), numbers(59)].map((n) => `${n.at(-1)!.value} ${n.at(-1)!.unit}`)).toEqual(["1 hour", "0 minutes"]);
     // Not how many cores: a signed-out kiosk isn't told the server's size.
     const cpu = (cores: number) => statNumbers("This server", { source: "container", cpu: { percent: 5, cores }, memory: null, disks: [] })[0].detail;
     expect(cpu(1.5)).toBe("of the processor");

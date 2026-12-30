@@ -2582,7 +2582,7 @@ async function addBoards() {
       // check looks for the only one.
       { id: "look-weather", type: "weather", look: { fill: "none", accent: "sky" } },
       { id: "look-notes", type: "notes", title: "Bare", content: "- Bay 3 is ours.\n- [The rota](https://example.com)", look: { fill: "none", border: "none", accent: "rose", title: "large" } },
-      { id: "look-server", type: "systemStats", title: "Server", disks: [], look: { fill: "solid", border: "none", accent: "amber", title: "small" } },
+      { id: "look-server", type: "systemStats", title: "Server", parts: ["cpu", "load", "temperature", "memory", "disks", "network", "uptime"], disks: [], look: { fill: "solid", border: "none", accent: "amber", title: "small" } },
       { id: "look-sky", type: "sky", title: "", parts: ["sun", "moon", "holidays"], look: { fill: "glass", accent: "emerald" } },
     ],
   });

@@ -13,7 +13,7 @@ import {
   parityTimeLeft,
   unraidProblemList,
 } from "@/lib/services/unraid-health";
-import { formatUnraidSize, formatUnraidUse } from "@/lib/format";
+import { formatUnraidSize, formatUnraidUse, uptimeLabel } from "@/lib/format";
 import { useNow } from "@/components/useNow";
 import { useConfirm } from "@/components/admin/Confirm";
 import { diskHeat, durationLabel, fullness, parityPill, stoppedAt } from "../unraid-words";
@@ -57,12 +57,6 @@ const bytes = (n: number) => formatUnraidUse(n).replace(" ", NBSP);
 // "9h ago", kept together the same way.
 const since = (at: number, now: number) => ago(at, now).replace(" ", NBSP);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-function uptimeLabel(secs: number): string {
-  const d = Math.floor(secs / 86400);
-  const h = Math.floor((secs % 86400) / 3600);
-  return d > 0 ? `${d}d${NBSP}${h}h` : `${h}h${NBSP}${Math.floor((secs % 3600) / 60)}m`;
-}
 
 const VM_STATES: Record<string, { tone: Tone; label: string }> = {
   RUNNING: { tone: "up", label: "Running" },

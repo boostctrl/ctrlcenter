@@ -253,7 +253,8 @@ describe("siteSearch for an admin", () => {
     expect(admin.results).toMatchObject([{ label: "Status card", meta: "Help", href: "/help/boards#status-card", newTab: false }]);
     // And by what else a card is called.
     const found = (q: string) => siteSearch(q, { ...index, admin: { first: false } })[0].results.map((r) => r.label);
-    for (const [q, card] of [["news card", "RSS feed card"], ["apps card", "Applications card"], ["month card", "Calendar card"], ["uptime card", "Status card"]]) expect(found(q), q).toEqual([card]);
+    for (const [q, card] of [["news card", "RSS feed card"], ["apps card", "Applications card"], ["month card", "Calendar card"]]) expect(found(q), q).toEqual([card]);
+    expect(found("uptime card")).toEqual(["Status card", "System stats card"]);
     expect(found("media card").sort()).toEqual(["Added lately card", "Films coming card", "This week’s episodes card"]);
     expect(found("empty board")[0]).toBe("Add a board");
     // After the settings of the same name, and an admin's alone.

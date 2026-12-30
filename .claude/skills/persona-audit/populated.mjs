@@ -159,7 +159,7 @@ export function populatedConfig(base) {
     },
     { id: "family", type: "calendar", url: sources.calendar.ordinary },
     { id: "news", type: "feed", title: "Local news", urls: [sources.news.ordinary], pictures: true },
-    { id: "server", type: "systemStats", title: "This server", look: { accent: "emerald", title: "large" } },
+    { id: "server", type: "systemStats", title: "This server", parts: ["cpu", "load", "temperature", "memory", "disks", "network", "uptime"], look: { accent: "emerald", title: "large" } },
     { id: "sonarr-tile", type: "integration", integration: "sonarr", visibility: "public" },
     // Lighter ones, with their day's line (#1441): for everyone, and with a
     // problem to count for anyone signed in.

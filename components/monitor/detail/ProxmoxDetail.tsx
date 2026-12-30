@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ProxmoxBackup, ProxmoxDetail as ProxmoxDetailData, ProxmoxGuest, ProxmoxNode, ProxmoxStorage, ProxmoxTask } from "@/lib/services/proxmox";
 import { PROXMOX_BACKUP_LIMIT, PROXMOX_FULL, PROXMOX_TASK_DAYS, backupOf, backupsNotRead, proxmoxBackupsUnsure, clusterUse, guestId, haFailed, proxmoxProblemList, storageFull, storageName } from "@/lib/services/proxmox-health";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, uptimeLabel } from "@/lib/format";
 import { useNow } from "@/components/useNow";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { Dot, EmptyRow, GlyphBubble, List, MoreButton, Pill, Row, Section, Stat, StatGrid, UsageBar, ago, clock, useMounted, type Tone } from "../kit";
@@ -29,12 +29,6 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // What isn't watched as it wasn't read: worth a look, in amber (#651's
 // try-out: a token that could read nothing of it looked healthy).
 const amber = (s: string) => <span className="text-status-warning">{s}</span>;
-
-function uptimeLabel(secs: number): string {
-  const d = Math.floor(secs / 86400);
-  const h = Math.floor((secs % 86400) / 3600);
-  return d > 0 ? `${d}d${NBSP}${h}h` : `${h}h${NBSP}${Math.floor((secs % 3600) / 60)}m`;
-}
 
 // How full a storage is, as a tone: past 90% it's urgent, past 80% it
 // needs a look.

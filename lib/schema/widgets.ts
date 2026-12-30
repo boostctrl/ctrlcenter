@@ -123,6 +123,12 @@ export type WorldClocksConfig = z.infer<typeof worldClocksSchema>;
 // imports lib/config, which imports this file — the constant would cycle.
 export const MAX_STAT_DISKS = 8;
 
+// The rows a System stats card can have (#1234), in their order on it, and
+// those it always had, which it has unless it's set otherwise.
+export const STAT_PARTS = ["cpu", "load", "temperature", "memory", "disks", "network", "uptime"] as const;
+export type StatPart = (typeof STAT_PARTS)[number];
+const FIRST_STAT_PARTS: StatPart[] = ["cpu", "memory", "disks"];
+
 // System Stats widget: CPU / memory / disk usage of the machine (or container)
 // running the app. The metrics themselves come from lib/system-stats.ts at
 // render time; the config carries only the card title and the admin's extra
@@ -135,6 +141,7 @@ export const systemStatsDiskSchema = z.object({
 });
 export const systemStatsSchema = z.object({
   title: z.string().default("System stats"),
+  parts: lenientArray(z.enum(STAT_PARTS)).optional().default([...FIRST_STAT_PARTS]),
   disks: lenientArray(systemStatsDiskSchema).default([]),
 });
 export type SystemStatsConfig = z.infer<typeof systemStatsSchema>;

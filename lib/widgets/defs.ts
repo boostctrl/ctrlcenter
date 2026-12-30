@@ -207,12 +207,12 @@ export const WIDGET_DEFS = [
   {
     id: "systemStats",
     label: "System stats",
-    blurb: "CPU, memory and disk use of this server.",
+    blurb: "CPU, memory and disk use of this server, and its load, temperature, network and uptime if you like.",
     span: 8,
     hidden: true,
     titled: true,
     sized: true,
-    empty: "System stats couldn't be read on this server — check the server logs.",
+    empty: "Nothing on it is switched on, or it couldn't be read on this server: check the server logs.",
   },
   // A service from Admin → Integrations as a tile, the same one that page
   // shows (#301). No stock instance: the admin adds one per

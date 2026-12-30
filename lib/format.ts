@@ -52,6 +52,13 @@ export function formatSpeed(bytesPerSecond: number): string {
   return `${formatBytes(bytesPerSecond)}/s`;
 }
 
+// How long something has been up: "12d 4h", "4h 10m", on one line.
+export function uptimeLabel(seconds: number): string {
+  const d = Math.floor(seconds / 86_400);
+  const h = Math.floor((seconds % 86_400) / 3600);
+  return d > 0 ? `${d}d\u00a0${h}h` : `${h}h\u00a0${Math.floor((seconds % 3600) / 60)}m`;
+}
+
 // Compact remaining time: "1h 20m", "12m", "45s".
 export function formatEta(seconds: number): string {
   if (seconds >= 3600) {
