@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
-import { Button, Hint, ListPanel, TextField, subCardClasses } from "./ui";
+import { EmptyState, Loading } from "@/components/kit/states";
+import { Button, ListPanel, TextField, subCardClasses } from "./ui";
 import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { apiErrorMessage } from "./apiError";
@@ -119,11 +120,11 @@ export default function Passkeys({ onCount }: { onCount?: (count: number) => voi
     await load();
   }
 
-  if (!data) return <Hint>Loading…</Hint>;
+  if (!data) return <Loading what="your passkeys" rows={2} shape="rows" />;
   return (
     <div className="flex flex-col gap-3">
       {data.passkeys.length === 0 ? (
-        <Hint>No passkeys yet.</Hint>
+        <EmptyState inset title="No passkeys yet" />
       ) : (
         <ListPanel>
           {data.passkeys.map((p) => (

@@ -6,6 +6,7 @@ import { onABoard, type AppItem, type Group, type Integration, type WidgetInstan
 import type { ResolvedSets } from "@/lib/permissions";
 import { tileChoices } from "@/lib/services/ids";
 import { checkSignature } from "@/lib/status";
+import { EmptyState } from "@/components/kit/states";
 import Icon from "@/components/Icon";
 import { StateDot } from "@/components/StatusTimeline";
 import { buttonClasses } from "@/lib/buttons";
@@ -566,9 +567,9 @@ export default function AppsManager({
           </div>
         )}
         {apps.length === 0 && target?.kind !== "new" && (
-          <p className="px-3 py-6 text-sm text-ink-50">No apps yet. Add your first one.</p>
+          <EmptyState inset title="No apps yet">Add your first one.</EmptyState>
         )}
-        {apps.length > 0 && shown.length === 0 && <p className="px-3 py-6 text-sm text-ink-50">No apps match the filter.</p>}
+        {apps.length > 0 && shown.length === 0 && <EmptyState inset title="No apps match the filter" />}
         {shown.map((app) => {
           const index = apps.indexOf(app);
           if (app.id === openId) return <div key={app.id}>{editorNode}</div>;

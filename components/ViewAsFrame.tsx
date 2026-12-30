@@ -8,6 +8,8 @@ import { viewAsHref, viewedAs } from "@/lib/what-they-see";
 import { NoPrefsOfTheirs } from "@/components/PrefsProvider";
 import { ViewAsAccount } from "@/components/SiteHref";
 import ViewAsBar from "@/components/ViewAsBar";
+import SitePage from "@/components/kit/SitePage";
+import { EmptyState } from "@/components/kit/states";
 import BottomBar from "@/components/site-bar/BottomBar";
 import type { MenuPlace } from "@/components/site-bar/SiteBarClient";
 
@@ -164,12 +166,11 @@ export function NotTheirs({ pub, current }: { pub: PublicConfig; current: string
       : ["Not one of theirs", <>{label} can&apos;t open this page: for them, it isn&apos;t there. {boardNote}Their boards and pages are in the bar above.</>];
   return (
     <ViewAsFrame pub={pub} current={current}>
-      <main id="main-content" tabIndex={-1} className="flex min-h-[60vh] flex-col items-center justify-center gap-6 px-6">
-        <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
-          <h1 className="text-2xl font-bold">{title}</h1>
-          <p className="text-sm text-ink-80">{said}</p>
-        </div>
-      </main>
+      <SitePage width="text">
+        <EmptyState as="h1" title={title}>
+          <p>{said}</p>
+        </EmptyState>
+      </SitePage>
     </ViewAsFrame>
   );
 }

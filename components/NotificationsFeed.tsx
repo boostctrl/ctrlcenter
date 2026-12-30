@@ -6,6 +6,7 @@ import { buttonClasses } from "@/lib/buttons";
 import { formatInZone, normalizeIntlSpaces, timeOpts, withZone } from "@/lib/datetime";
 import type { FeedEntry, FeedKind } from "@/lib/member-notifications";
 import { PageHeader } from "./kit/SitePage";
+import { EmptyState } from "./kit/states";
 import { useLocalePrefs } from "./PrefsProvider";
 import { NOTIFICATIONS_READ } from "./site-bar/Bell";
 import { useMounted } from "./monitor/kit/time";
@@ -85,19 +86,20 @@ export default function NotificationsFeed({ feed: initial, readAt, following }: 
         </p>
       )}
       {feed.length === 0 ? (
-        <div className="glass-card flex flex-col items-center gap-3 px-6 py-14 text-center [--surface-lift:0px]">
-          <h2 className="text-lg font-semibold">Nothing yet</h2>
-          <p className="max-w-md text-sm text-ink-60">
-            {following === 0
-              ? "You don't follow any apps yet. Pick the ones you rely on, and when one goes down or comes back, it shows here."
-              : "When an app you follow goes down or comes back, or the site has maintenance or an announcement, it shows here."}
-          </p>
-          {following === 0 && (
-            <Link href={CHOOSE} className={buttonClasses("primary", "sm")}>
-              Pick apps to follow
-            </Link>
-          )}
-        </div>
+        <EmptyState
+          title="Nothing yet"
+          action={
+            following === 0 && (
+              <Link href={CHOOSE} className={buttonClasses("primary", "sm")}>
+                Pick apps to follow
+              </Link>
+            )
+          }
+        >
+          {following === 0
+            ? "You don't follow any apps yet. Pick the ones you rely on, and when one goes down or comes back, it shows here."
+            : "When an app you follow goes down or comes back, or the site has maintenance or an announcement, it shows here."}
+        </EmptyState>
       ) : (
         <ul className="glass-card divide-y divide-fg/[0.07] [--surface-lift:0px]">
           {feed.map((e) => {

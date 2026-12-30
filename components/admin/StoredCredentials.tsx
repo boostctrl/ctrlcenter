@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Loading } from "@/components/kit/states";
 import { Button, Hint } from "./ui";
 import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
@@ -62,7 +63,7 @@ export default function StoredCredentials({ onChange }: { onChange: () => void }
     }
   }
 
-  if (!status) return <Hint>Loading…</Hint>;
+  if (!status) return <Loading what="the stored credentials" />;
   const total = status.encrypted + status.plaintext + status.unreadable;
   const where =
     status.source === "env"

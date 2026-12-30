@@ -10,6 +10,7 @@ import { createContext, useContext } from "react";
 import type { IntegrationTile } from "@/lib/widgets/integration-tiles";
 import Complication from "@/components/monitor/Complication";
 import IntegrationList from "@/components/monitor/IntegrationList";
+import { Bone, Loading } from "../kit/states";
 import SectionTitle from "../SectionTitle";
 
 const Wide = createContext(false);
@@ -41,16 +42,18 @@ export function IntegrationPending({ label, list }: { label: string; list: boole
       <section aria-busy="true">
         <SectionTitle>{label}</SectionTitle>
         <div className="glass-card min-h-[15rem] p-6">
-          <p className="text-sm text-ink-50">Loading…</p>
+          <Loading live={false} />
         </div>
       </section>
     );
   return (
     <div role="group" aria-label={label} aria-busy="true" className="glass-card flex min-h-[7rem] w-full items-center gap-4 p-4">
       <span aria-hidden className="h-16 w-16 shrink-0 rounded-full border-[2.5px] border-fg/10" />
-      <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-2">
         <span className="truncate text-[11px] font-medium tracking-wide text-ink-40 section-label">{label}</span>
-        <span className="text-sm text-ink-50">Loading…</span>
+        <Loading live={false} rows={1} className="max-w-40">
+          <Bone className="h-3" />
+        </Loading>
       </span>
     </div>
   );

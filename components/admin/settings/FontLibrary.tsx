@@ -11,6 +11,7 @@ import { MAX_FONT_NAME, MAX_UPLOADED_FONTS, type UploadedFontConfig } from "@/li
 import { listed } from "@/lib/reading";
 import { MAX_FONT_BYTES, NOT_WOFF2_NAME, uploadSizeProblem } from "@/lib/upload-limits";
 import type { ThemePack } from "@/lib/theme";
+import { Loading } from "@/components/kit/states";
 import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { apiErrorMessage } from "../apiError";
@@ -87,7 +88,7 @@ export function FontLibrary({ theme, themePacks }: { theme: SettingsDraft["theme
           {error}
         </p>
       )}
-      {items === null && !error && <p className="text-xs text-ink-60">Loading…</p>}
+      {items === null && !error && <Loading what="the fonts" rows={2} shape="rows" />}
       {items && items.length > 0 && (
         <ul aria-label="Uploaded fonts" className="space-y-2">
           {items.map((f) => (

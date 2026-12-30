@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { PublicConfig } from "@/lib/api-auth";
+import { buttonClasses } from "@/lib/buttons";
 import { feedTargets, fetchFeeds } from "@/lib/feed";
 import { feedId } from "@/lib/feed-id";
 import { pictureSrc } from "@/lib/feed-picture";
@@ -11,6 +12,7 @@ import { READING_PER_FEED, READING_WAIT_MS, readingItems, type ReadingSource } f
 import { within } from "@/lib/widgets/load";
 import ReadingList from "@/components/reading/ReadingList";
 import SitePage, { PageHeader } from "@/components/kit/SitePage";
+import { EmptyState } from "@/components/kit/states";
 
 // The reading page (#841), beside /weather and /calendar: every feed widget
 // shown on a board this visitor can open, their stories together, newest
@@ -58,21 +60,21 @@ export default async function ReadingPage({ pub, bar }: { pub: PublicConfig; bar
       {widgets.length === 0 ? (
         // Adding a feed is an admin's to do; anyone else is told only
         // that there's nothing here.
-        <p className="text-ink-60">
-          There&apos;s nothing to read here yet.
-          {pub.isAdmin && (
-            <>
-              {" "}
-              {activeFeeds(config, viewer).length > 0
-                ? "Your boards' feed cards are all kept off this page. Change a card's On the Reading page setting, in"
-                : "Put an RSS feed widget on a board, in"}{" "}
-              <Link href="/admin/boards" className="underline hover:text-ink-80">
-                Boards &amp; widgets
+        <EmptyState
+          title="There's nothing to read here yet"
+          action={
+            pub.isAdmin && (
+              <Link href="/admin/boards" className={buttonClasses("primary", "sm")}>
+                Open Boards &amp; widgets
               </Link>
-              .
-            </>
-          )}
-        </p>
+            )
+          }
+        >
+          {pub.isAdmin &&
+            (activeFeeds(config, viewer).length > 0
+              ? "Your boards' feed cards are all kept off this page. Change a card's On the Reading page setting."
+              : "Put an RSS feed widget on a board, and its stories come here too.")}
+        </EmptyState>
       ) : (
         <ReadingList reading={reading} now={now} admin={pub.isAdmin} />
       )}

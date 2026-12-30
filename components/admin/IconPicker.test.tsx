@@ -105,7 +105,7 @@ describe("CtrlCenter's own logo in the icon picker", () => {
   it("is offered while the icon set's list loads, and when it can't be had", async () => {
     iconList.load = () => new Promise(() => {});
     const { unmount } = render(<IconPicker onPick={() => {}} onClose={() => {}} />);
-    screen.getByText("Loading icons…");
+    screen.getByText("Loading the icons…");
     expect(within(screen.getByRole("group", { name: "Icon library" })).getByTitle("CtrlCenter")).toBeTruthy();
     unmount();
 

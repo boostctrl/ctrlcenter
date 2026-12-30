@@ -26,6 +26,7 @@ here.
 - **Some 800 more icons to pick from** (#1370): those the icon set has only as a PNG, such as Ghost, Code Server, Organizr and Wireshark. An app named after one gets it, in setup, an import and discovery too.
 - **Sonarr's and Radarr's cards say when downloads are stuck** (#1475), and so do the Overview and *Needs a look*. An app's card can show how many, with the queue, what's missing and the free space (#1486).
 - **An app's figures are easier to set up and read** (#1486): the editor shows what each says now and lets you order them. Anyone but an admin reads why a card's dot is amber, a favorite says it too, and a folded group counts those that need a look.
+- **What's empty says what to do next** (#1427), in one card with its button, on every page and in the admin's lists. What's still loading keeps its room, so less of a page jumps as it comes in.
 
 ### Fixed
 

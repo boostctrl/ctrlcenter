@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { PublicConfig } from "@/lib/api-auth";
+import { buttonClasses } from "@/lib/buttons";
 import { fetchForecast } from "@/lib/weather";
 import WeatherDetails from "@/components/WeatherDetails";
 import SitePage, { PageHeader } from "@/components/kit/SitePage";
+import { EmptyState } from "@/components/kit/states";
 
 // `bar` is the site bar, or View as's (#948).
 export default async function WeatherPage({ pub, bar }: { pub: PublicConfig; bar: ReactNode }) {
@@ -23,19 +25,16 @@ export default async function WeatherPage({ pub, bar }: { pub: PublicConfig; bar
       ) : (
         // Turning it on is an admin's to do; a visitor is told only that
         // it's off (#632).
-        <p className="text-ink-60">
-          Weather isn&apos;t turned on.
-          {viewer?.isAdmin && (
-            <>
-              {" "}
-              Turn it on in{" "}
-              <Link href="/admin/general" className="underline hover:text-ink-80">
-                Admin → General
+        <EmptyState
+          title="Weather isn't turned on"
+          action={
+            viewer?.isAdmin && (
+              <Link href="/admin/general" className={buttonClasses("primary", "sm")}>
+                Turn it on in General
               </Link>
-              .
-            </>
-          )}
-        </p>
+            )
+          }
+        />
       )}
     </SitePage>
   );

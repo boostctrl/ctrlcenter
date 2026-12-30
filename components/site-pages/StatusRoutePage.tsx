@@ -5,6 +5,8 @@ import type { PublicConfig } from "@/lib/api-auth";
 import StatusPage from "@/components/StatusPage";
 import StatusAnnouncements from "@/components/StatusAnnouncements";
 import SitePage, { PageHeader } from "@/components/kit/SitePage";
+import { EmptyState } from "@/components/kit/states";
+import { buttonClasses } from "@/lib/buttons";
 import { checkAddresses } from "@/lib/check-address";
 import { monitoredApps } from "@/lib/schema";
 import { groupName } from "@/lib/groups";
@@ -54,19 +56,16 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
           <StatusAnnouncements announcements={settings.statusAnnouncements} />
           {/* Turning checks on is an admin's to do; a visitor is told only
               that they're off (#632). */}
-          <p className="on-page text-ink-60">
-            Status checks aren&apos;t turned on.
-            {viewer?.isAdmin && (
-              <>
-                {" "}
-                Turn them on in{" "}
-                <Link href="/admin/checks" className="underline hover:text-ink-80">
-                  Admin → Monitors
+          <EmptyState
+            title="Status checks aren't turned on"
+            action={
+              viewer?.isAdmin && (
+                <Link href="/admin/checks" className={buttonClasses("primary", "sm")}>
+                  Turn them on in Monitors
                 </Link>
-                .
-              </>
-            )}
-          </p>
+              )
+            }
+          />
         </>
       )}
 

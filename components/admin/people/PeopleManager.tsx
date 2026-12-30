@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Loading } from "@/components/kit/states";
 import { useRovingFocus } from "@/components/useRovingFocus";
 import { buttonClasses } from "@/lib/buttons";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
@@ -759,7 +760,7 @@ export default function PeopleManager({
                 <div className="flex flex-col gap-2">
                   <span className={fieldLabelClasses}>API tokens</span>
                   {tokens === null ? (
-                    <p className="text-sm text-ink-70">Loading…</p>
+                    <Loading what="the tokens" rows={1} shape="rows" />
                   ) : tokens.length === 0 ? (
                     <p className="text-sm text-ink-70">No tokens.</p>
                   ) : (
@@ -859,7 +860,7 @@ export default function PeopleManager({
               onGroups={() => show("groups")}
             />
           ) : (
-            <p className="px-2 py-3 text-sm text-ink-70">Loading permissions…</p>
+            <Loading what="the permissions" rows={5} shape="rows" className="p-2" />
           )}
         </section>
       ) : view === "groups" ? (
@@ -867,12 +868,12 @@ export default function PeopleManager({
           {listing ? (
             <GroupsPanel listing={listing} adding={addingGroup} onAdded={() => setAddingGroup(false)} reload={load} />
           ) : (
-            <p className="px-2 py-3 text-sm text-ink-70">Loading groups…</p>
+            <Loading what="the groups" shape="rows" className="p-2" />
           )}
         </section>
       ) : (
         <section aria-label="Accounts" data-editor-host className="glass-card @container flex flex-col gap-1 p-2 [--surface-lift:0px]">
-          {!listing && <p className="px-2 py-3 text-sm text-ink-70">Loading accounts…</p>}
+          {!listing && <Loading what="the accounts" shape="rows" className="p-2" />}
           {accounts.map((a) => {
             if (a.id === openId) return <div key={a.id}>{editorNode}</div>;
             const label = accountLabel(a);

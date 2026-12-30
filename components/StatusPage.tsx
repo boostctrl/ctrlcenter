@@ -5,6 +5,7 @@ import { SiteLink } from "./SiteHref";
 import IconTile from "./IconTile";
 import StatusAnnouncements from "./StatusAnnouncements";
 import { ChipGroup } from "./ChipGroup";
+import { EmptyState } from "./kit/states";
 import { useLocalePrefs } from "./PrefsProvider";
 import { usePolling } from "./usePolling";
 import { useNow } from "./useNow";
@@ -258,7 +259,7 @@ export default function StatusPage({
 
       {/* Per-app rows */}
       {apps.length === 0 ? (
-        empty?.text !== NO_APPS && <p className="on-page text-ink-60">{NO_APPS}</p>
+        empty?.text !== NO_APPS && <EmptyState title={NO_APPS} />
       ) : (
         <>
           <div className="flex items-center justify-between gap-2">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocalePrefs, useLookPrefs } from "./PrefsProvider";
+import { Bone, EmptyState, Loading } from "./kit/states";
 import { useEdgeFade } from "./useEdgeFade";
 import { usePageForecast } from "./useLiveWeather";
 import WeatherEffects, { effectFor } from "./WeatherEffects";
@@ -188,7 +189,22 @@ export default function WeatherDetails({
   // before midnight, with no newer one to be had, called yesterday "Today".
   const forecast = read && now !== null ? forecastAt(read, now) : read;
   if (!forecast) {
-    return <p className="text-ink-50">{failed || read ? "Couldn't load the forecast." : "Loading the forecast…"}</p>;
+    if (failed || read) return <EmptyState title="Couldn't load the forecast">This page tries again by itself, every minute or so.</EmptyState>;
+    // Laid out as the forecast is: now beside the sun, the tiles, the hours.
+    return (
+      <Loading what="the forecast">
+        <span className="grid gap-4 lg:grid-cols-3">
+          <Bone className="h-64 rounded-[var(--surface-radius)]! lg:col-span-2" />
+          <Bone className="h-64 rounded-[var(--surface-radius)]!" />
+        </span>
+        <span className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {Array.from({ length: 8 }, (_, i) => (
+            <Bone key={i} className="h-24 rounded-[var(--surface-radius)]!" />
+          ))}
+        </span>
+        <Bone className="h-40 rounded-[var(--surface-radius)]!" />
+      </Loading>
+    );
   }
   return <Details forecast={forecast} read={read!} readIn={readIn} location={location} now={now} failed={failed} />;
 }

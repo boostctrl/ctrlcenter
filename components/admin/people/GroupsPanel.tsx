@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { buttonClasses } from "@/lib/buttons";
+import { EmptyState } from "@/components/kit/states";
 import { apiErrorMessage } from "../apiError";
 import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
@@ -124,9 +125,9 @@ export default function GroupsPanel({ listing, adding, onAdded, reload }: { list
         </form>
       )}
       {listing.groupUsage.length === 0 && !adding && (
-        <p className="px-2 py-3 text-sm text-ink-70">
-          No groups yet. Share a board, an app or a bookmark with a group instead of naming each account: add one, then put accounts in it.
-        </p>
+        <EmptyState inset title="No groups yet">
+          Share a board, an app or a bookmark with a group instead of naming each account: add one, then put accounts in it.
+        </EmptyState>
       )}
       {listing.groupUsage.map((g) => {
         const shared = sharedText(g);

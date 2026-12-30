@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Button, Hint } from "./ui";
+import { Loading } from "@/components/kit/states";
+import { Button } from "./ui";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { helpHref } from "@/lib/help-topics";
 import { checklistRowId, settingsCardId } from "@/lib/nav";
@@ -151,7 +152,7 @@ export default function SecurityChecklist({ version, onChange }: { version: numb
     };
   }, [version, reread, toast]);
 
-  if (rows === null) return <Hint>Checking…</Hint>;
+  if (rows === null) return <Loading what="the checklist" rows={5} shape="rows" />;
   const bad = rows.filter((r) => r.level === "bad").length;
   const warn = rows.filter((r) => r.level === "warn").length;
   return (

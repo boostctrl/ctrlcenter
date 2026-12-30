@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import IconTile from "./IconTile";
 import { ChipGroup } from "./ChipGroup";
+import { Bone, Loading } from "./kit/states";
 import { ConfirmProvider, useConfirm } from "./admin/Confirm";
 import { RenameButton, RenameField } from "./InlineRename";
 import { focusWhereLost } from "./focusWhereLost";
@@ -98,7 +99,7 @@ function LatencyChart({
   // Those from before a change in a bar too (#1196), which are drawn in it.
   const all = points.flatMap((p) => [p.ms, p.before?.ms ?? null]).filter((ms) => ms !== null);
   if (all.length === 0) {
-    return <p className="text-sm text-ink-40">No response-time samples yet.</p>;
+    return <p className="text-sm text-ink-60">No response-time samples yet.</p>;
   }
   const max = Math.max(...all);
   const bucketMs = barSpan(points, range);
@@ -286,6 +287,19 @@ function OutageRow({
       )}
     </li>
   );
+}
+
+// In the place of an app's history: that there's none, that it can't be read,
+// or the room it will take: a chart's height as `room`, else two lines'. The
+// page's first says so aloud (`live`), and the rest only look it.
+function HistoryWords({ detail, failing, none, room, live = false }: { detail: AppDetail | null; failing: boolean; none: string; room?: string; live?: boolean }) {
+  if (!detail && !failing)
+    return (
+      <Loading what="its history" live={live} rows={2}>
+        {room && <Bone className={room} />}
+      </Loading>
+    );
+  return <p className="text-sm text-ink-60">{detail ? none : "Can’t read its history right now."}</p>;
 }
 
 export default function StatusDetail({
@@ -509,7 +523,7 @@ export default function StatusDetail({
             detail
           />
         ) : (
-          <p className="text-sm text-ink-40">{detail ? "No recorded history yet." : failing ? "Can’t read its history right now." : "Loading its history…"}</p>
+          <HistoryWords detail={detail} failing={failing} none="No recorded history yet." room="h-10 sm:h-12" live />
         )}
         {/* What the line is (#1196). */}
         {changedAt !== undefined && (
@@ -525,7 +539,11 @@ export default function StatusDetail({
       {(check.type !== "push" || series.some((p) => p.ms !== null || p.before?.ms != null)) && (
         <div className="glass-card space-y-3 px-5 py-4">
           <p className="text-sm text-ink-70">Response time over {rangeLabel}</p>
-          <LatencyChart points={series} timeZone={timezone} zoneTag={zoneTag} range={range} />
+          {detail ? (
+            <LatencyChart points={series} timeZone={timezone} zoneTag={zoneTag} range={range} />
+          ) : (
+            <HistoryWords detail={detail} failing={failing} none="" room="h-24" />
+          )}
         </div>
       )}
 
@@ -550,9 +568,7 @@ export default function StatusDetail({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-ink-40">
-              {detail ? "No outages in the recorded history." : failing ? "Can’t read its history right now." : "Loading its history…"}
-            </p>
+            <HistoryWords detail={detail} failing={failing} none="No outages in the recorded history." />
           )}
         </div>
       </ConfirmProvider>

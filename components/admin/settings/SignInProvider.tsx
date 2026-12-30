@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Button, Card, Hint, TextField, ToggleRow } from "../ui";
+import { Loading } from "@/components/kit/states";
+import { Button, Card, TextField, ToggleRow } from "../ui";
 import { useToast } from "../Toast";
 import { apiErrorMessage } from "../apiError";
 import { fetchWithReauth } from "../reauth";
@@ -38,7 +39,7 @@ export default function SignInProvider() {
   if (!loaded || !draft) {
     return (
       <Card title="Sign in with a provider">
-        <Hint>Loading…</Hint>
+        <Loading what="these settings" />
       </Card>
     );
   }

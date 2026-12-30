@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Hint } from "./ui";
+import { EmptyState, Loading } from "@/components/kit/states";
 import { useToast } from "./Toast";
 import { apiErrorMessage } from "./apiError";
 import { relativeTime } from "../StatusTimeline";
@@ -110,8 +110,8 @@ export default function SecurityActivity({ version }: { version: number }) {
     };
   }, [version, toast]);
 
-  if (events === null) return <Hint>Loading…</Hint>;
-  if (events.length === 0) return <Hint>Nothing yet. Sign-ins and security changes will show here.</Hint>;
+  if (events === null) return <Loading what="the activity" rows={5} />;
+  if (events.length === 0) return <EmptyState inset title="Nothing yet">Sign-ins and security changes will show here.</EmptyState>;
   return (
     <ul className="flex flex-col divide-y divide-fg/10 text-sm">
       {events.map((e, i) => (

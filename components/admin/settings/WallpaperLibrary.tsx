@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ThemePack } from "@/lib/theme";
 import { buttonClasses } from "@/lib/buttons";
+import { EmptyState, Loading } from "@/components/kit/states";
 import { useConfirm } from "../Confirm";
 import { apiErrorMessage } from "../apiError";
 
@@ -87,7 +88,7 @@ export function WallpaperLibrary({
     }
   }
 
-  if (items === null && !error) return <p className="text-xs text-ink-40">Loading…</p>;
+  if (items === null && !error) return <Loading what="the wallpapers" rows={2} shape="rows" />;
   return (
     <div className="space-y-2">
       {error && (
@@ -96,9 +97,7 @@ export function WallpaperLibrary({
         </p>
       )}
       {items && items.length === 0 && (
-        <p className="text-xs text-ink-40">
-          No uploaded wallpapers yet. Upload one from a wallpaper control above or on the Themes page.
-        </p>
+        <EmptyState inset title="No uploaded wallpapers yet">Upload one from a wallpaper control above or on the Themes page.</EmptyState>
       )}
       {items && items.length > 0 && (
         <ul className="space-y-1.5">

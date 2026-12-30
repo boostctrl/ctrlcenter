@@ -24,7 +24,8 @@ import { MEDIA_CARD_TYPES } from "@/lib/media-access";
 import { boardDefaultTheme } from "@/lib/board-theme";
 import { packKey, resolveThemeGallery } from "@/lib/theme";
 import BoardTheme from "@/components/BoardTheme";
-import { PAGE_COLUMN } from "@/components/kit/SitePage";
+import SitePage, { PAGE_COLUMN } from "@/components/kit/SitePage";
+import { EmptyState } from "@/components/kit/states";
 import SiteBar from "@/components/site-bar/SiteBar";
 import { CustomizeProvider } from "@/components/Customize";
 import Kiosk from "@/components/Kiosk";
@@ -359,33 +360,21 @@ export default async function BoardPage({
 function NothingSharedAs({ site }: { site: PublicConfig }) {
   return (
     <ViewAsFrame pub={site} current="/">
-      <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
-        <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
-          {site.viewer ? (
-            <>
-              <h1 className="text-2xl font-bold">Nothing to show yet</h1>
-              <p className="text-sm text-ink-80">
-                No board is shared with this account, so this is what they see when they sign in. Share a board with them, or with a group they are in, from{" "}
-                <Link href="/admin/boards" className="underline underline-offset-2 hover:text-fg">
-                  Boards &amp; widgets
-                </Link>
-                .
-              </p>
-            </>
-          ) : (
-            <>
-              <h1 className="text-2xl font-bold">A visitor is asked to sign in</h1>
-              <p className="text-sm text-ink-80">
-                No board is open to everyone, so someone who isn&apos;t signed in gets the sign-in page. Who can open a board is set in{" "}
-                <Link href="/admin/boards" className="underline underline-offset-2 hover:text-fg">
-                  Boards &amp; widgets
-                </Link>
-                .
-              </p>
-            </>
-          )}
-        </div>
-      </main>
+      <SitePage width="text">
+        <EmptyState
+          as="h1"
+          title={site.viewer ? "Nothing to show yet" : "A visitor is asked to sign in"}
+          action={
+            <Link href="/admin/boards" className={buttonClasses("primary", "sm")}>
+              Open Boards &amp; widgets
+            </Link>
+          }
+        >
+          {site.viewer
+            ? "No board is shared with this account, so this is what they see when they sign in. Share a board with them, or with a group they are in."
+            : "No board is open to everyone, so someone who isn't signed in gets the sign-in page. Who can open a board is set in Boards & widgets."}
+        </EmptyState>
+      </SitePage>
     </ViewAsFrame>
   );
 }
@@ -394,16 +383,10 @@ function NothingSharedAs({ site }: { site: PublicConfig }) {
 // site bar for the pages they can reach and their Sign out.
 function NothingShared({ site }: { site: PublicConfig }) {
   return (
-    <>
-      <SiteBar site={site} current={null} here="/" />
-      <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
-        <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
-          <h1 className="text-2xl font-bold">Nothing to show yet</h1>
-          <p className="text-sm text-ink-80">
-            No board is shared with your account. Ask an admin to share one with you, or with a group you are in.
-          </p>
-        </div>
-      </main>
-    </>
+    <SitePage width="text" bar={<SiteBar site={site} current={null} here="/" />}>
+      <EmptyState as="h1" title="Nothing to show yet">
+        No board is shared with your account. Ask an admin to share one with you, or with a group you are in.
+      </EmptyState>
+    </SitePage>
   );
 }

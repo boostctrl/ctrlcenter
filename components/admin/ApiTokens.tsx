@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Hint, ListPanel, TextField, controlClasses, fieldLabelClasses, subCardClasses } from "./ui";
+import { EmptyState, Loading } from "@/components/kit/states";
+import { Button, ListPanel, TextField, controlClasses, fieldLabelClasses, subCardClasses } from "./ui";
 import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { apiErrorMessage } from "./apiError";
@@ -124,9 +125,9 @@ export default function ApiTokens({
         </div>
       )}
       {tokens === null ? (
-        <Hint>Loading…</Hint>
+        <Loading what="the tokens" rows={2} shape="rows" />
       ) : tokens.length === 0 ? (
-        <Hint>{all ? "No account has a token." : "No tokens yet."}</Hint>
+        <EmptyState inset title={all ? "No account has a token" : "No tokens yet"} />
       ) : (
         <ListPanel>
           {tokens.map((t) => (

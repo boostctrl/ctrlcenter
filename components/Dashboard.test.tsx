@@ -562,10 +562,10 @@ describe("Dashboard with nothing on the board", () => {
   const GREETING = { id: "greeting", type: "greeting" as const };
 
   it("says so under My board's title until it has a card, and not on another board with one", () => {
-    expect(page(MY_BOARD_ID, [GREETING])?.textContent).toContain("Nothing on My board yet.");
+    expect(page(MY_BOARD_ID, [GREETING])?.textContent).toContain("Nothing on My board yet");
     cleanup();
     // As a new one is, its Favorites waiting for the first pin.
-    expect(page(MY_BOARD_ID, [GREETING, { id: "favorites", type: "favorites" }])?.textContent).toContain("Nothing on My board yet.");
+    expect(page(MY_BOARD_ID, [GREETING, { id: "favorites", type: "favorites" }])?.textContent).toContain("Nothing on My board yet");
     cleanup();
     expect(page(MY_BOARD_ID, [GREETING, { id: "notes-1", type: "notes" }])).toBeNull();
     cleanup();
@@ -573,7 +573,7 @@ describe("Dashboard with nothing on the board", () => {
     cleanup();
     // A note of theirs that's still blank is on it, if not to be seen.
     const blank = { data: { ...DATA, apps: PLEX, instances: { "notes-1": { type: "notes", title: "", content: "" } } } as unknown as HomeData };
-    expect(page(MY_BOARD_ID, [GREETING, { id: "notes-1", type: "notes" }], blank)?.textContent).toMatch(/^The card on My board has nothing in it right now\. To pin an app here, /);
+    expect(page(MY_BOARD_ID, [GREETING, { id: "notes-1", type: "notes" }], blank)?.textContent).toMatch(/^The card on My board has nothing in it right nowTo pin an app here, /);
   });
 
   // #1477: a grid of no height still took the page's gap, on both sides.
@@ -588,7 +588,7 @@ describe("Dashboard with nothing on the board", () => {
     expect(page("kitchen", [], { kiosk: true })?.className).toContain("m-auto");
     cleanup();
     expect(page("kitchen", [], { kiosk: true }, [])?.className).toContain("m-auto");
-    expect(screen.queryByText("Nothing here yet.")).toBeNull();
+    expect(screen.queryByText(/Nothing here yet/)).toBeNull();
   });
 });
 
@@ -2785,7 +2785,7 @@ describe("Just for me and For everyone, each about its own (#1392)", () => {
     const { unmount } = show([], { ownHome: false });
     await edit(user);
     const empty = () => document.querySelector<HTMLElement>("[data-empty-editor]");
-    expect(empty()!.textContent).toBe("Nothing on Kitchen yet. Add a widget to start.Add widget");
+    expect(empty()!.textContent).toBe("Nothing on Kitchen yetAdd a widget to start.Add widget");
     // The script that lays the grid out takes what follows it for the grid.
     expect(empty()!.nextElementSibling?.tagName).toBe("SCRIPT");
     await user.click(within(empty()!).getByRole("button", { name: "Add widget" }));
@@ -2806,23 +2806,23 @@ describe("Just for me and For everyone, each about its own (#1392)", () => {
     const user = userEvent.setup();
     const { unmount } = show([{ id: "status-1", type: "status" }], { ownHome: false });
     await edit(user);
-    const empty = () => document.querySelector("[data-empty-editor] p")!.textContent;
-    expect(empty()).toBe("Status is on Kitchen, waiting for something to show: the list below says what.");
+    const empty = () => document.querySelector("[data-empty-editor]")!.textContent;
+    expect(empty()).toBe("Status is on Kitchen, waiting for something to showThe list below says for what.Add widget");
     unmount();
     window.localStorage.clear();
     show([{ id: "status-1", type: "status" }, { id: "favorites-1", type: "favorites" }], { ownHome: false });
     await edit(user);
-    expect(empty()).toBe("2 cards are on Kitchen, waiting for something to show: the list below says what.");
+    expect(empty()).toBe("2 cards are on Kitchen, waiting for something to showThe list below says for what.Add widget");
   });
 
   it("says an empty board is, without pointing to the switch beside it", async () => {
     const user = userEvent.setup();
     show([], { ownHome: false });
     const line = () => document.querySelector("[data-empty-board]")!.textContent;
-    expect(line()).toBe("Nothing on Kitchen yet. Customize for everyone to put cards on it.");
+    expect(line()).toBe("Nothing on Kitchen yetCustomize for everyone");
     await choose(user, "Customize");
     expect(bar().textContent).toContain("There's nothing to pin or hide on Kitchen. Any card can be hidden on your home board.");
-    expect(line()).toBe("Nothing on Kitchen yet.");
+    expect(line()).toBe("Nothing on Kitchen yet");
   });
 
   it("sends nobody to their home board to hide a card when that's My board", async () => {

@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { MAX_WEBHOOK_BUTTONS, SECRET_PLACEHOLDER, WEBHOOK_BUTTON_METHODS, type WebhookButton } from "@/lib/schema";
+import { EmptyState } from "@/components/kit/states";
 import { ChipGroup } from "@/components/ChipGroup";
 import { Button, Card, TextArea, TextField, ToggleRow, fieldLabelClasses, subCardClasses } from "../ui";
 import { isEnvReference, shownSecret, typedSecret } from "../integrations/integrationDraft";
@@ -33,7 +34,7 @@ export default function ButtonsCard({ d }: { d: SettingsDraft }) {
         </>
       }
     >
-      {buttons.length === 0 && <p className="text-sm text-ink-60">No buttons yet.</p>}
+      {buttons.length === 0 && <EmptyState inset title="No buttons yet" />}
       {buttons.map((b, i) => {
         const kept = b.url === SECRET_PLACEHOLDER;
         return (

@@ -97,6 +97,11 @@ describe("status detail for an app waiting for its first check", () => {
       // Its history hasn't come, which isn't that there's none.
       expect(screen.getAllByText("Loading its history…")).toHaveLength(2);
       expect(screen.queryByText(/recorded history/)).toBeNull();
+      cleanup();
+      // One that's timed has a chart of that too, on its way (#1427).
+      render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", url: "http://nas.lan", port: null, expectStatus: "" }} defaultRange="d1" isAdmin />);
+      expect(screen.getAllByText("Loading its history…")).toHaveLength(3);
+      expect(screen.queryByText("No response-time samples yet.")).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }

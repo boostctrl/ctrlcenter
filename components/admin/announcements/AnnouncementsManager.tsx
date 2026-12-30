@@ -5,6 +5,7 @@ import { ANNOUNCEMENT_TONES, STATUS_ANNOUNCEMENT_KINDS } from "@/lib/schema";
 import { STATUS_ANNOUNCEMENT_KIND_META, announcementState, windowProblem } from "@/lib/status-announcements";
 import { newThemeId } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
+import { EmptyState } from "@/components/kit/states";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
 import { useNow } from "@/components/useNow";
 import { useLocalePrefs } from "@/components/PrefsProvider";
@@ -388,9 +389,9 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
         );
       })}
       {statusAnnouncements.length === 0 && !isNew && (
-        <p data-steps-aside className="px-2 py-3 text-sm text-ink-70">
-          Nothing on the status page yet. Add an announcement to post a notice or a maintenance window there.
-        </p>
+        <EmptyState data-steps-aside inset title="Nothing on the status page yet">
+          Add an announcement to post a notice or a maintenance window there.
+        </EmptyState>
       )}
       {isNew && editorNode}
     </section>

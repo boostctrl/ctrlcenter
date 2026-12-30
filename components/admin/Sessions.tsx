@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Hint, SelectField, subCardClasses } from "./ui";
+import { Loading } from "@/components/kit/states";
+import { Button, SelectField, subCardClasses } from "./ui";
 import { useToast } from "./Toast";
 import { apiErrorMessage } from "./apiError";
 import { relativeTime } from "../StatusTimeline";
@@ -229,7 +230,7 @@ export default function Sessions({
           </Button>
         </div>
         {sessions === null ? (
-          <Hint>Loading…</Hint>
+          <Loading what="the sessions" shape="rows" />
         ) : (
           <ul className="flex flex-col gap-2">
             {sessions.map((s) => (

@@ -17,6 +17,7 @@ import AttentionWidget from "@/components/widgets/AttentionWidget";
 import SensorsWidget from "@/components/widgets/SensorsWidget";
 import FeedWidget from "@/components/widgets/FeedWidget";
 import IntegrationCard, { IntegrationPending } from "@/components/widgets/IntegrationCard";
+import { Loading } from "@/components/kit/states";
 import MediaWidget, { MediaWidgetOff } from "@/components/widgets/MediaWidget";
 import SectionTitle from "@/components/SectionTitle";
 import { asCalendar, lastReadFailed, readCalendar, readCalendarRange } from "../calendar-fetch";
@@ -107,7 +108,7 @@ async function Arrives<T>({ read, children }: { read: Promise<T>; children: (val
 }
 
 // Its place meanwhile: the card's heading, as the board will show it, and
-// a line saying it's coming, about as tall as the card will be: the board
+// what says it's coming, about as tall as the card will be: the board
 // packs its cards by their heights, and a short one moved the cards around
 // it when the real one came. `mid` and `wide` where it's another height
 // with room for more beside it, or to spread. Not role="status": every card on a slow board would speak at once.
@@ -117,7 +118,7 @@ function Pending({ title, showTitle, height, mid = height, wide = mid }: { title
       {showTitle && <SectionTitle>{title}</SectionTitle>}
       <div className="glass-card @container p-6">
         <div className="min-h-[calc(var(--narrow)-3rem)] @sm:min-h-[calc(var(--mid)-3rem)] @2xl:min-h-[calc(var(--wide)-3rem)]" style={{ "--narrow": height, "--mid": mid, "--wide": wide } as CSSProperties}>
-          <p className="text-sm text-ink-50">Loading…</p>
+          <Loading live={false} />
         </div>
       </div>
     </section>

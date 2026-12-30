@@ -4,6 +4,8 @@ import type { PublicConfig } from "@/lib/api-auth";
 import StatusDetail from "@/components/StatusDetail";
 import StatusBack from "@/components/StatusBack";
 import SitePage, { PageHeader } from "@/components/kit/SitePage";
+import { EmptyState } from "@/components/kit/states";
+import { buttonClasses } from "@/lib/buttons";
 import { checkAddresses } from "@/lib/check-address";
 
 // Per-service status detail (#150): a large uptime graph, latency analytics,
@@ -52,19 +54,16 @@ export default async function StatusDetailPage({ pub, app, bar }: { pub: PublicC
       ) : (
         // Turning checks on is an admin's to do; a visitor is told only
         // that they're off (#632).
-        <p className="on-page text-ink-60">
-          Status checks aren&apos;t turned on.
-          {isAdmin && (
-            <>
-              {" "}
-              Turn them on in{" "}
-              <Link href="/admin/checks" className="underline hover:text-ink-80">
-                Admin → Monitors
+        <EmptyState
+          title="Status checks aren't turned on"
+          action={
+            isAdmin && (
+              <Link href="/admin/checks" className={buttonClasses("primary", "sm")}>
+                Turn them on in Monitors
               </Link>
-              .
-            </>
-          )}
-        </p>
+            )
+          }
+        />
       )}
     </SitePage>
   );

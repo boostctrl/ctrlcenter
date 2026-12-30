@@ -6,6 +6,7 @@ import { buttonClasses } from "@/lib/buttons";
 import type { PushReading } from "@/lib/push";
 import { isOutage, passingOnGateway, type AppStatus } from "@/lib/status";
 import { stateOf } from "@/lib/status-style";
+import { EmptyState } from "@/components/kit/states";
 import { useNow } from "@/components/useNow";
 import { PushTimes } from "../apps/PushTimes";
 import { StateDot } from "@/components/StatusTimeline";
@@ -66,14 +67,16 @@ export default function ChecksTable({
         </div>
       </div>
       {apps.length === 0 ? (
-        <p className="text-sm text-ink-70">
-          No apps yet. Add one on{" "}
-          {/* Straight to the new app's form (#735). */}
-          <Link href="/admin/apps?add=1" className="underline underline-offset-2 hover:text-fg">
-            Apps
-          </Link>
-          , and its check appears here.
-        </p>
+        <EmptyState inset title="No apps yet">
+          <p>
+            Add one on{" "}
+            {/* Straight to the new app's form (#735). */}
+            <Link href="/admin/apps?add=1" className="underline underline-offset-2 hover:text-fg">
+              Apps
+            </Link>
+            , and its check appears here.
+          </p>
+        </EmptyState>
       ) : (
         // Fixed layout: the columns keep their shares of the width, so a long
         // rule wraps in its own instead of squeezing the app's name. It

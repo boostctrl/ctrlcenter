@@ -1,6 +1,7 @@
 "use client";
 
 import { SiteLink } from "../SiteHref";
+import { Loading } from "../kit/states";
 import CardScroll from "./CardScroll";
 import Rain from "../RainChance";
 import { useCardForecast } from "../useLiveWeather";
@@ -91,11 +92,13 @@ export default function WeatherWidget({
               )}
               {forecast ? (
                 <span className="relative block">
-                  {!own && <span className="absolute inset-0 flex items-center text-sm text-ink-50">Loading the weather…</span>}
+                  {!own && <Loading what="the weather" live={false} rows={2} className="absolute inset-0" />}
                   <Now {...forecast.current} today={show === "days" ? undefined : forecast.daily[0]} daysWide={Boolean(ahead)} unit={unitSymbol(units)} beside={Boolean(ahead) && six} from={from} className={unseen} />
                 </span>
               ) : (
-                <span className="flex min-h-11 items-center text-sm text-ink-50">{failed || read ? "Couldn't load the weather." : "Loading the weather…"}</span>
+                <span className="flex min-h-11 flex-col justify-center text-sm text-ink-60">
+                  {failed || read ? "Couldn't load the weather." : <Loading what="the weather" live={false} rows={2} />}
+                </span>
               )}
             </SiteLink>
             {ahead && (

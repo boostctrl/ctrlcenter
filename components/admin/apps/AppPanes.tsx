@@ -21,6 +21,7 @@ import { useNow } from "@/components/useNow";
 import { PushTimes } from "./PushTimes";
 import { usePushReadings } from "./usePushReadings";
 import { JOB_RUNS, expectForMode, isBare, isHttps, stateDetail, stateWord, watchesCert, withMethod, type AppDraft, type Loaded } from "./appDraft";
+import { Loading } from "@/components/kit/states";
 
 // The sections of an app's in-place editor (#585). Each edits the draft it
 // is handed; the editor decides when that is stored.
@@ -354,10 +355,12 @@ function Uptime({ id, status, loaded, checkType, asks }: { id: string; status: A
           that it answers, or move the app to another port.
         </p>
       )}
-      {history && history.points.length > 0 ? (
+      {!history ? (
+        <Loading what="its history" rows={1} />
+      ) : history.points.length > 0 ? (
         <StatusTimeline points={history.points} timeZone={timezone} zoneTag={zoneTag} range="d30" uptimePct={history.uptime} since={history.since} />
       ) : (
-        <p className="text-xs text-ink-40">{history ? "No recorded history yet." : "Loading its history…"}</p>
+        <p className="text-xs text-ink-60">No recorded history yet.</p>
       )}
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Audience } from "@/lib/schema";
+import { Loading } from "@/components/kit/states";
 
 // Who else may see a private board, app or bookmark (#423): the member
 // accounts and the groups to tick. Admins see everything, so they aren't
@@ -62,7 +63,7 @@ export default function AudiencePicker({
     <fieldset className="space-y-2">
       <legend className="text-[11px] font-medium text-ink-55">Also visible to</legend>
       {data === undefined ? (
-        <p className="text-[10px] text-ink-40">Loading accounts…</p>
+        <Loading what="the accounts" rows={1} />
       ) : members.length === 0 && known.length === 0 ? (
         <p className="text-[10px] text-ink-40">
           No member accounts yet, so only admins can see this. Members and groups appear here once there are some.

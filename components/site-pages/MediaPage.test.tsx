@@ -30,13 +30,13 @@ describe("a row nothing feeds", () => {
 describe("an admin's page with nothing feeding it", () => {
   it("says to choose one on General when none is chosen", () => {
     render(<MediaPage rows={rows} isAdmin chosen={false} bar={null} />);
-    expect(screen.getByText(/Choose a Plex, Jellyfin, Sonarr or Radarr for it in/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Admin → General" }).getAttribute("href")).toBe("/admin/general#settings-card-media-page");
+    expect(screen.getByText(/Choose a Plex, Jellyfin, Sonarr or Radarr for it/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Choose in General" }).getAttribute("href")).toBe("/admin/general#settings-card-media-page");
   });
   it("sends them to Integrations when the chosen ones are switched off or not set up", () => {
     render(<MediaPage rows={rows} isAdmin chosen bar={null} />);
     expect(screen.getByText(/The integrations chosen for it are switched off or not set up/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Admin → Integrations" }).getAttribute("href")).toBe("/admin/integrations");
+    expect(screen.getByRole("link", { name: "Open Integrations" }).getAttribute("href")).toBe("/admin/integrations");
     expect(screen.queryByText(/Choose a Plex/)).toBeNull();
   });
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Loading } from "@/components/kit/states";
 import Icon from "@/components/Icon";
 import { fetchIconSlugs, OWN_ICON } from "@/lib/icons";
 import { useConfirm } from "./Confirm";
@@ -361,7 +362,7 @@ export default function IconPicker({
                   URL directly, or upload an image above.
                 </p>
               ) : (
-                <p className="text-sm text-ink-50">Loading icons…</p>
+                <Loading what="the icons" rows={4} shape="rows" />
               )}
             </div>
           ) : results.length === 0 && shownUploaded.length === 0 && !own ? (

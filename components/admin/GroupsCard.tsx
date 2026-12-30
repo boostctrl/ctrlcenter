@@ -4,12 +4,13 @@ import { useId, useState } from "react";
 import type { WidgetInstance } from "@/lib/schema";
 import { GROUP_COLORS, MAX_GROUP_NAME, type GroupColor } from "@/lib/schema";
 import { findGroupByName, groupUsage } from "@/lib/groups";
+import { EmptyState } from "@/components/kit/states";
 import IconChooser from "./IconChooser";
 import { useConfirm } from "./Confirm";
 import { useToast } from "./Toast";
 import type { GroupsState } from "./useGroups";
 import type { ItemsState } from "./useAdminData";
-import { Card, Hint, ListPanel, MaxLengthNote, MoveButtons, RemoveButton, controlClasses } from "./ui";
+import { Card, ListPanel, MaxLengthNote, MoveButtons, RemoveButton, controlClasses } from "./ui";
 
 const COLOR_LABELS: Record<GroupColor, string> = {
   violet: "Violet",
@@ -89,7 +90,7 @@ export default function GroupsCard({
       intro="The groups apps and bookmarks belong to. Bookmarks widgets list them in this order, and an Applications widget can show one. Start a group by choosing New group in an app or a bookmark. An icon and a color mark a group's bookmark card and its app tags."
     >
       {groups.length === 0 ? (
-        <Hint>No groups yet.</Hint>
+        <EmptyState inset title="No groups yet" />
       ) : (
         <ListPanel>
           {groups.map((g, i) => {

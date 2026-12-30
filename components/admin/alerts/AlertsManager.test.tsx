@@ -103,7 +103,8 @@ describe("Alerts: the channel list (#589)", () => {
 
   it("says what to add when there are none", () => {
     mount([]);
-    screen.getByText(/No channels yet\. Add one to start sending/);
+    screen.getByText("No channels yet");
+    screen.getByText(/^Add one to start sending/);
   });
 
   it("switches a channel off from its row, storing the channels at once", async () => {

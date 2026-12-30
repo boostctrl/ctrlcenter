@@ -16,6 +16,7 @@ import type { CardLook, WidgetInstance } from "@/lib/schema";
 import type { WidgetEditContext } from "@/lib/config/widgets";
 import { deleteWidget, fetchWidgetForEditing, saveWidget } from "./admin/settingsApi";
 import { buttonClasses } from "@/lib/buttons";
+import { Loading } from "./kit/states";
 import { useConfirm } from "./admin/Confirm";
 import ReauthDialog from "./admin/ReauthDialog";
 import { keptOnceSaved, useAutosave, SaveStatus, type SaveState } from "./admin/useAutosave";
@@ -206,7 +207,7 @@ export default function WidgetPanel({
           </PanelBody>
         ) : !context ? (
           <PanelBody>
-            <p className="text-sm text-ink-55">Loading…</p>
+            <Loading what="its settings" rows={4} shape="rows" />
           </PanelBody>
         ) : (
           <WidgetEditor key={context.widget.id} context={context} label={label} heading={heading} onLook={onLook} leaveRef={leaveRef} onHeld={onHeld} onStay={onStay} onSaved={onSaved} onSaveFailed={onSaveFailed}>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { BookmarkItem, Group, WidgetInstance } from "@/lib/schema";
 import { findGroupByName, groupBookmarks, groupName } from "@/lib/groups";
+import { EmptyState } from "@/components/kit/states";
 import Icon from "@/components/Icon";
 import { RenameButton, RenameField } from "@/components/InlineRename";
 import { focusWhereLost } from "@/components/focusWhereLost";
@@ -435,10 +436,10 @@ export default function BookmarksManager({
           </div>
         )}
         {bookmarks.length === 0 && target?.kind !== "new" && (
-          <p className="px-3 py-6 text-sm text-ink-50">No bookmarks yet. Add your first one.</p>
+          <EmptyState inset title="No bookmarks yet">Add your first one.</EmptyState>
         )}
         {bookmarks.length > 0 && filtering && !bookmarks.some(matches) && (
-          <p className="px-3 py-6 text-sm text-ink-50">No bookmarks match the filter.</p>
+          <EmptyState inset title="No bookmarks match the filter" />
         )}
         {views.map(({ id, name, items: all }) => {
           const shown = all.filter(matches);

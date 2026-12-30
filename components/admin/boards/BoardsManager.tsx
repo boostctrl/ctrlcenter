@@ -14,6 +14,7 @@ import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { isMediaCard, mediaCardAudiences, mediaKinds } from "@/lib/media-access";
 import { instanceLabels } from "@/lib/widgets/labels";
 import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
+import { EmptyState } from "@/components/kit/states";
 import Icon from "@/components/Icon";
 import { allTags } from "@/lib/groups";
 import { packByRef, packKey } from "@/lib/theme";
@@ -804,7 +805,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           {shown.length > 0 && <span>Press a widget to open it below.</span>}
         </p>
         {shown.length === 0 ? (
-          <p className="px-1 py-3 text-sm text-ink-50">Nothing is shown on this board yet.{unseen && " Until something is, only admins see it."}</p>
+          <EmptyState inset title="Nothing is shown on this board yet">{unseen && "Until something is, only admins see it."}</EmptyState>
         ) : (
           <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1.5">
             {shown.map((w, i) => (

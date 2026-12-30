@@ -3746,6 +3746,20 @@ h3,
 [data-motion="off"] .motion-safe\:animate-ping {
   animation: none;
 }
+/* And its animate-pulse, on the shapes that stand where something's loading
+   (components/kit/states.tsx). They wait a moment to be seen, so what comes at
+   once doesn't flash them. */
+[data-motion="off"] .motion-safe\:animate-pulse {
+  animation: none;
+}
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+.loading-in {
+  animation: loading-in 200ms 200ms both;
+}
 
 /* The in-place editor (#585): the row an admin opens settles in rather than
    snapping, and a row whose editor just closed says "Saved" for a moment.

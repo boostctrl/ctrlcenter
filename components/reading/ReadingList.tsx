@@ -19,6 +19,7 @@ import {
   type ReadingItem,
 } from "@/lib/reading";
 import { ChipToggles } from "@/components/ChipGroup";
+import { EmptyState } from "@/components/kit/states";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useViewingAs } from "@/components/SiteHref";
 import { GroupHeading, Lead, Row } from "./Story";
@@ -181,9 +182,9 @@ export default function ReadingList({ reading, now: drawn, admin = false }: { re
     // Under a feed that's slow or can't be read, that line says it all.
     return (
       <div className="flex flex-col gap-4">
-        <div className="glass-card flex flex-col gap-1 p-6 text-ink-70">
-          {notes.length > 0 ? notes.map((note) => <p key={note.card}>{note.text}</p>) : <p>Nothing in the feeds yet.</p>}
-        </div>
+        <EmptyState title={notes.length > 0 ? "Nothing to read just now" : "Nothing in the feeds yet"}>
+          {notes.length > 0 && notes.map((note) => <p key={note.card}>{note.text}</p>)}
+        </EmptyState>
         {foot}
       </div>
     );
@@ -291,7 +292,7 @@ export default function ReadingList({ reading, now: drawn, admin = false }: { re
       )}
 
       {shown.length === 0 ? (
-        <p className="glass-card p-6 text-ink-70">Nothing in these feeds yet.</p>
+        <EmptyState title="Nothing in these feeds yet" />
       ) : (
         <>
           {leads.length > 0 && (

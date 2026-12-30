@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import type { AlertChannel, Settings } from "@/lib/schema";
 import type { ChannelLog } from "@/lib/delivery-log";
+import { EmptyState } from "@/components/kit/states";
 import { usePolling } from "@/components/usePolling";
 import { useLocalePrefs } from "@/components/PrefsProvider";
 import { alertingWidgets, channelKind, channelNamer, widgetAlertName } from "@/lib/alert-channels";
@@ -233,10 +234,10 @@ export default function AlertsManager({ initialEdit, initialSection, initialAdd 
         </button>
       </div>
       {channels.length === 0 && !isNew && (
-        <p data-steps-aside className="px-2 py-3 text-sm text-ink-70">
-          No channels yet. Add one to start sending: a webhook (Discord, Slack, ntfy or your own), email, Telegram, Gotify, Pushover, or an Apprise
-          server for anything else.
-        </p>
+        <EmptyState data-steps-aside inset title="No channels yet">
+          Add one to start sending: a webhook (Discord, Slack, ntfy or your own), email, Telegram, Gotify, Pushover, or an Apprise server for
+          anything else.
+        </EmptyState>
       )}
       {channels.map((ch, index) => {
         if (ch.id === openId) return <div key={ch.id}>{editorNode}</div>;

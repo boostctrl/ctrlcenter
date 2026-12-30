@@ -2,12 +2,17 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 import type { PublicConfig } from "@/lib/api-auth";
+import { buttonClasses } from "@/lib/buttons";
 import { readConfigInternal } from "@/lib/config";
 import { canSeeMedia, mediaOpenTo, readMediaPage, type MediaPage as MediaRows, type MediaRow } from "@/lib/media";
 import MediaShelf, { type ShelfKind } from "@/components/media/MediaShelf";
 import MediaRefresh from "@/components/media/MediaRefresh";
 import LateRedraw from "@/components/LateRedraw";
 import SitePage, { PageHeader } from "@/components/kit/SitePage";
+import { EmptyState } from "@/components/kit/states";
+
+// The page's own card, on Admin → General.
+const MEDIA_SETTINGS = "/admin/general#settings-card-media-page";
 
 // The household's Media page (#840): what's new on the media servers and
 // what's coming from the *arrs, for the people the admin chose. `rows` is
@@ -53,38 +58,33 @@ export default function MediaPage({
 
       {!rows ? (
         // Only an admin gets here while it's off.
-        <p className="on-page text-ink-60">
-          The Media page is off, so nobody else can open it. Turn it on, and choose who sees it, in{" "}
-          <Link href="/admin/general#settings-card-media-page" className="underline hover:text-ink-80">
-            Admin → General
-          </Link>
-          .
-        </p>
+        <EmptyState
+          title="The Media page is off"
+          action={
+            <Link href={MEDIA_SETTINGS} className={buttonClasses("primary", "sm")}>
+              Turn it on in General
+            </Link>
+          }
+        >
+          Nobody else can open it. Turn it on, and choose who sees it.
+        </EmptyState>
       ) : !anyFed ? (
-        <p className="on-page text-ink-60">
-          Nothing feeds this page yet.
-          {isAdmin &&
-            (chosen ? (
+        <EmptyState
+          title="Nothing feeds this page yet"
+          action={
+            isAdmin && (
               // Chosen already: what they need is on their own page.
-              <>
-                {" "}
-                The integrations chosen for it are switched off or not set up. Switch one on, or finish setting it up, in{" "}
-                <Link href="/admin/integrations" className="underline hover:text-ink-80">
-                  Admin → Integrations
-                </Link>
-                .
-              </>
-            ) : (
-              <>
-                {" "}
-                Choose a Plex, Jellyfin, Sonarr or Radarr for it in{" "}
-                <Link href="/admin/general#settings-card-media-page" className="underline hover:text-ink-80">
-                  Admin → General
-                </Link>
-                .
-              </>
-            ))}
-        </p>
+              <Link href={chosen ? "/admin/integrations" : MEDIA_SETTINGS} className={buttonClasses("primary", "sm")}>
+                {chosen ? "Open Integrations" : "Choose in General"}
+              </Link>
+            )
+          }
+        >
+          {isAdmin &&
+            (chosen
+              ? "The integrations chosen for it are switched off or not set up. Switch one on, or finish setting it up."
+              : "Choose a Plex, Jellyfin, Sonarr or Radarr for it.")}
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-10">
           {fed.map((s) => (

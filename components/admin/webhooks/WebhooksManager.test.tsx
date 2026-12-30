@@ -180,7 +180,7 @@ describe("Outbound buttons (#546)", () => {
   it("adds a button, with its name, method, address and body, saved with the page", async () => {
     const user = userEvent.setup();
     mount({ enabled: false });
-    within(card()).getByText("No buttons yet.");
+    within(card()).getByText("No buttons yet");
     await user.click(within(card()).getByRole("button", { name: "Add a button" }));
     await user.type(within(card()).getByRole("textbox", { name: "Name" }), "Goodnight");
     await user.click(within(card()).getByRole("button", { name: "PUT" }));
@@ -202,6 +202,6 @@ describe("Outbound buttons (#546)", () => {
     expect(address.placeholder).toBe("Stored. Type to replace it");
     expect(address.type).toBe("password");
     await user.click(within(card()).getByRole("button", { name: "Remove Night" }));
-    within(card()).getByText("No buttons yet.");
+    within(card()).getByText("No buttons yet");
   });
 });

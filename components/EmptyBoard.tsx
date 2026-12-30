@@ -1,9 +1,10 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { accountHref } from "@/lib/account-page";
 import { MY_BOARD_ID } from "@/lib/my-board-ids";
 import type { ForOthers } from "@/lib/visibility";
 import { wallWords } from "@/lib/wall-words";
+import { buttonClasses } from "@/lib/buttons";
+import { EmptyState } from "./kit/states";
 import { useViewingAs } from "./SiteHref";
 
 const LINK = "underline underline-offset-2 hover:text-ink-80";
@@ -13,12 +14,12 @@ const LINK = "underline underline-offset-2 hover:text-ink-80";
 // sentences to be two lines.
 export const ON_WALL = "m-auto max-w-[56rem] text-center text-[clamp(1.5rem,3.5vmin,2.25rem)] leading-normal text-balance text-ink-70";
 
-// Sign in, coming back to this board. Under View as a visitor (#1206) it's
-// only the word: the admin is signed in, and it led out of there.
-export function SignInHere({ here, className }: { here: string; className: string }) {
-  if (useViewingAs() !== null) return <>Sign in</>;
+// Sign in, coming back to this board. Not under View as a visitor (#1206):
+// the admin is signed in, and it led out of there.
+export function SignInHere({ here }: { here: string }) {
+  if (useViewingAs() !== null) return null;
   return (
-    <Link href={`/login?next=${encodeURIComponent(here)}`} className={className}>
+    <Link href={`/login?next=${encodeURIComponent(here)}`} className={buttonClasses("primary", "sm")}>
       Sign in
     </Link>
   );
@@ -52,50 +53,53 @@ export default function EmptyBoard({
   onCustomize?: () => void;
 }) {
   const board = name || "this board";
-  return (
-    <p data-empty-board className={kiosk ? ON_WALL : "max-w-prose text-pretty text-ink-60"}>
-      {words()}
-    </p>
-  );
-
-  function words(): ReactNode {
-    if (forOthers === "signIn")
-      return (
-        <>
-          None of the cards on {board} are shown to visitors. <SignInHere here={here} className={LINK} /> to see its cards.
-        </>
-      );
-    if (forOthers === "kiosk") return wallWords(board, forOthers);
-    if (forOthers === "others") return <>None of the cards on {board} are shown to you.</>;
-    if (kiosk) return wallWords(board);
-    // One with cards isn't one with nothing on it: a note that's still blank
-    // is there, under Your dashboard and in the editor.
-    const blank = blankCards === 1 ? `The card on ${board} has nothing in it right now` : `The cards on ${board} have nothing in them right now`;
-    // Their own (#643), which a new one left them to work out.
-    if (id === MY_BOARD_ID)
-      return (
-        <>
-          {blankCards > 0 ? blank : `Nothing on ${board} yet`}. To pin an app here, press Customize on a board that has it, then its star. Add other cards under{" "}
+  if (kiosk || forOthers === "kiosk")
+    return (
+      <p data-empty-board className={ON_WALL}>
+        {wallWords(board, forOthers)}
+      </p>
+    );
+  if (forOthers === "signIn")
+    return (
+      <EmptyState
+        data-empty-board
+        title={`None of the cards on ${board} are shown to visitors`}
+        action={<SignInHere here={here} />}
+      >
+        Sign in to see them.
+      </EmptyState>
+    );
+  if (forOthers === "others") return <EmptyState data-empty-board title={`None of the cards on ${board} are shown to you`} />;
+  // One with cards isn't one with nothing on it: a note that's still blank
+  // is there, under Your dashboard and in the editor.
+  const title =
+    blankCards === 0 ? `Nothing on ${board} yet` : blankCards === 1 ? `The card on ${board} has nothing in it right now` : `The cards on ${board} have nothing in them right now`;
+  // Their own (#643), which a new one left them to work out.
+  if (id === MY_BOARD_ID)
+    return (
+      <EmptyState data-empty-board title={title}>
+        <p>
+          To pin an app here, press Customize on a board that has it, then its star. Add other cards under{" "}
           <Link href={accountHref({}, "dashboard")} className={LINK}>
             Your dashboard
           </Link>{" "}
           on My account.
-        </>
-      );
-    return (
-      <>
-        {blankCards > 0 ? blank : `Nothing on ${board} yet`}
-        {onlyAdmins && ", so only admins see it"}.
-        {onCustomize && (
-          <>
-            {" "}
-            <button type="button" onClick={onCustomize} className={LINK}>
-              Customize for everyone
-            </button>{" "}
-            {blankCards > 0 ? `to fill ${blankCards === 1 ? "it" : "them"} in, or to add others.` : "to put cards on it."}
-          </>
-        )}
-      </>
+        </p>
+      </EmptyState>
     );
-  }
+  return (
+    <EmptyState
+      data-empty-board
+      title={title}
+      action={
+        onCustomize && (
+          <button type="button" onClick={onCustomize} className={buttonClasses("primary", "sm")}>
+            Customize for everyone
+          </button>
+        )
+      }
+    >
+      {onlyAdmins && "Only admins see it until it has something to show."}
+    </EmptyState>
+  );
 }

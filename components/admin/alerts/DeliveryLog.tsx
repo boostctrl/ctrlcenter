@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/kit/states";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { RECENT_PER_CHANNEL, SKIPPED_PER_CHANNEL, type ChannelLog, type DeliveryEntry } from "@/lib/delivery-log-shape";
 import { OUTCOMES, deliveryDetail, deliveryTime } from "./channelView";
@@ -60,7 +61,7 @@ export default function DeliveryLog({
           Deliveries
         </h3>
         {recent.length === 0 ? (
-          <p className="py-2 text-sm text-ink-60">Nothing sent to this channel yet.</p>
+          <EmptyState inset title="Nothing sent to this channel yet" />
         ) : (
           <ol className="divide-y divide-fg/10">
             {recent.map((e, i) => (

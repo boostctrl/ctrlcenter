@@ -39,6 +39,7 @@ import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar, toolBtn } from "./LayoutEditor";
 import { DragGhost } from "./DragGhost";
 import EmptyBoard, { ON_WALL, SignInHere } from "./EmptyBoard";
+import { EmptyState } from "./kit/states";
 import { usePointerReorder, type CardDrag } from "./usePointerReorder";
 import WidgetPalette from "./WidgetPalette";
 import BoardsMenu, { type EditorBoard, type PackChoice } from "./BoardsMenu";
@@ -112,16 +113,24 @@ const COL_SPAN: Record<number, string> = {
 
 // The editor's board with no card on it (#1392): it was blank down to the
 // tray, with Add widget only in the bar at the screen's foot, which this is.
-function EmptyEditor({ children }: { children: React.ReactNode }) {
+function EmptyEditor({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div data-empty-editor className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-fg/15 px-5 py-8 text-center text-sm text-ink-70">
-      <p className="max-w-prose text-balance [overflow-wrap:anywhere]">{children}</p>
-      <button type="button" onClick={() => document.querySelector<HTMLElement>("[data-widget-palette-button]")?.click()} className={buttonClasses("primary", "sm")}>
-        Add widget
-      </button>
-    </div>
+    <EmptyState
+      data-empty-editor
+      inset
+      title={title}
+      action={
+        <button type="button" onClick={() => document.querySelector<HTMLElement>("[data-widget-palette-button]")?.click()} className={buttonClasses("primary", "sm")}>
+          Add widget
+        </button>
+      }
+    >
+      {children}
+    </EmptyState>
   );
 }
+
+const MEMBERS_APPS = "This dashboard's apps are shown only to people who sign in";
 
 // How many of a tablet's two columns, held upright (#1173, lib/layout.ts).
 const TABLET_SPAN = { 1: "md:max-lg:col-span-1", 2: "md:max-lg:col-span-2" } as const;
@@ -1650,10 +1659,8 @@ export default function Dashboard({
       {/* Over the grid, which one dragged from the tray is let go of on, and
           over the grid's script, which takes what follows it for the grid. */}
       {editing && !phoneView && displayCells.length === 0 && (
-        <EmptyEditor>
-          {waits
-            ? `${waits}: the list below says what.`
-            : `Nothing on ${boardName || "this board"} yet. ${trayCells.length > 0 ? "Add a widget, or show one from the list below." : "Add a widget to start."}`}
+        <EmptyEditor title={waits || `Nothing on ${boardName || "this board"} yet`}>
+          {waits ? "The list below says for what." : trayCells.length > 0 ? "Add a widget, or show one from the list below." : "Add a widget to start."}
         </EmptyEditor>
       )}
       {/* The grid's first layout, as its cards arrive, so they're painted
@@ -1673,7 +1680,7 @@ export default function Dashboard({
               (trayHere.length + trayAreas.length > 0 ? (
                 <p className="text-sm text-ink-60">Phones have no cards from this board. Show one, or drag it here.</p>
               ) : (
-                <EmptyEditor>{waits ? `${waits}.` : "This board has no cards to show. Add a widget, or show one under Wide screen."}</EmptyEditor>
+                <EmptyEditor title={waits || "This board has no cards to show"}>{!waits && "Add a widget, or show one under Wide screen."}</EmptyEditor>
               ))}
             {grid}
           </div>
@@ -1776,26 +1783,24 @@ export default function Dashboard({
 
       {/* The apps kept from a visitor are said whatever else is on the board. */}
       {!editing && !hasAnyContent && !forOthers && !saysEmpty && (empty === "signIn" || empty === "members" || !hasCards) && (
-        <p className={kiosk && liveCells.length === 0 ? ON_WALL : "text-ink-40"}>
-          {empty === "signIn" ? (
-            <>
-              <SignInHere here={here} className="underline hover:text-ink-70" />{" "}
-              to see this dashboard&apos;s apps.
-            </>
-          ) : empty === "members" ? (
-            "This dashboard's apps are shown only to people who sign in."
-          ) : empty === "plain" ? (
-            "Nothing here yet."
-          ) : (
-            <>
-              Nothing here yet.{" "}
-              <Link href="/admin" className="underline hover:text-ink-70">
-                Add your first app or bookmark
-              </Link>
-              .
-            </>
-          )}
-        </p>
+        kiosk ? (
+          <p className={liveCells.length === 0 ? ON_WALL : "on-page text-ink-60"}>{empty === "members" ? `${MEMBERS_APPS}.` : "Nothing here yet."}</p>
+        ) : empty === "signIn" ? (
+          <EmptyState title="Sign in to see this dashboard's apps" action={<SignInHere here={here} />} />
+        ) : empty === "members" ? (
+          <EmptyState title={MEMBERS_APPS} />
+        ) : (
+          <EmptyState
+            title="Nothing here yet"
+            action={
+              empty === "add" && (
+                <Link href="/admin" className={buttonClasses("primary", "sm")}>
+                  Add your first app or bookmark
+                </Link>
+              )
+            }
+          />
+        )
       )}
 
       {/* The edit toolbar is a fixed pill at the bottom of the viewport, so it
