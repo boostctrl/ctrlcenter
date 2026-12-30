@@ -30,6 +30,9 @@ export default function LiteDetail({ service, data, alerts = false }: { service:
   const health = def.health.length > 0 ? <Health def={def} data={data} alerts={alerts} /> : null;
   const playing = data.playing ? <Playing titles={data.playing} streams={data.fields[0].number ?? 0} /> : null;
   const charts = <Charts def={def} data={data} />;
+  // What's wrong is what the page was opened for: where it's one column, it
+  // comes before the figures, which filled a phone's first screen.
+  const first = data.trouble.length > 0 ? "max-lg:order-first" : "";
   // One or two figures have a row to themselves only on a phone: across a
   // wide page they sat alone over an empty stretch of it.
   if (stats.length < 3)
@@ -37,7 +40,7 @@ export default function LiteDetail({ service, data, alerts = false }: { service:
       <div className="flex flex-col gap-6">
         <div className="grid items-start gap-6 lg:grid-cols-3">
           <div className={`grid gap-3 lg:grid-cols-1 ${stats.length > 1 ? "grid-cols-2" : ""}`}>{stats}</div>
-          <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+          <div className={`flex min-w-0 flex-col gap-6 lg:col-span-2 ${first}`}>
             {playing}
             {health ?? charts}
           </div>
@@ -49,7 +52,7 @@ export default function LiteDetail({ service, data, alerts = false }: { service:
     <div className="flex flex-col gap-6">
       <StatGrid across={stats.length}>{stats}</StatGrid>
       {playing}
-      {health}
+      {health && <div className={first}>{health}</div>}
       {charts}
     </div>
   );

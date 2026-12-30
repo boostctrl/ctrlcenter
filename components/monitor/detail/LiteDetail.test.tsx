@@ -152,6 +152,21 @@ describe("LiteDetail", () => {
     expect(rows("Health")).toEqual(["Downloads may be held upNo indexersWorth a look", "1 routine warningNew update is availableGood to know", "No health check reports an errorOK"]);
   });
 
+  it("puts what's wrong before the figures where there's one column, and only then", () => {
+    answers();
+    const uptime = (status: number) => reading("uptimekuma", { beats: { heartbeatList: { 1: [{ status }] } }, page: { publicGroupList: [{ monitorList: [{ id: 1, name: "NAS" }] }] } });
+    const netdata = (critical: number) => reading("netdata", { info: { alarms: { normal: 1, warning: 0, critical }, "hosts-available": 1 } });
+    for (const [service, data, wrong] of [["uptimekuma", uptime(0), true], ["uptimekuma", uptime(1), false], ["netdata", netdata(1), true], ["netdata", netdata(0), false]] as const) {
+      const { unmount } = show(service, data);
+      expect(section("Health").closest(".max-lg\\:order-first") !== null, service).toBe(wrong);
+      unmount();
+    }
+    // One of one or two figures, beside them on a wide page.
+    const data = reading("prowlarr", { status: { version: "1" }, indexers: [{ id: 1, name: "A", enable: true }], failing: [{ indexerId: 1 }], health: [] });
+    show("prowlarr", { ...data, fields: data.fields.slice(0, 2) });
+    expect(section("Health").parentElement!.className).toContain("max-lg:order-first");
+  });
+
   it("says once what two rules tell of one thing, and what couldn't be read", () => {
     answers();
     const fields: LiteSnapshot["fields"] = [{ label: "Blocked", value: "15%", number: 15 }];
