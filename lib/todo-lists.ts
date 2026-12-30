@@ -25,11 +25,15 @@ const CARD_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const ITEM_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const itemId = z.string().regex(ITEM_ID);
+const itemIds = z.array(itemId).max(MAX_TODO_ITEMS);
+const itemText = z.string().max(MAX_TODO_TEXT).refine((t) => todoText(t) !== "");
+const itemAt = z.number().int().min(0).max(MAX_TODO_ITEMS).optional();
 export const todoChangeSchema = z.discriminatedUnion("do", [
-  z.object({ do: z.literal("add"), id: itemId, text: z.string().max(MAX_TODO_TEXT).refine((t) => todoText(t) !== "") }),
+  z.object({ do: z.literal("add"), id: itemId, text: itemText }),
+  z.object({ do: z.literal("put"), items: z.array(z.object({ id: itemId, text: itemText, done: z.boolean(), at: itemAt })).min(1).max(MAX_TODO_ITEMS) }),
   z.object({ do: z.literal("tick"), id: itemId, done: z.boolean() }),
-  z.object({ do: z.literal("remove"), id: itemId }),
-  z.object({ do: z.literal("clear"), ids: z.array(itemId).max(MAX_TODO_ITEMS) }),
+  z.object({ do: z.literal("remove"), ids: itemIds }),
+  z.object({ do: z.literal("clear"), ids: itemIds }),
 ]);
 
 // The file is there but couldn't be read, or isn't a list: nothing is written

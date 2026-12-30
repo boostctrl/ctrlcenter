@@ -521,7 +521,7 @@ describe("the to-do lists in a backup (#1438)", () => {
     const body = await (await route.GET(request("/api/config", { session }))).json();
     expect(body.todoLists).toEqual({ shopping: [{ id: "a", text: "Milk", done: false }], later: [{ id: "a", text: "Paint the fence", done: false }] });
 
-    await changeTodoList("shopping", { do: "remove", id: "a" });
+    await changeTodoList("shopping", { do: "remove", ids: ["a"] });
     const cards = body.widgets.filter((w: { id: string }) => w.id !== "later");
     expect((await importConfig({ ...body, widgets: cards })).status).toBe(200);
     expect((await readTodoList("shopping")).items.map((i) => i.text)).toEqual(["Milk"]);

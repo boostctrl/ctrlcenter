@@ -73,9 +73,16 @@ describe("PATCH /api/todo/[id]", () => {
   });
 
   it("takes a change and nothing else", async () => {
-    for (const body of ["x", {}, { do: "add", id: "a" }, { do: "add", id: "a", text: "  " }, { do: "add", id: "../a", text: "x" }, { do: "tick", id: "a", done: "yes" }, { do: "set", items: [] }])
+    for (const body of ["x", {}, { do: "add", id: "a" }, { do: "add", id: "a", text: "  " }, { do: "add", id: "../a", text: "x" }, { do: "tick", id: "a", done: "yes" }, { do: "put", items: [] }, { do: "put", items: [{ id: "a", text: "x", done: false, at: -1 }] }, { do: "remove", id: "a" }, { do: "set", items: [] }])
       expect((await change("shopping", sam, body)).status, JSON.stringify(body)).toBe(400);
     expect(await files()).toEqual([]);
+  });
+
+  it("puts back what was removed, where it was", async () => {
+    for (const id of ["a", "b", "c"]) await change("shopping", sam, { do: "add", id, text: id });
+    await change("shopping", sam, { do: "remove", ids: ["b"] });
+    const res = await change("shopping", sam, { do: "put", items: [{ id: "b", text: "b", done: true, at: 1 }] });
+    expect(((await res.json()) as { list: TodoList }).list.items).toEqual([{ id: "a", text: "a", done: false }, { id: "b", text: "b", done: true }, { id: "c", text: "c", done: false }]);
   });
 
   it("says why when the list is full, or can't be read", async () => {

@@ -3,13 +3,20 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { apiErrorMessage } from "../admin/apiError";
+import { useToast } from "../admin/Toast";
 import { controlClasses } from "../admin/ui";
 import { handFocus, pressAway } from "../handFocus";
 import SectionTitle from "../SectionTitle";
 import CardScroll from "./CardScroll";
 import { buttonClasses } from "@/lib/buttons";
 import { newThemeId } from "@/lib/prefs";
-import { MAX_TODO_ITEMS, MAX_TODO_TEXT, TODO_TITLE, changedTodo, todoText, type TodoChange, type TodoItem, type TodoList } from "@/lib/todo";
+import { MAX_TODO_ITEMS, MAX_TODO_TEXT, TODO_TITLE, changedTodo, todoText, type TodoChange, type TodoItem, type TodoList, type TodoPut } from "@/lib/todo";
+
+// Two presses this close are one, made twice (ms): the next row has moved up
+// under the pointer, or has the keyboard, and would go as well.
+const ONE_PRESS = 500;
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+const short = (text: string) => (text.length > 60 ? `${text.slice(0, 58).trimEnd()}…` : text);
 
 // A list the household shares (#1438). Whoever's signed in and sees the card
 // adds to it and ticks things off; anyone else reads it.
@@ -17,7 +24,8 @@ import { MAX_TODO_ITEMS, MAX_TODO_TEXT, TODO_TITLE, changedTodo, todoText, type 
 // A change shows at once and is sent on its own, one after another, and the
 // answer is the list with everyone else's changes in it. So what's here is
 // always the server's last list with the changes it hasn't answered made to
-// it: one it refuses goes from the card by itself.
+// it: one it refuses goes from the card by itself. What's taken off can be put
+// back for as long as the word of it is up, as elsewhere in the app.
 export default function TodoWidget({
   id,
   title,
@@ -53,11 +61,13 @@ export default function TodoWidget({
   const [said, setSaid] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const fieldId = useId();
+  const toast = useToast();
+  const removedAt = useRef(-ONE_PRESS);
 
   const items = unanswered.reduce<TodoItem[]>(changedTodo, last.list?.items ?? []);
   const ticked = items.filter((i) => i.done);
 
-  const send = async (change: TodoChange) => {
+  const send = async (change: TodoChange, off?: { words: string; back: TodoPut[] }) => {
     let list: TodoList | null = null;
     let why = "CtrlCenter didn't answer, so that wasn't saved. Try again.";
     try {
@@ -76,18 +86,26 @@ export default function TodoWidget({
       // Said above.
     }
     setUnanswered((u) => u.filter((c) => c !== change));
-    if (list) return setLast({ list, answer: true });
+    if (list) {
+      setLast({ list, answer: true });
+      // Once it's so: one that wasn't saved is on the list still.
+      if (off) toast(`Removed ${off.words}`, "success", { label: "Undo", onClick: () => make({ do: "put", items: off.back }, `Put back ${off.words}`) });
+      return;
+    }
     setProblem(why);
     if (change.do !== "add") return;
     // Back to where it was typed, unless something else is being typed there.
     setDraft((d) => (d.text.trim() === "" ? { text: change.text, as: change.id } : d));
   };
-  const make = (change: TodoChange, words: string) => {
+  const make = (change: TodoChange, words = "", off?: { words: string; back: TodoPut[] }) => {
     setProblem("");
     setSaid(words);
     setUnanswered((u) => [...u, change]);
-    sending.current = sending.current.then(() => send(change));
+    sending.current = sending.current.then(() => send(change, off));
   };
+  // Where each was, to go back there.
+  const takeOff = (change: TodoChange, those: TodoItem[], words: string) =>
+    make(change, "", { words, back: items.flatMap((i, at) => (those.includes(i) ? [{ ...i, at }] : [])) });
 
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -130,7 +148,7 @@ export default function TodoWidget({
                         <input
                           type="checkbox"
                           checked={item.done}
-                          onChange={(e) => make({ do: "tick", id: item.id, done: e.target.checked }, "")}
+                          onChange={(e) => make({ do: "tick", id: item.id, done: e.target.checked })}
                           className="accent-focus mt-[calc(0.5lh-0.5rem)] h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent-from)]"
                         />
                         <Words item={item} />
@@ -142,7 +160,11 @@ export default function TodoWidget({
                         data-remove
                         aria-label={`Remove ${item.text}`}
                         title="Remove"
-                        onClick={(e) => pressAway(e.currentTarget, "[data-remove]", () => make({ do: "remove", id: item.id }, `Removed ${item.text}`), () => field.current)}
+                        onClick={(e) => {
+                          if (e.detail > 1 || e.timeStamp - removedAt.current < ONE_PRESS) return;
+                          removedAt.current = e.timeStamp;
+                          pressAway(e.currentTarget, "[data-remove]", () => takeOff({ do: "remove", ids: [item.id] }, [item], short(item.text)), () => field.current);
+                        }}
                         className="-mr-2 flex h-[calc(1lh+0.75rem)] w-8 shrink-0 items-center justify-center rounded-[var(--control-radius)] text-sm leading-relaxed text-ink-55 transition-colors group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-fg/10 hover:text-fg on-phone:-mr-3 on-phone:h-11 on-phone:w-11 off-phone:not-pointer-coarse:opacity-0 off-phone:pointer-coarse:-mr-3 off-phone:pointer-coarse:h-11 off-phone:pointer-coarse:w-11"
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -187,7 +209,7 @@ export default function TodoWidget({
                     <button
                       type="button"
                       onClick={() => {
-                        flushSync(() => make({ do: "clear", ids: ticked.map((i) => i.id) }, `Cleared ${ticked.length} ticked`));
+                        flushSync(() => takeOff({ do: "clear", ids: ticked.map((i) => i.id) }, ticked, count(ticked.length, "ticked thing")));
                         handFocus(field.current);
                       }}
                       className={`${buttonClasses("plain", "sm")} mt-2 -ml-3`}

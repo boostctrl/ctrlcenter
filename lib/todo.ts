@@ -17,34 +17,48 @@ export type TodoItem = { id: string; text: string; done: boolean };
 // before a change doesn't take the card back to it.
 export type TodoList = { at: number; items: TodoItem[] };
 
+// One put back on the list after it was taken off: `at` the place it had,
+// ticked as it was.
+export type TodoPut = TodoItem & { at?: number };
+
 // `clear` names the ticked items whoever pressed it could see, so it takes
 // none that were ticked, or put back, since.
 export type TodoChange =
   | { do: "add"; id: string; text: string }
+  | { do: "put"; items: TodoPut[] }
   | { do: "tick"; id: string; done: boolean }
-  | { do: "remove"; id: string }
+  | { do: "remove"; ids: string[] }
   | { do: "clear"; ids: string[] };
 
 // An item's words as they're kept: on one line, whatever was pasted.
 export const todoText = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, MAX_TODO_TEXT);
 
-// Whether a change adds an item there's no room for.
-export const todoFull = (items: readonly TodoItem[], change: TodoChange): boolean =>
-  change.do === "add" && items.length >= MAX_TODO_ITEMS && !items.some((i) => i.id === change.id);
+const added = (change: TodoChange): readonly TodoPut[] => (change.do === "put" ? change.items : change.do === "add" ? [{ id: change.id, text: change.text, done: false }] : []);
+
+// Whether a change adds more than there's room for. None of it is made then.
+export function todoFull(items: readonly TodoItem[], change: TodoChange): boolean {
+  const more = added(change).filter((a) => !items.some((i) => i.id === a.id)).length;
+  return more > 0 && items.length + more > MAX_TODO_ITEMS;
+}
 
 // The list with a change made to it, or as it was where there's nothing left
 // to change: someone else has removed the item, say.
 export function changedTodo(items: readonly TodoItem[], change: TodoChange): TodoItem[] {
   switch (change.do) {
-    case "add": {
-      const text = todoText(change.text);
-      if (text === "" || items.some((i) => i.id === change.id) || todoFull(items, change)) return [...items];
-      return [...items, { id: change.id, text, done: false }];
+    case "add":
+    case "put": {
+      const list = [...items];
+      if (todoFull(items, change)) return list;
+      for (const { id, text: words, done, at } of added(change)) {
+        const text = todoText(words);
+        if (text !== "" && !list.some((i) => i.id === id)) list.splice(at ?? list.length, 0, { id, text, done });
+      }
+      return list;
     }
     case "tick":
       return items.map((i) => (i.id === change.id ? { ...i, done: change.done } : i));
     case "remove":
-      return items.filter((i) => i.id !== change.id);
+      return items.filter((i) => !change.ids.includes(i.id));
     case "clear":
       return items.filter((i) => !(i.done && change.ids.includes(i.id)));
   }

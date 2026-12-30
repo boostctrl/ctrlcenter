@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { shownElsewhere } from "./admin/boards/boardView";
 import Dashboard from "@/components/Dashboard";
+import { ToastProvider } from "@/components/admin/Toast";
 import BoardKeys from "@/components/BoardKeys";
 import { StatusProvider } from "@/components/StatusProvider";
 import { EditModeProvider } from "@/components/EditMode";
@@ -355,7 +356,9 @@ export default async function BoardPage({
             <>
               {/* Flush with the top edge, above the board's own top gap (#640). */}
               <SiteBar site={pub} current={`board:${board.id}`} here={here} onBoard />
-              {main}
+              {/* For what a card has to say past its own edges: a thing taken
+                  off a list, to undo (#1438). */}
+              <ToastProvider>{main}</ToastProvider>
             </>
           )}
         </CustomizeProvider>

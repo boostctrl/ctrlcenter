@@ -187,7 +187,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         </P>
         <P>
           What&apos;s ticked stays on the list, struck through, until someone
-          presses <strong>Clear</strong> under it. A list holds 100 things.
+          presses <strong>Clear</strong> under it. <strong>Undo</strong> puts
+          back what you&apos;ve just removed or cleared. A list holds 100 things.
           It goes with the card when the card is removed, and a copy of the
           card starts with an empty one. An export has what&apos;s on it. A
           kiosk&apos;s <strong>Ambient view</strong> shows what&apos;s still

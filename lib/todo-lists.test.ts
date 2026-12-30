@@ -52,7 +52,7 @@ describe("the to-do lists", () => {
     const second = await add("shopping", "b");
     expect(second.at).toBeGreaterThan(first.at);
     // Nothing changed: the same list.
-    expect(await changeTodoList("shopping", { do: "remove", id: "gone" })).toEqual(second);
+    expect(await changeTodoList("shopping", { do: "remove", ids: ["gone"] })).toEqual(second);
     // The clock was ahead when it was last written.
     await fs.writeFile(path.join(dir, "shopping.json"), JSON.stringify({ version: 1, at: 9e15, items: second.items }));
     expect((await add("shopping", "c")).at).toBe(9e15 + 1);
@@ -64,7 +64,7 @@ describe("the to-do lists", () => {
     await fs.writeFile(path.join(dir, "full.json"), JSON.stringify({ version: 1, at: 1, items }));
     await expect(add("full", "more")).rejects.toBeInstanceOf(TodoFullError);
     // Nor does one that failed hold up the next.
-    expect((await changeTodoList("full", { do: "remove", id: "i0" })).items).toHaveLength(MAX_TODO_ITEMS - 1);
+    expect((await changeTodoList("full", { do: "remove", ids: ["i0"] })).items).toHaveLength(MAX_TODO_ITEMS - 1);
   });
 
   it("aren't written over where they can't be read", async () => {
@@ -97,7 +97,7 @@ describe("the to-do lists in a backup", () => {
   it("come back as they were, on the cards there are", async () => {
     await add("shopping", "a", "Milk");
     await add("empty", "x");
-    await changeTodoList("empty", { do: "remove", id: "x" });
+    await changeTodoList("empty", { do: "remove", ids: ["x"] });
     const out = await exportTodoLists(["shopping", "empty", "never-used"]);
     expect(out).toEqual({ shopping: [{ id: "a", text: "Milk", done: false }] });
 

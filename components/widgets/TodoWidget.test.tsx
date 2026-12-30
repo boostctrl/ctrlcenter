@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ToastProvider } from "../admin/Toast";
 import TodoWidget from "./TodoWidget";
 import { changedTodo, type TodoChange, type TodoItem, type TodoList } from "@/lib/todo";
 
@@ -8,7 +9,13 @@ import { changedTodo, type TodoChange, type TodoItem, type TodoList } from "@/li
 // once, and the server's answer has everyone else's changes in it.
 const item = (id: string, text: string, done = false): TodoItem => ({ id, text, done });
 const list = (at: number, ...items: TodoItem[]): TodoList => ({ at, items });
-const card = (l: TodoList | null, over = {}) => <TodoWidget id="shopping" title="Shopping" list={l} changeable {...over} />;
+const card = (l: TodoList | null, over = {}) => (
+  <ToastProvider>
+    <TodoWidget id="shopping" title="Shopping" list={l} changeable {...over} />
+  </ToastProvider>
+);
+// Two removals, by hand and one after the other.
+const aWhile = () => new Promise((done) => setTimeout(done, 510));
 const rows = () => screen.queryAllByRole("listitem").map((r) => r.textContent);
 
 // A server with a list of its own, which answers when it's told to.
@@ -82,6 +89,49 @@ describe("a to-do list", () => {
     expect(document.activeElement).toBe(screen.getByRole("textbox"));
     await waitFor(() => expect(s.sent.at(-1)).toEqual({ do: "clear", ids: ["c"] }));
     expect(screen.queryByRole("button", { name: /^Clear/ })).toBeNull();
+  });
+
+  it("puts back what was removed or cleared, where it was, and ticked as it was", async () => {
+    const start = list(1, item("a", "Milk"), item("b", "Eggs", true), item("c", "Bread"), item("d", "Tea", true));
+    const s = server(start);
+    s.hold();
+    render(card(start));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Eggs" }));
+    // Not before it's so.
+    expect(screen.queryByText("Removed Eggs")).toBeNull();
+    s.elsewhere({ do: "add", id: "e", text: "Jam" });
+    await s.answer();
+    expect(rows()).toEqual(["Milk", "Bread", "Tea", "Jam"]);
+    expect(screen.getByText("Removed Eggs")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("status").textContent).toBe("Put back Eggs");
+    await s.answer();
+    expect(rows()).toEqual(["Milk", "Eggs", "Bread", "Tea", "Jam"]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Clear 2 ticked" }));
+    await s.answer();
+    expect(rows()).toEqual(["Milk", "Bread", "Jam"]);
+    expect(screen.getByText("Removed 2 ticked things")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await s.answer();
+    expect(rows()).toEqual(["Milk", "Eggs", "Bread", "Tea", "Jam"]);
+    expect(screen.getAllByRole("checkbox").map((b) => (b as HTMLInputElement).checked)).toEqual([false, true, false, true, false]);
+  });
+
+  // The next row moves up under the pointer, and its Remove has the keyboard.
+  it("removes one thing for a press made twice", async () => {
+    const start = list(1, item("a", "Milk"), item("b", "Eggs"), item("c", "Bread"), item("d", "Tea"));
+    server(start);
+    render(card(start));
+    await userEvent.dblClick(screen.getByRole("button", { name: "Remove Milk" }));
+    expect(rows()).toEqual(["Eggs", "Bread", "Tea"]);
+    await act(aWhile);
+    screen.getByRole("button", { name: "Remove Eggs" }).focus();
+    await userEvent.keyboard("{Enter}{Enter}");
+    expect(rows()).toEqual(["Bread", "Tea"]);
+    await act(aWhile);
+    await userEvent.keyboard("{Enter}");
+    expect(rows()).toEqual(["Tea"]);
   });
 
   it("takes back what the server refused, says why, and gives back what was typed", async () => {
