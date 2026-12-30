@@ -72,7 +72,7 @@ describe("an integration tile's editor", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(expect.arrayContaining(["Admins only", "Members", "Everyone"]));
     expect(
       screen.getByText(
-        "Anyone signed in gets this tile: what's playing, how many streams and whether they're transcoding, never who's watching or the server's name. An admin sees all of it; a visitor doesn't get it."
+        "Anyone signed in gets this card: what's playing, how many streams and whether they're transcoding, never who's watching or the server's name. An admin sees all of it; a visitor doesn't get it."
       )
     ).toBeTruthy();
   });
@@ -80,14 +80,14 @@ describe("an integration tile's editor", () => {
     show("immich", "members");
     expect(
       screen.getByText(
-        "Anyone signed in gets this tile: counts and states, and how many things are worth a look, naming none. An admin sees all of it; a visitor doesn't get it."
+        "Anyone signed in gets this card: counts and states, and how many things are worth a look, naming none. An admin sees all of it; a visitor doesn't get it."
       )
     ).toBeTruthy();
   });
   // #1165's second try-out: Sonarr's hint read as Everyone's.
   it("tells members of Sonarr or Radarr how many health problems too", () => {
     show("sonarr", "members");
-    expect(screen.getByText(/^Anyone signed in gets this tile: counts and states, and how many health problems, never what they are\./)).toBeTruthy();
+    expect(screen.getByText(/^Anyone signed in gets this card: counts and states, and how many health problems, never what they are\./)).toBeTruthy();
   });
   // The maintainer's ladder (#1178): each sees a tile for everyone at
   // their level, so it gives a member no less than Members does.
@@ -95,7 +95,7 @@ describe("an integration tile's editor", () => {
     show("plex", "public");
     expect(
       screen.getByText(
-        "Everyone gets this tile, each at their level: a visitor counts and states only — no names, titles, hosts or errors; anyone signed in what's playing, how many streams and whether they're transcoding, never who's watching or the server's name; an admin all of it."
+        "Everyone gets this card, each at their level: a visitor counts and states only — no names, titles, hosts or errors; anyone signed in what's playing, how many streams and whether they're transcoding, never who's watching or the server's name; an admin all of it."
       )
     ).toBeTruthy();
   });
@@ -144,12 +144,12 @@ describe("an integration tile's editor", () => {
   it("says what each gets by the permission sets", () => {
     const words = (visibility: "members" | "public", sets: Partial<ResolvedSets>) =>
       tileWords(visibility, { label: "Plex", plays: true }, { everyone: [], members: [], groups: {}, ...sets });
-    expect(words("public", { everyone: ["counts"], members: ["counts", "playing"] })).toMatch(/^Everyone gets this tile, each at their level: a visitor counts and states only — .*; anyone signed in what's playing,/);
-    expect(words("public", { everyone: ["counts"], members: ["counts"] })).toBe("Everyone gets this tile: counts and states only — no names, titles, hosts or errors. An admin sees all of it.");
+    expect(words("public", { everyone: ["counts"], members: ["counts", "playing"] })).toMatch(/^Everyone gets this card, each at their level: a visitor counts and states only — .*; anyone signed in what's playing,/);
+    expect(words("public", { everyone: ["counts"], members: ["counts"] })).toBe("Everyone gets this card: counts and states only — no names, titles, hosts or errors. An admin sees all of it.");
     expect(words("public", { members: ["counts", "health"] })).toBe(
-      "Anyone signed in gets this tile: counts and states, and how many things are worth a look, naming none. An admin sees all of it; a visitor doesn't get it, as only members have Counts and states."
+      "Anyone signed in gets this card: counts and states, and how many things are worth a look, naming none. An admin sees all of it; a visitor doesn't get it, as only members have Counts and states."
     );
-    expect(words("members", { members: ["playing"], groups: { ops: ["counts"] } })).toBe("Only admins and the groups with Counts and states get this tile: members don't have it.");
-    expect(words("public", { members: ["playing"] })).toBe("Only admins get this tile for now: nobody else has Counts and states.");
+    expect(words("members", { members: ["playing"], groups: { ops: ["counts"] } })).toBe("Only admins and the groups with Counts and states get this card: members don't have it.");
+    expect(words("public", { members: ["playing"] })).toBe("Only admins get this card for now: nobody else has Counts and states.");
   });
 });
