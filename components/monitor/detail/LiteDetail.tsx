@@ -216,7 +216,7 @@ function chartsOf(def: LiteDefinition, data: LiteSnapshot): { chart: HistoryChar
       title: fields.length > 1 && SPEEDS.includes(fields[0].format) ? "Speed" : overADay({ label: fields[0].label, value: read(fields[0])?.value ?? null }),
       metrics: fields.map((f, i) => ({ key: fieldKey(f.label), label: f.label, color: (i + 1) as ChartColor, now: read(f)?.number ?? undefined })),
       format: says(fields[0]),
-      binary: ["bytes", "rate"].includes(fields[0].format),
+      steps: ["bytes", "rate"].includes(fields[0].format) ? "binary" : fields[0].format === "duration" ? "time" : undefined,
     },
   }));
 }

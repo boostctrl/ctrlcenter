@@ -34,9 +34,15 @@ const H = 160;
 
 // A round top for the scale: 1, 2 or 5 times a power of ten, in the units
 // shown, so a byte rate's scale reads 10 MiB/s, not 9.5 (its units step by
-// 1024).
-function niceMax(v: number, binary = false): number {
-  if (v <= 0) return 1;
+// 1024), and one of seconds goes by minutes, hours and days: "1h 23m, 41m, 0"
+// was a scale to 5,000.
+type Steps = "binary" | "time";
+const HOUR = 3_600;
+const TIMES = [60, 120, 300, 600, 1_200, 1_800, HOUR, 2 * HOUR, 4 * HOUR, 6 * HOUR, 12 * HOUR, 24 * HOUR];
+function niceMax(v: number, steps?: Steps): number {
+  if (v <= 0) return steps === "time" ? TIMES[0] : 1;
+  if (steps === "time") return TIMES.find((t) => t >= v) ?? niceMax(v / (24 * HOUR)) * 24 * HOUR;
+  const binary = steps === "binary";
   const unit = binary ? 1024 ** Math.max(0, Math.floor(Math.log(v) / Math.log(1024))) : 1;
   const m = v / unit;
   // "1 TiB", not "1000 GiB", which took two lines beside the chart.
@@ -94,13 +100,13 @@ export function LineChart({
   series: given,
   format,
   label,
-  binary = false,
+  steps,
 }: {
   at: number[];
   series: TimeSeries[];
   format: (v: number) => string;
-  // The values are bytes, shown in 1024 steps.
-  binary?: boolean;
+  // The values are bytes, shown in 1024 steps, or seconds, shown as time.
+  steps?: Steps;
   // What the chart shows, for a screen reader.
   label: string;
 }) {
@@ -111,7 +117,7 @@ export function LineChart({
   const { timezone, zoneTag, timeFormat } = useViewerZone();
   const series = given.map((s) => ({ ...s, values: endingNow(s) }));
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
-  const max = niceMax(Math.max(...all, 0), binary);
+  const max = niceMax(Math.max(...all, 0), steps);
   const points = Math.max(...series.map((s) => s.values.filter((v) => v !== null).length), 0);
   const latest = (s: TimeSeries) => s.now ?? s.values.slice(-RECENT).findLast((v) => v !== null) ?? null;
   // The middle isn't said where the format would round it: a scale to 1 read
@@ -154,7 +160,7 @@ export function LineChart({
     <div className="flex flex-col gap-3">
       <div className="flex gap-3">
         {/* The scale: the top and the middle, over a zero baseline. */}
-        <div aria-hidden className="flex h-40 w-12 shrink-0 flex-col justify-between text-right text-[11px] tabular-nums text-ink-45">
+        <div aria-hidden className="flex h-40 w-14 shrink-0 flex-col justify-between text-right text-[11px] tabular-nums text-ink-45">
           <span>{format(max)}</span>
           <span>{middle}</span>
           <span>0</span>
@@ -227,12 +233,12 @@ export function LineChart({
           )}
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 pl-[3.75rem] text-[11px] text-ink-45">
+      <div className="flex items-center justify-between gap-3 pl-[4.25rem] text-[11px] text-ink-45">
         <span>{clock(at[0], timezone, zoneTag, timeFormat)}</span>
         <span>{clock(at[Math.floor(at.length / 2)], timezone, "", timeFormat)}</span>
         <span>Now</span>
       </div>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1 pl-[3.75rem] text-xs text-ink-60">
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 pl-[4.25rem] text-xs text-ink-60">
         {series.map((s) => (
           <li key={s.label} className="inline-flex items-center gap-2">
             <span aria-hidden className="h-0.5 w-3 rounded-full forced-color-adjust-none" style={{ background: chartColor(s.color) }} />
@@ -250,7 +256,7 @@ export type HistoryChart = {
   // `now`: the page's own figure for it, for the legend (#868).
   metrics: { key: string; label: string; color: ChartColor; now?: number }[];
   format: (v: number) => string;
-  binary?: boolean;
+  steps?: Steps;
 };
 
 // The panel an integration's recorded history is shown in, for the last hour
@@ -334,7 +340,7 @@ export function ChartGrid({ charts, history, titled = false }: { charts: History
               label={c.title}
               at={history.at}
               format={c.format}
-              binary={c.binary}
+              steps={c.steps}
               series={c.metrics.map((m) => ({
                 label: m.label,
                 color: m.color,

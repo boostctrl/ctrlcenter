@@ -414,7 +414,7 @@ export default function QbittorrentDetail({
                 { key: "up", label: "Upload", color: 3 },
               ],
               format: formatSpeed,
-              binary: true,
+              steps: "binary",
             },
           ]}
         />

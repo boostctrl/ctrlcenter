@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, formatDuration } from "@/lib/format";
 import { MonitorIntegrationContext } from "../actions";
 
 // The viewer's zone (#752): UTC, unnamed, unless a test sets another.
@@ -101,7 +101,7 @@ describe("LineChart's figures", () => {
   });
 
   it("leaves out a middle its figures would round", () => {
-    const scale = (c: HTMLElement) => [...c.querySelectorAll("[aria-hidden].w-12 > span")].map((s) => s.textContent);
+    const scale = (c: HTMLElement) => [...c.querySelectorAll("[aria-hidden].w-14 > span")].map((s) => s.textContent);
     expect(scale(chart([0, 1, 1]).container)).toEqual(["1", "", "0"]);
     expect(scale(chart([0, 2, 2]).container)).toEqual(["2", "1", "0"]);
     expect(scale(chart([0, 1, 1], (v) => v.toFixed(1)).container)).toEqual(["1.0", "0.5", "0"]);
@@ -115,8 +115,23 @@ describe("LineChart's figures", () => {
   // "1000 GiB" took two lines beside the chart.
   it("tops a scale of bytes at the next unit", () => {
     const GiB = 1024 ** 3;
-    const { container } = render(<LineChart label="Disk" binary at={[1, 2]} format={formatBytes} series={[{ label: "Used", color: 1, values: [700 * GiB, 800 * GiB] }]} />);
-    expect([...container.querySelectorAll("[aria-hidden].w-12 > span")].map((s) => s.textContent)).toEqual([formatBytes(1024 * GiB), "512 GiB", "0"]);
+    const { container } = render(<LineChart label="Disk" steps="binary" at={[1, 2]} format={formatBytes} series={[{ label: "Used", color: 1, values: [700 * GiB, 800 * GiB] }]} />);
+    expect([...container.querySelectorAll("[aria-hidden].w-14 > span")].map((s) => s.textContent)).toEqual([formatBytes(1024 * GiB), "512 GiB", "0"]);
+  });
+
+  // PeaNUT's battery time read "1h 23m, 41m, 0": a scale to 5,000 seconds.
+  it("goes by minutes, hours and days for a time", () => {
+    const scale = (most: number) => {
+      const { container, unmount } = render(<LineChart label="Left" steps="time" at={[1, 2]} format={formatDuration} series={[{ label: "Left", color: 1, values: [0, most] }]} />);
+      const said = [...container.querySelectorAll("[aria-hidden].w-14 > span")].map((s) => s.textContent);
+      unmount();
+      return said;
+    };
+    expect(scale(2_940)).toEqual(["1h", "30m", "0"]);
+    expect(scale(5_000)).toEqual(["2h", "1h", "0"]);
+    expect(scale(240)).toEqual(["5m", "", "0"]);
+    expect(scale(20 * 3_600)).toEqual(["1d", "12h", "0"]);
+    expect(scale(30 * 3_600)).toEqual(["2d", "1d", "0"]);
   });
 });
 

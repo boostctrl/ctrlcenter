@@ -103,7 +103,7 @@ export default function UnifiDetail({ data }: { data: UnifiDetailData }) {
               { key: "up", label: "Upload", color: 3 },
             ],
             format: formatSpeed,
-            binary: true,
+            steps: "binary",
           },
         ]}
       />
