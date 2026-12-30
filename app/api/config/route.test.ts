@@ -543,6 +543,8 @@ describe("the to-do lists in a backup (#1438)", () => {
 
     await changeTodoList("shopping", { do: "add", id: "a", text: "Milk" });
     await fs.writeFile(path.join(beside, "todo", "later.json"), "{half a li");
+    // A folder somebody made there is no list, and stops nothing.
+    await fs.mkdir(path.join(beside, "todo", "old.json"));
     const was = await fs.readFile(path.join(beside, "todo", "shopping.json"), "utf8");
     expect(await (await importConfig({ settings: { title: "Two" }, todoLists: { shopping: [{ id: "b", text: "Bread" }] }, widgets: cards })).json()).toMatchObject({ keptLists: true });
     expect(await kept()).toEqual(["later.json", "shopping.json"]);

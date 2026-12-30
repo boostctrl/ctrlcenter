@@ -142,9 +142,12 @@ export async function removeTodoLists(cards: Iterable<string>): Promise<void> {
 // file had other cards. A new card given the same id would have the old list.
 export async function pruneTodoLists(cards: readonly string[]): Promise<void> {
   const known = new Set(cards);
-  const files = await fs.readdir(dir()).catch(() => [] as string[]);
-  await removeTodoLists(files.flatMap((f) => (f.endsWith(".json") && !known.has(f.slice(0, -5)) ? [f.slice(0, -5)] : [])));
+  const files = await listFiles().catch(() => [] as string[]);
+  await removeTodoLists(files.map((f) => f.slice(0, -5)).filter((card) => !known.has(card)));
 }
+
+// The lists' files, by name: not a folder somebody made among them.
+const listFiles = async (): Promise<string[]> => (await fs.readdir(dir(), { withFileTypes: true })).flatMap((f) => (f.isFile() && f.name.endsWith(".json") ? [f.name] : []));
 
 // Before an import puts other lists in their place: a copy of every list's
 // file as it is, readable or not, in a folder beside theirs, as the config is
@@ -154,7 +157,7 @@ export async function pruneTodoLists(cards: readonly string[]): Promise<void> {
 export async function keepTodoLists(): Promise<boolean> {
   let files: string[];
   try {
-    files = (await fs.readdir(dir())).filter((f) => f.endsWith(".json"));
+    files = await listFiles();
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw e;
