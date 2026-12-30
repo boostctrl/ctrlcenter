@@ -259,16 +259,39 @@ export function deliveryTrouble(recent: readonly DeliveryEntry[]): { level: "bad
 }
 
 // What became of a failing channel's latest try, as a sentence or two.
-function troubleDetail(e: DeliveryEntry, now: number): string {
+// `brief`: what happened alone, for a card with a line to say it in.
+function troubleDetail(e: DeliveryEntry, now: number, brief = false): string {
   // A test that failed a moment ago didn't fail "1 min ago".
   const ago = now - e.at < 60_000 ? "just now" : `${downFor(now - e.at)} ago`;
   // One that's kept (#875; a test isn't) goes out after the test.
-  const fix = `Fix the channel, then send it a test${e.kept ? ": what it missed goes out once that gets through" : ""}.`;
-  if (e.detail.startsWith(GAVE_UP)) return `The last one was given up on ${ago}, after an hour of tries: ${sentence(e.detail.slice(GAVE_UP.length))} ${fix}`;
-  if (e.outcome === "failed") return `The last one failed ${ago}: ${sentence(e.detail)} ${fix}`;
-  if (e.outcome === "dropped") return `Alerts were dropped ${ago}: too many were waiting to be tried again. ${fix}`;
+  const fix = brief ? "" : ` Fix the channel, then send it a test${e.kept ? ": what it missed goes out once that gets through" : ""}.`;
+  if (e.detail.startsWith(GAVE_UP)) return `The last one was given up on ${ago}, after an hour of tries: ${sentence(e.detail.slice(GAVE_UP.length))}${fix}`;
+  if (e.outcome === "failed") return `The last one failed ${ago}: ${sentence(e.detail)}${fix}`;
+  if (e.outcome === "dropped") return `Alerts were dropped ${ago}: too many were waiting to be tried again.${fix}`;
   if (e.outcome === "retrying") return `The last try failed ${ago}: ${sentence(e.detail.split(";")[0])} It's tried again for up to an hour.`;
   return `An alert has waited ${downFor(Math.max(0, now - e.at))}: ${sentence(e.detail)}`;
+}
+
+// What's wrong with an alert channel, here and on an admin's Needs a look card
+// (lib/widgets/attention.ts), or null when its alerts get through.
+export function channelItem(ch: NonNullable<OverviewFacts["channels"]>[number], now: number, brief = false): AttentionItem | null {
+  const trouble = ch.missing.length === 0 ? deliveryTrouble(ch.recent) : null;
+  if (ch.missing.length === 0 && !trouble) return null;
+  return {
+    id: `alert:${ch.id}`,
+    level: trouble?.level ?? "bad",
+    area: "alerts",
+    title:
+      ch.missing.length > 0
+        ? `Alerts to ${ch.name} can't be sent`
+        : trouble!.level === "bad"
+          ? `Alerts to ${ch.name} aren't getting through`
+          : `Alerts to ${ch.name} are being tried again`,
+    detail: ch.missing.length > 0 ? `It needs ${namesLine(ch.missing)} before it can send anything.` : troubleDetail(trouble!.entry, now, brief),
+    where: "Alerts",
+    action: "Open channel",
+    href: edit("alerts", ch.id),
+  };
 }
 
 export function buildOverview(f: OverviewFacts): Overview {
@@ -384,27 +407,7 @@ export function buildOverview(f: OverviewFacts): Overview {
   // can't send for want of a field, or whose latest try failed. Without
   // this the Overview could say All clear while no alert would reach
   // anyone. Each opens in its editor, where it is fixed and tested.
-  const channelsOut: AttentionItem[] = [];
-  for (const ch of f.channels ?? []) {
-    const trouble = ch.missing.length === 0 ? deliveryTrouble(ch.recent) : null;
-    if (ch.missing.length === 0 && !trouble) continue;
-    channelsOut.push({
-      id: `alert:${ch.id}`,
-      level: trouble?.level ?? "bad",
-      area: "alerts",
-      title:
-        ch.missing.length > 0
-          ? `Alerts to ${ch.name} can't be sent`
-          : trouble!.level === "bad"
-            ? `Alerts to ${ch.name} aren't getting through`
-            : `Alerts to ${ch.name} are being tried again`,
-      detail:
-        ch.missing.length > 0 ? `It needs ${namesLine(ch.missing)} before it can send anything.` : troubleDetail(trouble!.entry, f.now),
-      where: "Alerts",
-      action: "Open channel",
-      href: edit("alerts", ch.id),
-    });
-  }
+  const channelsOut = (f.channels ?? []).flatMap((ch) => channelItem(ch, f.now) ?? []);
   attention.push(...channelsOut);
 
   // Accounts an admin requires a second factor of, that have none: until

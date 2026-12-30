@@ -30,6 +30,7 @@ import { readSky } from "../sky-load";
 import { collectSystemStats, statsShown, type SystemStats } from "../system-stats";
 import { greetingFor, hourIn, shortDate } from "../datetime";
 import { getCalendarAuth, getFigureApps, getSiteConfig } from "../config";
+import { channelFacts } from "../channel-health";
 import { attentionIntegrations, attentionLines, readForAttention } from "./attention";
 import type { AttentionIntegrations } from "./attention-shape";
 import { integrationTiles, tileShownTo, viewFor, type IntegrationTile } from "./integration-tiles";
@@ -531,10 +532,11 @@ async function loadAttention(ctx: LoadContext): Promise<Loaded> {
   const { integrations, byApp } = attentionIntegrations(site, ctx.viewer ?? null, access, (await getFigureApps()).apps.filter((a) => mine.has(a.id)));
   const apps = ctx.settings.statusChecks ? monitoredApps(ctx.apps).map(({ id, name }) => ({ id, name })) : [];
   if (integrations.length === 0 && apps.length === 0) return {};
+  const channels = access.who === "admin" ? await channelFacts(site.settings.alerts) : [];
   // One that can't be worked out loses the card, not the board, as a tile's.
   const linesOf = (entries: MonitorEntry[], waiting: boolean): AttentionIntegrations | null => {
     try {
-      return { ...attentionLines(entries, { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC", byApp }), waiting };
+      return { ...attentionLines(entries, { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC", byApp, channels }), waiting };
     } catch {
       return null;
     }

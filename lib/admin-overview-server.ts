@@ -11,9 +11,8 @@ import { getMonitorSnapshot } from "./monitor";
 import { collectSecurityFacts, securityChecklist } from "./security-checklist";
 import { waitingInInbox } from "./discovery-server";
 import { openOutageStarts } from "./status-history";
-import { deliveryLogs } from "./delivery-log";
+import { channelFacts } from "./channel-health";
 import { isLiteType } from "./services/ids";
-import { channelNamer, missingFields } from "./alert-channels";
 import { buildOverview, type Overview } from "./admin-overview";
 import { integrationTrouble, TROUBLE_ORDER } from "@/components/monitor/trouble";
 
@@ -44,12 +43,6 @@ export async function gatherOverview(config: Config, now = Date.now()): Promise<
   const results = (await statuses)?.results;
   // When each open outage began, from the poller's history (#742).
   const starts = checksOn ? openOutageStarts(monitored.map((a) => a.id)) : new Map<string, number>();
-  // The channels switched on, while alerts are, and their deliveries
-  // (#753). The same log the Alerts page reads.
-  const alerts = config.settings.alerts;
-  const on = alerts.enabled ? alerts.channels.filter((c) => c.enabled) : [];
-  const logs = on.length > 0 ? await deliveryLogs(on.map((c) => c.id)).catch(() => null) : null;
-  const nameOf = channelNamer(alerts.channels);
   return buildOverview({
     now,
     checksOn,
@@ -77,7 +70,7 @@ export async function gatherOverview(config: Config, now = Date.now()): Promise<
       passkeys: u.passkeys.length,
     })),
     checklist: securityChecklist(await collectSecurityFacts(config)),
-    channels: on.map((c) => ({ id: c.id, name: nameOf(c), missing: missingFields(c), recent: logs?.[c.id]?.recent ?? [] })),
+    channels: await channelFacts(config.settings.alerts),
     found: await waitingInInbox(config).catch(() => null),
     announcements: config.settings.statusAnnouncements,
     timeZone: config.settings.timezone,

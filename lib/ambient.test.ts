@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  attentionNumber,
   AMBIENT_COMING_UP,
   AMBIENT_DAY_EVENTS,
   AMBIENT_FORMS,
@@ -201,6 +202,18 @@ describe("what the board's settings say it shows (#847)", () => {
     const why = (counts?: boolean) => ambientPlan([{ id: "media", type: "integration", hidden: false }], media, instanceLabels(media), { weather: true, status: [], counts }).leavesOut.map((o) => o.why);
     expect(why(false)).toEqual(["Visitors don't have Counts and states, under Permissions, and a kiosk is signed out."]);
     expect([why(true), why()]).toEqual([[], []]);
+  });
+
+  // #1490: nothing stood in for the integrations there.
+  it("counts a Needs a look card's integrations, where it's for everyone", () => {
+    const plan = (visibility: "admin" | "public") => ambientPlan([{ id: "a", type: "attention", hidden: false }], [{ ...newInstance("attention", "a"), visibility }], {}, { weather: true, status: [] });
+    expect(plan("admin").leavesOut[0].why).toBe("Only admins see it, and a kiosk is signed out. Set it to Everyone to show it there.");
+    expect(plan("public").shows[0].how).toMatch(/^How many integrations need a look/);
+    const line = (level: "down" | "warn", name: string) => ({ level, name, says: "x" });
+    expect(attentionNumber("", { lines: [line("down", "Sonarr"), line("warn", "NAS")], beyond: 0, of: 9 })).toEqual([{ name: "Needs a look", value: "2", unit: "of 9", detail: "Sonarr, NAS", tone: "critical" }]);
+    expect(attentionNumber("Trouble", { lines: [line("warn", "NAS")], beyond: 0, of: 9 })).toMatchObject([{ name: "Trouble", value: "1", tone: "warn" }]);
+    expect(attentionNumber("", { lines: [], beyond: 0, of: 9 })).toEqual([{ name: "Needs a look", value: "0", detail: "All 9 integrations are fine" }]);
+    expect(attentionNumber("", { lines: [], beyond: 0, of: 0 })).toEqual([]);
   });
 
   // #1233: as a tile is, one for members (as it's added) isn't on a kiosk.

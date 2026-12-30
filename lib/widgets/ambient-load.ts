@@ -15,7 +15,8 @@
 
 import { log, errorReason } from "../log";
 import { asCalendar, readCalendarRange } from "../calendar-fetch";
-import { getCalendarAuth, getSiteConfig } from "../config";
+import { getCalendarAuth, getFigureApps, getSiteConfig } from "../config";
+import { cardShownTo } from "../visibility";
 import { WIDGET_LABELS } from "../layout";
 import { readMediaCard, type MediaRow } from "../media";
 import type { Access } from "../permissions";
@@ -38,6 +39,7 @@ import {
   NUMBERS_ID,
   ambientParts,
   apiNumbers,
+  attentionNumber,
   sensorNumbers,
   statNumbers,
   tileNumber,
@@ -50,6 +52,7 @@ import {
 } from "../ambient";
 import type { LayoutWidget } from "../layout";
 import { CALENDAR_EXTRAS, boardApps, feedUrls, monitoredApps, type AppItem, type InstanceOf, type Settings, type WidgetInstance } from "../schema";
+import { attentionIntegrations, attentionLines, readForAttention } from "./attention";
 import { loadApiViews, loadIntegrationTiles, loadSensorViews, loadSystemStats, statusAppsOf } from "./load";
 
 // How far ahead the calendars are read: this week, and what's coming up past
@@ -235,8 +238,8 @@ export async function loadAmbient({
 
   // The widgets that become numbers, each read through the board's own
   // loader for its kind, on its own, so one that's slow holds up no other.
-  type Numbered = InstanceOf<"systemStats"> | InstanceOf<"integration"> | InstanceOf<"sensors"> | InstanceOf<"api">;
-  const isNumbered = (w: WidgetInstance): w is Numbered => w.type === "systemStats" || w.type === "integration" || w.type === "sensors" || w.type === "api";
+  type Numbered = InstanceOf<"systemStats"> | InstanceOf<"integration"> | InstanceOf<"sensors"> | InstanceOf<"api"> | InstanceOf<"attention">;
+  const isNumbered = (w: WidgetInstance): w is Numbered => ["systemStats", "integration", "sensors", "api", "attention"].includes(w.type);
   const numbered = widgets.flatMap((row) => {
     const w = row.hidden ? undefined : byId.get(row.id);
     return w && isNumbered(w) ? [{ row, w }] : [];
@@ -247,6 +250,14 @@ export async function loadAmbient({
     if (w.type === "api") {
       const view = (await loadApiViews(alone)).apiViews?.[w.id];
       return view ? apiNumbers(w.title, view) : [];
+    }
+    if (w.type === "attention") {
+      if (!cardShownTo(w, access.who)) return [];
+      const site = await getSiteConfig();
+      const mine = new Set(apps.map((a) => a.id));
+      const { integrations, byApp } = attentionIntegrations(site, null, access, (await getFigureApps()).apps.filter((a) => mine.has(a.id)));
+      const entries = await Promise.all(integrations.map((i) => readForAttention(i, site.integrations, access)));
+      return attentionNumber(w.title, attentionLines(entries, { access, now: t, timeZone: settings.timezone || "UTC", byApp }));
     }
     if (w.type === "sensors") {
       const view = (await loadSensorViews(alone))[w.id];

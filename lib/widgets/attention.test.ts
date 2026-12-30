@@ -50,6 +50,27 @@ describe("attentionLines", () => {
     expect([beyond, of]).toEqual([0, 4]);
   });
 
+  // #1490: "nothing needs a look", with alerts that reach nobody.
+  it("has an alert channel that isn't getting through, for an admin alone", () => {
+    const channels = [
+      { id: "phone", name: "Phone", missing: [], recent: [{ at: NOW - 3_600_000, what: "x", outcome: "failed" as const, detail: "HTTP 401" }] },
+      { id: "mail", name: "Mail", missing: ["an SMTP host"], recent: [] },
+      { id: "ok", name: "Fine", missing: [], recent: [] },
+    ];
+    const { lines, of } = attentionLines([], { access: asWho("admin"), now: NOW, channels });
+    expect(lines.map((l) => [l.level, l.name, l.alerts, l.href])).toEqual([
+      ["down", "Alerts to Phone aren't getting through", true, "/admin/alerts?edit=phone"],
+      ["down", "Alerts to Mail can't be sent", true, "/admin/alerts?edit=mail"],
+    ]);
+    expect(lines[0].says).toContain("HTTP 401");
+    expect(of).toBe(0);
+    for (const who of ["member", "visitor"] as const) expect(attentionLines([], { access: asWho(who), now: NOW, channels }).lines).toEqual([]);
+  });
+  it("tells one that can't be reached from one that says what's wrong", () => {
+    const { lines } = told([cut, entry("truenas", SNAPSHOTS.truenas)], asWho("admin"));
+    expect(Object.fromEntries(lines.map((l) => [l.name, l.out ?? false]))).toEqual({ plex: true, truenas: false });
+  });
+
   it("counts as the Integrations page's Problems does, however much is wrong with one", () => {
     const wrong = everything.filter((e) => integrationTrouble(e, NOW).length > 0);
     const { lines, beyond } = told(everything, asWho("admin"));

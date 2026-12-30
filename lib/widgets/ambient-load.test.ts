@@ -467,6 +467,22 @@ describe("loadAmbient", () => {
     expect(JSON.stringify(data)).not.toContain("private title");
   });
 
+  // #1490: of the integrations a visitor has a tile of on a board, and none
+  // for a card that isn't theirs.
+  it("counts what needs a look, as a visitor's card would", async () => {
+    stubSources();
+    const { replaceBoards, replaceWidgets, readConfigInternal } = await import("@/lib/config");
+    await replaceWidgets(instances);
+    const { boards } = await readConfigInternal();
+    await replaceBoards([{ ...boards[0], visibility: "public", layout: { ...boards[0].layout, sections: [{ widget: "tile", span: 8 }] } } as (typeof boards)[number]]);
+    getMonitorSnapshot.mockImplementation(async (list: { id: string }[]) => list.map((i) => ({ id: i.id, type: "sonarr", label: "Sonarr", configured: true, enabled: true, urlSet: true, data: null, error: "connect ECONNREFUSED sonarr.lan", at: null })));
+    const look = (visibility: "admin" | "public") => ({ ...newInstance("attention", "look"), visibility });
+    const of = async (visibility: "admin" | "public") => (await load([row("look", "attention")], { instances: [look(visibility)] })).panels.flatMap((p) => (p.kind === "numbers" ? p.items : []));
+    expect(await of("public")).toEqual([{ name: "Needs a look", value: "1", unit: "of 1", detail: "Sonarr", tone: "critical" }]);
+    expect(await of("admin")).toEqual([]);
+    await replaceBoards(boards);
+  });
+
   // #1183: what a source last answered is kept, and it was a set's answer.
   it("reads a tile afresh for another permission set, and not at all without counts", async () => {
     stubSources();

@@ -20,6 +20,7 @@ import { statusMatches } from "./groups";
 import { cardShownTo, isTile } from "./visibility";
 import { saidWords, type Clock } from "./services/homeassistant-words";
 import type { SensorsView } from "./widgets/sensors";
+import type { AttentionIntegrations } from "./widgets/attention-shape";
 import type { ApiResult } from "./api-widget";
 import type { SkyData } from "./sky";
 import type { SystemStats } from "./system-stats";
@@ -53,7 +54,7 @@ export const AMBIENT_FORMS: Record<WidgetType, { draws: string } | { leavesOut: 
   weather: { draws: "The weather beside the clock, and each day's forecast in the week." },
   sky: { draws: "Sunrise and sunset, the moon and the next holidays, large, in a panel of their own." },
   status: { draws: "Status as a ring beside the clock." },
-  attention: { leavesOut: "A Status card, or the header card, says what's down as a ring here." },
+  attention: { draws: "How many integrations need a look, as a large number. The apps that are down are a Status card's ring." },
   calendar: { draws: "Its events, and what it's set to show beside them, on the week's seven days. Later ones are listed under Coming up." },
   notes: { draws: "Its words, large, in a panel of their own." },
   todo: { draws: "What's still to do, large, in a panel of its own. With nothing left, it isn't there." },
@@ -743,6 +744,17 @@ export function sensorNumbers(title: string, { rows, note }: SensorsView, clock:
     const { value, unit } = saidWords(says, clock);
     return { name, value, ...(unit ? { unit } : {}), ...from };
   });
+}
+
+// A Needs a look card's number (#1490): how many integrations need one, and
+// which, as its lines name them to a visitor. The apps that do are the ring's.
+// None where a visitor is told of no integration.
+export function attentionNumber(title: string, { lines, beyond, of }: Pick<AttentionIntegrations, "lines" | "beyond" | "of">): AmbientNumber[] {
+  if (of === 0) return [];
+  const name = title.trim() || "Needs a look";
+  const count = lines.length + beyond;
+  if (count === 0) return [{ name, value: "0", detail: of === 1 ? "The one integration is fine" : `All ${of} integrations are fine` }];
+  return [{ name, value: String(count), unit: `of ${of}`, detail: lines.map((l) => l.name).join(", "), tone: lines.some((l) => l.level === "down") ? "critical" : "warn" }];
 }
 
 // The system stats' numbers: the CPU, the memory and each disk as a share

@@ -9,6 +9,8 @@ export const ATTENTION_LISTED = 8;
 // read, amber as the Monitor's dot for it is; or worth a look.
 export type AttentionLevel = "down" | "stale" | "warn";
 
+// `out`, that it can't be reached, where what's wrong with another is what it
+// said; `alerts`, an alert channel's, which no page of integrations has;
 // `more`, how much else is wrong with the same one, for the admin; `pressing`,
 // that it goes ahead of an app that's down: a drive or a pool, an alert its
 // service raised, a VPN guard. `href`, where the admin puts it right.
@@ -16,6 +18,8 @@ export type AttentionLine = {
   level: AttentionLevel;
   name: string;
   says: string;
+  out?: true;
+  alerts?: true;
   more?: number;
   pressing?: true;
   href?: string;

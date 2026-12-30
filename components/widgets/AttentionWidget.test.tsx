@@ -105,7 +105,7 @@ describe("a Needs a look card", () => {
       },
     });
     await screen.findByText("Wiki");
-    expect(rows()).toEqual(["Needs fixing: TrueNAS, Pool tank is DEGRADED, +2 more", "Needs fixing: Wiki, Down", "Needs fixing: Photos, Down", "Needs fixing: Sonarr, Can't reach it"]);
+    expect(rows()).toEqual(["Needs fixing: TrueNAS, Pool tank is DEGRADED, and 2 more", "Needs fixing: Wiki, Down", "Needs fixing: Photos, Down", "Needs fixing: Sonarr, Can't reach it"]);
   });
 
   it("tells anyone but an admin in the household's words, with no link to an integration", async () => {
@@ -116,33 +116,37 @@ describe("a Needs a look card", () => {
     });
     await screen.findByText(/Down for 5m/);
     expect(rows()).toEqual(["Needs fixing: Wiki, Down for 5m · Unreachable", "Needs fixing: Photos, Down", "Needs fixing: Shows, CtrlCenter can’t reach it"]);
-    expect(within(screen.getAllByRole("listitem")[2]).queryByRole("link")).toBeNull();
+    const shows = screen.getAllByRole("listitem")[2];
+    expect(within(shows).queryByRole("link")).toBeNull();
+    // What can be pressed ends in an arrow, and this doesn't (#1490).
+    expect(screen.getAllByRole("listitem").map((li) => li.querySelector("a svg:last-child") !== null)).toEqual([true, true, false]);
+    expect(card()).toContain("An admin can see more about these.");
   });
 
   it("has 8, and counts the rest where they're all listed", async () => {
     const eight = Array.from({ length: 8 }, (_, i) => line("down", `Service ${i}`, "Can't reach it", { href: `/admin/integrations/${i}` }));
     const more = () => {
-      const el = screen.getByText(/^\+\d+ more/);
+      const el = screen.getByText(/^\d+ more|^Show all/);
       return [text(el), el.getAttribute("href")];
     };
     // Integrations alone, and both kinds.
     show({ integrations: { lines: eight, beyond: 3, of: 20 } });
     expect(rows()).toHaveLength(8);
-    expect(more()).toEqual(["+3 more", "/admin/integrations?show=problems"]);
+    expect(more()).toEqual(["3 more integrations", "/admin/integrations?show=problems"]);
     document.body.innerHTML = "";
     show({ results: [down("Wiki"), up("Files", { warning: "Certificate expires in 5 days" })], integrations: { lines: eight, beyond: 3, of: 20 } });
     await screen.findByText("Wiki");
     expect(rows()).toHaveLength(8);
-    expect(more()).toEqual(["+5 more", "/admin"]);
+    expect(more()).toEqual(["Show all 13", "/admin"]);
     document.body.innerHTML = "";
     // Apps alone are on the Status page, for anyone.
     show({ who: "visitor", results: Array.from({ length: 10 }, (_, i) => down(`App ${i}`)), integrations: { of: 0 } });
     await screen.findByText("App 0");
-    expect(more()).toEqual(["+2 more", "/status"]);
+    expect(more()).toEqual(["2 more apps", "/status"]);
     document.body.innerHTML = "";
     // No page lists the integrations for anyone else.
     show({ who: "visitor", integrations: { lines: eight, beyond: 1, of: 9 } });
-    expect(more()).toEqual(["+1 more", null]);
+    expect(more()).toEqual(["1 more, each on its own card", null]);
   });
 
   it("says in a line that nothing does", async () => {

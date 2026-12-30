@@ -10,6 +10,7 @@
 import { integrationPath, integrationSettings, problemAt } from "@/lib/admin-nav";
 import { redWords, tileContent } from "@/components/monitor/glances";
 import { amberCounts, amberWords, integrationTrouble, isPressing, worstFirst, worthALook } from "@/components/monitor/trouble";
+import { channelItem, type OverviewFacts } from "../admin-overview";
 import { troubleLine } from "../service-errors";
 import { getMonitorSnapshot, type MonitorEntry } from "../monitor";
 import { serviceState } from "../monitor-state";
@@ -56,13 +57,21 @@ const LEVELS: readonly AttentionLevel[] = ["down", "stale", "warn"];
 
 export function attentionLines(
   entries: MonitorEntry[],
-  { access, now, timeZone, byApp }: { access: Access; now: number; timeZone?: string; byApp?: ReadonlySet<string> }
+  { access, now, timeZone, byApp, channels = [] }: { access: Access; now: number; timeZone?: string; byApp?: ReadonlySet<string>; channels?: OverviewFacts["channels"] }
 ): Pick<AttentionIntegrations, "lines" | "beyond" | "of"> {
   const read = entries.filter((e) => !["disabled", "unconfigured"].includes(serviceState(e)));
-  const found = access.who === "admin" ? adminLines(read, now) : read.flatMap((e) => othersLine(e, byApp?.has(e.id) ?? false, access, now, timeZone) ?? []);
+  const found = access.who === "admin" ? [...channelLines(channels, now), ...adminLines(read, now)] : read.flatMap((e) => othersLine(e, byApp?.has(e.id) ?? false, access, now, timeZone) ?? []);
   const lines = LEVELS.flatMap((level) => found.filter((l) => l.level === level));
   return { lines: lines.slice(0, ATTENTION_LISTED), beyond: Math.max(0, lines.length - ATTENTION_LISTED), of: read.length };
 }
+
+// An alert channel whose alerts don't get through, as the Overview has it: with
+// one, "nothing needs a look" could be all that anyone is told (#1490).
+const channelLines = (channels: NonNullable<OverviewFacts["channels"]>, now: number): AttentionLine[] =>
+  channels.flatMap((ch) => {
+    const item = channelItem(ch, now, true);
+    return item ? [{ level: item.level === "bad" ? "down" : "warn", name: item.title, says: item.detail, alerts: true, ...(item.href ? { href: item.href } : {}) } satisfies AttentionLine] : [];
+  });
 
 // The worst of each, in the deck's order, and how much more there is of it.
 // What's amber behind something red counts, where the deck leaves it out: a
@@ -77,6 +86,7 @@ function adminLines(entries: MonitorEntry[], now: number): AttentionLine[] {
     level,
     name: e.label,
     says,
+    ...(isStale(e) || serviceState(e) === "unreachable" ? { out: true as const } : {}),
     ...(more > 0 ? { more } : {}),
     href: whereOf(e),
   });
@@ -113,11 +123,11 @@ function othersLine(e: MonitorEntry, byApp: boolean, access: Access, now: number
   const view = viewOf(access);
   const tile = tileContent(e, now, view, timeZone);
   const line = (level: AttentionLevel, says: string): AttentionLine => ({ level, name: e.label, says });
-  if (tile.state === "unreachable") return line("down", tile.lines[0]);
+  if (tile.state === "unreachable") return { ...line("down", tile.lines[0]), out: true };
   if (tile.alert) return line("down", byApp ? "Something needs fixing" : redWords(tile));
   // A tile whose last reading is kept has a dot for it, and says no more:
   // what it would say with none.
-  if (tile.state === "stale") return line("stale", tileContent({ ...e, data: null } as MonitorEntry, now, view).lines[0]);
+  if (tile.state === "stale") return { ...line("stale", tileContent({ ...e, data: null } as MonitorEntry, now, view).lines[0]), out: true };
   // What's worth a look takes Health in their set (#1183), as on the tile.
   return access.can.has("health") && worthALook(e, now) ? line("warn", byApp ? (amberCounts(e, now) ?? "Worth a look") : amberWords(e, now)) : null;
 }
