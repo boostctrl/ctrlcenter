@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import dns from "node:dns";
 import http from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import net, { type AddressInfo } from "node:net";
-import { asResponse, fetchFollowing, onTheirNetwork, RedirectRefused, trustedHop } from "./outside-fetch";
+import { asResponse, decodePage, fetchFollowing, fetchPage, fetchPicture, isPublicAddress, NotGiven, onTheirNetwork, RedirectRefused, Refused, trustedHop } from "./outside-fetch";
+import { outsideWorld } from "./testing/outside";
 
 // Two servers on this machine. The first is the admin's own address (a feed
 // or a calendar). The second stands for another host: on their network when
@@ -216,5 +217,238 @@ describe("a name that says nothing of where it is", () => {
     } finally {
       await new Promise<void>((resolve) => device.close(() => resolve()));
     }
+  });
+});
+
+// The two modes for what outside text names (#1434), on an internet of the
+// test's own (lib/testing/outside.ts).
+describe("a picture or a page from an address outside text chose", () => {
+  const PUBLIC = "93.184.216.34";
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const LIMITS = { maxBytes: 1_000, timeoutMs: 1_000, redirects: 3 };
+  const page = (html: string | Buffer, type = "text/html; charset=utf-8", more: http.OutgoingHttpHeaders = {}) =>
+    (_req: http.IncomingMessage, res: http.ServerResponse) => void res.writeHead(200, { "content-type": type, ...more }).end(html);
+  const to = (location: string, status = 302) => (_req: http.IncomingMessage, res: http.ServerResponse) => void res.writeHead(status, { location }).end();
+
+  let world: Awaited<ReturnType<typeof outsideWorld>>;
+  let dripped = 0;
+  let open = 0;
+  // A body that never ends, a little at a time or as fast as it's taken.
+  const endless = (type: string, everyMs: number, bytes: number) => (_req: http.IncomingMessage, res: http.ServerResponse) => {
+    open++;
+    res.writeHead(200, { "content-type": type });
+    const timer = setInterval(() => {
+      dripped += bytes;
+      res.write(Buffer.alloc(bytes, 0x61));
+    }, everyMs);
+    res.on("close", () => {
+      open--;
+      clearInterval(timer);
+    });
+  };
+  beforeAll(async () => {
+    world = await outsideWorld({
+      "news.example": { at: PUBLIC, answer: page("<p>Hello</p>") },
+      "short.example": { at: PUBLIC, answer: to("https://news.example/story?id=1", 301) },
+      "loop.example": { at: PUBLIC, answer: to("/again") },
+      "far.example": { at: PUBLIC, answer: (_req, res) => void setTimeout(() => res.writeHead(302, { location: "/on" }).end(), 150) },
+      "two-hops.example": { at: PUBLIC, answer: to("http://short.example/") },
+      // Where one that could be told to might send the server.
+      "to-metadata.example": { at: PUBLIC, answer: to("http://169.254.169.254/latest/meta-data/") },
+      "to-loopback.example": { at: PUBLIC, answer: to("http://127.0.0.1/") },
+      "to-loopback6.example": { at: PUBLIC, answer: to("http://[::1]/") },
+      "to-decimal.example": { at: PUBLIC, answer: to("http://2130706433/") },
+      "to-mapped.example": { at: PUBLIC, answer: to("http://[::ffff:192.168.1.1]/") },
+      "to-nas.example": { at: PUBLIC, answer: to("http://nas.example/") },
+      "to-port.example": { at: PUBLIC, answer: to("http://news.example:8080/") },
+      "to-file.example": { at: PUBLIC, answer: to("file:///etc/passwd") },
+      "to-sign-in.example": { at: PUBLIC, answer: to("https://admin:admin@news.example/") },
+      "to-nowhere.example": { at: PUBLIC, answer: to("http://[bad") },
+      "nas.example": { at: "192.168.1.10", answer: page("the NAS") },
+      "both.example": { at: [PUBLIC, "10.0.0.5"], answer: page("either") },
+      "walled.example": { at: PUBLIC, answer: (_req, res) => void res.writeHead(402, { "content-type": "text/html" }).end("Subscribe") },
+      "odd.example": { at: PUBLIC, answer: (_req, res) => void res.writeHead(999).end() },
+      "empty.example": { at: PUBLIC, answer: (_req, res) => void res.writeHead(204).end() },
+      "pdf.example": { at: PUBLIC, answer: page("%PDF", "application/pdf") },
+      "xml.example": { at: PUBLIC, answer: page("<x/>", "application/xhtml+xml") },
+      "bare.example": { at: PUBLIC, answer: (_req, res) => void res.writeHead(200).end("<p>?</p>") },
+      "zipped.example": { at: PUBLIC, answer: page("not really", "text/html", { "content-encoding": "gzip" }) },
+      "says-large.example": { at: PUBLIC, answer: (_req, res) => void res.writeHead(200, { "content-type": "text/html", "content-length": "1001" }).write("a") },
+      "large.example": { at: PUBLIC, answer: endless("text/html", 1, 400) },
+      "slow.example": { at: PUBLIC, answer: endless("text/html", 50, 1) },
+      "silent.example": { at: PUBLIC, answer: () => undefined },
+      "cut.example": { at: PUBLIC, answer: (_req, res) => {
+        res.writeHead(200, { "content-type": "text/html", "content-length": "500" }).write("<p>Half a st");
+        setTimeout(() => res.destroy(), 20);
+      } },
+      "pictures.example": { at: PUBLIC, answer: (req, res) => {
+        if (req.url === "/a.png") return void res.writeHead(200, { "content-type": "text/plain" }).end(PNG);
+        if (req.url === "/fits.png") return void res.writeHead(200).end(Buffer.concat([PNG, Buffer.alloc(1_000 - PNG.length)]));
+        if (req.url === "/over.png") return void res.writeHead(200).end(Buffer.concat([PNG, Buffer.alloc(1_001 - PNG.length)]));
+        if (req.url === "/lies.png") return void res.writeHead(200, { "content-type": "image/png" }).end("<svg onload=alert(1)>");
+        res.writeHead(200, { "content-type": "image/svg+xml" }).end("<svg xmlns='http://www.w3.org/2000/svg'/>");
+      } },
+    });
+  });
+  afterAll(() => world.close());
+  const get = (address: string) => fetchPage(address, LIMITS);
+  const asked = async (run: Promise<unknown>) => {
+    world.asked.length = world.connected.length = 0;
+    const err = await refusal(run);
+    return { err, hosts: world.asked.map((a) => a.host), connected: [...world.connected] };
+  };
+
+  it("has a page, and the address it was at in the end", async () => {
+    expect(await get("https://news.example/")).toEqual({ html: "<p>Hello</p>", url: "https://news.example/" });
+    world.connected.length = 0;
+    expect(await get("http://two-hops.example/")).toEqual({ html: "<p>Hello</p>", url: "https://news.example/story?id=1" });
+    expect(world.connected).toEqual([PUBLIC, PUBLIC, PUBLIC]);
+  });
+
+  it("says who's asking, and sends nothing of anyone's", async () => {
+    world.asked.length = 0;
+    await get("http://two-hops.example/");
+    for (const { headers } of world.asked) {
+      expect(headers["user-agent"]).toBe("CtrlCenter");
+      expect(headers["accept-encoding"]).toBe("identity");
+      expect(Object.keys(headers).sort()).toEqual(["accept", "accept-encoding", "connection", "host", "user-agent"]);
+    }
+  });
+
+  it("never asks an address that isn't public, by a name or as it's written", async () => {
+    for (const address of [
+      "http://nas.example/",
+      // One public address among several says nothing of which is used.
+      "http://both.example/",
+      "http://127.0.0.1/",
+      "http://127.1/",
+      "http://0x7f.0.0.1/",
+      "http://017700000001/",
+      "http://2130706433/",
+      "http://0/",
+      "http://10.0.0.1/",
+      "http://169.254.169.254/latest/meta-data/",
+      "http://100.100.100.200/",
+      "http://[::1]/",
+      "http://[::]/",
+      "http://[fd00::1]/",
+      "http://[fe80::1]/",
+      "http://[::ffff:127.0.0.1]/",
+      "http://[::ffff:0:127.0.0.1]/",
+      "http://[64:ff9b::192.168.1.1]/",
+      "http://[2002:c0a8:101::1]/",
+      "http://[2001:0:c0a8:101::1]/",
+      "http://\uff11\uff12\uff17.0.0.1/",
+    ]) {
+      const { err, connected } = await asked(get(address));
+      expect(err, address).toBeInstanceOf(Refused);
+      expect(connected, address).toEqual([]);
+    }
+  });
+
+  it("asks nothing by another scheme, on another port or with a sign-in", async () => {
+    for (const address of ["file:///etc/passwd", "ftp://news.example/", "data:text/html,hi", "javascript:1", "http://news.example:8080/", "http://news.example:22/", "https://user:pw@news.example/", "https://user@news.example/"]) {
+      const { err, connected } = await asked(get(address));
+      expect(err, address).toBeInstanceOf(Refused);
+      expect(connected, address).toEqual([]);
+    }
+  });
+
+  it("checks each redirect as it did the first address", async () => {
+    for (const from of ["to-metadata", "to-loopback", "to-loopback6", "to-decimal", "to-mapped", "to-nas", "to-port", "to-file", "to-sign-in"]) {
+      const { err, hosts, connected } = await asked(get(`http://${from}.example/`));
+      expect(err, from).toBeInstanceOf(Refused);
+      expect(hosts, from).toEqual([`${from}.example`]);
+      expect(connected, from).toEqual([PUBLIC]);
+    }
+    expect(await refusal(get("http://to-nowhere.example/"))).toBeInstanceOf(Error);
+  });
+
+  it("stops after a few redirects", async () => {
+    const { err, hosts } = await asked(get("http://loop.example/"));
+    expect(err).toBeInstanceOf(Refused);
+    expect(hosts).toHaveLength(1 + LIMITS.redirects);
+  });
+
+  it("takes a page of HTML, and nothing else", async () => {
+    for (const name of ["pdf", "xml", "bare", "zipped"]) expect(await refusal(get(`http://${name}.example/`)), name).toBeInstanceOf(Refused);
+    for (const [name, status] of [["walled", 402], ["empty", 204], ["nobody-answers", null], ["odd", null]] as const) {
+      const err = await refusal(get(`http://${name}.example/`));
+      expect(err, name).toBeInstanceOf(Error);
+      if (status) expect((err as NotGiven).status, name).toBe(status);
+    }
+  });
+
+  it("stops at its size, whether or not the server says it", async () => {
+    for (const name of ["says-large", "large"]) {
+      dripped = 0;
+      const err = await refusal(get(`http://${name}.example/`));
+      expect(err, name).toBeInstanceOf(Refused);
+      expect((err as Error).message, name).toBe("too large");
+      expect(dripped, name).toBeLessThan(100_000);
+    }
+    await vi.waitFor(() => expect(open).toBe(0));
+  });
+
+  it("stops when its time is up, however the server spends it, and hangs up", async () => {
+    for (const name of ["slow", "silent"]) {
+      const from = Date.now();
+      const err = await refusal(fetchPage(`http://${name}.example/`, { ...LIMITS, timeoutMs: 300 }));
+      expect((err as Error).name, name).toBe("AbortError");
+      expect(Date.now() - from, name).toBeLessThan(900);
+    }
+    await vi.waitFor(() => expect(open).toBe(0));
+  });
+
+  it("has one time for all of it, redirects included", async () => {
+    const { err, hosts } = await asked(fetchPage("http://far.example/", { ...LIMITS, timeoutMs: 400, redirects: 50 }));
+    expect((err as Error).name).toBe("AbortError");
+    expect(hosts.length).toBeLessThan(5);
+  });
+
+  it("doesn't take half a page for one", async () => {
+    expect(await refusal(get("http://cut.example/"))).toBeInstanceOf(Error);
+  });
+
+  it("has a picture by its own bytes, whatever the server calls it", async () => {
+    const picture = (path: string) => fetchPicture(`https://pictures.example${path}`, LIMITS);
+    expect(await picture("/a.png")).toEqual({ type: "image/png", bytes: new Uint8Array(PNG) });
+    expect((await picture("/fits.png")).bytes).toHaveLength(1_000);
+    for (const path of ["/over.png", "/lies.png", "/a.svg"]) expect(await refusal(picture(path)), path).toBeInstanceOf(Refused);
+    expect(await refusal(fetchPicture("http://nas.example/a.png", LIMITS))).toBeInstanceOf(Refused);
+  });
+});
+
+describe("isPublicAddress", () => {
+  it("takes nothing outside the internet's own range of IPv6", () => {
+    for (const a of ["2606:4700:4700::1111", "2a00:1450:4001:829::200e", "64:ff9b::808:808"]) expect(isPublicAddress(a), a).toBe(true);
+    for (const a of ["4000::1", "5f00::1", "::ffff:0:a00:1", "2001:0:c0a8:101::1", "3fff::1", "fec0::1", "ff02::1", "100::1"]) expect(isPublicAddress(a), a).toBe(false);
+  });
+});
+
+describe("decodePage", () => {
+  const latin = Buffer.from([0x63, 0x61, 0x66, 0xe9]); // "café" in Latin-1
+  const said = (start: string, rest: Buffer) => Buffer.concat([Buffer.from(start), rest]);
+  it("reads a page in the character set its bytes, its header or its own words name", () => {
+    expect(decodePage(Buffer.from("caf\u00e9"), "text/html; charset=UTF-8")).toBe("caf\u00e9");
+    expect(decodePage(latin, 'text/html; charset="iso-8859-1"')).toBe("caf\u00e9");
+    expect(decodePage(said('<meta charset="windows-1252">', latin), "text/html")).toContain("caf\u00e9");
+    expect(decodePage(said('<meta http-equiv="Content-Type" content="text/html; charset=Shift_JIS">', Buffer.from([0x93, 0xfa])), "text/html")).toContain("\u65e5");
+    expect(decodePage(Buffer.from([0xff, 0xfe, 0x68, 0x00, 0x69, 0x00]), "text/html; charset=utf-8")).toBe("hi");
+    // The header's before the page's own.
+    expect(decodePage(said("<meta charset=utf-8>", latin), "text/html; charset=latin1")).toContain("caf\u00e9");
+  });
+
+  it("goes on to the next when one isn't a character set, and to a browser's guess at the end", () => {
+    expect(decodePage(latin, "text/html; charset=nonsense")).toBe("caf\u00e9");
+    expect(decodePage(Buffer.from("caf\u00e9"), "text/html")).toBe("caf\u00e9");
+    expect(decodePage(said("<meta charset=utf-16>", Buffer.from("caf\u00e9")), "text/html")).toContain("caf\u00e9");
+    expect(decodePage(new Uint8Array(), "text/html")).toBe("");
+  });
+
+  it("looks for a page's own words in no time, whatever its first bytes are", () => {
+    const from = Date.now();
+    decodePage(Buffer.from("<meta ".repeat(200_000)), "text/html");
+    expect(Date.now() - from).toBeLessThan(500);
   });
 });
