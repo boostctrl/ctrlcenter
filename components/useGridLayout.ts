@@ -70,14 +70,27 @@ export function useGridLayout(
     // The inline script's passes before this took over (#957) stop here.
     (grid as Prepacked).__prepack?.disconnect();
 
-    const schedule = () => {
+    // What everything measured once a changed card had its room.
+    let laid = "";
+    const measured = () =>
+      [grid.clientWidth, ...gridCells(grid).map((cell) => { const { width, height } = cell.getBoundingClientRect(); return `${width}x${height}`; })].join();
+    // A card that grows has its room before the paint, which an observer is
+    // told ahead of: a frame later, it was painted over the card under it
+    // (#1490). What that moves is left until the next frame, as a browser
+    // reports a size changed again in the same one as an error, and what's
+    // observed anew is told of whether it changed or not.
+    const resized = () => {
+      if (measured() === laid) return;
+      layout();
+      laid = measured();
+      ro?.disconnect();
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(layout);
+      frame = requestAnimationFrame(watch);
     };
 
     const watch = () => {
       ro?.disconnect();
-      ro = new ResizeObserver(schedule);
+      ro = new ResizeObserver(resized);
       ro.observe(grid);
       for (const cell of gridCells(grid)) ro.observe(cell);
     };

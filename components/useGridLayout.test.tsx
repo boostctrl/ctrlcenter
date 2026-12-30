@@ -55,4 +55,40 @@ describe("useGridLayout", () => {
     rerender(<Board order="ab" signature="taller" />);
     expect(passes).toBe(1);
   });
+
+  // It was a frame late: painted over the card under it until then (#1490).
+  it("makes room for a card that grew as it's told of it, and once", () => {
+    const heights: Record<string, number> = { a: 100, b: 100, c: 100 };
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.children.length > 0) passes++;
+      return { width: 400, height: heights[this.id] ?? 0 } as DOMRect;
+    };
+    const watching = new Set<() => void>();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private told: () => void) {}
+      observe() { watching.add(this.told); }
+      disconnect() { watching.delete(this.told); }
+    });
+    const frames: (() => void)[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: () => void) => frames.push(f));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const tell = () => [...watching].forEach((f) => f());
+    render(<Board order="abc" />);
+    tell();
+    frames.splice(0).forEach((f) => f());
+    const under = () => document.getElementById("c")!.style.gridRowStart;
+    const before = Number(under());
+    passes = 0;
+    heights.a = heights.b = 140;
+    tell();
+    // 40px further down, in rows of 4, with no frame gone by.
+    expect(Number(under()) - before).toBe(10);
+    // Nothing's observed until the next frame, and being told again of what
+    // hasn't changed since is no reason for another pass.
+    expect(watching.size).toBe(0);
+    frames.splice(0).forEach((f) => f());
+    expect(watching.size).toBe(1);
+    tell();
+    expect([passes, frames.length]).toEqual([1, 0]);
+  });
 });
