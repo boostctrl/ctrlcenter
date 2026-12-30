@@ -5,10 +5,16 @@ import {
   knownFeedTitle,
   getFeedHealth,
   MAX_FEED_ENTRIES,
+  MAX_FEED_TEXT_BYTES,
+  MAX_TEXT_BYTES,
   mergeFeeds,
   parseFeed,
   parseJsonFeed,
+  readJsonFeed,
+  readXmlFeed,
+  storyText,
   type Feed,
+  type ParsedFeed,
 } from "./feed";
 
 const RSS = `<?xml version="1.0"?>
@@ -326,6 +332,148 @@ describe("parseJsonFeed", () => {
     expect(parseJsonFeed("<rss></rss>")).toBeNull();
     expect(parseJsonFeed("not json {")).toBeNull();
     expect(parseJsonFeed('"a string"')).toBeNull();
+  });
+});
+
+describe("a story's full text (#1428)", () => {
+  const LONG = "A sentence that says a little more of the story. ".repeat(12).trim();
+  const story = (body: string, more = "") => `<item><title>Story</title><link>https://x.example/a</link>${body}${more}</item>`;
+  const rss = (items: string, head = "") => `<rss version="2.0"><channel><title>T</title>${head}${items}</channel></rss>`;
+  const atom = (entry: string, head = "") => `<feed xmlns="http://www.w3.org/2005/Atom"><title>T</title>${head}<entry><title>Story</title><link href="https://x.example/a"/>${entry}</entry></feed>`;
+  const textOf = (read: ParsedFeed | null, key = "https://x.example/a") => {
+    const text = read?.texts.get(key);
+    return text && { ...text, body: text.body.toString() };
+  };
+
+  it("keeps RSS's content:encoded, in CDATA or escaped, and says so on the story", () => {
+    const html = `<p>${LONG}</p><p>It says <code>&lt;b&gt;</code> here.</p>`;
+    const escaped = html.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    for (const body of [`<![CDATA[${html}]]>`, escaped]) {
+      const read = readXmlFeed(rss(story(`<description>A summary.</description><content:encoded>${body}</content:encoded>`)));
+      expect(textOf(read)).toEqual({ body: html, html: true });
+      expect(read.feed.items).toEqual([{ title: "Story", url: "https://x.example/a", publishedAt: null, summary: "A summary.", full: true }]);
+    }
+  });
+
+  it("keeps Atom's content before its summary, whatever type it is", () => {
+    const summary = "<summary>A summary.</summary>";
+    const of = (content: string) => textOf(readXmlFeed(atom(summary + content)));
+    expect(of(`<content type="html">&lt;p&gt;${LONG}&lt;/p&gt;</content>`)).toEqual({ body: `<p>${LONG}</p>`, html: true });
+    const xhtml = `<div xmlns="http://www.w3.org/1999/xhtml"><p>${LONG}<br/>5 &lt; 6</p></div>`;
+    expect(of(`<content type="xhtml">${xhtml}</content>`)).toEqual({ body: xhtml, html: true });
+    expect(of(`<content type="text">${LONG} 5 &lt; 6 &amp; 7</content>`)).toEqual({ body: `${LONG} 5 < 6 & 7`, html: false });
+    // Markup its feed calls text, or says nothing of.
+    expect(of(`<content>&lt;p&gt;${LONG}&lt;/p&gt;</content>`)?.html).toBe(true);
+    // Its words are elsewhere, or it isn't words.
+    expect(of(`<content type="image/png">${LONG}</content>`)).toBeUndefined();
+    expect(of(`<content type="text/html" src="https://x.example/a"/>`)).toBeUndefined();
+    expect(readXmlFeed(atom(summary + `<content type="html">${LONG}</content>`)).feed.items[0]).toMatchObject({ summary: "A summary.", full: true });
+  });
+
+  it("keeps a JSON feed's content_html, else its content_text", () => {
+    const of = (item: object) => textOf(readJsonFeed(JSON.stringify({ version: "https://jsonfeed.org/version/1.1", items: [{ title: "Story", url: "https://x.example/a", ...item }] })));
+    expect(of({ content_html: `<p>${LONG}</p>`, content_text: LONG })).toEqual({ body: `<p>${LONG}</p>`, html: true });
+    expect(of({ content_text: `${LONG}\n\nMore.` })).toEqual({ body: `${LONG}\n\nMore.`, html: false });
+    expect(of({ summary: LONG })).toBeUndefined();
+    expect(of({ content_html: 7 })).toBeUndefined();
+  });
+
+  it("has none for a feed that carries only summaries", () => {
+    const none = (body: string) => {
+      const read = readXmlFeed(rss(story(body)));
+      expect(read.texts.size).toBe(0);
+      expect(read.feed.items[0]).not.toHaveProperty("full");
+    };
+    none("");
+    none("<description>Two lines about it.</description>");
+    none(`<description>${LONG}</description>`);
+    // The full text's own element, with no more in it than the snippet has.
+    none("<content:encoded>Two lines about it.</content:encoded>");
+    // The start of one, and a way to the rest.
+    none(`<content:encoded><![CDATA[<p>${LONG} [\u2026]</p>]]></content:encoded>`);
+    none(`<content:encoded><![CDATA[<p>${LONG}... <a href="https://x.example/a">Read more on the site</a></p>]]></content:encoded>`);
+  });
+
+  it("takes RSS's description for the text when it's as long as one", () => {
+    const html = `<p>${LONG}</p>`.repeat(3);
+    expect(textOf(readXmlFeed(rss(story(`<description><![CDATA[${html}]]></description>`))))).toEqual({ body: html, html: true });
+  });
+
+  it("cuts a story at its cap, never inside a character", () => {
+    const three = "\u65e5".repeat(MAX_TEXT_BYTES / 2);
+    const text = readXmlFeed(rss(story(`<content:encoded>${three}</content:encoded>`))).texts.get("https://x.example/a");
+    expect(text?.cut).toBe(true);
+    expect(text?.body.length).toBeLessThanOrEqual(MAX_TEXT_BYTES);
+    expect(text?.body.length).toBeGreaterThan(MAX_TEXT_BYTES - 3);
+    expect(text?.body.toString()).toMatch(/^\u65e5+$/);
+    const whole = readXmlFeed(rss(story(`<content:encoded>${"a".repeat(MAX_TEXT_BYTES)}</content:encoded>`))).texts.get("https://x.example/a");
+    expect([whole?.body.length, whole?.cut]).toEqual([MAX_TEXT_BYTES, undefined]);
+  });
+
+  it("keeps the newest thirty stories' texts, and no more than a feed's share", () => {
+    const many = (n: number, body: string) =>
+      readXmlFeed(rss(Array.from({ length: n }, (_, i) => `<item><title>${i}</title><link>https://x.example/${i}</link><content:encoded>${body}</content:encoded></item>`).join("")));
+    const thirty = many(40, LONG);
+    expect(thirty.feed.items).toHaveLength(40);
+    expect([...thirty.texts.keys()]).toEqual(Array.from({ length: 30 }, (_, i) => `https://x.example/${i}`));
+    expect(thirty.feed.items.map((i) => i.full === true)).toEqual(Array.from({ length: 40 }, (_, i) => i < 30));
+    const heavy = many(30, "a".repeat(2 * MAX_TEXT_BYTES));
+    const bytes = [...heavy.texts.values()].reduce((sum, t) => sum + t.body.length, 0);
+    expect(bytes).toBeLessThanOrEqual(MAX_FEED_TEXT_BYTES);
+    expect(heavy.texts.size).toBe(Math.floor(MAX_FEED_TEXT_BYTES / MAX_TEXT_BYTES));
+    expect(heavy.feed.items.filter((i) => i.full)).toHaveLength(heavy.texts.size);
+  });
+
+  it("says who wrote it by name, and never an email address", () => {
+    const by = (item: string) => parseFeed(rss(story("", item))).items[0].author;
+    expect(by("<dc:creator><![CDATA[Ada &amp; Grace]]></dc:creator>")).toBe("Ada & Grace");
+    expect(by("<author>ada@x.example (Ada)</author>")).toBe("Ada");
+    expect(by("<author>ada@x.example</author>")).toBeUndefined();
+    expect(by(`<dc:creator>${"a".repeat(200)}</dc:creator>`)).toBeUndefined();
+    const author = (name: string) => `<author><name>${name}</name><email>ada@x.example</email></author>`;
+    expect(parseFeed(atom(author("Ada"), author("The desk"))).items[0].author).toBe("Ada");
+    expect(parseFeed(atom("", author("The desk"))).items[0].author).toBe("The desk");
+    const json = (item: object, feed: object) => parseJsonFeed(JSON.stringify({ version: "https://jsonfeed.org/version/1.1", ...feed, items: [{ title: "a", ...item }] }))?.items[0].author;
+    expect(json({ authors: [{ url: "https://x.example" }, { name: "Ada" }] }, {})).toBe("Ada");
+    expect(json({}, { author: { name: "The desk" } })).toBe("The desk");
+    expect(json({ authors: "nobody" }, { authors: [null] })).toBeUndefined();
+  });
+
+  it("knows the language the feed or the story says it's in", () => {
+    const encoded = `<content:encoded>${LONG}</content:encoded>`;
+    expect(textOf(readXmlFeed(rss(story(encoded), "<language>en_GB</language>")))?.lang).toBe("en-GB");
+    expect(textOf(readXmlFeed(rss(story(encoded), "<language>\"><script></language>")))?.lang).toBeUndefined();
+    const content = `<content type="html" xml:lang="ar">${LONG}</content>`;
+    expect(textOf(readXmlFeed(`<feed xml:lang="fr">${atom(content).slice(5)}`))?.lang).toBe("ar");
+    expect(textOf(readXmlFeed(atom(content.replace(' xml:lang="ar"', "")).replace("<feed", '<feed xml:lang="fr"')))?.lang).toBe("fr");
+  });
+
+  it("hands one story's text over by its key, from what was last read, and asks nothing", async () => {
+    const url = "https://full.example/feed";
+    expect(storyText([url], "https://x.example/a")).toBeNull();
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(rss(story(`<content:encoded>${LONG}</content:encoded>`))));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const feed = await fetchFeeds([url], 5);
+      expect(feed?.items[0].full).toBe(true);
+      // No list a page is drawn from has the words themselves.
+      expect(JSON.stringify(feed)).not.toContain(LONG);
+      expect(storyText(["https://other.example/feed", url], "https://x.example/a")?.body.toString()).toBe(LONG);
+      expect(storyText([url], "https://x.example/b")).toBeNull();
+      expect(storyText(["https://other.example/feed"], "https://x.example/a")).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reads three megabytes of anything in time", () => {
+    for (const piece of ["<style></style>", "<script></script>", "<", "&#x", "<![CDATA[]]>", "<content:encoded>", "... ", "(", "<img "]) {
+      const body = piece.repeat(Math.floor(1_500_000 / piece.length));
+      const start = performance.now();
+      readXmlFeed(rss(story(`<description>${body}</description><content:encoded>${body}</content:encoded><dc:creator>${piece}</dc:creator>`)));
+      expect(performance.now() - start, piece).toBeLessThan(1_500);
+    }
   });
 });
 

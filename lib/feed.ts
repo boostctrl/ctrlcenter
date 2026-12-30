@@ -1,6 +1,7 @@
 import { readCapped } from "./fetch-body";
 import { fetchFollowing, REDIRECT_REFUSED, RedirectRefused } from "./outside-fetch";
 import { log, hostOf, errorReason } from "./log";
+import { READING_PER_FEED, readingKey } from "./reading";
 import { MAX_FEED_URLS } from "./schema";
 import { globalSingleton } from "./singleton";
 import { swrCache, type SwrEntry } from "./swr-cache";
@@ -12,7 +13,8 @@ import { swrCache, type SwrEntry } from "./swr-cache";
 // degrades to fewer items instead of an error. Item text is decoded to plain
 // strings and rendered as React text (never HTML); only http(s) links
 // survive, so a hostile feed can't inject markup or javascript: URLs into the
-// dashboard.
+// dashboard. A story's full text, where the feed carries it (#1428), is kept
+// apart as the feed wrote it (FeedText), and shown only through lib/article.ts.
 
 export type FeedItem = {
   title: string;
@@ -28,6 +30,11 @@ export type FeedItem = {
   // http(s) address the server fetches for the reading page, through
   // /api/feed/picture. It never reaches a browser as it is.
   image?: string;
+  // Who wrote it, by name, when the feed says.
+  author?: string;
+  // Its feed carries the whole text, which is kept on the server: storyText
+  // has it. Only this flag is on the story itself.
+  full?: true;
   // The source feed's label (its title, else its host), stamped at merge time so
   // an interleaved multi-feed list stays scannable. Absent on freshly parsed
   // items and when only one feed contributed (the label would be redundant).
@@ -40,6 +47,16 @@ export type Feed = {
   title: string;
   items: FeedItem[];
 };
+
+// A story's full text as its feed wrote it (#1428): outside text, HTML or
+// plain, never shown but through lib/article.ts. Its bytes, not a string, so
+// it's as large as it says and holds on to nothing of the feed it was cut
+// from. `cut`: there was more of it than MAX_TEXT_BYTES. `lang` is the
+// language the feed says it's in ("en-GB").
+export type FeedText = { body: Buffer; html: boolean; cut?: true; lang?: string };
+// A feed as read, and its stories' texts by the key each is known by
+// (lib/reading.ts's readingKey).
+export type ParsedFeed = { feed: Feed; texts: Map<string, FeedText> };
 
 // --- Pure parsing helpers (unit-tested) ---
 //
@@ -172,6 +189,16 @@ function stripTags(s: string): string {
   return pos === 0 ? s : out + s.slice(pos);
 }
 
+// The same entities, each decoded once and in one pass, for markup that was
+// escaped to go in XML: "&amp;lt;b&amp;gt;" in it is text that says "<b>", and
+// decoding it twice would make it a tag.
+const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+function decodeOnce(s: string): string {
+  return s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/gi, (_, hex, dec, name) =>
+    hex ? charFromCode(parseInt(hex, 16)) : dec ? charFromCode(Number(dec)) : NAMED[name.toLowerCase()]
+  );
+}
+
 // The display text of an XML fragment: CDATA unwrapped, tags stripped,
 // entities decoded, whitespace collapsed.
 function textContent(fragment: string): string {
@@ -193,14 +220,16 @@ function titleText(fragment: string): string {
 // which is code, not words. One left open drops the rest.
 function dropCode(html: string): string {
   const lower = asciiLower(html);
+  // Where each is next, looked for again only once it's behind.
+  const next = ["script", "style"].map((tag) => ({ tag, at: lower.indexOf(`<${tag}`) }));
   let out = "";
   let pos = 0;
   for (;;) {
-    const opens = ["<script", "<style"].map((t) => [t, lower.indexOf(t, pos)] as const).filter(([, i]) => i !== -1);
-    if (opens.length === 0) break;
-    const [tag, start] = opens.reduce((a, b) => (b[1] < a[1] ? b : a));
-    out += html.slice(pos, start);
-    const close = lower.indexOf(`</${tag.slice(1)}`, start);
+    for (const n of next) if (n.at !== -1 && n.at < pos) n.at = lower.indexOf(`<${n.tag}`, pos);
+    const [first] = next.filter((n) => n.at !== -1).sort((a, b) => a.at - b.at);
+    if (!first) break;
+    out += html.slice(pos, first.at);
+    const close = lower.indexOf(`</${first.tag}`, first.at);
     if (close === -1) return out;
     const end = lower.indexOf(">", close);
     if (end === -1) return out;
@@ -227,11 +256,16 @@ function bodyText(fragment: string): string {
 // The inner text of the first <tag>…</tag> in `xml` (any attributes, tag name
 // matched case-insensitively), or null. `lower` is asciiLower(xml).
 function firstTag(xml: string, lower: string, tag: string): string | null {
+  return firstElement(xml, lower, tag)?.inner ?? null;
+}
+
+// The same with its start tag's attribute text.
+function firstElement(xml: string, lower: string, tag: string): { attrs: string; inner: string } | null {
   const name = tag.toLowerCase();
   const open = openTag(lower, name, 0);
   if (!open) return null;
   const close = closeTag(lower, name, open[1]);
-  return close ? xml.slice(open[1], close[0]) : null;
+  return close ? { attrs: xml.slice(open[0] + name.length + 1, open[1] - 1), inner: xml.slice(open[1], close[0]) } : null;
 }
 
 function httpOnly(url: string): string {
@@ -353,10 +387,13 @@ function parseDate(raw: string | null): number | null {
   return Number.isNaN(t) ? null : t;
 }
 
-// Summaries render as one-to-two-line snippets, so clip the extracted body to
-// a character budget here on the server — a full-article body must never ride
-// along in the cache or the page. Cut on a word boundary when one is near,
-// with an ellipsis marking the cut.
+// What's kept of an entry's body is two things (#1428). The story list, which
+// every board and the Reading page are drawn from, has a plain-text snippet,
+// clipped to a character budget here on the server, and a flag. The full text
+// is kept beside it in the server's cache (FeedText), within the caps below,
+// for someone to open that one story, and never rides along in a list or a
+// page. A snippet is cut on a word boundary when one is near, with an
+// ellipsis marking the cut.
 const SUMMARY_MAX_CHARS = 200;
 function clipSummary(text: string): string {
   if (text.length <= SUMMARY_MAX_CHARS) return text;
@@ -367,6 +404,83 @@ function clipSummary(text: string): string {
   return `${clipped.trimEnd()}…`;
 }
 
+// A story's text, and one feed's in all, in bytes: past the first a story is
+// cut short, and past the second it isn't kept, so a feed can't fill the
+// server's memory. Only as many stories as the Reading page lists have
+// theirs kept. Exported for the tests.
+export const MAX_TEXT_BYTES = 100 * 1024;
+export const MAX_FEED_TEXT_BYTES = 1024 * 1024;
+
+// When a body is a whole story and not a snippet of one, by the length of its
+// words. An element that's there for the full text (content:encoded, Atom's
+// content) is once it says more than the card's own snippet does. RSS's
+// description is more often a summary, so it has to be as long as an article.
+// One that trails off ("… Read more") is a summary however it's carried,
+// unless there's a good deal of it.
+const TRAILS_OFF = /(?:\u2026|\.\.\.)\s*[\])]?\s*(?:(?:read|continue|see) [^.]{0,60})?$/i;
+type Body = { text: string; html: boolean; only: boolean };
+function isWhole({ text, html, only }: Body): boolean {
+  const words = html ? htmlText(text) : text.trim();
+  if (words.length <= (only ? SUMMARY_MAX_CHARS : 1_000)) return false;
+  return words.length > 2_000 || !TRAILS_OFF.test(words.slice(-100));
+}
+
+// The first of an entry's bodies that's the whole story, as it's kept, or
+// null when none is or the feed has no room left for it.
+function keepText(bodies: (Body | null)[], room: number, lang: string): FeedText | null {
+  for (const body of bodies) {
+    if (!body) continue;
+    // A character is a byte at least, so no more than this can be kept.
+    const clipped = { ...body, text: body.text.slice(0, MAX_TEXT_BYTES) };
+    if (!isWhole(clipped)) continue;
+    const bytes = Buffer.from(clipped.text);
+    let end = Math.min(bytes.length, MAX_TEXT_BYTES);
+    // Not in the middle of a character.
+    while (end < bytes.length && (bytes[end] & 0xc0) === 0x80) end--;
+    if (end > room) return null;
+    const cut = end < bytes.length || clipped.text.length < body.text.length;
+    return { body: cut ? Buffer.from(bytes.subarray(0, end)) : bytes, html: body.html, ...(cut ? { cut } : {}), ...(lang ? { lang } : {}) };
+  }
+  return null;
+}
+
+// Markup a feed carries: in CDATA or as it is, or escaped once more for the
+// XML, which is undone first.
+function carriedHtml(fragment: string): string {
+  const html = unwrapCdata(fragment);
+  return /<[a-z/!]/i.test(html) ? html : decodeOnce(html);
+}
+
+// Atom's <content>, by the type it says: HTML escaped, XHTML as it is, or
+// plain text. One that's something else (a picture, a page elsewhere) is none.
+function atomBody(content: { attrs: string; inner: string } | null): Body | null {
+  if (!content) return null;
+  const type = attrOf(content.attrs, "type").trim().toLowerCase() || "text";
+  if (["html", "text/html", "xhtml", "application/xhtml+xml"].includes(type)) return { text: carriedHtml(content.inner), html: true, only: true };
+  if (type !== "text" && !type.startsWith("text/")) return null;
+  // Text by its type, which a feed often says, or leaves unsaid, of markup.
+  const text = decodeOnce(unwrapCdata(content.inner));
+  return { text, html: /<(?:p|div|br|a|img|ul|ol|h\d)[\s/>]/i.test(text), only: true };
+}
+
+// A language as a feed or a page names it ("en-us"), or "" for what isn't one.
+export function langOf(raw: string): string {
+  const lang = raw.trim().replaceAll("_", "-");
+  return lang.length <= 35 && /^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/i.test(lang) ? lang : "";
+}
+
+// Who wrote an entry, by name and never an email address: Atom's
+// <author><name>, RSS's <dc:creator>, or its <author>, "a@b.example (Name)".
+const MAX_AUTHOR = 100;
+function authorName(raw: string): string {
+  const name = (/\(([^()]+)\)\s*$/.exec(raw)?.[1] ?? raw).trim();
+  return name.includes("@") || name.length > MAX_AUTHOR ? "" : name;
+}
+function atomAuthor(xml: string, lower: string): string {
+  const author = firstTag(xml, lower, "author");
+  return author === null ? "" : authorName(titleText(firstTag(author, asciiLower(author), "name") ?? ""));
+}
+
 // How many entries a parse reads before stopping. Feeds run newest-first and
 // a card shows at most a couple of dozen items, so the rest of a huge feed is
 // never looked at, let alone kept. Exported for the test.
@@ -375,13 +489,16 @@ export const MAX_FEED_ENTRIES = 200;
 // Parse an RSS 2.0 or Atom document into a Feed. Entries missing a title are
 // dropped (there'd be nothing to show); order is preserved (feeds put newest
 // first — re-sorting would misorder feeds without dates).
-export function parseFeed(xml: string): Feed {
+export function readXmlFeed(xml: string): ParsedFeed {
   const lower = asciiLower(xml);
   const items: FeedItem[] = [];
+  const texts = new Map<string, FeedText>();
+  let room = MAX_FEED_TEXT_BYTES;
   let firstEntryIndex = xml.length;
   // One forward scan for each entry tag, so a feed of one kind never rescans
   // for the other: the next <item> and <entry> are looked up again only once
   // the parse has moved past them.
+  let lang = "";
   let nextItem = openTag(lower, "item", 0);
   let nextEntry = openTag(lower, "entry", 0);
   let pos = 0;
@@ -402,7 +519,10 @@ export function parseFeed(xml: string): Feed {
       continue;
     }
     read++;
-    if (open[0] < firstEntryIndex) firstEntryIndex = open[0];
+    if (read === 1) {
+      firstEntryIndex = open[0];
+      lang = feedLang(xml.slice(0, firstEntryIndex), lower.slice(0, firstEntryIndex));
+    }
     const body = xml.slice(open[1], close[0]);
     const bodyLower = lower.slice(open[1], close[0]);
     pos = close[1];
@@ -419,8 +539,10 @@ export function parseFeed(xml: string): Feed {
     // The entry body: <description> (RSS) / <summary>, else <content> (Atom),
     // reduced to clipped plain text by the same textContent pipeline as the
     // title — the no-HTML guarantee holds for summaries too.
+    const content = isAtom ? firstElement(body, bodyLower, "content") : null;
+    const encoded = isAtom ? null : firstTag(body, bodyLower, "content:encoded");
     const bodyHtml = isAtom
-      ? firstTag(body, bodyLower, "summary") ?? firstTag(body, bodyLower, "content")
+      ? firstTag(body, bodyLower, "summary") ?? content?.inner ?? null
       : firstTag(body, bodyLower, "description");
     const summary = clipSummary(bodyText(bodyHtml ?? ""));
     const image = entryImage(
@@ -428,15 +550,32 @@ export function parseFeed(xml: string): Feed {
       bodyLower,
       isAtom,
       url,
-      (bodyHtml ?? "") + (isAtom ? "" : firstTag(body, bodyLower, "content:encoded") ?? "")
+      (bodyHtml ?? "") + (encoded ?? "")
     );
-    items.push({
+    // The full text comes first from what's meant for it, where the snippet
+    // comes from what's meant for that.
+    const bodies = isAtom
+      ? [atomBody(content)]
+      : [encoded, bodyHtml].map((b, n): Body | null => (b === null ? null : { text: carriedHtml(b), html: true, only: n === 0 }));
+    const text = items.length < READING_PER_FEED ? keepText(bodies, room, langOf(attrOf(content?.attrs ?? "", "xml:lang")) || lang) : null;
+    const author = isAtom
+      ? atomAuthor(body, bodyLower)
+      : authorName(titleText(firstTag(body, bodyLower, "dc:creator") ?? "")) || authorName(titleText(firstTag(body, bodyLower, "author") ?? ""));
+    const item: FeedItem = {
       title,
       url,
       publishedAt,
       ...(summary && summary !== title ? { summary } : {}),
       ...(image ? { image } : {}),
-    });
+      ...(author ? { author } : {}),
+      ...(text ? { full: true } : {}),
+    };
+    items.push(item);
+    const key = readingKey(item);
+    if (text && !texts.has(key)) {
+      texts.set(key, text);
+      room -= text.body.length;
+    }
   }
   // The feed's own title: the first <title> that appears before any entry
   // (entries have titles too, so position matters).
@@ -447,7 +586,21 @@ export function parseFeed(xml: string): Feed {
   // own (#1147), as a podcast app shows it.
   const show = artwork(head, headLower, "");
   if (show) for (const item of items) item.image ??= show;
-  return { title, items };
+  // An Atom feed's own author is each entry's that names none.
+  const everyones = atomAuthor(head, headLower);
+  if (everyones) for (const item of items) item.author ??= everyones;
+  return { feed: { title, items }, texts };
+}
+
+export const parseFeed = (xml: string): Feed => readXmlFeed(xml).feed;
+
+// The language a feed's own head says it's in: RSS's <language>, or the
+// xml:lang of its root.
+function feedLang(head: string, lower: string): string {
+  const said = langOf(textContent(firstTag(head, lower, "language") ?? ""));
+  if (said) return said;
+  const root = openTag(lower, "feed", 0) ?? openTag(lower, "rss", 0);
+  return root ? langOf(attrOf(head.slice(root[0], root[1]), "xml:lang")) : "";
 }
 
 // Parse a JSON Feed (jsonfeed.org) document into a Feed, or null when the
@@ -456,7 +609,8 @@ export function parseFeed(xml: string): Feed {
 // titles (JSON Feed titles are plain text by spec — no entity decoding, so a
 // literal "&amp;" stays as written), http(s)-only links, entries without a
 // title dropped. Exported for unit testing.
-export function parseJsonFeed(body: string): Feed | null {
+export const parseJsonFeed = (body: string): Feed | null => readJsonFeed(body)?.feed ?? null;
+export function readJsonFeed(body: string): ParsedFeed | null {
   if (!body.trimStart().startsWith("{")) return null;
   let doc: unknown;
   try {
@@ -465,7 +619,7 @@ export function parseJsonFeed(body: string): Feed | null {
     return null;
   }
   if (typeof doc !== "object" || doc === null) return null;
-  const d = doc as { version?: unknown; title?: unknown; items?: unknown };
+  const d = doc as { version?: unknown; title?: unknown; items?: unknown; language?: unknown; author?: unknown; authors?: unknown };
   if (
     typeof d.version !== "string" ||
     !d.version.startsWith("https://jsonfeed.org/version/")
@@ -474,7 +628,15 @@ export function parseJsonFeed(body: string): Feed | null {
   }
   const plain = (v: unknown): string =>
     typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
+  // `authors`, or the older `author`, of the feed or of a story.
+  const authorOf = (of: { author?: unknown; authors?: unknown }): string => {
+    const names = [...(Array.isArray(of.authors) ? of.authors : []), of.author].flatMap((a) => (typeof a === "object" && a !== null && "name" in a ? [authorName(plain(a.name))] : []));
+    return names.find((n) => n !== "") ?? "";
+  };
+  const everyones = authorOf(d);
   const items: FeedItem[] = [];
+  const texts = new Map<string, FeedText>();
+  let room = MAX_FEED_TEXT_BYTES;
   const list = Array.isArray(d.items) ? d.items.slice(0, MAX_FEED_ENTRIES) : [];
   for (const raw of list) {
     if (typeof raw !== "object" || raw === null) continue;
@@ -487,6 +649,9 @@ export function parseJsonFeed(body: string): Feed | null {
       content_html?: unknown;
       image?: unknown;
       banner_image?: unknown;
+      language?: unknown;
+      author?: unknown;
+      authors?: unknown;
     };
     const title = plain(it.title);
     if (!title) continue;
@@ -507,15 +672,26 @@ export function parseJsonFeed(body: string): Feed | null {
       (typeof it.image === "string" ? pictureUrl(it.image, url) : "") ||
       (typeof it.banner_image === "string" ? pictureUrl(it.banner_image, url) : "") ||
       (typeof it.content_html === "string" ? firstImg(it.content_html, url) : "");
-    items.push({
+    const bodies = [it.content_html, it.content_text].map((b, n): Body | null => (typeof b === "string" ? { text: b, html: n === 0, only: true } : null));
+    const text = items.length < READING_PER_FEED ? keepText(bodies, room, langOf(plain(it.language)) || langOf(plain(d.language))) : null;
+    const author = authorOf(it) || everyones;
+    const item: FeedItem = {
       title,
       url,
       publishedAt,
       ...(summary && summary !== title ? { summary } : {}),
       ...(image ? { image } : {}),
-    });
+      ...(author ? { author } : {}),
+      ...(text ? { full: true } : {}),
+    };
+    items.push(item);
+    const key = readingKey(item);
+    if (text && !texts.has(key)) {
+      texts.set(key, text);
+      room -= text.body.length;
+    }
   }
-  return { title: plain(d.title), items };
+  return { feed: { title: plain(d.title), items }, texts };
 }
 
 // The MIME types a feed autodiscovery <link> advertises.
@@ -566,8 +742,8 @@ const FEED_MAX_BYTES = 3 * 1024 * 1024;
 // Stale-while-revalidate with one in-flight refetch per URL (lib/swr-cache.ts).
 // The value keeps the response's ETag / Last-Modified so revalidations can be
 // conditional — a 304 just re-arms the TTL without re-downloading the body.
-type FeedCacheValue = {
-  feed: Feed;
+// `texts` never leaves this module but one at a time, through storyText.
+type FeedCacheValue = ParsedFeed & {
   etag?: string;
   lastModified?: string;
 };
@@ -613,6 +789,7 @@ export function getFeedHealth(): Record<string, FeedHealth> {
 // ETag / Last-Modified ride along for the next revalidation.
 type FeedFetchResult = {
   feed: Feed | null;
+  texts?: ParsedFeed["texts"];
   error: string | null;
   notModified?: boolean;
   etag?: string;
@@ -648,14 +825,15 @@ async function requestFeed(
     if (!res.ok) return { feed: null, error: `HTTP ${res.status}` };
     const text = await readCapped(res, FEED_MAX_BYTES);
     if (text === null) return { feed: null, error: "Response too large" };
-    const json = parseJsonFeed(text);
-    const feed = json ?? (/<(rss|feed|rdf:RDF)[\s>]/i.test(text) ? parseFeed(text) : null);
-    if (!feed)
+    const json = readJsonFeed(text);
+    const read = json ?? (/<(rss|feed|rdf:RDF)[\s>]/i.test(text) ? readXmlFeed(text) : null);
+    if (!read)
       return {
         feed: null,
         error: "Not an RSS, Atom, or JSON feed",
         discovered: discoverFeedLinks(text, target),
       };
+    const { feed, texts } = read;
     if (feed.items.length === 0)
       // One cut short before its first entry ended isn't an empty feed: it
       // couldn't be read (#1145).
@@ -664,6 +842,7 @@ async function requestFeed(
         : { feed, error: "Feed has no readable entries" };
     return {
       feed,
+      texts,
       error: null,
       etag: res.headers.get("etag") ?? undefined,
       lastModified: res.headers.get("last-modified") ?? undefined,
@@ -701,6 +880,7 @@ async function loadFeed(
     feedHealthMap.set(target, { ok: true, count: result.feed.items.length, at });
     return {
       feed: result.feed,
+      texts: result.texts ?? new Map(),
       etag: result.etag,
       lastModified: result.lastModified,
     };
@@ -715,7 +895,7 @@ async function loadFeed(
   // earlier parse with entries is still there to serve.
   if (result.feed && !prev?.value.feed.items.length) {
     feedFailures.delete(target);
-    return { feed: result.feed };
+    return { feed: result.feed, texts: new Map() };
   }
   feedFailures.set(target, at);
   return undefined;
@@ -824,6 +1004,16 @@ export function knownFeedTitle(urls: readonly string[]): string {
     if (read) return read.value.feed.title.trim();
   }
   return "";
+}
+
+// The full text of a story in one of these feeds, by its key, from what was
+// last read of them; null when none of them carries it. Fetches nothing.
+export function storyText(urls: readonly string[], key: string): FeedText | null {
+  for (const target of feedTargets(urls)) {
+    const text = feeds.peek(target)?.value.texts.get(key);
+    if (text) return text;
+  }
+  return null;
 }
 
 export async function fetchFeeds(
