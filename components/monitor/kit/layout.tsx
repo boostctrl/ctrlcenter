@@ -104,13 +104,14 @@ export function Section({
 // --- Lists ---
 
 // `columns`: two side by side where the card (a @container) is as wide as a
-// large screen's board (#1232).
+// large screen's board (#1232). An odd one at the end has the whole width: in
+// one column, its line stopped halfway beside an empty cell (#1487).
 export function List({ children, columns = false }: { children: ReactNode; columns?: boolean }) {
   return (
     <ul
       className={
         columns
-          ? "grid grid-cols-1 @4xl:grid-cols-2 [&>li]:border-t [&>li]:border-fg/[0.07] [&>li:first-child]:border-t-transparent @4xl:[&>li:nth-child(2)]:border-t-transparent"
+          ? "grid grid-cols-1 @4xl:grid-cols-2 [&>li]:border-t [&>li]:border-fg/[0.07] [&>li:first-child]:border-t-transparent @4xl:[&>li:nth-child(2)]:border-t-transparent @4xl:[&>li:last-child:nth-child(odd)]:col-span-2"
           : "divide-y divide-fg/[0.07]"
       }
     >

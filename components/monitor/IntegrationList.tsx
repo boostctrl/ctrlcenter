@@ -23,7 +23,7 @@ export default function IntegrationList({ label, list, href, newTab = false, now
       href={href}
       {...(newTab ? appLink : {})}
       aria-label={newTab ? `Open ${label}${appLink.target ? " (opens in a new tab)" : ""}` : `Details of ${label}`}
-      className="inline-flex shrink-0 items-center text-xs text-ink-45 transition-colors hover:text-ink-80 on-phone:min-h-11 on-phone:text-sm off-phone:pointer-coarse:-my-3.5 off-phone:pointer-coarse:min-h-11"
+      className="inline-flex shrink-0 items-center text-xs text-ink-45 transition-colors hover:text-ink-80 on-phone:min-h-11 on-phone:min-w-11 on-phone:justify-end on-phone:text-sm off-phone:pointer-coarse:-my-3.5 off-phone:pointer-coarse:min-h-11"
     >
       {newTab ? "Open" : "Details"}
     </Link>
