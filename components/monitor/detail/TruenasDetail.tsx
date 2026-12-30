@@ -291,7 +291,8 @@ export default function TruenasDetail({ data }: { data: TruenasDetailData }) {
         </Section>
       </div>
 
-
+      {/* Each as tall as it is: beside a long list of disks, the apps' card
+          ended in a blank stretch (#1484). */}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Section title="Disks" count={data.disks.length} description="Hottest first." flush>
           {data.disks.length > 0 ? (

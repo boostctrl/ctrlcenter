@@ -163,6 +163,7 @@ export default function UnraidDetail({
   const setUp = arraySetUp(data);
   // Docker and the VMs run only while the array does.
   const dockerOff = !a.started && unread("containers");
+  const bare = data.containers.length === 0 && !data.vms?.length;
   // What's wrong, first: the Array tile names it.
   const problems = unraidProblemList(data);
   // A pool's space, which its first device reports for all of them.
@@ -448,8 +449,10 @@ export default function UnraidDetail({
       </div>
 
       {/* Each column as tall as it is: the Disks card stretched to the
-          containers' height, with a screenful of nothing in it. */}
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+          containers' height, with a screenful of nothing in it. With no
+          container or VM to list, the disks have the width, over the two
+          (#1484: a column of nothing stood beside a long list of them). */}
+      <div className={bare ? "flex flex-col gap-6" : "grid items-start gap-6 lg:grid-cols-2"}>
         <Section
           title="Disks"
           count={listsUnread.length > 0 ? undefined : data.disks.length}
@@ -490,7 +493,7 @@ export default function UnraidDetail({
           )}
         </Section>
 
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className={bare ? "grid gap-6 lg:grid-cols-2" : "flex min-w-0 flex-col gap-6"}>
           <Section
             title="Containers"
             count={unread("containers") ? undefined : t.total}
@@ -522,13 +525,13 @@ export default function UnraidDetail({
             )}
           </Section>
 
-          <Section title="VMs" count={data.vms?.length} description={data.vmsEarlier && data.vms ? "From an earlier reading than the rest: only this page asks for them." : undefined} flush>
+          <Section title="VMs" count={data.vms?.length} description={data.vmsEarlier && data.vms ? "From an earlier reading than the rest: only this page keeps them." : undefined} flush>
             {data.vms === null ? (
               <EmptyRow>
                 {refused.vms
                   ? `${refused.vms}.`
                   : data.vmsEarlier
-                  ? "Not read before Unraid stopped answering: only this page asks for them."
+                  ? "Not read before Unraid stopped answering: only this page keeps them."
                   : a.started
                   ? "Unraid didn't list its VMs: the VM Manager may be off, or the API key can't read them."
                   : "VMs start with the array: start the array to run them."}

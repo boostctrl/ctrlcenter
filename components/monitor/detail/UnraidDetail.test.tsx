@@ -151,7 +151,7 @@ describe("UnraidDetail (#1133)", () => {
 
   it("says when the VMs are from before the rest, or weren't read at all", () => {
     mount(data({ vmsEarlier: true }));
-    expect(within(section("VMs")).getByText("From an earlier reading than the rest: only this page asks for them.")).toBeTruthy();
+    expect(within(section("VMs")).getByText("From an earlier reading than the rest: only this page keeps them.")).toBeTruthy();
     cleanup();
     mount(data({ vmsEarlier: true, vms: null }));
     expect(within(section("VMs")).getByText(/^Not read before Unraid stopped answering/)).toBeTruthy();
