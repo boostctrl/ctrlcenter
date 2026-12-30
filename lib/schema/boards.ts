@@ -5,6 +5,7 @@
 import { audienceInputSchema, audienceSchema } from "./audience";
 import { z } from "zod";
 import { listPatchOf } from "./input";
+import { writtenAs } from "./shared";
 import { DEFAULT_SECTIONS } from "../layout";
 import { slugId } from "../slug";
 import { areasInputSchema, boardLayoutSchema, hadLayoutsSchema, layoutRowInputSchema, phoneRowInputSchema, MAX_BOARD_ROWS } from "./layout";
@@ -42,7 +43,7 @@ const storedVisibility = z.preprocess((v) => {
   if (typeof v !== "string") return v;
   const word = v.trim().toLowerCase();
   return word === "admin" ? "private" : word;
-}, boardVisibilitySchema.catch("private"));
+}, boardVisibilitySchema.catch("private")).register(writtenAs, { as: boardVisibilitySchema });
 
 export const boardSchema = z.object({
   id: boardId,
@@ -91,7 +92,8 @@ export const boardsSchema = z
       out.push(parsed.data);
     }
     return out.length > 0 ? out.slice(0, MAX_BOARDS) : DEFAULT_BOARDS;
-  });
+  })
+  .register(writtenAs, { as: z.array(boardSchema).max(MAX_BOARDS) });
 
 // The board's display name: its own, else its id.
 export const boardName = (board: Pick<Board, "id" | "name">): string =>

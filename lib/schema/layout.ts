@@ -21,7 +21,7 @@ import {
 } from "../layout";
 import { MAX_AREA_ID, MAX_AREA_TITLE, NEW_AREA_TITLE } from "../areas";
 import { MAX_HAD } from "../layout-merge";
-import { lenientArray } from "./shared";
+import { lenientArray, writtenAs } from "./shared";
 
 // A board's widget arrangement: an ordered list of placed widget instances
 // (#297), each with a column span on the 24-column grid, a hidden flag, and
@@ -144,7 +144,7 @@ export const phoneRowSchema = z
 // has a year as a number.
 export const areaSchema = z.object({
   id: z.string().min(1).max(MAX_AREA_ID),
-  title: z.preprocess((v) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, MAX_AREA_TITLE) : "") || NEW_AREA_TITLE, z.string()),
+  title: z.preprocess((v) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, MAX_AREA_TITLE) : "") || NEW_AREA_TITLE, z.string()).register(writtenAs, { as: z.union([z.string(), z.number()]) }),
   collapsed: z.boolean().optional().catch(undefined),
 });
 export const boardLayoutSchema = z.object({

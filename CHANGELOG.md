@@ -27,6 +27,7 @@ here.
 - **Gotify** (#1166), as a lighter integration: how long ago the last message came, and how many applications and clients it has. It reads when a message came, never what it says.
 - **Sizes, dates and durations on an API card** (#1416): say what a value is, and it reads as a size, a speed, a percentage, a duration, a date, or how long ago it was. The cards you have stay as they are.
 - **Ask search engines not to list your site** (#1421), in Admin → General, under *Site*. It's on for a new install, and an existing one stays as it is. The Security checklist says which it is once someone signs in from outside your network.
+- **An editor can help with `config.yaml`** (#1422): with one line at the top of the file, VS Code and others suggest its keys and mark what CtrlCenter wouldn't read. The [reference](https://boostctrl.github.io/ctrlcenter/reference/config/#help-from-your-editor) has the line.
 
 ### Changed
 

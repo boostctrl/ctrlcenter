@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { secretFields } from "./meta";
 import { patchOf } from "./input";
-import { lenientArray } from "./shared";
+import { lenientArray, writtenAs } from "./shared";
 import { isCalendarDate } from "../datetime";
 
 // Where the weather is for until someone picks a place.
@@ -96,7 +96,7 @@ export const countdownItemSchema = z.object({
       .catch("")
       .default("")
       .transform((d) => (isCalendarDate(d) ? d.trim() : ""))
-  ),
+  ).register(writtenAs, { as: z.string().regex(/^(?:\d{4}-\d{2}-\d{2})?$/) }),
 });
 export const countdownSchema = z.object({
   title: z.string().default("Countdown"),

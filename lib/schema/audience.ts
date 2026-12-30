@@ -6,6 +6,7 @@
 // private item from before accounts means.
 import { z } from "zod";
 import { USER_ID_PATTERN } from "./auth";
+import { writtenAs } from "./shared";
 
 export const MAX_AUDIENCE = 64;
 
@@ -27,7 +28,8 @@ const storedList = z
   .catch([])
   .transform((a) =>
     a.filter((s): s is string => typeof s === "string" && USER_ID_PATTERN.test(s)).slice(0, MAX_AUDIENCE)
-  );
+  )
+  .register(writtenAs, { as: slugList });
 export const audienceSchema = z.object({
   users: storedList.optional(),
   groups: storedList.optional(),

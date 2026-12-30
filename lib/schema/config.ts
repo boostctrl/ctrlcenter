@@ -1,6 +1,6 @@
 // The top-level config.yaml document (strict and lenient-read variants).
 import { z } from "zod";
-import { lenientArray } from "./shared";
+import { lenientArray, writtenAs } from "./shared";
 import { settingsSchema } from "./settings";
 import { appItemSchema, bookmarkItemSchema } from "./apps-bookmarks";
 import { themeEntrySchema } from "./theme";
@@ -20,7 +20,7 @@ import { unreadPermissions } from "./permissions";
 export const CONFIG_SCHEMA_VERSION = 3;
 
 export const configSchema = z.object({
-  schemaVersion: z.number().int().default(CONFIG_SCHEMA_VERSION),
+  schemaVersion: z.number().int().register(writtenAs, { rules: { maximum: CONFIG_SCHEMA_VERSION } }).default(CONFIG_SCHEMA_VERSION),
   settings: settingsSchema.default(settingsSchema.parse({})),
   // The dashboards (#298), in order: the first is the home page. Each places
   // widget instances by id.

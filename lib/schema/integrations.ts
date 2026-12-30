@@ -17,7 +17,7 @@ import { z } from "zod";
 import { MAX_OFFLINE_ALLOWED } from "../services/unifi-devices";
 import { SERVICE_IDS } from "../services/ids";
 import { wholeOf, listPatchOf } from "./input";
-import { httpUrl } from "./shared";
+import { httpUrl, writtenAs } from "./shared";
 import { WEBHOOK_SERVICES, type WebhookService } from "./webhooks";
 
 const integrationId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
@@ -148,7 +148,8 @@ export const integrationsSchema = z
       out.push(parsed.data);
     }
     return out.slice(0, MAX_INTEGRATIONS);
-  });
+  })
+  .register(writtenAs, { as: z.array(integrationSchema).max(MAX_INTEGRATIONS) });
 
 // Admin input (PUT /api/integrations): the whole list, each entry complete.
 // No URL-format check on purpose: a half-typed URL (a schemeless

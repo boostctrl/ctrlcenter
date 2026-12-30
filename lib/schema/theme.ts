@@ -8,7 +8,9 @@ import {
   SCENE_IDS,
   SEMANTIC_KEYS,
   TUNE_FIELDS,
+  MAX_WALLPAPER_SRC,
   WALLPAPER_FIT_IDS,
+  WALLPAPER_SRC_PATTERN,
   isWallpaperSrc,
   ownWallpaperPath,
 } from "../theme";
@@ -18,7 +20,7 @@ import { ICON_COLOR_IDS, ICON_SHAPE_IDS, ICON_SIZE_IDS } from "../icon-style";
 import { THEME_PACKS } from "../theme";
 import { fontIdSchema } from "./fonts";
 import { listPatchOf } from "./input";
-import { hexColor } from "./shared";
+import { hexColor, writtenAs } from "./shared";
 
 // A fine-tune over the design (#326): each knob a whole percentage of the
 // design's own value, 100 = untouched. Every knob is required so a stored
@@ -41,7 +43,8 @@ export const semanticSchema = z.object(
 
 // A wallpaper (#333): an image behind the scene with blur, dim and fit.
 export const wallpaperSchema = z.object({
-  src: z.string().overwrite(ownWallpaperPath).refine(isWallpaperSrc, "an https:// URL or a same-origin path"),
+  src: z.string().overwrite(ownWallpaperPath).refine(isWallpaperSrc, "an https:// URL or a same-origin path")
+    .register(writtenAs, { rules: { pattern: WALLPAPER_SRC_PATTERN, maxLength: MAX_WALLPAPER_SRC } }),
   blur: z.number().int().min(0).max(MAX_WALLPAPER_BLUR).default(0),
   dim: z.number().int().min(0).max(100).default(0),
   fit: z.enum(WALLPAPER_FIT_IDS).default("cover"),
@@ -231,6 +234,21 @@ export const themeEntrySchema = z
     for (const f of ["name", "dark", "light"] as const) {
       if (e[f] === undefined) ctx.addIssue({ code: "custom", path: [f], message: "Required for a theme of your own" });
     }
+  })
+  .register(writtenAs, {
+    rules: {
+      if: { required: ["builtin"] },
+      then: { properties: { builtin: { enum: [...BUILTIN_NAMES] } } },
+      else: {
+        if: {
+          anyOf: [
+            { properties: { key: { enum: [...BUILTIN_NAMES] } }, required: ["key"] },
+            { properties: { name: { enum: [...BUILTIN_NAMES] } }, required: ["name"], not: { required: ["key"] } },
+          ],
+        },
+        else: { required: ["name", "dark", "light"] },
+      },
+    },
   });
 
 // A day theme and a night theme by time of day (#336): gallery pack keys

@@ -10,6 +10,7 @@
 // nothing: a mistake in the file never widens what someone sees.
 import { z } from "zod";
 import { USER_ID_PATTERN } from "./auth-names";
+import { writtenAs } from "./shared";
 
 export const PERMISSIONS = ["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage", "playing", "health"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -41,9 +42,17 @@ export function readPermissions(v: unknown): PermissionSets {
   };
 }
 
+const writtenSet = z.array(z.enum(PERMISSIONS));
 export const permissionsSchema = z
   .unknown()
   .transform((v): PermissionSets | undefined => (v === undefined ? undefined : readPermissions(v)))
+  .register(writtenAs, {
+    as: z.object({
+      everyone: writtenSet.optional(),
+      members: writtenSet.optional(),
+      groups: z.record(z.string().regex(USER_ID_PATTERN), z.union([z.enum(GROUP_SETS), writtenSet])).optional(),
+    }),
+  })
   .optional();
 
 // What the read above leaves out, for the Overview to name (#885). `at`: a

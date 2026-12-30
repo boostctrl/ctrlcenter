@@ -3,6 +3,7 @@
 // the upload read them from the file (lib/woff2.ts).
 import { z } from "zod";
 import { FONT_IDS, MAX_FONT_NAME, UPLOADED_FONT_ID, isFontId, type FontId, type UploadedFontId } from "../fonts";
+import { writtenAs } from "./shared";
 
 export { MAX_FONT_NAME };
 // How many can be uploaded. A backup may bring more: an import adds its fonts
@@ -16,7 +17,7 @@ const MAX_IMPORTED_FONTS = 200;
 // lists them for a typo in config.yaml.
 export const fontIdSchema = z.custom<FontId>().superRefine((value, ctx) => {
   if (!isFontId(value)) ctx.addIssue({ code: "invalid_value", values: [...FONT_IDS], input: value });
-});
+}).register(writtenAs, { as: z.union([z.enum(FONT_IDS), z.string().regex(UPLOADED_FONT_ID)]) });
 
 export const fontNameSchema = z
   .string()
@@ -50,7 +51,8 @@ export const uploadedFontsSchema = z
       if (parsed.success && !out.some((f) => f.id === parsed.data.id)) out.push(parsed.data);
     }
     return out;
-  });
+  })
+  .register(writtenAs, { as: z.array(uploadedFontSchema) });
 
 // The list as an imported file must have it.
 export const uploadedFontsUpdateSchema = z

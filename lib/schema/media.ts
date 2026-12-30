@@ -7,7 +7,7 @@
 // Media page, the calendar's releases, #839) goes by the same `who` and the
 // same list of integrations.
 import { z } from "zod";
-import { lenientArray } from "./shared";
+import { lenientArray, writtenAs } from "./shared";
 import { MAX_INTEGRATIONS } from "./integrations";
 
 // Who sees it once it's on: every signed-in account, or everyone, signed
@@ -27,7 +27,8 @@ const leftOutSchema = z.object({
   library: z
     .union([z.string(), z.number()])
     .transform(String)
-    .pipe(z.string().min(1).max(64)),
+    .pipe(z.string().min(1).max(64))
+    .register(writtenAs, { as: z.union([z.string().min(1).max(64), z.number()]) }),
   name: z.string().max(200).catch("").default(""),
 });
 export type LeftOutLibrary = z.infer<typeof leftOutSchema>;

@@ -256,6 +256,13 @@ ${app.MONITOR_GROUPS.map((g) => `## ${g}\n\n${table(g)}`).join("\n\n")}
   )
 );
 
+// --- config.yaml's JSON schema ---
+
+// Each release's, at the one address the reference gives for the top of the
+// file (#1422). It's made here, so there's no copy of it to fall behind.
+const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+fs.writeFileSync(path.join(SITE, "public", path.basename(app.CONFIG_SCHEMA_URL)), JSON.stringify(app.configJsonSchema(version)));
+
 // --- Pages that are the repository's own files ---
 
 const REPO = "https://github.com/boostctrl/ctrlcenter";

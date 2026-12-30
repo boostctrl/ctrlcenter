@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { USER_ID_PATTERN } from "./auth-names";
 import { permissionsSchema } from "./permissions";
-import { lenientItems } from "./shared";
+import { lenientItems, writtenAs } from "./shared";
 
 // Opt-in TOTP second factor (#198). All server-side under `auth`, so stripAuth
 // keeps it out of every public/exported config (never in a browser after
@@ -126,7 +126,8 @@ const storedGroups = z
   .catch([])
   .transform((a) =>
     [...new Set(a.filter((s): s is string => typeof s === "string" && USER_ID_PATTERN.test(s)))].slice(0, MAX_ACCOUNT_GROUPS)
-  );
+  )
+  .register(writtenAs, { as: z.array(z.string().regex(USER_ID_PATTERN)).max(MAX_ACCOUNT_GROUPS) });
 
 // The accounts and their credentials (PBKDF2). Kept as a top-level key (not
 // under settings) so it's never rendered into public pages.

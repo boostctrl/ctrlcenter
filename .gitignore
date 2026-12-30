@@ -89,3 +89,4 @@ next-env.d.ts
 /site/src/generated/
 /site/src/assets/screenshots/
 /site/public/dashboard.png
+/site/public/config.schema.json

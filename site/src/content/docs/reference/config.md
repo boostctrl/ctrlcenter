@@ -12,6 +12,17 @@ You never have to open this file. It's here if you'd rather keep your setup as t
 - **Each section is in the file once.** To use an example from this page, add its lines to the section you have. A second `settings:` or `apps:` makes every page an error until you take it out.
 :::
 
+## Help from your editor
+
+Put this line at the top of the file, and an editor that reads YAML schemas suggests each key as you type and marks what CtrlCenter wouldn't read. In VS Code, that takes the YAML extension by Red Hat.
+
+```yaml title="config.yaml"
+# yaml-language-server: $schema=https://boostctrl.github.io/ctrlcenter/config.schema.json
+schemaVersion: 3
+```
+
+CtrlCenter keeps the line when it saves. [The schema](/config.schema.json) is the latest release's, so on an older version it also suggests keys yours doesn't have yet.
+
 ## The whole file
 
 ```yaml title="config.yaml"

@@ -511,12 +511,13 @@ export const MAX_WALLPAPER_SRC = 2048;
 // protocol-relative), with no whitespace or control characters, so it can be
 // quoted into a CSS url() safely. Not http, which the page's content policy
 // (lib/csp.ts) never lets load: one was taken and nothing appeared (#1292).
+const WALLPAPER_SRC = /^(https:\/\/[^\s\x00-\x1f"'()\\]+|\/(?!\/)[^\s\x00-\x1f"'()\\]*)$/;
 export function isWallpaperSrc(v: unknown): v is string {
   return (
     typeof v === "string" &&
     v.length > 0 &&
     v.length <= MAX_WALLPAPER_SRC &&
-    /^(https:\/\/[^\s\x00-\x1f"'()\\]+|\/(?!\/)[^\s\x00-\x1f"'()\\]*)$/.test(v)
+    WALLPAPER_SRC.test(v)
   );
 }
 
@@ -524,7 +525,11 @@ export function isWallpaperSrc(v: unknown): v is string {
 // plain http, as on a home network, it did load, and one kept so still does
 // (#1292). Told by its path, as no address of the site's is known here: on
 // any other site it never loaded.
-export const ownWallpaperPath = (src: string): string => src.replace(/^http:\/\/[^\s/"'()\\]+(?=\/(?:api\/icons|backgrounds)\/)/i, "");
+const OWN_WALLPAPER = /^http:\/\/[^\s/"'()\\]+(?=\/(?:api\/icons|backgrounds)\/)/i;
+export const ownWallpaperPath = (src: string): string => src.replace(OWN_WALLPAPER, "");
+
+// Both, as the pattern of what a wallpaper's `src` is written as.
+export const WALLPAPER_SRC_PATTERN = `${WALLPAPER_SRC.source}|${OWN_WALLPAPER.source}`;
 
 export function sanitizeWallpaper(input: unknown): Wallpaper | null {
   if (!input || typeof input !== "object") return null;

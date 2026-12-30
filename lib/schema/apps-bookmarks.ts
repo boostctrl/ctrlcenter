@@ -4,11 +4,11 @@
 import { MEMBERS, audienceInputSchema, audienceSchema, type Audience } from "./audience";
 import { z } from "zod";
 import { CHECK_TYPE_KEYS, dnsNameProblem } from "../status";
-import { httpUrl } from "./shared";
+import { httpUrl, httpUrlPattern, writtenAs } from "./shared";
 import { CARD_AUDIENCES } from "./instances";
 import { parseJsonQuery } from "../json-query";
 import { secretFields } from "./meta";
-import { cleanTags, groupNameInput, tagsInput } from "./groups";
+import { cleanTags, groupNameInput, tagsInput, MAX_TAGS, MAX_TAG_LENGTH } from "./groups";
 import { isIpv4, isMac, normalizeMac } from "../mac";
 import { isWebAddress } from "../urls";
 
@@ -18,7 +18,7 @@ const appUrl = z.string().superRefine((v, ctx) => {
   // Not a union with "", whose refusal says only "Invalid input".
   const wrong = v === "" ? undefined : httpUrl.safeParse(v).error?.issues[0];
   if (wrong) ctx.addIssue({ code: "custom", message: wrong.message });
-});
+}).register(writtenAs, { rules: { pattern: `^$|${httpUrlPattern}` } });
 export const needsUrl = (app: { url: string; checkType?: string }): boolean => app.url === "" && app.checkType !== "push";
 export const NEEDS_URL = "It needs a URL: only a push check can go without one";
 
@@ -111,7 +111,8 @@ export const appItemSchema = z.object({
   // The group it belongs to (#299), by id; "" for none.
   group: z.string().catch("").default(""),
   // Free-text labels an apps widget can filter on (#299).
-  tags: z.array(z.unknown()).catch([]).default([]).transform(cleanTags),
+  tags: z.array(z.unknown()).catch([]).default([]).transform(cleanTags)
+    .register(writtenAs, { as: z.array(z.string().max(MAX_TAG_LENGTH)).max(MAX_TAGS) }),
   // Wake-on-LAN (#546): the machine's MAC address ("aa:bb:cc:dd:ee:ff"),
   // which gives the admin's command palette a Wake for it, and where the
   // magic packet goes ("" = 255.255.255.255, the local broadcast). Neither
@@ -125,9 +126,14 @@ export const appItemSchema = z.object({
   // page's config has any of the three, nor that they're set ("omit"), and
   // every backup does.
   integration: integrationRef.optional().catch(undefined).register(secretFields, { redact: "omit" }),
-  figures: z.array(z.unknown()).transform(cleanFigures).optional().catch(undefined).register(secretFields, { redact: "omit" }),
+  figures: z.array(z.unknown()).transform(cleanFigures).register(writtenAs, { as: z.array(figureKey).max(MAX_FIGURES) }).optional().catch(undefined).register(secretFields, { redact: "omit" }),
   figuresFor: z.enum(CARD_AUDIENCES).optional().catch(undefined).register(secretFields, { redact: "omit" }),
-}).refine((a) => !needsUrl(a), { message: NEEDS_URL, path: ["url"] });
+}).refine((a) => !needsUrl(a), { message: NEEDS_URL, path: ["url"] }).register(writtenAs, {
+  rules: {
+    if: { properties: { checkType: { const: "push" } }, required: ["checkType"] },
+    else: { properties: { url: { type: "string", minLength: 1 } }, required: ["url"] },
+  },
+});
 
 export const bookmarkItemSchema = z.object({
   id: z.string(),

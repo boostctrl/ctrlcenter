@@ -4,6 +4,7 @@
 // widgets show their groups in this order. Items store the group's id, so
 // renaming a group touches nothing else.
 import { z } from "zod";
+import { writtenAs } from "./shared";
 
 export const GROUP_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 const groupId = z.string().min(1).max(64).regex(GROUP_ID_PATTERN);
@@ -44,7 +45,8 @@ export const groupsSchema = z
       out.push(parsed.data);
     }
     return out.slice(0, MAX_GROUPS);
-  });
+  })
+  .register(writtenAs, { as: z.array(groupSchema).max(MAX_GROUPS) });
 
 // Admin input (PUT /api/groups): the whole list, in order. Two groups given
 // the same name merge into the first (lib/config/groups.ts).
