@@ -25,7 +25,7 @@
   "dependencies": {
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
-    "htmlparser2": "^10.1.0",
+    "htmlparser2": "^12.0.0",
     "jose": "^6.3.1",
     "js-yaml": "^5.6.1",
     "next": "16.5.3",
