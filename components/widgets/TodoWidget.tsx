@@ -93,6 +93,7 @@ export default function TodoWidget({
   const card = useRef<HTMLElement>(null);
   const [said, setSaid] = useState("");
   const field = useRef<HTMLInputElement>(null);
+  const full = useRef<HTMLParagraphElement>(null);
   const fieldId = useId();
   const toast = useToast();
   const removedAt = useRef(-ONE_PRESS);
@@ -132,6 +133,8 @@ export default function TodoWidget({
     if (list) {
       setLast({ list, answer: true });
       setFailed((f) => f.filter(stillNot(list)));
+      // Its row has gone from under the finger that ticked it.
+      if (change.do === "tick" && !list.items.some((i) => i.id === change.id)) toast(`Someone has removed ${sent.about} from the list`);
       // Once it's so: one that wasn't saved is on the list still.
       if (undo) toast(undo.words, "success", { label: "Undo", onClick: () => make(undo.by) });
       return;
@@ -163,8 +166,14 @@ export default function TodoWidget({
         by: { change: { do: "put", items: items.flatMap((i, at) => (those.includes(i) ? [{ ...i, at }] : [])) }, about: words, said: `Put back ${words}` },
       },
     });
-  // What's added pushed the field down, out of a card at a set height.
-  const stay = () => field.current?.scrollIntoView?.({ block: "nearest" });
+  // Ready for the next thing, by the button too, with a phone's keyboard still
+  // up; what's added pushed the field down, out of a card at a set height. A
+  // list that's full now has no field.
+  const stay = () => {
+    if (!field.current) return void handFocus(full.current);
+    field.current.focus({ preventScroll: true });
+    field.current.scrollIntoView?.({ block: "nearest" });
+  };
   // A list pasted from a note or a message, a thing to a line: as many as
   // there's room for. One line goes into the field as it does anywhere.
   const paste = (e: ClipboardEvent) => {
@@ -212,7 +221,7 @@ export default function TodoWidget({
                 <ul className="space-y-2.5" data-rows>
                   {items.map((item) => (
                     <li key={item.id} className="flex items-start gap-3 text-sm leading-relaxed">
-                      <Box done={item.done} />
+                      <Mark done={item.done} />
                       <Words item={item} />
                       {item.done && <span className="sr-only">, done</span>}
                     </li>
@@ -274,12 +283,13 @@ export default function TodoWidget({
                         onPaste={paste}
                         className={`${controlClasses} min-w-0 flex-1 text-sm`}
                       />
-                      <button type="submit" className={`${buttonClasses("ghost", "sm")} shrink-0`}>
+                      {/* Pressed, it leaves the field the focus it has. */}
+                      <button type="submit" onMouseDown={(e) => e.preventDefault()} className={`${buttonClasses("ghost", "sm")} shrink-0`}>
                         Add
                       </button>
                     </form>
                   ) : (
-                    <p className="mt-3 text-xs text-ink-55">The list is full. Clear what&apos;s ticked, or remove something, to add more.</p>
+                    <p ref={full} tabIndex={-1} className="mt-3 text-xs text-ink-55 outline-none">The list is full. Clear what&apos;s ticked, or remove something, to add more.</p>
                   )}
                   <NotSaved of="" failed={failed.findLast((f) => rowOf(f.change) === null)} className="mt-2" />
                   {ticked.length > 0 && (
@@ -289,7 +299,7 @@ export default function TodoWidget({
                         flushSync(() => takeOff({ do: "clear", ids: ticked.map((i) => i.id) }, ticked, count(ticked.length, "ticked thing")));
                         handFocus(field.current);
                       }}
-                      className={`${buttonClasses("plain", "sm")} mt-2 -ml-3`}
+                      className={`${buttonClasses("ghost", "sm")} mt-3`}
                     >
                       Clear {ticked.length} ticked
                     </button>
@@ -324,12 +334,10 @@ const NotSaved = ({ of, failed, className }: { of: string; failed: Failed | unde
     </p>
   ) : null;
 
-// The box of an item nobody here can tick.
-function Box({ done }: { done: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="mt-[calc(0.5lh-0.5rem)] shrink-0 text-ink-50">
-      <rect x="1.5" y="1.5" width="13" height="13" rx="3" />
-      {done && <path d="M4.5 8.5l2.5 2.5 4.5-5.5" />}
-    </svg>
-  );
-}
+// Beside an item nobody here can tick: a dot, or a tick on its own. A box, even
+// a grey one, looked as if it could be pressed.
+const Mark = ({ done }: { done: boolean }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="mt-[calc(0.5lh-0.5rem)] shrink-0 text-ink-50">
+    {done ? <path d="M3.5 8.5l3 3 6-7" /> : <circle cx="8" cy="8" r="2.25" fill="currentColor" stroke="none" />}
+  </svg>
+);

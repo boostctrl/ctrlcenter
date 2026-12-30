@@ -77,6 +77,30 @@ describe("a to-do list", () => {
     expect(rows()).toEqual(["Milk", "Eggs"]);
   });
 
+  it("keeps the field for the next thing when Add is pressed, and says when the list is full", async () => {
+    const start = list(1, ...Array.from({ length: 98 }, (_, i) => item(`i${i}`, `Thing ${i}`)));
+    server(start);
+    render(card(start));
+    const field = screen.getByRole("textbox");
+    await userEvent.type(field, "Milk");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(document.activeElement).toBe(field);
+    await userEvent.type(field, "Eggs");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(document.activeElement?.textContent).toMatch(/^The list is full/);
+  });
+
+  it("says when what's ticked had been removed by someone else", async () => {
+    const start = list(1, item("a", "Milk"), item("b", "Eggs"));
+    const s = server(start);
+    render(card(start));
+    s.elsewhere({ do: "remove", ids: ["a"] });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Milk" }));
+    expect(await screen.findByText("Someone has removed Milk from the list")).toBeTruthy();
+    expect(rows()).toEqual(["Eggs"]);
+  });
+
   it("removes one, and clears what's ticked", async () => {
     const start = list(1, item("a", "Milk", true), item("b", "Eggs"), item("c", "Bread", true));
     const s = server(start);
