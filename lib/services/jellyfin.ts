@@ -20,7 +20,9 @@ export type JellyfinConfig = { url: string; apiKey: string };
 export type JellyfinSession = {
   user: string;
   title: string;
-  playback: "direct" | "transcode";
+  // Neither this nor the method, when Jellyfin doesn't say how it plays
+  // (#1495).
+  playback?: "direct" | "transcode";
   // How it plays, and why it isn't direct play (#721).
   method?: StreamMethod;
   reasons?: StreamReason[];
@@ -39,6 +41,8 @@ export type JellyfinSnapshot = {
   server: string;
   streamCount: number;
   transcodeCount: number;
+  // How many of them don't say how they play, when some don't.
+  unsaid?: number;
   sessions: JellyfinSession[];
 };
 
@@ -141,26 +145,28 @@ function isLocal(ip: string): boolean {
 }
 
 // Exported for the unit tests: the sessions playing something.
-export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "streamCount" | "transcodeCount" | "sessions"> {
+export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "streamCount" | "transcodeCount" | "unsaid" | "sessions"> {
   const playing = (Array.isArray(raw) ? (raw as RawSession[]) : []).filter((s) => s && s.NowPlayingItem);
   const sessions = playing.map((s): JellyfinSession => {
     const item = s.NowPlayingItem as RawItem;
     const runtime = num(item.RunTimeTicks);
     const position = num(s.PlayState?.PositionTicks);
+    const how = jellyfinStreamMethod(s.PlayState?.PlayMethod, s.TranscodingInfo);
     return {
       user: str(s.UserName, 60) || "(unknown)",
       title: itemTitle(item),
-      playback: str(s.PlayState?.PlayMethod) === "Transcode" ? "transcode" : "direct",
-      ...jellyfinStreamMethod(s.PlayState?.PlayMethod, s.TranscodingInfo),
+      ...(how ? { playback: how.method === "transcode" ? "transcode" : "direct", ...how } : {}),
       paused: s.PlayState?.IsPaused === true,
       progress: runtime && position !== null ? Math.min(100, Math.max(0, (position / runtime) * 100)) : 0,
       player: [str(s.Client, 40), str(s.DeviceName, 40)].filter(Boolean).join(" · "),
       remote: !isLocal(str(s.RemoteEndPoint, 64)),
     };
   });
+  const unsaid = sessions.filter((s) => !s.playback).length;
   return {
     streamCount: sessions.length,
     transcodeCount: sessions.filter((s) => s.playback === "transcode").length,
+    ...(unsaid > 0 ? { unsaid } : {}),
     sessions: sessions.slice(0, JELLYFIN_SESSION_CAP),
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { METHOD_LABELS, REASON_LABELS, type StreamMethod, type StreamReason } from "@/lib/stream-method";
+import { METHOD_LABELS, REASON_LABELS, streamMethodOf, type StreamMethod, type StreamReason } from "@/lib/stream-method";
 import { GlyphBubble, Pill, Row, UsageBar } from "../kit";
 
 // One stream on Plex's, Jellyfin's or Tautulli's page and on Streams
@@ -13,8 +13,8 @@ export type StreamRowData = {
   progress: number;
   player: string;
   remote: boolean;
-  // A snapshot read before #721 has the playback alone.
-  playback: "direct" | "transcode";
+  // Neither this nor the method, when the server doesn't say (#1495).
+  playback?: "direct" | "transcode";
   method?: StreamMethod;
   reasons?: StreamReason[];
   // Before the user (Streams names where each comes from), and after it
@@ -26,10 +26,6 @@ export type StreamRowData = {
   state?: string;
   href?: string;
 };
-
-export function streamMethodOf(s: Pick<StreamRowData, "playback" | "method">): StreamMethod {
-  return s.method ?? (s.playback === "transcode" ? "transcode" : "direct-play");
-}
 
 export default function StreamRow({ s }: { s: StreamRowData }) {
   const method = streamMethodOf(s);
@@ -46,7 +42,7 @@ export default function StreamRow({ s }: { s: StreamRowData }) {
         .join(" · ")}
       trailing={
         <>
-          <Pill tone={method === "transcode" ? "info" : "muted"}>{METHOD_LABELS[method]}</Pill>
+          {method && <Pill tone={method === "transcode" ? "info" : "muted"}>{METHOD_LABELS[method]}</Pill>}
           <span>{Math.round(s.progress)}%</span>
         </>
       }

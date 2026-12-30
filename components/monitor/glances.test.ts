@@ -371,6 +371,14 @@ describe("a media server's streams", () => {
   });
   const streams = [session("Alex", "direct"), session("Priya", "transcode"), session("Sam", "direct")];
 
+  // #1495: one that doesn't say how it plays was "Direct Play".
+  it("says only whose a stream is when Jellyfin doesn't say how it plays", () => {
+    const { playback: _, ...quiet } = session("Alex", "direct");
+    const data = { ...snapshot(streams.slice(0, 1)), sessions: [quiet], unsaid: 1 };
+    expect(GLANCES.jellyfin(data as never, NOW)).toMatchObject({ lines: ["Severance", "Alex"] });
+    expect(GLANCES.jellyfin({ ...data, streamCount: 2, sessions: [quiet, session("Sam", "direct")] } as never, NOW).lines).toEqual(["Severance", "Alex"]);
+  });
+
   for (const kind of ["plex", "jellyfin"] as const) {
     it(`keeps ${kind}'s top viewer apart from the count`, () => {
       const g = GLANCES[kind](snapshot(streams) as never, NOW);

@@ -57,12 +57,14 @@ describe("the Streams total", () => {
     expect(streams([down, jellyfin("k", 1, "abc")])).toMatchObject({ value: "1", sub: "All direct" });
   });
 
-  // #1482: Emby doesn't always send how a stream plays.
+  // #1482, #1495: Emby and Jellyfin don't always send how a stream plays.
   it("doesn't call them all direct when one doesn't say", () => {
     const quiet = { ...emby("e", 2), data: { ...emby("e", 2).data, unsaid: 1 } } as MonitorEntry;
     expect(streams([emby("e", 2)])?.sub).toBe("All direct");
     expect(streams([quiet])).toMatchObject({ value: "2", sub: "Playing now" });
     expect(streams([quiet, plex("p", "abc", 3)])?.sub).toBe("1 transcoding");
+    const j = { ...jellyfin("j", 2), data: { ...jellyfin("j", 2).data, unsaid: 1 } } as MonitorEntry;
+    expect(streams([j])).toMatchObject({ value: "2", sub: "Playing now" });
   });
 
   it("isn't there with nothing to count", () => {

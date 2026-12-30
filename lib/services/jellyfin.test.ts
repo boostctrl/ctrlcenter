@@ -64,6 +64,15 @@ describe("reading Jellyfin's answers", () => {
     ]);
   });
 
+  // #1495: it counted as direct play.
+  it("counts apart a session that doesn't say how it plays", () => {
+    const playing = (PlayState: object | null) => ({ UserName: "a", NowPlayingItem: { Name: "X" }, PlayState });
+    const s = mapJellyfinSessions([playing({ PositionTicks: 1 }), playing(null), playing({ PlayMethod: "DirectPlay" })]);
+    expect(s).toMatchObject({ streamCount: 3, transcodeCount: 0, unsaid: 2 });
+    expect(s.sessions.map((x) => [x.playback, x.method])).toEqual([[undefined, undefined], [undefined, undefined], ["direct", "direct-play"]]);
+    expect("unsaid" in mapJellyfinSessions([playing({ PlayMethod: "DirectPlay" })])).toBe(false);
+  });
+
   it("shows an episode's series poster, and keeps only ids that are Jellyfin's", () => {
     expect(
       mapJellyfinRecent({

@@ -51,7 +51,7 @@ export default function JellyfinDetail({ id, data }: { id: string; data: Jellyfi
         <Stat
           label="Transcoding"
           value={data.transcodeCount}
-          hint={data.transcodeCount === 0 ? "Everything plays direct" : "The server is converting these"}
+          hint={data.transcodeCount > 0 ? "The server is converting these" : data.unsaid ? `${data.unsaid} unknown` : "Everything plays direct"}
         />
         <Stat
           label="In the libraries"

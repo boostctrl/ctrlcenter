@@ -101,7 +101,7 @@ what you changed under Permissions doesn't carry back.
 - **A node exporter in a container no longer reads as a full disk** (#1160): one that can't see the host's root disk showed it 100% full, in red, and sent an alert.
 - **Signed out, your own clock, weeks, units and tab choice are there from the start** (#1473), where each page opened with the site's and then changed.
 - **An integration's alert comes up to two minutes sooner** (#1162): with no page open, each check went by the reading before, and a wait of two minutes ran to three.
-- **An Emby stream that has stopped isn't counted as transcoding** or paused, nor one that doesn't say how it plays as direct (#1482), on its card, the deck and the Streams page.
+- **An Emby stream that has stopped isn't counted as transcoding** or paused, nor one of Emby's or Jellyfin's that doesn't say how it plays as direct (#1482, #1495), on its card, the deck and the Streams page.
 - **The status feed's links open from anywhere** (#1399, #1386): they used the server's own address, which a feed reader elsewhere can't reach. Its times are in your site's time zone. The Status page now shows the address to add to your reader.
 - **Escape ends Customize** (#1215), as Done does, and Tab skips what's in a card you've hidden, stopping only at its Show.
 - **Setup can be gone back to** (#1400): the Overview offers it after *Skip setup*. A finished step still says so after a reload, an app called CtrlCenter gets its icon, and a wrong two-factor code is selected for the next to replace.

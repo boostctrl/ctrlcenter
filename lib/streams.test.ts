@@ -79,6 +79,18 @@ describe("combinedStreams", () => {
     expect(combinedStreams(snapshot)).toMatchObject({ total: 1, transcoding: 0 });
   });
 
+  // #1495: Jellyfin may leave it out too, and the stream was among the direct.
+  it("counts apart a Jellyfin stream that doesn't say how it plays", () => {
+    const quiet = jellyfin("j", [session("Ana"), session("Bo")]);
+    if (quiet.type !== "jellyfin" || !quiet.data) throw new Error("no Jellyfin");
+    delete quiet.data.sessions[0].playback;
+    delete quiet.data.sessions[0].method;
+    quiet.data.unsaid = 1;
+    const view = combinedStreams([quiet]);
+    expect(view).toMatchObject({ total: 2, transcoding: 0, unsaid: 1 });
+    expect(view.streams[0].playback).toBeUndefined();
+  });
+
   it("lists a server once that two integrations read, and counts it once (#1357)", () => {
     const two = [jellyfin("j", [session("Ana")], "abc"), jellyfin("k", [session("Ana")], "abc")];
     expect(combinedStreams(two)).toMatchObject({ total: 1, streams: [{ source: { id: "j" } }] });

@@ -19,7 +19,7 @@ import { formatBytes, formatEta, formatSpeed, formatUnraidUse } from "@/lib/form
 import { guardVerdict } from "@/lib/vpn-guard";
 import { sayError, serviceTrouble, TIMED_OUT } from "@/lib/service-errors";
 import { daysBetween, localZone, weekdayBefore } from "@/lib/datetime";
-import { METHOD_LABELS, type StreamMethod } from "@/lib/stream-method";
+import { METHOD_LABELS, streamMethodOf, type StreamMethod } from "@/lib/stream-method";
 import { OPERATION_NAMES, UNRAID_FULL, arraySetUp, arrayStateWords, unraidPartsNotRead, unraidProblemList, unraidTrouble } from "@/lib/services/unraid-health";
 import { clusterUse, proxmoxBackupsUnsure, proxmoxPartsNotRead, proxmoxProblemList, proxmoxTrouble } from "@/lib/services/proxmox-health";
 import { HELD_CARD, counted, grouped, haLead, haTrouble } from "@/lib/services/homeassistant-health";
@@ -109,16 +109,18 @@ const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 // says), then how many of all the streams are transcoding, so a transcode
 // isn't pinned on the top stream's viewer: the ring's arc, when there are
 // any. A long name is cut, never the words after it.
-type Stream = { user: string; playback: "direct" | "transcode"; method?: StreamMethod };
-function streamLines(d: { streamCount: number; transcodeCount: number }, top: Stream | undefined, extra: string | null = null): { lines: string[]; arc?: string } {
+type Stream = { user: string; playback?: "direct" | "transcode"; method?: StreamMethod };
+function streamLines(d: { streamCount: number; transcodeCount: number; unsaid?: number }, top: Stream | undefined, extra: string | null = null): { lines: string[]; arc?: string } {
   let own: string | null = null;
   if (top) {
-    const how = METHOD_LABELS[top.method ?? (top.playback === "transcode" ? "transcode" : "direct-play")];
-    const room = 34 - how.length - 3;
+    const method = streamMethodOf(top);
+    // Nothing on how it plays, when its server didn't say (#1495).
+    const how = method ? METHOD_LABELS[method] : "";
+    const room = how ? 34 - how.length - 3 : 34;
     const name = top.user.length > room ? `${top.user.slice(0, Math.max(1, room - 1))}…` : top.user;
-    own = name ? `${name} · ${how}` : how;
+    own = [name, how].filter(Boolean).join(" · ");
   }
-  const all = [d.streamCount > 1 || !top ? (d.transcodeCount > 0 ? `${d.transcodeCount} of ${d.streamCount} transcoding` : "None transcoding") : null, extra].filter(Boolean).join(" · ");
+  const all = [d.streamCount > 1 || !top ? (d.transcodeCount > 0 ? `${d.transcodeCount} of ${d.streamCount} transcoding` : !d.unsaid && "None transcoding") : null, extra].filter(Boolean).join(" · ");
   const lines = [own, all].filter((l): l is string => Boolean(l)).map(line);
   // One stream, transcoding: how it plays is the arc's line.
   return d.transcodeCount === 0 ? { lines } : d.streamCount > 1 || !top ? { lines: own ? [own] : [], arc: line(all) } : { lines: extra ? [extra] : [], arc: own ?? undefined };

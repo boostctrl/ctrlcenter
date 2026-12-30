@@ -34,7 +34,7 @@ export type CombinedStream = {
   player: string;
   remote: boolean;
   quality?: string;
-  playback: "direct" | "transcode";
+  playback?: "direct" | "transcode";
   method?: StreamMethod;
   reasons?: StreamReason[];
   href?: string;
@@ -92,7 +92,8 @@ export type StreamsView = {
   // Every stream, though each service lists only its first few.
   total: number;
   transcoding: number;
-  // Those that don't say how they play (Emby's), so aren't direct either.
+  // Those that don't say how they play (Emby's, Jellyfin's), so aren't
+  // direct either.
   unsaid: number;
   // The sources that couldn't be read, by label, and why: a refused key
   // won't come right by itself, as one out of reach may (#1159).
@@ -137,6 +138,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
       for (const s of e.data.sessions)
         streams.push({ ...s, source, paused: s.state === "paused", state: STATE[s.state] });
     } else {
+      if (e.type === "jellyfin") unsaid += e.data.unsaid ?? 0;
       for (const s of e.data.sessions) streams.push({ ...s, source });
     }
   }

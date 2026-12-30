@@ -291,7 +291,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     const media = [...px, ...tt, ...jf];
     const streams = sum(media.map((e) => e.data!.streamCount)) + sum(emby.map((n) => n.streams));
     const transcodes = sum(media.map((e) => e.data!.transcodeCount)) + sum(emby.map((n) => n.transcoding));
-    const unsaid = sum(emby.map((n) => n.unsaid));
+    const unsaid = sum(emby.map((n) => n.unsaid)) + sum(jf.map((e) => e.data!.unsaid ?? 0));
     const counted = media.length + emby.length > 0;
     out.push({
       label: "Streams",

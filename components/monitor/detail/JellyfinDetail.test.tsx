@@ -37,6 +37,15 @@ describe("JellyfinDetail", () => {
     expect(within(playing).getByText("9")).toBeTruthy();
   });
 
+  // #1495: it was "Direct Play", and everything played direct.
+  it("doesn't say how a stream plays when Jellyfin doesn't", () => {
+    const { playback: _, ...quiet } = session(1);
+    render(<JellyfinDetail id="jellyfin" data={{ ...data(2, 1), sessions: [quiet, session(2)], unsaid: 1 }} />);
+    expect(screen.getAllByText("Direct Play")).toHaveLength(1);
+    expect(screen.getByText("1 unknown")).toBeTruthy();
+    expect(screen.queryByText("Everything plays direct")).toBeNull();
+  });
+
   it("says nothing more when every stream is listed", () => {
     render(<JellyfinDetail id="jellyfin" data={data(2, 2)} />);
     expect(screen.queryByText(/more not listed/)).toBeNull();

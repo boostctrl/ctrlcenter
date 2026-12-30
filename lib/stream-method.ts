@@ -72,14 +72,21 @@ export function tautulliStreamMethod(s: Record<string, unknown>): { method: Stre
   return { method: "transcode", reasons: ordered(reasons) };
 }
 
+// How a stream read by CtrlCenter plays: one read before #721 has whether it's
+// transcoded alone, and one whose server didn't say has neither (#1495).
+export const streamMethodOf = (s: { playback?: "direct" | "transcode"; method?: StreamMethod }): StreamMethod | null =>
+  s.method ?? (s.playback === "transcode" ? "transcode" : s.playback === "direct" ? "direct-play" : null);
+
 // Jellyfin's play method, and its TranscodeReasons: a list, or the comma-
 // separated string older servers send ("ContainerNotSupported,
-// AudioCodecNotSupported").
+// AudioCodecNotSupported"). Null when it leaves the method out, as its own
+// schema lets it.
 export function jellyfinStreamMethod(
   playMethod: unknown,
   transcoding: Record<string, unknown> | null | undefined
-): { method: StreamMethod; reasons: StreamReason[] } {
+): { method: StreamMethod; reasons: StreamReason[] } | null {
   const m = word(playMethod);
+  if (m === "") return null;
   const method: StreamMethod = m === "transcode" ? "transcode" : m === "directstream" ? "direct-stream" : "direct-play";
   if (method === "direct-play") return { method, reasons: [] };
   const raw = transcoding?.TranscodeReasons;

@@ -22,7 +22,7 @@ import { guestId, haFailed, proxmoxPartsNotRead } from "@/lib/services/proxmox-h
 import type { ContainerHealth } from "@/lib/services/portainer";
 import type { UnraidDisk } from "@/lib/services/unraid";
 import { OPERATION_NAMES, arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, parityTimeLeft } from "@/lib/services/unraid-health";
-import { METHOD_LABELS, type StreamMethod } from "@/lib/stream-method";
+import { METHOD_LABELS, streamMethodOf, type StreamMethod } from "@/lib/stream-method";
 import { arrComing, seesPlaying, tileContent, withRest, type TileView } from "./glances";
 import type { GlyphName } from "./kit/glyphs";
 import type { Tone } from "./kit/tone";
@@ -128,7 +128,7 @@ function playing(sessions: Stream[], count: number, transcoding: number, admin: 
     .slice(0, STREAMS_LISTED)
     .map((s, i): ListRow => {
       const paused = isPaused(s);
-      const method = s.method ?? (s.playback === "transcode" ? "transcode" : "direct-play");
+      const method = streamMethodOf(s);
       // Buffering, say: an admin's, as the titles alone are anyone else's.
       const doing = admin && s.state && s.state !== "playing" && s.state !== "paused" ? capital(s.state) : paused ? "Paused" : "Playing";
       const [title, episode] = episodeOf(s.title);
@@ -137,7 +137,7 @@ function playing(sessions: Stream[], count: number, transcoding: number, admin: 
         title,
         lead: { glyph: paused ? "pause" : "play", tone: paused ? "muted" : "up" },
         facts: admin ? words([episode, s.user, doing, s.player]) : words([episode, doing]),
-        ...(admin && s.playback ? { pill: { tone: method === "transcode" ? "info" : "muted", label: METHOD_LABELS[method] } } : {}),
+        ...(admin && method ? { pill: { tone: method === "transcode" ? "info" : "muted", label: METHOD_LABELS[method] } } : {}),
         ...(admin && s.progress !== undefined ? { end: `${Math.round(s.progress)}%`, bars: [{ ratio: s.progress / 100, ...(paused ? { tone: "muted" as const } : {}) }] } : {}),
       };
     });
