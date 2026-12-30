@@ -188,6 +188,13 @@ function DayName({ day, today, className = "" }: { day: AmbientDay; today: boole
   );
 }
 
+// A day's sky in words, and its chance of rain or snow from where that's worth
+// an umbrella (#1476): only where a day's words are shown, as a day with
+// events has no room beside its figures.
+const RAIN_SAID = 20;
+const wordsOf = (code: number) => weatherCodeLabel(code).replace("—", "").trim();
+const rainOf = (weather: AmbientForecastDay | undefined) => ((weather?.precipProbabilityMax ?? 0) >= RAIN_SAID ? `${weather!.precipProbabilityMax}%` : "");
+
 // A day of a week of weather that has the stage to itself (#904): its name,
 // its sky as a picture and in words, and its high and low. In a row
 // upright and on a phone, the words between the name and the figures; in a
@@ -209,7 +216,8 @@ function WeatherDay({
   const sky = weather ?? now;
   // A code there are no words for says nothing: its line's room is kept,
   // with no empty line in it for a screen reader to stop at.
-  const words = sky ? weatherCodeLabel(sky.code).replace("—", "").trim() : "";
+  const words = sky ? wordsOf(sky.code) : "";
+  const rain = rainOf(weather);
   // In a column the words have two lines' room, whatever a day has, so each
   // day's stand level with its neighbours'.
   const wordsRoom = "min-w-0 flex-1 text-[0.9em] leading-tight wall-wide:order-last wall-wide:min-h-[2.5em] wall-wide:max-w-full wall-wide:flex-none";
@@ -230,7 +238,17 @@ function WeatherDay({
           <span className="wx-icon ambient-week-icon w-[1.1em] shrink-0 text-center leading-none wall-wide:w-auto" aria-hidden>
             {weather ? weatherCodeToIcon(weather.code) : weatherCodeToIcon(sky.code, now?.isDay)}
           </span>
-          {words ? <p className={`line-clamp-2 text-ink-60 ${wordsRoom}`}>{words}</p> : <span aria-hidden data-ambient-wordless className={wordsRoom} />}
+          {words ? (
+            <p className={`line-clamp-2 text-ink-60 ${wordsRoom}`}>
+              {words}
+              {rain && (
+                <>
+                  , <span className="whitespace-nowrap tabular-nums">{rain}</span>
+                  <span className="sr-only"> chance of rain or snow</span>
+                </>
+              )}
+            </p>
+          ) : <span aria-hidden data-ambient-wordless className={wordsRoom} />}
           {/* In a column the figures have two figures' room, as the words
               have two lines'. */}
           <p className="flex shrink-0 items-baseline gap-[0.4em] leading-none tabular-nums wall-wide:min-h-[3.35em] wall-wide:flex-col wall-wide:items-center wall-wide:gap-[0.15em]">
@@ -311,13 +329,13 @@ export default function Week({
     line: skies ? "wall-tall:w-full wall-tall:gap-[0.6em]" : "",
     figure: skies ? "wall-tall:w-[2.3em] wall-tall:text-end" : "",
   };
-  const words = (code: number) =>
+  const words = (code: number, rain = "") =>
     skies ? (
       // For the eye: a screen reader is told the sky beside it.
       // (With a line's own height: cut to one line, a tight one loses the
       // tails of its letters.)
       <span aria-hidden className="hidden min-w-0 flex-1 truncate text-[0.95em] leading-[1.35] text-ink-60 wall-tall:block">
-        {weatherCodeLabel(code).replace("—", "").trim()}
+        {[wordsOf(code), rain].filter(Boolean).join(", ")}
       </span>
     ) : null;
   return (
@@ -381,11 +399,12 @@ export default function Week({
                     <span className="wx-icon text-[1.25em]" aria-hidden>
                       {weatherCodeToIcon(weather.code)}
                     </span>
-                    {words(weather.code)}
+                    {words(weather.code, rainOf(weather))}
                     <span className="sr-only">{weatherCodeLabel(weather.code).replace("—", "")}, high</span>
                     <span className={`font-semibold tabular-nums ${sky.figure}`}>{Math.round(weather.max)}°</span>
                     <span className="sr-only">low</span>
                     <span className={`text-ink-60 tabular-nums ${sky.figure}`}>{Math.round(weather.min)}°</span>
+                    {rainOf(weather) && <span className="sr-only">{rainOf(weather)} chance of rain or snow</span>}
                   </p>
                 )}
                 {now && (

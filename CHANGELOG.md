@@ -34,6 +34,8 @@ here.
 - **What's empty says what to do next** (#1427), in one card with its button, on every page and in the admin's lists. What's still loading keeps its room, so less of a page jumps as it comes in.
 - **More of what's wrong is said where you look** (#1482): a crashed VM turns Unraid's card red, Uptime Kuma's monitors that are down are named, and an alert about several says which is new. With *A day passes with no backup* on, Proxmox VE's card says it too.
 - **The Streams page lists what Emby plays** (#1482), by title, and says when two integrations read one server. The lines over the Integrations page say they're the last hour's.
+- **The calendar says what it isn't showing** (#1476): a day tells you what a switched-off calendar has on it, and its forecast is for your own place. A wide month card lists what's next beside the month, and says which color is which.
+- **A wall screen's week says the chance of rain** (#1476), and a tablet shows a Portainer or TrueNAS container's name in full.
 
 ### Fixed
 

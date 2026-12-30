@@ -7,7 +7,7 @@ import { PORTAINER_CONTAINER_CAP } from "@/lib/services/ids";
 import { Button } from "@/components/admin/ui";
 import { useConfirm } from "@/components/admin/Confirm";
 import { fetchContainerLogs, fetchContainers, useMonitorAction, useMonitorIntegration } from "../actions";
-import { Dialog, Donut, EmptyRow, Glyph, List, Row, GlyphBubble, Pill, Section, Stat, StatGrid, TurnOnActions, UsageBar } from "../kit";
+import { Dialog, Donut, EmptyRow, Glyph, LINE_FIT, List, NAME_FIT, Row, GlyphBubble, Pill, Section, Stat, StatGrid, TurnOnActions, UsageBar } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
 import Containers, { type ContainerAction } from "./Containers";
 
@@ -333,10 +333,10 @@ export default function PortainerDetail({
                       wrap under it there, rather than squeezing the name to
                       "l…" (#751). */}
                   <div className="min-w-[13rem] flex-1">
-                    <p className="truncate text-sm text-ink-85" title={e.name}>
+                    <p className={`text-sm text-ink-85 ${NAME_FIT}`} title={e.name}>
                       {e.name}
                     </p>
-                    <p className="truncate text-xs text-ink-50">
+                    <p className={`text-xs text-ink-50 ${LINE_FIT}`}>
                       {e.hasSnapshot ? environmentLine(e, resourcesOf(e.id)) : "Not a Docker environment, or not reporting"}
                     </p>
                   </div>

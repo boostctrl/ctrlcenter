@@ -89,6 +89,20 @@ it("marks a month's day with a dot for each source, in its colour", () => {
   const blue = timed("a", "Dentist", "2026-12-25T15:00:00Z");
   const { container } = render(<CalendarWidget view="month" entries={[blue, { ...blue, id: "b" }, holiday]} sources={[{ ...own, color: 6 }, holidays]} now={NOW} enabled />);
   expect([...container.querySelectorAll<HTMLElement>("[aria-hidden] > [style]")].map((d) => d.style.background).sort()).toEqual(["var(--cal-4)", "var(--cal-6)"]);
+  // Which is which, under it (#1476).
+  expect(within(screen.getByRole("list", { name: "Which color is which" })).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Calendar", "Holidays"]);
+});
+
+// #1476: an empty month was a grid with nothing to say, and a wide one half blank.
+it("says a month has nothing on, and lists what's next beside a wide one", () => {
+  const { rerender } = render(<CalendarWidget view="month" entries={[]} sources={[own, holidays]} now={NOW} enabled />);
+  screen.getByText("Nothing on this month.");
+  expect(screen.queryByRole("list", { name: "Which color is which" })).toBeNull();
+  rerender(<CalendarWidget view="month" entries={[]} sources={[own, holidays]} now={NOW} enabled unreadable />);
+  expect(screen.queryByText("Nothing on this month.")).toBeNull();
+  rerender(<CalendarWidget view="month" entries={[holiday]} sources={[own, holidays]} now={NOW} enabled />);
+  expect(screen.queryByText("Nothing on this month.")).toBeNull();
+  expect(screen.getByText("Christmas Day").closest("a")?.getAttribute("href")).toBe("/calendar?day=2026-12-25");
 });
 
 // Its try-out: the whole month was one link, to today.

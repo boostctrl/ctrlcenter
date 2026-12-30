@@ -457,7 +457,7 @@ export async function loadAmbient({
     initialForecast: forecast && weather
       ? {
           current: { temperature: forecast.current.temperature, humidity: forecast.current.humidity, code: forecast.current.code, isDay: forecast.current.isDay },
-          daily: forecast.daily.map(({ date, code, max, min }) => ({ date, code, max, min })),
+          daily: forecast.daily.map(({ date, code, max, min, precipProbabilityMax }) => ({ date, code, max, min, precipProbabilityMax })),
         }
       : null,
     status: parts.status && statusEnabled && statusApps?.length !== 0,

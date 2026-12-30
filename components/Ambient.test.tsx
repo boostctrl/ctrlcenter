@@ -467,6 +467,15 @@ describe("Ambient: the week as seven days (#847)", () => {
     expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
   });
 
+  // #1476: the weather card says it, and the wall didn't.
+  it("says the chance of rain where a day's sky is in words", () => {
+    const rainy = { ...FORECAST, daily: FORECAST.daily.map((d, i) => ({ ...d, precipProbabilityMax: i === 1 ? 60 : i === 2 ? 15 : null })) };
+    render(<Ambient data={data({ events: [], countdowns: [], panels: [], initialForecast: rainy })} apps={APPS} />);
+    expect(days()[1].textContent).toContain("Rain, 60% chance of rain or snow");
+    // Not a small one, nor one the forecast doesn't have.
+    for (const i of [0, 2, 3]) expect(days()[i].textContent).not.toContain("%");
+  });
+
   // #905: upright, a quiet week beside panels was forecasts down the left
   // third of its box, and nothing to their right.
   it("says each day's sky in words on a quiet week, upright, with its high and low at the far end of its row", () => {

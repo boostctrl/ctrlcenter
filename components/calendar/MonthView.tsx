@@ -7,10 +7,10 @@ import { CHOSEN } from "@/components/ChipGroup";
 import { useLocalePrefs } from "@/components/PrefsProvider";
 import { useRovingFocus } from "@/components/useRovingFocus";
 import DayPanel from "./DayPanel";
-import { DayForecast, MoonMark, SourceDot, bringIntoView, useCalendar } from "./parts";
+import { DayForecast, MoonMark, SourceDot, bringIntoView, focusStill, useCalendar } from "./parts";
 
 // Under the grid (a phone's, a narrow window's), the day picked can be out
-// of sight. Beside the grid it's in view already.
+// of sight. Beside the grid it stays on the screen as the month scrolls.
 function showPicked(panel: HTMLElement | null, grid: HTMLElement | null) {
   if (panel && grid && panel.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom - 1) bringIntoView(panel);
 }
@@ -180,7 +180,8 @@ export default function MonthView({
                             if (!within) return onTurn(day, true);
                             // To the day in full, where the rest are.
                             flushSync(() => onPick(day));
-                            panel.current?.querySelector<HTMLElement>("[data-day-heading]")?.focus();
+                            showPicked(panel.current, grid.current);
+                            focusStill(panel.current?.querySelector<HTMLElement>("[data-day-heading]"));
                           }}
                           className="rounded px-1.5 py-0.5 text-xs text-ink-60 hover:bg-fg/10 hover:text-ink-90 @max-[5.5rem]:px-0"
                         >
@@ -196,7 +197,10 @@ export default function MonthView({
         </div>
       </div>
 
-      <div ref={panel} data-day-card={selected} className="glass-card p-5 xl:self-start">
+      {/* Beside the month it follows, so a day picked from its last week is on
+          the screen with the month (#1476); as tall as there's room for, a
+          full day then scrolling inside it. */}
+      <div ref={panel} data-day-card={selected} className="glass-card p-5 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:self-start xl:overflow-y-auto">
         <DayPanel day={selected} brief={picked === null} />
       </div>
     </div>

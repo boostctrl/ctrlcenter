@@ -25,6 +25,9 @@ export type CalendarShared = {
   now: number;
   units: Units;
   open: (entry: CalendarEntry) => void;
+  // The place the forecast is for, where that's the reader's own and the rest
+  // of the page's sky is over the site's (#1476).
+  weatherFor?: string;
   // Whether any source's chip is off: a day with nothing on says it's
   // nothing among those shown (`shownOnly`).
   hiding: boolean;
@@ -47,6 +50,12 @@ export const shownOnly = (hiding: boolean) => (hiding ? " among the calendars sh
 export function focusFirst(selector: string, within: ParentNode = document): void {
   const all = [...within.querySelectorAll<HTMLElement>(selector)];
   (all.find((el) => el.getClientRects().length > 0) ?? all[0])?.focus();
+}
+
+// The day's list as its heading's focus is given it, without the jump a
+// browser makes to what it focuses: it took the month's name away (#1476).
+export function focusStill(el: HTMLElement | null | undefined): void {
+  el?.focus({ preventScroll: true });
 }
 
 // A day's card onto the screen, where it's off it or under a phone's bottom

@@ -10,7 +10,7 @@ import { RELEASE_WORDS, type CalendarEntry, type CalendarSource } from "@/lib/ca
 // A calendar on a board: what's next on it, with what its settings show
 // beside it (#1224). A list where the card is narrow and the next seven days
 // side by side where it's wide; or, with view="month", a compact month whose
-// days open on /calendar. Its heading is the calendar's own name, when an admin
+// days open on /calendar, with what's next beside it where there's room. Its heading is the calendar's own name, when an admin
 // gave it one. With nothing on it says so, unless `hideWhenEmpty` leaves it
 // out, which it doesn't when it couldn't be read; a disabled calendar always
 // renders nothing.
@@ -83,9 +83,18 @@ export default function CalendarWidget({
     return (
       <section>
         {showTitle && <SectionTitle action={toPage}>{title || "Calendar"}</SectionTitle>}
-        <div className="glass-card p-6">
+        <div className="glass-card @container p-6">
           <CardScroll className="relative">
-            <MiniMonth entries={entries} sources={sources} now={now} pageOpen={pageOpen} />
+            {/* Where it's wide, what's next beside the month, which was left
+                half empty (#1476). */}
+            <div className="@3xl:grid @3xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @3xl:gap-8">
+              <MiniMonth entries={entries} sources={sources} now={now} pageOpen={pageOpen} quiet={quiet} />
+              {/* Over the month's own link, which has the whole card. */}
+              <div className="relative hidden border-l border-fg/10 pl-8 @3xl:block">
+                <p className="mb-3 text-sm font-semibold tracking-tight text-ink-80">Next</p>
+                <AgendaList entries={entries} sources={sources} now={now} count={count} quiet={quiet} pageOpen={pageOpen} />
+              </div>
+            </div>
             {!quiet && <p className="mt-3 text-xs text-ink-60">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}
             {late && <LateRedraw late={late} drawnAt={now} />}
           </CardScroll>

@@ -13,7 +13,7 @@ import { EntryRow, PartHeading, shownOnly, useCalendar, useDegrees, useHeaderEnt
 // the sky over the site's place: the weather, the sun's rising and setting,
 // and the moon. All of it is there with no calendar at all.
 export default function TodayHeader({ onSeeToday }: { onSeeToday: () => void }) {
-  const { data, byDay, today, units, hiding } = useCalendar();
+  const { data, byDay, today, units, hiding, weatherFor } = useCalendar();
   const degrees = useDegrees();
   const headingId = useId();
   const entries = byDay.get(today) ?? [];
@@ -131,6 +131,7 @@ export default function TodayHeader({ onSeeToday }: { onSeeToday: () => void }) 
                   </>
                 )}
               </span>
+              {weatherFor && <span className="block truncate text-xs text-ink-55">{weatherFor}</span>}
             </span>
             <span className="text-xs text-ink-60 underline underline-offset-2 group-hover:text-ink-90">Forecast</span>
           </SiteLink>
@@ -153,9 +154,11 @@ export default function TodayHeader({ onSeeToday }: { onSeeToday: () => void }) 
               </p>
             ) : null}
             {sun && <p className="text-ink-60">{typeof sun === "string" ? dayLength(sun) : `${dayLength(sun)} of daylight`}</p>}
-            {(data.place || times?.zone) && (
+            {(data.place || times?.zone || weatherFor) && (
               <p className="truncate text-xs text-ink-55" suppressHydrationWarning>
-                {[data.place === times?.zone ? "" : data.place, times?.zone && `${times.zone} time`].filter(Boolean).join(", ")}
+                {/* Beside a forecast for the reader's own place, the sun's
+                    says where it is even with no name to give (#1476). */}
+                {[data.place === times?.zone ? "" : data.place || (weatherFor ? "The site's location" : ""), times?.zone && `${times.zone} time`].filter(Boolean).join(", ")}
               </p>
             )}
           </div>

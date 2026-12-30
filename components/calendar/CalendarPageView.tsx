@@ -10,6 +10,7 @@ import {
   canPage,
   clampDay,
   entriesByDay,
+  formatDay,
   isDay,
   monthStart,
   pageDay,
@@ -18,12 +19,14 @@ import {
   weekOf,
   type CalendarEntry,
   type CalendarPageData,
+  type CalendarSource,
   type CalendarViewId,
 } from "@/lib/calendar-page";
 import { buttonClasses } from "@/lib/buttons";
 import { settingsCardId } from "@/lib/nav";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
 import { useLocalePrefs } from "@/components/PrefsProvider";
+import { useLiveForecast } from "@/components/useLiveWeather";
 import { LIVE_CARD_MS, useLiveTiles } from "@/components/useLiveTiles";
 import AddCalendar from "./AddCalendar";
 import AgendaView from "./AgendaView";
@@ -31,7 +34,7 @@ import EntryDetails from "./EntryDetails";
 import MonthView from "./MonthView";
 import TodayHeader from "./TodayHeader";
 import WeekView from "./WeekView";
-import { CalendarProvider, SourceDot, bringIntoView, focusFirst, type CalendarShared } from "./parts";
+import { CalendarProvider, SourceDot, bringIntoView, focusFirst, focusStill, type CalendarShared } from "./parts";
 import { useCalendarMemory, usePhone } from "./useCalendarMemory";
 import { useLateRedraw } from "../useLateRedraw";
 
@@ -58,8 +61,27 @@ function sayDay(day: string | null) {
 // hidden are remembered on the device. A phone opens on the agenda, a wider
 // screen on the month: until the page is up and knows which it's on, both
 // are laid out and the stylesheet shows one.
-export default function CalendarPageView({ data, admin }: { data: CalendarPageData; admin: boolean }) {
-  const { timezone, timeFormat, weekStart, units } = useLocalePrefs();
+export default function CalendarPageView({ data: sent, admin }: { data: CalendarPageData; admin: boolean }) {
+  const { timezone, timeFormat, weekStart, units, location } = useLocalePrefs();
+  // Someone's own place has its own forecast, as a weather card's does
+  // (#1476). Until it's in, or where it can't be had, it's the site's, and the
+  // page says which.
+  const { forecast: own } = useLiveForecast(null, sent.weather !== null && !location.isDefault);
+  const data = useMemo<CalendarPageData>(
+    () =>
+      own && !location.isDefault
+        ? {
+            ...sent,
+            weather: {
+              units,
+              now: { temperature: own.current.temperature, code: own.current.code, isDay: own.current.isDay },
+              days: Object.fromEntries(own.daily.map((d) => [d.date, { code: d.code, max: d.max, min: d.min, precip: d.precipProbabilityMax ?? null }])),
+            },
+          }
+        : sent,
+    [sent, own, location.isDefault, units]
+  );
+  const weatherFor = data === sent ? undefined : location.label || "Your location";
   const router = useRouter();
   const [memory, remember] = useCalendarMemory();
   const phone = usePhone();
@@ -124,9 +146,17 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
   }, []);
   const hiding = data.sources.some((s) => hidden.has(s.id));
   const shared: CalendarShared = useMemo(
-    () => ({ data, sources, byDay, timezone, timeFormat, today, now, units, open, hiding }),
-    [data, sources, byDay, timezone, timeFormat, today, now, units, open, hiding]
+    () => ({ data, sources, byDay, timezone, timeFormat, today, now, units, open, hiding, weatherFor }),
+    [data, sources, byDay, timezone, timeFormat, today, now, units, open, hiding, weatherFor]
   );
+  // What the chips leave out of the day someone asked for (#1476): opened from
+  // a card on a board, which has everything, it said nothing of the rest.
+  const left = useMemo(() => {
+    if (!picked) return null;
+    const off = data.entries.filter((e) => hidden.has(e.source) && sources.has(e.source));
+    const there = entriesByDay(off, data.sources, timezone, picked, picked, now).get(picked) ?? [];
+    return there.length > 0 ? { count: there.length, from: data.sources.filter((s) => there.some((e) => e.source === s.id)) } : null;
+  }, [picked, data.entries, data.sources, hidden, sources, timezone, now]);
 
   const chosen: CalendarViewId | null = memory.view ?? (phone === null ? null : phone ? "agenda" : "month");
   // Opened on a day, from a card on a board or from the address, it has that
@@ -141,6 +171,8 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
     const views = document.getElementById(VIEWS_ID);
     const card = views?.querySelector<HTMLElement>(`[data-day-card="${day}"]`);
     if (!views || !card) return;
+    // The keyboard goes on from the day, not from the top of the page (#1476).
+    focusStill(card.querySelector<HTMLElement>("[data-day-heading]") ?? views.querySelector<HTMLElement>(`[data-day-heading="${day}"]`));
     const box = card.getBoundingClientRect();
     if (box.top >= 0 && box.bottom <= window.innerHeight) return;
     views.scrollIntoView({ block: "start", behavior: "instant" });
@@ -297,6 +329,8 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
         {view !== "agenda" && !canPage(view, day, 1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further than this {view}.</p>}
         {view !== "agenda" && !canPage(view, day, -1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further back than this {view}.</p>}
 
+        {picked && left && <LeftOut day={picked} count={left.count} from={left.from} onShow={() => remember({ ...memory, hidden: memory.hidden.filter((id) => !left.from.some((s) => s.id === id)) })} />}
+
         {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={pick} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day, weekStart)[0]} day={day} picked={picked} /> : <AgendaView key={day} from={day} picked={picked} />}
       </div>
     );
@@ -352,5 +386,21 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
       </div>
       {opened && <EntryDetails entry={opened} onClose={close} />}
     </CalendarProvider>
+  );
+}
+
+// "2 more on Thursday, December 31, from Bins, which is switched off."
+function LeftOut({ day, count, from, onShow }: { day: string; count: number; from: CalendarSource[]; onShow: () => void }) {
+  const names = from.map((s) => s.label);
+  const listed = names.length < 2 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return (
+    <p className="on-page flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-70" suppressHydrationWarning>
+      <span>
+        {count} more on {formatDay(day)} from {listed}, which {names.length === 1 ? "is" : "are"} switched off here.
+      </span>
+      <button type="button" onClick={onShow} className="font-medium text-ink-90 underline underline-offset-2 hover:text-ink-70 on-phone:min-h-11 pointer-coarse:min-h-11">
+        Show {names.length === 1 ? "it" : "them"}
+      </button>
+    </p>
   );
 }

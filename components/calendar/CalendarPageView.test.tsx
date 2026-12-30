@@ -5,7 +5,9 @@ import { CALENDAR_MEMORY_KEY, addDays, type CalendarEntry, type CalendarPageData
 
 // The calendar page (#839): today's header, the three views, the sources'
 // chips, an entry's details, and what an admin with no calendar is offered.
-vi.mock("@/components/PrefsProvider", () => ({ useLocalePrefs: () => ({ timezone: "UTC", units: "imperial", zoneTag: "" }) }));
+const SITE = { latitude: 41.9, longitude: -87.6, isDefault: true };
+const prefs = vi.hoisted(() => ({ location: {} as { latitude: number; longitude: number; label?: string; isDefault: boolean } }));
+vi.mock("@/components/PrefsProvider", () => ({ useLocalePrefs: () => ({ timezone: "UTC", units: "imperial", siteUnits: "imperial", zoneTag: "", ...prefs }) }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams(window.location.search) }));
 const { default: CalendarPageView } = await import("./CalendarPageView");
@@ -61,6 +63,7 @@ const views = () => within(document.getElementById("calendar-views")!);
 
 beforeEach(() => {
   window.localStorage.clear();
+  prefs.location = SITE;
   window.history.replaceState(null, "", "/calendar");
   screenIs(false);
   Element.prototype.scrollIntoView = () => {};
@@ -83,6 +86,38 @@ describe("today's header (#839)", () => {
     expect(header.textContent).toContain("Waxing gibbous, 55% lit");
     expect(header.textContent).toContain("Full moon on Wednesday, December 23");
     expect(within(header).getByRole("link", { name: /Forecast/ }).getAttribute("href")).toBe("/weather");
+  });
+
+  // #1476: the site's forecast, for someone who had set a place of their own.
+  it("has the forecast of a place someone set for themselves, and says whose sky each is", async () => {
+    prefs.location = { latitude: 47.6, longitude: -122.3, label: "Seattle", isDefault: false };
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        return Response.json({
+          utc_offset_seconds: 0,
+          current: { time: `${TODAY}T12:00`, temperature_2m: 44.4, relative_humidity_2m: 80, weather_code: 61, is_day: 1, apparent_temperature: 40, wind_speed_10m: 5, precipitation: 0 },
+          hourly: { time: [], temperature_2m: [], weather_code: [], precipitation_probability: [], is_day: [] },
+          daily: { time: [TODAY], weather_code: [61], temperature_2m_max: [47], temperature_2m_min: [39], precipitation_probability_max: [90], sunrise: [`${TODAY}T07:50`], sunset: [`${TODAY}T16:20`], uv_index_max: [1], precipitation_sum: [0.2], wind_speed_10m_max: [9] },
+        });
+      })
+    );
+    try {
+      render(<CalendarPageView data={page()} admin={false} />);
+      const header = screen.getByRole("heading", { level: 2, name: "Thursday, December 17, 2026" }).closest("section")!;
+      // The site's until it's in, not blank, and not under the other's name.
+      expect(header.textContent).toContain("54°F");
+      expect(header.textContent).not.toContain("Seattle");
+      await screen.findByText("Seattle");
+      expect(asked[0]).toContain("latitude=47.6");
+      expect(header.textContent).toContain("44°F");
+      expect(header.textContent).toContain("high 47° / low 39°");
+      expect(header.textContent).toContain("Chicago");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("says nothing's on, and what's next, on a day without any", () => {
@@ -586,6 +621,19 @@ describe("the sources' chips (#839)", () => {
     // All shown again, a day with nothing on says just that.
     for (const name of ["Holidays", "Family", "Episodes"]) await user.click(within(chips).getByRole("button", { name }));
     expect(views().getAllByRole("heading", { level: 3 })[0].closest("li")!.textContent).toContain("Nothing on.");
+  });
+
+  // #1476: a card has everything, and the page it opened left some out.
+  it("says what they leave out of a day opened from a card, and shows it", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(CALENDAR_MEMORY_KEY, JSON.stringify({ hidden: ["episodes", "holidays", "movies"] }));
+    window.history.replaceState(null, "", `/calendar?day=${TODAY}`);
+    render(<CalendarPageView data={page()} admin={false} />);
+    expect(views().getByText("1 more on Thursday, December 17 from Episodes, which is switched off here.")).toBeTruthy();
+    await user.click(views().getByRole("button", { name: "Show it" }));
+    expect(views().getAllByText("Severance").length).toBeGreaterThan(0);
+    expect(views().queryByText(/switched off here/)).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(CALENDAR_MEMORY_KEY)!).hidden).toEqual(["holidays", "movies"]);
   });
 
   it("keeps one hidden that isn't on the page just now", async () => {

@@ -132,6 +132,12 @@ export function List({ children, columns = false }: { children: ReactNode; colum
 // at the right (a time, a chip, a number). `below` takes a progress bar or
 // actions, run from under the name to the row's right edge, so the bars of
 // a list line up whatever sits at the right of each row.
+// How a row's words fit it: on one line for a mouse, whose tooltip has the
+// rest, and in full on a phone or a tablet, a name on two lines at the most
+// (#772, #1355).
+export const LINE_FIT = "max-sm:[overflow-wrap:anywhere] sm:pointer-coarse:[overflow-wrap:anywhere] sm:not-pointer-coarse:truncate";
+export const NAME_FIT = `max-sm:line-clamp-2 sm:pointer-coarse:line-clamp-2 ${LINE_FIT}`;
+
 export function Row({
   leading,
   primary,
@@ -165,7 +171,7 @@ export function Row({
   // nothing else and a finger wants more than the name's own line (#1232).
   cover?: boolean;
 }) {
-  const fit = wrap ? "[overflow-wrap:anywhere]" : "max-sm:[overflow-wrap:anywhere] sm:pointer-coarse:[overflow-wrap:anywhere] sm:not-pointer-coarse:truncate";
+  const fit = wrap ? "[overflow-wrap:anywhere]" : LINE_FIT;
   return (
     <li className={`px-5 py-3 ${cover && href ? "relative transition-colors hover:bg-fg/[0.04]" : ""}`}>
       <div className={`flex gap-3 ${top ? "items-start" : "items-center"}`}>
@@ -174,7 +180,7 @@ export function Row({
           {/* A phone's row wraps a long name to a second line and its line
               under in full, rather than cutting them (#772), and so does a
               tablet's, which never shows the tooltip with the rest (#1355). */}
-          <p className={`text-sm text-ink-85 ${wrap ? fit : `max-sm:line-clamp-2 sm:pointer-coarse:line-clamp-2 ${fit}`}`} title={title}>
+          <p className={`text-sm text-ink-85 ${wrap ? fit : NAME_FIT}`} title={title}>
             {href ? (
               <a
                 href={href}

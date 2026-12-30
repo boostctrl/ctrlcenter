@@ -10,7 +10,9 @@ import {
   EmptyRow,
   Glyph,
   GlyphBubble,
+  LINE_FIT,
   List,
+  NAME_FIT,
   Notices,
   Pill,
   Row,
@@ -96,10 +98,10 @@ function AppRow({ app }: { app: TruenasApp }) {
     <>
       <GlyphBubble name="box" tone={state.tone === "up" ? "muted" : state.tone} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm text-ink-85" title={app.name}>
+        <p className={`text-sm text-ink-85 ${NAME_FIT}`} title={app.name}>
           {app.name}
         </p>
-        <p className="truncate text-xs text-ink-50">
+        <p className={`text-xs text-ink-50 ${LINE_FIT}`}>
           {count} container{count === 1 ? "" : "s"}
           {app.containerList.length > 0 && ` · ${app.containerList.map((c) => c.name).join(", ")}`}
         </p>
@@ -131,8 +133,11 @@ function AppRow({ app }: { app: TruenasApp }) {
           {app.containerList.map((c, i) => (
             <li key={`${c.name}-${i}`} className="flex items-center gap-3 py-2.5 pr-5 pl-[4.25rem]">
               <Dot tone={containerTone(c.state)} />
-              <span className="min-w-0 flex-1 truncate text-sm text-ink-80">{c.name}</span>
-              {c.image && <span className="min-w-0 truncate font-mono text-xs text-ink-50">{c.image}</span>}
+              {/* The image under the name for a finger, each in full (#1476). */}
+              <span className="flex min-w-0 flex-1 flex-col gap-x-3 sm:not-pointer-coarse:flex-row sm:not-pointer-coarse:items-center">
+                <span className={`min-w-0 flex-1 text-sm text-ink-80 ${NAME_FIT}`}>{c.name}</span>
+                {c.image && <span className={`min-w-0 font-mono text-xs text-ink-50 ${LINE_FIT}`}>{c.image}</span>}
+              </span>
               {/* In words too: the dot's color alone doesn't say it (#518). */}
               <span className="shrink-0 text-xs text-ink-50">{c.state}</span>
             </li>
@@ -286,7 +291,8 @@ export default function TruenasDetail({ data }: { data: TruenasDetailData }) {
         </Section>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <Section title="Disks" count={data.disks.length} description="Hottest first." flush>
           {data.disks.length > 0 ? (
             <List>

@@ -233,7 +233,8 @@ export function ambientPlan(
 export type AmbientCountdown = { label: string; date: string };
 
 // A day of the forecast, as the week shows it.
-export type AmbientForecastDay = { date: string; code: number; max: number; min: number };
+// `precipProbabilityMax`: the chance of rain or snow, where the forecast has it.
+export type AmbientForecastDay = { date: string; code: number; max: number; min: number; precipProbabilityMax?: number | null };
 export type AmbientForecast = { current: CurrentWeather; daily: AmbientForecastDay[] };
 
 // A headline: where it's from, when a feed card mixes several feeds, and

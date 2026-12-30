@@ -1032,7 +1032,11 @@ export const PUBLIC_GLANCES: {
       d.protectionEnabled ? `${formatCount(d.totalQueries)} queries` : "Protection off",
       ...(d.avgProcessingMs != null ? [`${d.avgProcessingMs.toFixed(0)} ms avg`] : []),
     ],
-    visual: d.series.length > 1 ? { kind: "spark", values: d.series, said: "Queries over time" } : undefined,
+    // Its period where that's one of the client's own words for it (#1476).
+    visual:
+      d.series.length > 1
+        ? { kind: "spark", values: d.series, said: /^last \d+ (hours|days?)$/.test(d.windowLabel ?? "") ? `Queries, ${d.windowLabel}` : "Queries over time" }
+        : undefined,
   }),
   unifi: (d) => {
     const { total, wireless } = d.clients;

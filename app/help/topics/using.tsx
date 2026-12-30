@@ -652,8 +652,8 @@ export function Pages() {
             boards, announcements and maintenance, countdowns, public
             holidays where the admin chose a country, and upcoming episodes
             and films where the admin shows them. The next seven days carry
-            their forecast, with the chance of rain or snow where there&apos;s
-            room, and the moon is marked at its quarters (in a phone&apos;s
+            their forecast for your own place, with the chance of rain or
+            snow where there&apos;s room, and the moon is marked at its quarters (in a phone&apos;s
             month, press the day for both). It&apos;s
             there with a calendar or without, unless the admin keeps it
             from you. Choose{" "}
@@ -672,7 +672,8 @@ export function Pages() {
             <Kbd>Page Down</Kbd> go a month at a time, and{" "}
             <Kbd>Enter</Kbd> picks a day. Each calendar and each kind of date
             has a color and a chip: press a chip to hide it or show it
-            again (on a phone, the chips fold under a <strong>Showing</strong> button). Press an event for its details: its time in your own time
+            again (on a phone, the chips fold under a <strong>Showing</strong> button).
+            A day you open says what the hidden ones have on it. Press an event for its details: its time in your own time
             zone, its place, its notes, with any links in them, and which calendar it&apos;s from. The
             view and what you hid are remembered in this browser, and the day
             you turned to is in the page&apos;s address, so Back comes back to
