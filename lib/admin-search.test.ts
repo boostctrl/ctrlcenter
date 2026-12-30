@@ -54,6 +54,10 @@ describe("jump to a setting (#591)", () => {
     expect(searchJump("outage").map((t) => t.href)).toContain("/status");
     expect(labels("hide apps")[0]).toBe("Who sees an app");
     expect(labels("visibility")[0]).toBe("Who sees an app");
+    expect(labels("who sees it").slice(0, 2).sort()).toEqual(["Who sees a card", "Who sees an app"]);
+    expect(labels("who sees a card")[0]).toBe("Who sees a card");
+    for (const q of ["view as a visitor", "view as", "see the site as"]) expect(searchJump(q)[0], q).toMatchObject({ label: "View the site as a visitor", href: "/admin/people?view=permissions" });
+    expect(labels("permissions")[0]).toBe("Permissions");
     expect(labels("internet")[0]).toBe("Internet connection");
     expect(labels("safe to expose")[0]).toBe("Security checklist");
     expect(searchJump("coming up")[0]).toMatchObject({ label: "Coming up", href: "/admin" });

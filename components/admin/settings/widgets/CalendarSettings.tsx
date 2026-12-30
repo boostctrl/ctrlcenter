@@ -126,7 +126,7 @@ export default function CalendarSettings({ w, onChange, holidaysOn = true, media
         fetched server-side. Times show in each visitor&apos;s time zone;
         repeating events expand for common rules (daily/weekly/monthly). Every
         calendar shown on a board also appears on the calendar page, for the
-        people who can open that board.
+        people who can open that board and see this card.
       </Hint>
     </>
   );

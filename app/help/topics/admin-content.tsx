@@ -1142,8 +1142,9 @@ export function CalendarFeeds() {
           everyone unless you change that under{" "}
           <A href="/admin/people?view=permissions">Permissions</A>. It
           shows every calendar that is on a board, to the people who can
-          open that board: a calendar placed only on a private board stays
-          off the page for everyone else. The same goes for a Countdown
+          open that board and see the card: one placed only on a private
+          board, or kept to members by its <strong>Who sees it</strong>,
+          stays off the page for everyone else. The same goes for a Countdown
           card&apos;s dates. Announcements and maintenance windows are on
           their dates for everyone, as on the status page.
         </P>

@@ -55,7 +55,8 @@ const QUIET_HOURS = "Quiet hours";
 const QUIET = "quiet:";
 const SETTINGS: Row[] = [
   ["Add an app", "apps", null, "new service tile", ADD],
-  ["Who sees an app", "apps", null, "visibility hide hidden private show members everyone audience groups who sees them"],
+  ["Who sees an app", "apps", null, "visibility hide hidden private show members everyone audience groups who sees them who sees it"],
+  ["Who sees a card", "boards", null, "who sees it widget visibility hide hidden private members everyone audience admins only"],
   ["Groups", "apps", null, "sections categories"],
   // In each app's own editor (#1406): "address to check" found nothing.
   ["How an app is checked", "apps", null, "check method http keyword json tcp port dns ping tls certificate push heartbeat expected status interval timeout retries monitoring"],
@@ -108,6 +109,7 @@ const SETTINGS: Row[] = [
   ["Add an account", "people", null, "new user member admin invite one-time link", ADD],
   ["Account groups", "people", null, "who sees what sharing audience"],
   ["Permissions", "people", null, "what people see everyone members visitors guests access roles calendar page reading page media page playing health problems counts", "view=permissions"],
+  ["View the site as a visitor", "people", null, "view as a visitor see the site as a member someone else look preview permissions what they see", "view=permissions"],
   ["Require two-factor", "people", null, "2fa enforce second factor of an account"],
   ["Sign-in provider", "sign-in", "Sign in with a provider", "sign in with oidc oauth sso single sign-on authentik authelia keycloak google nextcloud confirm it's you sign in again remembered"],
   ["Reverse proxy sign-in", "sign-in", "Sign in through the reverse proxy", "sign in through forward auth trusted header remote-user"],

@@ -222,11 +222,11 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           without posters.
         </P>
         <P>
-          They have no settings of their own. Who sees them and what feeds
-          them are the{" "}
-          <A href="/help/integrations#the-media-page">Media page&apos;s</A>,
-          on <strong>Admin → General</strong>: while it&apos;s for members, a
-          visitor&apos;s board, and a kiosk, leaves them out. With the page
+          They&apos;re for whoever the{" "}
+          <A href="/help/integrations#the-media-page">Media page</A> is for,
+          and what feeds it feeds them: while it&apos;s for members, a
+          visitor&apos;s board, and a kiosk, leaves them out. A card&apos;s
+          own <strong>Who sees it</strong> can keep it to fewer. With the page
           off, <strong>Add widget</strong> doesn&apos;t offer them, and one
           already on a board shows only you a line saying why.
         </P>
@@ -268,8 +268,9 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           read, and the page is where one is marked unread again. On a card
           that&apos;s kept off the page, a story you&apos;ve opened stays set
           back, as a link you&apos;ve followed does. It follows the boards: a feed
-          card on a private board is read there only for the people who can open that board. A
-          feed&apos;s pictures come through CtrlCenter, from the
+          card is read there only by the people who can open a board
+          it&apos;s on and whom its <strong>Who sees it</strong> lets see
+          it. A feed&apos;s pictures come through CtrlCenter, from the
           public internet or the feed&apos;s own address (not another port
           on its machine); one the feed names anywhere else in your network
           isn&apos;t fetched.

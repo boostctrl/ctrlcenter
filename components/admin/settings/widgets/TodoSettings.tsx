@@ -11,8 +11,7 @@ export default function TodoSettings({ w, onChange }: InstanceEditorProps<"todo"
     <>
       <TextField label="Card title" placeholder={TODO_TITLE} maxLength={60} value={w.title} onChange={(e) => onChange({ title: e.target.value })} />
       <Hint>
-        Things are added and ticked off on the card itself. Anyone signed in who can open its board may do so; visitors only read it. A copy of the card starts with an empty
-        list.
+        Things are added and ticked off on the card itself. Anyone signed in who sees it may do so; visitors only read it. A copy of the card starts with an empty list.
       </Hint>
     </>
   );
