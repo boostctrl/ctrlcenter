@@ -24,6 +24,7 @@ const story: Story = {
   text: { article: { nodes: [words("Two years after the flood.")] }, lang: "en", dir: "ltr" },
   newer: { id: "newer", title: "Library extends its hours" },
   older: { id: "older", title: "Snow on Thursday" },
+  others: { list: "Local news", newer: [], older: [] },
 };
 const page = (over: Partial<Story> = {}) => <StoryPage card="news" story={{ ...story, ...over }} now={NOW} bar={null} />;
 const none = (why: NoText, over: Partial<Story> = {}) => page({ text: { none: why }, ...over });
@@ -269,6 +270,43 @@ describe("a story under View as", () => {
     theirs(none("canFetch"));
     expect(asked).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { level: 2, name: "Its text is fetched when they open it" })).toBeTruthy();
+  });
+});
+
+// On a wide screen, beside the story.
+describe("the feed's other stories", () => {
+  const other = (n: number, over = {}) => ({ key: `k${n}`, title: `Story ${n}`, url: `https://news.example/${n}`, page: `/reading/news/${n}`, publishedAt: null, ...over });
+  const beside = () => screen.queryByRole("navigation", { name: "More from Local news" });
+  it("are listed after it, in the feed's order, those read said so and those that leave marked", () => {
+    window.localStorage.setItem(READ_KEY, JSON.stringify(["k2"]));
+    render(page({ others: { list: "Local news", newer: [other(1)], older: [other(2), other(3, { page: undefined })] } }));
+    expect(within(beside()!).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target")])).toEqual([
+      ["Story 1", "/reading/news/1", null],
+      ["Story 2, read", "/reading/news/2", null],
+      ["Story 3 (opens in a new tab)", "https://news.example/3", "_blank"],
+    ]);
+    expect(beside()!.querySelectorAll("[data-leaves]")).toHaveLength(1);
+    expect(screen.getByRole("article").compareDocumentPosition(beside()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("are as many as there's room for, the nearest kept, and none makes no list", () => {
+    vi.stubGlobal("innerHeight", 400);
+    // Its heading and its room, then 60 a story.
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return 50 + 60 * [...this.querySelectorAll("li")].filter((li) => !li.hidden).length;
+    });
+    const { unmount } = render(page({ others: { list: "Local news", newer: [1, 2, 3, 4].map((n) => other(n)), older: [5, 6, 7, 8].map((n) => other(n)) } }));
+    const shown = () => [...beside()!.querySelectorAll("li")].filter((li) => !li.hidden).map((li) => li.textContent);
+    expect(shown()).toEqual(["Story 3", "Story 4", "Story 5", "Story 6", "Story 7"]);
+    expect(beside()!.hasAttribute("data-tall")).toBe(false);
+    vi.stubGlobal("innerHeight", 90);
+    fireEvent(window, new Event("resize"));
+    expect(shown()).toEqual(["Story 5"]);
+    expect(beside()!.hasAttribute("data-tall")).toBe(true);
+    unmount();
+    vi.restoreAllMocks();
+    render(page());
+    expect(beside()).toBeNull();
   });
 });
 

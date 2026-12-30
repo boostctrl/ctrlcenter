@@ -2811,6 +2811,17 @@ async function storyPages(run, say) {
         return count;
       });
       if (letters > 85 || letters < 55) say(`a line of a story is ${letters} letters long`);
+      // The feed's other stories beside it from 1280px, in sight at its end too
+      // and whole in a low window, and none under that.
+      const more = p.getByRole("navigation", { name: /^More from / });
+      for (const [width, height, on] of [[1280, 600, true], [1279, 600, false], [1440, 900, true]]) {
+        await p.setViewportSize({ width, height });
+        await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await p.waitForTimeout(200);
+        const box = (await more.isVisible()) ? await more.boundingBox() : null;
+        if ((box !== null) !== on) say(`at ${width}px a story ${on ? "has none of" : "has"} its feed's others beside it`);
+        else if (box && (box.y < 0 || box.y + box.height > height)) say(`at ${width}x${height} the stories beside one go from ${box.y}px to ${box.y + box.height}px`);
+      }
     });
     if (scheme === "light") {
       await run(visitor, snow, "story-summary", async (p) => {

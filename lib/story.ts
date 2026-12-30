@@ -44,9 +44,10 @@ export const mayFetch = (card: FeedCard, access: PublicConfig["access"]): boolea
 // so there's none, and the list leads to its site. For a card on the Reading
 // page of someone who may open it (storyCard). Asks nothing of anyone.
 export function storyPage(card: FeedCard, item: FeedItem, access: PublicConfig["access"]): string | undefined {
-  const reads = item.full || (mayFetch(card, access) && item.url !== "" && !failedLately(item.url));
-  return reads ? storyHref(card.id, storyId(item)) : undefined;
+  return pageOf(card, item, mayFetch(card, access));
 }
+const pageOf = (card: FeedCard, item: FeedItem, fetches: boolean): string | undefined =>
+  item.full || (fetches && item.url !== "" && !failedLately(item.url)) ? storyHref(card.id, storyId(item)) : undefined;
 
 // Why a story has no text here:
 // - summaryOnly: its feed carries only a summary, or nothing that can be
@@ -81,7 +82,12 @@ export type Story = {
   // The stories either side of it in its card's list, newest first.
   newer: { id: string; title: string } | null;
   older: { id: string; title: string } | null;
+  // Others in that list, for a wide screen to have beside this one.
+  others: { list: string; newer: OtherStory[]; older: OtherStory[] };
 };
+// As the lists know it: its page here, when there's something to read on it,
+// its site, and the feed it's from on a card with several.
+export type OtherStory = { key: string; title: string; url: string; page?: string; publishedAt: number | null; from?: string; lang?: string };
 
 // `feed`: the card's feeds can't be read just now. `story`: they can, and it
 // isn't in them, or no longer.
@@ -98,6 +104,12 @@ export async function readStory(card: FeedCard, id: string, fetches = false): Pr
   const item = feed.items[at];
   const text = textOf(card, item, id, fetches);
   const beside = (n: number) => (feed.items[n] ? { id: storyId(feed.items[n]), title: feed.items[n].title } : null);
+  const from = nearest(feed.items.length, at);
+  const others = feed.items.slice(from, from + OTHERS + 1).map((i): OtherStory | null => {
+    if (i === item) return null;
+    const page = pageOf(card, i, fetches);
+    return { key: readingKey(i), title: i.title, url: i.url, publishedAt: i.publishedAt, ...(page ? { page } : {}), ...(i.source ? { from: i.source } : {}), ...(i.lang ? { lang: i.lang } : {}) };
+  });
   const lead = item.image && card.reading === "shown" && !("article" in text && picturesIn(text.article.nodes).length > 0) ? pictureSrc(card.id, item.image) : null;
   return {
     story: {
@@ -114,9 +126,15 @@ export async function readStory(card: FeedCard, id: string, fetches = false): Pr
       text,
       newer: beside(at - 1),
       older: beside(at + 1),
+      others: { list: readingName(card.title, feed), newer: others.slice(0, at - from).filter((i) => i !== null), older: others.slice(at - from + 1).filter((i) => i !== null) },
     },
   };
 }
+
+// Where in a list of `count` to start for the OTHERS nearest to the one at
+// `at`, as many before it as after, but for one near either end.
+const OTHERS = 8;
+const nearest = (count: number, at: number): number => Math.max(0, Math.min(at - OTHERS / 2, count - OTHERS - 1));
 
 // A story's title alone, for the page's own, or null.
 export async function storyTitle(card: FeedCard, id: string): Promise<string | null> {

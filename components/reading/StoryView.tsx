@@ -12,7 +12,7 @@ import { useStoryPlace } from "./useStoryPlace";
 type Props = {
   // The feed card it's read from.
   card: string;
-  story: Omit<Story, "newer" | "older">;
+  story: Omit<Story, "newer" | "older" | "others">;
   // The original's site, by name.
   host: string;
   now: number;

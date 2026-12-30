@@ -10,6 +10,7 @@ import SitePage, { PrevNext } from "@/components/kit/SitePage";
 import { EmptyState } from "@/components/kit/states";
 import { SiteLink } from "@/components/SiteHref";
 import { StoryBack, StoryHop } from "@/components/reading/cameFrom";
+import OtherStories from "@/components/reading/OtherStories";
 import StoryView from "@/components/reading/StoryView";
 
 // A story read in the app (#1430): its title, where it's from, and its text in
@@ -41,16 +42,20 @@ export async function StoryRoutePage({
 }
 
 export default function StoryPage({ card, story, now, bar }: { card: string; story: Story; now: number; bar: ReactNode }) {
-  const { newer, older, ...own } = story;
+  const { newer, older, others, ...own } = story;
   const link = (beside: Story["newer"]) => beside && { href: storyHref(card, beside.id), title: beside.title };
   return (
-    <SitePage width="text" bar={bar}>
-      {/* A column of some seventy letters, all of it: the pictures and the way
-          to the next story too. By the story's key, so the next one starts
-          afresh: read, marked so, and with a text of its own. */}
-      <div key={own.key} className="flex max-w-[40rem] flex-col gap-6 sm:gap-8">
-        <StoryView card={card} story={own} host={own.url && hostOf(own.url)} now={now} />
-        <PrevNext label="Next and previous stories" previous={link(newer)} next={link(older)} as={StoryHop} />
+    <SitePage bar={bar}>
+      {/* By the story's key, so the next one starts afresh: read, marked so,
+          and with a text of its own. */}
+      <div key={own.key} className="grid xl:grid-cols-[40rem_minmax(0,1fr)] xl:gap-x-16">
+        {/* A column of some seventy letters, all of it: the pictures and the
+            way to the next story too. */}
+        <div className="flex max-w-[40rem] min-w-0 flex-col gap-6 sm:gap-8">
+          <StoryView card={card} story={own} host={own.url && hostOf(own.url)} now={now} />
+          <PrevNext label="Next and previous stories" previous={link(newer)} next={link(older)} as={StoryHop} />
+        </div>
+        <OtherStories others={others} now={now} />
       </div>
     </SitePage>
   );

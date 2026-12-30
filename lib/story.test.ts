@@ -4,6 +4,7 @@ import { READING_PER_FEED } from "./reading";
 import { pictureId, pictureSrc } from "./feed-picture";
 import { readStory, storyCard, storyId, storyPicture, withPictures, type StoryAnswer } from "./story";
 import { feedSchema, type InstanceOf } from "./schema";
+import { storyHref } from "./story-href";
 import { ADMIN_ACCESS } from "./permissions";
 
 const LONG = "A sentence that says a little more of the story. ".repeat(12).trim();
@@ -49,6 +50,11 @@ describe("readStory", () => {
       },
       newer: null,
       older: { id: idOf(2), title: "Story 2" },
+      others: {
+        list: "The Courier",
+        newer: [],
+        older: [2, 3, 4].map((n) => ({ key: `https://news.example/${n}`, title: `Story ${n}`, url: `https://news.example/${n}`, publishedAt: Date.UTC(2026, 0, 40 - n), lang: "en-gb", ...(n === 3 ? { page: storyHref("news", idOf(3)) } : {}) })),
+      },
     });
   });
 
@@ -68,6 +74,20 @@ describe("readStory", () => {
     expect(got?.feed).toBe("The Courier");
     expect(story(await readStory(card(["https://b.example/feed"]), idOf(100 + READING_PER_FEED - 1)))?.older).toBeNull();
     expect(await readStory(card(["https://b.example/feed"]), idOf(100 + READING_PER_FEED))).toEqual({ missing: "story" });
+  });
+
+  // For a wide screen to have beside it (#1430).
+  it("has the eight nearest to it in its list, in the list's order, and leads to a page only where they'd be read", async () => {
+    const near = async (n: number, more: object = {}, fetches = false) => {
+      const { newer, older } = story(await readStory(card(["https://b.example/feed"], more), idOf(100 + n), fetches))!.others;
+      return { newer: newer.map((o) => Number(o.title.slice(6)) - 100), older: older.map((o) => Number(o.title.slice(6)) - 100), pages: [...newer, ...older].filter((o) => o.page).length };
+    };
+    expect(await near(0)).toEqual({ newer: [], older: [1, 2, 3, 4, 5, 6, 7, 8], pages: 0 });
+    expect(await near(10)).toEqual({ newer: [6, 7, 8, 9], older: [11, 12, 13, 14], pages: 0 });
+    expect(await near(2)).toEqual({ newer: [0, 1], older: [3, 4, 5, 6, 7, 8], pages: 0 });
+    // No further than the list goes.
+    expect((await near(READING_PER_FEED - 1)).newer).toEqual([21, 22, 23, 24, 25, 26, 27, 28]);
+    expect((await near(10, { fullArticles: true }, true)).pages).toBe(8);
   });
 
   it("says when a story was cut short", async () => {
