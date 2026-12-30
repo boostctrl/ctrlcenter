@@ -181,11 +181,13 @@ function Listed({ title, rows, more }: { title: string } & NonNullable<NonNullab
   const [all, setAll] = useState(false);
   return (
     <Section title={title} count={rows.length + more} flush>
-      <List columns>
-        {(all ? rows : rows.slice(0, LISTED)).map((r, i) => (
-          <Row key={i} primary={r.name} title={r.name} trailing={<Pill tone={r.tone}>{r.says}</Pill>} />
-        ))}
-      </List>
+      <div className="@container">
+        <List columns>
+          {(all ? rows : rows.slice(0, LISTED)).map((r, i) => (
+            <Row key={i} primary={r.name} title={r.name} trailing={<Pill tone={r.tone}>{r.says}</Pill>} />
+          ))}
+        </List>
+      </div>
       {rows.length > LISTED && <MoreButton expanded={all} total={rows.length} of={rows.length + more} onToggle={() => setAll((v) => !v)} />}
     </Section>
   );
