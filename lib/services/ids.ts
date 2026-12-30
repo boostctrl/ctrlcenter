@@ -37,7 +37,7 @@ export const FULL_SERVICE_IDS = [
 export type FullServiceId = (typeof FULL_SERVICE_IDS)[number];
 
 // Every type: the full ones, then the lite ones (#755), each run from a
-// data file (lib/services/catalog/) by one engine, with a tile and no page.
+// data file (lib/services/catalog/) by one engine.
 export const SERVICE_IDS = [...FULL_SERVICE_IDS, ...LITE_IDS] as const;
 export type ServiceId = FullServiceId | LiteServiceId;
 export { LITE_IDS, type LiteServiceId };
@@ -64,7 +64,7 @@ export type AlertCondition = {
 
 export type ServiceMeta = {
   label: string;
-  // Run by the definitions engine (#755): a tile, and no page of its own.
+  // Run by the definitions engine (#755), its page made from its definition.
   lite?: true;
   // Which credentials it signs in with: a WebUI login, an API key, or none
   // (a Docker socket proxy, #650, lets in whoever reaches it).
@@ -803,11 +803,10 @@ export function integrationLabels(
 }
 
 // The integrations as an integration tile's editor offers them, by name:
-// whether it's a lighter one, whose tile opens the service itself (#916),
-// whether its tile tells members what's playing (#1165), whether it counts
-// its health problems for them (Sonarr's and Radarr's), and whether it can be
-// a list (#1232). Admin →
-// Boards & widgets and a board's own edit mode both list them so.
+// whether it's a lighter one, whether its tile tells members what's playing
+// (#1165), whether it counts its health problems for them (Sonarr's and
+// Radarr's), and whether it can be a list (#1232). Admin → Boards & widgets
+// and a board's own edit mode both list them so.
 export type TileChoice = { id: string; type: ServiceId; label: string; lite?: boolean; plays?: boolean; health?: boolean; lists?: boolean };
 export function tileChoices(integrations: readonly { id: string; type: ServiceId; name: string }[]): TileChoice[] {
   const labels = integrationLabels(integrations);

@@ -26,8 +26,7 @@ function sees(can: readonly Permission[], chosen: Chosen): string | null {
 
 export function tileWords(who: Who, chosen: Chosen, sets: ResolvedSets): string {
   if (who === "admin")
-    // A lighter one has no page: its tile leads to the service (#916).
-    return chosen?.lite ? `Only admins, signed in, get this card; it leads to ${chosen.label} itself.` : "Only admins, signed in, get this card; it leads to the integration's page.";
+    return "Only admins, signed in, get this card; it leads to the integration's page.";
   const visitor = who === "public" ? sees(sets.everyone, chosen) : null;
   const member = sees(sets.members, chosen);
   if (visitor && visitor === member) return `Everyone gets this card: ${visitor}. An admin sees all of it.`;

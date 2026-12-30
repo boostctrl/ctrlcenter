@@ -1,0 +1,242 @@
+"use client";
+
+import Link from "next/link";
+import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
+import type { History, HistoryRange } from "@/lib/monitor-history";
+import { LITE_CATALOG, type LiteServiceId } from "@/lib/services/catalog";
+import { fieldKey, lowerFirst, sayWell, type LiteDefinition } from "@/lib/services/catalog/schema";
+import type { LiteSnapshot } from "@/lib/services/registry";
+import { formatLiteValue, grouped } from "@/lib/services/lite-format";
+import { useMonitorIntegration, useMonitorLabel } from "../actions";
+import { hasMoved, overADay, saysFigure } from "../glances";
+import { EmptyRow, GlyphBubble, List, Notices, Row, Section, Stat, StatGrid, UsageBar, type ChartColor, type Tone } from "../kit";
+import { ChartGrid, HistoryPanel, type HistoryChart } from "../kit/timeline";
+
+// A lighter integration's page (#1442), the same for all of them and made from
+// the service's definition (lib/services/catalog/): every figure it reads,
+// what a media server is playing, each health rule's state in words with all
+// it found, and the day's charts. What it shows is the card's own reading,
+// with nothing more asked of the service.
+
+type Field = LiteDefinition["fields"][number];
+type Rule = LiteDefinition["health"][number];
+type Read = LiteSnapshot["fields"][number];
+
+export default function LiteDetail({ service, data, alerts = false }: { service: LiteServiceId; data: LiteSnapshot; alerts?: boolean }) {
+  const def = LITE_CATALOG[service];
+  const stats = data.fields.map((read, i) => <Figure key={read.label} field={def.fields[i]} read={read} data={data} def={def} />);
+  const health = def.health.length > 0 ? <Health def={def} data={data} alerts={alerts} /> : null;
+  const playing = data.playing ? <Playing titles={data.playing} streams={data.fields[0].number ?? 0} /> : null;
+  const charts = <Charts def={def} data={data} />;
+  // One or two figures have a row to themselves only on a phone: across a
+  // wide page they sat alone over an empty stretch of it.
+  if (stats.length < 3)
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="grid items-start gap-6 lg:grid-cols-3">
+          <div className={`grid gap-3 lg:grid-cols-1 ${stats.length > 1 ? "grid-cols-2" : ""}`}>{stats}</div>
+          <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+            {playing}
+            {health ?? charts}
+          </div>
+        </div>
+        {health && charts}
+      </div>
+    );
+  return (
+    <div className="flex flex-col gap-6">
+      <StatGrid across={stats.length}>{stats}</StatGrid>
+      {playing}
+      {health}
+      {charts}
+    </div>
+  );
+}
+
+// Whether a figure and a rule read the same thing: Glances' fullest disk, and
+// that one's nearly full.
+const readsOf = ({ from, path, metric, reduce, where, per }: Field | Rule) => JSON.stringify([from, path, metric, reduce, where, per]);
+
+function Figure({ field, read, data, def }: { field: Field; read: Read; data: LiteSnapshot; def: LiteDefinition }) {
+  const { value, number, note, label } = read;
+  const [shown, ...unit] = (value ?? "—").split(" ");
+  // Red or amber where it's what a rule found.
+  const about = data.trouble.filter((t) => (value !== null && saysFigure(t.text, value, label)) || (def.health[t.rule] && readsOf(def.health[t.rule]) === readsOf(field)));
+  const tone: Tone | undefined = about.length === 0 ? undefined : about.every((t) => t.warn) ? "warn" : "down";
+  const whole = read.of ? data.fields.find((f) => f.label === read.of) : undefined;
+  // A card shortens a large count to fit; here there's room for all of it.
+  const exact = field.format === "compact" && number !== null && Math.abs(number) >= 10_000 ? grouped.format(number) : undefined;
+  const share = number === null ? null : field.format === "percent" ? number / 100 : field.format === "ratio" ? number : null;
+  return (
+    <Stat
+      label={label}
+      value={shown}
+      unit={unit.length > 0 ? unit.join(" ") : undefined}
+      tone={tone}
+      hint={note ?? (value === null ? "Not reported this time" : whole?.value ? `of ${whole.value} ${lowerFirst((whole.number === 1 && whole.one) || whole.label)}` : exact)}
+      visual={share !== null ? <UsageBar ratio={share} tone={tone} /> : undefined}
+    />
+  );
+}
+
+// What it's playing, by title: who for isn't read (#1177).
+function Playing({ titles, streams }: { titles: NonNullable<LiteSnapshot["playing"]>; streams: number }) {
+  const more = streams - titles.length;
+  return (
+    <Section title="Playing now" count={Math.max(streams, titles.length)} flush>
+      {titles.length === 0 ? (
+        <EmptyRow>Nothing is playing.</EmptyRow>
+      ) : (
+        <List>
+          {titles.map((t, i) => (
+            <Row key={i} leading={<GlyphBubble name={t.paused ? "pause" : "play"} tone={t.paused ? "muted" : "up"} />} primary={t.title} title={t.title} secondary={t.paused ? "Paused" : "Playing"} />
+          ))}
+        </List>
+      )}
+      {titles.length > 0 && more > 0 && <EmptyRow>And {more} more.</EmptyRow>}
+    </Section>
+  );
+}
+
+// Each health rule in words, what's wrong first: tripped, with everything it
+// found; not read this time; or fine. Two rules on one thing (Pi-hole's
+// blocking) say it's fine once, and only while neither has tripped.
+function Health({ def, data, alerts }: { def: LiteDefinition; data: LiteSnapshot; alerts: boolean }) {
+  const id = useMonitorIntegration();
+  const label = useMonitorLabel();
+  const unread = new Set(data.unread ?? []);
+  const wrong = [...data.trouble].sort((a, b) => Number(!!a.warn) - Number(!!b.warn));
+  const taken = new Set(wrong.map((t) => def.health[t.rule]).flatMap((r) => (r ? [sayWell(r)] : [])));
+  const others = def.health.flatMap((rule, i) => {
+    const well = sayWell(rule);
+    if (taken.has(well)) return [];
+    taken.add(well);
+    return [{ well, read: !unread.has(i) }];
+  });
+  const items = [
+    ...wrong.map((t) => ({ tone: t.warn ? ("warn" as const) : ("down" as const), label: t.warn ? "Worth a look" : "Needs fixing", message: t.text, detail: found(t) })),
+    ...others.filter((o) => !o.read).map((o) => ({ tone: "muted" as const, label: "Not read", message: `Couldn’t check that ${lowerFirst(o.well)}`, detail: `${label} didn’t answer that part this time, so a problem there goes unseen until it does.` })),
+    ...others.filter((o) => o.read).map((o) => ({ tone: "up" as const, label: "OK", message: o.well })),
+  ];
+  return (
+    <Section
+      title="Health"
+      description={
+        <>
+          {alerts ? "You’re sent an alert about a problem here. " : "No alert is sent about a problem here. "}
+          <Link href={`${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}&section=alerts`} className="underline underline-offset-2 hover:text-fg">
+            {alerts ? "Change its alerts" : "Turn its alerts on"}
+          </Link>
+        </>
+      }
+      flush
+    >
+      <Notices items={items} />
+    </Section>
+  );
+}
+
+// Everything a rule found, one to a line, where the card names three. Those
+// without a name are counted, and past what a reading keeps apart, only the
+// first are named.
+const LISTED = 12;
+function found(t: LiteSnapshot["trouble"][number]) {
+  if (!t.found) return t.names;
+  const named = t.found.filter(Boolean);
+  const rest = t.found.length - Math.min(named.length, LISTED);
+  return (
+    <>
+      {named.slice(0, LISTED).map((name, i) => (
+        <span key={i} className="block">
+          {name}
+        </span>
+      ))}
+      {rest > 0 && <span className="block">and {rest} more</span>}
+    </>
+  );
+}
+
+// What a chart's values are in: a definition's formats, by the numbers as
+// they're recorded (already scaled).
+const says = (f: Field) => (v: number) => formatLiteValue(v, f.format, f.decimals) ?? "";
+const SPEEDS = ["rate", "bits"];
+
+// One chart to a figure, but for what belongs on one: the parts of a whole
+// (streams, and those transcoding), and a speed down beside the one up.
+function chartsOf(def: LiteDefinition, data: LiteSnapshot): { chart: HistoryChart; fields: Field[] }[] {
+  const groups: Field[][] = [];
+  for (const f of def.fields) {
+    const beside = groups.find(([g]) => (f.of ? g.label === f.of || g.of === f.of : SPEEDS.includes(f.format) && g.format === f.format));
+    if (beside) beside.push(f);
+    else groups.push([f]);
+  }
+  const read = (f: Field) => data.fields.find((r) => r.label === f.label);
+  return groups.map((fields) => ({
+    fields,
+    chart: {
+      title: fields.length > 1 && SPEEDS.includes(fields[0].format) ? "Speed" : overADay({ label: fields[0].label, value: read(fields[0])?.value ?? null }),
+      metrics: fields.map((f, i) => ({ key: fieldKey(f.label), label: f.label, color: (i + 1) as ChartColor, now: read(f)?.number ?? undefined })),
+      format: says(fields[0]),
+      binary: ["bytes", "rate"].includes(fields[0].format),
+    },
+  }));
+}
+
+// The day's charts (#844). A figure that hardly moved is a line of text and
+// not a chart: most of what these services count (films, folders, checks)
+// stays put for days, and five flat lines said nothing five times.
+function Charts({ def, data }: { def: LiteDefinition; data: LiteSnapshot }) {
+  const all = chartsOf(def, data);
+  return (
+    <HistoryPanel opens="day">
+      {(history, range) => {
+        if (!history) return <ChartGrid charts={all.slice(0, 1).map((c) => c.chart)} history={null} />;
+        const values = (f: Field) => (history.series[fieldKey(f.label)] ?? []).filter((v): v is number => v !== null);
+        const recorded = all.filter((c) => c.fields.some((f) => values(f).length > 1));
+        // None yet: one chart says they're being collected.
+        if (recorded.length === 0) return <ChartGrid charts={all.slice(0, 1).map((c) => c.chart)} history={history} />;
+        const moving = recorded.filter((c) => c.fields.some((f) => hasMoved(values(f))));
+        const still = recorded.filter((c) => !moving.includes(c)).flatMap((c) => c.fields.filter((f) => values(f).length > 1));
+        return (
+          <div className="flex flex-col gap-6">
+            {moving.length > 0 && <ChartGrid charts={moving.map((c) => c.chart)} history={history} titled />}
+            {still.length > 0 && <Still fields={still} history={history} range={range} alone={moving.length === 0} />}
+          </div>
+        );
+      }}
+    </HistoryPanel>
+  );
+}
+
+// The figures that held still, each with what little it changed by.
+function Still({ fields, history, range, alone }: { fields: Field[]; history: History; range: HistoryRange; alone: boolean }) {
+  const over = range === "hour" ? "the last hour" : "the last 24 hours";
+  return (
+    <div className={alone ? "" : "border-t border-fg/[0.07] pt-4"}>
+      <h3 className="text-sm font-medium text-ink-70">{alone ? `Nothing moved much in ${over}` : `Hardly moved in ${over}`}</h3>
+      <dl className="mt-2 flex flex-col gap-x-8 gap-y-1.5 text-sm sm:flex-row sm:flex-wrap">
+        {fields.map((f) => {
+          const values = (history.series[fieldKey(f.label)] ?? []).filter((v): v is number => v !== null);
+          return (
+            <div key={f.label} className="flex min-w-0 items-baseline justify-between gap-3">
+              <dt className="min-w-0 text-ink-60 [overflow-wrap:anywhere]">{f.label}</dt>
+              <dd className="shrink-0 tabular-nums text-ink-85">{change(f, values)}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}
+
+// "48k, up 49" for a count or a size; "87–88%" for anything else that moved.
+function change(f: Field, values: number[]): string {
+  const say = says(f);
+  const [first, last] = [values[0], values[values.length - 1]];
+  if (["number", "compact", "bytes"].includes(f.format)) {
+    const by = say(Math.abs(last - first));
+    return last === first || by === say(0) ? say(last) : `${say(last)}, ${last > first ? "up" : "down"} ${by}`;
+  }
+  const [low, high] = [say(Math.min(...values)), say(Math.max(...values))];
+  return low === high ? high : `${low} to ${high}`;
+}

@@ -58,5 +58,5 @@ export const nodeexporter = defineLite({
     { label: "Load (5 min)", from: "metrics", metric: "node_load5", decimals: 2 },
     { label: "Root disk", ...ROOT_USED, format: "ratio", decimals: 0, missing: "Can't see the root disk" },
   ],
-  health: [{ ...ROOT_USED, test: ">= 0.95", says: "The root disk is over 95% full" }],
+  health: [{ ...ROOT_USED, test: ">= 0.95", says: "The root disk is over 95% full", well: "The root disk is under 95% full" }],
 });

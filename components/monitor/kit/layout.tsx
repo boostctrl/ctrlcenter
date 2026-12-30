@@ -16,10 +16,16 @@ const SURFACE = "glass-card [--surface-lift:0px]";
 // --- Stats ---
 
 // The row of headline numbers under the page header.
-// Four across by default; `six` for a page with six headline numbers.
-export function StatGrid({ children, six = false }: { children: ReactNode; six?: boolean }) {
+// Four across by default; `six` for a page with six headline numbers, and
+// `across` for one with three or five (#1442), whose last has the width left
+// over where two are to a row.
+const ACROSS: Record<number, string> = {
+  3: "lg:grid-cols-3 max-lg:*:last:col-span-2",
+  5: "lg:grid-cols-5 max-lg:*:last:col-span-2",
+};
+export function StatGrid({ children, six = false, across = 4 }: { children: ReactNode; six?: boolean; across?: number }) {
   return (
-    <div className={`grid grid-cols-2 gap-3 ${six ? "md:grid-cols-3 2xl:grid-cols-6" : "lg:grid-cols-4"}`}>{children}</div>
+    <div className={`grid grid-cols-2 gap-3 ${six ? "md:grid-cols-3 2xl:grid-cols-6" : (ACROSS[across] ?? "lg:grid-cols-4")}`}>{children}</div>
   );
 }
 
@@ -307,7 +313,7 @@ const NOTICE_GLYPH: Record<Tone, GlyphName> = {
 // What a service reports about itself (health checks, alerts), most severe
 // first, each with its tone's icon and word, and a line under it where it
 // has one (when it was raised, what about: Unraid's, #1133).
-export function Notices({ items }: { items: { tone: Tone; label: string; message: string; detail?: string }[] }) {
+export function Notices({ items }: { items: { tone: Tone; label: string; message: string; detail?: ReactNode }[] }) {
   return (
     <ul className="divide-y divide-fg/[0.07]">
       {items.map((n, i) => (

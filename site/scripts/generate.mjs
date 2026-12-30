@@ -114,7 +114,7 @@ function integrationPage(id) {
   const out = [m.intro, ""];
 
   if (lite) {
-    out.push("It's a **lighter integration**: a card with its numbers, its problems and alerts, and a link to the service. It has no page of its own in CtrlCenter.", "");
+    out.push("It's a **lighter integration**: a card with its numbers, a page with its last day, its problems and alerts, and a link to the service.", "");
   }
 
   out.push("## Connect it", "");
@@ -229,7 +229,7 @@ const table = (group) =>
       .sort(byName)
       .map((id) => {
         const m = app.SERVICE_META[id];
-        return `| [${m.label}](/integrations/${id}/) | ${m.tagline} | ${m.lite ? "A card" : m.actions ? "A card, a page and actions" : "A card and a page"} |`;
+        return `| [${m.label}](/integrations/${id}/) | ${m.tagline} | ${m.actions ? "A card, a page and actions" : "A card and a page"} |`;
       }),
   ].join("\n");
 fs.writeFileSync(

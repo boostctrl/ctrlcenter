@@ -77,6 +77,8 @@ export function sampleHistory(integrations, now = Date.now()) {
     const metrics = Object.keys(kind);
     const valueAt = (key, ago) => {
       const [value, swing] = kind[key];
+      // No more transcoding than there are streams.
+      if (key.startsWith("transcod") && kind.streams) return Math.min(value, valueAt("streams", ago));
       const v = Math.max(0, value * (1 + swing * wave(ago, key.length + value % 7)));
       return Number.isInteger(value) ? Math.round(v) : Number(v.toPrecision(6));
     };

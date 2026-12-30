@@ -105,22 +105,6 @@ describe("Integrations: the cards (#586)", () => {
     expect(within(rest).getAllByRole("button").map((b) => b.textContent)).toContain("+ Portainer");
   });
 
-  // #818's try-out: Open on Caddy's metrics site showed a blank page.
-  it("offers no Open on a lighter one with no page of its own", () => {
-    const pihole = integrationSchema.parse({ id: "dns", type: "pihole", name: "Pi-hole", url: "http://pi.hole", apiKey: SECRET_PLACEHOLDER });
-    const caddy = integrationSchema.parse({ id: "proxy", type: "caddy", name: "Caddy", url: "http://caddy:9180" });
-    const lite = { ...base, data: { fields: [], share: null, trouble: [] } };
-    const snapshot = [
-      { ...lite, id: "dns", type: "pihole", label: "Pi-hole" },
-      { ...lite, id: "proxy", type: "caddy", label: "Caddy" },
-    ] as MonitorEntry[] as MonitorSnapshot;
-    mount([pihole, caddy], <IntegrationsPage snapshot={snapshot} />);
-    expect(cards()).toEqual(["Pi-hole", "Caddy"]);
-    expect(screen.getByRole("link", { name: "Open Pi-hole (opens in a new tab)" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /^Open Caddy/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Configure Caddy" })).toBeTruthy();
-  });
-
   // #875: opened from the admin's search (its address names it), the
   // keyboard landed on the Turned on switch, then in its Name box, which the
   // next key typed changed (#1364).
@@ -182,26 +166,6 @@ describe("Integrations: the cards (#586)", () => {
     expect(window.location.search).toBe("");
     expect(screen.getByRole("heading", { name: "Services" }).className).toContain("sr-only");
     expect(screen.queryByRole("button", { name: "Show all" })).toBeNull();
-  });
-
-  // #1230's try-out: a line for Scrutiny opened the top of a list its card was
-  // screens down.
-  it("opens at the card a link names, among the problems", async () => {
-    const user = userEvent.setup();
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    window.history.replaceState(null, "", "/admin/integrations?show=problems&at=sonarr-4k");
-    try {
-      mount([sonarr, nas], <IntegrationsPage snapshot={SNAPSHOT} />);
-      const card = document.querySelector<HTMLElement>('[data-card="sonarr-4k"]')!;
-      await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
-      expect(scroll.mock.contexts).toEqual([card]);
-      await user.click(screen.getByRole("button", { name: "Show all" }));
-      expect(window.location.search).toBe("");
-    } finally {
-      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
-      window.history.replaceState(null, "", "/admin/integrations");
-    }
   });
 
   // #804: an *arr that can't fetch was grey with a green dot, and left out
@@ -1322,14 +1286,13 @@ describe("Integrations: connecting (#586)", () => {
     expect(sent.filter((s) => s.url === "/api/widgets" && s.method === "POST")).toHaveLength(1);
   });
 
-  // #916: a lighter one has no page, and Immich nothing to alert on, which
-  // nothing said.
-  it("names a lighter one's tab Tile, and says when it has no alerts to set", async () => {
+  // #916: Immich has nothing to alert on, which nothing said.
+  it("says when a lighter one has no alerts to set", async () => {
     const user = userEvent.setup();
     mount([integrationSchema.parse({ id: "immich", type: "immich", url: "http://photos.lan" })], <IntegrationsPage snapshot={[]} />);
     await user.click(screen.getByRole("button", { name: "Configure Immich" }));
     const editor = editorOf("Configure Immich");
-    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Connectionphotos.lan", "AlertsNone to set", "TileOn no board"]);
+    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Connectionphotos.lan", "AlertsNone to set", "Page and tileOn no board"]);
     await user.click(within(editor).getByRole("tab", { name: /^Alerts/ }));
     expect(within(editor).getByText(/Immich reports nothing here to alert on/)).toBeTruthy();
     // As tall as its hint or the tabs beside it, not a set height over an

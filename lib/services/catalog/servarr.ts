@@ -52,6 +52,7 @@ export const servarr = {
       where: ['.type == "warning"', `.source in ${JSON.stringify(STOPS_DOWNLOADS)}`],
       test: "> 0",
       says: "Downloads may be held up",
+      well: "None of its warnings hold up downloads",
       names: "{message}",
       warn: true,
       alerts: false,

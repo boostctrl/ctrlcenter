@@ -2,8 +2,7 @@ import { describe, it, expect } from "vitest";
 import { integrationOf, openAddress, openPlace } from "./integration-open";
 import { integrationSchema, type Integration } from "./schema";
 
-// Where an integration opens in a browser (#1409). The matching by address
-// and by name is tested beside the lighter ones, in monitor-detail.test.ts.
+// Where an integration opens in a browser (#1409).
 const of = (over: object): Integration => integrationSchema.parse({ id: "photos", type: "sonarr", url: "http://sonarr:8989", ...over });
 const APPS = [{ name: "Sonarr", url: "https://sonarr.example.com" }];
 const opens = (i: Integration, apps = APPS, read?: (v: string) => string) => openAddress(i, [i], apps, read);
@@ -88,5 +87,61 @@ describe("openAddress", () => {
   it("is nowhere for one with no page of its own, unless it's given one", () => {
     expect(opens(of({ type: "gluetun" }), [])).toBeNull();
     expect(opens(of({ type: "gluetun", openUrl: "https://vpn.example.com" }), [])).toBe("https://vpn.example.com");
+  });
+});
+
+// The matching by address and by name (#755, #1136).
+describe("the app an integration opens at", () => {
+  const pihole = integrationSchema.parse({ id: "dns", type: "pihole", url: "http://pi.hole/", apiKey: "k" });
+  const target = (id: string, all: Integration[], apps: { name: string; url: string }[] = []) => openAddress(all.find((i) => i.id === id)!, all, apps);
+
+  it("is the one at its address, else the one named for it", () => {
+    expect(target("dns", [pihole])).toBe("http://pi.hole");
+    expect(target("dns", [{ ...pihole, url: "pi.hole" }])).toBeNull();
+    // The app people open, for the same service, over the address the
+    // server reads: by host, else by name, and only when it's the one.
+    const byHost = [{ name: "DNS", url: "http://pi.hole/admin/" }, { name: "Router", url: "http://192.168.1.1" }];
+    expect(target("dns", [pihole], byHost)).toBe("http://pi.hole/admin/");
+    const byName = [{ name: "Pi-hole", url: "https://dns.home.lan/admin" }];
+    expect(target("dns", [{ ...pihole, url: "http://pihole:80" }], byName)).toBe("https://dns.home.lan/admin");
+    // Another service on the same host, at another port, isn't it.
+    const neighbour = [{ name: "Old NAS", url: "http://pi.hole:9" }];
+    expect(target("dns", [pihole], neighbour)).toBe("http://pi.hole");
+    const two = [...byName, { name: "pihole", url: "https://dns2.home.lan" }];
+    expect(target("dns", [{ ...pihole, url: "http://pihole:80" }], two)).toBe("http://pihole");
+  });
+  // #1136: a second one's Open went to the app that was the first's.
+  it("leaves an app that's another integration's to it, whatever it's named", () => {
+    const second = integrationSchema.parse({ id: "dns2", type: "pihole", name: "Pi-hole 2", url: "http://10.0.0.6:8080", apiKey: "k" });
+    const unnamed = { ...second, name: "Pi-hole" };
+    const app = [{ name: "Pi-hole", url: "http://pi.hole/admin/" }];
+    expect(target("dns", [pihole, second], app)).toBe("http://pi.hole/admin/");
+    expect(target("dns2", [pihole, second], app)).toBe("http://10.0.0.6:8080");
+    expect(target("dns2", [pihole, unnamed], app)).toBe("http://10.0.0.6:8080");
+    // Its kind's name says nothing where there are two of the kind.
+    const proxied = [{ name: "Pi-hole", url: "https://dns.home.lan/admin" }];
+    expect(target("dns2", [pihole, second], proxied)).toBe("http://10.0.0.6:8080");
+    expect(target("dns2", [pihole, second], [{ name: "Pi-hole 2", url: "https://dns2.home.lan" }])).toBe("https://dns2.home.lan");
+  });
+
+  it("tells services that share a host by their paths", () => {
+    const at = (id: string, type: string, url: string) => integrationSchema.parse({ id, type, url });
+    const subs = [at("bazarr", "bazarr", "http://bazarr:6767"), at("sonarr", "sonarr", "https://home.lan/sonarr"), at("lidarr", "lidarr", "https://home.lan/lidarr/")];
+    const apps = ["Bazarr", "Sonarr", "Lidarr"].map((name) => ({ name, url: `https://home.lan/${name.toLowerCase()}` }));
+    // Another's host, but not its place.
+    expect(target("bazarr", subs, apps)).toBe("https://home.lan/bazarr");
+    expect(target("lidarr", subs, apps)).toBe("https://home.lan/lidarr");
+  });
+  // #818's try-out: Traefik's dashboard is a 404 without its slash.
+  it("keeps the slash a page's address ends in", () => {
+    const traefik = integrationSchema.parse({ id: "edge", type: "traefik", url: "http://traefik:8080/" });
+    expect(target("edge", [traefik])).toBe("http://traefik:8080");
+    expect(target("edge", [traefik], [{ name: "Traefik", url: "http://traefik:8080/dashboard/" }])).toBe("http://traefik:8080/dashboard/");
+  });
+  // #818's try-out: Caddy's Open showed a blank page, its metrics site's.
+  it("is nowhere for one with nothing to open, but for its app", () => {
+    const caddy = integrationSchema.parse({ id: "proxy", type: "caddy", url: "http://caddy:9180" });
+    expect(target("proxy", [caddy])).toBeNull();
+    expect(target("proxy", [caddy], [{ name: "Caddy", url: "https://caddy.home.lan" }])).toBe("https://caddy.home.lan");
   });
 });

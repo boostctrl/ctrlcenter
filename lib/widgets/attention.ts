@@ -7,7 +7,7 @@
 // app of theirs has (#1231), and say what that tile does, or that app's dot, so
 // the card tells nobody anything new. The apps' lines come
 // from the page's own status checks (components/widgets/AttentionWidget.tsx).
-import { integrationPath, integrationSettings, problemAt } from "@/lib/admin-nav";
+import { integrationPath, integrationSettings } from "@/lib/admin-nav";
 import { redWords, tileContent } from "@/components/monitor/glances";
 import { amberCounts, amberWords, integrationTrouble, isPressing, worstFirst, worthALook } from "@/components/monitor/trouble";
 import { channelItem, type OverviewFacts } from "../admin-overview";
@@ -18,7 +18,7 @@ import { activeTiles } from "../nav";
 import type { Access } from "../permissions";
 import type { SiteConfig } from "../config";
 import type { AppItem, Integration } from "../schema";
-import { SERVICE_META, guardedBy, integrationLabels } from "../services/ids";
+import { guardedBy, integrationLabels } from "../services/ids";
 import type { Viewing } from "../visibility";
 import { ATTENTION_LISTED, type AttentionIntegrations, type AttentionLevel, type AttentionLine } from "./attention-shape";
 import { cardFigures } from "./app-figures";
@@ -109,11 +109,10 @@ function adminLines(entries: MonitorEntry[], now: number): AttentionLine[] {
 const isStale = (e: MonitorEntry) => serviceState(e) === "stale";
 
 // Where an admin puts it right, as the Overview has it: its settings when it
-// can't be read, its page when it says what's wrong, and its card on the
-// Integrations page when it's a lighter one, which has none.
+// can't be read, and its page when it says what's wrong.
 function whereOf(e: MonitorEntry): string {
   if (isStale(e) || serviceState(e) === "unreachable") return integrationSettings(e.id);
-  return SERVICE_META[e.type].lite ? problemAt(e.id) : integrationPath(e.id);
+  return integrationPath(e.id);
 }
 
 // Everyone else's of one integration, in their tile's words. One they know of by

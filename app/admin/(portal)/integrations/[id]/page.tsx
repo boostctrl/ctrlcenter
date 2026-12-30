@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getSiteConfig, readConfigInternal } from "@/lib/config";
 import { requireAdminViewer } from "@/lib/api-auth";
 import { mayRunActions } from "@/lib/accounts";
 import { integrationPath } from "@/lib/admin-nav";
-import { getServiceDetail, liteIntegrationTarget } from "@/lib/monitor-detail";
+import { getServiceDetail } from "@/lib/monitor-detail";
 import { integrationLabels } from "@/lib/services/ids";
 import MonitorDetail from "@/components/monitor/MonitorDetail";
 import IntegrationOff, { IntegrationPending } from "@/components/monitor/IntegrationOff";
@@ -28,11 +28,7 @@ export default async function Page({ params }: Params) {
   const { id } = await params;
   const viewer = await requireAdminViewer(integrationPath(id));
   const site = await getSiteConfig();
-  // A lite integration (#755) has no page: its address leads to the
-  // service.
   const { apps } = await readConfigInternal();
-  const lite = liteIntegrationTarget(id, site.integrations, apps);
-  if (lite) redirect(lite);
   // One turned off, or without an address, says so (#1138), where it
   // answered "Page not found"; an unknown id still does.
   const integration = site.integrations.find((i) => i.id === id);

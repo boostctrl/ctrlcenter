@@ -9,7 +9,7 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 describe("OfflineState", () => {
   it("says a service tries again, and names its credential as its field does", () => {
     render(<OfflineState label="Plex" error="Invalid token" settingsHref="/admin/integrations/plex" service="plex" />);
-    expect(screen.getByText("This page tries again every 30 seconds. Plex answered, and turned down the token: check it in its settings.")).toBeTruthy();
+    expect(screen.getByText("This page tries again every few seconds. Plex answered, and turned down the token: check it in its settings.")).toBeTruthy();
   });
 
   // #651's try-out: after Add it anyway, Home Assistant's page said it

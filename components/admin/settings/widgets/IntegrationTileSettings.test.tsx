@@ -57,12 +57,8 @@ describe("an integration tile's editor", () => {
     ]);
     expect(container.querySelector("select")).toBe(picker);
   });
-  it("says a lighter one's tile opens the service itself", () => {
-    show("immich");
-    expect(screen.getByText("Only admins, signed in, get this card; it leads to Immich itself.")).toBeTruthy();
-  });
-  it("says a full one's opens its page", () => {
-    show("sonarr");
+  it.each(["sonarr", "immich"])("says it opens the page of a %s", (type) => {
+    show(type);
     expect(screen.getByText("Only admins, signed in, get this card; it leads to the integration's page.")).toBeTruthy();
   });
 

@@ -28,7 +28,7 @@ export const bazarr = defineLite({
     { label: "Films to subtitle", from: "badges", path: "$.movies", format: "compact" },
   ],
   health: [
-    { from: "badges", path: "$.status", test: "> 0", says: "{n} health {warning|warnings}", warn: true },
+    { from: "badges", path: "$.status", test: "> 0", says: "{n} health {warning|warnings}", well: "It has no health warnings", warn: true },
     { from: "badges", path: "$.providers", test: "> 0", says: "{n} {provider is|providers are} resting", warn: true },
   ],
 });

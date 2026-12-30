@@ -60,16 +60,13 @@ describe("IntegrationList", () => {
     rerender(<IntegrationList label="Den" list={{ rows: [], notice: { tone: "down", text: "Can’t reach it" } }} now={NOW} />);
     expect(screen.getByRole("region", { name: "Den" }).textContent).toBe("DenCan’t reach it");
   });
-  it("leads where its tile does: its page, or the service itself", () => {
+  it("leads where its tile does, its page", () => {
     const { container, unmount } = show({ of: "Coming up", rows: [], empty: "x" }, { href: "/admin/integrations/den" });
     expect(screen.getByRole("heading", { name: "Den · Coming up" })).toBeTruthy();
     // From anywhere on it, for a pointer (#1487).
     expect([...container.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.tabIndex])).toEqual([["/admin/integrations/den", 0], ["/admin/integrations/den", -1]]);
     expect(screen.getByRole("link", { name: "Details of Den" }).getAttribute("target")).toBeNull();
     unmount();
-    const lite = show({ rows: [], empty: "x" }, { href: "http://emby", newTab: true });
-    expect(screen.getByRole("link", { name: "Open Den (opens in a new tab)" }).getAttribute("target")).toBe("_blank");
-    lite.unmount();
     // A member's leads nowhere.
     show({ rows: [], empty: "x" });
     expect(screen.queryByRole("link")).toBeNull();

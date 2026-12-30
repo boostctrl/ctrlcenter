@@ -37,5 +37,5 @@ export const tdarr = defineLite({
     // `DBQueue` is its database's queue, not its files'.)
     { label: "Space saved", from: "stats", path: "$.sizeDiff", format: "bytes", scale: 1024 ** 3 },
   ],
-  health: [{ from: "status", path: "$.status", test: '!= "good"', says: "Its server says it isn't well" }],
+  health: [{ from: "status", path: "$.status", test: '!= "good"', says: "Its server says it isn't well", well: "Its server says it's well" }],
 });

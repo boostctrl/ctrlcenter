@@ -317,7 +317,6 @@ export default function IntegrationsManager({
   // Where Open leads (#1409), as far as a browser can tell: an address in
   // the environment is the server's to read.
   const placeOf = (i: Integration) => openPlace(i, integrations, items.apps);
-  const leadsTo = (i: Integration) => placeOf(i)?.url ?? null;
 
   const [snapshot, setSnapshot] = useState(initial);
   // When the shown snapshot last came back, for the freshness read: null on
@@ -693,29 +692,15 @@ export default function IntegrationsManager({
     const url = new URL(window.location.href);
     if (next === "problems") url.searchParams.set("show", "problems");
     else url.searchParams.delete("show");
-    url.searchParams.delete("at");
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
   };
   const inView = (c: (typeof cards)[number]) =>
     view === "all" ? true : view === "problems" ? c.problem : view.ids.includes(c.integration.id);
   // Opened at ?show=problems, from the Overview's rows (#936): Problems on.
-  // With `at`, at that card, once it's been read and the ones before it are
-  // there: it can be several screens down (#1230's try-out).
-  const [at, setAt] = useState<string | null>(null);
   useEffect(() => {
-    const asked = new URLSearchParams(window.location.search);
-    if (asked.get("show") !== "problems") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- once, from the address it opened at
-    setViewState("problems");
-    setAt(asked.get("at"));
+    if (new URLSearchParams(window.location.search).get("show") === "problems") setViewState("problems");
   }, []);
-  const atRead = at !== null && byId.has(at);
-  useEffect(() => {
-    if (!atRead) return;
-    const card = [...document.querySelectorAll<HTMLElement>("[data-card]")].find((el) => el.dataset.card === at);
-    card?.scrollIntoView?.({ block: "center" });
-    card?.querySelector<HTMLElement>("[data-row-open]")?.focus({ preventScroll: true });
-  }, [at, atRead]);
   // The deck's "and N more" (#936): the Problems filter, and the reader
   // taken to it, keyboard focus and all. A total of several does the same
   // with the cards it adds up (#797).
@@ -914,7 +899,7 @@ export default function IntegrationsManager({
                 label="Service"
                 value={draft.type}
                 onChange={(e) => set({ ...blankIntegration(e.target.value as ServiceId), name: draft.name, url: draft.url })}
-                hint={meta.lite ? `${meta.intro} A tile and a link, with no page of its own.` : meta.intro}
+                hint={meta.intro}
               >
                 {servicesByGroup().map(({ group, types }) => (
                   <optgroup key={group} label={group}>
@@ -1311,8 +1296,7 @@ export default function IntegrationsManager({
     }
     sections.push({
       id: "dashboard",
-      // A lighter integration has no page, only a tile (#916).
-      label: meta.lite ? "Tile" : "Page and tile",
+      label: "Page and tile",
       summary: summaries.dashboard,
       content: (
         <>
@@ -1598,17 +1582,8 @@ export default function IntegrationsManager({
                       </span>
                     )}
                     <span className="flex-1" />
-                    {/* Not for a lighter one with no page of its own (Caddy's
-                        metrics, a node exporter): there's nothing to open. */}
-                    {entry?.configured && !(SERVICE_META[i.type].lite && !leadsTo(i)) && (
-                      <Link
-                        href={integrationPath(i.id)}
-                        aria-label={SERVICE_META[i.type].lite ? `Open ${label} (opens in a new tab)` : `Open ${label}`}
-                        className={buttonClasses("ghost", "sm")}
-                        // A lighter integration has no page: Open leads to
-                        // the service itself, in a tab of its own (#755).
-                        {...(SERVICE_META[i.type].lite ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                      >
+                    {entry?.configured && (
+                      <Link href={integrationPath(i.id)} aria-label={`Open ${label}`} className={buttonClasses("ghost", "sm")}>
                         Open
                       </Link>
                     )}

@@ -5,7 +5,7 @@
 // the last hour or the last day. The chart answers a hover or the arrow keys
 // with every series' value at that moment, and says what it shows to a
 // screen reader.
-import { useCallback, useId, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useId, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { History, HistoryRange } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
 import { useMonitorIntegration } from "../actions";
@@ -239,11 +239,24 @@ export type HistoryChart = {
   binary?: boolean;
 };
 
-// An integration's recorded history as one or more charts, for the last
-// hour or the last day, refreshed each minute while the page is open.
-export function HistoryCharts({ charts, title = "Over time" }: { charts: HistoryChart[]; title?: string }) {
+// The panel an integration's recorded history is shown in, for the last hour
+// or the last day, refreshed each minute while the page is open: `children`
+// draws what came back, null until it has. `opens`: the range it starts on.
+// The day of one added moments ago holds a reading or none, so until there are
+// two the hour is shown, which fills first.
+export function HistoryPanel({
+  title = "Over time",
+  opens = "hour",
+  children,
+}: {
+  title?: string;
+  opens?: HistoryRange;
+  children: (history: History | null, range: HistoryRange) => ReactNode;
+}) {
   const integration = useMonitorIntegration();
-  const [range, setRange] = useState<HistoryRange>("hour");
+  const [picked, setPicked] = useState<HistoryRange | null>(null);
+  const [early, setEarly] = useState(false);
+  const range = picked ?? (early ? "hour" : opens);
   const [history, setHistory] = useState<History | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -251,12 +264,14 @@ export function HistoryCharts({ charts, title = "Over time" }: { charts: History
         const res = await fetch(`/api/monitor/${encodeURIComponent(integration)}/history?range=${range}`, { signal });
         if (!res.ok) return;
         const next = (await res.json()) as History;
-        if (!signal.aborted) setHistory(next);
+        if (signal.aborted) return;
+        if (range === "day" && picked === null && !Object.values(next.series).some((v) => v.filter((n) => n !== null).length > 1)) setEarly(true);
+        else setHistory(next);
       } catch {
         // The next poll tries again.
       }
     },
-    [integration, range]
+    [integration, range, picked]
   );
   usePolling(load, 60_000);
   // One Tab stop for Hour and 24 hours, on the one shown, and the arrows
@@ -276,7 +291,7 @@ export function HistoryCharts({ charts, title = "Over time" }: { charts: History
               type="button"
               data-rove-item
               aria-pressed={range === r}
-              onClick={() => setRange(r)}
+              onClick={() => setPicked(r)}
               className={`marks-chosen rounded-full px-2.5 py-1 transition-colors ${
                 range === r ? "bg-fg/10 font-medium text-ink-90" : "text-ink-55 hover:text-ink-85"
               }`}
@@ -287,29 +302,42 @@ export function HistoryCharts({ charts, title = "Over time" }: { charts: History
         </div>
       }
     >
-      <div className={`grid gap-x-8 gap-y-6 ${charts.length > 1 ? "lg:grid-cols-2" : ""}`}>
-        {charts.map((c) => (
-          <div key={c.title} className="flex min-w-0 flex-col gap-3">
-            {charts.length > 1 && <h3 className="text-sm font-medium text-ink-70">{c.title}</h3>}
-            {history && history.range === range ? (
-              <LineChart
-                label={c.title}
-                at={history.at}
-                format={c.format}
-                binary={c.binary}
-                series={c.metrics.map((m) => ({
-                  label: m.label,
-                  color: m.color,
-                  values: history.series[m.key] ?? history.at.map(() => null),
-                  ...(m.now !== undefined ? { now: m.now } : {}),
-                }))}
-              />
-            ) : (
-              <p className="flex h-40 items-center justify-center text-sm text-ink-50">Loading…</p>
-            )}
-          </div>
-        ))}
-      </div>
+      {children(history && history.range === range ? history : null, range)}
     </Section>
   );
+}
+
+// Charts side by side where there's room for two, each under its title when
+// there's more than one. `titled`: under it even when it's alone.
+export function ChartGrid({ charts, history, titled = false }: { charts: HistoryChart[]; history: History | null; titled?: boolean }) {
+  return (
+    <div className={`grid gap-x-8 gap-y-6 ${charts.length > 1 ? "lg:grid-cols-2" : ""}`}>
+      {charts.map((c) => (
+        <div key={c.title} className="flex min-w-0 flex-col gap-3">
+          {(titled || charts.length > 1) && <h3 className="text-sm font-medium text-ink-70">{c.title}</h3>}
+          {history ? (
+            <LineChart
+              label={c.title}
+              at={history.at}
+              format={c.format}
+              binary={c.binary}
+              series={c.metrics.map((m) => ({
+                label: m.label,
+                color: m.color,
+                values: history.series[m.key] ?? history.at.map(() => null),
+                ...(m.now !== undefined ? { now: m.now } : {}),
+              }))}
+            />
+          ) : (
+            <p className="flex h-40 items-center justify-center text-sm text-ink-50">Loading…</p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// An integration's recorded history as one or more charts.
+export function HistoryCharts({ charts, title }: { charts: HistoryChart[]; title?: string }) {
+  return <HistoryPanel title={title}>{(history) => <ChartGrid charts={charts} history={history} />}</HistoryPanel>;
 }

@@ -312,8 +312,7 @@ export function Integrations() {
           drag one by the grip at the bottom left of its card to put it
           anywhere, or use <strong>Move earlier</strong> and{" "}
           <strong>Move later</strong> in its settings&apos;{" "}
-          <strong>Page and tile</strong> section (<strong>Tile</strong> for a
-          lighter one, which has no page).
+          <strong>Page and tile</strong> section.
           Services you haven&apos;t connected wait in one row below the cards.
         </P>
         <P>
@@ -352,11 +351,18 @@ export function Integrations() {
           what&apos;s down (a server behind Traefik, a check, a drive), its
           card, the deck and the alert name the first three and count the
           rest, for admins alone: anyone else sees only how many, as a name
-          can be an address in your network. They have no page of their
-          own: <strong>Open</strong> takes you to the service itself, in a
-          new tab. Caddy and the node exporter have no page to open. The
-          full integrations are the ones people live in, with a page, the
-          detail and, for some, actions.
+          can be an address in your network.
+        </P>
+        <P>
+          A lighter integration&apos;s own page has every figure CtrlCenter
+          reads of it, what&apos;s playing on a media server, and each thing
+          it checks in words, with everything a problem is about rather than
+          the first three. Under them are the last 24 hours, or the last
+          hour: a chart of each figure that moved, and a line for those that
+          hardly did. <strong>Open</strong> at its top leads to the service
+          itself; Caddy and the node exporter have nothing there to open. The
+          full integrations are the ones people live in, with their lists,
+          the detail and, for some, actions.
         </P>
         <P>
           Traefik, Caddy and the node exporter are read from their

@@ -35,5 +35,5 @@ export const nextcloud = defineLite({
     { label: "Free space", from: "info", path: "$.ocs.data.nextcloud.system.freespace", where: ">= 0", format: "bytes" },
     { label: "Shares", from: "info", path: "$.ocs.data.nextcloud.shares.num_shares", format: "compact" },
   ],
-  health: [{ from: "info", path: "$.ocs.data.nextcloud.system.freespace", where: ">= 0", test: "< 1073741824", says: "Its disk has under 1 GiB free" }],
+  health: [{ from: "info", path: "$.ocs.data.nextcloud.system.freespace", where: ">= 0", test: "< 1073741824", says: "Its disk has under 1 GiB free", well: "Its disk has over 1 GiB free" }],
 });

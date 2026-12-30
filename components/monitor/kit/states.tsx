@@ -11,6 +11,10 @@ import { STATE_DOT, type ServiceState } from "../state";
 import { sayError, serviceTrouble, TIMED_OUT, troubleTitle } from "@/lib/service-errors";
 import { SERVICE_META, credentialWord, type ServiceId } from "@/lib/services/ids";
 
+// How often its page asks, in words: a lighter one's can be five minutes
+// (#1442).
+const every = (ms: number): string => (ms < 20_000 ? "few seconds" : ms < 60_000 ? `${Math.round(ms / 1000)} seconds` : ms < 120_000 ? "minute" : `${Math.round(ms / 60_000)} minutes`);
+
 // Can't be reached, and nothing to show from before. A service that answered
 // and turned the key or password down says so (#704): it is reachable. One
 // that asks no more with a refused key (Home Assistant, #651) says that,
@@ -26,6 +30,7 @@ export function OfflineState({
   settingsHref: string;
   service?: ServiceId;
 }) {
+  const again = `This page tries again every ${every(service ? SERVICE_META[service].liveMs : 30_000)}.`;
   const trouble = error ? serviceTrouble(error) : "unreachable";
   // Which of a user and a password was wrong, the service doesn't say.
   const word = !service ? "key or password" : SERVICE_META[service].credentials === "apiKey" ? credentialWord(service) : "username or password";
@@ -51,11 +56,11 @@ export function OfflineState({
           ? // Why it won't send it again is in the error above, once (#651's try-out).
             `${label} answered, and turned down the ${word}: change it in its settings, and CtrlCenter tries the new one.`
           : trouble === "refused"
-          ? `This page tries again every 30 seconds. ${label} answered, and turned down the ${word}: check it in its settings.`
+          ? `${again} ${label} answered, and turned down the ${word}: check it in its settings.`
           : error === TIMED_OUT
           ? // It may well be running, only slow (#1138).
-            `This page tries again every 30 seconds. CtrlCenter waits a few seconds for an answer: ${label} may be busy, or not running, or its address in its settings may be wrong.`
-          : `This page tries again every 30 seconds. Check that ${label} is running, and that the address and credentials in its settings are right.`}
+            `${again} CtrlCenter waits a few seconds for an answer: ${label} may be busy, or not running, or its address in its settings may be wrong.`
+          : `${again} Check that ${label} is running, and that the address and credentials in its settings are right.`}
       </p>
       <Link href={settingsHref} className={buttonClasses("ghost", "sm")}>
         Check the settings

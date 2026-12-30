@@ -15,7 +15,7 @@
 
 import type { Integration } from "./schema";
 import { isServiceConfigured, serviceFingerprint, SERVICES, type DetailData, type ServiceDefinition, type ServiceId } from "./services/registry";
-import { guardedBy, integrationLabels, SERVICE_META } from "./services/ids";
+import { alertConditionsOn, guardedBy, integrationLabels, isLiteType, LITE_HEALTH_CONDITION } from "./services/ids";
 import { getMonitorSnapshot, guardedClient, lastSnapshot } from "./monitor";
 import { resolveIntegration } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
@@ -23,7 +23,6 @@ import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
 import { log, errorReason } from "./log";
 import { globalSingleton } from "./singleton";
-import { INTEGRATIONS_PATH } from "./admin-nav";
 
 export type { DetailData };
 
@@ -44,8 +43,10 @@ export type DetailResultFor<K extends ServiceId> = {
   data: DetailData[K] | null;
   error: string | null;
   // When `data` was read (epoch ms), where that was before this read, which
-  // failed.
+  // failed; a lighter one's always, whose page shows its card's reading.
   readAt?: number;
+  // Whether a lighter one's health problems send alerts, as its page says.
+  alerts?: boolean;
 };
 
 // The discriminated union over every type, so switching on `service` narrows
@@ -54,15 +55,9 @@ export type DetailResult = {
   [K in ServiceId]: DetailResultFor<K>;
 }[ServiceId];
 
-// Where a lite integration's page address leads (#755): it has no page of
-// its own, so to the service itself, or to the list when it has no address a
-// browser can open, to its settings there. Undefined when the id isn't a
-// lite integration.
-export function liteIntegrationTarget(id: string, integrations: Integration[], apps: OpenableApp[] = []): string | undefined {
-  const integration = integrations.find((i) => i.id === id);
-  if (!integration || !SERVICE_META[integration.type].lite) return undefined;
-  return openAddress(integration, integrations, apps, expandEnvRefs) ?? `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}`;
-}
+// How long a lighter one's page waits for a reading that's due before it shows
+// the one at hand.
+const LITE_WAIT_MS = 3_000;
 
 // The last detail that came back from each integration, by its id, with the
 // fingerprint of the config that read it (#1138): a page opened or reloaded
@@ -100,8 +95,7 @@ export async function getServiceDetail(
   // One disconnected or turned off since takes what was kept of it along.
   for (const kept of lastDetails.keys())
     if (!integrations.some((i) => i.id === kept && isServiceConfigured(i))) lastDetails.delete(kept);
-  // A lite integration (#755) has no page, so no detail read.
-  if (!integration || !isServiceConfigured(integration) || SERVICE_META[integration.type].lite) return null;
+  if (!integration || !isServiceConfigured(integration)) return null;
   const head = {
     id,
     service: integration.type,
@@ -109,8 +103,16 @@ export async function getServiceDetail(
     actionsAllowed: integration.allowActions === true && actionsEnabled,
   };
   const openUrl = openAddress(integration, integrations, apps, expandEnvRefs);
-  const resolved = { ...resolveIntegration(integration), ...(openUrl ? { openUrl } : {}) };
   const base = { ...head, openUrl };
+  // A lighter one's page (#1442) is made from the reading its card shows, so
+  // the two agree, a page left open asks its service for nothing more, and a
+  // rate has the reading before it to go by.
+  if (isLiteType(integration.type)) {
+    const [entry] = await getMonitorSnapshot([integration], actionsEnabled, { waitMs: LITE_WAIT_MS });
+    const alerts = alertConditionsOn(integration).includes(LITE_HEALTH_CONDITION);
+    return { ...base, data: entry.data, error: entry.error, ...(entry.readAt ? { readAt: entry.readAt } : {}), alerts } as DetailResult;
+  }
+  const resolved = { ...resolveIntegration(integration), ...(openUrl ? { openUrl } : {}) };
   const fingerprint = serviceFingerprint(integration);
   const read = (data: unknown): DetailResult => {
     lastDetails.set(id, { fingerprint, data, at: Date.now() });

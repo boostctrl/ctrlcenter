@@ -17,7 +17,7 @@ import type { ChecklistRow } from "./security-checklist";
 import { GAVE_UP, TOO_MANY, type DeliveryEntry } from "./delivery-log-shape";
 import { DOCS_PLACES } from "./docs-site";
 import { checklistRowId } from "./nav";
-import { integrationPath, problemAt, PROBLEMS_HREF } from "./admin-nav";
+import { integrationPath, PROBLEMS_HREF } from "./admin-nav";
 
 export type OverviewLevel = "bad" | "warn" | "info";
 // `checks`: an app whose check passes on a proxy's error (#667); `alerts`:
@@ -181,8 +181,6 @@ export type OverviewFacts = {
         id: string;
         label: string;
         error: string | null;
-        // A lighter one, which has no page of its own.
-        lite?: boolean;
         trouble?: { tone: "down" | "warn"; message: string }[];
       }[]
     | null;
@@ -381,7 +379,7 @@ export function buildOverview(f: OverviewFacts): Overview {
   // judgement as the Integrations deck's list, so "healthy" here means the
   // deck's ring is green. Red is the deck's "Attention needed", amber what
   // it notes beside it. The fix is in the service, so the link is its page
-  // (#1400), or the deck for one that has none.
+  // (#1400).
   const troubled = connected
     .filter((i) => !i.error && i.trouble?.length)
     .map((i) => ({ ...i, level: (i.trouble?.some((t) => t.tone === "down") ? "bad" : "warn") as OverviewLevel }));
@@ -394,8 +392,8 @@ export function buildOverview(f: OverviewFacts): Overview {
       title: i.level === "bad" ? `${i.label} needs attention` : `${i.label} is worth a look`,
       detail: (i.trouble ?? []).map((t) => sentence(t.message)).join(" "),
       where: "Integrations",
-      action: i.lite ? "Open Integrations" : "Open integration",
-      href: i.lite ? problemAt(i.id) : integrationPath(i.id),
+      action: "Open integration",
+      href: integrationPath(i.id),
     });
   }
   const unhealthy = failing.length + troubled.filter((i) => i.level === "bad").length;

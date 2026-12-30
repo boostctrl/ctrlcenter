@@ -11,7 +11,7 @@ import { formatBytes, formatSpeed, formatUnraidUse, sizesWhole } from "@/lib/for
 import { INTEGRATIONS_PATH, integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
 import { countedElsewhere, liteStreams } from "@/lib/streams";
 import { guardVerdict } from "@/lib/vpn-guard";
-import { isLiteType, SERVICE_LABELS } from "@/lib/services/ids";
+import { SERVICE_LABELS } from "@/lib/services/ids";
 import { arraySetUp } from "@/lib/services/unraid-health";
 import { serviceTrouble } from "@/lib/service-errors";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
@@ -19,7 +19,6 @@ import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
 import { integrationTrouble, TROUBLE_ORDER, worstFirst, worthALook, type Trouble, type TroubleKind } from "./trouble";
 import { useViewerZone } from "@/components/PrefsProvider";
-import { useAppLink } from "@/components/useAppLink";
 
 // The Monitor's command deck (#520, after the health bar of #208 and #509):
 // the whole homelab read at once, before the eye reaches any one tile. A
@@ -151,11 +150,9 @@ function StatusCore({
 // `sums`: the integrations a total adds up, when it's two or more (#797). It
 // opens their cards, where it linked to the first's page, which said a part
 // of it. The ones it adds up, by id: not every one of their kinds, as one
-// not reporting the figure, or turned off, isn't in it. `newTab`: one
-// lighter service's, whose address is the service's own (#755), opens in a
-// tab of its own, as its card's Open does.
+// not reporting the figure, or turned off, isn't in it.
 // `note`: a line under the rest on how it was counted, never in its tone.
-type Vital = { label: string; value: string; sub?: string; note?: string; tone?: Tone; href: string; sums?: string[]; newTab?: true; trend?: number[] };
+type Vital = { label: string; value: string; sub?: string; note?: string; tone?: Tone; href: string; sums?: string[]; trend?: number[] };
 
 // The reading each total's trend line follows over the last hour (#530),
 // summed across the integrations of its type (the fullest pool for TrueNAS,
@@ -261,12 +258,9 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     snapshot.filter((e): e is Extract<MonitorEntry, { type: K }> => e.type === type && e.data !== null);
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   // Where a total leads: the page of the one it reads, or the cards of the
-  // ones it adds up when it's several. A lighter one has no page: its
-  // address leads to the service, in a new tab.
-  const opens = (entries: readonly MonitorEntry[]): Pick<Vital, "href" | "sums" | "newTab"> =>
-    entries.length > 1
-      ? { href: INTEGRATIONS_PATH, sums: entries.map((e) => e.id) }
-      : { href: page(entries[0].id), ...(isLiteType(entries[0].type) ? { newTab: true as const } : {}) };
+  // ones it adds up when it's several.
+  const opens = (entries: readonly MonitorEntry[]): Pick<Vital, "href" | "sums"> =>
+    entries.length > 1 ? { href: INTEGRATIONS_PATH, sums: entries.map((e) => e.id) } : { href: page(entries[0].id) };
   const out: Vital[] = [];
   // A right-now total (streams, speeds) counts only what answered this
   // time, and says how many didn't (#1136): a SABnzbd that stopped
@@ -527,9 +521,7 @@ export function vitalColumns(n: number): string {
   return n % 4 === 1 ? "sm:grid-cols-3" : "sm:grid-cols-3 xl:grid-cols-4";
 }
 
-// `newTab`: a lighter service's, whose address leads to the service itself,
-// as its total's and its card's Open do (#1103).
-type Problem = { tone: "down" | "warn"; message: string; source: string; href: string; newTab?: true };
+type Problem = { tone: "down" | "warn"; message: string; source: string; href: string };
 
 // Names in a sentence: "Radarr", "Radarr and TrueNAS", "Radarr, TrueNAS
 // and qBittorrent".
@@ -636,7 +628,6 @@ export function deckTrouble(
       message: t.message,
       source: t.entry.label,
       href: page(t.entry.id),
-      ...(isLiteType(t.entry.type) ? { newTab: true as const } : {}),
     })),
   };
 }
@@ -656,7 +647,6 @@ export default function CommandDeck({
   onShowProblems?: () => void;
   onShowSums?: (label: string, ids: string[]) => void;
 }) {
-  const appLink = useAppLink();
   const entries = snapshot.map((e) => ({
     label: e.label,
     state: serviceState(e),
@@ -797,11 +787,8 @@ export default function CommandDeck({
                         {body}
                       </button>
                     ) : (
-                      // A lighter service's own address opens as an app
-                      // does (#1407), a new tab said so.
-                      <Link href={v.href} className={look} {...(v.newTab ? appLink : {})}>
+                      <Link href={v.href} className={look}>
                         {body}
-                        {v.newTab && appLink.target && <span className="sr-only"> (opens in a new tab)</span>}
                       </Link>
                     )}
                   </li>
@@ -819,7 +806,6 @@ export default function CommandDeck({
               <Link
                 href={p.href}
                 className="flex items-center gap-3 px-6 py-3 transition-colors -outline-offset-2 hover:bg-fg/[0.03] lg:px-8"
-                {...(p.newTab ? appLink : {})}
               >
                 <span className={`shrink-0 ${TONE_TEXT[p.tone]}`}>
                   <Glyph name={p.tone === "down" ? "error" : "alert"} />
@@ -830,10 +816,7 @@ export default function CommandDeck({
                     <span className="sr-only">{p.tone === "down" ? "Critical: " : "Warning: "}</span>
                     {p.message}
                   </span>
-                  <span className="block text-xs text-ink-50">
-                    {p.source}
-                    {p.newTab && appLink.target && <span className="sr-only"> (opens in a new tab)</span>}
-                  </span>
+                  <span className="block text-xs text-ink-50">{p.source}</span>
                 </span>
                 <span className="shrink-0 text-ink-40">
                   <Glyph name="chevron" />

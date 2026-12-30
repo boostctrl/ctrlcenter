@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { LITE_CATALOG, LITE_IDS } from ".";
-import { liteDefinitionSchema, sayRule } from "./schema";
+import { liteDefinitionSchema, sayRule, sayWell } from "./schema";
 import { mapLiteSnapshot } from "../lite";
 import { parseLitePath, parseTest } from "../lite-path";
 import { parseSelector } from "../prometheus";
@@ -182,6 +182,16 @@ describe("a health rule's sentence", () => {
     );
     expect(quoting.length).toBeGreaterThan(0);
     for (const r of quoting) expect(r, `${r.id}: "${r.says}"`).toMatchObject({ test: expect.stringMatching(/^[^"']*[<>]=?\s*-?[\d.]+$|^[^"']*[=!]=\s*-?[\d.]+$/) });
+  });
+
+  // #1442: its page says it while nothing trips it.
+  it("says what's so while nothing trips it, in a sentence of its own or as none of what it counts", () => {
+    for (const id of LITE_IDS) for (const r of LITE_CATALOG[id].health) {
+      const counts = /^\{n\} .*\b(is|are|has|have|needs?)\b/.test(r.says);
+      expect(r.well !== undefined || counts, `${id}: "${r.says}" needs \`well\``).toBe(true);
+    }
+    expect(sayWell({ says: "{n} {drive is|drives are} failing" })).toBe("No drives are failing");
+    expect(sayWell({ says: "Blocking is off", well: "Blocking is on" })).toBe("Blocking is on");
   });
 
   it("picks the word by the number, and has a general form", () => {

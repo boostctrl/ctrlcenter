@@ -11,7 +11,7 @@ import type { InstanceOf, Integration, MediaSettings } from "../schema";
 import { canSeeMedia, feedsMedia } from "../media-access";
 import { getMonitorSnapshot, listedContainers, type MonitorEntry } from "../monitor";
 import { serviceState } from "../monitor-state";
-import { guardedBy, integrationLabels, SERVICE_META } from "../services/ids";
+import { guardedBy, integrationLabels } from "../services/ids";
 import { tileContent, type TileContent, type TileView } from "@/components/monitor/glances";
 import { hasUnwell, listOf, seesList, type ListContent, type ListExtra } from "@/components/monitor/lists";
 import { amberCounts, worthALook } from "@/components/monitor/trouble";
@@ -21,10 +21,6 @@ export type IntegrationTile = TileContent & {
   label: string;
   // Its Monitor detail page, for the admin only.
   href?: string;
-  // Where href leads is the service itself, in a tab of its own: a
-  // lighter integration's, which has no page here (#755), as its card's
-  // Open does (#1169).
-  newTab?: true;
   // The rows it is instead where the card is wide enough (#1232), for one set
   // to be a list whose viewer may read them.
   list?: ListContent;
@@ -49,13 +45,6 @@ export const viewOf = ({ who, can }: Access): TileView => {
   if (can.has("playing")) return can.has("health") ? "member" : "playing";
   return can.has("health") ? "health" : "public";
 };
-
-// Whether an integration's page is the service itself, in a tab of its own: a
-// lighter one's, with a web page of its own (#1169). Only while it has an
-// address to lead to: without one its page sends the admin to its settings,
-// here (#1169's review).
-export const opensService = (e: Pick<MonitorEntry, "id" | "type" | "configured">, integrations: readonly Integration[]): boolean =>
-  Boolean(e.configured && SERVICE_META[e.type].lite && (!SERVICE_META[e.type].noWebUi || integrations.find((i) => i.id === e.id)?.openUrl));
 
 // Whether a signed-out visitor may receive this widget at all.
 export const shownToGuests = (w: InstanceOf<"integration">): boolean => w.visibility === "public";
@@ -158,7 +147,6 @@ export async function integrationTiles(
       ...(warn ? { warn: true } : {}),
       label: labels[entry.id],
       ...(isAdmin ? { href: integrationPath(entry.id) } : {}),
-      ...(isAdmin && opensService(entry, integrations) ? { newTab: true as const } : {}),
     };
   }
   return out;

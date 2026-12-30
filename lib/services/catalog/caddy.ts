@@ -45,7 +45,7 @@ export const caddy = defineLite({
   // An upstream that restarts is down until its next health check.
   alertAfter: 2,
   health: [
-    { from: "metrics", metric: "caddy_config_last_reload_successful", test: "== 0", says: "Its last config reload failed" },
+    { from: "metrics", metric: "caddy_config_last_reload_successful", test: "== 0", says: "Its last config reload failed", well: "Its last config reload worked" },
     { ...UPSTREAMS_DOWN, test: "> 0", says: "{n} {upstream is|upstreams are} down", names: "{upstream}" },
   ],
 });

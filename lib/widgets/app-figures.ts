@@ -11,14 +11,14 @@ import type { Access } from "../permissions";
 import { RESPONSE_FIGURE, type AppItem, type Integration } from "../schema";
 import { serviceState } from "../monitor-state";
 import { sayError, serviceTrouble, troubleLine } from "../service-errors";
-import { SERVICE_META, integrationLabels } from "../services/ids";
+import { integrationLabels } from "../services/ids";
 import { tileShownTo } from "../visibility";
 import { within } from "../within";
 import { blankFigures, readFigures, shownKeys, type ShownFigure } from "@/components/monitor/figures";
 import { tileContent, withRest, type TileView } from "@/components/monitor/glances";
 import { amberWords, integrationTrouble, worthALook } from "@/components/monitor/trouble";
 import type { MonitorEntry } from "../monitor";
-import { integrationPath, integrationSettings, problemAt } from "../admin-nav";
+import { integrationPath, integrationSettings } from "../admin-nav";
 import { readEntries, viewOf } from "./integration-tiles";
 
 export type AppFigures = {
@@ -82,10 +82,8 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
   return { figures };
 }
 
-// A lighter one has no page (#916): what's wrong with it is on its card on the
-// Integrations page, where the Overview leads too.
-const detailsOf = (i: Integration, f: AppFigures): string =>
-  f.note !== undefined ? integrationSettings(i.id) : SERVICE_META[i.type].lite ? problemAt(i.id) : integrationPath(i.id);
+// Its settings while it can't be read, else its page.
+const detailsOf = (i: Integration, f: AppFigures): string => (f.note !== undefined ? integrationSettings(i.id) : integrationPath(i.id));
 
 // The row an app's card has for this viewer, with nothing said in it yet: none
 // when its figures aren't for them.

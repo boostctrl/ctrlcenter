@@ -19,6 +19,7 @@ here.
 - **A to-do list for the household** (#1438): add *To-do list* to a board for the shopping or the chores. Anyone signed in who sees the card adds to it and ticks things off, two at once too; a visitor reads it, and a kiosk shows what's left.
 - **System stats can show more** (#1234): the load average, the CPU's temperature, the network in and out, and the uptime, each switched on under *Shows* in the card's settings.
 - **Whole articles in Reading** (#1437): *Fetch full articles*, on a feed card, has CtrlCenter fetch a story's page when someone opens it and its feed has only a summary. It's off until you turn it on, and for members unless *Permissions* says otherwise.
+- **Every lighter integration has a page of its own** (#1442), as Sonarr and Unraid do: all its figures, each thing it checks in words, everything a problem is about, and its last 24 hours. Its card, tiles and alerts lead there, and *Open* on it leads to the service.
 
 ### Changed
 

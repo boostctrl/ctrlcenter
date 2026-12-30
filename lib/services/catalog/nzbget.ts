@@ -32,5 +32,5 @@ export const nzbget = defineLite({
     { label: "Left", from: "status", path: "$.result.RemainingSizeMB", format: "bytes", scale: 1024 ** 2 },
     { label: "In the queue", from: "groups", path: "$.result[*]", reduce: "count" },
   ],
-  health: [{ from: "status", path: "$.result.DownloadPaused", test: "== true", says: "Downloads are paused", warn: true }],
+  health: [{ from: "status", path: "$.result.DownloadPaused", test: "== true", says: "Downloads are paused", well: "Downloads aren't paused", warn: true }],
 });

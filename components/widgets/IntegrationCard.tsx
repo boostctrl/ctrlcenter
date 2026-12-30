@@ -21,7 +21,7 @@ export default function IntegrationCard({ tile, now }: { tile: IntegrationTile; 
   const { label, list, ...content } = tile;
   const face = <Complication label={label} fill {...content} />;
   if (!list) return face;
-  const rows = <IntegrationList label={label} list={list} href={tile.href} newTab={tile.newTab} now={now} />;
+  const rows = <IntegrationList label={label} list={list} href={tile.href} now={now} />;
   return wide ? (
     rows
   ) : (

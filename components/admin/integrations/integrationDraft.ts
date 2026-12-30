@@ -97,8 +97,8 @@ export function validateIntegration(d: IntegrationDraft, isNew: boolean): string
 
 // What *Address to open* says of itself (#1409): which button it's for, and
 // where that leads while it's empty, with whose address it is.
-export function openHint(meta: { label: string; lite?: boolean; noWebUi?: boolean }, at: { url: string; app?: string } | null): string {
-  const what = meta.lite ? "Where Open leads." : `Where Open ${meta.label}, on its page, leads.`;
+export function openHint(meta: { label: string; noWebUi?: boolean }, at: { url: string; app?: string } | null): string {
+  const what = `Where Open ${meta.label}, on its page, leads.`;
   if (!at) return `${what} ${meta.noWebUi ? `Empty, there's no such button: ${meta.label} has no website of its own.` : "Empty opens the address above."}`;
   if (at.app) return `${what} Empty opens your app ${at.app}, ${at.url}.`;
   let host = "";

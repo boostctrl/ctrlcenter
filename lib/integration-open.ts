@@ -1,5 +1,5 @@
-// Where an integration opens in a browser: its page's Open, a lighter one's
-// card and tile, and an "Open in Sonarr" in a report. One rule for them all
+// Where an integration opens in a browser: its page's Open, and an "Open in
+// Sonarr" in a report. One rule for them all
 // (#755, #1409). Safe on the client.
 import type { Integration } from "./schema";
 import { SERVICE_META, integrationLabels, type ServiceId } from "./services/ids";

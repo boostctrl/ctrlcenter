@@ -12,7 +12,6 @@ import { collectSecurityFacts, securityChecklist } from "./security-checklist";
 import { waitingInInbox } from "./discovery-server";
 import { openOutageStarts } from "./status-history";
 import { channelFacts } from "./channel-health";
-import { isLiteType } from "./services/ids";
 import { buildOverview, type Overview } from "./admin-overview";
 import { integrationTrouble, TROUBLE_ORDER } from "@/components/monitor/trouble";
 
@@ -55,7 +54,6 @@ export async function gatherOverview(config: Config, now = Date.now()): Promise<
             id: e.id,
             label: e.label,
             error: e.error,
-            lite: isLiteType(e.type),
             trouble: integrationTrouble(e, now)
               .sort((a, b) => TROUBLE_ORDER.indexOf(a.kind) - TROUBLE_ORDER.indexOf(b.kind))
               .map(({ tone, message }) => ({ tone, message })),

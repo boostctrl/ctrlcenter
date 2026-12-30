@@ -482,7 +482,7 @@ export const GLANCES: {
 // Whether a problem's line gives a figure already: it opens with the value,
 // and has the label's words in it, however many it counts.
 const wordsOf = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, ""));
-function saysFigure(text: string, value: string, label: string): boolean {
+export function saysFigure(text: string, value: string, label: string): boolean {
   if (!text.startsWith(`${value} `)) return false;
   const said = new Set(wordsOf(text));
   return wordsOf(label).every((w) => said.has(w));
@@ -618,6 +618,10 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
 // been recorded. One that never moved enough to see is no line: "7 up" all
 // day drew a rule across the card.
 const MOVED = 0.04;
+export function hasMoved(values: readonly number[]): boolean {
+  const top = Math.max(...values);
+  return top > 0 && top - Math.min(...values) >= top * MOVED;
+}
 
 // A figure's label over a day of it: "Queries in 24 hours, last 24 hours" said
 // it twice, and "Down, last 24 hours" read as an outage.
@@ -627,9 +631,7 @@ export function overADay({ label, value }: Pick<LiteSnapshot["fields"][number], 
 }
 
 function dayVisual({ day }: LiteSnapshot, label: string): GlanceVisual | undefined {
-  if (!day) return undefined;
-  const top = Math.max(...day.values);
-  if (top <= 0 || top - Math.min(...day.values) < top * MOVED) return undefined;
+  if (!day || !hasMoved(day.values)) return undefined;
   return { kind: "spark", values: day.values, said: `${label}, last ${day.hours === 1 ? "hour" : `${day.hours} hours`}` };
 }
 

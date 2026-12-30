@@ -51,7 +51,7 @@ export const pihole = defineLite({
   // themselves.
   alertAfter: 10,
   health: [
-    { from: "blocking", path: "$.blocking", test: '== "disabled"', says: "Blocking is off" },
-    { from: "blocking", path: "$.blocking", test: '== "failed"', says: "Blocking failed to start" },
+    { from: "blocking", path: "$.blocking", test: '== "disabled"', says: "Blocking is off", well: "Blocking is on" },
+    { from: "blocking", path: "$.blocking", test: '== "failed"', says: "Blocking failed to start", well: "Blocking is on" },
   ],
 });

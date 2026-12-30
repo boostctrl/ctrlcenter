@@ -130,9 +130,9 @@ describe("the card's own mark", () => {
     const details = async (who: "admin" | "member" | "visitor") => (await load([app({ figuresFor: "public" })], [sonarr], who)).a.details;
     expect(await details("admin")).toBe("/admin/integrations/sonarr");
     for (const who of ["member", "visitor"] as const) expect(await details(who)).toBeUndefined();
-    // A lighter one has no page: to its card in the list of what's wrong.
+    // A lighter one's too (#1442).
     answer({ type: "scrutiny", data: SNAPSHOTS.scrutiny, error: "Timed out" });
-    expect((await load([app({ integration: "scrutiny" })], [of("scrutiny")], "admin")).a.details).toBe("/admin/integrations?show=problems&at=scrutiny");
+    expect((await load([app({ integration: "scrutiny" })], [of("scrutiny")], "admin")).a.details).toBe("/admin/integrations/scrutiny");
     // With nothing to show, to its settings.
     answer({ data: null, error: "Couldn't connect" });
     expect((await load([app({ integration: "emby" })], [of("emby")], "admin")).a.details).toBe("/admin/integrations?edit=emby");

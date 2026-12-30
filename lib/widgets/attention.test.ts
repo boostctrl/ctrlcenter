@@ -113,14 +113,14 @@ describe("attentionLines", () => {
     ]);
   });
 
-  it("leads to where it's put right: its settings when it can't be read, else its page, or the list for a lighter one", () => {
+  it("leads to where it's put right: its settings when it can't be read, else its page", () => {
     const where = (e: MonitorEntry) => told([e], asWho("admin")).lines[0].href;
     expect(where(cut)).toBe("/admin/integrations?edit=plex");
     expect(where(entry("deluge", null, "Couldn't connect"))).toBe("/admin/integrations?edit=deluge");
     expect(where(entry("jellyfin", SNAPSHOTS.jellyfin, "Timed out"))).toBe("/admin/integrations?edit=jellyfin");
     expect(where(entry("qbittorrent", torrents(1)))).toBe("/admin/integrations/qbittorrent");
     const lite = everything.find((e) => SERVICE_META[e.type].lite && integrationTrouble(e, NOW).length > 0)!;
-    expect(where(lite)).toBe(`/admin/integrations?show=problems&at=${lite.id}`);
+    expect(where(lite)).toBe(`/admin/integrations/${lite.id}`);
   });
 
   it("marks a service's own alert, which goes ahead of an app that's down", () => {

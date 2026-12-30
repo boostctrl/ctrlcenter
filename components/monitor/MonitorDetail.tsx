@@ -7,7 +7,8 @@ import type { DetailResult } from "@/lib/monitor-detail";
 import { MonitorIntegrationContext, MonitorLabelContext } from "./actions";
 import IconTile from "@/components/IconTile";
 import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
-import { SERVICE_META } from "@/lib/services/ids";
+import { isLiteType, SERVICE_META } from "@/lib/services/ids";
+import type { LiteSnapshot } from "@/lib/services/registry";
 import { LiveDot, OfflineState, StaleNotice } from "./kit";
 import { detailLevel } from "./trouble";
 import { usePolling } from "@/components/usePolling";
@@ -33,6 +34,7 @@ import UnraidDetail from "./detail/UnraidDetail";
 import ProxmoxDetail from "./detail/ProxmoxDetail";
 import HomeAssistantDetail from "./detail/HomeAssistantDetail";
 import GluetunDetail from "./detail/GluetunDetail";
+import LiteDetail from "./detail/LiteDetail";
 
 // The client shell for a service's page (#208): the shared header
 // (breadcrumb, logo, name, status, #508) plus a poll of /api/monitor/[id]
@@ -131,7 +133,18 @@ function renderBody(result: DetailResult, refresh: () => void): ReactNode {
       return result.data && <UnifiDetail data={result.data} />;
     case "gluetun":
       return result.data && <GluetunDetail data={result.data} />;
+    // Every lighter integration's, made from its definition (#1442).
+    default:
+      return result.data && <LiteDetail service={result.service} data={result.data} alerts={result.alerts} />;
   }
+}
+
+// What the service is, and a lighter one's version (#1442): a full one's page
+// has its own among its figures.
+function subtitle(result: DetailResult): string {
+  const { label, tagline } = SERVICE_META[result.service];
+  const version = result.data && isLiteType(result.service) ? (result.data as LiteSnapshot).version : undefined;
+  return [result.label === label ? null : label, tagline, version ? `version ${version}` : null].filter(Boolean).join(" · ");
 }
 
 export default function MonitorDetail({ initial }: { initial: DetailResult }) {
@@ -218,7 +231,7 @@ export default function MonitorDetail({ initial }: { initial: DetailResult }) {
                 <span className="halo-room block truncate">{result.label}</span>
               </h1>
               <p className="text-sm text-ink-50">
-                {result.label === meta.label ? meta.tagline : `${meta.label} · ${meta.tagline}`}
+                {subtitle(result)}
               </p>
             </div>
           </div>

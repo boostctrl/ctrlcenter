@@ -232,7 +232,7 @@ describe("an integration's address to open", () => {
   it("says which button it's for, and where that leads while it's empty", () => {
     const sonarr = { label: "Sonarr" };
     expect(openHint(sonarr, { url: "https://tv.example.com", app: "TV" })).toBe("Where Open Sonarr, on its page, leads. Empty opens your app TV, https://tv.example.com.");
-    expect(openHint({ label: "Mealie", lite: true }, { url: "http://192.168.1.9:9925" })).toBe("Where Open leads. Empty opens http://192.168.1.9:9925.");
+    expect(openHint({ label: "Mealie" }, { url: "http://192.168.1.9:9925" })).toBe("Where Open Mealie, on its page, leads. Empty opens http://192.168.1.9:9925.");
     expect(openHint(sonarr, { url: "http://sonarr:8989" })).toBe("Where Open Sonarr, on its page, leads. Empty opens http://sonarr:8989, which your browser may not reach: give the address you open it at.");
     expect(openHint({ label: "Docker", noWebUi: true }, null)).toBe("Where Open Docker, on its page, leads. Empty, there's no such button: Docker has no website of its own.");
   });

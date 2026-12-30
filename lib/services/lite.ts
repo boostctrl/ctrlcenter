@@ -11,10 +11,10 @@
 // by the test route (#378, #711).
 
 import { createHash } from "node:crypto";
-import { formatBytes, formatSpeed } from "../format";
 import { log, hostOf, errorReason } from "../log";
 import { LITE_CATALOG, type LiteServiceId } from "./catalog";
-import { listNames, lowerFirst, sayRule, type LiteDefinition, type LiteFormat } from "./catalog/schema";
+import { listNames, lowerFirst, sayRule, type LiteDefinition } from "./catalog/schema";
+import { formatLiteValue, grouped } from "./lite-format";
 import { globalSingleton } from "../singleton";
 import {
   ServiceError,
@@ -64,6 +64,8 @@ export type LiteSnapshot = {
   // The health rules whose request didn't answer this time: neither
   // tripped nor clear.
   unread?: number[];
+  // The service's own version, where it says, for its page (#1442).
+  version?: string;
   // The headline's last day, for its card's line (#1441): put on as it's
   // read, from what the Monitor recorded (lib/monitor.ts).
   day?: DayLine;
@@ -72,75 +74,6 @@ export type LiteSnapshot = {
 export type LiteConfig = Pick<ResolvedIntegration, "id" | "url" | "username" | "password" | "apiKey" | "allowInsecureTls">;
 
 // --- Reading the replies -------------------------------------------------
-
-const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const fixed = (n: number, decimals: number) =>
-  new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
-
-// At most five characters, as a tile's badge holds whole: "9,876", "48k",
-// "98.8M", "988M". A count under ten thousand is grouped as a plain number
-// is, and above a hundred millions or billions drops its decimal ("987.7M"
-// was cut to "987.…", #1131's try-out).
-function compact(n: number): string {
-  const abs = Math.abs(n);
-  const unit = (v: number, u: string) => `${Math.abs(v) >= 99.95 ? Math.round(v) : v.toFixed(1)}${u}`;
-  if (abs >= 999_500_000) return unit(n / 1e9, "B");
-  if (abs >= 999_500) return unit(n / 1e6, "M");
-  if (abs >= 10_000) return `${Math.round(n / 1e3)}k`;
-  return grouped.format(Math.round(n));
-}
-
-// A rate a second, short enough for a card: "4.2", "130", "8.7k", "87k".
-// Thousands get a decimal before 10k, as compact's "8,660" is too wide.
-function perSecond(n: number, decimals?: number): string {
-  const abs = Math.abs(n);
-  if (abs < 10) return fixed(n, decimals ?? 1);
-  if (abs < 999.5 || abs >= 10_000) return compact(n);
-  return abs < 9_950 ? `${(n / 1e3).toFixed(1)}k` : `${Math.round(n / 1e3)}k`;
-}
-
-function bits(n: number): string {
-  const units = ["bps", "Kbps", "Mbps", "Gbps"];
-  let v = n;
-  let u = 0;
-  while (v >= 1000 && u < units.length - 1) {
-    v /= 1000;
-    u++;
-  }
-  return `${v >= 100 || u === 0 ? Math.round(v) : v.toFixed(1)} ${units[u]}`;
-}
-
-export function formatLiteValue(value: unknown, format: LiteFormat, decimals?: number, scale?: number): string | null {
-  if (value === undefined || value === null) return null;
-  // Numbers only (LITE_FORMATS): anything else reads as not reported.
-  const raw = asNumber(value);
-  if (raw === null) return null;
-  const n = raw * (scale ?? 1);
-  const d = decimals ?? 0;
-  switch (format) {
-    case "compact":
-      return compact(n);
-    case "percent":
-      return `${fixed(n, d)}%`;
-    case "ratio":
-      return `${fixed(n * 100, d)}%`;
-    case "bytes":
-      return formatBytes(Math.max(0, n));
-    case "rate":
-      return formatSpeed(Math.max(0, n));
-    case "bits":
-      return bits(Math.max(0, n));
-    case "ms":
-      return `${fixed(n, d)} ms`;
-    case "celsius":
-      return `${fixed(n, d)} °C`;
-    case "perSecond":
-      return `${perSecond(n, decimals)}/s`;
-    default:
-      return fixed(n, d);
-  }
-}
-
 
 type Source = {
   path?: string | string[];
@@ -385,7 +318,8 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
       : Math.min(1, Math.max(0, head.format === "percent" ? headNumber / 100 : headNumber));
   const id = def.probe.server === undefined ? undefined : readMeasure({ from: def.probe.from, path: def.probe.server }, replies);
   const server = typeof id === "string" ? id.trim().slice(0, 80) : "";
-  return { fields, share, trouble, ...readPlaying(def, replies), ...(server ? { server } : {}), ...(unread.length > 0 ? { unread } : {}) };
+  const version = versionOf(def, replies[def.probe.from]);
+  return { fields, share, trouble, ...readPlaying(def, replies), ...(server ? { server } : {}), ...(version ? { version } : {}), ...(unread.length > 0 ? { unread } : {}) };
 }
 
 // --- Counters read as rates (#818) -----------------------------------------
@@ -906,7 +840,14 @@ function firstSeries(metric: string, data: unknown) {
   return "error" in selector ? undefined : selectSeries(data, selector)?.[0];
 }
 
-// The version Test connection names: at a path, or in a label of a metric.
+// The version Test connection and its page name, without a tag's "v", as the
+// others read ("autobrr 1.93.0"); null when it doesn't say.
+function versionOf(def: LiteDefinition, data: unknown): string | null {
+  const version = probeVersion(def, data);
+  return typeof version === "string" ? version.trim().replace(/^v(?=\d)/, "").slice(0, 32) || null : null;
+}
+
+// Where it says so: at a path, or in a label of a metric.
 function probeVersion(def: LiteDefinition, data: unknown): unknown {
   const { version } = def.probe;
   if (version === undefined) return undefined;
@@ -1010,9 +951,8 @@ export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<P
         throw new ServiceError(notThis(def) + foundInstead(type, def, data));
       }
       if (def.probe.signedIn) await fetchRequest(def, cfg, def.probe.signedIn, holder);
-      const version = probeVersion(def, data);
-      // Without a tag's "v", as the others read: "autobrr 1.93.0".
-      const named = typeof version === "string" && version !== "" ? `${def.label} ${version.replace(/^v(?=\d)/, "").slice(0, 32)}` : def.label;
+      const version = versionOf(def, data);
+      const named = version ? `${def.label} ${version}` : def.label;
       const sign = def.probe.caution;
       if (sign?.metric.some((m) => firstSeries(m, data)) && !firstSeries(sign.unless, data)) caution = sign.says;
       return named + probeHost(def, data);

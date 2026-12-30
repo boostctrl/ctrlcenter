@@ -239,7 +239,8 @@ export const SERVICES: {
       type,
       {
         snapshot: (cfg: ResolvedIntegration) => getLiteSnapshot(type, cfg),
-        // No page of its own: the detail read is the tile's.
+        // Its page is made from this too, by way of the Monitor's cache
+        // (lib/monitor-detail.ts).
         detail: (cfg: ResolvedIntegration) => getLiteSnapshot(type, cfg),
         probe: (fields: ProbeFields) => probeLite(type, fields),
       },

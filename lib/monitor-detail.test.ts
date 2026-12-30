@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getServiceDetail, liteIntegrationTarget } from "./monitor-detail";
+import { getServiceDetail } from "./monitor-detail";
 import { getMonitorSnapshot } from "./monitor";
 import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
@@ -236,8 +236,6 @@ describe("an outage while the card has the newer reading", () => {
   });
 });
 
-// A lighter integration has no page (#755): no detail read, and its address
-// leads to the service, or to its settings when that isn't one to open.
 describe("a full integration's Open (#1409)", () => {
   it("leads to the matching app, over the address the server reads", async () => {
     const at = async (apps?: { name: string; url: string }[]) => (await getServiceDetail("sonarr", list(), false, apps))!.openUrl;
@@ -246,57 +244,34 @@ describe("a full integration's Open (#1409)", () => {
   });
 });
 
-describe("a lite integration", () => {
-  const pihole = integrationSchema.parse({ id: "dns", type: "pihole", url: "http://pi.hole/", apiKey: "k" });
-  it("has no detail, and leads to the service", async () => {
-    expect(await getServiceDetail("dns", [pihole], false)).toBeNull();
-    expect(liteIntegrationTarget("dns", [pihole])).toBe("http://pi.hole");
-    expect(liteIntegrationTarget("dns", [{ ...pihole, url: "pi.hole" }])).toBe("/admin/integrations?edit=dns");
-    expect(liteIntegrationTarget("sonarr", [integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://s" })])).toBeUndefined();
-    // The app people open, for the same service, over the address the
-    // server reads: by host, else by name, and only when it's the one.
-    const byHost = [{ name: "DNS", url: "http://pi.hole/admin/" }, { name: "Router", url: "http://192.168.1.1" }];
-    expect(liteIntegrationTarget("dns", [pihole], byHost)).toBe("http://pi.hole/admin/");
-    const byName = [{ name: "Pi-hole", url: "https://dns.home.lan/admin" }];
-    expect(liteIntegrationTarget("dns", [{ ...pihole, url: "http://pihole:80" }], byName)).toBe("https://dns.home.lan/admin");
-    // Another service on the same host, at another port, isn't it.
-    const neighbour = [{ name: "Old NAS", url: "http://pi.hole:9" }];
-    expect(liteIntegrationTarget("dns", [pihole], neighbour)).toBe("http://pi.hole");
-    const two = [...byName, { name: "pihole", url: "https://dns2.home.lan" }];
-    expect(liteIntegrationTarget("dns", [{ ...pihole, url: "http://pihole:80" }], two)).toBe("http://pihole");
-  });
-  // #1136: a second one's Open went to the app that was the first's.
-  it("leaves an app that's another integration's to it, whatever it's named", () => {
-    const second = integrationSchema.parse({ id: "dns2", type: "pihole", name: "Pi-hole 2", url: "http://10.0.0.6:8080", apiKey: "k" });
-    const unnamed = { ...second, name: "Pi-hole" };
-    const app = [{ name: "Pi-hole", url: "http://pi.hole/admin/" }];
-    expect(liteIntegrationTarget("dns", [pihole, second], app)).toBe("http://pi.hole/admin/");
-    expect(liteIntegrationTarget("dns2", [pihole, second], app)).toBe("http://10.0.0.6:8080");
-    expect(liteIntegrationTarget("dns2", [pihole, unnamed], app)).toBe("http://10.0.0.6:8080");
-    // Its kind's name says nothing where there are two of the kind.
-    const proxied = [{ name: "Pi-hole", url: "https://dns.home.lan/admin" }];
-    expect(liteIntegrationTarget("dns2", [pihole, second], proxied)).toBe("http://10.0.0.6:8080");
-    expect(liteIntegrationTarget("dns2", [pihole, second], [{ name: "Pi-hole 2", url: "https://dns2.home.lan" }])).toBe("https://dns2.home.lan");
+// #1442: a lighter integration's page is its card's own reading.
+describe("a lighter integration's page", () => {
+  const gatus = (over: Partial<Integration> = {}) => integrationSchema.parse({ id: "checks", type: "gatus", url: "http://gatus.local:8080", ...over });
+  const page = (over?: Partial<Integration>) => getServiceDetail("checks", [gatus(over)], true, [{ name: "Gatus", url: "https://status.example.com" }]);
+  const answers = (ok: boolean) =>
+    vi.stubGlobal("fetch", vi.fn(async () => (ok ? new Response(JSON.stringify([{ key: "home_router", name: "Router", group: "Home", results: [{ success: false }] }])) : new Response("", { status: 500 }))));
+
+  it("has the reading, when it was taken, where it opens, and whether its problems send an alert", async () => {
+    answers(true);
+    const detail = await page();
+    expect(detail).toMatchObject({ service: "gatus", label: "Gatus", error: null, openUrl: "https://status.example.com", alerts: false, data: { trouble: [{ text: "1 endpoint is failing", found: ["Home/Router"] }] } });
+    expect(detail!.readAt).toBeGreaterThan(0);
+    // The reading its card has, with nothing more asked of the service.
+    await getMonitorSnapshot([gatus()], false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(await page({ alertOn: ["health"] })).toMatchObject({ alerts: true });
   });
 
-  it("tells services that share a host by their paths", () => {
-    const at = (id: string, type: string, url: string) => integrationSchema.parse({ id, type, url });
-    const subs = [at("bazarr", "bazarr", "http://bazarr:6767"), at("sonarr", "sonarr", "https://home.lan/sonarr"), at("lidarr", "lidarr", "https://home.lan/lidarr/")];
-    const apps = ["Bazarr", "Sonarr", "Lidarr"].map((name) => ({ name, url: `https://home.lan/${name.toLowerCase()}` }));
-    // Another's host, but not its place.
-    expect(liteIntegrationTarget("bazarr", subs, apps)).toBe("https://home.lan/bazarr");
-    expect(liteIntegrationTarget("lidarr", subs, apps)).toBe("https://home.lan/lidarr");
-  });
-  // #818's try-out: Traefik's dashboard is a 404 without its slash.
-  it("keeps the slash a page's address ends in", () => {
-    const traefik = integrationSchema.parse({ id: "edge", type: "traefik", url: "http://traefik:8080/" });
-    expect(liteIntegrationTarget("edge", [traefik])).toBe("http://traefik:8080");
-    expect(liteIntegrationTarget("edge", [traefik], [{ name: "Traefik", url: "http://traefik:8080/dashboard/" }])).toBe("http://traefik:8080/dashboard/");
-  });
-  // #818's try-out: Caddy's Open showed a blank page, its metrics site's.
-  it("leads one with no page of its own to its settings, or to its app", () => {
-    const caddy = integrationSchema.parse({ id: "proxy", type: "caddy", url: "http://caddy:9180" });
-    expect(liteIntegrationTarget("proxy", [caddy])).toBe("/admin/integrations?edit=proxy");
-    expect(liteIntegrationTarget("proxy", [caddy], [{ name: "Caddy", url: "https://caddy.home.lan" }])).toBe("https://caddy.home.lan");
+  it("keeps the last one while the service doesn't answer, and says why", async () => {
+    vi.useFakeTimers();
+    try {
+      answers(true);
+      const first = await page();
+      answers(false);
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      expect(await page()).toMatchObject({ data: first!.data, readAt: first!.readAt, error: "HTTP 500" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

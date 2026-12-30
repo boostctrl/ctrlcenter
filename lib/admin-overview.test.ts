@@ -184,11 +184,11 @@ describe("the Overview (#591)", () => {
     expect(o.badges.integrations).toEqual({ text: "1 problem", level: "bad" });
   });
 
-  it("leads a lighter one, which has no page, to the deck's problems", () => {
+  it("leads to the page of the one that says so", () => {
     const o = buildOverview(
-      facts({ integrations: [{ id: "scrutiny", label: "Scrutiny", error: null, lite: true, trouble: [{ tone: "down", message: "1 drive failed" }] }] })
+      facts({ integrations: [{ id: "scrutiny", label: "Scrutiny", error: null, trouble: [{ tone: "down", message: "1 drive failed" }] }] })
     );
-    expect(o.attention[0]).toMatchObject({ action: "Open Integrations", href: "/admin/integrations?show=problems&at=scrutiny" });
+    expect(o.attention[0]).toMatchObject({ action: "Open integration", href: "/admin/integrations/scrutiny" });
   });
 
   it("puts every reason in one row, and an amber-only one as worth a look", () => {

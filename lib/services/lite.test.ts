@@ -4,7 +4,6 @@ import {
   fillBody,
   forgetLiteCounters,
   forgetLiteSessions,
-  formatLiteValue,
   getLiteSnapshot,
   isOlder,
   liteRateBook,
@@ -16,6 +15,7 @@ import {
   setLiteRateWarmup,
   setLiteSignOutGrace,
 } from "./lite";
+import { formatLiteValue } from "./lite-format";
 import { parsePrometheus } from "./prometheus";
 import { insecureHttpsRequest } from "./http";
 import { LITE_CATALOG } from "./catalog";

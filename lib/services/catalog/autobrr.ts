@@ -52,6 +52,7 @@ export const autobrr = defineLite({
       reduce: "sum",
       test: "> 0",
       says: "{n} {push|pushes} errored this week",
+      well: "No push has errored this week",
       warn: true,
     },
   ],

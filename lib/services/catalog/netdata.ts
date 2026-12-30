@@ -24,5 +24,5 @@ export const netdata = defineLite({
     { label: "Warnings", from: "info", path: "$.alarms.warning" },
     { label: "Hosts", from: "info", path: '$["hosts-available"]' },
   ],
-  health: [{ from: "info", path: "$.alarms.critical", test: "> 0", says: "{n} critical {alert|alerts}", pressing: true }],
+  health: [{ from: "info", path: "$.alarms.critical", test: "> 0", says: "{n} critical {alert|alerts}", well: "It has no critical alerts", pressing: true }],
 });

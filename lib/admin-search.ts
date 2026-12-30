@@ -211,7 +211,7 @@ function serviceFields(type: ServiceId): JumpField[] {
     { ...USERNAME, label: user },
     { ...ADDRESS, label: m?.urlLabel },
     { id: "alerts", section: true, words: "alerts alert notify", label: "Alerts" },
-    { id: "dashboard", section: true, words: "tile dashboard", label: m?.lite ? "Tile" : "Page and tile" },
+    { id: "dashboard", section: true, words: "tile dashboard", label: "Page and tile" },
   ];
 }
 

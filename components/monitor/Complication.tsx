@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useId } from "react";
-import { useAppLink } from "@/components/useAppLink";
 import { STATE_DOT, type ServiceState } from "./state";
 import type { GlanceVisual } from "./glances";
 import { DayStrip, SegmentBar, SegmentKey, Sparkline } from "./kit/charts";
@@ -26,7 +25,6 @@ export default function Complication({
   label,
   state,
   href,
-  newTab = false,
   fill = false,
   bare = false,
   center,
@@ -44,9 +42,6 @@ export default function Complication({
   // Where the tile leads; without one it's a plain tile (a public board tile,
   // #301).
   href?: string;
-  // href leads out, to the service itself, and opens as an app does (#1407):
-  // in a tab of its own unless the visitor chose the same one.
-  newTab?: boolean;
   // Fill its container (a board's grid cell) instead of sizing itself for
   // the Monitor face's flex rows.
   fill?: boolean;
@@ -70,7 +65,6 @@ export default function Complication({
 }) {
   const dim = state === "disabled" || state === "unconfigured";
   const labelId = useId();
-  const appLink = useAppLink();
   // Worth a look reads as stale does, amber; red and stale say it first.
   const amber = warn && !alert && state === "live";
   // A red tile's dot is red too, so what needs fixing never looks calmer
@@ -168,9 +162,8 @@ export default function Complication({
   // one run of text). A link is one already, and a bare one is framed by
   // its card.
   return href ? (
-    <Link href={href} className={className} {...(newTab ? appLink : {})}>
+    <Link href={href} className={className}>
       {body}
-      {newTab && appLink.target && <span className="sr-only"> (opens in a new tab)</span>}
     </Link>
   ) : bare ? (
     <div className={className}>{body}</div>

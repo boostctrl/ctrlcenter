@@ -1,9 +1,10 @@
 // Integration definitions (#755): a service described as data, run by one
 // engine (lib/services/lite.ts), so a new service is a short file in this
 // folder rather than a new client. A "lite" integration gets a tile, Test
-// connection, its health on the status ring and the Overview, and alerts;
-// it has no page of its own (a service that earns one becomes a full
-// integration, with its client in lib/services/).
+// connection, its health on the status ring and the Overview, alerts, and a
+// page made from its definition (#1442, components/monitor/detail/LiteDetail).
+// A service that earns more, its lists or its actions, becomes a full
+// integration, with its client in lib/services/.
 //
 // Pure data and its schema, safe to import from client components: the
 // admin form and the Monitor face read the labels and hints from here.
@@ -169,10 +170,15 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2
 // `known`: what tells one from the next where its name is a sentence that
 // changes with what's wrong, so the same trouble isn't alerted on again as
 // it gets better (an *arr's health check, by its source).
+// `well`: its sentence on the service's page while nothing trips it (#1442),
+// for one whose `says` doesn't put itself: "{n} checks are down" is "No checks
+// are down" by itself (sayWell; catalog.test.ts holds the rest to having one).
+// Two rules that read one thing share it.
 const health = z.object({
   ...measure,
   test,
   says: z.string().min(1).max(80),
+  well: z.string().min(1).max(80).optional(),
   names: z.union([nameParts, z.array(nameParts).min(1).max(3)]).optional(),
   known: nameParts.optional(),
   warn: z.boolean().default(false),
@@ -418,6 +424,9 @@ export function sayRule(says: string, n: string | number | null): string {
   const general = text.replace(/\s*\([^()]*\{n\}[^()]*\)/g, "").replaceAll("{n}", "some");
   return general.charAt(0).toUpperCase() + general.slice(1);
 }
+
+// The same rule while nothing trips it, on the service's page (#1442).
+export const sayWell = (rule: { says: string; well?: string }): string => rule.well ?? sayRule(rule.says, "No");
 
 // What a rule found, with which ones, for an admin alone (#1160): "2 servers
 // are down behind it: api@file, web@docker".

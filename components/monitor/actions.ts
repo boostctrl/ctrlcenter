@@ -45,6 +45,7 @@ export const useMonitorIntegration = () => useContext(MonitorIntegrationContext)
 // And what it's called ("qBittorrent", "Seedbox"), for what an action says
 // (#869); empty where nobody provides it, and the type's name is used.
 export const MonitorLabelContext = createContext("");
+export const useMonitorLabel = () => useContext(MonitorLabelContext);
 
 // Why an action didn't happen, in words (#869). The route passes on what
 // the service said, which is a bare "HTTP 404" when it refused the call.
@@ -184,7 +185,7 @@ export async function fetchDockerLogs(integration: string, container: string): P
 // moment and by its key too: "Restarted", and all of it, "Restarted plex".
 export function useMonitorAction(onActed?: () => void) {
   const integration = useMonitorIntegration();
-  const named = useContext(MonitorLabelContext);
+  const named = useMonitorLabel();
   const [busy, setBusy] = useState<ReadonlySet<string>>(NONE);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);

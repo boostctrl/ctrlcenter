@@ -367,9 +367,6 @@ describe("the totals with the lighter integrations", () => {
       value: "500",
       sub: "12% blocked\u00a0· last 24 hours",
       href: "/admin/integrations/pihole",
-      // Its address is Pi-hole's own: a tab of its own, as its card's Open
-      // (the try-out of #797).
-      newTab: true,
     });
     expect(vital([lite("pihole", { "Queries in 24 hours": 500, Blocked: 0 }, ["Blocking is off"])], "DNS queries")).toMatchObject({ sub: "Protection off", tone: "down" });
   });
@@ -430,7 +427,7 @@ describe("the totals with the lighter integrations", () => {
   it("leaves the count out with a Transmission, which counts seeding as active", () => {
     const sub = vital([qbit(1_000_000, 0, 1), lite("transmission", { Down: 1_000_000, Up: 0, Active: 5 })], "Downloads")!.sub;
     expect(sub).not.toContain("downloading");
-    expect(vital([lite("deluge", { Down: 0, Up: 0, Downloading: 0 })], "Downloads")).toMatchObject({ href: "/admin/integrations/deluge", newTab: true });
+    expect(vital([lite("deluge", { Down: 0, Up: 0, Downloading: 0 })], "Downloads")).toMatchObject({ href: "/admin/integrations/deluge" });
   });
 });
 
@@ -459,8 +456,6 @@ describe("where a total leads", () => {
   it("opens the page of the one it reads", () => {
     expect(library([arr("sonarr", "sonarr")])).toMatchObject({ href: "/admin/integrations/sonarr" });
     expect(library([arr("sonarr", "sonarr")])!.sums).toBeUndefined();
-    // A page of CtrlCenter's own, in the same tab.
-    expect(library([arr("sonarr", "sonarr")])!.newTab).toBeUndefined();
     // One answering, one not: it reads the one.
     expect(library([arr("sonarr", "sonarr"), { ...arr("radarr", "radarr"), data: null, error: "Couldn't connect" } as MonitorEntry])).toMatchObject({
       href: "/admin/integrations/sonarr",
@@ -498,20 +493,20 @@ describe("where a total leads", () => {
   });
 
   // #1081: a lighter one's week is a number, already counted.
-  it("counts Lidarr's week with the others', and opens Lidarr itself when it's alone", () => {
+  it("counts Lidarr's week with the others', and opens Lidarr's page when it's alone", () => {
     const lidarr = (grabbed: number | null, imported: number | null) => {
       const field = (label: string, number: number | null) => ({ label, value: number === null ? null : String(number), number });
       return { id: "lidarr", type: "lidarr", label: "Lidarr", ...status, data: { fields: [field("Imported this week", imported), field("Grabbed this week", grabbed)], share: null, trouble: [] } } as unknown as MonitorEntry;
     };
     const grabbed = { ...arr("sonarr", "sonarr"), data: { upcoming: [], recent: [], health: [], week: [{ event: "grabbed", at: 0 }] } } as unknown as MonitorEntry;
     expect(library([grabbed, lidarr(2, 3)])).toMatchObject({ value: "6", sums: ["sonarr", "lidarr"] });
-    expect(library([lidarr(2, 3)])).toMatchObject({ value: "5", newTab: true, sub: "grabbed or imported this week" });
+    expect(library([lidarr(2, 3)])).toMatchObject({ value: "5", href: "/admin/integrations/lidarr", sub: "grabbed or imported this week" });
     expect(library([lidarr(0, 0)])).toMatchObject({ value: "0", sub: "grabbed or imported this week" });
     // One that answered, but not for its week, isn't left out without a word.
     for (const unsaid of [lidarr(null, null), lidarr(2, null), lidarr(null, 3)]) {
       expect(library([grabbed, unsaid])).toMatchObject({ value: "1", sub: "grabbed or imported this week · 1 not counted", href: "/admin/integrations/sonarr" });
     }
-    expect(library([lidarr(null, null)])).toMatchObject({ value: "–", sub: "Couldn't read this week", newTab: true });
+    expect(library([lidarr(null, null)])).toMatchObject({ value: "–", sub: "Couldn't read this week", href: "/admin/integrations/lidarr" });
   });
 });
 

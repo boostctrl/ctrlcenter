@@ -1,13 +1,6 @@
-import { afterEach, describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import type { OpenApps } from "@/lib/open-apps";
 import Complication from "./Complication";
-
-let openApps: OpenApps = "new-tab";
-vi.mock("@/components/PrefsProvider", () => ({ useOpenApps: () => openApps }));
-afterEach(() => {
-  openApps = "new-tab";
-});
 
 // A Monitor tile, as a screen reader meets it (#518): the service's name
 // before its numbers, and a stale read said in words, not only by the
@@ -16,18 +9,6 @@ const tile = (state: "live" | "stale") =>
   render(<Complication label="Sonarr" state={state} href="/admin/integrations/sonarr" center="14" caption="this week" lines={["Severance"]} />);
 
 describe("Complication", () => {
-  // #1407's try-out: a Pi-hole tile kept to a new tab, whatever was chosen.
-  it("opens the service itself where apps open", () => {
-    const pihole = <Complication label="Pi-hole" state="live" newTab href="https://pihole.example" center="14" caption="" lines={[]} />;
-    const { unmount } = render(pihole);
-    expect(screen.getByRole("link", { name: /opens in a new tab/ }).getAttribute("target")).toBe("_blank");
-    unmount();
-    openApps = "same-tab";
-    render(pihole);
-    expect(screen.getByRole("link").getAttribute("target")).toBeNull();
-    expect(screen.getByRole("link").textContent).not.toContain("new tab");
-  });
-
   it("reads the service's name first", () => {
     tile("live");
     const link = screen.getByRole("link");
