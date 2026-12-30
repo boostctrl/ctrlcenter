@@ -178,16 +178,18 @@ export function NotTheirs({ pub, current }: { pub: PublicConfig; current: string
 // held: they've been saved since, or it was a while ago.
 export function NothingToTry() {
   return (
-    <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
-      <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
-        <h1 className="text-2xl font-bold">Nothing to try out</h1>
-        <p className="text-sm text-ink-80">
-          There are no unsaved permissions to look at the site with. They&apos;re kept for half an hour, or until you save them or sign out.
-        </p>
-        <Link href="/admin/people?view=permissions" className={`${buttonClasses("primary")} inline-flex min-h-11 items-center self-start`}>
-          Open Permissions
-        </Link>
-      </div>
-    </main>
+    <SitePage width="text">
+      <EmptyState
+        as="h1"
+        title="Nothing to try out"
+        action={
+          <Link href="/admin/people?view=permissions" className={buttonClasses("primary", "sm")}>
+            Open Permissions
+          </Link>
+        }
+      >
+        There are no unsaved permissions to look at the site with. They&apos;re kept for half an hour, or until you save them or sign out.
+      </EmptyState>
+    </SitePage>
   );
 }
