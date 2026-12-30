@@ -2220,6 +2220,11 @@
 
 /* Weather emoji: white glyphs (☁️, 🌫️, ❄️) vanish on the pale light surface, so
    give them a soft slate outline in light mode only (#270). */
+/* Never what's pressed: its shadow puts it over a link that covers its card,
+   and a press on a day's sky did nothing (#1252). */
+.wx-icon {
+  pointer-events: none;
+}
 .theme-light .wx-icon {
   filter: drop-shadow(0 1px 1px rgba(var(--shadow-tint), 0.45))
     drop-shadow(0 0 1px rgba(var(--shadow-tint), 0.35));

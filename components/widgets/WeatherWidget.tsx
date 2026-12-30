@@ -219,7 +219,18 @@ function Day({ date, code, max, min, precipProbabilityMax: rain, today, tight }:
         <span className={`text-xs whitespace-nowrap ${today ? "text-ink-90" : "text-ink-60"}`}>
           {today ? "Today" : formatInZone(new Date(`${date}T12:00:00Z`), "UTC", { weekday: "short" })}
         </span>
-        {rain !== null && <Rain chance={rain} className={`text-[length:calc(11px*var(--text-grow))] ${tight ? "@min-[16.5rem]:order-last" : "@min-[14.5rem]:order-last"}`} />}
+        {/* Smaller where seven share a narrow row, as the hours' is. */}
+        {rain !== null && (
+          <Rain
+            chance={rain}
+            className={
+              tight
+                ? "@max-[20rem]:gap-px @max-[20rem]:text-[length:calc(10px*var(--text-grow))] @min-[16.5rem]:order-last @min-[20rem]:text-[length:calc(11px*var(--text-grow))]"
+                : "text-[length:calc(11px*var(--text-grow))] @min-[14.5rem]:order-last"
+            }
+            drop={tight ? "@max-[20rem]:size-[7px]" : ""}
+          />
+        )}
       </span>
       <span className="wx-icon text-xl leading-7" aria-hidden>
         {weatherCodeToIcon(code)}
