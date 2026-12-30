@@ -161,6 +161,7 @@ what you changed under Permissions doesn't carry back.
 - **A theme's colors show in a high-contrast mode of your system** (#1371): the palettes' samples in the theme builder and Admin → Themes were blank, as was the accent beside a theme's name.
 - **The theme builder's notes and values can be read on a phone** (#1371): what's under a slider or a wallpaper, and a color's code, were 10 pixels tall.
 - **The setup remembers each step when you go Back** (#1371): what you saved was shown as before, and the addresses you had pasted were gone.
+- **A header card with a set height keeps its whole shadow** (#1371) on a board with narrow gaps, where it was cut straight across.
 
 ### Security
 

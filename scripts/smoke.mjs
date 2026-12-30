@@ -4034,9 +4034,22 @@ async function sizedCells(ctx) {
         const tiles = cell.querySelector(":scope > section > .widget-tiles");
         const clip = cell.querySelector(":scope > .widget-clip");
         const heading = tiles?.previousElementSibling;
+        // The header card at a height far under its content's.
+        const own = clip?.querySelector(":scope > .glass-card.overflow-hidden");
+        let short = null;
+        if (own) {
+          const height = cell.style.height;
+          cell.style.height = "60px";
+          short = { cell: rect(cell), card: rect(own) };
+          cell.style.height = height;
+          own.classList.remove("overflow-hidden");
+          short.uncut = getComputedStyle(clip).overflowY;
+          own.classList.add("overflow-hidden");
+        }
         return {
           bleed,
           sized: cell.classList.contains("widget-sized"),
+          short,
           ...rect(cell),
           marks: ["top", "foot"].filter((end) => cell.querySelector(`:scope > .more-mark[data-end="${end}"]`)?.checkVisibility()).join(),
           cardRect: card ? rect(card) : null,
@@ -4075,10 +4088,14 @@ async function sizedCells(ctx) {
     // A card set taller than its content fills its cell down to the bottom.
     if (!parking.sized || !parking.cardRect || Math.abs(parking.cardRect.bottom - parking.bottom) > 1 || parking.card.scrolls)
       throw new Error(`the short notes card doesn't fill its 300px cell: card ${JSON.stringify(parking.cardRect)}, cell bottom ${parking.bottom}`);
-    // The header card's cell never clips; the box inside it does, standing
-    // off the cell by the bleed above and below and 16px beside.
-    if (header.sized || header.overflow !== "visible" || !header.clip || header.clip.overflow !== "clip")
-      throw new Error(`the header card's cell is ${header.overflow} with clip box ${JSON.stringify(header.clip)}`);
+    // The header card's cell never clips, nor does the box inside it, which
+    // stands off the cell by the bleed above and below and 16px beside: the
+    // card cuts its own rows, and a clip there cut its shadow (#1371). A
+    // centered card that doesn't cut its own is clipped.
+    if (header.sized || header.overflow !== "visible" || !header.clip || header.clip.overflow !== "visible" || header.short?.uncut !== "clip")
+      throw new Error(`the header card's cell is ${header.overflow} with clip box ${JSON.stringify(header.clip)}, ${header.short?.uncut} round a card that isn't cut`);
+    if (header.short.card.top < header.short.cell.top - 1 || header.short.card.bottom > header.short.cell.bottom + 1)
+      throw new Error(`the header card runs past its 60px cell: ${JSON.stringify(header.short)}`);
     const hb = parseInt(header.bleed, 10);
     const clipWant = { top: header.top - hb, bottom: header.bottom + hb, left: header.left - 16, right: header.right + 16 };
     for (const [side, want] of Object.entries(clipWant))
@@ -4274,10 +4291,13 @@ async function webkitSizedCells() {
       if (!parking.card || parking.card.scrolls || parking.card.tabindex !== null)
         throw new Error(`the short notes card took a Tab stop: ${JSON.stringify(parking.card)}`);
       if (!apps.tiles || apps.tiles.tabindex) throw new Error(`the tile box took a Tab stop although its tiles are focusable: ${JSON.stringify(apps.tiles)}`);
-      // The header card's cell never clips; the box inside it does, standing
-      // off the cell by the bleed above and below and 16px beside (#354).
-      if (header.sized || header.overflow !== "visible" || header.clip?.overflow !== "clip" || !header.innerCard)
+      // The header card's cell never clips, nor does the box inside it, which
+      // stands off the cell by the bleed above and below and 16px beside
+      // (#354): the card cuts its own rows, at any height (#1371).
+      if (header.sized || header.overflow !== "visible" || header.clip?.overflow !== "visible" || !header.innerCard)
         throw new Error(`the header card's cell is ${header.overflow} with clip box ${JSON.stringify(header.clip)}`);
+      if (header.short.card.top < header.short.cell.top - 1 || header.short.card.bottom > header.short.cell.bottom + 1)
+        throw new Error(`the header card runs past its 60px cell: ${JSON.stringify(header.short)}`);
       const clipWant = { top: header.top - header.bleed, bottom: header.bottom + header.bleed, left: header.left - 16, right: header.right + 16 };
       for (const [side, want] of Object.entries(clipWant))
         if (Math.abs(header.clip[side] - want) > 1) throw new Error(`the clip box's ${side} is ${header.clip[side]}, not ${want}`);
@@ -4390,8 +4410,8 @@ async function webkitSizedCells() {
       if (!shrunk.ok) throw new Error(`cut short again, the card has no Tab stop: ${JSON.stringify(shrunk.state)}`);
 
       // The header card's shadow below the card (#354): the strip between the
-      // card's bottom and the clip box's bottom, as is, with the clip lifted
-      // and with the shadow removed — each style swap rendered by one frame.
+      // card's bottom and the clip box's bottom, as is and with the shadow
+      // removed, a frame after the style's swap.
       await page.evaluate(() => window.scrollTo(0, 0));
       await untilFrame(page);
       await page.screenshot({ path: path.join(OUT, `webkit-board-${scheme}.png`), fullPage: true });
@@ -4403,28 +4423,21 @@ async function webkitSizedCells() {
       };
       const shot = (name) => page.screenshot({ path: path.join(OUT, `webkit-header-strip-${name}-${scheme}.png`), clip: strip });
       const asIs = await shot("asis");
-      let tag = await page.addStyleTag({ content: ".widget-centered > .widget-clip { overflow: visible !important; }" });
-      await untilFrame(page);
-      const unclipped = await shot("unclipped");
-      await tag.evaluate((el) => el.remove());
       // Without its transition: a card eases its shadow over 0.3 s, so a
       // frame later the shadow was only part gone, and the difference came
       // out near nothing in the dark, where it's faint (#989).
-      tag = await page.addStyleTag({ content: ".widget-centered .glass-card { box-shadow: none !important; transition: none !important; }" });
+      const tag = await page.addStyleTag({ content: ".widget-centered .glass-card { box-shadow: none !important; transition: none !important; }" });
       await untilFrame(page);
       const noShadow = await shot("noshadow");
       await tag.evaluate((el) => el.remove());
       const vsNoShadow = await meanDiff(page, asIs, noShadow);
-      const vsUnclipped = await meanDiff(page, asIs, unclipped);
       if (!(vsNoShadow > 0.5))
         throw new Error(`the header card's shadow isn't drawn below the card: mean pixel difference ${vsNoShadow.toFixed(2)} with the shadow removed (strip ${JSON.stringify(strip)})`);
-      if (!(vsUnclipped < 0.05))
-        throw new Error(`the header card's shadow is cut at the cell edge: mean pixel difference ${vsUnclipped.toFixed(3)} with the clip lifted`);
       console.log(
         `ok    WebKit (${scheme}): the cut-off card is a named Tab stop (press ${presses}) that scrolls from the keyboard, ` +
           `${homes > 1 ? "Home took a second press, after WebKit's scroll cut the first short; " : ""}` +
           `drops the stop grown to fit (${grown.ms} ms) and takes it back cut short (${shrunk.ms} ms; sweep of ${sweep} presses); ` +
-          `the header card's shadow survives its clip box (pixel difference ${vsNoShadow.toFixed(2)} without it, ${vsUnclipped.toFixed(3)} unclipped); ` +
+          `the header card's shadow is drawn below it (pixel difference ${vsNoShadow.toFixed(2)} without it); ` +
           `${Math.round((Date.now() - t0) / 1000)} s`
       );
     } catch (e) {
@@ -4454,8 +4467,16 @@ function measureCells(page) {
       const tiles = cell.querySelector(":scope > section > .widget-tiles");
       const clip = cell.querySelector(":scope > .widget-clip");
       const inner = clip?.querySelector(".glass-card");
+      let short = null;
+      if (inner) {
+        const height = cell.style.height;
+        cell.style.height = "60px";
+        short = { cell: rect(cell), card: rect(inner) };
+        cell.style.height = height;
+      }
       return {
         bleed,
+        short,
         sized: cell.classList.contains("widget-sized"),
         overflow: getComputedStyle(cell).overflowY,
         ...rect(cell),

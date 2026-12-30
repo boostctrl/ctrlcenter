@@ -3295,6 +3295,12 @@ h3,
       overflow: hidden;
       overflow: visible clip;
     }
+    /* The header card takes the height it's given and cuts its own rows, so
+       there's nothing here to clip but its shadow, which a gap narrower than
+       that reaches cut square at the foot (#1371). */
+    .widget-centered > .widget-clip:has(> .glass-card.overflow-hidden) {
+      overflow: visible;
+    }
   }
   /* Drawn from the scene colors rather than the raw accent: on the light
      surface those are the accent deepened and saturated (lib/theme-paint.ts),
