@@ -1,7 +1,7 @@
 // Shared Open-Meteo weather fetch + presentation helpers. Used both server-side
 // (to render the admin-default location into the initial HTML) and client-side
 // (to re-fetch when a visitor's detected/overridden location differs).
-import { log, hostOf, errorReason } from "./log";
+import { readAnswered, readFailed } from "./failure-log";
 import { timeOfDay, timeString, type TimeFormat } from "./datetime";
 import { fetchWithTimeout } from "./fetch-body";
 
@@ -60,10 +60,11 @@ export async function fetchWeather(
       timeoutMs()
     );
     if (!res.ok) {
-      log.warn("weather fetch failed", { host: hostOf(url), status: res.status });
+      readFailed("weather", url, new Error(`HTTP ${res.status}`));
       return null;
     }
     const data = await res.json();
+    readAnswered("weather", url);
     const current = data.current;
     if (!current) return null;
     // Guard the fields like fetchForecast does: bail if the API omits a required
@@ -86,7 +87,7 @@ export async function fetchWeather(
     };
   } catch (e) {
     if (signal?.aborted) return null;
-    log.warn("weather fetch error", { host: hostOf(url), reason: errorReason(e) });
+    readFailed("weather", url, e);
     return null;
   }
 }
@@ -252,10 +253,11 @@ export async function fetchForecast(
       timeoutMs()
     );
     if (!res.ok) {
-      log.warn("forecast fetch failed", { host: hostOf(url), status: res.status });
+      readFailed("forecast", url, new Error(`HTTP ${res.status}`));
       return null;
     }
     const data = await res.json();
+    readAnswered("forecast", url);
     const current = data.current;
     const h = data.hourly;
     const d = data.daily;
@@ -322,7 +324,7 @@ export async function fetchForecast(
     };
   } catch (e) {
     if (signal?.aborted) return null;
-    log.warn("forecast fetch error", { host: hostOf(url), reason: errorReason(e) });
+    readFailed("forecast", url, e);
     return null;
   }
 }

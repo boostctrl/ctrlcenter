@@ -50,6 +50,7 @@ here.
 
 ### Fixed
 
+- **A service that's off no longer fills the server's log** (#1497): it's said when it stops answering, once an hour while that lasts, and when it's back. Feeds, calendars and the weather too. `LOG_LEVEL=debug` still says every try.
 - **Tautulli's and Gotify's icons show again** (#1370), and those of 15 others whose drawing a browser couldn't use, in place of a letter.
 - **Reading, and a feed card with pictures**, no longer keep an empty column where none of a feed's pictures load (#1257).
 - **A theme's preview in Admin shows its wallpaper** (#1480), and its scene around the sample card. A new theme says the number it gets where its name is taken, and, signed out, your settings say a change is kept.

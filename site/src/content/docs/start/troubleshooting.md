@@ -9,7 +9,17 @@ To see what CtrlCenter is doing, read its log:
 docker logs --tail 100 ctrlcenter
 ```
 
-For more detail, add `LOG_LEVEL=debug` to the `environment:` list in your Compose file (putting it in `.env` alone does nothing), then run `docker compose up -d`.
+Something CtrlCenter reads that doesn't answer, such as a service that's off, is in the log when it stops and once an hour while it lasts, not at every try:
+
+| The line | What it means |
+| --- | --- |
+| `service fetch error host=nas.lan:8989 reason=Connection refused` | It stopped answering, or fails for another reason than before |
+| `service still failing host=nas.lan:8989 reason=Connection refused failures=118 for=3h` | It's still failing, three hours on: 118 times since its last line |
+| `service answers again host=nas.lan:8989 after=3h 12m` | It's back, after that long |
+
+The first word says what was read: a `service` is an integration, and a `feed`, a `calendar`, the `weather` and its `forecast` are said the same way.
+
+For more detail, and a line for every try, add `LOG_LEVEL=debug` to the `environment:` list in your Compose file (putting it in `.env` alone does nothing), then run `docker compose up -d`.
 
 ## Every page says "CtrlCenter couldn't load" or "Internal Server Error"
 

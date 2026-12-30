@@ -31,7 +31,7 @@ import {
 import { containerHealth, type ContainerHealth } from "./portainer";
 import { UNRAID_DOCUMENTS, UNRAID_NOTICE_LIMIT, type UnraidDocument } from "./unraid-queries";
 import { crashedVms, diskState } from "./unraid-health";
-import { log, hostOf } from "../log";
+import { readAnswered, readFailed } from "../failure-log";
 import { isPlainHttp } from "../urls";
 
 export type UnraidConfig = { url: string; apiKey: string; allowInsecureTls?: boolean };
@@ -244,7 +244,7 @@ function refusal(e: GraphqlError, doc: UnraidDocument, base: string): ServiceErr
     return new UnraidRefused(`The API key can't ${PART[doc]}: ${WRITES.has(doc) ? GIVE.write : GIVE.read}`);
   }
   if (code === "GRAPHQL_VALIDATION_FAILED" || /^Cannot query field|^Unknown (argument|type)/.test(message)) {
-    log.warn("unraid api lacks a field", { host: hostOf(base), document: doc, reason: message.slice(0, 200) });
+    readFailed(`unraid ${doc}`, base, new Error(message.slice(0, 200)));
     return new UnraidLacks("This Unraid's API is older than CtrlCenter reads: update Unraid, or the Unraid Connect plugin");
   }
   // A redirect turned the POST into a GET without its query: from an http
@@ -338,7 +338,10 @@ async function graphql<T extends Record<string, unknown>>(
   const data = body.data && typeof body.data === "object" && !Array.isArray(body.data) ? (body.data as T) : null;
   // An action's any error is its failure: none of it is optional.
   const failed = errors.length > 0 && (WRITES.has(doc) || Object.values(data ?? {}).some((v) => v === null));
-  if (data && !failed) return data;
+  if (data && !failed) {
+    readAnswered(`unraid ${doc}`, base);
+    return data;
+  }
   if (errors.length > 0) throw refusal(errors[0], doc, base);
   throwForStatus({ status, ok });
   throw new ServiceError(NOT_API);

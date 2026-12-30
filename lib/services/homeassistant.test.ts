@@ -33,7 +33,7 @@ import {
 import { ServiceError } from "./http";
 import { entryIssue, haProblemList, haTrouble, unreadLine } from "./homeassistant-health";
 
-vi.mock("../log", () => ({ log: { warn: vi.fn(), info: vi.fn() }, hostOf: (u: string) => u, errorReason: (e: unknown) => String(e) }));
+vi.mock("../log", () => ({ log: { warn: vi.fn(), info: vi.fn(), debug: vi.fn() }, hostOf: (u: string) => u, errorReason: (e: unknown) => String(e) }));
 
 // Home Assistant (#651): its REST API and its WebSocket API, read-only.
 

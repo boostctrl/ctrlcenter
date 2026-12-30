@@ -42,7 +42,7 @@ import {
 } from "./integration-alerts";
 
 // Alerts from the integrations' health (#540).
-vi.mock("./log", () => ({ log: { warn: vi.fn(), info: vi.fn() }, errorReason: (e: unknown) => String(e) }));
+vi.mock("./log", () => ({ log: { warn: vi.fn(), info: vi.fn(), debug: vi.fn() }, hostOf: (u: string) => u, errorReason: (e: unknown) => String(e) }));
 vi.mock("./alerts", async (original) => ({
   ...(await original<typeof import("./alerts")>()),
   dispatchAlerts: vi.fn(async () => {}),

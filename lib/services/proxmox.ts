@@ -36,7 +36,7 @@ const PROXMOX_OLDEST_MAJOR = Number(PROXMOX_OLDEST_DOCS.split(".")[0]);
 import { GIVE_AUDITOR, PART_NAMES, proxmoxPartsNotRead } from "./proxmox-health";
 import { PROXMOX_BACKUP_ASK_HOURS, PROXMOX_BACKUP_HOURS, PROXMOX_BACKUP_LIMIT, PROXMOX_TASK_DAYS, PROXMOX_TASK_LIMIT, haFailed } from "./proxmox-health";
 import { COULDNT_CONNECT } from "../service-errors";
-import { log, hostOf } from "../log";
+import { readAnswered, readFailed } from "../failure-log";
 import { isPlainHttp } from "../urls";
 
 // `username` is the token's ID (user@realm!name), `apiKey` its secret;
@@ -380,10 +380,11 @@ async function get(cfg: ProxmoxConfig, read: ProxmoxReadName, { node = "", query
   if (!ok) {
     // A node that doesn't answer its peers, or a path this Proxmox VE
     // doesn't have, with the reason in the status line: logged, host only.
-    log.warn("proxmox read failed", { host: hostOf(base), read, status });
+    readFailed(`proxmox ${read}`, url, new Error(`HTTP ${status}`));
     throw new ServiceError(`HTTP ${status}`);
   }
   if (!body || typeof body !== "object" || Array.isArray(body) || !("data" in body)) throw new ServiceError(NOT_API);
+  readAnswered(`proxmox ${read}`, url);
   return (body as { data: unknown }).data;
 }
 

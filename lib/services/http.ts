@@ -9,7 +9,8 @@ import { lookup } from "node:dns/promises";
 import https from "node:https";
 import { isIP } from "node:net";
 import { readCapped, timeoutSignal } from "../fetch-body";
-import { log, hostOf, errorReason } from "../log";
+import { readAnswered, readFailed } from "../failure-log";
+import { log, errorReason } from "../log";
 import { DNS_REASONS, failureReason } from "../check-failure";
 import { COULDNT_CONNECT, NOT_JSON, TIMED_OUT } from "../service-errors";
 
@@ -98,7 +99,7 @@ export async function serviceFetch(
       throw new ServiceError(REDIRECTED_AWAY);
     }
     if (!sameService(saved, next)) {
-      log.warn("service redirect refused", { host: hostOf(url), to: next.hostname });
+      readFailed("service", url, new Error(`redirected to ${next.hostname}`));
       throw new ServiceError(REDIRECTED_AWAY);
     }
     if (hops >= MAX_SERVICE_REDIRECTS) throw new ServiceError("Too many redirects");
@@ -132,14 +133,12 @@ export async function serviceRequest(
     // front of it can send a header far larger than the body, which used to
     // fail even a few-byte login response as "too large").
     const text = await readCapped(res, maxBytes, { trustContentLength: false });
+    readAnswered("service", url);
     if (text === null) throw new ServiceError("Response too large");
     return { res, text };
   } catch (e) {
     if (e instanceof ServiceError) throw e;
-    log.warn("service fetch error", {
-      host: hostOf(url),
-      reason: errorReason(e),
-    });
+    readFailed("service", url, e);
     const aborted = e instanceof Error && e.name === "AbortError";
     // Why, in an app check's words, where it can tell (#916): a refused
     // port, a name that doesn't resolve, a port fetch won't use.
@@ -238,10 +237,7 @@ export async function insecureHttpsRequest(
     // no `end`, which used to leave this promise pending for good (#402).
     const fail = (e: unknown) =>
       settle(() => {
-        log.warn("insecure service fetch error", {
-          host: hostOf(url),
-          reason: errorReason(e),
-        });
+        readFailed("service", url, e);
         reject(new ServiceError(failureReason(e) ?? COULDNT_CONNECT));
       });
     const req = https.request(
@@ -258,7 +254,10 @@ export async function insecureHttpsRequest(
         res.on("data", (chunk: Buffer) => {
           size += chunk.length;
           if (size > maxBytes) {
-            settle(() => reject(new ServiceError("Response too large")));
+            settle(() => {
+              readAnswered("service", url);
+              reject(new ServiceError("Response too large"));
+            });
             req.destroy();
             return;
           }
@@ -266,6 +265,7 @@ export async function insecureHttpsRequest(
         });
         res.on("end", () =>
           settle(() => {
+            readAnswered("service", url);
             const status = res.statusCode ?? 0;
             resolve({
               status,
@@ -293,6 +293,7 @@ export async function insecureHttpsRequest(
       if (settled) return;
       settled = true;
       req.destroy();
+      readFailed("service", url, new Error("timeout"));
       // Before anything answered, perhaps its name's lookup (#1159).
       if (answered) reject(new ServiceError(TIMED_OUT));
       else void whyTimedOut(target.hostname).then((why) => reject(new ServiceError(why)));

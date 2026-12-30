@@ -27,7 +27,8 @@ import {
 import { HaCommandError, HaSocketUnavailable, HaTokenRefused, openHaSession, type HaSession } from "./homeassistant-ws";
 import { HA_BATTERY_LOW } from "./homeassistant-health";
 import { STATELESS, isFigure, type HaReading } from "./homeassistant-words";
-import { log, hostOf, errorReason } from "../log";
+import { readAnswered, readFailed } from "../failure-log";
+import { errorReason } from "../log";
 import { globalSingleton } from "../singleton";
 import { isPlainHttp } from "../urls";
 
@@ -583,10 +584,11 @@ async function readSocket(cfg: HomeAssistantConfig, at: string, precisions: bool
   let session: HaSession;
   try {
     session = await openHaSession(socketUrl(at), cfg.apiKey, { timeoutMs: 8_000 });
+    readAnswered("home assistant websocket", cfg.url);
   } catch (e) {
     // Refused here, it's refused: the whole reading is.
     if (e instanceof HaTokenRefused) throw new ServiceError(INVALID_TOKEN);
-    if (e instanceof HaSocketUnavailable) log.warn("home assistant websocket unavailable", { host: hostOf(cfg.url), reason: e.reason || errorReason(e) });
+    if (e instanceof HaSocketUnavailable) readFailed("home assistant websocket", cfg.url, new Error(e.reason || errorReason(e)));
     const why = partWhy("repairs", e);
     return { unreadWhy: { repairs: why, notifications: why, integrations: why } };
   }
