@@ -54,7 +54,7 @@ const KINDS = {
   wud: { updates: [3, 0.7], containers: [11, 0] },
   paperless: { documents: [1248, 0.002], "in-the-inbox": [3, 1] },
   freshrss: { unread: [127, 0.3], feeds: [7, 0] },
-  peanut: { battery: [100, 0.01], load: [34, 0.2], "battery-time": [1980, 0.05] },
+  peanut: { battery: [98, 0.01], load: [34, 0.2], "battery-time": [1980, 0.05] },
   navidrome: { listening: [2, 0.8], songs: [14382, 0.001] },
 };
 

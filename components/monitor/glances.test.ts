@@ -208,6 +208,15 @@ it("names what's news to an admin, and holds nothing against the service for it"
   expect(at("admin", "jellyfin", "mealie").lines).toEqual(["jellyfin 9.9, mealie 9.9", "Containers 2"]);
   expect(at("public", "jellyfin")).toEqual({ center: "1", caption: "update", lines: ["Containers 2"] });
   expect(at("admin").lines).toEqual(["Everything is up to date", "Containers 2"]);
+  // Under one that couldn't be checked, its names read as more of those.
+  const container = (name: string, over: object) => ({ name, displayName: name, updateAvailable: false, ...over });
+  const update = { updateAvailable: true, result: { tag: "10.11.2" }, updateKind: { remoteValue: "10.11.2" } };
+  const mixed = { app: {}, containers: [container("immich", { error: { message: "no" } }), ...["jellyfin", "mealie", "vikunja"].map((n) => container(n, update))] };
+  const lines = liteGlance(mapLiteSnapshot(LITE_CATALOG.wud, mixed), "admin").lines;
+  expect(lines).toEqual(["1 container couldn't be checked", "immich", "New: jellyfin 10.11.2 and 2 more"]);
+  mixed.containers[1].displayName = "a-container-with-a-long-name";
+  expect(liteGlance(mapLiteSnapshot(LITE_CATALOG.wud, mixed), "admin").lines[2]).toMatch(/^New: a-container-wi.*… and 2 more$/);
+  expect(liteGlance(mapLiteSnapshot(LITE_CATALOG.wud, mixed), "admin").lines[2].length).toBeLessThanOrEqual(34);
 });
 
 // #755's try-out: "7 up" beside "1 monitor is down" was drawn red. The

@@ -507,17 +507,19 @@ function fitted(figures: string[], room: number): string[] {
 // Which ones a rule found, on a line of a card: as many as fit whole, and how
 // many more. Cut at its end, it lost the count ("Home/Router, Home/NAS web
 // UI, Med…", #1482). Past what a snapshot keeps apart, only what it says.
-function namesLine(t: LiteSnapshot["trouble"][number]): string {
+// `lead`, what's said before them.
+function namesLine(t: LiteSnapshot["trouble"][number], lead = ""): string {
   const { found, names = "" } = t;
-  if (!found || names === line(names)) return line(names);
+  const said = (s: string) => line(lead + s);
+  if (!found || lead + names === said(names)) return said(names);
   for (let most = NAMED - 1; most > 0; most--) {
     const some = listNames(found, most)!;
-    if (some === line(some)) return some;
+    if (lead + some === said(some)) return said(some);
   }
   // One name that's too long by itself gives way to the count.
   const [first] = found.filter(Boolean);
   const more = listNames(found, 1)!.slice(first.length);
-  return `${first.slice(0, 33 - more.length)}…${more}`;
+  return `${lead}${first.slice(0, 33 - lead.length - more.length)}…${more}`;
 }
 
 // A lite integration's tile (#755): its first field as the headline, with a
@@ -581,7 +583,8 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   const playing = admin && d.playing?.length ? titlesPlaying(d.playing, head?.number ?? 0) : [];
   // What's news and no problem (#1415): which containers have an update, for
   // an admin, and otherwise that some have, where the headline doesn't say it.
-  const news = (d.news ?? []).flatMap((t) => (admin && t.names ? [namesLine(t)] : isHead(t.text) ? [] : [line(t.text)]));
+  // Under a problem's names, said to be news: they'd read as more of those.
+  const news = (d.news ?? []).flatMap((t) => (admin && t.names ? [namesLine(t, told.length > 0 ? "New: " : "")] : isHead(t.text) ? [] : [line(t.text)]));
   let room = 3 - said.length;
   const problems = told.flatMap((t) => {
     const own = isHead(t.text) ? [] : [line(t.text)];
