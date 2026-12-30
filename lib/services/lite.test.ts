@@ -579,6 +579,10 @@ describe("naming what a rule found", () => {
     expect(names(rule(), down("Can't reach http://b.example/api?apikey=abc for now", "https://c.example/@name/a@b", "Is it up? #1 user@host"))).toBe(
       "Can't reach http://b.example/api for now, https://c.example/@name/a@b, Is it up? #1 user@host"
     );
+    // Nor a key in its path, which an address's own words aren't.
+    expect(names(rule(), down("Tracker https://t.example/0a1b2c3d4e5f60718293a4b5c6d7e8f9/announce failed", "https://hc.example/ping/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", "https://shop.example/deals/lego-10497-galaxy-explorer-2022/internationalization"))).toBe(
+      "Tracker https://t.example/\u2026/announce failed, https://hc.example/ping/\u2026, https://shop.example/deals/lego-10497-galaxy-explorer-2022/internationalization"
+    );
     // A health check's message has commas of its own.
     expect(names(rule(), down("No indexers, nothing found", "No client"))).toBe("No indexers, nothing found; No client");
   });

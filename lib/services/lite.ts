@@ -206,8 +206,11 @@ const FOUND_MAX = 50;
 const PLAYING_MAX = 10;
 
 // An address in a name, without its user, password and query (#1160): a key
-// can be in any of them, and a name goes out in alerts.
-const bareAddresses = (text: string) => text.replace(/:\/\/(?:[^\s/?#]*@)?([^\s?#]*)(?:[?#]\S*)?/g, "://$1");
+// can be in any of them, and a name goes out in alerts. Nor a part of its path
+// that's a key by the look of it, as in a tracker's (#1442): twenty letters and
+// digits in a row, or a UUID.
+const KEY_PART = /(?<=\/)(?:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{20,})(?=\/|$)/gi;
+const bareAddresses = (text: string) => text.replace(/:\/\/(?:[^\s/?#]*@)?([^\s?#]*)(?:[?#]\S*)?/g, (_, at: string) => `://${at.replace(KEY_PART, "\u2026")}`);
 
 // What names one thing: the first pattern whose every part it has, as text
 // or a number, to two digits where the pattern says.
