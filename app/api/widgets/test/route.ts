@@ -38,7 +38,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.success || parsed.data.widget.type !== "api") {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }
-  const saved = (await getSiteConfig()).widgets.find((x) => x.id === parsed.data.widget.id);
+  const { settings, widgets } = await getSiteConfig();
+  const saved = widgets.find((x) => x.id === parsed.data.widget.id);
   // A placeholder in the form stands for the stored header value (#382).
   const w = saved ? restoreWidgets([parsed.data.widget], [saved])[0] : parsed.data.widget;
   if (w.type !== "api") return NextResponse.json({ error: "Bad request" }, { status: 400 });
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest) {
     const pretty = JSON.stringify(data, null, 2);
     const raw = pretty.length > RAW_CAP ? `${pretty.slice(0, RAW_CAP)}\n…` : pretty;
     try {
-      return NextResponse.json({ ok: true, raw, view: buildApiView(w, data) });
+      return NextResponse.json({ ok: true, raw, view: buildApiView(w, data, { now: Date.now(), timeZone: settings.timezone || "UTC", timeFormat: settings.timeFormat }) });
     } catch (e) {
       return NextResponse.json({ ok: false, raw, error: e instanceof ServiceError ? e.message : "Couldn't map it" });
     }

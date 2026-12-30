@@ -181,6 +181,21 @@ export function populatedConfig(base) {
       fields: [{ label: "Now", path: "$.watts", unit: "W" }],
       visibility: "public",
     },
+    // Values that say what they are (#1416).
+    {
+      id: "backup",
+      type: "api",
+      title: "Backup",
+      url: sources.backup,
+      display: "kv",
+      fields: [
+        { label: "Kept", path: "$.size", format: "bytes" },
+        { label: "Last run", path: "$.last", format: "since" },
+        { label: "It took", path: "$.took", format: "duration" },
+        { label: "Next", path: "$.next", format: "date" },
+      ],
+      visibility: "public",
+    },
     // The Media page's rows (#1202), for everyone, as the page is.
     { id: "added-lately", type: "mediaAdded" },
     { id: "episodes", type: "mediaEpisodes" },

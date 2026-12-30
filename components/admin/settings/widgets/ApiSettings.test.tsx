@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { newInstance, type InstanceOf } from "@/lib/schema";
 import { applyInstancePatch } from "../instancePatch";
@@ -138,5 +138,50 @@ describe("API widget Who sees it", () => {
     expect(screen.getByText("Only admins, signed in, see this card.")).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("Who sees it"), "public");
     expect(screen.getByText(/never the URL, the headers or the rest of the response/)).toBeTruthy();
+  });
+});
+
+// #1416: a value is typed for what it is, and reads as that.
+describe("API widget formats", () => {
+  it("puts a format in the unit's place, and says how a threshold reads", async () => {
+    const { user, stored } = setup({ fields: [{ label: "Kept", path: "$.size", unit: "GB" }], thresholds: { warn: 1099511627776, critical: null, direction: "above" } });
+    expect(field("Field 1 reads as").value).toBe("");
+    await user.selectOptions(field("Field 1 reads as"), "bytes");
+    expect(stored().fields[0]).toEqual({ label: "Kept", path: "$.size", unit: "GB", format: "bytes" });
+    expect(screen.queryByLabelText("Field 1 unit")).toBeNull();
+    expect(screen.getByText("Reads as 1.0 TiB")).toBeTruthy();
+    expect(screen.getByText(/A size is read from bytes\./)).toBeTruthy();
+    await user.selectOptions(field("Field 1 reads as"), "");
+    expect(stored().fields[0].format).toBeUndefined();
+    expect(field("Field 1 unit").value).toBe("GB");
+  });
+
+  it("has no thresholds or alerts for a moment", async () => {
+    const { user } = setup();
+    await user.selectOptions(field("Field 1 reads as"), "since");
+    expect(screen.queryByLabelText("Warn at")).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Send alerts" })).toBeNull();
+  });
+
+  it("takes one for a list's values", async () => {
+    const { user, stored } = setup({ display: "list" });
+    await user.selectOptions(field("The value reads as"), "duration");
+    expect(stored().list.format).toBe("duration");
+  });
+
+  it("says when what it shows is from before a change", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, raw: "{}", view: { display: "stat", label: "Kept", value: "1288490188800", unit: "", tone: "ok" } })));
+    try {
+      const { user } = setup({ url: "http://nas.lan/api", fields: [{ label: "Kept", path: "$.size", unit: "" }] });
+      await user.click(screen.getByRole("button", { name: "Test" }));
+      expect(await screen.findByText("1288490188800")).toBeTruthy();
+      expect(screen.queryByText(/Changed since/)).toBeNull();
+      await user.selectOptions(field("Field 1 reads as"), "bytes");
+      expect(screen.getByText("Changed since. Test again to see it.")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Test" }));
+      await waitFor(() => expect(screen.queryByText(/Changed since/)).toBeNull());
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

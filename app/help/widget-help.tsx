@@ -425,6 +425,12 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           widget would show, so you can get the paths right before saving.
         </P>
         <P>
+          A value shows as it comes unless you say what it is: a size, a speed,
+          a percentage, a duration, a date, or the time since one. So{" "}
+          <code>1288490188800</code> reads as 1.2 TiB, and a backup&apos;s last
+          run as 3h ago.
+        </P>
+        <P>
           The server does the fetching, every refresh interval (60 seconds by
           default), so the endpoint only has to be reachable from CtrlCenter.
           A header value can name an environment variable — write{" "}

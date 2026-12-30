@@ -3,13 +3,16 @@
 import { useState } from "react";
 import {
   API_DISPLAYS,
+  API_FORMATS,
   MAX_API_FIELDS,
   MAX_API_HEADERS,
   MAX_API_REFRESH,
   MIN_API_REFRESH,
+  type ApiFormat,
   type InstanceOf,
 } from "@/lib/schema";
 import type { ApiView } from "@/lib/api-widget";
+import { apiIsMeasured, formatApiNumber } from "@/lib/api-format";
 import {
   AddButton,
   Button,
@@ -38,6 +41,33 @@ const DISPLAY_LABELS: Record<Api["display"], string> = {
   list: "A list",
 };
 
+// How a value reads (#1416), each with what it looks like.
+const FORMAT_LABELS: Record<ApiFormat, string> = {
+  bytes: "A size (1.2 TiB)",
+  rate: "A speed (12 MiB/s)",
+  percent: "A percentage (91.3%)",
+  duration: "A duration (3d 4h)",
+  date: "A date (Dec 30, 8:00 AM)",
+  since: "Time since (3h ago)",
+};
+// What a format is read from, for a card with a value in it.
+const READ_FROM: Partial<Record<ApiFormat, string>> = {
+  bytes: "A size is read from bytes",
+  rate: "A speed is read from bytes a second",
+  duration: "A duration is read from seconds",
+};
+const formatOptions = [
+  <option key="" value="">
+    As it comes
+  </option>,
+  ...API_FORMATS.map((f) => (
+    <option key={f} value={f}>
+      {FORMAT_LABELS[f]}
+    </option>
+  )),
+];
+const formatOf = (value: string): ApiFormat | undefined => API_FORMATS.find((f) => f === value);
+
 const BLANK_FIELD: Field = { label: "", path: "", unit: "" };
 
 // The two adds compose on the latest instance, so quick clicks batched in one
@@ -60,6 +90,11 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
   const setThreshold = (key: "warn" | "critical", value: number | null) =>
     onChange({ thresholds: { ...api.thresholds, [key]: value } });
   const single = api.display === "stat" || api.display === "gauge";
+  const formats = api.display === "list" ? [api.list.format] : (single ? fields.slice(0, 1) : fields).map((f) => f.format);
+  const readFrom = [...new Set(formats)].flatMap((f) => (f && READ_FROM[f]) || []);
+  const measured = apiIsMeasured(api);
+  // A threshold is typed as the number comes, and says how it reads.
+  const reads = (n: number | null) => (n !== null && fields[0].format ? `Reads as ${formatApiNumber(n, fields[0].format)}` : undefined);
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
@@ -150,7 +185,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
       </SelectField>
 
       {api.display === "list" ? (
-        <div className="grid gap-4 @sm:grid-cols-2 @xl:grid-cols-3">
+        <div className="grid gap-4 @sm:grid-cols-2">
           <TextField
             label="List path"
             placeholder="$.items"
@@ -169,6 +204,13 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
             value={api.list.value}
             onChange={(e) => onChange({ list: { ...api.list, value: e.target.value } })}
           />
+          <SelectField
+            label="The value reads as"
+            value={api.list.format ?? ""}
+            onChange={(e) => onChange({ list: { ...api.list, format: formatOf(e.target.value) } })}
+          >
+            {formatOptions}
+          </SelectField>
         </div>
       ) : (
         <ListPanel label={single ? "Value" : "Rows"}>
@@ -188,13 +230,24 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
                 aria-label={`Field ${i + 1} JSONPath`}
                 className={`${controlClasses} min-w-0 flex-[2] basis-40 font-mono text-xs`}
               />
-              <input
-                value={f.unit}
-                onChange={(e) => setField(i, { unit: e.target.value })}
-                placeholder="Unit"
-                aria-label={`Field ${i + 1} unit`}
-                className={`${controlClasses} w-20 max-sm:flex-1`}
-              />
+              <select
+                value={f.format ?? ""}
+                onChange={(e) => setField(i, { format: formatOf(e.target.value) })}
+                aria-label={`Field ${i + 1} reads as`}
+                className={`${controlClasses} min-w-0 flex-1 basis-40`}
+              >
+                {formatOptions}
+              </select>
+              {/* A format has a unit of its own. */}
+              {!f.format && (
+                <input
+                  value={f.unit}
+                  onChange={(e) => setField(i, { unit: e.target.value })}
+                  placeholder="Unit"
+                  aria-label={`Field ${i + 1} unit`}
+                  className={`${controlClasses} w-20 max-sm:flex-1`}
+                />
+              )}
               {!single && fields.length > 1 && (
                 <RemoveButton
                   label={`Remove field ${i + 1}`}
@@ -214,9 +267,10 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
         Paths pick a field out of the JSON: <code>$.status</code>,{" "}
         <code>$.pools[0].used</code>, <code>{`$["disk usage"]`}</code>. In a
         list, an item&apos;s paths start from the item.
+        {readFrom.length > 0 && ` ${readFrom.join(". ")}. A value that isn't a number shows as it comes.`}
       </Hint>
 
-      {single && (
+      {single && measured && (
         <div className="grid gap-4 @sm:grid-cols-2 @xl:grid-cols-3">
           {api.display === "gauge" && (
             <NumberField
@@ -224,6 +278,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
               decimal
               positive
               value={api.max}
+              hint={reads(api.max)}
               onChange={(max) => onChange({ max })}
             />
           )}
@@ -233,6 +288,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
             optional
             placeholder="None"
             value={api.thresholds.warn}
+            hint={reads(api.thresholds.warn)}
             onChange={(warn) => setThreshold("warn", warn)}
           />
           <NumberField
@@ -241,6 +297,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
             optional
             placeholder="None"
             value={api.thresholds.critical}
+            hint={reads(api.thresholds.critical)}
             onChange={(critical) => setThreshold("critical", critical)}
           />
           <SelectField
@@ -255,7 +312,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
           </SelectField>
         </div>
       )}
-      {single && (
+      {single && measured && (
         <ToggleRow
           label="Send alerts"
           hint={
@@ -307,13 +364,19 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
 
 type TestResult = { ok: boolean; raw?: string; view?: ApiView; error?: string };
 
+// What the answer of a test depends on.
+const shapeOf = (w: Api | null) =>
+  w && JSON.stringify([w.url, w.method, w.headers, w.body, w.display, w.fields, w.list, w.thresholds, w.max]);
+
 // Fetch with the form's values and show the raw response and what the paths
 // picked out of it.
 function ApiTest({ widget }: { widget: Api }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
+  const [tested, setTested] = useState<Api | null>(null);
   const run = async () => {
     setBusy(true);
+    setTested(widget);
     try {
       const res = await fetchConfirming("/api/widgets/test", {
         method: "POST",
@@ -342,6 +405,7 @@ function ApiTest({ widget }: { widget: Api }) {
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-ink-60">What the widget shows</span>
+            {!busy && shapeOf(widget) !== shapeOf(tested) && <span className="text-xs text-ink-60">Changed since. Test again to see it.</span>}
             {result.ok && result.view ? (
               <ul className="flex flex-col gap-1 text-sm">
                 {"rows" in result.view ? (

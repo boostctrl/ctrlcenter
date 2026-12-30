@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiTone, buildApiView, fetchApiJson, formatApiValue, getApiHeadline, getApiView } from "./api-widget";
-import { newInstance, widgetInstancesUpdateSchema, type InstanceOf } from "./schema";
+import { formatApiValue, sayApiValue, type ApiClock } from "./api-format";
+import { apiTone, buildApiView, fetchApiJson, getApiHeadline, getApiView } from "./api-widget";
+import { alertingWidgets } from "./alert-channels";
+import { newInstance, widgetInstanceSchema, widgetInstancesUpdateSchema, type InstanceOf } from "./schema";
 import { withoutEnvSecrets } from "./secrets";
 import { swrCache } from "./swr-cache";
 
@@ -10,6 +12,7 @@ const api = (over: Partial<InstanceOf<"api">> = {}): InstanceOf<"api"> => ({
   url: "http://nas.lan/api",
   ...over,
 });
+const CLOCK: ApiClock = { now: Date.UTC(2026, 11, 30, 15), timeZone: "America/New_York", timeFormat: "12h" };
 const DATA = {
   pool: { used_pct: 91.256, name: "tank" },
   ok: true,
@@ -45,14 +48,14 @@ describe("mapping", () => {
 
   it("builds each display from its paths", () => {
     const thresholds = { warn: 80, critical: 90, direction: "above" as const };
-    expect(buildApiView(api({ fields: [{ label: "Used", path: "$.pool.used_pct", unit: "%" }], thresholds }), DATA)).toEqual({
+    expect(buildApiView(api({ fields: [{ label: "Used", path: "$.pool.used_pct", unit: "%" }], thresholds }), DATA, CLOCK)).toEqual({
       display: "stat",
       label: "Used",
       value: "91.26",
       unit: "%",
       tone: "critical",
     });
-    const gauge = buildApiView(api({ display: "gauge", max: 200, fields: [{ label: "", path: "$.pool.used_pct", unit: "" }] }), DATA);
+    const gauge = buildApiView(api({ display: "gauge", max: 200, fields: [{ label: "", path: "$.pool.used_pct", unit: "" }] }), DATA, CLOCK);
     expect(gauge).toMatchObject({ display: "gauge", ratio: 91.256 / 200 });
     expect(
       buildApiView(
@@ -64,7 +67,8 @@ describe("mapping", () => {
             { label: "Gone", path: "$.nope", unit: "" },
           ],
         }),
-        DATA
+        DATA,
+        CLOCK
       )
     ).toEqual({
       display: "kv",
@@ -74,7 +78,7 @@ describe("mapping", () => {
         { label: "Gone", value: "—" },
       ],
     });
-    expect(buildApiView(api({ display: "list", list: { path: "$.disks", label: "$.name", value: "$.temp" } }), DATA)).toEqual({
+    expect(buildApiView(api({ display: "list", list: { path: "$.disks", label: "$.name", value: "$.temp" } }), DATA, CLOCK)).toEqual({
       display: "list",
       rows: [
         { label: "sda", value: "34" },
@@ -84,9 +88,81 @@ describe("mapping", () => {
   });
 
   it("says what's wrong with a bad path or a list that isn't one", () => {
-    expect(() => buildApiView(api({ fields: [{ label: "", path: "pool", unit: "" }] }), DATA)).toThrow(/Start the query with \$/);
-    expect(() => buildApiView(api({ fields: [{ label: "", path: "$.ok == true", unit: "" }] }), DATA)).toThrow(/without a comparison/);
-    expect(() => buildApiView(api({ display: "list", list: { path: "$.pool", label: "$", value: "" } }), DATA)).toThrow(/array/);
+    expect(() => buildApiView(api({ fields: [{ label: "", path: "pool", unit: "" }] }), DATA, CLOCK)).toThrow(/Start the query with \$/);
+    expect(() => buildApiView(api({ fields: [{ label: "", path: "$.ok == true", unit: "" }] }), DATA, CLOCK)).toThrow(/without a comparison/);
+    expect(() => buildApiView(api({ display: "list", list: { path: "$.pool", label: "$", value: "" } }), DATA, CLOCK)).toThrow(/array/);
+  });
+});
+
+// #1416: a value as it comes, or in the format its field names.
+describe("formats", () => {
+  const say = (v: unknown, format?: Parameters<typeof sayApiValue>[1], clock = CLOCK) => sayApiValue(v, format, clock);
+
+  it("says a size, a speed, a percentage and a duration", () => {
+    expect(say(1288490188800, "bytes")).toBe("1.2 TiB");
+    expect(say("1288490188800", "bytes")).toBe("1.2 TiB");
+    expect(say(12_582_912, "rate")).toBe("12 MiB/s");
+    expect(say(91.256, "percent")).toBe("91.3%");
+    expect(say(92, "percent")).toBe("92%");
+    expect(say(273_600, "duration")).toBe("3d 4h");
+    expect(say(-5 * 1024 ** 3, "bytes")).toBe("-5.0 GiB");
+  });
+
+  it("says a date in the site's zone and clock, and how long ago one was", () => {
+    expect(say("2026-12-30T13:00:00Z", "date")).toBe("Dec 30, 8:00 AM");
+    expect(say(Date.UTC(2026, 11, 30, 13) / 1000, "date", { ...CLOCK, timeFormat: "24h" })).toBe("Dec 30, 08:00");
+    // Another year's says so, and a day alone is that day wherever it's read.
+    expect(say("2025-03-04T17:30:00Z", "date")).toBe("Mar 4, 2025, 12:30 PM");
+    expect(say("2026-12-24", "date")).toBe("Dec 24");
+    expect(say("2026-12-30T12:00:00Z", "since")).toBe("3h ago");
+    expect(say("2026-12-31T15:00:00Z", "since")).toBe("in 1d");
+    expect(say("0001-01-01T00:00:00Z", "since")).toBe("Never");
+    expect(say(0, "date")).toBe("Never");
+  });
+
+  it("leaves one that isn't of its kind as it comes", () => {
+    expect(say("unknown", "bytes")).toBe("unknown");
+    expect(say(true, "percent")).toBe("yes");
+    expect(say("last night", "since")).toBe("last night");
+    expect(say(undefined, "date")).toBe("—");
+    expect(say(5, "since")).toBe("5");
+  });
+
+  it("puts a format in a unit's place, on every display", () => {
+    const data = { size: 1288490188800, at: "2026-12-30T12:00:00Z", runs: [{ name: "nightly", took: 5400 }] };
+    const thresholds = { warn: 1e12, critical: 2e12, direction: "above" as const };
+    const size = { label: "Kept", path: "$.size", unit: "GB", format: "bytes" as const };
+    expect(buildApiView(api({ fields: [size], thresholds }), data, CLOCK)).toEqual({ display: "stat", label: "Kept", value: "1.2 TiB", unit: "", tone: "warn" });
+    expect(buildApiView(api({ display: "gauge", max: 2 * 1288490188800, fields: [size] }), data, CLOCK)).toMatchObject({ value: "1.2 TiB", unit: "", ratio: 0.5 });
+    expect(buildApiView(api({ display: "kv", fields: [size, { label: "Last", path: "$.at", unit: "", format: "since" }] }), data, CLOCK)).toMatchObject({
+      rows: [
+        { label: "Kept", value: "1.2 TiB" },
+        { label: "Last", value: "3h ago" },
+      ],
+    });
+    expect(buildApiView(api({ display: "list", list: { path: "$.runs", label: "$.name", value: "$.took", format: "duration" } }), data, CLOCK)).toMatchObject({
+      rows: [{ label: "nightly", value: "1h 30m" }],
+    });
+  });
+
+  // Seconds since 1970 would be past any threshold.
+  it("holds no moment against a threshold", async () => {
+    const thresholds = { warn: 1, critical: 2, direction: "above" as const };
+    const w = api({ id: "moment", fields: [{ label: "Last", path: "$.at", unit: "", format: "since" as const }], thresholds });
+    const data = { at: Date.UTC(2026, 11, 30, 12) / 1000 };
+    expect(buildApiView(w, data, CLOCK)).toMatchObject({ value: "3h ago", tone: "ok" });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(data)));
+    expect(await getApiHeadline(w)).toBeNull();
+    expect(alertingWidgets([{ ...w, alerts: true }])).toEqual([]);
+    expect(alertingWidgets([{ ...w, alerts: true, fields: [{ ...w.fields[0], format: "duration" as const }] }])).toHaveLength(1);
+  });
+
+  it("drops a format it doesn't know, and stores none for a card without one", () => {
+    const read = (format: unknown) => widgetInstanceSchema.parse({ ...newInstance("api", "a"), fields: [{ label: "", path: "$", unit: "GB", format }] });
+    expect(read("bytes")).toMatchObject({ fields: [{ format: "bytes" }] });
+    expect(read("parsecs")).toMatchObject({ fields: [{ path: "$", unit: "GB", format: undefined }] });
+    const plain = widgetInstanceSchema.parse({ ...newInstance("api", "a"), fields: [{ label: "", path: "$", unit: "GB" }] });
+    expect(JSON.stringify(plain)).not.toContain("format");
   });
 });
 
@@ -118,11 +194,11 @@ describe("fetching", () => {
     const fetchMock = vi.fn(async () => (status === 200 ? Response.json(DATA) : new Response("no", { status })));
     vi.stubGlobal("fetch", fetchMock);
     const w = api({ id: "cache-test", fields: [{ label: "", path: "$.pool.name", unit: "" }] });
-    expect(await getApiView(w)).toEqual({ view: expect.objectContaining({ value: "tank" }), error: null });
-    await getApiView(w);
+    expect(await getApiView(w, CLOCK)).toEqual({ view: expect.objectContaining({ value: "tank" }), error: null });
+    await getApiView(w, CLOCK);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     // Editing the fields reuses the cached response.
-    expect((await getApiView({ ...w, fields: [{ label: "", path: "$.ok", unit: "" }] })).view).toMatchObject({ value: "yes" });
+    expect((await getApiView({ ...w, fields: [{ label: "", path: "$.ok", unit: "" }] }, CLOCK)).view).toMatchObject({ value: "yes" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     // Past the window a failing refresh runs behind the stale view, then the
     // last good data stays with the error beside it.
@@ -130,10 +206,10 @@ describe("fetching", () => {
     try {
       vi.setSystemTime(Date.now() + 61_000);
       status = 500;
-      expect((await getApiView(w)).error).toBeNull();
+      expect((await getApiView(w, CLOCK)).error).toBeNull();
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
       await vi.waitFor(async () =>
-        expect(await getApiView(w)).toEqual({ view: expect.objectContaining({ value: "tank" }), error: expect.any(String) })
+        expect(await getApiView(w, CLOCK)).toEqual({ view: expect.objectContaining({ value: "tank" }), error: expect.any(String) })
       );
     } finally {
       vi.useRealTimers();
@@ -153,7 +229,7 @@ describe("getApiHeadline", () => {
     const first = await getApiHeadline(w);
     expect(first).toEqual({ at: expect.any(Number), value: 91.256, text: "91.26 %" });
     // The page reads the same fetch, and a second read is the same reading.
-    expect((await getApiView(w)).view).toMatchObject({ value: "91.26" });
+    expect((await getApiView(w, CLOCK)).view).toMatchObject({ value: "91.26" });
     expect(await getApiHeadline(w)).toEqual(first);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     // A failed refresh is no reading at all, though the page keeps the last
@@ -165,7 +241,7 @@ describe("getApiHeadline", () => {
       await getApiHeadline(w);
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
       await vi.waitFor(async () => expect(await getApiHeadline(w)).toBeNull());
-      expect((await getApiView(w)).view).toMatchObject({ value: "91.26" });
+      expect((await getApiView(w, CLOCK)).view).toMatchObject({ value: "91.26" });
       // The next good fetch is a new reading.
       vi.setSystemTime(Date.now() + 61_000);
       status = 200;
@@ -185,6 +261,9 @@ describe("getApiHeadline", () => {
     expect(await getApiHeadline(one("$["))).toBeNull();
     expect(await getApiHeadline({ ...one("$.pool.used_pct"), display: "kv" })).toBeNull();
     expect(await getApiHeadline(one("$.disks[1].temp"))).toMatchObject({ value: 41, text: "41" });
+    // In its format (#1416), as the card has it.
+    const sized = api({ id: "headline-size", fields: [{ label: "", path: "$.disks[1].temp", unit: "°C", format: "bytes" }] });
+    expect(await getApiHeadline(sized)).toMatchObject({ value: 41, text: "41 B" });
   });
 });
 

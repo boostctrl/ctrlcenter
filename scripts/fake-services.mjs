@@ -2592,6 +2592,7 @@ export function fakeSources(base) {
     news: each("news", "xml"),
     releases: `${base}/household/releases.xml`,
     json: `${base}/household/power.json`,
+    backup: `${base}/household/backup.json`,
   };
 }
 
@@ -2704,6 +2705,8 @@ const PICTURE_COLOURS = ["5b8def", "e3a857", "6cbf84", "c46fa0", "4fb3bf", "d973
 
 function household(req, res, bare, now, zone) {
   if (bare === "/power.json") return send(res, 200, { watts: 412, today: { kwh: 8.6 } });
+  if (bare === "/backup.json")
+    return send(res, 200, { size: 1_319_413_953_331, speed: 48_234_496, done_pct: 62.4183, took: 5_460, last: new Date(now - 7 * HOUR).toISOString(), next: new Date(now + 17 * HOUR).toISOString(), offsite: "never" });
   const picture = /^\/pictures\/(\d)\.png$/.exec(bare);
   if (picture && PICTURE_COLOURS[picture[1]]) {
     res.writeHead(200, { "content-type": "image/png" });

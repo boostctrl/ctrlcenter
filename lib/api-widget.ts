@@ -5,6 +5,7 @@
 // (lib/swr-cache.ts) with the widget's own refresh as the TTL, and through
 // serviceRequest, so the timeout and size cap apply.
 import type { InstanceOf } from "./schema";
+import { apiIsMeasured, asNumber, formatApiNumber, formatApiValue, sayApiValue, type ApiClock } from "./api-format";
 import { parseJsonPath, selectPath } from "./json-query";
 import { expandEnvRefs } from "./secrets";
 import { ServiceError, parseJson, serviceRequest, throwForStatus } from "./services/http";
@@ -26,22 +27,6 @@ export type ApiView =
 export const API_MAX_BYTES = 1024 * 1024;
 const LIST_CAP = 10;
 
-// A value as shown: numbers trimmed to two decimals, text clipped, anything
-// structured as compact JSON, missing as an em dash.
-export function formatApiValue(v: unknown): string {
-  if (v === undefined || v === null) return "—";
-  if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
-  if (typeof v === "boolean") return v ? "yes" : "no";
-  const text = typeof v === "string" ? v : JSON.stringify(v);
-  return text.length > 80 ? `${text.slice(0, 79)}…` : text;
-}
-
-const asNumber = (v: unknown): number | null => {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
-  return null;
-};
-
 // The tint for a headline value against the widget's thresholds.
 export function apiTone(value: unknown, t: ApiWidget["thresholds"]): ApiTone {
   const n = asNumber(value);
@@ -57,15 +42,23 @@ function pick(data: unknown, path: string, what: string): unknown {
   return selectPath(data, parsed).value;
 }
 
+// A card with no field yet shows the whole response.
+const WHOLE: ApiWidget["fields"][number] = { label: "", path: "$", unit: "" };
+
+type Shown = Pick<ApiWidget["fields"][number], "unit" | "format">;
+// A field's unit, which a format has of its own.
+const unitOf = (f: Shown): string => (f.format ? "" : f.unit);
+const withUnit = (value: string, f: Shown): string => (unitOf(f) ? `${value} ${f.unit}` : value);
+
 // The view for a response. Pure; throws a ServiceError for a path that won't
 // parse or a list path that isn't an array.
-export function buildApiView(w: ApiWidget, data: unknown): ApiView {
+export function buildApiView(w: ApiWidget, data: unknown, clock: ApiClock): ApiView {
   if (w.display === "kv") {
     return {
       display: "kv",
       rows: w.fields.map((f, i) => ({
         label: f.label || f.path,
-        value: `${formatApiValue(pick(data, f.path, `Field ${i + 1}`))}${f.unit ? ` ${f.unit}` : ""}`,
+        value: withUnit(sayApiValue(pick(data, f.path, `Field ${i + 1}`), f.format, clock), f),
       })),
     };
   }
@@ -76,25 +69,26 @@ export function buildApiView(w: ApiWidget, data: unknown): ApiView {
       display: "list",
       rows: items.slice(0, LIST_CAP).map((item) => ({
         label: formatApiValue(pick(item, w.list.label, "Item label")),
-        value: w.list.value.trim() ? formatApiValue(pick(item, w.list.value, "Item value")) : "",
+        value: w.list.value.trim() ? sayApiValue(pick(item, w.list.value, "Item value"), w.list.format, clock) : "",
       })),
     };
   }
-  const field = w.fields[0] ?? { label: "", path: "$", unit: "" };
+  const field = w.fields[0] ?? WHOLE;
   const raw = pick(data, field.path, "Field");
-  const tone = apiTone(raw, w.thresholds);
+  const tone = apiIsMeasured(w) ? apiTone(raw, w.thresholds) : "ok";
+  const value = sayApiValue(raw, field.format, clock);
   if (w.display === "gauge") {
     const n = asNumber(raw);
     return {
       display: "gauge",
       label: field.label,
-      value: formatApiValue(raw),
-      unit: field.unit,
+      value,
+      unit: unitOf(field),
       ratio: n === null ? 0 : Math.min(1, Math.max(0, n / w.max)),
       tone,
     };
   }
-  return { display: "stat", label: field.label, value: formatApiValue(raw), unit: field.unit, tone };
+  return { display: "stat", label: field.label, value, unit: unitOf(field), tone };
 }
 
 // Fetch and parse the endpoint. Header values have their `${ENV}`
@@ -149,11 +143,11 @@ function readCached(w: ApiWidget): Promise<Cached | undefined> {
 
 // The widget's view. A failed refresh shows the last good data with the
 // error beside it.
-export async function getApiView(w: ApiWidget): Promise<ApiResult> {
+export async function getApiView(w: ApiWidget, clock: ApiClock): Promise<ApiResult> {
   const entry = await readCached(w);
   if (!entry || entry.data === null) return { view: null, error: entry?.error ?? "No data" };
   try {
-    return { view: buildApiView(w, entry.data), error: entry.error };
+    return { view: buildApiView(w, entry.data, clock), error: entry.error };
   } catch (e) {
     return { view: null, error: e instanceof ServiceError ? e.message : "Couldn't read the response" };
   }
@@ -163,13 +157,13 @@ export async function getApiView(w: ApiWidget): Promise<ApiResult> {
 // gauge's first field from the last fetch, as shown ("92 %"), and when that
 // fetch was, so the check counts each reading once. Null while the last
 // fetch failed (the last good data isn't a new reading) or the value isn't a
-// number: either leaves the alert state as it was.
+// number, or is a moment: each leaves the alert state as it was.
 export type ApiHeadline = { at: number; value: number; text: string };
 export async function getApiHeadline(w: ApiWidget): Promise<ApiHeadline | null> {
-  if (w.display !== "stat" && w.display !== "gauge") return null;
+  if ((w.display !== "stat" && w.display !== "gauge") || !apiIsMeasured(w)) return null;
   const entry = await readCached(w);
   if (!entry || entry.error !== null || entry.data === null) return null;
-  const field = w.fields[0] ?? { label: "", path: "$", unit: "" };
+  const field = w.fields[0] ?? WHOLE;
   let raw: unknown;
   try {
     raw = pick(entry.data, field.path, "Field");
@@ -178,5 +172,5 @@ export async function getApiHeadline(w: ApiWidget): Promise<ApiHeadline | null> 
   }
   const value = asNumber(raw);
   if (value === null) return null;
-  return { at: entry.at, value, text: `${formatApiValue(raw)}${field.unit ? ` ${field.unit}` : ""}` };
+  return { at: entry.at, value, text: withUnit(field.format ? formatApiNumber(value, field.format) : formatApiValue(raw), field) };
 }

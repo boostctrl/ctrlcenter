@@ -406,11 +406,13 @@ export async function loadApiViews(ctx: NumbersContext): Promise<{ apiViews?: Re
   // The page's instances have their header values blanked (secret); the
   // fetch needs the stored ones.
   const stored = new Map((await getSiteConfig()).widgets.map((w) => [w.id, w]));
+  const { timezone, timeFormat } = ctx.settings;
+  const clock = { now: ctx.now.getTime(), timeZone: timezone || "UTC", timeFormat };
   const apiViews: Record<string, ApiResult> = {};
   await Promise.all(
     widgets.map(async (w) => {
       const full = stored.get(w.id);
-      const result = await getApiView(full?.type === "api" ? full : w);
+      const result = await getApiView(full?.type === "api" ? full : w, clock);
       apiViews[w.id] = ctx.isAdmin ? result : { view: result.view, error: result.view ? null : "Unavailable" };
     })
   );

@@ -10,6 +10,7 @@ import {
   evaluateThresholds,
   resetCountedReadings,
   thresholdDetail,
+  thresholdFacts,
   widgetSubject,
   type ThresholdState,
 } from "./widget-alerts";
@@ -101,6 +102,10 @@ describe("thresholdDetail", () => {
     expect(thresholdDetail("up", { text: "25 GB" }, below)).toBe("25 GB, back above 10");
     // A threshold removed meanwhile leaves the number.
     expect(thresholdDetail("up", { text: "75 %" }, { ...t, critical: null })).toBe("75 %");
+    // The threshold as the reading has it (#1416).
+    const size = { warn: 1024 ** 4, critical: 2 * 1024 ** 4, direction: "above" as const };
+    expect(thresholdDetail("warning", { text: "1.2 TiB" }, size, "bytes")).toBe("1.2 TiB (warn ≥ 1.0 TiB)");
+    expect(thresholdFacts({ text: "1.2 TiB" }, size, "bytes").map((f) => f.value)).toEqual(["1.2 TiB", "≥ 1.0 TiB", "≥ 2.0 TiB"]);
   });
 });
 

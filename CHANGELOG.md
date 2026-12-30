@@ -25,6 +25,7 @@ here.
 - **See what permissions do before you save them** (#1404): with changes on *Permissions* you haven't saved, *View as a visitor*, or as a member, shows the site as they'd make it. Only you see it, and *Done* brings you back to them.
 - **A story has a page of its own in Reading** (#1430): its text and its pictures in a column that's easy to read, when its feed carries them, with the stories before and after it. With only a summary in its feed, the page leads to the original.
 - **Gotify** (#1166), as a lighter integration: how long ago the last message came, and how many applications and clients it has. It reads when a message came, never what it says.
+- **Sizes, dates and durations on an API card** (#1416): say what a value is, and it reads as a size, a speed, a percentage, a duration, a date, or how long ago it was. The cards you have stay as they are.
 
 ### Changed
 

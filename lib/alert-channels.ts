@@ -1,6 +1,7 @@
 // The alert channel list (#291) as both the server and the admin form see it:
 // whether a channel has enough set to send, and which events it wants. Pure,
 // so the form can show the same readiness the poller acts on.
+import { apiIsMeasured } from "./api-format";
 import type { AlertChannel, AlertConfig, ChannelType, InstanceOf, WidgetInstance } from "./schema";
 
 export const CHANNEL_LABELS: Record<ChannelType, string> = {
@@ -115,6 +116,7 @@ export function alertingWidgets(widgets: readonly WidgetInstance[]): ApiWidget[]
       w.type === "api" &&
       w.alerts === true &&
       (w.display === "stat" || w.display === "gauge") &&
+      apiIsMeasured(w) &&
       (w.thresholds.warn !== null || w.thresholds.critical !== null)
   );
 }

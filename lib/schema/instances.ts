@@ -110,14 +110,22 @@ const sensorsContent = {
 // mapped values ever reach the page.
 export const API_DISPLAYS = ["stat", "gauge", "kv", "list"] as const;
 export const API_METHODS = ["GET", "POST"] as const;
+// How a value reads (#1416), said in lib/api-format.ts: a size from bytes, a
+// speed from bytes a second, a percentage, a duration from seconds, a date and
+// time, or how long ago one was. None, and it reads as it comes.
+export const API_FORMATS = ["bytes", "rate", "percent", "duration", "date", "since"] as const;
+export type ApiFormat = (typeof API_FORMATS)[number];
 export const MAX_API_FIELDS = 8;
 export const MAX_API_HEADERS = 8;
 export const MIN_API_REFRESH = 15;
 export const MAX_API_REFRESH = 3600;
+const apiFormat = z.enum(API_FORMATS).optional().catch(undefined);
 const apiField = z.object({
   label: z.string().max(40).catch("").default(""),
   path: z.string().max(200).catch("").default(""),
+  // Shown after a value as it comes: a format has its own.
   unit: z.string().max(12).catch("").default(""),
+  format: apiFormat,
 });
 const apiContent = {
   title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).catch("").default(""),
@@ -153,6 +161,7 @@ const apiContent = {
       path: z.string().max(200).catch("").default(""),
       label: z.string().max(200).catch("").default(""),
       value: z.string().max(200).catch("").default(""),
+      format: apiFormat,
     })
     .catch({ path: "", label: "", value: "" })
     .default({ path: "", label: "", value: "" }),

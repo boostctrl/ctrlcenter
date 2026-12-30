@@ -14,8 +14,9 @@ import { activeChannels, alertingWidgets, widgetAlertName, type AlertSubject } f
 import { dispatchAlerts, forgetKept, type AlertEvent, type AlertEventType } from "./alerts";
 import type { ReportFact } from "./webhooks";
 import { loadAlertState, readBook, writeBook } from "./alert-state";
-import { apiTone, formatApiValue, getApiHeadline, type ApiHeadline, type ApiTone } from "./api-widget";
-import { boardName, type Board, type InstanceOf } from "./schema";
+import { formatApiNumber } from "./api-format";
+import { apiTone, getApiHeadline, type ApiHeadline, type ApiTone } from "./api-widget";
+import { boardName, type ApiFormat, type Board, type InstanceOf } from "./schema";
 import { instanceLabels } from "./widgets/labels";
 import { siteLink } from "./urls";
 import { globalSingleton } from "./singleton";
@@ -79,13 +80,14 @@ export function evaluateThresholds(
 export function thresholdDetail(
   type: AlertEventType,
   reading: Pick<ApiHeadline, "text">,
-  t: ApiWidget["thresholds"]
+  t: ApiWidget["thresholds"],
+  format?: ApiFormat
 ): string {
   const op = t.direction === "above" ? "≥" : "≤";
   const back = t.direction === "above" ? "under" : "above";
   const past = (name: string, n: number | null) =>
-    n === null ? reading.text : `${reading.text} (${name} ${op} ${formatApiValue(n)})`;
-  const under = (n: number | null) => (n === null ? reading.text : `${reading.text}, back ${back} ${formatApiValue(n)}`);
+    n === null ? reading.text : `${reading.text} (${name} ${op} ${formatApiNumber(n, format)})`;
+  const under = (n: number | null) => (n === null ? reading.text : `${reading.text}, back ${back} ${formatApiNumber(n, format)}`);
   switch (type) {
     case "down":
       return past("critical", t.critical);
@@ -101,12 +103,12 @@ export function thresholdDetail(
 
 // The same as the rows of the alert's report (#534): the number, and each
 // threshold it is held against.
-export function thresholdFacts(reading: Pick<ApiHeadline, "text">, t: ApiWidget["thresholds"]): ReportFact[] {
+export function thresholdFacts(reading: Pick<ApiHeadline, "text">, t: ApiWidget["thresholds"], format?: ApiFormat): ReportFact[] {
   const op = t.direction === "above" ? "≥" : "≤";
   return [
     { label: "Reading", value: reading.text },
-    ...(t.warn === null ? [] : [{ label: "Warning", value: `${op} ${formatApiValue(t.warn)}` }]),
-    ...(t.critical === null ? [] : [{ label: "Critical", value: `${op} ${formatApiValue(t.critical)}` }]),
+    ...(t.warn === null ? [] : [{ label: "Warning", value: `${op} ${formatApiNumber(t.warn, format)}` }]),
+    ...(t.critical === null ? [] : [{ label: "Critical", value: `${op} ${formatApiNumber(t.critical, format)}` }]),
   ];
 }
 
@@ -186,8 +188,8 @@ export async function checkWidgetAlerts(): Promise<void> {
         {
           event: {
             ...event,
-            detail: thresholdDetail(event.type, r.headline, r.w.thresholds),
-            facts: thresholdFacts(r.headline, r.w.thresholds),
+            detail: thresholdDetail(event.type, r.headline, r.w.thresholds, r.w.fields[0]?.format),
+            facts: thresholdFacts(r.headline, r.w.thresholds, r.w.fields[0]?.format),
           },
           subject: widgetSubject(r.w, ctx),
         },
