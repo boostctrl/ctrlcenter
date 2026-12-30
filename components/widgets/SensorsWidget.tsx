@@ -38,8 +38,9 @@ export default function SensorsWidget({ title, view: { rows, note } }: { title: 
           {rows.length > 0 && (
             <dl
               // A line over each but the first in its column, as the top one is
-              // cut off, and each column has one.
-              className="-my-2.5 grid grid-cols-1 [clip-path:inset(1px_0_0)] gap-x-12 @xl:grid-flow-col @xl:grid-cols-[repeat(var(--c2),minmax(0,1fr))] @xl:grid-rows-[repeat(var(--r2),auto)] @5xl:grid-cols-[repeat(var(--c3),minmax(0,1fr))] @5xl:grid-rows-[repeat(var(--r3),auto)]"
+              // cut off, and each column has one. By 2px, as a card that starts
+              // half way down a pixel draws the line up to 1.5px in.
+              className="-my-2.5 grid grid-cols-1 [clip-path:inset(2px_0_0)] gap-x-12 @xl:grid-flow-col @xl:grid-cols-[repeat(var(--c2),minmax(0,1fr))] @xl:grid-rows-[repeat(var(--r2),auto)] @5xl:grid-cols-[repeat(var(--c3),minmax(0,1fr))] @5xl:grid-rows-[repeat(var(--r3),auto)]"
               style={columnsFor(rows.length)}
               data-rows
             >
