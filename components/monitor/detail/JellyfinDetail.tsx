@@ -55,7 +55,7 @@ export default function JellyfinDetail({ id, data }: { id: string; data: Jellyfi
         />
         <Stat
           label="In the libraries"
-          value={items.toLocaleString()}
+          value={items.toLocaleString("en-US")}
           hint={`${data.libraries.length} ${data.libraries.length === 1 ? "library" : "libraries"}`}
         />
         <Stat
@@ -144,7 +144,7 @@ export default function JellyfinDetail({ id, data }: { id: string; data: Jellyfi
                     leading={<GlyphBubble name={kind?.glyph ?? "server"} />}
                     primary={l.name}
                     title={l.name}
-                    trailing={l.count === null ? "—" : `${l.count.toLocaleString()} ${kind?.noun ?? "items"}`}
+                    trailing={l.count === null ? "—" : `${l.count.toLocaleString("en-US")} ${kind?.noun ?? "items"}`}
                   />
                 );
               })}

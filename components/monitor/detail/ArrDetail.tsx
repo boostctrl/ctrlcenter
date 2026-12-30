@@ -270,7 +270,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
           title="Library"
           description={
             data.library
-              ? `${data.library.count.toLocaleString()} ${kind === "sonarr" ? "series" : "movies"} · ${formatBytes(data.library.size)} on disk`
+              ? `${data.library.count.toLocaleString("en-US")} ${kind === "sonarr" ? "series" : "movies"} · ${formatBytes(data.library.size)} on disk`
               : undefined
           }
         >

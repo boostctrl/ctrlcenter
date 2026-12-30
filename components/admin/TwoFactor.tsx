@@ -92,7 +92,7 @@ export default function TwoFactor({
   // under a line saying what they are.
   // Which site they're for, and when, so a saved file says (#790).
   const codesText = () =>
-    `CtrlCenter two-factor recovery codes for ${window.location.host}, made ${new Date().toLocaleDateString()}. Each works once.\n\n${recoveryCodes.join("\n")}\n`;
+    `CtrlCenter two-factor recovery codes for ${window.location.host}, made ${new Date().toLocaleDateString("en-US", { dateStyle: "medium" })}. Each works once.\n\n${recoveryCodes.join("\n")}\n`;
   async function copyCodes() {
     try {
       await navigator.clipboard.writeText(codesText());

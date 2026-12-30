@@ -25,7 +25,7 @@ import {
 
 function dayLabel(d: string, i: number): string {
   if (i === 0) return "Today";
-  return new Date(`${d}T12:00:00`).toLocaleDateString(undefined, {
+  return new Date(`${d}T12:00:00`).toLocaleDateString("en-US", {
     weekday: "short",
   });
 }

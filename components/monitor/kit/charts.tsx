@@ -211,7 +211,7 @@ export function Legend({ parts, share = true }: { parts: ChartPart[]; share?: bo
             <span className="h-2.5 w-2.5 rounded-[3px] forced-color-adjust-none" style={{ background: chartColor(p.color) }} />
           </span>
           <span className="min-w-0 flex-1 text-ink-70 [overflow-wrap:anywhere]">{p.label}</span>
-          <span className="shrink-0 font-medium tabular-nums text-ink-90">{p.display ?? p.value.toLocaleString()}</span>
+          <span className="shrink-0 font-medium tabular-nums text-ink-90">{p.display ?? p.value.toLocaleString("en-US")}</span>
           {share && (
             <span className="w-10 shrink-0 text-right text-xs leading-5 tabular-nums text-ink-50">
               {total > 0 ? `${Math.round((p.value / total) * 100)}%` : "–"}
@@ -269,7 +269,7 @@ export function Donut({
                 strokeDashoffset={(-starts[i] - gap / 2).toFixed(2)}
                 className="chart-motion"
               >
-                <title>{`${p.label}: ${p.display ?? p.value.toLocaleString()}`}</title>
+                <title>{`${p.label}: ${p.display ?? p.value.toLocaleString("en-US")}`}</title>
               </circle>
             );
           })}

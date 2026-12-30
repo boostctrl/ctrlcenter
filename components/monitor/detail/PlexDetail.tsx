@@ -56,7 +56,7 @@ export default function PlexDetail({ id, data }: { id: string; data: PlexDetailD
         />
         <Stat
           label="In the libraries"
-          value={items.toLocaleString()}
+          value={items.toLocaleString("en-US")}
           hint={`${data.libraries.length} ${data.libraries.length === 1 ? "library" : "libraries"}`}
         />
         <Stat
@@ -133,7 +133,7 @@ export default function PlexDetail({ id, data }: { id: string; data: PlexDetailD
                     leading={<GlyphBubble name={kind?.glyph ?? "server"} />}
                     primary={l.name}
                     title={l.name}
-                    trailing={l.count === null ? "—" : `${l.count.toLocaleString()} ${kind?.noun ?? "items"}`}
+                    trailing={l.count === null ? "—" : `${l.count.toLocaleString("en-US")} ${kind?.noun ?? "items"}`}
                   />
                 );
               })}

@@ -60,7 +60,7 @@ export default function TautulliDetail({ data }: { data: TautulliDetailData }) {
         ? "Today"
         : i % 2 === all.length % 2
           ? ""
-          : new Date(`${d.day}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+          : new Date(`${d.day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
     values: [d.tv, d.movies, d.music],
   }));
   const mostPlays = Math.max(...stats.topUsers.map((u) => u.plays), 1);
@@ -205,7 +205,7 @@ export default function TautulliDetail({ data }: { data: TautulliDetailData }) {
                     leading={<GlyphBubble name={l.kind === "show" ? "tv" : l.kind === "movie" ? "film" : "server"} />}
                     primary={l.name}
                     title={l.name}
-                    trailing={`${l.count.toLocaleString()} ${l.kind === "show" ? "shows" : l.kind === "movie" ? "movies" : l.kind === "artist" ? "artists" : "items"}`}
+                    trailing={`${l.count.toLocaleString("en-US")} ${l.kind === "show" ? "shows" : l.kind === "movie" ? "movies" : l.kind === "artist" ? "artists" : "items"}`}
                   />
                 ))}
               </List>
