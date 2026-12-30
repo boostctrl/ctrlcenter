@@ -2603,7 +2603,8 @@ describe("trying failed deliveries again (#565)", () => {
       const site = { title: "Home", timeZone: "UTC", timeFormat: "24h" as const };
       const began = new Date(Date.now() - 6 * MIN).toISOString().slice(11, 16);
       await processAlerts([{ id: "a", up: true }], apps, cfg, prior, site, new Map([["a", 360]]));
-      expect((await pendingDeliveries())[0].title).toContain(`from ${began} to `);
+      // With its date, in the first minutes of a day.
+      expect((await pendingDeliveries())[0].title).toMatch(new RegExp(`from (\\w+ \\d+, )?${began} to `));
     });
 
     // A second review's, of the change as it was then. One a server always
