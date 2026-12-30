@@ -1,0 +1,110 @@
+{
+  "service": "paperless",
+  "version": "3.6.3",
+  "image": "ghcr.io/paperless-ngx/paperless-ngx:latest",
+  "on": "container",
+  "date": "2026-12-30",
+  "untried": [],
+  "replies": {
+    "statistics": {
+      "documents_total": 1,
+      "documents_inbox": 1,
+      "inbox_tag": 1,
+      "inbox_tags": [
+        1
+      ],
+      "document_file_type_counts": [
+        {
+          "mime_type": "text/plain",
+          "mime_type_count": 1
+        }
+      ],
+      "character_count": 10,
+      "tag_count": 1,
+      "correspondent_count": 0,
+      "document_type_count": 0,
+      "storage_path_count": 0,
+      "current_asn": 0
+    },
+    "newest": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": 1,
+          "added": "2026-12-30T14:10:47.311911Z"
+        }
+      ]
+    },
+    "failed": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": 2,
+          "task_id": "9e310f05-d2ec-4cee-8621-feafe39904f5",
+          "task_type": "consume_file",
+          "task_type_display": "Consume File",
+          "trigger_source": "folder_consume",
+          "trigger_source_display": "Folder Consume",
+          "status": "failure",
+          "status_display": "Failure",
+          "date_created": "2026-12-30T14:10:46.810045Z",
+          "date_started": "2026-12-30T14:10:47.771581Z",
+          "date_done": "2026-12-30T14:10:48.942814Z",
+          "duration_seconds": 1.171233,
+          "wait_time_seconds": 0.961536,
+          "input_data": {
+            "filename": "scan-0003.pdf",
+            "mime_type": "application/pdf",
+            "overrides": {
+              "skip_asn_if_exists": false,
+              "remote_ocr": false
+            }
+          },
+          "result_data": {
+            "error_type": "ConsumerError",
+            "error_message": "scan-0003.pdf: Error occurred while consuming document scan-0003.pdf: InputFileError: ",
+            "traceback": "  File \"/usr/local/lib/python3.14/site-packages/celery/app/trace.py\", line 564, in trace_task\n    R = retval = fun(*args, **kwargs)\n                 ~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/src/paperless/src/paperless/celery.py\", line 48, in __call__\n    return super().__call__(*args, **kwargs)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.14/site-packages/celery/app/trace.py\", line 883, in __protected_call__\n    return self.run(*args, **kwargs)\n           ~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.14/site-packages/asgiref/sync.py\", line 361, in main_wrap\n    raise exc_info[1]\n  File \"/usr/src/paperless/src/documents/tasks.py\", line 251, in consume_file\n    msg = plugin.run()\n  File \"/usr/src/paperless/src/documents/consumer.py\", line 589, in run\n    self._fail(\n    ~~~~~~~~~~^\n        str(e),\n        ^^^^^^^\n    ...<2 lines>...\n        exception=e,\n        ^^^^^^^^^^^^\n    )\n    ^\n  File \"/usr/src/paperless/src/documents/consumer.py\", line 252, in _fail\n    raise ConsumerError(f\"{self.filename}: {log_message or message}\") from exception\n"
+          },
+          "related_document_ids": [],
+          "acknowledged": false,
+          "owner": null
+        }
+      ]
+    },
+    "settings": {
+      "user": {
+        "id": 3,
+        "username": "ctrlcenter",
+        "is_staff": false,
+        "is_superuser": false,
+        "groups": []
+      },
+      "settings": {
+        "update_checking": {
+          "backend_setting": "default"
+        },
+        "trash_delay": 30,
+        "version": "3.6.3",
+        "app_title": null,
+        "app_logo": null,
+        "auditlog_enabled": true,
+        "remote_ocr": {
+          "configured": false,
+          "mode": "always"
+        },
+        "email_enabled": false,
+        "ai_enabled": false
+      },
+      "permissions": [
+        "view_document",
+        "view_tag",
+        "view_uisettings",
+        "view_paperlesstask"
+      ]
+    }
+  }
+}

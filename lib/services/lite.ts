@@ -354,7 +354,7 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
       : Math.min(1, Math.max(0, head.format === "percent" ? headNumber / 100 : headNumber));
   const id = def.probe.server === undefined ? undefined : readMeasure({ from: def.probe.from, path: def.probe.server }, replies);
   const server = typeof id === "string" ? id.trim().slice(0, 80) : "";
-  const version = versionOf(def, replies[def.probe.from]);
+  const version = versionOf(def, replies[def.probe.versionFrom ?? def.probe.from]);
   return { fields, share, trouble, ...(news.length > 0 ? { news } : {}), ...readPlaying(def, replies), ...(server ? { server } : {}), ...(version ? { version } : {}), ...(unread.length > 0 ? { unread } : {}) };
 }
 
@@ -690,7 +690,7 @@ function newSession(def: LiteDefinition, cfg: LiteConfig, fresh: SignedIn, carry
 function authHeaders(def: LiteDefinition, cfg: LiteConfig): Record<string, string> {
   switch (def.auth.type) {
     case "header":
-      return cfg.apiKey ? { [def.auth.name]: cfg.apiKey } : {};
+      return cfg.apiKey ? { [def.auth.name]: `${def.auth.prefix ?? ""}${cfg.apiKey}` } : {};
     case "bearer":
       return cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {};
     case "basic":
@@ -933,6 +933,7 @@ async function readAll(type: LiteServiceId, def: LiteDefinition, cfg: LiteConfig
   const measures = [...def.fields, ...def.health, ...(def.playing ? [def.playing as Measure] : [])];
   const used = new Set([def.probe.from, ...measures.map((m) => m.from), ...measures.flatMap((m) => (m.per?.from ? [m.per.from] : []))]);
   for (const [name, r] of Object.entries(def.requests)) if (r.named && used.has(name)) used.add(r.named.from);
+  if (def.probe.versionFrom) used.add(def.probe.versionFrom);
   const names = Object.keys(def.requests).filter((n) => used.has(n));
   const holder = sharedHolder(type, def, cfg);
   // A session is opened before the requests fan out, so they share it.
@@ -994,7 +995,8 @@ export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<P
         throw new ServiceError(notThis(def) + foundInstead(type, def, data));
       }
       if (def.probe.signedIn) await fetchRequest(def, cfg, def.probe.signedIn, holder);
-      const version = versionOf(def, data);
+      const { versionFrom } = def.probe;
+      const version = versionOf(def, versionFrom ? await fetchRequest(def, cfg, versionFrom, holder).catch(() => undefined) : data);
       const named = version ? `${def.label} ${version}` : def.label;
       const sign = def.probe.caution;
       if (sign?.metric.some((m) => firstSeries(m, data)) && !firstSeries(sign.unless, data)) caution = sign.says;

@@ -30,6 +30,7 @@ here.
 - **An editor can help with `config.yaml`** (#1422): with one line at the top of the file, VS Code and others suggest its keys and mark what CtrlCenter wouldn't read. The [reference](https://boostctrl.github.io/ctrlcenter/reference/config/#help-from-your-editor) has the line.
 - **Press a story to read it here** (#1431): on a feed card or in Reading it opens on its own page when its text can be read here, and on its site when it can't. *Open stories*, in Preferences, opens them all on their sites.
 - **What's Up Docker** (#1415), as a lighter integration: how many containers it watches, which have an update waiting, and any it couldn't check. An alert can tell you of each new update; it's off until you turn it on.
+- **Paperless-ngx** (#1419), as a lighter integration: how many documents it holds, how many wait in the inbox, how long ago the last one was added, and which imports failed, with an alert for those that's off until you turn it on.
 
 ### Changed
 

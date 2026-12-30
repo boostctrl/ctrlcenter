@@ -67,6 +67,17 @@ describe("the catalogue, checked against the real services", () => {
     ]);
   });
 
+  // #1419: a scan that isn't what it says it is, by its file's name.
+  it("names the import a real Paperless-ngx couldn't do", () => {
+    const { replies } = recordings.find((r) => r.service === "paperless");
+    expect(mapLiteSnapshot(LITE_CATALOG.paperless, replies)).toMatchObject({ version: "3.6.3", trouble: [{ text: "1 task has failed", names: "scan-0003.pdf", warn: true }] });
+    // A user who may not see them, or a server before 3, isn't one without any.
+    const without = mapLiteSnapshot(LITE_CATALOG.paperless, { ...replies, failed: undefined, settings: undefined });
+    expect(without.trouble).toEqual([]);
+    expect(without.unread).toEqual([0]);
+    expect(without).not.toHaveProperty("version");
+  });
+
   // #1415: with the tag each would move to, and known by it.
   it("tells a container's update apart from trouble, in a real What's Up Docker's answer", () => {
     const { news, trouble } = mapLiteSnapshot(LITE_CATALOG.wud, recordings.find((r) => r.service === "wud").replies);

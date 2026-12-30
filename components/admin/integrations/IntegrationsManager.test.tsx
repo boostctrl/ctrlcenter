@@ -1355,7 +1355,7 @@ describe("Integrations: connecting (#586)", () => {
     expect([...groups[4].querySelectorAll("option")].map((o) => o.value)).toEqual(
       expect.arrayContaining(["sonarr", "radarr", "qbittorrent", "gluetun", "prowlarr", "transmission", "deluge"])
     );
-    expect([...groups[5].querySelectorAll("option")].map((o) => o.value)).toEqual(["mealie"]);
+    expect([...groups[5].querySelectorAll("option")].map((o) => o.value)).toEqual(["mealie", "paperless"]);
     // The row of the rest is in the same order.
     const listed = [...select.querySelectorAll("option")].map((o) => `+ ${o.textContent}`);
     expect(rest.map((b) => b.textContent)).toEqual(listed.filter((l) => !l.includes("connected)")));

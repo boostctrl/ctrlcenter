@@ -1039,6 +1039,44 @@ Object.assign(RECIPES, {
   },
 });
 
+// --- Paperless-ngx, FreshRSS, Navidrome and PeaNUT (#1419) ---
+
+// An inbox, and two scans put in its folder: one it reads, and one that isn't
+// the PDF it says it is. Then a user who may see documents and tasks and no
+// more, whose token is the one its profile page shows.
+async function paperlessSetup(name, url) {
+  const admin = basic("admin", PASS);
+  await post(`${url}/api/tags/`, { name: "Inbox", is_inbox_tag: true, owner: null }, admin);
+  sh("docker", ["exec", "-w", "/usr/src/paperless/consume", name, "sh", "-c", "printf 'Water bill' > water.txt && printf '%%PDF-1.4 cut short' > scan-0003.pdf"]);
+  const seen = { user_permissions: ["view_document", "view_tag", "view_paperlesstask", "view_uisettings"] };
+  await post(`${url}/api/users/`, { username: "ctrlcenter", password: PASS, is_active: true, ...seen }, admin);
+  const { token } = await post(`${url}/api/token/`, { username: "ctrlcenter", password: PASS });
+  for (let i = 0; i < 90; i++) {
+    const { documents_total } = await call(`${url}/api/statistics/`, { headers: admin });
+    const { count } = await call(`${url}/api/tasks/?acknowledged=false&status=failure`, { headers: admin });
+    if (documents_total === 1 && count === 1) return { key: token };
+    await sleep(1_000);
+  }
+  throw new Error("Paperless-ngx never took the two scans in");
+}
+
+Object.assign(RECIPES, {
+  paperless: {
+    image: "ghcr.io/paperless-ngx/paperless-ngx:latest",
+    port: 8072,
+    ready: "/api/",
+    env: {
+      PAPERLESS_PORT: "8072",
+      PAPERLESS_REDIS: "redis://broker:6379",
+      PAPERLESS_SECRET_KEY: "ctrlcenter-checked-ctrlcenter-checked",
+      PAPERLESS_ADMIN_USER: "admin",
+      PAPERLESS_ADMIN_PASSWORD: PASS,
+    },
+    beside: { broker: { image: "docker.io/valkey/valkey:8" } },
+    setup: paperlessSetup,
+  },
+});
+
 // --- Home Assistant (#651), a full integration ---
 
 // Its configuration, before its first start: the demo integration's

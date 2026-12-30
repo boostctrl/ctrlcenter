@@ -1682,6 +1682,18 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       if (bare === "/application") return ["Backup", "Watchtower", "Front door", "UPS"].map((name, i) => ({ id: i + 1, name, description: "", internal: false, image: "static/defaultapp.png", lastUsed: iso(now - (i + 3) * HOUR) }));
       if (bare === "/client") return ["Phone", "Laptop", "CtrlCenter"].map((name, i) => ({ id: i + 1, name, lastUsed: iso(now - i * MIN) }));
       return undefined;
+    case "paperless":
+      if (bare === "/api/statistics/") return { documents_total: 1248, documents_inbox: 3, inbox_tag: 1, inbox_tags: [1], character_count: 2_918_402, tag_count: 41, correspondent_count: 63, document_type_count: 12 };
+      if (bare === "/api/documents/") return { count: 1248, next: null, previous: null, results: [{ id: 1301, added: iso(now - 5 * HOUR) }] };
+      if (bare === "/api/tasks/")
+        return {
+          count: 1,
+          next: null,
+          previous: null,
+          results: [{ id: 88, task_id: "6f1c0f5e-0000-4000-8000-000000000001", task_type: "consume_file", task_type_display: "Consume File", status: "failure", input_data: { filename: "scan-0412.pdf", mime_type: "application/pdf" }, acknowledged: false }],
+        };
+      if (bare === "/api/ui_settings/") return { user: { id: 3, username: "ctrlcenter" }, settings: { version: "3.6.3" }, permissions: ["view_document", "view_paperlesstask"] };
+      return undefined;
     case "wud":
       if (bare === "/api/app") return { name: "wud", version: "9.12.0" };
       if (bare === "/api/containers")
@@ -1871,6 +1883,7 @@ function liteService(service, req, res, bare, now) {
       mealie: h.authorization === `Bearer ${FAKE_KEY}`,
       gotify: h["x-gotify-key"] === FAKE_KEY,
       wud: basicOk(h),
+      paperless: h.authorization === `Token ${FAKE_KEY}`,
     }[service];
     if (!ok) return send(res, 401, { error: "Unauthorized" });
     const body = liteBody(service, bare, json, now, query);
@@ -1914,6 +1927,7 @@ const LITE_SERVICES = new Set([
   "mealie",
   "gotify",
   "wud",
+  "paperless",
 ]);
 
 // --- The server ---
@@ -2974,6 +2988,7 @@ export function fakeIntegrations(base) {
     row("mealie", "mealie", "", key),
     row("gotify", "gotify", "", key),
     row("wud", "wud", "", login),
+    row("paperless", "paperless", "", key),
   ];
 }
 

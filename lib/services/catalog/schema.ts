@@ -217,7 +217,8 @@ const playing = z.object({
 // Where the credentials go. `key` and `user`/`password` name the
 // integration's own fields (its API key, its username and password).
 //   none    — nothing; the service answers whoever asks
-//   header  — the API key in a header (`X-Api-Key`)
+//   header  — the API key in a header (`X-Api-Key`), after a `prefix` where
+//             it wants one (`Token `)
 //   query   — the API key as a query parameter (`?apikey=`)
 //   bearer  — the API key as `Authorization: Bearer …`
 //   basic   — the username and password as basic auth (none while the
@@ -257,7 +258,7 @@ const sessionLogin = z.object({
 
 const auth = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") }),
-  z.object({ type: z.literal("header"), name: z.string().min(1) }),
+  z.object({ type: z.literal("header"), name: z.string().min(1), prefix: z.string().min(1).optional() }),
   z.object({ type: z.literal("query"), name: z.string().min(1) }),
   z.object({ type: z.literal("bearer") }),
   z.object({ type: z.literal("basic") }),
@@ -320,6 +321,8 @@ export const liteDefinitionSchema = z
     // a label of one (node_exporter_build_info's `version`). `signedIn`:
     // another request that must be answered too, where the service answers
     // `from` to anyone, a wrong key's owner included (Tdarr's status, #1368).
+    // `versionFrom`: the request that says the version, where `from` doesn't
+    // (Paperless-ngx's settings, #1419): without its answer, none is said.
     // `host`: a label naming the machine it's about, or a path to its server's
     // name, said beside the version (#1160, #1482). `caution`: a metric it reports only when it's been set up so
     // that a figure is missing or not what it seems, and what to do about it,
@@ -332,6 +335,7 @@ export const liteDefinitionSchema = z
       emptyList: z.boolean().optional(),
       expect: z.union([jsonPath, z.array(jsonPath).min(1).max(3), metricSelector]),
       version: z.union([jsonPath, z.object({ metric: metricSelector, label: z.string().min(1) })]).optional(),
+      versionFrom: z.string().optional(),
       signedIn: z.string().optional(),
       server: jsonPath.optional(),
       host: z.union([jsonPath, z.object({ metric: metricSelector, label: z.string().min(1) })]).optional(),
@@ -358,6 +362,7 @@ export const liteDefinitionSchema = z
     check(d.probe.from, ["probe", "from"]);
     for (const [name, r] of Object.entries(d.requests)) if (r.named) check(r.named.from, ["requests", name, "named", "from"]);
     if (d.probe.signedIn !== undefined) check(d.probe.signedIn, ["probe", "signedIn"]);
+    if (d.probe.versionFrom !== undefined) check(d.probe.versionFrom, ["probe", "versionFrom"]);
     d.fields.forEach((f, i) => check(f.from, ["fields", i, "from"]));
     d.fields.forEach((f, i) => {
       if (f.format === "since" && (f.of ?? f.scale ?? f.rate ?? f.per ?? f.complement ?? f.none) !== undefined) {
