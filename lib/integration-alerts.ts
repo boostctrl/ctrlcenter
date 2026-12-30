@@ -64,6 +64,7 @@ import { log, errorReason } from "./log";
 // waited for and confirmed on its own; `saying` is the text with some named
 // first. `holdMs`: how long this one lasts before its warning, where it
 // isn't as long as its condition's others (a critical alert among them).
+// `warn`: on its own page it's worth a look, in amber, and not red (#1443).
 export type ItemReading =
   | {
       bad: boolean;
@@ -74,6 +75,7 @@ export type ItemReading =
       which?: string[];
       saying?: (first: ReadonlySet<string>, more: boolean) => string;
       holdMs?: number;
+      warn?: true;
     }
   | "hold";
 
@@ -844,7 +846,7 @@ export const CONDITION_READERS: Readers = {
             if (c.expiresAt - now > NPM_EXPIRING_DAYS * DAY_MS)
               return [String(c.id), { bad: false, text: `the certificate for ${c.name} is renewed`, fact: { label, value: "Renewed" } }];
             const when = days < 1 ? "within a day" : `in ${days} day${days === 1 ? "" : "s"}`;
-            return [String(c.id), { bad: true, text: `the certificate for ${c.name} expires ${when}`, fact: { label, value: `Expires ${when}` }, rank: 1, level: 1 }];
+            return [String(c.id), { bad: true, text: `the certificate for ${c.name} expires ${when}`, fact: { label, value: `Expires ${when}` }, rank: 1, level: 1, warn: true }];
           })
         ),
         gone: null,
@@ -864,7 +866,7 @@ export const CONDITION_READERS: Readers = {
           [
             "update",
             latest
-              ? { bad: true, text: `version ${latest} is out${on ? `, and it runs${on}` : ""}`, fact: { label: "Update", value: latest }, which: [latest] }
+              ? { bad: true, text: `version ${latest} is out${on ? `, and it runs${on}` : ""}`, fact: { label: "Update", value: latest }, which: [latest], warn: true }
               : { bad: false, text: `it's up to date${on ? `, on version${on}` : ""}`, fact: { label: "Version", value: d.version || "Up to date" } },
           ],
         ]),
@@ -886,7 +888,7 @@ export const CONDITION_READERS: Readers = {
               ? "hold"
               : t.ok
                 ? { bad: false, text: `the task ${t.name} finished without errors`, fact: { label: t.name, value: "Finished" } }
-                : { bad: true, text: `the task ${t.name} failed${t.error ? ` (“${t.error}”)` : ""}`, fact: { label: t.name, value: t.error || "Failed" } },
+                : { bad: true, text: `the task ${t.name} failed${t.error ? ` (“${t.error}”)` : ""}`, fact: { label: t.name, value: t.error || "Failed" }, warn: true },
           ])
         ),
         gone: null,
@@ -902,7 +904,7 @@ export const CONDITION_READERS: Readers = {
       const are = `${d.pending === 0 ? "no" : d.pending} ${d.pending === 1 ? "request is" : "requests are"} waiting for approval`;
       return {
         items: new Map<string, ItemReading>([
-          ["waiting", { bad: d.pending > over, text: d.pending > over || d.pending === 0 ? are : `only ${are}`, fact: { label: "Waiting for approval", value: String(d.pending) } }],
+          ["waiting", { bad: d.pending > over, text: d.pending > over || d.pending === 0 ? are : `only ${are}`, fact: { label: "Waiting for approval", value: String(d.pending) }, warn: true }],
         ]),
         gone: null,
       };
@@ -1360,7 +1362,8 @@ const PAGE_DETAIL: { [K in ServiceId]?: (data: DetailData[K]) => unknown } = {
   plex: (d) => ({ latest: d.latest }) satisfies PlexWaiting,
   jellyfin: (d) => d.failedTasks.map((t, i) => ({ id: String(i), name: t.name, ok: false, error: t.error })) satisfies JellyfinTaskEnd[],
 };
-export async function alertsStanding<K extends ServiceId>(integration: Integration & { type: K }, data: DetailData[K], now = Date.now()): Promise<string[]> {
+export type Standing = { text: string; warn?: true };
+export async function alertsStanding<K extends ServiceId>(integration: Integration & { type: K }, data: DetailData[K], now = Date.now()): Promise<Standing[]> {
   await loadAlertState();
   const book = readBook("health", isHealthState);
   const e = { id: integration.id, type: integration.type, data } as unknown as MonitorEntry;
@@ -1371,7 +1374,7 @@ export async function alertsStanding<K extends ServiceId>(integration: Integrati
     return [...(reading?.items.values() ?? [])]
       .flatMap((r) => (r !== "hold" && r.bad ? [r] : []))
       .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
-      .map((r) => r.text.charAt(0).toUpperCase() + r.text.slice(1));
+      .map((r) => ({ text: r.text.charAt(0).toUpperCase() + r.text.slice(1), ...(r.warn ? { warn: true as const } : {}) }));
   });
 }
 

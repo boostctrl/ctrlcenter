@@ -197,7 +197,8 @@ export function detailLevel(result: DetailResult, now: number | null): "down" | 
   } as MonitorEntry;
   const trouble = integrationTrouble(entry, now);
   // Or an alert of its own that's on would say so (#1443).
-  return trouble.some((t) => t.tone === "down") ? "down" : trouble.length > 0 || result.standing?.length ? "warn" : null;
+  const standing = result.standing ?? [];
+  return trouble.some((t) => t.tone === "down") || standing.some((s) => !s.warn) ? "down" : trouble.length + standing.length > 0 ? "warn" : null;
 }
 
 // Amber, worth a look (#804): an integration whose every trouble is amber,

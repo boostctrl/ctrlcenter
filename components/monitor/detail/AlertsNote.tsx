@@ -4,6 +4,7 @@ import Link from "next/link";
 import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
 import { SERVICE_META, type ServiceId } from "@/lib/services/ids";
 import { lowerFirst } from "@/lib/services/catalog/schema";
+import type { Standing } from "@/lib/integration-alerts";
 import { Notices, Section } from "../kit";
 
 // At the top of a full integration's page (#1443): which alerts it can send,
@@ -28,7 +29,7 @@ export function alertsSentence(type: ServiceId, on: readonly string[]): string {
 // How many it says before counting the rest, which the page lists.
 const SAID = 3;
 
-export default function AlertsNote({ id, type, on, standing, level }: { id: string; type: ServiceId; on: readonly string[]; standing: readonly string[]; level: "down" | "warn" | null }) {
+export default function AlertsNote({ id, type, on, standing }: { id: string; type: ServiceId; on: readonly string[]; standing: readonly Standing[] }) {
   const says = (
     <>
       {alertsSentence(type, on)}{" "}
@@ -38,12 +39,11 @@ export default function AlertsNote({ id, type, on, standing, level }: { id: stri
     </>
   );
   if (standing.length === 0) return <p className="on-page -mt-1 text-sm text-ink-50">{says}</p>;
-  const down = level === "down";
-  const [tone, label] = down ? (["down", "Needs fixing"] as const) : (["warn", "Worth a look"] as const);
-  const rest = standing.length - SAID;
+  const rest = standing.slice(SAID);
+  const row = (warn: boolean, message: string) => ({ tone: warn ? ("warn" as const) : ("down" as const), label: warn ? "Worth a look" : "Needs fixing", message });
   return (
-    <Section title={label} description={says} flush>
-      <Notices items={[...standing.slice(0, SAID).map((message) => ({ tone, label, message })), ...(rest > 0 ? [{ tone, label, message: `And ${rest} more, below` }] : [])]} />
+    <Section title="Alerts" description={says} flush>
+      <Notices items={[...standing.slice(0, SAID).map((s) => row(!!s.warn, s.text)), ...(rest.length > 0 ? [row(rest.every((s) => s.warn), `And ${rest.length} more, below`)] : [])]} />
     </Section>
   );
 }

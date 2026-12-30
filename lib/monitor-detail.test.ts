@@ -284,7 +284,7 @@ describe("an integration's alerts, on its page", () => {
       const page = (over: Partial<Integration> = {}) => getServiceDetail("requests", [integrationSchema.parse({ id: "requests", type: "seerr", url: `${services.base}/seerr`, apiKey: FAKE_KEY, ...over })], false);
       expect(await page()).toMatchObject({ alertsOn: [], standing: [] });
       const on = { alertOn: ["waiting"], alertOver: { waiting: 0 } };
-      const standing = [expect.stringMatching(/^\d+ requests? (is|are) waiting for approval$/)];
+      const standing = [{ text: expect.stringMatching(/^\d+ requests? (is|are) waiting for approval$/), warn: true }];
       expect(await page(on)).toMatchObject({ error: null, alertsOn: ["waiting"], standing });
       vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
       expect(await page(on)).toMatchObject({ error: "HTTP 500", alertsOn: ["waiting"], standing });

@@ -21,7 +21,7 @@ import { resolveIntegration } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
-import { alertsStanding } from "./integration-alerts";
+import { alertsStanding, type Standing } from "./integration-alerts";
 import { withLiteWhich, type LitePage, type LiteSnapshot } from "./services/lite";
 import { LITE_CATALOG, type LiteServiceId } from "./services/catalog";
 import { fieldKey } from "./services/catalog/schema";
@@ -56,7 +56,7 @@ export type DetailResultFor<K extends ServiceId> = {
   // Of a full one whose page says which alerts it can send (SAYS_ALERTS): its
   // conditions that are on, and what those say of it now.
   alertsOn?: string[];
-  standing?: string[];
+  standing?: Standing[];
   // Of a lighter one: whether its last day has something to draw.
   overTime?: boolean;
 };

@@ -175,18 +175,19 @@ describe("MonitorDetail", () => {
     expect(screen.getByRole("link", { name: "Turn its alerts on" }).getAttribute("href")).toBe("/admin/integrations?edit=requests&section=alerts");
     expect(pill()).toEqual(["Live"]);
     off.unmount();
-    render(<MonitorDetail initial={seerr({ alertsOn: ["waiting"], standing: ["23 requests are waiting for approval"] })} />);
+    render(<MonitorDetail initial={seerr({ alertsOn: ["waiting"], standing: [{ text: "23 requests are waiting for approval", warn: true }] })} />);
     screen.getByText(/^You’re sent an alert when requests pile up\./);
     screen.getByRole("link", { name: "Change its alerts" });
     const says = screen.getByText("23 requests are waiting for approval");
     expect(says.compareDocumentPosition(document.querySelector("dl") ?? says) & Node.DOCUMENT_POSITION_PRECEDING).toBe(0);
-    // In the header, over the section, and on what it says.
-    expect(pill()).toEqual(["Worth a look", "Worth a look", "Worth a look"]);
+    // In the header, and on what it says.
+    expect(pill()).toEqual(["Worth a look", "Worth a look"]);
   });
 
   it("counts what its alerts say past the first few, which the page lists", () => {
-    render(<AlertsNote id="jf" type="jellyfin" on={["task"]} standing={["A", "B", "C", "D", "E"]} level="warn" />);
+    render(<AlertsNote id="jf" type="jellyfin" on={["task"]} standing={["A", "B", "C", "D", "E"].map((text, i) => ({ text, ...(i > 0 ? { warn: true as const } : {}) }))} />);
     expect(screen.getAllByRole("listitem").map((li) => li.querySelector("p")!.textContent)).toEqual(["A", "B", "C", "And 2 more, below"]);
+    expect(screen.getAllByText(/^(Worth a look|Needs fixing)$/).map((e) => e.textContent)).toEqual(["Needs fixing", "Worth a look", "Worth a look", "Worth a look"]);
     expect(alertsSentence("unifi", ["internet"])).toBe("You’re sent an alert when the internet goes down, not when a device goes offline.");
     expect(alertsSentence("unifi", [])).toBe("No alert is sent when the internet goes down or a device goes offline.");
   });

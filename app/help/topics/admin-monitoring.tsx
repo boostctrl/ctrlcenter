@@ -449,7 +449,7 @@ export function Integrations() {
           them. While one that&apos;s on finds something (a scheduled task
           that failed, more requests waiting than you allow), the page says
           so at its top, and its status reads{" "}
-          <strong>Worth a look</strong>.
+          <strong>Worth a look</strong> or <strong>Needs fixing</strong>.
         </P>
       </Part>
       <Part title="Streams">
