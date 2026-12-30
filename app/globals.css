@@ -2200,6 +2200,24 @@
   }
 }
 
+/* The one that's chosen of several, and the page you're on, are told by a shade
+   behind them, which goes in a contrast theme: its own color for that, as a
+   ChipGroup's has (#1496). Over a wallpaper a page-control's own color is
+   stronger than a class, hence the !important. */
+@utility marks-chosen {
+  @media (forced-colors: active) {
+    &:is([aria-pressed="true"], [aria-current="page"], [aria-selected="true"]) {
+      forced-color-adjust: none;
+      background: Highlight !important;
+      color: HighlightText !important;
+      outline-color: CanvasText;
+      & * {
+        color: inherit !important;
+      }
+    }
+  }
+}
+
 /* Weather emoji: white glyphs (☁️, 🌫️, ❄️) vanish on the pale light surface, so
    give them a soft slate outline in light mode only (#270). */
 .theme-light .wx-icon {

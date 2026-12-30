@@ -478,7 +478,7 @@ export default function AppsManager({
           aria-pressed={selecting}
           disabled={editing || apps.length === 0}
           onClick={() => bulk.setSelecting(!selecting)}
-          className={buttonClasses("ghost", "sm", { onPage: true })}
+          className={`marks-chosen ${buttonClasses("ghost", "sm", { onPage: true })}`}
         >
           Select
         </button>
@@ -506,7 +506,7 @@ export default function AppsManager({
                     setGroupFilter(f.id);
                     setPinned(null);
                   }}
-                  className={`page-control min-h-11 min-w-11 rounded-full border px-2.5 py-1 text-xs transition-colors md:not-pointer-coarse:min-h-0 md:not-pointer-coarse:min-w-0 ${
+                  className={`page-control marks-chosen min-h-11 min-w-11 rounded-full border px-2.5 py-1 text-xs transition-colors md:not-pointer-coarse:min-h-0 md:not-pointer-coarse:min-w-0 ${
                     groupFilter === f.id
                       ? "border-fg/25 bg-fg/10 font-medium text-fg"
                       : "border-fg/10 text-ink-70 hover:bg-fg/5 hover:text-fg"

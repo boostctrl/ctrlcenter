@@ -1486,7 +1486,7 @@ export default function IntegrationsManager({
                 }}
                 // Drawn as chosen as it's said to be: a total's chip is its
                 // view, not its key, and was drawn as not chosen.
-                className={`page-control min-h-11 min-w-11 rounded-full border px-2.5 py-1 text-xs transition-colors md:not-pointer-coarse:min-h-0 md:not-pointer-coarse:min-w-0 ${
+                className={`page-control marks-chosen min-h-11 min-w-11 rounded-full border px-2.5 py-1 text-xs transition-colors md:not-pointer-coarse:min-h-0 md:not-pointer-coarse:min-w-0 ${
                   view === to ? "border-fg/25 bg-fg/10 font-medium text-fg" : "border-fg/10 text-ink-70 hover:bg-fg/5 hover:text-fg"
                 }`}
               >

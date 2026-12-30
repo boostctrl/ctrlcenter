@@ -277,7 +277,7 @@ export function HistoryCharts({ charts, title = "Over time" }: { charts: History
               data-rove-item
               aria-pressed={range === r}
               onClick={() => setRange(r)}
-              className={`rounded-full px-2.5 py-1 transition-colors ${
+              className={`marks-chosen rounded-full px-2.5 py-1 transition-colors ${
                 range === r ? "bg-fg/10 font-medium text-ink-90" : "text-ink-55 hover:text-ink-85"
               }`}
             >

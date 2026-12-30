@@ -2,7 +2,7 @@
 // tile, a group heading, and a drop-down's frame. bar-item, bar-icon and bar-drop round
 // them as far as the design does (globals.css).
 export const ITEM =
-  "flex min-h-11 w-full items-center gap-2.5 bar-item px-3 text-left text-[0.95rem] text-fg transition-colors hover:bg-fg/[0.07] focus-visible:bg-fg/[0.07]";
+  "marks-chosen flex min-h-11 w-full items-center gap-2.5 bar-item px-3 text-left text-[0.95rem] text-fg transition-colors hover:bg-fg/[0.07] focus-visible:bg-fg/[0.07]";
 export const ITEM_ICON = "inline-flex h-[1.875rem] w-[1.875rem] shrink-0 items-center justify-center bar-icon bg-fg/[0.06] text-ink-80";
 export const GROUP = "px-3 pt-2.5 pb-1 text-xs font-bold tracking-[0.14em] text-ink-60 section-label";
 // The account's own column, headed by its name as it's written (#1054): in

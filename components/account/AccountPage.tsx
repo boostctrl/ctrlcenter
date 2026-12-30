@@ -497,7 +497,7 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
               tabIndex={s.id === active ? 0 : -1}
               onClick={() => choose(s.id)}
               onKeyDown={(e) => onTabKey(e, i)}
-              className={`page-control flex min-h-14 w-full flex-col items-start gap-0.5 rounded-xl border px-3.5 py-3 text-left text-[0.95rem] font-semibold transition-colors ${
+              className={`page-control md:marks-chosen flex min-h-14 w-full flex-col items-start gap-0.5 rounded-xl border px-3.5 py-3 text-left text-[0.95rem] font-semibold transition-colors ${
                 s.id === active
                   ? "md:border-[color-mix(in_srgb,var(--accent-from)_40%,transparent)] md:bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] md:[--control-color:var(--accent-from)] md:[--control-ink:12%]"
                   : "border-transparent md:hover:[--control-ink:5%]"

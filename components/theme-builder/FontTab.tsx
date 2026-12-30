@@ -124,7 +124,7 @@ export default function FontTab({ d, canUpload = false }: { d: ThemeDraft; canUp
                 aria-pressed={on}
                 onClick={() => setPart(p.id)}
                 title={p.what}
-                className={`flex min-h-11 min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors ${
+                className={`marks-chosen flex min-h-11 min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors ${
                   on ? "border-[color:var(--accent-from)] bg-fg/5" : "border-fg/10 hover:border-fg/30"
                 }`}
               >

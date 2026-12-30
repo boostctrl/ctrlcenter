@@ -486,7 +486,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
               }}
               onClick={() => switchBoard(b.id)}
               // 44px tall on a phone, where they were 32 (#1074).
-              className={`min-h-11 max-w-full rounded-lg px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere] transition-colors md:not-pointer-coarse:min-h-0 ${
+              className={`marks-chosen min-h-11 max-w-full rounded-lg px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere] transition-colors md:not-pointer-coarse:min-h-0 ${
                 b.id === board.id ? "bg-fg/10 font-semibold text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
               }`}
             >

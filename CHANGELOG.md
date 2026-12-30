@@ -156,7 +156,7 @@ what you changed under Permissions doesn't carry back.
 - **Turning a phone no longer loses the keyboard's place in Admin's lists** (#1313), when it's on a row's arrow or on what removes it.
 - **Offline, My account says it's your name that waits** (#1480), where it repeated the line under it about another change.
 - **The theme builder says where a plain background is set** (#1480) when you type a color as a wallpaper's address. Its notes and values, 10 pixels tall on a phone, can be read there (#1371), and Blur, Dim and Fit go when no picture loads.
-- **Colors that tell you something show in a high-contrast mode of your system** (#1371): the dots of apps that are up, uptime bars, meters, chart keys, calendars, and a theme's palettes and accent were blank there.
+- **Colors that tell you something show in a high-contrast mode of your system** (#1371, #1496): the dots of apps that are up, uptime bars, meters, chart keys, calendars, and a theme's palettes and accent were blank there. So does which button is chosen, and the page you're on.
 - **The setup remembers each step when you go Back** (#1371): what you saved was shown as before, and the addresses you had pasted were gone.
 - **A header card with a set height keeps its whole shadow** (#1371) on a board with narrow gaps, where it was cut straight across.
 - **Square designs square the menu and the search's list too** (#1371), on a computer and a phone.

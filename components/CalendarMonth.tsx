@@ -76,7 +76,7 @@ export function MiniMonth({
               <span aria-hidden={pageOpen || undefined}
                 className={`flex h-7 w-7 items-center justify-center rounded-full text-xs ${
                   cell.isToday
-                    ? "bg-[color:var(--accent-from)] font-semibold text-[color:var(--accent-fg)]"
+                    ? "bg-[color:var(--accent-from)] font-semibold text-[color:var(--accent-fg)] forced-color-adjust-none"
                     : cell.inMonth
                       ? "text-ink-75"
                       : "text-ink-40"

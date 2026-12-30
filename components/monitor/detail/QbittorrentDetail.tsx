@@ -448,7 +448,7 @@ export default function QbittorrentDetail({
                   data-rove-item
                   aria-pressed={sortBy === opt.key}
                   onClick={() => setSortBy(opt.key)}
-                  className={`${TAP} rounded-full px-2.5 py-1 transition-colors ${
+                  className={`${TAP} marks-chosen rounded-full px-2.5 py-1 transition-colors ${
                     sortBy === opt.key ? "bg-fg/10 text-ink-90" : "text-ink-55 hover:text-ink-85"
                   }`}
                 >

@@ -78,7 +78,7 @@ function Tab({
   marked?: string | null;
 }) {
   return (
-    <Link href={href} aria-current={current ? "page" : undefined} className={`${TAB} ${current && !dim ? "text-fg" : "text-ink-60"}`}>
+    <Link href={href} aria-current={current ? "page" : undefined} className={`${TAB} ${current && !dim ? "marks-chosen text-fg" : "text-ink-60"}`}>
       {avatar ? (
         <span
           aria-hidden
@@ -435,7 +435,7 @@ export default function BottomBar({
           aria-controls={sheet ? sheetId : undefined}
           aria-current={inMenu ? "page" : undefined}
           onClick={() => setSheet((o) => !o)}
-          className={`${TAB} ${sheet || inMenu ? "text-fg" : "text-ink-60"}`}
+          className={`marks-chosen ${TAB} ${sheet || inMenu ? "text-fg" : "text-ink-60"}`}
         >
           <Glyph name="menu" size={22} />
           Menu

@@ -259,7 +259,7 @@ export default function SiteBarClient(given: SiteBarProps) {
                   href={home.href}
                   aria-current={home.current ? "page" : undefined}
                   title="Home"
-                  className={`inline-flex items-center rounded-l-full pr-2 pl-2.5 transition-colors hover:bg-fg/[0.09] hover:text-fg ${
+                  className={`marks-chosen inline-flex items-center rounded-l-full pr-2 pl-2.5 transition-colors hover:bg-fg/[0.09] hover:text-fg ${
                     home.current ? "text-fg" : "text-ink-80"
                   }`}
                 >

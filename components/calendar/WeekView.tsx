@@ -61,7 +61,7 @@ export default function WeekView({ day }: { day: string }) {
                     aria-hidden
                     suppressHydrationWarning
                     className={`flex h-8 min-w-8 items-center justify-center rounded-full px-1 text-base tabular-nums ${
-                      isToday ? "bg-[color:var(--accent-from)] text-[color:var(--accent-fg)]" : ""
+                      isToday ? "bg-[color:var(--accent-from)] text-[color:var(--accent-fg)] forced-color-adjust-none" : ""
                     }`}
                   >
                     {Number(d.slice(8))}

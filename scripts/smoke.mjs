@@ -2101,6 +2101,17 @@ async function statusStyles(run, apps) {
     if (mark === behind) failures.push(`/ (high contrast): an up app's dot is ${mark}, as the page behind it is`);
     const icon = await page.evaluate(() => Object.assign(document.body.appendChild(document.createElement("i")), { className: "wx-icon" }) && getComputedStyle(document.querySelector("body > i.wx-icon")).filter);
     if (icon !== "none") failures.push(`/ (high contrast): a weather icon has the filter ${icon}`);
+    // And the page you're on, told by a shade alone, has the system's own
+    // color for that, over a wallpaper too (#1496).
+    await page.goto(`${base}/help/getting-around`);
+    const here = page.locator('.marks-chosen[aria-current="page"]:visible').first();
+    await here.waitFor({ timeout: 10_000 });
+    const [shade, wanted] = await here.evaluate((el) => {
+      const own = document.body.appendChild(document.createElement("i"));
+      own.style.cssText = "forced-color-adjust: none; background-color: Highlight";
+      return [getComputedStyle(el).backgroundColor, getComputedStyle(own).backgroundColor];
+    });
+    if (shade !== wanted) failures.push(`/help/getting-around (high contrast): the topic you're on is ${shade}, not the system's ${wanted}`);
   } catch (e) {
     failures.push(`/ (high contrast): ${e.message.split("\n")[0]}`);
   }

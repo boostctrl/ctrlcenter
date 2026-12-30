@@ -65,7 +65,7 @@ export default function ViewAsBar({
                 key={p.id}
                 href={p.href}
                 aria-current={p.current ? "page" : undefined}
-                className={`m-0.5 inline-flex min-h-11 items-center rounded-[var(--control-radius)] px-3 align-top text-sm whitespace-nowrap ${
+                className={`marks-chosen m-0.5 inline-flex min-h-11 items-center rounded-[var(--control-radius)] px-3 align-top text-sm whitespace-nowrap ${
                   p.current
                     ? "bg-fg/10 font-semibold text-fg"
                     : "text-ink-70 hover:bg-fg/5 hover:text-fg"

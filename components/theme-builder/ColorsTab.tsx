@@ -264,7 +264,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
             type="button"
             aria-pressed={safe}
             onClick={toggleSafe}
-            className={`${buttonClasses("ghost", "sm")} aria-pressed:bg-fg/15 aria-pressed:text-fg aria-pressed:ring-1 aria-pressed:ring-fg/40`}
+            className={`marks-chosen ${buttonClasses("ghost", "sm")} aria-pressed:bg-fg/15 aria-pressed:text-fg aria-pressed:ring-1 aria-pressed:ring-fg/40`}
           >
             {safe && (
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="mr-1.5 inline-block">

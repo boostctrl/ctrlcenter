@@ -55,7 +55,7 @@ const CORNER_CLASSES: Record<Corner, string> = {
 import { useUndoGesture } from "./useUndoHistory";
 
 const stepBtn =
-  "px-2 py-1 text-ink-60 transition-colors select-none touch-none hover:bg-fg/10 hover:text-fg disabled:pointer-events-none disabled:opacity-30 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:px-3";
+  "marks-chosen px-2 py-1 text-ink-60 transition-colors select-none touch-none hover:bg-fg/10 hover:text-fg disabled:pointer-events-none disabled:opacity-30 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:px-3";
 
 // Press-and-hold auto-repeat for a stepper button (#102): a click steps once
 // as before; holding the button repeats the step after a short delay, so
@@ -1132,7 +1132,7 @@ function ResizeFeedback({ drag }: { drag: NonNullable<ResizeDrag> }) {
 }
 
 export const toolBtn =
-  "shrink-0 rounded-lg border border-fg/10 px-2 py-1 text-ink-60 transition-colors hover:bg-fg/10 hover:text-fg pointer-coarse:min-h-11";
+  "marks-chosen shrink-0 rounded-lg border border-fg/10 px-2 py-1 text-ink-60 transition-colors hover:bg-fg/10 hover:text-fg pointer-coarse:min-h-11";
 
 // A button that stays on, said by more than its shade.
 export const toggleBtn = `${toolBtn} aria-pressed:border-fg/40 aria-pressed:bg-fg/10 aria-pressed:text-fg`;

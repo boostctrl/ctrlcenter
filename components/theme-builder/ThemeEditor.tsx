@@ -487,7 +487,7 @@ export default function ThemeEditor({
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => onTab(t.id)}
             onKeyDown={(e) => onTabKey(e, i)}
-            className={`min-h-9 rounded-full border px-3.5 text-xs font-medium transition-colors pointer-coarse:min-h-11 ${
+            className={`marks-chosen min-h-9 rounded-full border px-3.5 text-xs font-medium transition-colors pointer-coarse:min-h-11 ${
               tab === t.id ? "border-fg/25 bg-fg/10 text-fg" : "border-fg/10 text-ink-60 hover:bg-fg/5 hover:text-ink-90"
             }`}
           >

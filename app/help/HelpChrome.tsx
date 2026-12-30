@@ -13,7 +13,7 @@ export { ISSUES };
 export { HelpSearch } from "./HelpSearch";
 
 // A line of the list is 44px tall where a finger presses it (#1309).
-const TOPIC = "-mx-2.5 flex min-h-11 items-center rounded-lg px-2.5 py-1.5 md:not-pointer-coarse:min-h-0";
+const TOPIC = "marks-chosen -mx-2.5 flex min-h-11 items-center rounded-lg px-2.5 py-1.5 md:not-pointer-coarse:min-h-0";
 
 // Every topic the viewer sees, by group, the current one marked.
 export function TopicList({ isAdmin, current }: { isAdmin: boolean; current?: string }) {

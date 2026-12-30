@@ -59,7 +59,7 @@ const CHIP_SIZE: Record<ChipSize, string> = {
 // don't promise arrows the way radios do.
 // The one that's chosen, in a contrast theme of the system's: its own color
 // for that, where a shade behind it was the same as the rest.
-const CHOSEN = "forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none";
+export const CHOSEN = "forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none";
 
 export function ChipGroup<T extends string | number>({
   label,

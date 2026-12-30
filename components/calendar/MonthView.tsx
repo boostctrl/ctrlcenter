@@ -3,6 +3,7 @@
 import { useRef, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { canPage, entryTimeOn, formatDay, monthKeyDay, monthWeeks, weekKeyDay, weekdayNames, type CalendarEntry } from "@/lib/calendar-page";
+import { CHOSEN } from "@/components/ChipGroup";
 import { useLocalePrefs } from "@/components/PrefsProvider";
 import { useRovingFocus } from "@/components/useRovingFocus";
 import DayPanel from "./DayPanel";
@@ -137,9 +138,9 @@ export default function MonthView({
                       suppressHydrationWarning
                       className={`flex h-7 w-7 items-center justify-center rounded-full text-xs tabular-nums ${
                         isToday
-                          ? "bg-[color:var(--accent-from)] font-semibold text-[color:var(--accent-fg)]"
+                          ? "bg-[color:var(--accent-from)] font-semibold text-[color:var(--accent-fg)] forced-color-adjust-none"
                           : isSelected
-                            ? "bg-fg/15 font-semibold text-fg sm:bg-transparent"
+                            ? `bg-fg/15 font-semibold text-fg sm:bg-transparent ${CHOSEN}`
                             : within
                               ? "text-ink-80"
                               : "text-ink-40"

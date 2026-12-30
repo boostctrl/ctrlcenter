@@ -31,6 +31,7 @@ import { settingsCardId } from "@/lib/nav";
 const SETUP_DONE = "/?setup=done";
 import { NO_ZONES, getBrowserZones, subscribeZonesNever } from "./settings/zones";
 import { UP_OK } from "./apps/appDraft";
+import { CHOSEN } from "@/components/ChipGroup";
 import { useRovingFocus } from "@/components/useRovingFocus";
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -731,7 +732,7 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
                 <ThemeTile design={packDesign(p, true)} scene={packScene(p, true)} colors={p.dark} mode="dark" type={typeOf(p, "dark")} />
                 <ThemeTile design={packDesign(p, false)} scene={packScene(p, false)} colors={p.light} mode="light" type={typeOf(p, "light")} />
               </span>
-              <span className="font-medium text-ink-80">{p.name}</span>
+              <span className={`rounded font-medium text-ink-80 ${chosen === packKey(p) ? CHOSEN : ""}`}>{p.name}</span>
             </button>
           );
           if (!picked || i !== rowEnd) return [tile];

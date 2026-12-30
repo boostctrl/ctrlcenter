@@ -181,7 +181,7 @@ export default function CitySearch({
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(r)}
-              className={`block w-full cursor-pointer px-3 py-2 text-left text-sm text-ink-80 transition-colors ${i === active ? "bg-fg/10" : ""}`}
+              className={`marks-chosen block w-full cursor-pointer px-3 py-2 text-left text-sm text-ink-80 transition-colors ${i === active ? "bg-fg/10" : ""}`}
             >
               {label(r)}
             </li>

@@ -399,7 +399,7 @@ export default function BookmarksManager({
           aria-pressed={selecting}
           disabled={editing || bookmarks.length === 0}
           onClick={() => bulk.setSelecting(!selecting)}
-          className={buttonClasses("ghost", "sm", { onPage: true })}
+          className={`marks-chosen ${buttonClasses("ghost", "sm", { onPage: true })}`}
         >
           Select
         </button>

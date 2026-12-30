@@ -97,7 +97,7 @@ function Glyph({ d, className = "h-[18px] w-[18px]" }: { d: string; className?: 
 
 // Roomy, on a phone's menu: 44px rows, a finger's width (#940).
 const itemClasses = (active: boolean, roomy: boolean) =>
-  `flex items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors ${roomy ? "min-h-11 py-2.5" : "py-1.5"} ${
+  `marks-chosen flex items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors ${roomy ? "min-h-11 py-2.5" : "py-1.5"} ${
     active ? "bg-fg/10 font-medium text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
   }`;
 

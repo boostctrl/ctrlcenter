@@ -286,7 +286,7 @@ export default function InPlaceEditor({
                 tabIndex={on ? 0 : -1}
                 onClick={() => onSection(s.id)}
                 onKeyDown={(e) => onTabKey(e, i)}
-                className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors max-sm:px-2 max-md:min-h-11 pointer-coarse:min-h-11 ${
+                className={`marks-chosen flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors max-sm:px-2 max-md:min-h-11 pointer-coarse:min-h-11 ${
                   on ? "bg-fg/10 font-semibold text-fg" : "font-medium text-ink-70 hover:bg-fg/5 hover:text-fg"
                 }`}
               >

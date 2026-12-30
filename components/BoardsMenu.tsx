@@ -302,7 +302,7 @@ export default function BoardsMenu({
                         // A new tab is an editor of its own.
                         if (b.id !== currentId && !e.metaKey && !e.ctrlKey && !e.shiftKey) onSwitch?.();
                       }}
-                      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-fg/5 ${
+                      className={`marks-chosen flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-fg/5 ${
                         b.id === currentId
                           ? "bg-fg/5 font-medium text-ink-90"
                           : "text-ink-70"

@@ -470,13 +470,15 @@ export function Switch({
         onChange={(e) => onChange(e.target.checked)}
         className="peer sr-only"
       />
+      {/* In a contrast theme, in the system's colors: with neither the track
+          nor the knob drawn, on and off were the same (#1496). */}
       <span
         aria-hidden
-        className="h-5 w-9 rounded-full bg-fg/20 transition-colors peer-checked:[background-image:linear-gradient(135deg,var(--accent-from),var(--accent-to))] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--scene-from)] peer-focus-visible:ring-offset-1"
+        className="h-5 w-9 rounded-full bg-fg/20 transition-colors forced-colors:border forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:forced-color-adjust-none forced-colors:peer-checked:bg-[Highlight] forced-colors:peer-checked:[background-image:none] peer-checked:[background-image:linear-gradient(135deg,var(--accent-from),var(--accent-to))] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--scene-from)] peer-focus-visible:ring-offset-1"
       />
       <span
         aria-hidden
-        className="absolute top-1/2 left-0.5 h-4 w-4 -translate-y-1/2 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"
+        className="absolute top-1/2 left-0.5 h-4 w-4 -translate-y-1/2 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4 forced-colors:bg-[CanvasText] forced-colors:forced-color-adjust-none forced-colors:peer-checked:bg-[HighlightText]"
       />
     </span>
   );
