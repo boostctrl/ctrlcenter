@@ -933,7 +933,7 @@ export function Stage({
       data-held={clock.held ? "" : undefined}
       data-ambient-early={early ?? undefined}
       aria-hidden={early !== null && !scripted ? true : undefined}
-      className={`relative flex flex-col gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1 ${filled ? "flex-1" : alone ? "wall:justify-center" : ""}`}
+      className={`relative flex flex-col gap-[var(--amb-gap)] wall:mb-[calc(var(--amb-dots-room)-var(--amb-gap))] wall:min-h-0 wall:flex-1 ${filled ? "flex-1" : alone ? "wall:justify-center" : ""}`}
     >
       <div ref={panelRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel)] w-[var(--amb-panel-width)] wall:block" />
       <div ref={leastRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel-least)] w-px wall:block" />
@@ -996,12 +996,12 @@ export function Stage({
       {clock.held ? (
         <p
           data-ambient-held
-          className="absolute top-full left-1/2 mt-[calc((var(--amb-gap)+min(var(--surface-foot),0.5rem))/2)] hidden -translate-x-1/2 -translate-y-1/2 text-[length:clamp(0.75rem,1.5vmin,1rem)] leading-none font-medium whitespace-nowrap text-ink-80 wall:block"
+          className="absolute top-full left-1/2 mt-[calc((var(--amb-dots-room)+min(var(--surface-foot),0.5rem))/2)] hidden -translate-x-1/2 -translate-y-1/2 text-[length:clamp(0.75rem,1.5vmin,1rem)] leading-none font-medium whitespace-nowrap text-ink-80 wall:block"
         >
           Held for {HOLD_WORDS} · tap to let go
         </p>
       ) : (
-        <span className="absolute top-full left-1/2 mt-[calc((var(--amb-gap)-var(--amb-dot)+min(var(--surface-foot),0.5rem))/2)] hidden -translate-x-1/2 wall:flex">
+        <span className="absolute top-full left-1/2 mt-[calc((var(--amb-dots-room)-var(--amb-dot)+min(var(--surface-foot),0.5rem))/2)] hidden -translate-x-1/2 wall:flex">
           <Dots count={pages.length} at={on} of="stage" />
         </span>
       )}

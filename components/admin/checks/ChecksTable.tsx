@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { AppItem } from "@/lib/schema";
 import { buttonClasses } from "@/lib/buttons";
 import type { PushReading } from "@/lib/push";
-import { isOutage, passingOnGateway, type AppStatus } from "@/lib/status";
+import { isOutage, outagesFirst, passingOnGateway, type AppStatus } from "@/lib/status";
 import { stateOf } from "@/lib/status-style";
 import { EmptyState } from "@/components/kit/states";
 import { useNow } from "@/components/useNow";
@@ -50,6 +50,10 @@ export default function ChecksTable({
   ]
     .filter(Boolean)
     .join(" · ");
+
+  // What's down is what the table is opened for (#1479): it was wherever its
+  // app is in the site's order, as the rest are.
+  const rows = checksOn ? outagesFirst(apps, statuses) : apps;
 
   return (
     <section aria-labelledby="checks-table-title" className="glass-card @container flex flex-col gap-3 p-4 [--surface-lift:0px]">
@@ -102,7 +106,7 @@ export default function ChecksTable({
             </tr>
           </thead>
           <tbody>
-            {apps.map((app) => {
+            {rows.map((app) => {
               const status = statuses.get(app.id);
               const every = intervalOf(app, siteInterval);
               const everyText = everyWords(app, every.minutes);

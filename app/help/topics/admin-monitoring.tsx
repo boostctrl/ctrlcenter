@@ -123,8 +123,8 @@ export function Checks() {
         <P>
           Every app is checked on the interval set in{" "}
           <strong>Admin → Monitors</strong>, which also lists every
-          app&apos;s check in one table: how it is checked, what counts as
-          up, how often, and how it is doing now. Press an app there and its
+          app&apos;s check in one table, what&apos;s down first: how it is
+          checked, what counts as up, how often, and how it is doing now. Press an app there and its
           editor opens on <strong>Monitoring</strong>;{" "}
           <strong>Add a check</strong> opens a new app there. Under{" "}
           <strong>Advanced check settings</strong> in an app&apos;s{" "}

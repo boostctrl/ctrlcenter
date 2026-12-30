@@ -512,8 +512,8 @@ export function Boards() {
             <strong>Back to the wall screen</strong>; with nobody signed in
             there, it goes back by itself after ten minutes untouched.{" "}
             <strong>Forget the wall screen</strong> stops it. A kiosk opened
-            while someone is signed in, to try it out, isn&apos;t
-            remembered, so set up the wall tablet signed out.
+            while someone is signed in, to try it out, keeps their theme and
+            isn&apos;t remembered, so set up the wall tablet signed out.
           </li>
         </ol>
         <P>

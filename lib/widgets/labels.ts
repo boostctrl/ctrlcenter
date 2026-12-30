@@ -30,7 +30,8 @@ export function instanceLabels(instances: readonly WidgetInstance[], integration
 // What each card is called on the board itself (#1220), in Customize, for one
 // person or for everyone (#1392), and on My account: as it's headed, where the
 // admin's lists go by its type. "Header card" above the weather, and
-// "Calendar" above one headed Upcoming, were names nobody had seen.
+// "Calendar" above one headed Upcoming, were names nobody had seen. Two of a
+// name are told apart by what they show, where that differs, before a number.
 export function cardNames(
   instances: readonly WidgetInstance[],
   shown: {
@@ -58,7 +59,24 @@ export function cardNames(
         return skyTitle(shown.holidays || w.parts.every((p) => p === "holidays") ? w.parts : w.parts.filter((p) => p !== "holidays"));
     }
   };
-  return numbered(instances, (w) => ownTitle(w) || heading(w) || WIDGET_LABELS[w.type]);
+  const name = (w: WidgetInstance) => ownTitle(w) || heading(w) || WIDGET_LABELS[w.type];
+  // Several with one name and not one thing on them (#1479): "Weather" and
+  // "Weather 2" were the weather now and a week of it, and nothing said which.
+  const kinds = new Map<string, Set<string>>();
+  for (const w of instances) kinds.set(name(w), (kinds.get(name(w)) ?? new Set()).add(shows(w)));
+  return numbered(instances, (w) => (kinds.get(name(w))!.size > 1 && shows(w) ? `${name(w)}, ${shows(w)}` : name(w)));
+}
+
+// What a card has on it that another of its name may not, or nothing.
+function shows(w: WidgetInstance): string {
+  switch (w.type) {
+    case "weather":
+      return w.show === "now" ? "now" : w.show === "hours" ? "by the hour" : `${w.days} days`;
+    case "status":
+      return w.view === "list" ? "as a list" : "in one line";
+    default:
+      return "";
+  }
 }
 
 function numbered(instances: readonly WidgetInstance[], name: (w: WidgetInstance) => string): Record<string, string> {

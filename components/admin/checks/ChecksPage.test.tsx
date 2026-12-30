@@ -99,6 +99,14 @@ describe("Checks: every app's check (#589)", () => {
     screen.getByText("4 apps · 3 checked · 1 down");
   });
 
+  // #1479: what's down was wherever its app is in the site's order.
+  it("has what's down first, then what needs a look, and the rest in the site's order", async () => {
+    mount();
+    const order = () => [...document.querySelectorAll("tbody tr th a")].map((a) => a.textContent);
+    expect(order()).toEqual(["Plex", "NAS", "Wiki", "Database"]);
+    await waitFor(() => expect(order()).toEqual(["NAS", "Database", "Plex", "Wiki"]));
+  });
+
   // #1479: "22 checked" counted them.
   it("doesn't count an app still waiting for its first check as checked", async () => {
     const checked = global.fetch;

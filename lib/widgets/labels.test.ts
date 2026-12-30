@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { cardNames, instanceLabels } from "./labels";
-import { newInstance } from "../schema";
+import { newInstance, type WidgetInstance } from "../schema";
 
 describe("instanceLabels (#297)", () => {
   it("uses the instance's title, else the type's label, numbering repeats", () => {
@@ -113,6 +113,22 @@ describe("cardNames", () => {
   it("calls the header card what's on it", () => {
     const head = (showClock: boolean, weather: boolean) => cardNames([{ ...newInstance("headerCard", "h"), showClock }], { ...none, weather }).h;
     expect([head(true, true), head(true, false), head(false, true), head(false, false)]).toEqual(["Weather and clock", "Clock", "Weather", "Status"]);
+  });
+
+  // #1479: My board's list had "Weather" and "Weather 2".
+  it("tells cards of a name apart by what they show, where that differs", () => {
+    const weather = (id: string, over: object = {}) => ({ ...newInstance("weather", id), ...over }) as WidgetInstance;
+    const status = (id: string, view: "summary" | "list", title = "") => ({ ...newInstance("status", id), view, title }) as WidgetInstance;
+    expect(cardNames([weather("a"), weather("b", { show: "days", days: 7 }), weather("c", { show: "hours" }), weather("d")], none)).toEqual({
+      a: "Weather, now",
+      b: "Weather, 7 days",
+      c: "Weather, by the hour",
+      d: "Weather, now 2",
+    });
+    expect(cardNames([status("a", "summary"), status("b", "list"), status("c", "list", "Uptime")], none)).toEqual({ a: "Status, in one line", b: "Status, as a list", c: "Uptime" });
+    // One of a name, or two just alike, need no more than that.
+    expect(cardNames([weather("a", { show: "days" })], none)).toEqual({ a: "Weather" });
+    expect(cardNames([weather("a"), weather("b")], none)).toEqual({ a: "Weather", b: "Weather 2" });
   });
 
   it("calls a card for the sky what's on it (#1229)", () => {

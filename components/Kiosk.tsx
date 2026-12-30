@@ -241,6 +241,15 @@ function KioskScreen({ exit, wall, waiting, lists = false, nonce, children }: Ki
 
   return (
     <>
+      {/* One way out for a keyboard and a screen reader, the bottom left
+          corner, where neither view has its clock or a heading (#1152: at the
+          top left it covered the first digit); every corner for a finger and
+          a mouse (#819: four buttons of the same name were read out, each "to
+          leave the kiosk"). First in the page, over the board all the same
+          (#1479: it was some forty presses of Tab away, after every tile). */}
+      {PLACES.map((corner) => (
+        <Corner key={corner} place={corner} exit={exit} wall={wall} pointerHeld={held === corner} only={corner !== "bottom-0 left-0"} />
+      ))}
       {/* It runs only from the server's page: until this has loaded, a link
           that's followed is remembered by it. */}
       {wall && <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: EARLY_LEAVE_SCRIPT }} />}
@@ -280,14 +289,6 @@ function KioskScreen({ exit, wall, waiting, lists = false, nonce, children }: Ki
         className="pointer-events-none fixed inset-0 z-40 bg-black"
         style={{ opacity: night ? 0.35 : 0, transition: atOnce ? "none" : `opacity ${DIM_FADE_MS}ms ease` }}
       />
-      {/* One way out for a keyboard and a screen reader, the bottom left
-          corner, where neither view has its clock or a heading (#1152: at the
-          top left it covered the first digit); every corner for a finger and
-          a mouse (#819: four buttons of the same name were read out, each "to
-          leave the kiosk"). */}
-      {PLACES.map((corner) => (
-        <Corner key={corner} place={corner} exit={exit} wall={wall} pointerHeld={held === corner} only={corner !== "bottom-0 left-0"} />
-      ))}
     </>
   );
 }

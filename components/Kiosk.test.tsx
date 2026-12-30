@@ -58,7 +58,7 @@ describe("the kiosk (#548)", () => {
   });
 
   it("lets a tap through to what's in a corner, and drifts without a transform (#656)", () => {
-    const { container } = render(
+    render(
       <Kiosk exit="/">
         <p>board</p>
       </Kiosk>
@@ -67,7 +67,7 @@ describe("the kiosk (#548)", () => {
       expect(corner.className).toContain("pointer-events-none");
     }
     // A transform would make the wrapper the box a fixed overlay is placed in.
-    const wrapper = container.firstElementChild as HTMLElement;
+    const wrapper = screen.getByText("board").parentElement!;
     expect(wrapper.style.transform).toBe("");
     expect(wrapper.style.position).toBe("relative");
   });
@@ -252,6 +252,17 @@ describe("the kiosk (#548)", () => {
   it("gives the keyboard the bottom left corner", () => {
     render(<Kiosk exit="/">board</Kiosk>);
     expect(screen.getByRole("button", { name: NAME }).className).toContain("bottom-0 left-0");
+  });
+
+  // #1479: it came after everything on the board, some forty presses of Tab.
+  it("gives the keyboard the way out before the board", () => {
+    render(
+      <Kiosk exit="/">
+        <a href="https://plex.example.com">Plex</a>
+      </Kiosk>
+    );
+    const tabbed = [...document.querySelectorAll<HTMLElement>("a, button")].filter((el) => el.tabIndex >= 0);
+    expect(tabbed).toEqual([screen.getByRole("button", { name: NAME }), screen.getByRole("link", { name: "Plex" })]);
   });
 
   // The review of #819: at 07:00 the lift and the line went at once, while

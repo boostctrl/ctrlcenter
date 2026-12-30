@@ -4289,7 +4289,10 @@ html[data-kiosk] .skip-link:focus {
    say now, where the pinning is done (#819). Then how much of the stage a week with something
    on has at the least where it shares it, on a tablet on its side
    (--amb-week-share); a favorite's name, at a size to read from a step away (#905: 13px on a small tablet); and a dot
-   of the rows that say which page is on, with the gap between two. */
+   of the rows that say which page is on, with the gap between two, and the
+   room the stage's own row has between the cards and the Hold button
+   (#1479: on an 800x480 tablet it was the gap's 12px, a pixel or two either
+   side of the dots). */
 .ambient {
   /* Every size here is the screen's, to fill it and be read from across a
      room: a theme's text size (#824), which is for pages read up close,
@@ -4317,6 +4320,7 @@ html[data-kiosk] .skip-link:focus {
   --amb-foot-room: var(--amb-fav-row);
   --amb-dot: clamp(9px, 1.3vmin, 14px);
   --amb-dot-gap: clamp(6px, 0.9vmin, 10px);
+  --amb-dots-room: max(var(--amb-gap), 1.25rem);
 }
 /* What's pinned is the tablet's own to know: a line of script at the
    view's start marks it, of the apps this board offers (pinsScript,
