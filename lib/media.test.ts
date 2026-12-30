@@ -760,11 +760,14 @@ describe("against the sample services", () => {
       );
 
     it("keeps the list it read before, and says so", async () => {
+      // At midday: in the last minutes of a day, the next one's episodes join.
+      const noon = new Date().setUTCHours(12, 0, 0, 0);
+      vi.useFakeTimers({ now: noon, toFake: ["Date"] });
       const first = await readMediaPage(all, integrations);
       expect(first.episodes.notes).toEqual([]);
       sonarrIs("down");
       // Past the reading's two minutes: the next visit reads again.
-      vi.useFakeTimers({ now: Date.now() + 3 * 60_000, toFake: ["Date"] });
+      vi.setSystemTime(noon + 3 * 60_000);
       await readMediaPage(all, integrations);
       await vi.waitFor(async () => expect((await readMediaPage(all, integrations)).episodes.notes).toHaveLength(1));
       const kept = await readMediaPage(all, integrations);
