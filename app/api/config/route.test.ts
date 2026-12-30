@@ -507,6 +507,32 @@ describe("the ignored services in a backup (#663)", () => {
   });
 });
 
+describe("the to-do lists in a backup (#1438)", () => {
+  it("exports what's on each, and a restore puts them back on its own cards", async () => {
+    const { changeTodoList, readTodoList } = await import("@/lib/todo-lists");
+    const write = (...ids: string[]) => fs.writeFile(configPath, YAML.dump({ settings: { title: "Before" }, widgets: ids.map((id) => ({ id, type: "todo" })) }), "utf8");
+    await write("shopping", "chores", "later");
+    await changeTodoList("shopping", { do: "add", id: "a", text: "Milk" });
+    await changeTodoList("later", { do: "add", id: "a", text: "Paint the fence" });
+    const body = await (await route.GET(request("/api/config", { session }))).json();
+    expect(body.todoLists).toEqual({ shopping: [{ id: "a", text: "Milk", done: false }], later: [{ id: "a", text: "Paint the fence", done: false }] });
+
+    await changeTodoList("shopping", { do: "remove", id: "a" });
+    const cards = body.widgets.filter((w: { id: string }) => w.id !== "later");
+    expect((await importConfig({ ...body, widgets: cards })).status).toBe(200);
+    expect((await readTodoList("shopping")).items.map((i) => i.text)).toEqual(["Milk"]);
+    // One whose card the file doesn't have goes with it.
+    expect((await readTodoList("later")).items).toEqual([]);
+  });
+
+  it("refuses lists that aren't before replacing anything", async () => {
+    const res = await importConfig({ settings: { title: "After" }, todoLists: { shopping: "Milk" } });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/to-do lists/);
+    expect(await fs.readFile(configPath, "utf8")).toContain("Before");
+  });
+});
+
 describe("a restore of a backup without secrets", () => {
   it("says which feed cards came back without their addresses", async () => {
     const feed = (id: string, title: string) => ({ id, type: "feed", title, urls: ["https://blog.example/rss", "https://news.example/rss"] });

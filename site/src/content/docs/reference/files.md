@@ -37,6 +37,7 @@ To restore it, stop CtrlCenter, put the folder back, and start it again.
 | `uploads/` | Icons, wallpapers and fonts you uploaded |
 | `icons/` | Saved copies of icons. They're fetched again if you delete it. |
 | `prefs/` | Each account's own look, favorites and settings |
+| `todo/` | What's on each to-do list card. An export from **Admin → Backup** has it too. |
 | `api-tokens.json`, `sessions.json`, `invites.json` | API tokens, who's signed in, and unused invite links |
 | `security-events.jsonl` | The security log |
 | `alert-state.json`, `webhook-digest.json` | Alerts still open, or waiting to be sent |

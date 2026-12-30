@@ -1,0 +1,144 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import TodoWidget from "./TodoWidget";
+import { changedTodo, type TodoChange, type TodoItem, type TodoList } from "@/lib/todo";
+
+// A list the household shares (#1438): what's changed on the card shows at
+// once, and the server's answer has everyone else's changes in it.
+const item = (id: string, text: string, done = false): TodoItem => ({ id, text, done });
+const list = (at: number, ...items: TodoItem[]): TodoList => ({ at, items });
+const card = (l: TodoList | null, over = {}) => <TodoWidget id="shopping" title="Shopping" list={l} changeable {...over} />;
+const rows = () => screen.queryAllByRole("listitem").map((r) => r.textContent);
+
+// A server with a list of its own, which answers when it's told to.
+function server(start: TodoList) {
+  let now = start;
+  const waiting: (() => void)[] = [];
+  const sent: TodoChange[] = [];
+  let hold = false;
+  let refuse: (() => Response | Promise<Response>) | null = null;
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+    const change = JSON.parse(String(init.body)) as TodoChange;
+    sent.push(change);
+    if (hold) await new Promise<void>((go) => waiting.push(go));
+    if (refuse) return refuse();
+    now = { at: now.at + 1, items: changedTodo(now.items, change) };
+    return Response.json({ list: now });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return {
+    sent,
+    elsewhere: (change: TodoChange) => (now = { at: now.at + 1, items: changedTodo(now.items, change) }),
+    hold: () => (hold = true),
+    answer: () => act(async () => waiting.shift()?.()),
+    refuse: (how: typeof refuse) => (refuse = how),
+  };
+}
+afterEach(() => vi.unstubAllGlobals());
+
+describe("a to-do list", () => {
+  it("shows a change at once, and then what others did meanwhile", async () => {
+    const start = list(1, item("a", "Milk"), item("b", "Eggs"));
+    const s = server(start);
+    s.hold();
+    render(card(start));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Milk" }));
+    expect((screen.getByRole("checkbox", { name: "Milk" }) as HTMLInputElement).checked).toBe(true);
+    s.elsewhere({ do: "add", id: "c", text: "Bread" });
+    await s.answer();
+    expect(rows()).toEqual(["Milk", "Eggs", "Bread"]);
+    expect((screen.getByRole("checkbox", { name: "Milk" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("adds what's typed, one after another, and keeps the field", async () => {
+    const s = server(list(0));
+    s.hold();
+    render(card(list(0)));
+    expect(screen.getByText("Nothing on the list.")).toBeTruthy();
+    const field = screen.getByRole("textbox", { name: "Add to Shopping" });
+    await userEvent.type(field, "Milk{Enter}Eggs{Enter}  {Enter}");
+    expect(rows()).toEqual(["Milk", "Eggs"]);
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole("status").textContent).toBe("Added Eggs");
+    // The second waits for the first's answer.
+    expect(s.sent).toHaveLength(1);
+    await s.answer();
+    await waitFor(() => expect(s.sent).toHaveLength(2));
+    await s.answer();
+    expect(rows()).toEqual(["Milk", "Eggs"]);
+  });
+
+  it("removes one, and clears what's ticked", async () => {
+    const start = list(1, item("a", "Milk", true), item("b", "Eggs"), item("c", "Bread", true));
+    const s = server(start);
+    render(card(start));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Milk" }));
+    expect(rows()).toEqual(["Eggs", "Bread"]);
+    // The keyboard goes to the next one's.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove Eggs" }));
+    await userEvent.click(screen.getByRole("button", { name: "Clear 1 ticked" }));
+    expect(rows()).toEqual(["Eggs"]);
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+    await waitFor(() => expect(s.sent.at(-1)).toEqual({ do: "clear", ids: ["c"] }));
+    expect(screen.queryByRole("button", { name: /^Clear/ })).toBeNull();
+  });
+
+  it("takes back what the server refused, says why, and gives back what was typed", async () => {
+    const start = list(1, item("a", "Milk"));
+    const s = server(start);
+    s.refuse(() => Response.json({ error: "A list holds 100 things at most." }, { status: 409 }));
+    render(card(start));
+    const field = screen.getByRole("textbox") as HTMLInputElement;
+    await userEvent.type(field, "Eggs{Enter}");
+    expect((await screen.findByRole("alert")).textContent).toBe("A list holds 100 things at most.");
+    expect(rows()).toEqual(["Milk"]);
+    expect(field.value).toBe("Eggs");
+    // Sent again as it was, it's the same item, in case the first did arrive.
+    s.refuse(null);
+    await userEvent.type(field, "{Enter}");
+    await waitFor(() => expect(rows()).toEqual(["Milk", "Eggs"]));
+    expect(screen.queryByRole("alert")).toBeNull();
+    const ids = s.sent.map((c) => c.do === "add" && c.id);
+    expect(ids[0]).toBe(ids[1]);
+
+    s.refuse(() => Promise.reject(new TypeError("offline")));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Milk" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("didn't answer");
+    expect((screen.getByRole("checkbox", { name: "Milk" }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("isn't taken back by a board drawn before its answer, and follows the next", async () => {
+    const start = list(5, item("a", "Milk"));
+    server(start);
+    const { rerender } = render(card(start));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Milk" }));
+    await act(async () => {});
+    const ticked = () => (screen.getByRole("checkbox", { name: "Milk" }) as HTMLInputElement).checked;
+    rerender(card(list(5, item("a", "Milk"))));
+    expect(ticked()).toBe(true);
+    // Drawn again, older still: it was put back from a backup.
+    rerender(card(list(5, item("a", "Milk"))));
+    expect(ticked()).toBe(false);
+    rerender(card(list(9, item("a", "Milk"), item("b", "Eggs"))));
+    expect(rows()).toEqual(["Milk", "Eggs"]);
+  });
+
+  it("is only to read for whoever can't change it", () => {
+    render(card(list(1, item("a", "Milk"), item("b", "Eggs", true)), { changeable: false }));
+    expect(rows()).toEqual(["Milk", "Eggs, done"]);
+    for (const role of ["checkbox", "button", "textbox"]) expect(screen.queryByRole(role)).toBeNull();
+  });
+
+  it("says when it can't be read, or is full, and goes by its kind without a title", () => {
+    const { rerender } = render(card(null, { title: " " }));
+    expect(screen.getByText(/can't be read/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "To-do list" })).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    rerender(card(list(2, ...Array.from({ length: 100 }, (_, i) => item(`i${i}`, `Thing ${i}`))), { showTitle: false }));
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(within(screen.getAllByRole("listitem")[99]).getByText("Thing 99")).toBeTruthy();
+    expect(screen.getByText(/The list is full/)).toBeTruthy();
+  });
+});

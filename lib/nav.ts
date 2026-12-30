@@ -180,6 +180,13 @@ export function activeCountdowns(source: NavSource, viewer: Viewing | null): Ins
   return source.widgets.filter((w): w is InstanceOf<"countdown"> => w.type === "countdown" && shown.has(w.id));
 }
 
+// The to-do list cards this visitor is shown, by the same rule: whose lists
+// they may change, once signed in (#1438).
+export function activeTodos(source: NavSource, viewer: Viewing | null): InstanceOf<"todo">[] {
+  const shown = shownWidgets(source, viewer);
+  return source.widgets.filter((w): w is InstanceOf<"todo"> => w.type === "todo" && shown.has(w.id));
+}
+
 // The integration tiles this visitor is shown, by the same rule: which
 // integrations a Needs a look card may tell them of (#1230).
 export function activeTiles(source: NavSource, viewer: Viewing | null, access: Access): InstanceOf<"integration">[] {

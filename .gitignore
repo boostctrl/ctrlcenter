@@ -64,6 +64,7 @@ next-env.d.ts
 # again (#565) and each channel's recent deliveries (#567).
 /config/alert-state.json
 /config/prefs/
+/config/todo/
 
 # browser smoke-test screenshots (npm run smoke)
 /smoke-screenshots/

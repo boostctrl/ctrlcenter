@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 
-// How often a board with integration tiles, a card of sensors or one of what
-// needs a look is drawn again while it's open:
+// How often a board with integration tiles, a card of sensors, one of what
+// needs a look or a list someone else may be ticking is drawn again while it's open:
 // the Monitor's pace, whose cache answers within it (lib/monitor.ts), so
 // the services are asked no more often for it.
 export const LIVE_TILE_MS = 30_000;
@@ -13,7 +13,7 @@ export const LIVE_TILE_MS = 30_000;
 // (#822: a wall tablet's board stayed as it was when it was opened).
 export const LIVE_CARD_MS = 60_000;
 
-const TILE_TYPES = new Set(["integration", "sensors", "api", "attention"]);
+const TILE_TYPES = new Set(["integration", "sensors", "api", "attention", "todo"]);
 const CARD_TYPES = new Set(["weather", "sky", "headerCard", "calendar", "feed", "systemStats", "mediaAdded", "mediaEpisodes", "mediaFilms"]);
 
 // How often a board with these cards on it is drawn again, or null when

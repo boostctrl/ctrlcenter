@@ -39,6 +39,8 @@ export const PUBLIC_FIELDS = {
   // Rendered on the server (data.nodes); the address and credentials stay there.
   calendar: [],
   notes: ["title", "content"],
+  // What's on it comes from data.todo.
+  todo: ["title"],
   // Rendered on the server (data.nodes); the URLs stay there.
   feed: [],
   countdown: ["title", "items"],

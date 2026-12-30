@@ -666,6 +666,7 @@ async function adminPhase(scheme, run) {
     });
     if (scheme === "light") {
       await apiWidgetTest(ctx);
+      await sharedList(ctx);
       await editorTray(ctx);
       await editorScroll(ctx);
       await phoneLayout(ctx);
@@ -2558,6 +2559,7 @@ async function addBoards() {
       { id: "skies", type: "sky", title: "", parts: ["sun", "moon", "holidays"] },
       // What needs a look (#1230), for everyone.
       { id: "looks", type: "attention", title: "What needs a look", visibility: "public" },
+      { id: "errands", type: "todo", title: "Errands" },
       // A few of Home Assistant's sensors (#1233), for everyone.
       {
         id: "house",
@@ -2587,7 +2589,7 @@ async function addBoards() {
   if (!widgets.ok()) throw new Error(`adding the board widgets failed: HTTP ${widgets.status()} ${await widgets.text()}`);
   const media = await ctx.request.put(`${base}/api/boards/media/layout`, {
     headers: { Origin: base },
-    data: { sections: [{ widget: "favorites" }, { widget: "sonarr-tile", span: 8 }, { widget: "health-api", span: 8 }, { widget: "bookmarks" }, { widget: "ahead", span: 16 }, { widget: "skies", span: 8 }, { widget: "looks", span: 8 }, { widget: "house", span: 16 }] },
+    data: { sections: [{ widget: "favorites" }, { widget: "sonarr-tile", span: 8 }, { widget: "health-api", span: 8 }, { widget: "bookmarks" }, { widget: "ahead", span: 16 }, { widget: "skies", span: 8 }, { widget: "looks", span: 8 }, { widget: "house", span: 16 }, { widget: "errands", span: 8 }] },
   });
   if (!media.ok()) throw new Error(`placing the integration tile failed: HTTP ${media.status()}`);
   // The hallway board holds one of everything the ambient view draws, and
@@ -3845,6 +3847,31 @@ async function apiWidgetTest(ctx) {
     console.log("ok    the API widget's Test shows the mapped value");
   } catch (e) {
     failures.push(`API widget Test: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await page.close();
+  }
+}
+
+// A to-do list (#1438): what an admin puts on it is there for a visitor to
+// read, who gets nothing to change it with. Emptied again at the end.
+async function sharedList(ctx) {
+  const page = await ctx.newPage();
+  try {
+    await page.goto(`${base}/b/media`);
+    const saved = () => page.waitForResponse((r) => r.url().endsWith("/api/todo/errands") && r.request().method() === "PATCH" && r.ok(), { timeout: 15_000 });
+    const field = page.getByRole("textbox", { name: "Add to Errands" });
+    await field.fill("Return the library books");
+    await Promise.all([saved(), field.press("Enter")]);
+    await Promise.all([saved(), page.getByRole("checkbox", { name: "Return the library books" }).check()]);
+    const seen = await (await fetch(`${base}/b/media`)).text();
+    if (!seen.includes("Return the library books")) throw new Error("a visitor doesn't see what's on it");
+    if (seen.includes("Add to Errands")) throw new Error("a visitor is offered to add to it");
+    await page.reload();
+    if (!(await page.getByRole("checkbox", { name: "Return the library books" }).isChecked())) throw new Error("what was ticked isn't after a reload");
+    await Promise.all([saved(), page.getByRole("button", { name: "Clear 1 ticked" }).click()]);
+    console.log("ok    a to-do list keeps what's put on it, and a visitor only reads it");
+  } catch (e) {
+    failures.push(`the to-do list: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
   } finally {
     await page.close();
   }

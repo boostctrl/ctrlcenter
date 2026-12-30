@@ -30,6 +30,8 @@ import { DAY_MS, dayKeyAt } from "../calendar";
 import { isCalendarDate, isValidTimeZone, zoneName } from "../datetime";
 import { appMatches } from "../groups";
 import { globalSingleton } from "../singleton";
+import { TODO_TITLE } from "../todo";
+import { readTodoList } from "../todo-lists";
 import {
   AMBIENT_CLOCKS,
   COMING_UP_ID,
@@ -401,6 +403,11 @@ export async function loadAmbient({
       if (shown.length > 0) panels.push({ kind: "sky", id: w.id, title: w.title.trim() || skyTitle(shown), parts: shown, sky });
     } else if (w.type === "notes") {
       if (w.content.trim() !== "") panels.push({ kind: "note", id: w.id, title: w.title.trim(), content: w.content });
+    } else if (w.type === "todo") {
+      const list = await readTodoList(w.id).catch(() => null);
+      const items = (list?.items ?? []).filter((i) => !i.done).map((i) => i.text);
+      if (!list) troubles.push("Can't read the to-do list");
+      else if (items.length > 0) panels.push({ kind: "todo", id: w.id, title: w.title.trim() || TODO_TITLE, items });
     } else if (w.type === "calendar" || w.type === "countdown") {
       const any = w.type === "calendar" ? calendars.includes(w) || (w.sources.length > 0 && extras.entries.length > 0) : w.items.some((i) => isCalendarDate(i.date));
       if (any && !comingUp) panels.push({ kind: "comingUp", id: COMING_UP_ID });
@@ -448,6 +455,7 @@ export async function loadAmbient({
     // Once each: two untitled feeds that fail both say "Can't read the news".
     troubles: [...new Set(troubles)],
     ...(late ? { late: true } : {}),
+    ...(widgets.some((r) => !r.hidden && r.type === "todo") ? { lists: true } : {}),
     countdowns,
     clocks,
     panels,

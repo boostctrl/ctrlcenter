@@ -24,6 +24,7 @@ import WeatherWidget from "./WeatherWidget";
 import SkyWidget from "./SkyWidget";
 import StatusWidget from "./StatusWidget";
 import NotesWidget from "./NotesWidget";
+import TodoWidget from "./TodoWidget";
 import CountdownWidget, { isValidCountdownDate } from "./CountdownWidget";
 import SystemStatsWidget from "./SystemStatsWidget";
 import WorldClocksWidget from "./WorldClocksWidget";
@@ -196,6 +197,14 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     return notes && notes.content.trim() !== "" ? (
       <NotesWidget title={notes.title} content={notes.content} showTitle={!widget.hideLabel} />
     ) : null;
+  },
+
+  // Under View as it's only looked at (#1438): a change would be made as
+  // whoever is really here.
+  todo: (widget, { data, viewAs }) => {
+    const w = instanceOf("todo", widget, data);
+    const todo = data.todo[widget.id];
+    return w && todo ? <TodoWidget id={widget.id} title={w.title} list={todo.list} changeable={todo.changeable && !viewAs} showTitle={!widget.hideLabel} /> : null;
   },
 
   feed: serverCard,

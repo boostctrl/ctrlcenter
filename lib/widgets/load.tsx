@@ -37,6 +37,7 @@ import { homeAssistantOf, readSensors, sensorsView, sensorsWaiting, type Sensors
 import { loadAppFigures } from "./app-figures";
 import type { Access } from "../permissions";
 import { integrationLabels } from "../services/ids";
+import { readTodoList } from "../todo-lists";
 import { getApiView, type ApiResult } from "../api-widget";
 import { hasSomeOf } from "../board-rows";
 import { appMatches, statusMatches } from "../groups";
@@ -375,6 +376,7 @@ const LOADERS: Loader[] = [
   loadSensors,
   loadMediaCards,
   loadCardFigures,
+  loadTodoLists,
 ];
 
 // These three are also what a kiosk's ambient view reads its numbers with
@@ -637,6 +639,15 @@ async function loadCardFigures(ctx: LoadContext): Promise<Partial<HomeData>> {
   };
 }
 
+// What's on the to-do lists (#1438), and whether this viewer may change them:
+// anyone signed in, as they can see the card. The route asks again.
+async function loadTodoLists(ctx: LoadContext): Promise<Partial<HomeData>> {
+  const cards = shownOf(ctx, "todo");
+  if (cards.length === 0) return {};
+  const changeable = ctx.access.who !== "visitor";
+  return { todo: Object.fromEntries(await Promise.all(cards.map(async (w) => [w.id, { list: await readTodoList(w.id).catch(() => null), changeable }] as const))) };
+}
+
 // The checked apps each status card is about (#1227), of the viewer's own.
 export function statusAppsOf(instances: readonly WidgetInstance[], apps: AppItem[]): Record<string, string[]> {
   const checked = monitoredApps(apps);
@@ -690,6 +701,7 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
     integrationTiles: {},
     appFigures: {},
     apiViews: {},
+    todo: {},
   };
   const parts = await Promise.all(LOADERS.map((load) => load(ctx)));
   const tiles: Record<string, string> = {};

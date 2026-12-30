@@ -17,6 +17,7 @@ import type { InstancePatch } from "../instancePatch";
 import CalendarSettings from "./CalendarSettings";
 import FeedSettings from "./FeedSettings";
 import NotesSettings from "./NotesSettings";
+import TodoSettings from "./TodoSettings";
 import CountdownSettings from "./CountdownSettings";
 import { ClockSettings, HeaderCardSettings } from "./ClockSettings";
 import WorldClocksSettings from "./WorldClocksSettings";
@@ -176,6 +177,12 @@ export const INSTANCE_GROUPS: InstanceGroup[] = [
     title: "Notes",
     intro: "Free-form note cards, written in markdown.",
     Editor: NotesSettings,
+  }),
+  group({
+    type: "todo",
+    title: "To-do lists",
+    intro: "A list to share, for the shopping or the chores. It’s filled in on the board, by anyone signed in who sees it.",
+    Editor: TodoSettings,
   }),
   group({
     type: "countdown",

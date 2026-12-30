@@ -171,6 +171,29 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       </>
     ),
   },
+  todo: {
+    title: "To-do list card",
+    body: (
+      <>
+        <P>
+          A list everyone who sees the card shares, for the shopping or the
+          chores. Anyone signed in types into it, ticks things off and
+          removes them, on the board itself; a visitor only reads it. Two
+          people can change one list at once: each change is made to the list
+          as it is by then, and a board left open shows the other&apos;s
+          within half a minute.
+        </P>
+        <P>
+          What&apos;s ticked stays on the list, struck through, until someone
+          presses <strong>Clear</strong> under it. A list holds 100 things.
+          It goes with the card when the card is removed, and a copy of the
+          card starts with an empty one. An export has what&apos;s on it. A
+          kiosk&apos;s <strong>Ambient view</strong> shows what&apos;s still
+          to do, in large letters.
+        </P>
+      </>
+    ),
+  },
   // All three of the Media page's cards (#1202).
   mediaAdded: {
     title: "The Media page's cards",

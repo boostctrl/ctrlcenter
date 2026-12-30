@@ -11,6 +11,9 @@ import { CORNER_CLEAR_PX, CORNER_PX, EARLY_LEAVE_SCRIPT, HOLD_MS, IDLE_MS, LEFT_
 // and how often the server is asked whether it was restarted. Live parts
 // (status, weather) keep themselves current.
 const REFRESH_MS = 10 * 60_000;
+// The same with a to-do list on the ambient view (#1438), which changes as
+// someone shops.
+const LISTS_MS = 60_000;
 const HEALTH_MS = 60_000;
 const DRIFT_MS = 4 * 60_000;
 // How long the night's dimming takes to come, and to go in the morning.
@@ -35,7 +38,7 @@ export const LATE_MS = 3_000;
 // signed in, to try it out on their own computer (the second try-out of
 // #819 and its review). A family tablet is set up signed out, as the Help
 // asks, and is remembered.
-type KioskProps = { exit: string; wall?: string; waiting?: number; nonce?: string; children: ReactNode };
+type KioskProps = { exit: string; wall?: string; waiting?: number; lists?: boolean; nonce?: string; children: ReactNode };
 export default function Kiosk(props: KioskProps) {
   return (
     <AsSignedOut>
@@ -44,7 +47,7 @@ export default function Kiosk(props: KioskProps) {
   );
 }
 
-function KioskScreen({ exit, wall, waiting, nonce, children }: KioskProps) {
+function KioskScreen({ exit, wall, waiting, lists = false, nonce, children }: KioskProps) {
   const redraw = useRedraw();
   // The night is by the clock it shows (#1152): the zone chosen on this
   // browser, or else the tablet's own.
@@ -118,7 +121,7 @@ function KioskScreen({ exit, wall, waiting, nonce, children }: KioskProps) {
   // Drawn again now and then; reloaded once the server has restarted.
   useEffect(() => {
     let started: number | null = null;
-    const refresh = setInterval(redraw, REFRESH_MS);
+    const refresh = setInterval(redraw, lists ? LISTS_MS : REFRESH_MS);
     const health = setInterval(async () => {
       const res = await fetch("/api/health", { cache: "no-store" }).catch(() => null);
       const body = res?.ok ? ((await res.json().catch(() => null)) as { started?: number } | null) : null;
@@ -130,7 +133,7 @@ function KioskScreen({ exit, wall, waiting, nonce, children }: KioskProps) {
       clearInterval(refresh);
       clearInterval(health);
     };
-  }, [redraw]);
+  }, [redraw, lists]);
 
   // Against burn-in: the drift, and the dimmer night. The lift stays on
   // until the dimming has faded out (#819: at 07:00 it went at once, under

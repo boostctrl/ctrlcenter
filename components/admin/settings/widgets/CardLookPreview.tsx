@@ -109,6 +109,8 @@ function Sample({ w, small, surface }: { w: WidgetInstance; small: boolean; surf
       return one({ title: "Family photos", rest: "Down for 12m" });
     case "notes":
       return one({ title: "Bins go out tonight", rest: "And the spare key is next door" });
+    case "todo":
+      return one({ title: "Milk and eggs", rest: "Four more to get" });
     case "feed":
       return one({ title: "The library opens late", rest: "Two hours ago" });
     case "countdown":

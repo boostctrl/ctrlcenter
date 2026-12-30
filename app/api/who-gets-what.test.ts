@@ -124,6 +124,8 @@ const ROUTES: Record<string, Case> = {
   "GET /api/status/badge/[id]": anyone(200, id(`${mark("members", "app")}.svg`), { visitor: 404, held: 404 }, { member: [mark("members", "app-name")], group: [mark("members", "app-name")] }),
   "GET /api/feed/picture": anyone(200, () => ({ query: `?feed=${mark("ops", "feed")}&p=${picture(feedPictureAddress("ops"))}` }), { visitor: 404, member: 404, held: 404, token: 404 }),
   "GET /api/media/poster/[token]": anyone(200, () => ({ params: { token: poster } }), { visitor: 404, held: 404, token: 404 }),
+  // A list card set for members: who may tick what's on it.
+  "PATCH /api/todo/[id]": own(200, { ...id(cardId("members", "todo")), body: { do: "tick", id: "a", done: true } }, { held: 401 }, { member: [mark("members", "card-has-thing")], group: [mark("members", "card-has-thing")] }),
   "GET /status/feed.xml": anyone(200, undefined, {}, eachs(["app", "app-name", "outage"], [mark("everyone", "announcement"), mark("everyone", "alone"), mark("everyone", "alone-name")])),
   "GET /api/icons/[name]": anyone(404, { params: { name: "none.png" } }),
   "GET /api/icons/cdn/[slug]": anyone(404, { params: { slug: "none" } }),

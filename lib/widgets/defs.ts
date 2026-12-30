@@ -161,6 +161,19 @@ export const WIDGET_DEFS = [
     sized: true,
     empty: "The note is empty: write it in its settings.",
   },
+  // A list the household shares (#1438). No stock instance: it's one to add.
+  {
+    id: "todo",
+    label: "To-do list",
+    blurb: "A list to share: anyone signed in who sees it can add to it and tick things off.",
+    span: 8,
+    hidden: true,
+    titled: true,
+    sized: true,
+    noStock: true,
+    // Always there, to add to.
+    empty: "Nothing to show yet.",
+  },
   {
     id: "feed",
     label: "RSS feed",

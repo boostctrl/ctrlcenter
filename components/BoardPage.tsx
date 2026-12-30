@@ -195,7 +195,7 @@ export default async function BoardPage({
       // (#892): a board with neither asks for none.
       <StatusProvider enabled={ambient.status || ambient.appStatus === true} incidents={incidents}>
         {/* What hadn't answered by its deadline is asked for again soon (#883). */}
-        <Kiosk exit={here} wall={wall} waiting={ambient.late ? ambient.now : undefined} nonce={nonce}>
+        <Kiosk exit={here} wall={wall} waiting={ambient.late ? ambient.now : undefined} lists={ambient.lists} nonce={nonce}>
           <main id="main-content" tabIndex={-1}>
             <h1 className="sr-only">{boardName(board)}</h1>
             <BoardTheme theme={boardTheme} />

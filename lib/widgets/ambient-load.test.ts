@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { useScratchConfig } from "@/lib/testing/routes";
 import { integrationSchema, newInstance, type AppItem, type Settings, type WidgetInstance } from "@/lib/schema";
@@ -235,6 +237,22 @@ describe("loadAmbient", () => {
 
   // A calendar on the board that shows the holidays has them on the week and
   // in Coming up.
+  it("has what's still to do on a to-do list, for as long as there's anything (#1438)", async () => {
+    stubSources();
+    const { changeTodoList } = await import("../todo-lists");
+    const list = newInstance("todo", "shopping");
+    const read = () => load([row("shopping", "todo")], { instances: [list] });
+    expect(await read()).toMatchObject({ lists: true, panels: [], troubles: [] });
+    await changeTodoList("shopping", { do: "add", id: "a", text: "Milk" });
+    await changeTodoList("shopping", { do: "add", id: "b", text: "Eggs" });
+    await changeTodoList("shopping", { do: "tick", id: "a", done: true });
+    expect((await read()).panels).toEqual([{ kind: "todo", id: "shopping", title: "To-do list", items: ["Eggs"] }]);
+    await fs.writeFile(path.join(path.dirname(process.env.CONFIG_PATH!), "todo", "shopping.json"), "{");
+    expect(await read()).toMatchObject({ panels: [], troubles: ["Can't read the to-do list"] });
+    // Hidden there, it's neither read nor drawn again for.
+    expect((await load([row("s", "status")])).lists).toBeUndefined();
+  });
+
   it("leaves the holidays to a calendar that shows them, unless the card has nothing else", async () => {
     stubSources();
     const us = { ...settings, calendarPage: { ...settings.calendarPage, holidays: "us" as const } };

@@ -139,6 +139,29 @@ describe("/api/widgets/[id]", () => {
     expect((await readConfigInternal()).widgets.map((w) => w.id)).toContain(made.id);
   });
 
+  // #1438: what's on a list isn't in the config, and goes with its card.
+  it("keeps a to-do list someone has written on, for who takes it back, and takes the list with the card", async () => {
+    const all = await import("../route");
+    const { changeTodoList, readTodoList } = await import("@/lib/todo-lists");
+    const { replaceWidgets } = await import("@/lib/config");
+    const made = (await (await all.POST(request("/api/widgets", { method: "POST", body: { type: "todo" }, session }))).json()) as WidgetInstance;
+    await changeTodoList(made.id, { do: "add", id: "a", text: "Milk" });
+    const undo = await route.DELETE(request(`/api/widgets/${made.id}?onlyOn=home&as=${widgetStamp(made)}`, { method: "DELETE", session }), params({ id: made.id }));
+    expect(undo.status).toBe(409);
+    expect((await readTodoList(made.id)).items).toHaveLength(1);
+    // Asked for in so many words, both go.
+    expect((await del(made.id)).status).toBe(204);
+    expect((await readTodoList(made.id)).items).toEqual([]);
+
+    const lists = [newInstance("todo", "todo-1"), newInstance("todo", "todo-2")];
+    await replaceWidgets([calendar, notes, ...lists]);
+    for (const { id } of lists) await changeTodoList(id, { do: "add", id: "a", text: "Milk" });
+    await replaceWidgets([calendar, notes, lists[1]]);
+    expect((await readTodoList("todo-1")).items).toEqual([]);
+    expect((await readTodoList("todo-2")).items).toHaveLength(1);
+    await replaceWidgets([calendar, notes]);
+  });
+
   it("asks a stale session to confirm before re-pointing a calendar, not for other edits (#378)", async () => {
     const stale = await adminSession();
     await staleSession(stale);

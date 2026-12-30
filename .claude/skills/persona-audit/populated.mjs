@@ -13,6 +13,18 @@ const SAMPLE = path.resolve(import.meta.dirname, "..", "..", "..", "scripts", "s
 // The date some days from now in Chicago, the sample site's zone.
 const day = (offset) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(Date.now() + offset * 86_400_000);
 
+// What's on the sample's to-do list (#1438), by its card's id, as it's kept in
+// `todo/` beside the config.
+export const POPULATED_LISTS = {
+  shopping: [
+    { id: "s1", text: "Milk", done: true },
+    { id: "s2", text: "Eggs, a dozen", done: false },
+    { id: "s3", text: "Birthday candles, and a card for Grandma that says something kinder than last year's", done: false },
+    { id: "s4", text: "AA batteries", done: true },
+    { id: "s5", text: "Dishwasher salt", done: false },
+  ],
+};
+
 // `base`: where the sample services answer.
 export function populatedConfig(base) {
   const config = YAML.load(fs.readFileSync(SAMPLE, "utf8"));
@@ -116,6 +128,9 @@ export function populatedConfig(base) {
     { id: "weather", type: "weather", show: "days" },
     // Wide on the board below: the hours and the days side by side (#1226).
     { id: "forecast", type: "weather", show: "hours", hours: 12, days: 7 },
+    // A list to share (#1438), on the kitchen's tablet too: what's on it is
+    // POPULATED_LISTS.
+    { id: "shopping", type: "todo", title: "Shopping" },
     // The sky and the next holidays (#1229), on the kitchen's tablet too.
     { id: "sky", type: "sky" },
     { id: "status", type: "status" },
@@ -187,7 +202,7 @@ export function populatedConfig(base) {
       visibility: "public",
       kiosk: "ambient",
       layout: {
-        sections: ["headerCard", "family", "news", "this-week", "sky", "countdown", "clocks", "favorites"].map((widget) => ({ widget, span: 8 })),
+        sections: ["headerCard", "family", "news", "this-week", "shopping", "sky", "countdown", "clocks", "favorites"].map((widget) => ({ widget, span: 8 })),
       },
     },
     // One of everything, and a phone's own order of it (#828): the lists a

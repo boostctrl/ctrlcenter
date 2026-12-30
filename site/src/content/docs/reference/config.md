@@ -297,6 +297,7 @@ widgets:
 | `bookmarks` | `title`, and `filter` by `group` |
 | `calendar` | `url`, `name` (the card's heading, and what the calendar page calls it), `count` (how many the list has; a wide card is the next seven days), `homeView` (`agenda` or `month`), `sources` (what it shows beside its events: any of `holidays`, `notices`, `countdowns`, `episodes` and `movies`; the first two unless you say), `hideWhenEmpty`, `username`, `password` |
 | `notes` | `title`, `content` |
+| `todo` (a to-do list, filled in on the board) | `title`. What's on it is kept beside the file, in [`todo/`](/reference/files/#whats-in-it). |
 | `feed` | `title`, `urls`, `count`, `summaries`, `pictures`, `reading` (on the Reading page: `shown`, `noPictures` or `hidden`) |
 | `countdown` | `title`, `items` with a `label` and a `date` |
 | `worldClocks` | `title`, `items` with a `label` and a `timeZone`, `seconds` |
@@ -306,7 +307,7 @@ widgets:
 | `sensors` (what entities of a Home Assistant say) | `title`, `integration` (its `id`), `entities` (up to 12, in order: each an `id`, such as `lock.front_door`, and a `name` of your own if you like), `visibility` (`admin`, unless you say `members` or `public`: whoever sees the card sees every state on it, a lock's too) |
 | `api` | `title`, `url`, `method`, `headers`, `body`, `display` (`stat`, `gauge`, `kv` or `list`), `fields`, `list`, `max`, `refresh`, `thresholds`, `alerts`, `visibility` (`admin`, unless you say `members` or `public`) |
 
-A `title` can be 60 characters on `sky`, `status`, `attention`, `sensors`, `apps`, `bookmarks` and `api`, and so can a sensor's `name`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
+A `title` can be 60 characters on `sky`, `status`, `attention`, `todo`, `sensors`, `apps`, `bookmarks` and `api`, and so can a sensor's `name`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
 
 ### An integration's list
 

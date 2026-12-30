@@ -12,6 +12,7 @@ import { instanceLabels } from "@/lib/widgets/labels";
 import { importAccountPrefs, parseBundledPrefs, pruneAccountPrefs } from "@/lib/account-prefs";
 import { importMemberNotifications, parseBundledNotifications, pruneMemberNotifications } from "@/lib/member-notifications";
 import { parseBundledIgnored, replaceIgnored } from "@/lib/discovery-server";
+import { importTodoLists, parseBundledTodoLists, pruneTodoLists } from "@/lib/todo-lists";
 import { errorReason, log } from "@/lib/log";
 import { noteUnreadable } from "@/lib/unreadable-config";
 
@@ -155,6 +156,10 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  const todoLists = parseBundledTodoLists((body as Record<string, unknown>).todoLists);
+  if (todoLists === null) {
+    return NextResponse.json({ error: "The to-do lists bundled in that file are invalid." }, { status: 400 });
+  }
   // The files first: with no room for them on the disk, or for the config
   // after them, nothing is replaced and nothing stays behind.
   let config: Awaited<ReturnType<typeof replaceConfig>>;
@@ -180,6 +185,9 @@ export async function POST(request: NextRequest) {
   await pruneMemberNotifications(ids);
   await importMemberNotifications(memberNotifications, ids);
   if (ignored) await replaceIgnored(ignored);
+  const lists = config.widgets.flatMap((w) => (w.type === "todo" ? [w.id] : []));
+  await pruneTodoLists(lists);
+  await importTodoLists(todoLists, lists);
   if (notes.data.length > 0) {
     await loadHistory();
     importOutageNotes(notes.data);

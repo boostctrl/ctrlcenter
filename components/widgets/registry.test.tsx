@@ -70,6 +70,7 @@ const data = {
   groups,
   instances: {
     notes: { ...newInstance("notes", "notes"), content: "Renew the certificates." },
+    todo: newInstance("todo", "todo"),
     countdown: { ...newInstance("countdown", "countdown"), items: [{ label: "Launch", date: "2099-01-01" }] },
     worldClocks: { ...newInstance("worldClocks", "worldClocks"), items: [{ label: "UTC", timeZone: "UTC" }] },
     systemStats: newInstance("systemStats", "systemStats"),
@@ -94,6 +95,7 @@ const data = {
   },
   integrationTiles: {}, appFigures: {},
   apiViews: {},
+  todo: { todo: { list: { at: 1, items: [{ id: "a", text: "Milk", done: false }] }, changeable: true } },
   initialNow: "2026-10-11T06:00:00.000Z",
   sky: { place: "", placeZone: "UTC", southern: false, sun: { "2026-10-11": "up" }, moon: {}, moons: [], holidays: [] },
   weatherEnabled: true,

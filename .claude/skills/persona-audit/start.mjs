@@ -23,7 +23,7 @@ import * as YAML from "js-yaml";
 import { request } from "playwright-core";
 import { startFakeServices, fakeSources } from "../../../scripts/fake-services.mjs";
 import { startWeatherStub } from "../../../scripts/third-party-stubs.mjs";
-import { populatedConfig } from "./populated.mjs";
+import { POPULATED_LISTS, populatedConfig } from "./populated.mjs";
 import { sampleHistory } from "./sample-history.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -82,6 +82,9 @@ if (state === "populated") {
   const config = populatedConfig(fake.base);
   fs.writeFileSync(configPath, YAML.dump(config));
   fs.writeFileSync(path.join(dataDir, "monitor-history.json"), JSON.stringify(sampleHistory(config.integrations)));
+  // What's on its to-do list, which is kept beside the config.
+  fs.mkdirSync(path.join(dataDir, "todo"));
+  for (const [card, items] of Object.entries(POPULATED_LISTS)) fs.writeFileSync(path.join(dataDir, "todo", `${card}.json`), JSON.stringify({ version: 1, at: 1, items }));
 }
 // The weather in the instance's own zone, as Open-Meteo gives a place's
 // (#959): the populated site's, or Chicago, where a fresh install's people

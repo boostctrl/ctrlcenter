@@ -210,6 +210,20 @@ export function ComingUpPanel({
   );
 }
 
+// A to-do list (#1438): what's still to do. Nothing on a wall is for pressing,
+// so there are no boxes to tick.
+export function TodoPanel({ id, label, title, items }: { id: string; label: string; title: string; items: string[] }) {
+  return (
+    <Panel id={id} title={title} label={label} columns="12em">
+      {items.map((text, i) => (
+        <li key={i} className={`${item} line-clamp-[var(--amb-lines,2)] leading-snug [overflow-wrap:anywhere] text-ink-90`}>
+          {text}
+        </li>
+      ))}
+    </Panel>
+  );
+}
+
 // A note's inline text. A link is its words alone: nothing on a panel is
 // for pressing.
 function Inline({ tokens }: { tokens: InlineToken[] }) {

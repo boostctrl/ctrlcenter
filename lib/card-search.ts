@@ -19,6 +19,7 @@ const HELP: Record<WidgetType, { topic: string; section?: string; words?: string
   attention: { topic: "boards", section: "needs-a-look-card", words: "problems alerts wrong down warnings attention" },
   calendar: { topic: "calendar-feeds", words: "month agenda upcoming events" },
   notes: { topic: "boards", section: "notes-card" },
+  todo: { topic: "boards", section: "to-do-list-card", words: "todo shopping groceries chores tasks checklist" },
   feed: { topic: "boards", section: "rss-feed-card", words: "news headlines" },
   countdown: { topic: "boards", section: "countdown-card" },
   worldClocks: { topic: "boards", section: "world-clocks-card", words: "time zones" },

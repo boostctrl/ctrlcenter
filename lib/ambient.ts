@@ -56,6 +56,7 @@ export const AMBIENT_FORMS: Record<WidgetType, { draws: string } | { leavesOut: 
   attention: { leavesOut: "A Status card, or the header card, says what's down as a ring here." },
   calendar: { draws: "Its events, and what it's set to show beside them, on the week's seven days. Later ones are listed under Coming up." },
   notes: { draws: "Its words, large, in a panel of their own." },
+  todo: { draws: "What's still to do, large, in a panel of its own. With nothing left, it isn't there." },
   feed: { draws: "Its headlines, large, a page at a time." },
   countdown: { draws: "Its dates, under Coming up." },
   worldClocks: { draws: "Its first six clocks, beside the large one." },
@@ -289,6 +290,8 @@ export type AmbientPanel =
   | { kind: "media"; id: string; title: string; type: MediaCardType; items: AmbientTitle[]; pending?: boolean; unread?: boolean }
   | { kind: "comingUp"; id: string }
   | { kind: "note"; id: string; title: string; content: string }
+  // What's still to do on a to-do list (#1438).
+  | { kind: "todo"; id: string; title: string; items: string[] }
   | { kind: "sky"; id: string; title: string; parts: SkyPart[]; sky: SkyData }
   | { kind: "numbers"; id: string; items: AmbientNumber[] };
 
@@ -330,6 +333,9 @@ export type AmbientData = {
   // Something the board shows hadn't answered by its deadline (#883), and
   // the page went without it: the kiosk asks again soon.
   late?: boolean;
+  // The board has a to-do list (#1438), which someone may be ticking off, so
+  // the kiosk draws it again more often.
+  lists?: boolean;
   countdowns: AmbientCountdown[];
   clocks: { label: string; timeZone: string }[];
   panels: AmbientPanel[];

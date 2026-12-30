@@ -240,6 +240,10 @@ const skyContent = {
   parts: lenientArray(z.enum(SKY_PARTS)).optional().default([...SKY_PARTS]),
 };
 
+// A to-do list (#1438): its heading. What's on it is the household's, and
+// kept beside the config (lib/todo-lists.ts).
+const todoContent = { title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).optional().catch("").default("") };
+
 export const widgetInstanceSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("greeting") }),
   z.object({ ...base, type: z.literal("headerCard"), ...headerCardContent, ...clockContent }),
@@ -250,6 +254,7 @@ export const widgetInstanceSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("attention"), ...attentionContent }),
   z.object({ ...base, type: z.literal("calendar"), ...calendarSchema.shape }),
   z.object({ ...base, type: z.literal("notes"), ...notesSchema.shape }),
+  z.object({ ...base, type: z.literal("todo"), ...todoContent }),
   z.object({ ...base, type: z.literal("feed"), ...feedSchema.shape }),
   z.object({ ...base, type: z.literal("countdown"), ...countdownSchema.shape }),
   z.object({ ...base, type: z.literal("worldClocks"), ...worldClocksSchema.shape, ...clockContent }),

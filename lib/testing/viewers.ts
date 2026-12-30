@@ -9,6 +9,7 @@
 // lib/config reads CONFIG_PATH as it loads, so this imports nothing that
 // loads it: a test calls openSite() first, and imports the routes after.
 import fs from "node:fs/promises";
+import { dirname } from "node:path";
 import * as YAML from "js-yaml";
 import { vi } from "vitest";
 import { memberSession, useScratchConfig as scratchConfig } from "./routes";
@@ -74,7 +75,7 @@ export const CARDS_FOR = ["everyone", "members", "admins"] as const;
 export type CardsFor = (typeof CARDS_FOR)[number];
 export const CARD_KINDS = [
   "greeting", "headerCard", "clock", "weather", "sky", "status", "attention", "calendar", "notes", "feed", "countdown", "worldClocks",
-  "systemStats", "integration", "sensors", "api", "mediaAdded", "mediaEpisodes", "mediaFilms", "favorites", "apps", "bookmarks",
+  "todo", "systemStats", "integration", "sensors", "api", "mediaAdded", "mediaEpisodes", "mediaFilms", "favorites", "apps", "bookmarks",
 ] as const;
 export const cardId = (whose: CardsFor, kind: (typeof CARD_KINDS)[number]) => mark(whose, `card-${kind.toLowerCase()}`);
 const inCard = (whose: CardsFor, what: string) => mark(whose, `card-has-${what}`);
@@ -93,6 +94,7 @@ function cardsFor(whose: CardsFor) {
     feed: { title: has("feed"), urls: [`${host(`card-feed-${whose}`)}/feed.xml`], pictures: true },
     countdown: { title: has("countdown"), items: [{ label: has("date"), date: soon(3) }] },
     worldClocks: { title: has("clocks"), items: [{ label: has("clock"), timeZone: "UTC" }] },
+    todo: { title: has("todo") },
     systemStats: { title: has("stats"), disks: [{ label: has("disk"), path: "/" }] },
     integration: { integration: `tile-${whose}` },
     sensors: { title: has("sensors"), integration: "home", entities: [{ id: "sensor.front_door_lock_battery", name: has("sensor") }] },
@@ -254,6 +256,10 @@ export async function openSite(change: (config: ReturnType<typeof siteConfig>) =
   const { readConfigInternal } = await import("../config");
   await memberSession("sam");
   await memberSession("olive", ["ops"]);
+  // What's on each to-do list, which is kept beside the config.
+  const lists = `${dirname(path)}/todo`;
+  await fs.mkdir(lists);
+  for (const w of CARDS_FOR) await fs.writeFile(`${lists}/${cardId(w, "todo")}.json`, JSON.stringify({ version: 1, at: 1, items: [{ id: "a", text: inCard(w, "thing"), done: false }] }));
   const opened = await fs.readFile(path, "utf8");
   // Each write is read as a new one, however soon after the last.
   let at = Date.now();

@@ -8,6 +8,7 @@ import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { accountsOf } from "@/lib/accounts";
 import { exportAccountPrefs } from "@/lib/account-prefs";
 import { exportMemberNotifications } from "@/lib/member-notifications";
+import { exportTodoLists } from "@/lib/todo-lists";
 import { readIgnored } from "@/lib/discovery-server";
 
 // Admin-only: gated by the proxy matcher AND re-checked here, so a proxy
@@ -35,7 +36,8 @@ import { readIgnored } from "@/lib/discovery-server";
 //
 // The services found that the admin ignored (#663) ride along as
 // `discoveryIgnored`, and a file that has them replaces the list here, so a
-// restore doesn't bring every one of them back to the Apps page.
+// restore doesn't bring every one of them back to the Apps page. What's on each
+// to-do list card (#1438) rides along as `todoLists`, by the card's id.
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
@@ -64,6 +66,7 @@ export async function GET(request: NextRequest) {
     withSecrets
   );
   const discoveryIgnored = [...(await readIgnored())];
+  const todoLists = await exportTodoLists(config.widgets.flatMap((w) => (w.type === "todo" ? [w.id] : [])));
   const body = {
     ...(withSecrets ? stripAuth(config) : stripExportSecrets(stripAuth(config))),
     // The accounts (#423): whole with secrets, the roster without; and the
@@ -80,6 +83,7 @@ export async function GET(request: NextRequest) {
     ...(Object.keys(accountPrefs).length > 0 ? { accountPrefs } : {}),
     ...(Object.keys(memberNotifications).length > 0 ? { memberNotifications } : {}),
     ...(discoveryIgnored.length > 0 ? { discoveryIgnored } : {}),
+    ...(Object.keys(todoLists).length > 0 ? { todoLists } : {}),
   };
   return NextResponse.json(body, {
     headers: {

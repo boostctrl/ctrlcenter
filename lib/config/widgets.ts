@@ -24,6 +24,7 @@ import { allTags } from "../groups";
 import { tileChoices, type TileChoice } from "../services/ids";
 import { widgetStamp } from "../widget-stamp";
 import { widgetForAdmin } from "./redact";
+import { readTodoList, removeTodoLists } from "../todo-lists";
 import { adminsFirst, cardShownTo } from "../visibility";
 import { mutate, readConfigInternal, unreadConfigEntries } from "./store";
 
@@ -62,7 +63,10 @@ export async function replaceWidgets(
   removed: string[] = []
 ): Promise<WidgetInstance[]> {
   const misspelled = await misspelledLooks();
-  return mutate((config) => {
+  let lists: string[] = [];
+  const saved = await mutate((config) => {
+    const kept = new Set(widgets.map((w) => w.id));
+    lists = config.widgets.flatMap((w) => (w.type === "todo" && !kept.has(w.id) ? [w.id] : []));
     const stored = new Map(config.widgets.map((w) => [w.id, w]));
     config.widgets = widgets.map((w) => withAudience(tidyLook(w, misspelled), stored.get(w.id)));
     if (removed.length > 0) {
@@ -72,6 +76,8 @@ export async function replaceWidgets(
     }
     return config.widgets;
   });
+  await removeTodoLists(lists);
+  return saved;
 }
 
 // One instance as its editor needs it (#303): as stored, secrets included —
@@ -260,17 +266,24 @@ export async function addCalendarFeed(url: string, boardId?: string): Promise<{ 
 // takes back one they just made. `on` is the one board they put it on: shown on
 // another by now, it stays (#1313). `as` is what was in it (`widgetStamp`): it
 // stays too with anything set up in it since, as from another tab (#1490). Not
-// told by it: one password put in place of another, as neither is sent.
+// told by it: one password put in place of another, as neither is sent. Nor
+// what's on a to-do list (#1438), which isn't in the config: one with anything
+// on it stays as well. Otherwise the list goes with its card.
 export async function removeWidget(id: string, only: { on?: string; as?: string } = {}): Promise<boolean | "elsewhere" | "changed"> {
   const { on, as } = only;
-  return mutate((config) => {
+  const listed = as !== undefined && (await readConfigInternal()).widgets.some((w) => w.id === id && w.type === "todo") && (await readTodoList(id).then((l) => l.items.length > 0, () => true));
+  let list = false;
+  const removed = await mutate((config) => {
     const widget = config.widgets.find((w) => w.id === id);
     if (!widget) return false;
     if (on !== undefined && config.boards.some((b) => b.id !== on && b.layout.sections.some((r) => r.widget === id && !r.hidden))) return "elsewhere";
-    if (as !== undefined && widgetStamp(widgetForAdmin(widget)) !== as) return "changed";
+    if (as !== undefined && (listed || widgetStamp(widgetForAdmin(widget)) !== as)) return "changed";
+    list = widget.type === "todo";
     config.widgets = config.widgets.filter((w) => w.id !== id);
     for (const board of config.boards)
       board.layout = withoutWidgets(board.layout, new Set([id]));
     return true;
   });
+  if (list) await removeTodoLists([id]);
+  return removed;
 }

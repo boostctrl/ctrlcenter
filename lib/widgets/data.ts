@@ -11,6 +11,7 @@ import type { SystemStats } from "../system-stats";
 import type { IntegrationTile } from "./integration-tiles";
 import type { AppFiguresRead } from "./app-figures";
 import type { ApiResult } from "../api-widget";
+import type { TodoList } from "../todo";
 import type { PublicApp, PublicBookmark, PublicInstance } from "./public";
 
 export type HomeData = {
@@ -65,6 +66,9 @@ export type HomeData = {
   // What an app's card shows of its integration, by app id (#1231). An app
   // whose figures aren't for this viewer isn't in it.
   appFigures: Record<string, AppFiguresRead>;
+  // What's on each to-do list by instance id (#1438), null for one that can't
+  // be read, and whether whoever's looking may change it.
+  todo: Record<string, { list: TodoList | null; changeable: boolean }>;
   // API widgets' views by instance id (#302): the mapped values only, never
   // the raw response.
   apiViews: Record<string, ApiResult>;
