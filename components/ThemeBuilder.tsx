@@ -712,7 +712,7 @@ function YourThemes({
       {customThemes.length > 0 && <p className="text-xs text-ink-55">One of these goes on both looks, dark and light.</p>}
       {many && (
         <>
-          <label className="flex h-11 items-center gap-2.5 rounded-lg border border-fg/10 bg-fg/5 px-3 transition-colors focus-within:border-fg/30 md:not-pointer-coarse:h-9">
+          <label className="accent-focus-within flex h-11 items-center gap-2.5 rounded-lg border border-fg/10 bg-fg/5 px-3 transition-colors md:not-pointer-coarse:h-9">
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-ink-60" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
               <circle cx="11" cy="11" r="7" />
               <path d="M20 20l-3.5-3.5" />

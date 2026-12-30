@@ -468,13 +468,13 @@ export function Switch({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="peer sr-only"
+        className="peer sr-only scroll-mb-8"
       />
       {/* In a contrast theme, in the system's colors: with neither the track
           nor the knob drawn, on and off were the same (#1496). */}
       <span
         aria-hidden
-        className="h-5 w-9 rounded-full bg-fg/20 transition-colors forced-colors:border forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:forced-color-adjust-none forced-colors:peer-checked:bg-[Highlight] forced-colors:peer-checked:[background-image:none] peer-checked:[background-image:linear-gradient(135deg,var(--accent-from),var(--accent-to))] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--scene-from)] peer-focus-visible:ring-offset-1"
+        className="h-5 w-9 rounded-full bg-fg/20 transition-colors forced-colors:border forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:forced-color-adjust-none forced-colors:peer-checked:bg-[Highlight] forced-colors:peer-checked:[background-image:none] peer-checked:[background-image:linear-gradient(135deg,var(--accent-from),var(--accent-to))] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--scene-from)] peer-focus-visible:ring-offset-1 forced-colors:peer-focus-visible:outline-2 forced-colors:peer-focus-visible:outline-offset-2 forced-colors:peer-focus-visible:outline-[Highlight]"
       />
       <span
         aria-hidden

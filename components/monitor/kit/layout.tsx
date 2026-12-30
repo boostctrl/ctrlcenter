@@ -174,7 +174,7 @@ export function Row({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cover ? "outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-[var(--accent-to)] focus-visible:after:ring-inset" : "hover:underline"}
+                className={cover ? "outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[color:var(--accent-to)]" : "hover:underline"}
               >
                 {primary}
               </a>

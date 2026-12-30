@@ -23,7 +23,7 @@ export function HelpSearch({ query = "", compact = false }: { query?: string; co
   return (
     <form action="/help" method="get" role="search" aria-label="Search help" className="w-full">
       <label
-        className={`page-control flex items-center gap-3 rounded-2xl border border-fg/15 bg-fg/5 px-4 focus-within:border-fg/30 ${compact ? "h-11 md:not-pointer-coarse:h-10" : "h-13"}`}
+        className={`page-control flex items-center gap-3 rounded-2xl border accent-focus-within border-fg/15 bg-fg/5 px-4 ${compact ? "h-11 md:not-pointer-coarse:h-10" : "h-13"}`}
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-ink-60" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="7" />
