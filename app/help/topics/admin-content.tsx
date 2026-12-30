@@ -530,9 +530,9 @@ export function Boards() {
           bar or bottom bar and no editing. The pointer hides while it
           rests, the screen is kept awake where the browser allows it,
           what the server drew (a calendar, a feed) is drawn again every
-          minute, as on any open board (every ten as{" "}
-          <strong>Ambient</strong>, a change to its settings too), and the page reloads itself after CtrlCenter is upgraded
-          or restarted. Against burn-in, the layout drifts a few pixels now
+          minute, as on any open board, with any change to the board or
+          its cards, and the page reloads itself after CtrlCenter is
+          upgraded or restarted. Against burn-in, the layout drifts a few pixels now
           and then, and the screen dims from 10 PM to 7 AM by the clock it
           shows, over ten minutes each way, saying{" "}
           <em>Dimmed for the night</em> at the top, with its paler text

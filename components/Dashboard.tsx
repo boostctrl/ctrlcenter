@@ -29,7 +29,7 @@ import { bringIntoSight, showAbove } from "./inSight";
 import { isLargeNow, useIsLarge, useIsPhone } from "./useIsLarge";
 import { ChipGroup } from "./ChipGroup";
 import { useEditMode } from "./EditMode";
-import { livePace, useLiveTiles } from "./useLiveTiles";
+import { LIVE_CARD_MS, livePace, useLiveTiles } from "./useLiveTiles";
 import { useRedraw } from "./useRedraw";
 import { describeChange } from "./layoutChange";
 import { focusLost, focusSiteMenu, handFocus } from "./handFocus";
@@ -812,7 +812,9 @@ export default function Dashboard({
   // drawn again while it's open (#1171, #822), but not under the admin's
   // editor or while someone is customizing it.
   const redraw = useRedraw();
-  useLiveTiles(editing || customizing ? null : livePace(layout.sections.filter((w) => !w.hidden).map((w) => w.type), Object.keys(data.appFigures).length > 0), redraw);
+  const pace = livePace(layout.sections.filter((w) => !w.hidden).map((w) => w.type), Object.keys(data.appFigures).length > 0);
+  // A wall screen's board is changed from elsewhere, so whatever's on it.
+  useLiveTiles(editing || customizing ? null : kiosk ? (pace ?? LIVE_CARD_MS) : pace, redraw);
   // The look being chosen in the settings (#831), which the card wears at
   // once, before the choice is saved and the page's data comes back with it.
   // One that couldn't be saved goes with the panel, as what it says of it

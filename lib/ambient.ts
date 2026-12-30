@@ -337,9 +337,6 @@ export type AmbientData = {
   // Something the board shows hadn't answered by its deadline (#883), and
   // the page went without it: the kiosk asks again soon.
   late?: boolean;
-  // The board has a to-do list (#1438), which someone may be ticking off, so
-  // the kiosk draws it again more often.
-  lists?: boolean;
   countdowns: AmbientCountdown[];
   clocks: { label: string; timeZone: string }[];
   panels: AmbientPanel[];

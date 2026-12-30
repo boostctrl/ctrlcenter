@@ -469,7 +469,6 @@ export async function loadAmbient({
     // Once each: two untitled feeds that fail both say "Can't read the news".
     troubles: [...new Set(troubles)],
     ...(late ? { late: true } : {}),
-    ...(widgets.some((r) => !r.hidden && r.type === "todo") ? { lists: true } : {}),
     countdowns,
     clocks,
     panels,

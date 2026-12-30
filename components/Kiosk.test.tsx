@@ -327,12 +327,12 @@ describe("the kiosk (#548)", () => {
 // #883: the ambient view's sources have a deadline, and the page is drawn
 // without what hadn't answered by it.
 describe("a kiosk drawn without something slow", () => {
-  const TEN_MINUTES = 10 * 60_000;
+  const MINUTE = 60_000;
   const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
   it("is drawn again soon, less soon each time it's still missing, and then as ever", async () => {
     const { rerender } = render(
-      <Kiosk exit="/" waiting={1}>
+      <Kiosk exit="/" ambient waiting={1}>
         board
       </Kiosk>
     );
@@ -342,7 +342,7 @@ describe("a kiosk drawn without something slow", () => {
     expect(router.refresh).toHaveBeenCalledTimes(1);
     // Drawn again, and still without it: twice as long.
     rerender(
-      <Kiosk exit="/" waiting={2}>
+      <Kiosk exit="/" ambient waiting={2}>
         board
       </Kiosk>
     );
@@ -350,15 +350,19 @@ describe("a kiosk drawn without something slow", () => {
     expect(router.refresh).toHaveBeenCalledTimes(1);
     await wait(LATE_MS);
     expect(router.refresh).toHaveBeenCalledTimes(2);
-    // With everything: only the ordinary ten minutes, from when it opened.
-    rerender(<Kiosk exit="/">board</Kiosk>);
+    // With everything: only the ordinary minute, from when it opened.
+    rerender(
+      <Kiosk exit="/" ambient>
+        board
+      </Kiosk>
+    );
     await wait(8 * LATE_MS);
     expect(router.refresh).toHaveBeenCalledTimes(2);
-    await wait(TEN_MINUTES - 11 * LATE_MS);
+    await wait(MINUTE - 11 * LATE_MS);
     expect(router.refresh).toHaveBeenCalledTimes(3);
     // Late again another day, it starts from soon.
     rerender(
-      <Kiosk exit="/" waiting={3}>
+      <Kiosk exit="/" ambient waiting={3}>
         board
       </Kiosk>
     );
@@ -366,11 +370,19 @@ describe("a kiosk drawn without something slow", () => {
     expect(router.refresh).toHaveBeenCalledTimes(4);
   });
 
-  it("asks no sooner than ever of a page that had everything", async () => {
-    render(<Kiosk exit="/">board</Kiosk>);
-    await wait(TEN_MINUTES - 1);
+  // It was ten minutes, with a card taken off its board on the wall till then.
+  it("is drawn again each minute when it had everything, and a board by itself (Dashboard)", async () => {
+    const { rerender } = render(
+      <Kiosk exit="/" ambient>
+        board
+      </Kiosk>
+    );
+    await wait(MINUTE - 1);
     expect(router.refresh).not.toHaveBeenCalled();
     await wait(1);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    rerender(<Kiosk exit="/">board</Kiosk>);
+    await wait(3 * MINUTE);
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });

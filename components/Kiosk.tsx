@@ -2,18 +2,13 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { OnWall } from "./useAppLink";
+import { LIVE_CARD_MS } from "./useLiveTiles";
 import { useRedraw } from "./useRedraw";
 import { AsSignedOut, useChosenZone } from "./PrefsProvider";
 import { hourIn } from "@/lib/datetime";
 import { CORNER_CLEAR_PX, CORNER_PX, EARLY_LEAVE_SCRIPT, HOLD_MS, IDLE_MS, LEFT_WALL_KEY, WALL_ATTR, WALL_KEY, driftAt, isNight } from "@/lib/kiosk";
 
-// How often the server-rendered parts (a calendar, a feed) are drawn again,
-// and how often the server is asked whether it was restarted. Live parts
-// (status, weather) keep themselves current.
-const REFRESH_MS = 10 * 60_000;
-// The same with a to-do list on the ambient view (#1438), which changes as
-// someone shops.
-const LISTS_MS = 60_000;
+// How often the server is asked whether it was restarted.
 const HEALTH_MS = 60_000;
 const DRIFT_MS = 4 * 60_000;
 // How long the night's dimming takes to come, and to go in the morning.
@@ -25,20 +20,22 @@ export const LATE_MS = 3_000;
 // A board as a kiosk (#548): on a wall tablet, as a visitor sees it, with no
 // page chrome. The pointer hides when it rests, the screen is kept awake
 // where the browser allows (Screen Wake Lock), what the server drew is drawn
-// again every ten minutes, and the page reloads itself once the server has
+// again every minute, and the page reloads itself once the server has
 // been restarted, as an upgrade does. The layout drifts a few pixels every
 // few minutes and the screen dims at night, against burn-in. Holding any
 // corner for three seconds leaves, to `exit`: a hold anywhere in a corner,
 // so a tap on what's there still reaches it (#656). `waiting` is when the
 // server drew a page that went without something slow (the ambient view's
 // sources have a deadline, #883), and undefined when it had everything.
+// `ambient`: it's that view, which is drawn again from here; a board does so
+// itself, at the pace of its cards (Dashboard).
 // Left by a corner, or by a link on it (#1199), the browser remembers the board it showed this way,
 // `wall`, for every board to offer the way back (WallScreen, #819). With
 // none, it remembers nothing: My board, and a kiosk opened by someone
 // signed in, to try it out on their own computer (the second try-out of
 // #819 and its review). A family tablet is set up signed out, as the Help
 // asks, and is remembered.
-type KioskProps = { exit: string; wall?: string; waiting?: number; lists?: boolean; nonce?: string; children: ReactNode };
+type KioskProps = { exit: string; wall?: string; waiting?: number; ambient?: boolean; nonce?: string; children: ReactNode };
 export default function Kiosk(props: KioskProps) {
   return (
     <AsSignedOut>
@@ -47,7 +44,7 @@ export default function Kiosk(props: KioskProps) {
   );
 }
 
-function KioskScreen({ exit, wall, waiting, lists = false, nonce, children }: KioskProps) {
+function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: KioskProps) {
   const redraw = useRedraw();
   // The night is by the clock it shows (#1152): the zone chosen on this
   // browser, or else the tablet's own.
@@ -62,7 +59,7 @@ function KioskScreen({ exit, wall, waiting, lists = false, nonce, children }: Ki
   const [atOnce, setAtOnce] = useState(false);
 
   // What was late is asked for again soon, and less soon each time it's
-  // still missing, up to the ordinary ten minutes.
+  // still missing, up to the ordinary minute.
   const tries = useRef(0);
   useEffect(() => {
     if (waiting === undefined) {
@@ -74,7 +71,7 @@ function KioskScreen({ exit, wall, waiting, lists = false, nonce, children }: Ki
         tries.current += 1;
         redraw();
       },
-      Math.min(LATE_MS * 2 ** tries.current, REFRESH_MS)
+      Math.min(LATE_MS * 2 ** tries.current, LIVE_CARD_MS)
     );
     return () => clearTimeout(timer);
   }, [waiting, redraw]);
@@ -118,10 +115,13 @@ function KioskScreen({ exit, wall, waiting, lists = false, nonce, children }: Ki
     };
   }, []);
 
-  // Drawn again now and then; reloaded once the server has restarted.
+  // The ambient view takes a change to its board, a card kept to fewer people
+  // among them (#1235), as soon as any open board does, and asks no more of a
+  // service or a feed than one: they're cached on the server. Reloaded once
+  // the server has restarted.
   useEffect(() => {
     let started: number | null = null;
-    const refresh = setInterval(redraw, lists ? LISTS_MS : REFRESH_MS);
+    const refresh = ambient ? setInterval(redraw, LIVE_CARD_MS) : undefined;
     const health = setInterval(async () => {
       const res = await fetch("/api/health", { cache: "no-store" }).catch(() => null);
       const body = res?.ok ? ((await res.json().catch(() => null)) as { started?: number } | null) : null;
@@ -133,7 +133,7 @@ function KioskScreen({ exit, wall, waiting, lists = false, nonce, children }: Ki
       clearInterval(refresh);
       clearInterval(health);
     };
-  }, [redraw, lists]);
+  }, [redraw, ambient]);
 
   // Against burn-in: the drift, and the dimmer night. The lift stays on
   // until the dimming has faded out (#819: at 07:00 it went at once, under

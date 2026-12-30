@@ -242,15 +242,13 @@ describe("loadAmbient", () => {
     const { changeTodoList } = await import("../todo-lists");
     const list = newInstance("todo", "shopping");
     const read = () => load([row("shopping", "todo")], { instances: [list] });
-    expect(await read()).toMatchObject({ lists: true, panels: [], troubles: [] });
+    expect(await read()).toMatchObject({ panels: [], troubles: [] });
     await changeTodoList("shopping", { do: "add", id: "a", text: "Milk" });
     await changeTodoList("shopping", { do: "add", id: "b", text: "Eggs" });
     await changeTodoList("shopping", { do: "tick", id: "a", done: true });
     expect((await read()).panels).toEqual([{ kind: "todo", id: "shopping", title: "To-do list", items: ["Eggs"] }]);
     await fs.writeFile(path.join(path.dirname(process.env.CONFIG_PATH!), "todo", "shopping.json"), "{");
     expect(await read()).toMatchObject({ panels: [], troubles: ["Can't read the to-do list"] });
-    // Hidden there, it's neither read nor drawn again for.
-    expect((await load([row("s", "status")])).lists).toBeUndefined();
   });
 
   it("leaves the holidays to a calendar that shows them, unless the card has nothing else", async () => {

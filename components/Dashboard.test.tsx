@@ -584,6 +584,25 @@ describe("Dashboard with nothing on the board", () => {
     expect(grid.className).toContain("empty:hidden");
   });
 
+  // One of notes alone took ten minutes to lose a card taken off it.
+  it("is drawn again each minute on a wall screen, whatever is on it", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ status: "ok" })));
+    const refresh = vi.spyOn(router, "refresh");
+    const minute = () => act(() => vi.advanceTimersByTimeAsync(60_000));
+    page("kitchen", [{ id: "notes-1", type: "notes" }]);
+    await minute();
+    expect(refresh).not.toHaveBeenCalled();
+    cleanup();
+    page("kitchen", [{ id: "notes-1", type: "notes" }], { kiosk: true });
+    await minute();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    cleanup();
+    refresh.mockRestore();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
   it("says so in the middle of a wall screen, with apps on the site or none", () => {
     expect(page("kitchen", [], { kiosk: true })?.className).toContain("m-auto");
     cleanup();
