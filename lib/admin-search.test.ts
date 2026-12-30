@@ -122,9 +122,14 @@ describe("the admin's own integrations and channels", () => {
   ];
   const first = (q: string) => searchJump(q, 8, targets)[0];
 
-  it("are found by name, opening their editors", () => {
-    expect(first("sonarr")).toMatchObject({ label: "Sonarr", where: "Integration", href: "/admin/integrations?edit=sonarr" });
-    expect(first("radarr 4k")).toMatchObject({ label: "Radarr 4K", href: "/admin/integrations?edit=radarr-4k" });
+  // #1442: each has a page of its own, and its name opened its settings.
+  it("are found by name: an integration's page, then its settings", () => {
+    expect(searchJump("sonarr", 2, targets)).toMatchObject([
+      { label: "Sonarr", where: "Integration", href: "/admin/integrations/sonarr" },
+      { label: "Sonarr", where: "Integration settings", href: "/admin/integrations?edit=sonarr" },
+    ]);
+    expect(first("radarr 4k")).toMatchObject({ label: "Radarr 4K", href: "/admin/integrations/radarr-4k" });
+    for (const q of ["sonarr settings", "configure sonarr"]) expect(first(q), q).toMatchObject({ href: "/admin/integrations?edit=sonarr" });
     expect(first("phone")).toMatchObject({ label: "Phone", where: "Alert channel", href: "/admin/alerts?edit=c1" });
   });
 
@@ -137,7 +142,7 @@ describe("the admin's own integrations and channels", () => {
       ],
       channels: [],
     });
-    expect(two.map((t) => t.label)).toEqual(["SABnzbd", "SABnzbd 2"]);
+    expect(two.map((t) => t.label)).toEqual(["SABnzbd", "SABnzbd", "SABnzbd 2", "SABnzbd 2"]);
   });
 
   // #1347: "palette" found only where to add a theme.
@@ -152,8 +157,8 @@ describe("the admin's own integrations and channels", () => {
   });
 
   it("are where a service's key is changed", () => {
-    expect(first("sonarr key")).toMatchObject({ where: "Integration" });
-    expect(first("sonarr api")).toMatchObject({ where: "Integration" });
+    expect(first("sonarr key")).toMatchObject({ where: "Integration settings" });
+    expect(first("sonarr api")).toMatchObject({ where: "Integration settings" });
   });
 
   // #875: "sonarr api key" opened Sonarr's settings at their first field.
@@ -165,8 +170,7 @@ describe("the admin's own integrations and channels", () => {
     expect(href("radarr url")).toBe("/admin/integrations?edit=radarr-4k&field=address");
     expect(href("phone token")).toBe("/admin/alerts?edit=c1&field=secret");
     expect(href("phone chat id")).toBe("/admin/alerts?edit=c1&field=chat");
-    // Its name alone, or a word of no field's, opens it as before.
-    expect(href("sonarr")).toBe("/admin/integrations?edit=sonarr");
+    // A word of no field's opens it as it is.
     expect(href("sonarr connection")).toBe("/admin/integrations?edit=sonarr");
     // A page has no fields.
     expect(jumpHref(first("security"), "security key")).toBe("/admin/security");
@@ -212,7 +216,7 @@ describe("the admin's own integrations and channels", () => {
   // "address" alone is the site's, not each integration's.
   it("aren't found by a field's name alone", () => {
     for (const q of ["address", "url", "username", "site address"])
-      expect(jumpMatches(q, targets).filter((t) => t.where === "Integration"), q).toEqual([]);
+      expect(jumpMatches(q, targets).filter((t) => t.id.startsWith("integration:")), q).toEqual([]);
   });
 
   // #875: "add integration" led with Caddy, whose name holds "add".
@@ -246,7 +250,7 @@ describe("the admin's own integrations and channels", () => {
       }),
     ];
     const all = jumpMatches("api key", many);
-    expect(all.filter((t) => t.where === "Integration")).toHaveLength(28);
+    expect(all.filter((t) => t.where === "Integration settings")).toHaveLength(28);
     expect(searchJump("api key", 8, many)).toEqual(all.slice(0, 8));
   });
 });

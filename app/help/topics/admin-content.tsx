@@ -64,7 +64,8 @@ export function AdminPortal() {
           takes you there. Something to add (<em>add an app</em>,{" "}
           <em>maintenance windows</em>) opens its form. Your own integrations
           and alert channels are there by the names you gave them: type{" "}
-          <em>sonarr</em> to change Sonarr&apos;s API key, or{" "}
+          <em>sonarr</em> for Sonarr&apos;s page, with its settings next in the
+          list, <em>sonarr api key</em> to change that, or{" "}
           <em>phone quiet hours</em> to open the channel called Phone there.
           A kind of card (<em>status card</em>) leads to what this Help says
           of it.

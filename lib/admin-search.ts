@@ -5,7 +5,7 @@
 //
 // Plain data and a plain match, so both are tested without a browser. A
 // setting added to a page is added here, by its label.
-import { ADMIN_PAGES, adminPage, type AdminPageId } from "./admin-nav";
+import { ADMIN_PAGES, adminPage, integrationPath, type AdminPageId } from "./admin-nav";
 import { CARD_TARGETS } from "./card-search";
 import { settingsCardId } from "./nav";
 import { integrationLabels, SERVICE_META, type ServiceId } from "./services/ids";
@@ -243,8 +243,8 @@ const channelFields = (type: ChannelType): JumpField[] => [
 ];
 
 // The admin's own integrations and alert channels, by the names they gave
-// them (#784): "Sonarr" opens Sonarr's integration, where its API key is
-// changed, and "Phone" the channel called that.
+// them (#784): "Sonarr" opens Sonarr's page, and under it, or for "sonarr api
+// key", its settings; "Phone" the channel called that.
 export function ownTargets(own: {
   integrations: { id: string; type: ServiceId; name: string }[];
   channels: { id: string; type: ChannelType; name: string }[];
@@ -257,18 +257,24 @@ export function ownTargets(own: {
   // 2" here too (#1136: both read "SABnzbd · Integration").
   const labels = integrationLabels(own.integrations.filter((i) => SERVICE_META[i.type]));
   return [
-    ...own.integrations.map((i): JumpTarget => {
+    ...own.integrations.flatMap((i): JumpTarget[] => {
       const service = SERVICE_META[i.type]?.label ?? i.type;
-      return {
-        id: `integration:${i.id}`,
+      const both = {
         label: labels[i.id] ?? (i.name.trim() || service),
-        where: "Integration",
-        href: edit("integrations", i.id),
-        words: `${service} ${i.type} api key token password credentials rotate change connection`,
-        kind: "setting",
-        fields: serviceFields(i.type),
+        kind: "setting" as const,
         ...(SERVICE_META[i.type]?.icon ? { icon: SERVICE_META[i.type].icon } : {}),
       };
+      return [
+        { ...both, id: `integration:${i.id}:page`, where: "Integration", href: integrationPath(i.id), words: `${service} ${i.type}` },
+        {
+          ...both,
+          id: `integration:${i.id}`,
+          where: "Integration settings",
+          href: edit("integrations", i.id),
+          words: `${service} ${i.type} configure api key token password credentials rotate change connection`,
+          fields: serviceFields(i.type),
+        },
+      ];
     }),
     ...own.channels.map((c): JumpTarget => {
       const type = CHANNEL_LABELS[c.type] ?? c.type;
