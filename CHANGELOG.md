@@ -150,16 +150,13 @@ what you changed under Permissions doesn't carry back.
 - **Gluetun's page says when the qBittorrent behind it can't be read**, where it said none was set to run behind it.
 - **During an outage, Unraid's page shows the newest figures there are** (#1484), not older ones than its card, and so do AdGuard Home's, Home Assistant's and Gluetun's.
 - **A change that couldn't be saved says so once in the admin** (#1371), and what to do about it: it read "Couldn't save: Failed to save boards".
-- **Reloading the board editor right after a change keeps the change** (#1481). The page came back without it, and the next one was said to clash with one made elsewhere.
-- **A card just added is in sight beside its settings** (#1490, #1491), not far down the page, and Undo takes it away, where each left a spare in every board's tray. A copy that's on another board by then stays there (#1313).
+- **The layout editor keeps a change you reload right after** (#1481), brings a card just added into sight beside its settings, and *Undo* takes that card away, where it left a spare in every board's tray (#1490, #1491, #1313). Opened from another page, it has the keyboard at its start.
 - **Boards & widgets says when a card is for admins only, or has nothing to show yet** (#1491). And a card waiting in the editor's tray no longer sends you there for settings that are beside it.
 - **A group of apps you've hidden says so in Customize** (#1481), as a hidden card does: folded on a phone, it looked like any other.
-- **The layout editor opened from another page has the keyboard at its start** (#1481), not at the top of the page.
 - **Turning a phone no longer loses the keyboard's place in Admin's lists** (#1313), when it's on a row's arrow or on what removes it.
 - **Offline, My account says it's your name that waits** (#1480), where it repeated the line under it about another change.
-- **A color typed as a wallpaper's address says where a plain background is set** (#1480), and Blur, Dim and Fit wait for an address with a picture.
+- **The theme builder says where a plain background is set** (#1480) when you type a color as a wallpaper's address. Its notes and values, 10 pixels tall on a phone, can be read there (#1371), and Blur, Dim and Fit go when no picture loads.
 - **A theme's colors show in a high-contrast mode of your system** (#1371): the palettes' samples in the theme builder and Admin → Themes were blank, as was the accent beside a theme's name.
-- **The theme builder's notes and values can be read on a phone** (#1371): what's under a slider or a wallpaper, and a color's code, were 10 pixels tall.
 - **The setup remembers each step when you go Back** (#1371): what you saved was shown as before, and the addresses you had pasted were gone.
 - **A header card with a set height keeps its whole shadow** (#1371) on a board with narrow gaps, where it was cut straight across.
 - **Square designs square the menu and the search's list too** (#1371), on a computer and a phone.
