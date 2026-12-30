@@ -355,7 +355,7 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
         icon={
           <span
             aria-hidden
-            className="h-6 w-6 rounded-full ring-1 ring-fg/15"
+            className="h-6 w-6 rounded-full ring-1 ring-fg/15 forced-color-adjust-none"
             style={{ backgroundImage: `linear-gradient(135deg, ${pack.dark.accentFrom}, ${pack.dark.accentTo})` }}
           />
         }

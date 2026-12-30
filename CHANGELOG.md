@@ -158,6 +158,7 @@ what you changed under Permissions doesn't carry back.
 - **Turning a phone no longer loses the keyboard's place in Admin's lists** (#1313), when it's on a row's arrow or on what removes it.
 - **Offline, My account says it's your name that waits** (#1480), where it repeated the line under it about another change.
 - **A color typed as a wallpaper's address says where a plain background is set** (#1480), and Blur, Dim and Fit wait for an address with a picture.
+- **A theme's colors show in a high-contrast mode of your system** (#1371): the palettes' samples in the theme builder and Admin → Themes were blank, as was the accent beside a theme's name.
 
 ### Security
 

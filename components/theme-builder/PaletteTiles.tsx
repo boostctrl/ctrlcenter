@@ -8,10 +8,11 @@ import { OptionCard, OptionGrid } from "./OptionCard";
 // Palettes recolor BOTH modes at once, so their swatch shows both halves —
 // dark surface left, light surface right, each with its ink — over an accent
 // strip that blends from the dark half's accent pair into the light half's.
+// In a contrast theme of the system's too, where a color sample is blank.
 export function PaletteSwatch({ look }: { look: ModeColors }) {
   return (
     <span
-      className="relative block h-10 w-full overflow-hidden rounded-md ring-1 ring-fg/10"
+      className="relative block h-10 w-full overflow-hidden rounded-md ring-1 ring-fg/10 forced-color-adjust-none"
       aria-hidden
     >
       {(

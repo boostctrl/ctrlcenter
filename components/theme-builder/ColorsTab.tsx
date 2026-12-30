@@ -101,7 +101,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
             {/* Live sample of the mode being edited, so even the half you're
                 not looking at gets feedback as you pick. */}
             <div
-              className="flex h-11 items-center justify-between overflow-hidden rounded-lg px-3 ring-1 ring-fg/10"
+              className="flex h-11 items-center justify-between overflow-hidden rounded-lg px-3 ring-1 ring-fg/10 forced-color-adjust-none"
               style={{
                 background: `radial-gradient(120% 150% at 80% -30%, ${draft.accentFrom}, transparent 55%), ${draft.background}`,
               }}
@@ -143,7 +143,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
             {/* The accent editor IS the gradient: a bar with a color well at
                 each end (or one centered well when solid). */}
             <div
-              className="relative h-11 rounded-full ring-1 ring-fg/10"
+              className="relative h-11 rounded-full ring-1 ring-fg/10 forced-color-adjust-none"
               style={{
                 backgroundImage: `linear-gradient(to right, ${draft.accentFrom}, ${draft.accentTo})`,
               }}
