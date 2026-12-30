@@ -35,10 +35,10 @@ export function TuneFields({
         return (
           <div key={f.key} className="space-y-1">
             <div className="flex items-baseline justify-between gap-2">
-              <label htmlFor={id} className={compact ? "text-xs text-ink-60" : "text-[11px] font-medium text-ink-55"}>
+              <label htmlFor={id} className={compact ? "text-xs text-ink-60" : "text-xs font-medium text-ink-55 md:text-[length:calc(11px*var(--text-grow))]"}>
                 {f.label}
               </label>
-              <output htmlFor={id} className="font-mono text-[10px] text-ink-40 tabular-nums">
+              <output htmlFor={id} className="font-mono text-xs text-ink-40 tabular-nums md:text-[length:calc(11px*var(--text-grow))]">
                 {tune[f.key]}%
               </output>
             </div>
@@ -52,7 +52,7 @@ export function TuneFields({
               aria-describedby={said ? `${id}-desc` : undefined}
             />
             {said && (
-              <p id={`${id}-desc`} className="text-[10px] text-ink-40">
+              <p id={`${id}-desc`} className="text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">
                 {said}
               </p>
             )}

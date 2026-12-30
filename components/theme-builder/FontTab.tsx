@@ -132,7 +132,7 @@ export default function FontTab({ d, canUpload = false }: { d: ThemeDraft; canUp
                 <span className="block text-base leading-snug [overflow-wrap:anywhere] text-ink-90" style={{ fontFamily: `${fontVar(font)}, system-ui, sans-serif` }}>
                   {nameOf(font)}
                 </span>
-                {same && <span className="text-[10px] text-ink-50">Same as the text</span>}
+                {same && <span className="text-xs text-ink-50 md:text-[length:calc(11px*var(--text-grow))]">Same as the text</span>}
                 {!same && trouble(p.id, font) && <span className="text-xs text-ink-60">{trouble(p.id, font)}</span>}
                 {/* The figures themselves, in the font chosen for them. */}
                 {p.id === "numbers" && !same && (

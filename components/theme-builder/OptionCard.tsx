@@ -117,7 +117,7 @@ export function OptionCard({
             hid what the picture shows (#1347), a theme's accent and letters
             whatever corner it was put in. One longer than a tile wraps. */}
         {badge && <span className="inline-block rounded bg-fg/10 px-1 py-px align-[1px] text-[length:calc(11px*var(--text-grow))] leading-3.5 font-medium tracking-wide text-ink-70 uppercase md:text-[length:calc(10px*var(--text-grow))]">{badge}</span>}
-        {madeInto && <span className="block text-[11px] text-ink-60">{madeInto}</span>}
+        {madeInto && <span className="block text-xs text-ink-60 md:text-[length:calc(11px*var(--text-grow))]">{madeInto}</span>}
         {desc && (
           <span className="block text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">{desc}</span>
         )}

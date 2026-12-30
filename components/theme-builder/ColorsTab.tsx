@@ -69,7 +69,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
         </div>
         <div className="grid gap-x-6 gap-y-4 @[38rem]:grid-cols-2">
           <div className="space-y-2">
-            <span id="tb-colors-surface" className="block text-[11px] font-medium text-ink-55">
+            <span id="tb-colors-surface" className="block text-xs font-medium text-ink-55 md:text-[length:calc(11px*var(--text-grow))]">
               Surface — {editMode} theme only
             </span>
             {/* Named groups, as the palettes are, so a screen reader hears
@@ -91,7 +91,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
                     <span className="block text-xs text-ink-75">
                       {label}
                     </span>
-                    <span className="block font-mono text-[10px] text-ink-40 uppercase">
+                    <span className="block font-mono text-xs text-ink-40 uppercase md:text-[length:calc(11px*var(--text-grow))]">
                       {draft[key]}
                     </span>
                   </span>
@@ -124,7 +124,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-medium text-ink-55">
+              <span className="text-xs font-medium text-ink-55 md:text-[length:calc(11px*var(--text-grow))]">
                 Accent — {editMode} theme only
               </span>
               <ChipGroup
@@ -174,7 +174,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
               )}
             </div>
             <div
-              className={`flex font-mono text-[10px] text-ink-40 uppercase ${
+              className={`flex font-mono text-xs text-ink-40 uppercase md:text-[length:calc(11px*var(--text-grow))] ${
                 accentStyle === "gradient"
                   ? "justify-between"
                   : "justify-center"
@@ -200,7 +200,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
                 … with a complementary second stop
               </button>
             </div>
-            <p className="text-[10px] text-ink-40">
+            <p className="text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">
               Surfaces, ink, the second stop and the status colors for both
               modes, each checked for contrast.
             </p>
@@ -252,7 +252,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
               />
               <span className="min-w-0">
                 <span className="block truncate text-xs text-ink-75">{f.label}</span>
-                <span className="block text-[10px] text-ink-40">{f.description}</span>
+                <span className="block text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">{f.description}</span>
               </span>
             </label>
           ))}

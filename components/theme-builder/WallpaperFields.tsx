@@ -194,7 +194,7 @@ export function WallpaperFields({
     }
   }
 
-  const labelClass = compact ? "text-xs text-ink-60" : "text-[11px] font-medium text-ink-55";
+  const labelClass = compact ? "text-xs text-ink-60" : "text-xs font-medium text-ink-55 md:text-[length:calc(11px*var(--text-grow))]";
   const tileClass = `block w-full overflow-hidden rounded-md ring-1 ring-fg/10 ${compact ? "h-6" : "h-10"}`;
   const bundled = BUNDLED_BACKGROUNDS.find((b) => b.src === value?.src);
   const srcId = `${idPrefix}-src`;
@@ -300,11 +300,11 @@ export function WallpaperFields({
           )}
         </div>
         {srcError ? (
-          <p id={`${srcId}-error`} role="alert" className="text-[10px] text-status-down">
+          <p id={`${srcId}-error`} role="alert" className="text-xs text-status-down">
             {srcError}
           </p>
         ) : uploadError ? (
-          <p role="alert" className="text-[10px] text-status-down">
+          <p role="alert" className="text-xs text-status-down">
             {uploadError}
           </p>
         ) : notLoading ? (
@@ -313,7 +313,7 @@ export function WallpaperFields({
           </p>
         ) : (
           !compact && (
-            <p id={`${srcId}-desc`} className="text-[10px] text-ink-40">
+            <p id={`${srcId}-desc`} className="text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">
               A web address{canUpload ? ", or a PNG, JPEG or WebP upload up to 4 MB" : ""}
               {bundled ? ` — replaces the ${bundled.name} pattern` : ""}.
             </p>
@@ -328,7 +328,7 @@ export function WallpaperFields({
               <label htmlFor={`${idPrefix}-blur`} className={labelClass}>
                 Blur
               </label>
-              <output htmlFor={`${idPrefix}-blur`} className="font-mono text-[10px] text-ink-40 tabular-nums">
+              <output htmlFor={`${idPrefix}-blur`} className="font-mono text-xs text-ink-40 tabular-nums md:text-[length:calc(11px*var(--text-grow))]">
                 {wp.blur}px
               </output>
             </div>
@@ -346,7 +346,7 @@ export function WallpaperFields({
               <label htmlFor={`${idPrefix}-dim`} className={labelClass}>
                 Dim
               </label>
-              <output htmlFor={`${idPrefix}-dim`} className="font-mono text-[10px] text-ink-40 tabular-nums">
+              <output htmlFor={`${idPrefix}-dim`} className="font-mono text-xs text-ink-40 tabular-nums md:text-[length:calc(11px*var(--text-grow))]">
                 {wp.dim}%
               </output>
             </div>
@@ -359,7 +359,7 @@ export function WallpaperFields({
               onChange={(e) => patch({ dim: Number(e.target.value) })}
             />
             {!compact && (
-              <p className="text-[10px] text-ink-40">Fades the image toward the page color so cards stay readable.</p>
+              <p className="text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">Fades the image toward the page color so cards stay readable.</p>
             )}
           </div>
           <div className={compact ? "space-y-1" : "space-y-1 @[28rem]:col-span-2"}>

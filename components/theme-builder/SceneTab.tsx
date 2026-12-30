@@ -128,10 +128,10 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
             <div className="grid gap-x-6 gap-y-3 border-t border-fg/10 pt-3 @[36rem]:col-span-2 @[36rem]:grid-cols-2">
               <div className="space-y-1">
                 <div className="flex items-baseline justify-between gap-2">
-                  <label htmlFor={intensityId} className="text-[11px] font-medium text-ink-55">
+                  <label htmlFor={intensityId} className="text-xs font-medium text-ink-55 md:text-[length:calc(11px*var(--text-grow))]">
                     Intensity
                   </label>
-                  <output htmlFor={intensityId} className="font-mono text-[10px] text-ink-40 tabular-nums">
+                  <output htmlFor={intensityId} className="font-mono text-xs text-ink-40 tabular-nums md:text-[length:calc(11px*var(--text-grow))]">
                     {fx.intensity}%
                   </output>
                 </div>
@@ -143,10 +143,10 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
                   value={fx.intensity}
                   onChange={(e) => update({ intensity: Number(e.target.value) })}
                 />
-                <p className="text-[10px] text-ink-40">How strongly the backdrop shows through.</p>
+                <p className="text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">How strongly the backdrop shows through.</p>
               </div>
               <div className="space-y-1">
-                <span className="block text-[11px] font-medium text-ink-55">Motion</span>
+                <span className="block text-xs font-medium text-ink-55 md:text-[length:calc(11px*var(--text-grow))]">Motion</span>
                 {current.still ? (
                   <p className="text-xs text-ink-50">This scene never moves.</p>
                 ) : (
@@ -159,7 +159,7 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
                     onChange={(motion: MotionLevel) => update({ motion })}
                   />
                 )}
-                <p className="text-[10px] text-ink-40">
+                <p className="text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">
                   {current.still
                     ? "Motion set to Reduced, in your look, stills every other scene regardless."
                     : `${MOTION_LEVELS.find((m) => m.id === fx.motion)?.description}. Motion set to Reduced, in your look, stills every scene regardless.`}
