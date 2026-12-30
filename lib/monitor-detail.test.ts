@@ -5,6 +5,7 @@ import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
 import type { GluetunSnapshot } from "./services/gluetun";
 import { guardVerdict } from "./vpn-guard";
+import { FAKE_KEY, PROXMOX_TOKEN, proxmoxAnswer } from "../scripts/fake-services.mjs";
 
 // A Gluetun's page (#205): its own reading, with the qBittorrent it guards
 // taken from that integration's snapshot.
@@ -233,6 +234,32 @@ describe("an outage while the card has the newer reading", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// #1482: its page said "Live" over a card that said "No backup in the last day".
+describe("a Proxmox VE's page", () => {
+  const wait = async (alerts: Partial<Integration>) => {
+    const pve = integrationSchema.parse({ id: "pve", type: "proxmox", url: "https://pve.local:8006", username: PROXMOX_TOKEN, apiKey: FAKE_KEY, ...alerts });
+    const result = await getServiceDetail("pve", [pve], false);
+    expect(result?.data).toBeTruthy();
+    return result?.service === "proxmox" ? result.data?.noBackupAfter : null;
+  };
+
+  it("has how long the alert for a day with no backup waits, as its card does, also while it doesn't answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+        const url = new URL(String(input));
+        const { status, body } = proxmoxAnswer(url.pathname.replace(/^\/api2\/json/, ""), url.searchParams, (init.headers as Record<string, string>).Authorization);
+        return Response.json(body, { status });
+      })
+    );
+    expect(await wait({})).toBeUndefined();
+    expect(await wait({ alertOn: ["noBackup"], alertAfter: { noBackup: 60 } })).toBe(60);
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("fetch failed"))));
+    expect(await wait({ alertOn: ["noBackup"], alertAfter: { noBackup: 90 } })).toBe(90);
+    expect(await wait({})).toBeUndefined();
   });
 });
 

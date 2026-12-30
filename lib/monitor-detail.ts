@@ -16,7 +16,7 @@
 import type { Integration } from "./schema";
 import { isServiceConfigured, serviceFingerprint, SERVICES, type DetailData, type ServiceDefinition, type ServiceId } from "./services/registry";
 import { alertConditionsOn, guardedBy, integrationLabels, isLiteType, LITE_HEALTH_CONDITION } from "./services/ids";
-import { getMonitorSnapshot, guardedClient, lastSnapshot } from "./monitor";
+import { getMonitorSnapshot, guardedClient, lastSnapshot, withBackupWait } from "./monitor";
 import { resolveIntegration } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
@@ -114,9 +114,11 @@ export async function getServiceDetail(
   }
   const resolved = { ...resolveIntegration(integration), ...(openUrl ? { openUrl } : {}) };
   const fingerprint = serviceFingerprint(integration);
+  // As its card has it (#1482).
+  const shown = (data: unknown) => (integration.type === "proxmox" ? withBackupWait(data as DetailData["proxmox"], integration) : data);
   const read = (data: unknown): DetailResult => {
     lastDetails.set(id, { fingerprint, data, at: Date.now() });
-    return { ...base, data, error: null } as DetailResult;
+    return { ...base, data: shown(data), error: null } as DetailResult;
   };
   // A Gluetun's page shows what it guards too (#205): the qBittorrent behind
   // it, from the snapshot the Monitor's cache holds. As it is now, as on the
@@ -150,7 +152,7 @@ export async function getServiceDetail(
     // Another config's is the wrong target's now.
     const own = lastDetails.get(id);
     const last = newest(integration, own?.fingerprint === fingerprint ? own : null);
-    if (last) return { ...base, data: await guarded(last.data), error: reason, readAt: last.at } as DetailResult;
+    if (last) return { ...base, data: shown(await guarded(last.data)), error: reason, readAt: last.at } as DetailResult;
     return { ...base, data: null, error: reason } as DetailResult;
   }
 }

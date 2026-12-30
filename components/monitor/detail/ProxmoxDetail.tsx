@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ProxmoxBackup, ProxmoxDetail as ProxmoxDetailData, ProxmoxGuest, ProxmoxNode, ProxmoxStorage, ProxmoxTask } from "@/lib/services/proxmox";
-import { PROXMOX_BACKUP_LIMIT, PROXMOX_FULL, PROXMOX_TASK_DAYS, backupOf, backupsNotRead, proxmoxBackupsUnsure, clusterUse, guestId, haFailed, proxmoxProblemList, storageFull, storageName } from "@/lib/services/proxmox-health";
+import { PROXMOX_BACKUP_LIMIT, PROXMOX_FULL, PROXMOX_TASK_DAYS, backupOf, backupsNotRead, proxmoxBackupsUnsure, proxmoxNoBackup, clusterUse, guestId, haFailed, proxmoxProblemList, storageFull, storageName } from "@/lib/services/proxmox-health";
 import { formatBytes, uptimeLabel } from "@/lib/format";
 import { useNow } from "@/components/useNow";
 import { useViewerZone } from "@/components/PrefsProvider";
@@ -339,8 +339,9 @@ export default function ProxmoxDetail({ data }: { data: ProxmoxDetailData }) {
                     ? "OK"
                     : "None"
           }
-          // Red for a failure seen; amber where one may not have been.
-          tone={failedBackups.length > 0 ? "down" : unsure || tasksRefused ? "warn" : undefined}
+          // Red for a failure seen; amber where one may not have been, and
+          // for a day with none while there's an alert for it (#1482).
+          tone={failedBackups.length > 0 ? "down" : unsure || tasksRefused || proxmoxNoBackup(data) ? "warn" : undefined}
           hint={
             tasksRefused
               ? amber("The token can't read them: they aren't watched")
@@ -352,7 +353,7 @@ export default function ProxmoxDetail({ data }: { data: ProxmoxDetailData }) {
                   ? `Last ${since(lastOk, now)}`
                   : data.backups.length === 0
                     ? data.lastBackup && now !== null
-                      ? `None in the last day, the last ${since(data.lastBackup, now)}`
+                      ? `None in the last day, the last ${Math.round((now - data.lastBackup) / 3_600_000)} hours ago`
                       : "No backups in the last day"
                     : undefined
           }

@@ -261,19 +261,23 @@ function withGuards(entries: MonitorEntry[], integrations: Integration[]): Monit
   });
 }
 
+// A Proxmox VE's reading, with how long its alert for a day with no backup
+// waits while it's on. For its page too, which was green over a card that said
+// "No backup in the last day".
+export function withBackupWait<T extends { noBackupAfter?: number }>(data: T, integration: Integration | undefined): T {
+  const { noBackupAfter: _old, ...rest } = data;
+  void _old;
+  const on = integration && alertConditionsOn(integration).includes("noBackup");
+  return { ...rest, ...(on ? { noBackupAfter: alertAfterMinutes(integration, "noBackup") } : {}) } as T;
+}
+
 // Give each entry what its integration's settings say of it, on every read as
 // the guards are, so a change shows at once: a UniFi the devices it allows
 // offline (#723), and a Proxmox VE whose alert for a day with no backup is on
 // how long that waits (#1482). Exported for the unit tests.
 export function withAllowances(entries: MonitorEntry[], integrations: Integration[]): MonitorEntry[] {
   return entries.map((e) => {
-    if (e.type === "proxmox" && e.data) {
-      const { noBackupAfter: _old, ...data } = e.data;
-      void _old;
-      const i = integrations.find((x) => x.id === e.id);
-      const on = i && alertConditionsOn(i).includes("noBackup");
-      return { ...e, data: on ? { ...data, noBackupAfter: alertAfterMinutes(i, "noBackup") } : data };
-    }
+    if (e.type === "proxmox" && e.data) return { ...e, data: withBackupWait(e.data, integrations.find((i) => i.id === e.id)) };
     if (e.type !== "unifi" || !e.data) return e;
     const allowed = integrations.find((i) => i.id === e.id)?.offlineAllowed ?? 0;
     // A copy: the cached snapshot is shared with every other reader.

@@ -104,6 +104,22 @@ describe("ProxmoxDetail (#651)", () => {
     expect(tasks.getByText(/for information: what failed may have been done since/)).toBeTruthy();
   });
 
+  // #1482
+  it("is amber for a day with no backup only while there's an alert for that", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const amber = (over: Partial<ProxmoxDetailData>) => {
+      const { unmount } = mount(data({ backups: [], backupCount: 0, backupsFrom: 100 * 3_600_000, lastBackup: 90 * 3_600_000, ...over }));
+      const value = screen.getByText("None");
+      const is = value.closest("div")!.innerHTML.includes("text-status-warning");
+      unmount();
+      return is;
+    };
+    expect(amber({})).toBe(false);
+    expect(amber({ noBackupAfter: 180 })).toBe(true);
+    // Its wait isn't over.
+    expect(amber({ noBackupAfter: 1440 })).toBe(false);
+  });
+
   it("lists each node with its version, each storage the fullest first, and the guests", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
     mount(data());
