@@ -3,7 +3,7 @@
   "version": "4.10.3.0",
   "image": "ghcr.io/linuxserver/emby:latest",
   "on": "container",
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "untried": [],
   "replies": {
     "info": {
@@ -29,7 +29,7 @@
       "HardwareAccelerationRequiresPremiere": true,
       "WakeOnLanInfo": [
         {
-          "MacAddress": "6690DE52D6D4",
+          "MacAddress": "DEA4E43D3243",
           "BroadcastAddress": "172.17.255.255",
           "Port": 9
         }
@@ -37,9 +37,9 @@
       "IsInMaintenanceMode": false,
       "LocalAddresses": [],
       "RemoteAddresses": [],
-      "ServerName": "58d802ee6407",
+      "ServerName": "nas",
       "Version": "4.10.3.0",
-      "Id": "24ecb767d102432db7759873342a6b74"
+      "Id": "9a24988a9cdb442b9e1c8c85de9d352e"
     },
     "sessions": [
       {
@@ -59,20 +59,20 @@
         "PlayableMediaTypes": [],
         "PlaylistIndex": 0,
         "PlaylistLength": 0,
-        "Id": "53d5993f6c1b554b42fc1a841545b462",
-        "ServerId": "24ecb767d102432db7759873342a6b74",
+        "Id": "b800e00e3f48b547edeb4c76ffd2b690",
+        "ServerId": "9a24988a9cdb442b9e1c8c85de9d352e",
         "Client": "CtrlCenter",
-        "LastActivityDate": "2026-12-29T02:23:25.5084151Z",
-        "DeviceName": "58d802ee6407",
+        "LastActivityDate": "2026-12-30T23:42:50.7568865Z",
+        "DeviceName": "nas",
         "InternalDeviceId": 2,
-        "DeviceId": "24ecb767d102432db7759873342a6b74",
+        "DeviceId": "9a24988a9cdb442b9e1c8c85de9d352e",
         "ApplicationVersion": "4.10.3.0",
         "SupportedCommands": [],
         "SupportsRemoteControl": false
       },
       {
         "PlayState": {
-          "PositionTicks": 0,
+          "PositionTicks": 10006280,
           "CanSeek": false,
           "IsPaused": false,
           "IsMuted": false,
@@ -91,18 +91,18 @@
         "PlaylistIndex": 0,
         "PlaylistLength": 0,
         "Id": "9f142cce6ea367f9a72cf1213d53374b",
-        "ServerId": "24ecb767d102432db7759873342a6b74",
-        "UserId": "04241a8e1ceb498fafa59249fb587618",
+        "ServerId": "9a24988a9cdb442b9e1c8c85de9d352e",
+        "UserId": "7157c568265c44aa9040ade073cbedfa",
         "UserName": "admin",
         "Client": "CtrlCenter recipe",
-        "LastActivityDate": "2026-12-29T02:23:24.7335064Z",
+        "LastActivityDate": "2026-12-30T23:42:50.0726510Z",
         "DeviceName": "second",
         "NowPlayingItem": {
           "Name": "Example Show - S01E01",
-          "ServerId": "24ecb767d102432db7759873342a6b74",
+          "ServerId": "9a24988a9cdb442b9e1c8c85de9d352e",
           "Id": "21",
-          "DateCreated": "2026-12-29T02:23:23.0000000Z",
-          "DateModified": "2026-12-29T02:23:23.0000000Z",
+          "DateCreated": "2026-12-30T23:42:47.0000000Z",
+          "DateModified": "2026-12-30T23:42:47.0000000Z",
           "PresentationUniqueKey": "1c93631997969551c97a6182bfdc55cb-001 - 0001",
           "Container": "mkv",
           "ExternalUrls": [],
@@ -138,7 +138,7 @@
       },
       {
         "PlayState": {
-          "PositionTicks": 0,
+          "PositionTicks": 10021149,
           "CanSeek": false,
           "IsPaused": false,
           "IsMuted": false,
@@ -157,18 +157,18 @@
         "PlaylistIndex": 0,
         "PlaylistLength": 0,
         "Id": "84c047ba14482b8b1b073dceb18cbb0b",
-        "ServerId": "24ecb767d102432db7759873342a6b74",
-        "UserId": "04241a8e1ceb498fafa59249fb587618",
+        "ServerId": "9a24988a9cdb442b9e1c8c85de9d352e",
+        "UserId": "7157c568265c44aa9040ade073cbedfa",
         "UserName": "admin",
         "Client": "CtrlCenter recipe",
-        "LastActivityDate": "2026-12-29T02:23:24.7283778Z",
+        "LastActivityDate": "2026-12-30T23:42:50.0431124Z",
         "DeviceName": "recipe",
         "NowPlayingItem": {
           "Name": "Night of the Living Dead",
-          "ServerId": "24ecb767d102432db7759873342a6b74",
+          "ServerId": "9a24988a9cdb442b9e1c8c85de9d352e",
           "Id": "11",
-          "DateCreated": "2026-12-29T02:23:23.0000000Z",
-          "DateModified": "2026-12-29T02:23:23.0000000Z",
+          "DateCreated": "2026-12-30T23:42:47.0000000Z",
+          "DateModified": "2026-12-30T23:42:47.0000000Z",
           "PresentationUniqueKey": "ea7efa1224758f90a2a989d8cc93a42a",
           "Container": "mkv",
           "ExternalUrls": [],

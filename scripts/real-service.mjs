@@ -947,10 +947,12 @@ Object.assign(RECIPES, {
     env: { SQLITE_DATABASE: "nextcloud", NEXTCLOUD_ADMIN_USER: "admin", NEXTCLOUD_ADMIN_PASSWORD: PASS, NEXTCLOUD_TRUSTED_DOMAINS: "127.0.0.1" },
     setup: nextcloudSetup,
   },
+  // A host name, which Emby takes for its own, for Test connection to give.
   emby: {
     image: "ghcr.io/linuxserver/emby:latest",
     port: 8096,
     ready: "/emby/System/Info/Public",
+    flags: ["--hostname", "nas"],
     setup: embySetup,
   },
   prometheus: {
