@@ -34,6 +34,9 @@ export default function FeedStory({ story, pictures }: { story: CardStory; pictu
   const read = useReadKeys().includes(story.key) && !viewingAs;
   const open = viewingAs ? undefined : () => markRead([story.key], true);
   const opens = useStoryPlace(story) !== null;
+  // Beside the date in either kind of row (see `line`): where they stand on
+  // the title's line, the mark's middle is 2px above the date's.
+  const mark = pictures ? "off-phone:not-pointer-coarse:@max-md:translate-y-0.5" : "off-phone:not-pointer-coarse:translate-y-0.5";
   const row = (
     <>
       <span className="min-w-0 flex-1">
@@ -48,7 +51,7 @@ export default function FeedStory({ story, pictures }: { story: CardStory; pictu
         {story.summary && <span className={`line-clamp-2 text-xs leading-snug ${read ? "text-ink-50" : "text-ink-60"}`}>{story.summary}</span>}
         {story.source && <span className="block truncate text-xs text-ink-40">{story.source}</span>}
       </span>
-      <LeavesMark story={story} className="self-center text-ink-40" />
+      <LeavesMark story={story} className={`${mark} text-ink-40`} />
       {story.publishedAt != null && <FeedDate ms={story.publishedAt} />}
       {/* Where the card is wide enough: half a large screen's board, and not
           a third of one. By the card's own width, borders and all (its section
