@@ -2,7 +2,7 @@
 // headline numbers, section cards, list rows, chips and markers. Every page
 // is composed from these, so the nine read as one family: the same type
 // scale, spacing, surfaces and status colors, in every design and scheme.
-import { useId, useState, type ReactNode } from "react";
+import { Fragment, useId, useState, type ReactNode } from "react";
 import { formatInZone } from "@/lib/datetime";
 import { sizesWhole } from "@/lib/format";
 import { useViewerZone } from "@/components/PrefsProvider";
@@ -44,8 +44,10 @@ export function Stat({
   return (
     <div className={`${SURFACE} flex min-w-0 flex-col gap-1 p-4`}>
       <span className="truncate text-[11px] font-medium tracking-wide text-ink-50 section-label">{label}</span>
-      <span className={`flex items-baseline gap-1 text-2xl font-semibold tracking-tight tabular-nums ${tone ? TONE_TEXT[tone] : "text-ink-90"}`}>
-        {value}
+      {/* On the narrowest phones the unit goes under a long value, and a long
+          version breaks at a dot, rather than run out of the tile. */}
+      <span className={`flex flex-wrap items-baseline gap-x-1 text-2xl font-semibold [overflow-wrap:anywhere] tracking-tight tabular-nums ${tone ? TONE_TEXT[tone] : "text-ink-90"}`}>
+        {typeof value === "string" && /^v?\d+(\.\d+){2}/.test(value) ? <span>{value.match(/[^.]+\.?/g)?.map((part, i) => <Fragment key={i}>{part}<wbr /></Fragment>)}</span> : value}
         {unit && <span className="text-sm font-medium text-ink-50">{unit}</span>}
       </span>
       {/* Two lines where it's narrow rather than one cut short, as a list's

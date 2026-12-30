@@ -230,7 +230,7 @@ export default function OverviewPage({
       }
     >
       <SetupSkipped />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3.5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(9.375rem*var(--text-grow))),1fr))] gap-3.5">
         {stats.map((s) => (
           <Stat key={s.id} stat={s} />
         ))}

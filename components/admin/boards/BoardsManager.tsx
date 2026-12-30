@@ -949,7 +949,7 @@ function WidgetRow({
               </span>
             )}
           </span>
-          <span className="block truncate text-xs text-ink-50">{line}</span>
+          <span className="line-clamp-2 text-xs break-words text-ink-50 @[30rem]:line-clamp-1">{line}</span>
         </span>
       </div>
       <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-ink-70">

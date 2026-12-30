@@ -436,7 +436,7 @@ export default function QbittorrentDetail({
         }
         actions={
           data.torrents.length > 1 && (
-            <div role="group" aria-label="Sort torrents" {...sortRove.props} className="flex items-center gap-1 text-xs">
+            <div role="group" aria-label="Sort torrents" {...sortRove.props} className="flex flex-wrap items-center gap-1 text-xs">
               {sortRove.hint}
               <span aria-hidden="true" className="text-ink-55">
                 Sort by

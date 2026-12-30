@@ -148,7 +148,7 @@ export default function UnifiDetail({ data }: { data: UnifiDetailData }) {
 
       {data.clientList.length > 0 && (
         <Section title="Busiest clients" description="By data moved since each connected." count={data.clientList.length} flush>
-          <div className="grid lg:grid-cols-2 lg:divide-x lg:divide-fg/[0.07]">
+          <div className="grid grid-cols-1 lg:grid-cols-2 lg:divide-x lg:divide-fg/[0.07]">
             {[0, 1].map((col) => {
               const mid = Math.ceil(data.clientList.length / 2);
               const part = col === 0 ? data.clientList.slice(0, mid) : data.clientList.slice(mid);
@@ -174,7 +174,7 @@ export default function UnifiDetail({ data }: { data: UnifiDetailData }) {
 
       <Section title="Devices" count={data.deviceList.length} flush>
         {data.deviceList.length > 0 ? (
-          <div className="grid lg:grid-cols-2 lg:divide-x lg:divide-fg/[0.07]">
+          <div className="grid grid-cols-1 lg:grid-cols-2 lg:divide-x lg:divide-fg/[0.07]">
             {[0, 1].map((col) => {
               // Two columns on wide screens, filled down the first column, so
               // the offline devices (sorted first) lead it.
