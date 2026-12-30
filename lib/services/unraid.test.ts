@@ -457,6 +457,19 @@ describe("an Unraid that answers otherwise", () => {
     expect(s.unread).toEqual(["containers", "notifications", "parity"]);
   });
 
+  // #1482: its card was green while its page said one had crashed.
+  it("names the VMs that crashed on its card, and says nothing of ones it can't read", async () => {
+    const vm = (name: string, state: string) => ({ id: `x:${name}`, name, state });
+    answer({ UnraidArray: { body: { data: arrayOf() } }, UnraidVms: { body: { data: { vms: { domains: [vm("Ubuntu", "CRASHED"), vm("Windows 11", "RUNNING")] } } } } });
+    expect((await getUnraidSnapshot(cfg)).crashed).toEqual(["Ubuntu"]);
+    const page = await getUnraidDetail(cfg);
+    expect(page).toMatchObject({ crashed: ["Ubuntu"], vms: [{ name: "Windows 11" }, { name: "Ubuntu" }] });
+    answer({ UnraidArray: { body: { data: arrayOf() } } });
+    const off = await getUnraidSnapshot(cfg);
+    expect(off.crashed).toBeUndefined();
+    expect(off.unread).toEqual(["containers", "notifications", "parity"]);
+  });
+
   it("says which part the key can't read", async () => {
     answer({ UnraidArray: { body: { errors: [{ message: "Forbidden resource", extensions: { code: "FORBIDDEN" } }], data: null } } });
     expect(await probeUnraid(cfg)).toEqual({ ok: false, error: "The API key can't read the array: in Unraid, give it the Viewer role" });

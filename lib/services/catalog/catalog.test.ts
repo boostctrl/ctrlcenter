@@ -53,10 +53,10 @@ describe("the catalogue of lite integrations", () => {
   // what was so now, under a switch.
   it("says what the switch watches for, not that it's so", () => {
     const hint = (id: LiteServiceId) => SERVICE_META[id].alertConditions?.[0].hint;
-    expect(hint("syncthing")).toBe("It watches for this: some errors need a look. Cleared when it's well again.");
+    expect(hint("syncthing")).toBe("It watches for this, and alerts as soon as it's confirmed: some errors need a look. Cleared when it's well again.");
     // Not "some warnings", of a rule that only names them.
-    expect(hint("bazarr")).toBe("It watches for any of these: health warnings; some providers are resting. Cleared when it's well again.");
-    expect(hint("komga")).toBe("It watches for this: some libraries are out of reach. Cleared when it's well again.");
+    expect(hint("bazarr")).toBe("It watches for any of these, and alerts as soon as it's confirmed: health warnings; some providers are resting. Cleared when it's well again.");
+    expect(hint("komga")).toBe("It watches for this, and alerts as soon as it's confirmed: some libraries are out of reach. Cleared when it's well again.");
     // One that waits says so, and which of its problems don't (#1162).
     expect(hint("caddy")).toBe(
       "It watches for any of these, and alerts once one has lasted the time you set: its last config reload failed; some upstreams are down. Cleared when it's well again."
@@ -105,9 +105,27 @@ describe("the catalogue of lite integrations", () => {
     for (const s of ["IndexerSearchCheck", "IndexerStatusCheck", "IndexerLongTermStatusCheck", "DownloadClientCheck", "DownloadClientStatusCheck"]) expect(read([check(s)]), s).toHaveLength(1);
     expect(read([check("UpdateCheck"), check("IndexerCheck")])).toEqual([]);
     expect(read([check("IndexerRssCheck", "error")])).toEqual([{ rule: 0, text: "1 health check is failing", names: "IndexerRssCheck says so", found: ["IndexerRssCheck says so"], known: ["IndexerRssCheck"], level: 1 }]);
-    // Its Alerts tab doesn't promise one.
-    expect(SERVICE_META.lidarr.alertConditions?.[0].hint).toBe("It watches for this: some health checks are failing. Cleared when it's well again.");
+    // Its Alerts tab says so (#1482).
+    expect(SERVICE_META.lidarr.alertConditions?.[0].hint).toBe(
+      "It watches for this, and alerts as soon as it's confirmed: some health checks are failing. Cleared when it's well again. Shown on its card, and not sent: downloads may be held up."
+    );
     expect(SERVICE_META.prowlarr.alertConditions?.[0].hint).toMatch(/^It watches for any of these, and alerts once one has lasted the time you set: some indexers are failing; some health checks are failing\./);
+  });
+
+  // #1482: its heartbeats go by an id, and another answer has the names.
+  it("names the monitors Uptime Kuma has down, and counts them without the page's answer", () => {
+    const beat = (status: number) => [{ status: 1 }, { status }];
+    const beats = { heartbeatList: { "1": beat(1), "2": beat(0), "7": beat(0), "9": beat(0) } };
+    const page = { publicGroupList: [{ name: "Lab", monitorList: [{ id: 1, name: "Router" }, { id: 2, name: "NAS" }] }, { name: "Away", monitorList: [{ id: 7, name: "Backup" }] }] };
+    const read = (replies: Record<string, unknown>) => mapLiteSnapshot(LITE_CATALOG.uptimekuma, replies);
+    // One the page doesn't list is counted, without a name.
+    expect(read({ beats, page }).trouble).toMatchObject([{ text: "3 monitors are down", names: "NAS, Backup and 1 more" }]);
+    expect(read({ beats, page: undefined }).trouble).toEqual([{ rule: 0, text: "3 monitors are down", level: 3 }]);
+    expect(read({ beats, page: { publicGroupList: null } }).fields.map((f) => f.value)).toEqual(["1", "4", "3"]);
+    // Read as it came: what's kept of it isn't changed.
+    expect(beats.heartbeatList["2"]).toEqual([{ status: 1 }, { status: 0 }]);
+    const { requests } = LITE_CATALOG.uptimekuma;
+    expect(liteDefinitionSchema.safeParse({ ...LITE_CATALOG.uptimekuma, requests: { beats: requests.beats } }).success).toBe(false);
   });
 
   // #1160: a failing watch with no title goes by its address, which can hold a

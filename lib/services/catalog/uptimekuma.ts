@@ -1,6 +1,7 @@
 // Uptime Kuma (#755): a status page's own JSON, which needs no sign-in. The
 // address saved is the status page's (".../status/home"); its last part
-// names it.
+// names it. Its heartbeats go by each monitor's id, and the page itself has
+// their names (#1482).
 import { defineLite } from "./schema";
 
 export const uptimekuma = defineLite({
@@ -19,7 +20,12 @@ export const uptimekuma = defineLite({
   webPorts: [3001],
   liveMs: 30_000,
   requests: {
-    beats: { path: "/api/status-page/heartbeat/{slug}", fromOrigin: true },
+    beats: {
+      path: "/api/status-page/heartbeat/{slug}",
+      fromOrigin: true,
+      named: { at: "$.heartbeatList", from: "page", path: "$.publicGroupList[*].monitorList[*]", id: "id", name: "name" },
+    },
+    page: { path: "/api/status-page/{slug}", fromOrigin: true, optional: true },
   },
   probe: { from: "beats", expect: "$.heartbeatList" },
   fields: [
@@ -30,6 +36,14 @@ export const uptimekuma = defineLite({
   // A check that fails once is often fine at the next.
   alertAfter: 2,
   health: [
-    { from: "beats", path: "$.heartbeatList.*[-1].status", reduce: "count", where: "== 0", test: "> 0", says: "{n} {monitor is|monitors are} down" },
+    {
+      from: "beats",
+      path: "$.heartbeatList.*[-1]",
+      reduce: "count",
+      where: ".status == 0",
+      names: "{name}",
+      test: "> 0",
+      says: "{n} {monitor is|monitors are} down",
+    },
   ],
 });

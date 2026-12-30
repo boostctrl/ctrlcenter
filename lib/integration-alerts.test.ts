@@ -1354,7 +1354,7 @@ describe("checkIntegrationAlerts, the other types", () => {
       // Across a restart, the time it has been two still counts.
       await restart();
       await check(7, [false, false]);
-      expect(await sent()).toEqual(["warning: 2 IRC networks are down: Alpha, Beta"]);
+      expect(await sent()).toEqual(["warning: 2 IRC networks are down: Beta (new), Alpha"]);
       await check(8, [false, false]);
       expect(await sent()).toEqual([]);
     });
@@ -1392,7 +1392,7 @@ describe("checkIntegrationAlerts, the other types", () => {
       await check(51, [false, false]);
       expect(await sent()).toEqual([]);
       await check(52, [false, false]);
-      expect(await sent()).toEqual(["warning: 2 IRC networks are down: Alpha, Beta"]);
+      expect(await sent()).toEqual(["warning: 2 IRC networks are down: Beta (new), Alpha"]);
     });
 
     // The review of #1162: it went by how many. A was down and told of; B
@@ -1458,14 +1458,14 @@ describe("checkIntegrationAlerts, the other types", () => {
         await quiet(0, 1, "a", "b", "c", "d");
         expect(await targets(2, "a", "b", "c", "d")).toEqual(["warning: 4 targets are down: a, b, c and 1 more"]);
         await quiet(3, 4, "a", "b", "c", "d", "e");
-        expect(await targets(5, "a", "b", "c", "d", "e")).toEqual(["warning: 5 targets are down: e, a, b and 2 more"]);
+        expect(await targets(5, "a", "b", "c", "d", "e")).toEqual(["warning: 5 targets are down: e (new), a, b and 2 more"]);
       });
 
       it("tells two of one name apart", async () => {
         await quiet(0, 1, "a");
         expect(await targets(2, "a")).toEqual(["warning: 1 target is down: a"]);
         await quiet(3, 4, "a", "a");
-        expect(await targets(5, "a", "a")).toEqual(["warning: 2 targets are down: a"]);
+        expect(await targets(5, "a", "a")).toEqual(["warning: 2 targets are down: a (new), a"]);
       });
 
       it("goes by how many past fifty, where which aren't kept", async () => {

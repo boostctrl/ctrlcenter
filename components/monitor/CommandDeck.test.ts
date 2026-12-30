@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
-import { deckTrouble, listedProblems, needFixing, vitalColumns, vitalsOf } from "./CommandDeck";
+import { deckTrouble, listedProblems, needFixing, trendSaid, vitalColumns, vitalsOf } from "./CommandDeck";
 import { countedElsewhere } from "@/lib/streams";
 import { STREAMS_PATH } from "@/lib/admin-nav";
 import { LITE_CATALOG } from "@/lib/services/catalog";
@@ -29,10 +29,22 @@ const emby = (id: string, count: number, server?: string): MonitorEntry =>
   }) as unknown as MonitorEntry;
 const streams = (snapshot: MonitorSnapshot) => vitalsOf(snapshot, 0).find((v) => v.label === "Streams");
 
+// #1482: a screen reader heard nothing of a total's line.
+describe("a total's line in words", () => {
+  it("says where it's gone, and since when", () => {
+    const hour = (first: number, last: number) => [first, ...Array.from({ length: 58 }, () => 3), last];
+    expect(trendSaid(hour(0, 5e6))).toBe("up from an hour ago");
+    expect(trendSaid(hour(5e6, 0))).toBe("down from an hour ago");
+    expect(trendSaid(hour(100, 103))).toBe("about as an hour ago");
+    expect(trendSaid([0, 0])).toBe("about as 1 minute ago");
+    expect(trendSaid([1, 2, 3])).toBe("up from 2 minutes ago");
+  });
+});
+
 describe("the Streams total", () => {
   it("counts a server Plex and a Tautulli both watch once, by Plex", () => {
     const snapshot = [plex("plex", "abc", 3), tautulli("tautulli", "abc", 3), jellyfin("jellyfin", 2)];
-    expect(countedElsewhere(snapshot)).toEqual(new Set(["tautulli"]));
+    expect(countedElsewhere(snapshot)).toEqual(new Map([["tautulli", "plex"]]));
     // Opening every stream together (#721).
     expect(streams(snapshot)).toMatchObject({ value: "5", sub: "1 transcoding", href: STREAMS_PATH });
   });

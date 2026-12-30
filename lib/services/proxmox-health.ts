@@ -103,6 +103,20 @@ export function proxmoxBackupsUnsure(d: Pick<Health, "backups" | "backupsCut" | 
   return `Not all of ${whose(notRead)} backups in the last day could be read`;
 }
 
+// That a day has passed with no backup, while the integration's alert for it
+// is on (#1482): many homes back up weekly, or with something else. After as
+// long as the alert waits, up to the two days that are read. Not said while a
+// node's backups can't be read, as the alert isn't sent then.
+export function proxmoxNoBackup(d: Pick<ProxmoxSnapshot, "backups" | "backupsCut" | "backupsFrom" | "lastBackup" | "noBackupAfter" | "nodes" | "refused" | "unread">): string | null {
+  if (d.noBackupAfter === undefined || d.refused?.nodes || d.backups.length > 0) return null;
+  if (!d.nodes.some((n) => n.online !== false) || backupsNotRead(d).length > 0) return null;
+  if (!d.lastBackup) return "No backup has run in the last two days";
+  const wait = Math.min(d.noBackupAfter / 60, PROXMOX_BACKUP_ASK_HOURS - PROXMOX_BACKUP_HOURS) * 3_600_000;
+  if (d.lastBackup > d.backupsFrom - wait) return null;
+  const hours = Math.round((d.backupsFrom - d.lastBackup) / 3_600_000) + PROXMOX_BACKUP_HOURS;
+  return `No backup has run in the last day: the last one ended ${hours} hours ago`;
+}
+
 // What a problem is about: the cluster's own (quorum, a node, a guest under
 // HA), a storage's or a backup's, which each have a tile of their own on
 // the page.

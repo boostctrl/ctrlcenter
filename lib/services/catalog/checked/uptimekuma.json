@@ -3,7 +3,7 @@
   "version": "2.5.13",
   "image": "ghcr.io/louislam/uptime-kuma:2",
   "on": "container",
-  "date": "2026-12-25",
+  "date": "2026-12-30",
   "untried": [],
   "replies": {
     "beats": {
@@ -11,7 +11,7 @@
         "1": [
           {
             "status": 1,
-            "time": "2026-12-25 07:03:34.953",
+            "time": "2026-12-30 13:12:44.610",
             "msg": "",
             "ping": 1
           }
@@ -19,7 +19,7 @@
         "2": [
           {
             "status": 0,
-            "time": "2026-12-25 07:03:34.983",
+            "time": "2026-12-30 13:12:44.634",
             "msg": "",
             "ping": null
           }
@@ -29,6 +29,50 @@
         "1_24": 1,
         "2_24": 0
       }
+    },
+    "page": {
+      "config": {
+        "slug": "home",
+        "title": "Home",
+        "description": null,
+        "icon": "/icon.svg",
+        "autoRefreshInterval": 300,
+        "theme": "auto",
+        "published": true,
+        "showTags": false,
+        "customCSS": null,
+        "footerText": null,
+        "showPoweredBy": true,
+        "analyticsId": null,
+        "analyticsScriptUrl": null,
+        "analyticsType": null,
+        "showCertificateExpiry": false,
+        "showOnlyLastHeartbeat": false,
+        "rssTitle": null
+      },
+      "incidents": [],
+      "publicGroupList": [
+        {
+          "id": 1,
+          "name": "Lab",
+          "weight": 1,
+          "monitorList": [
+            {
+              "id": 1,
+              "name": "Itself",
+              "sendUrl": 0,
+              "type": "port"
+            },
+            {
+              "id": 2,
+              "name": "Nothing there",
+              "sendUrl": 0,
+              "type": "port"
+            }
+          ]
+        }
+      ],
+      "maintenanceList": []
     }
   }
 }

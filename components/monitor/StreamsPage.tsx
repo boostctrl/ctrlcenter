@@ -8,13 +8,13 @@ import { buttonClasses } from "@/lib/buttons";
 import { SERVICE_META } from "@/lib/services/ids";
 import { combinedStreams, COUNTED_STREAM_SERVICES, STREAM_SERVICES, type StreamsView, type UnreadTrouble } from "@/lib/streams";
 import { usePolling } from "@/components/usePolling";
-import { EmptyRow, Glyph, List, Section, Stat, StatGrid } from "./kit";
+import { EmptyRow, Glyph, GlyphBubble, List, Row, Section, Stat, StatGrid } from "./kit";
 import StreamRow from "./detail/StreamRow";
 
 // The Streams page (#721): every stream playing now across Plex, Tautulli
 // and Jellyfin in one list, each saying where it plays from and whether it
-// plays Direct, is Direct Streamed or is Transcoded, and why; Emby's
-// counted, and said to be (#1116). Seeded with the server's read, then kept
+// plays Direct, is Direct Streamed or is Transcoded, and why; Emby's by what's
+// playing alone, and said to be (#1116, #1482). Seeded with the server's read, then kept
 // fresh from /api/monitor at the quickest of the services' live rates.
 const LIVE_MS = Math.min(...[...STREAM_SERVICES, ...COUNTED_STREAM_SERVICES].map((t) => SERVICE_META[t].liveMs));
 
@@ -54,14 +54,15 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
   }, []);
   usePolling(load, LIVE_MS, { immediate: false });
 
-  const { streams, total, transcoding, unsaid, unread, counted, any } = view;
+  const { streams, total, transcoding, unsaid, unread, counted, same, any } = view;
   // Emby's paused among them, as its count says (#1116's try-out: "All
   // playing" with three of Emby's paused).
   const playing = counted.filter((c) => c.streams > 0);
   const paused = streams.filter((s) => s.paused).length + playing.reduce((n, c) => n + c.paused, 0);
   const servers = new Set([...streams.map((s) => s.source.id), ...playing.map((c) => c.id)]).size;
-  // Each listing service lists its first few; Emby none (#1116).
-  const unlisted = total - playing.reduce((n, c) => n + c.streams, 0) - streams.length;
+  // Each lists its first few.
+  const titles = playing.flatMap((c) => c.playing.map((p) => ({ ...p, source: c.label })));
+  const unlisted = total - titles.length - streams.length;
   return (
     <>
       <div className="flex flex-col gap-5">
@@ -151,7 +152,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
                     opening it, with what it plays. */}
                 {playing.length > 0 && (
                   <p className="border-b border-fg/10 px-5 py-3 text-sm text-ink-70">
-                    Counted, not listed, as who&apos;s watching isn&apos;t read from Emby:{" "}
+                    By title alone, as who&apos;s watching isn&apos;t read from Emby:{" "}
                     {playing.map((c, i) => (
                       <span key={c.id} className="whitespace-nowrap">
                         <a
@@ -173,8 +174,17 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
                     ))}
                   </p>
                 )}
-                {streams.length > 0 && (
+                {streams.length + titles.length > 0 && (
                   <List>
+                    {titles.map((t, i) => (
+                      <Row
+                        key={`${t.source}-${i}`}
+                        leading={<GlyphBubble name={t.paused ? "pause" : "play"} tone={t.paused ? "muted" : "up"} />}
+                        primary={t.title}
+                        title={t.title}
+                        secondary={`${t.source} · ${t.paused ? "Paused" : "Playing"}`}
+                      />
+                    ))}
                     {streams.map((s, i) => (
                       <StreamRow key={`${s.source.id}-${s.user}-${s.title}-${i}`} s={{ ...s, source: s.source.label }} />
                     ))}
@@ -187,6 +197,11 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
               <EmptyRow>{unread.length > 0 ? "Nothing playing on the servers that could be read." : "Nobody is watching right now."}</EmptyRow>
             )}
           </Section>
+          {same.length > 0 && (
+            <p className="on-page text-sm text-ink-60">
+              {same.map((s) => `${s.label} reads the same server as ${s.as}`).join(", and ")}: what it plays is counted once.
+            </p>
+          )}
         </div>
       )}
     </>

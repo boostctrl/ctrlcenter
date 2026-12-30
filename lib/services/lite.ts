@@ -231,6 +231,30 @@ function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Pic
   };
 }
 
+// A reply whose things are known by their ids alone (Uptime Kuma's heartbeats),
+// each given its name from the reply that has them: the thing itself, or every
+// item of a list of its readings. As it was where the other didn't answer.
+function withNames(def: LiteDefinition, replies: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...replies };
+  for (const [request, { named }] of Object.entries(def.requests)) {
+    if (!named) continue;
+    const at = parseLitePath(named.at);
+    const list = parseLitePath(named.path);
+    if ("error" in at || "error" in list) continue;
+    const names = new Map(readPath(replies[named.from], list).map((v) => [String(partOf(v)(named.id)), partOf(v)(named.name)]));
+    const nameIt = (v: unknown, name: unknown): unknown =>
+      Array.isArray(v) ? v.map((x) => nameIt(x, name)) : v !== null && typeof v === "object" ? { ...v, name } : v;
+    const change = (v: unknown, steps: readonly PathStep[]): unknown => {
+      if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
+      const [step, ...rest] = steps;
+      if (step === undefined) return Object.fromEntries(Object.entries(v).map(([id, x]) => [id, names.has(id) ? nameIt(x, names.get(id)) : x]));
+      return Object.hasOwn(v, step) ? { ...v, [step]: change((v as Record<string, unknown>)[step], rest) } : v;
+    };
+    if (names.size > 0) out[request] = change(replies[request], at);
+  }
+  return out;
+}
+
 // Which ones a counting rule found (#1160), by `names`; "" for one without.
 function readNames(rule: Measure, names: string | string[] | undefined, replies: Record<string, unknown>): string[] {
   const where = testsOf(rule);
@@ -261,7 +285,8 @@ function readNames(rule: Measure, names: string | string[] | undefined, replies:
 // Fold the replies (by request name; undefined for an optional one that
 // failed) into the snapshot. Exported for the unit tests. A field or rule
 // read as a rate reads nothing without a book of earlier readings.
-export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unknown>, rates?: RateBook): LiteSnapshot {
+export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unknown>, rates?: RateBook): LiteSnapshot {
+  const replies = withNames(def, answers);
   const fields = def.fields.map((f) => {
     const value = readMeasure(f, replies, rates);
     const number = asNumber(value);
@@ -860,8 +885,14 @@ function probeVersion(def: LiteDefinition, data: unknown): unknown {
 // network gives the container's id, which names no machine.
 function probeHost(def: LiteDefinition, data: unknown): string {
   const { host } = def.probe;
-  const labels = host && firstSeries(host.metric, data)?.labels;
-  const name = labels && Object.hasOwn(labels, host.label) ? labels[host.label].trim() : "";
+  if (host === undefined) return "";
+  let said: unknown;
+  if (typeof host === "string") said = readMeasure({ from: "p", path: host }, { p: data });
+  else {
+    const labels = firstSeries(host.metric, data)?.labels;
+    said = labels && Object.hasOwn(labels, host.label) ? labels[host.label] : undefined;
+  }
+  const name = typeof said === "string" ? said.trim() : "";
   return name === "" || /^[0-9a-f]{12}$/.test(name) ? "" : ` on ${name.slice(0, 64)}`;
 }
 
@@ -890,6 +921,7 @@ function foundInstead(type: LiteServiceId, def: LiteDefinition, data: unknown): 
 async function readAll(type: LiteServiceId, def: LiteDefinition, cfg: LiteConfig): Promise<Record<string, unknown>> {
   const measures = [...def.fields, ...def.health, ...(def.playing ? [def.playing as Measure] : [])];
   const used = new Set([def.probe.from, ...measures.map((m) => m.from), ...measures.flatMap((m) => (m.per?.from ? [m.per.from] : []))]);
+  for (const [name, r] of Object.entries(def.requests)) if (r.named && used.has(name)) used.add(r.named.from);
   const names = Object.keys(def.requests).filter((n) => used.has(n));
   const holder = sharedHolder(type, def, cfg);
   // A session is opened before the requests fan out, so they share it.

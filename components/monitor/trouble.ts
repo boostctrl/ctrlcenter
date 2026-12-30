@@ -13,7 +13,7 @@ import { arrHealthLine, tileContent } from "./glances";
 import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
 import { SERVICE_META } from "@/lib/services/ids";
 import { namedRule } from "@/lib/services/catalog/schema";
-import { proxmoxBackupsUnsure, proxmoxPartsNotRead } from "@/lib/services/proxmox-health";
+import { proxmoxBackupsUnsure, proxmoxNoBackup, proxmoxPartsNotRead } from "@/lib/services/proxmox-health";
 import { haProblemList } from "@/lib/services/homeassistant-health";
 import { crashedVms, unraidPartsNotRead } from "@/lib/services/unraid-health";
 
@@ -134,8 +134,7 @@ export function integrationTrouble(e: MonitorEntry, now: number | null): Trouble
   // there would go unseen.
   if (e.type === "proxmox") {
     for (const p of proxmoxPartsNotRead(e.data)) out.push({ kind: "health", tone: "warn", message: p.says });
-    const unsure = proxmoxBackupsUnsure(e.data);
-    if (unsure) out.push({ kind: "health", tone: "warn", message: unsure });
+    for (const says of [proxmoxBackupsUnsure(e.data), proxmoxNoBackup(e.data)]) if (says) out.push({ kind: "health", tone: "warn", message: says });
   }
   // A lighter integration's amber rules (#1131's try-out): downloads
   // paused, a provider resting. Its red ones turn its tile red, below. Only
@@ -172,8 +171,8 @@ export function worstFirst<T extends Trouble>(found: readonly T[]): T[] {
 // the errored ones; they're named from the list.
 export function detailLevel(result: DetailResult, now: number | null): "down" | "warn" | null {
   if (result.data === null) return null;
-  // A VM that crashed (#1138): only the page reads Unraid's VMs, so the card
-  // and the deck don't know of it.
+  // A VM that crashed (#1138), by the page's own list of them, which may be
+  // older than the rest.
   if (result.service === "unraid" && crashedVms(result.data).length > 0) return "down";
   const data =
     result.service === "qbittorrent"

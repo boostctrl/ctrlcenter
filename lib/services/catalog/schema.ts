@@ -94,6 +94,10 @@ const request = z.object({
   // What the reply is: JSON, read with paths, or Prometheus's text format
   // (a /metrics endpoint, #818), read with metric selectors.
   format: z.enum(["json", "prometheus"]).default("json"),
+  // Its things are known by their ids alone, and another request has their
+  // names (#1482): what's under each id at `at` gets, as `name`, the one the
+  // thing with that `id` has among those at `path` of the reply to `from`.
+  named: z.object({ at: jsonPath, from: z.string().min(1), path: jsonPath, id: z.string().min(1), name: z.string().min(1) }).optional(),
 });
 
 // What reads a value from a reply: the request it comes from, the path (or
@@ -307,8 +311,8 @@ export const liteDefinitionSchema = z
     // a label of one (node_exporter_build_info's `version`). `signedIn`:
     // another request that must be answered too, where the service answers
     // `from` to anyone, a wrong key's owner included (Tdarr's status, #1368).
-    // `host`: a label naming the machine it's about, said beside the version
-    // (#1160). `caution`: a metric it reports only when it's been set up so
+    // `host`: a label naming the machine it's about, or a path to its server's
+    // name, said beside the version (#1160, #1482). `caution`: a metric it reports only when it's been set up so
     // that a figure is missing or not what it seems, and what to do about it,
     // but for one that also reports `unless`, the figure itself.
     // `server`: the server's own id, so two integrations connected to one
@@ -321,7 +325,7 @@ export const liteDefinitionSchema = z
       version: z.union([jsonPath, z.object({ metric: metricSelector, label: z.string().min(1) })]).optional(),
       signedIn: z.string().optional(),
       server: jsonPath.optional(),
-      host: z.object({ metric: metricSelector, label: z.string().min(1) }).optional(),
+      host: z.union([jsonPath, z.object({ metric: metricSelector, label: z.string().min(1) })]).optional(),
       caution: z.object({ metric: z.array(metricSelector).min(1).max(3), unless: metricSelector, says: z.string().min(1).max(200) }).optional(),
     }),
     // Up to five, the first the tile's headline: its card shows that and
@@ -343,6 +347,7 @@ export const liteDefinitionSchema = z
       if (!names.has(from)) ctx.addIssue({ code: "custom", message: `no request named "${from}"`, path });
     };
     check(d.probe.from, ["probe", "from"]);
+    for (const [name, r] of Object.entries(d.requests)) if (r.named) check(r.named.from, ["requests", name, "named", "from"]);
     if (d.probe.signedIn !== undefined) check(d.probe.signedIn, ["probe", "signedIn"]);
     d.fields.forEach((f, i) => check(f.from, ["fields", i, "from"]));
     d.fields.forEach((f, i) => {
@@ -386,8 +391,11 @@ export const liteDefinitionSchema = z
     if (d.probe.version !== undefined && (typeof d.probe.version === "object") !== probeIsMetric) {
       ctx.addIssue({ code: "custom", message: "the probe's version is read the way its expect is", path: ["probe", "version"] });
     }
-    if ((d.probe.host || d.probe.caution) && !probeIsMetric) {
-      ctx.addIssue({ code: "custom", message: "the probe's host and caution are read from metrics", path: ["probe"] });
+    if (d.probe.host !== undefined && (typeof d.probe.host === "object") !== probeIsMetric) {
+      ctx.addIssue({ code: "custom", message: "the probe's host is read the way its expect is", path: ["probe", "host"] });
+    }
+    if (d.probe.caution && !probeIsMetric) {
+      ctx.addIssue({ code: "custom", message: "the probe's caution is read from metrics", path: ["probe"] });
     }
     if (d.requests[d.probe.from]?.optional) {
       ctx.addIssue({ code: "custom", message: "the probe's request can't be optional", path: ["probe", "from"] });

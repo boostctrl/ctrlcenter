@@ -191,6 +191,7 @@ describe("Unraid's array, parity and disks", () => {
   const done = { status: "COMPLETED", running: false, paused: false, operation: "check", progress: null, errors: 0, startedAt: NOW - 3 * 86_400_000, duration: 50_700, speed: null };
   const unraid = (over: object = {}) => ({
     ...(SNAPSHOTS.unraid as object),
+    crashed: undefined,
     disks: [parity, disk(1), disk(2)],
     parity: done,
     notifications: { unread: { alert: 0, warning: 0, info: 0, total: 0 }, notices: [], complete: true },
@@ -234,6 +235,8 @@ describe("Unraid's array, parity and disks", () => {
     // With those past the latest read, and in the words its card's foot has (#1487).
     const several = admin("unraid", unraid({ notifications: { unread: { alert: 1, warning: 2, info: 0, total: 3 }, notices: [{ id: "n", level: "alert", title: "t", message: "Disk 1 is failing", description: "", at: NOW }], complete: false } }));
     expect(several.notice).toEqual({ tone: "down", text: "Disk 1 is failing, and 2 more problems" });
+    // No row says a VM crashed (#1482).
+    expect(admin("unraid", unraid({ crashed: ["Ubuntu"] })).notice).toEqual({ tone: "down", text: "The VM Ubuntu crashed" });
   });
 });
 

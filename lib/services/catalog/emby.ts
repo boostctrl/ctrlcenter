@@ -10,7 +10,7 @@ export const emby = defineLite({
   tagline: "Media server",
   icon: "emby",
   group: "Media",
-  intro: "What's playing now and how much of it is transcoding, and the films and shows in its libraries.",
+  intro: "What's playing now, by title, and how much of it is transcoding, and the films and shows in its libraries.",
   placeholder: "http://192.168.1.10:8096",
   credentials: "apiKey",
   keyHint: "Emby → Settings (the gear) → Advanced → Api Keys → New Api Key, named CtrlCenter.",
@@ -23,7 +23,7 @@ export const emby = defineLite({
     sessions: { path: "/emby/Sessions?ActiveWithinSeconds=960" },
     counts: { path: "/emby/Items/Counts" },
   },
-  probe: { from: "info", expect: "$.Version", version: "$.Version", server: "$.Id" },
+  probe: { from: "info", expect: "$.Version", version: "$.Version", server: "$.Id", host: "$.ServerName" },
   playing: {
     from: "sessions",
     path: "$[*]",

@@ -56,6 +56,8 @@ describe("the catalogue, checked against the real services", () => {
     // Its second counts pushes, which have no name.
     expect(names("autobrr")).toEqual(["Offline network", undefined]);
     expect(names("beszel")).toEqual(["nas"]);
+    // By its id in the heartbeats, and named by the status page (#1482).
+    expect(names("uptimekuma")).toEqual(["Nothing there"]);
     // What an *arr's checks say (#1081), an indexer having no name in the
     // list of those set aside.
     expect(names("prowlarr")).toEqual([undefined, "All indexers are unavailable due to failures"]);

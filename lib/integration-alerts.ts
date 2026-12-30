@@ -72,7 +72,7 @@ export type ItemReading =
       rank?: number;
       level?: number;
       which?: string[];
-      saying?: (first: ReadonlySet<string>) => string;
+      saying?: (first: ReadonlySet<string>, more: boolean) => string;
       holdMs?: number;
     }
   | "hold";
@@ -242,18 +242,20 @@ function tellApart(found: readonly string[]): string[] {
   });
 }
 
-// Which of a rule's there are, and its text with some of them named first,
-// where there are more than it names.
+// Which of a rule's there are, and its text with some of them named first:
+// where some were told of before (`more`), those say they're new (#1482), as
+// "2 targets are down: a, b" didn't say which had just gone.
 function whichOf(t: LiteSnapshot["trouble"][number]): Pick<Exclude<ItemReading, "hold">, "which" | "saying"> {
   if (!t.found) return {};
   const found = t.found;
   const which = tellApart(found.map((name, i) => t.known?.[i] || name));
   return {
     which,
-    saying: (first) => {
-      if (found.length <= NAMED) return namedRule(t);
+    saying: (first, more) => {
       const part = (is: boolean) => found.filter((_, i) => first.has(which[i]) === is);
-      return namedRule({ text: t.text, names: listNames([...part(true), ...part(false)]) });
+      const mark = more && part(false).length > 0;
+      if (!mark && found.length <= NAMED) return namedRule(t);
+      return namedRule({ text: t.text, names: listNames([...part(true).map((name) => (mark && name ? `${name} (new)` : name)), ...part(false)]) });
     },
   };
 }
@@ -1174,7 +1176,7 @@ export function evaluateHealth(
         const grewSince = above ? (cur.grewSince ?? now) : undefined;
         const grew = each ? each.due.size > 0 : grewSince !== undefined && lasted(grewSince, now, holdMs);
         if ((warned && !cur?.warned) || grew)
-          events.push({ key, integration, condition, type: "warning", detail: (each && r.saying?.(each.due)) ?? r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}) });
+          events.push({ key, integration, condition, type: "warning", detail: (each && r.saying?.(each.due, cur?.warned === true)) ?? r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}) });
         const back = each && r.which ? each.told.filter((k) => !r.which!.includes(k)) : [];
         const growing = grewSince !== undefined && !grew;
         const peak = warned && r.level !== undefined ? (growing || each?.due.size === 0 ? cur?.peak : Math.max(r.level, cur?.peak ?? r.level)) : undefined;

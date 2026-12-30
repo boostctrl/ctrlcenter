@@ -1300,6 +1300,15 @@ export default function IntegrationsManager({
                 </>
               )}
             </Hint>
+            {settings.settings.siteUrl.trim() === "" && (
+              <Hint>
+                They have no link to press: for one to {meta.label}&apos;s page here, set the Site address under{" "}
+                <Link href="/admin/general" className="underline underline-offset-2 hover:text-ink-80">
+                  General
+                </Link>
+                .
+              </Hint>
+            )}
           </div>
         ),
       });

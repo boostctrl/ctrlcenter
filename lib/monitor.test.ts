@@ -474,6 +474,21 @@ describe("UniFi's devices allowed offline", () => {
   });
 });
 
+// #1482: a Proxmox VE says a day passed with no backup while its alert is on.
+describe("withAllowances for Proxmox VE", () => {
+  it("gives how long the alert waits, only while it's on", () => {
+    const pve = { type: "proxmox", url: "https://pve.lan" } as const;
+    const on = [
+      integrationSchema.parse({ ...pve, id: "on", alertOn: ["noBackup"] }),
+      integrationSchema.parse({ ...pve, id: "set", alertOn: ["noBackup"], alertAfter: { noBackup: 60 } }),
+      integrationSchema.parse({ ...pve, id: "off", alertOn: ["backup"] }),
+    ];
+    // What a read before the switch went off left behind goes.
+    const entries = on.map((i) => ({ id: i.id, type: "proxmox", data: { backups: [], noBackupAfter: 5 } }) as unknown as MonitorEntry);
+    expect(withAllowances(entries, on).map((e) => (e.data as { noBackupAfter?: number }).noBackupAfter)).toEqual([180, 60, undefined]);
+  });
+});
+
 // #1232: the containers a board's list names, which Portainer's snapshot only
 // counts.
 describe("listedContainers", () => {

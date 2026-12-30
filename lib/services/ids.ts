@@ -247,7 +247,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
       {
         id: "stuck",
         label: "A download gets stuck",
-        hint: "It failed, or Sonarr can't import it, and it stays that way in the queue for longer than the time you set. Cleared when it's put right or leaves the queue.",
+        hint: "It failed, or Sonarr can't import it, and it stays that way in the queue for longer than the time you set. One that's stuck already when you turn this on waits as long too. Cleared when it's put right or leaves the queue.",
         after: { label: "Stuck for (minutes)", minutes: 15, min: 5, max: 1440 },
       },
     ],
@@ -275,7 +275,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
       {
         id: "stuck",
         label: "A download gets stuck",
-        hint: "It failed, or Radarr can't import it, and it stays that way in the queue for longer than the time you set. Cleared when it's put right or leaves the queue.",
+        hint: "It failed, or Radarr can't import it, and it stays that way in the queue for longer than the time you set. One that's stuck already when you turn this on waits as long too. Cleared when it's put right or leaves the queue.",
         after: { label: "Stuck for (minutes)", minutes: 15, min: 5, max: 1440 },
       },
     ],
@@ -765,13 +765,18 @@ function liteMeta(id: LiteServiceId): ServiceMeta {
       .map((h) => lowerFirst(sayRule(h.says, null)).replace(/^some ((?:[a-z]+ )?(?:warnings|alerts))$/, "$1") + (waits && h.pressing ? " (at once)" : ""))
       .join("; ");
     const one = rules.length === 1;
+    // Without a wait, it's as soon as a second reading has it, which nothing
+    // said (#1482).
+    const when = waits ? `once ${one ? "it" : "one"} has lasted the time you set` : "as soon as it's confirmed";
+    // What its card shows and no alert says, as Sonarr's own warnings.
+    const quiet = d.health.filter((h) => !h.alerts).map((h) => lowerFirst(sayRule(h.says, null)));
     meta.alertConditions = [
       {
         id: LITE_HEALTH_CONDITION,
         label: `${d.label} reports a problem`,
         // What it looks for, said as that: the rules' words alone read as
         // what was so now, "Some upstreams are down." (#1159).
-        hint: `It watches for ${one ? "this" : "any of these"}${waits ? `, and alerts once ${one ? "it" : "one"} has lasted the time you set` : ""}: ${watched}. Cleared when it's well again.`,
+        hint: `It watches for ${one ? "this" : "any of these"}, and alerts ${when}: ${watched}. Cleared when it's well again.${quiet.length > 0 ? ` Shown on its card, and not sent: ${quiet.join("; ")}.` : ""}`,
         ...(d.alertAfter !== undefined ? { after: { label: "Alert after (minutes)", minutes: d.alertAfter, min: 1, max: 1440 } } : {}),
       },
     ];

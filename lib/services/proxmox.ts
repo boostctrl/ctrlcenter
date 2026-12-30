@@ -185,6 +185,13 @@ export type ProxmoxSnapshot = {
   backupCount: number;
   // When that window began, as it was read.
   backupsFrom: number;
+  // When the last backup to end did, of the PROXMOX_BACKUP_ASK_HOURS read;
+  // null for none in that time.
+  lastBackup?: number | null;
+  // How many minutes past a day with no backup the integration's alert waits,
+  // while it's on: joined on each read (lib/monitor.ts), so the card says what
+  // the alert does.
+  noBackupAfter?: number;
   // The nodes not read whole: their answer reached the most asked of one
   // node, or their failures the most kept. There may be more than listed.
   backupsCut?: string[];
@@ -646,6 +653,13 @@ export function mapProxmoxBackups(
   };
 }
 
+// Exported for the unit tests: when the last of the nodes' backup tasks to
+// end did, whatever it came to; null when none has.
+export function lastBackupEnded(byNode: readonly { tasks: unknown }[]): number | null {
+  const ended = byNode.flatMap(({ tasks }) => listOf(tasks).flatMap((t) => (t.type === "vzdump" && taskOutcome(text(t.status, 200)) ? (timeOf(t.endtime) ?? []) : [])));
+  return ended.length > 0 ? Math.max(...ended) : null;
+}
+
 // How much longer than a later one a backup may have run: one that began
 // before the oldest task a node listed may still have ended this long
 // after it did.
@@ -737,6 +751,7 @@ async function readAll(cfg: ProxmoxConfig): Promise<Read> {
   );
   const read = asked.flatMap((node, i) => (backupsR[i].status === "fulfilled" ? [{ node, tasks: backupsR[i].value }] : []));
   const { backups, cut, total: backupCount } = mapProxmoxBackups(read, names, backupsFrom);
+  const lastBackup = lastBackupEnded(read);
   const backupsCut = [...new Set([...read.filter((r) => cutIntoDay(r.tasks, backupsFrom)).map((r) => r.node), ...cut])];
 
   const unread: string[] = [];
@@ -782,6 +797,7 @@ async function readAll(cfg: ProxmoxConfig): Promise<Read> {
     backups,
     backupCount,
     backupsFrom,
+    lastBackup,
     ...(backupsCut.length > 0 ? { backupsCut } : {}),
     ...(unread.length > 0 ? { unread } : {}),
     ...(Object.keys(refused).length > 0 ? { refused } : {}),

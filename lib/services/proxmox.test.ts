@@ -22,6 +22,7 @@ import {
   PROXMOX_BACKUP_CAP,
   PROXMOX_BACKUP_SHOWN,
   cutIntoDay,
+  lastBackupEnded,
   mapProxmoxBackups,
   mapProxmoxCluster,
   mapProxmoxGuests,
@@ -616,6 +617,15 @@ describe("a Proxmox VE that answers otherwise", () => {
     expect(asked[0].searchParams.get("typefilter")).toBe("vzdump");
     expect(s.backupsCut).toEqual(["pve1"]);
     expect(s.backups.filter((b) => b.node === "pve1" && b.outcome === "failed").map((b) => b.vmid)).toEqual([150]);
+  });
+
+  it("says when the last backup ended, past the day too", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    answer({ "/nodes/pve1/tasks": { status: 200, body: { data: [task("vzdump", "101", now - 30 * 3600, "job errors"), task("vzdump", "102", now - 40 * 3600, "OK")] } }, "/nodes/pve2/tasks": { status: 200, body: { data: [] } }, "/nodes/pve3/tasks": { status: 200, body: { data: [] } } });
+    const s = await getProxmoxSnapshot(cfg);
+    expect(s.backups).toEqual([]);
+    expect(s.lastBackup).toBe((now - 30 * 3600) * 1000);
+    expect(lastBackupEnded([{ tasks: [] }])).toBeNull();
   });
 
   it("reads a busy node whole when its answer reaches back past the day", async () => {

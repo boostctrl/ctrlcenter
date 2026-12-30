@@ -182,8 +182,9 @@ export function unraidProblemList(d: Health): { says: string; line: string }[] {
 export const unraidProblems = (d: Health): string[] => unraidProblemList(d).map((p) => p.says);
 
 // The problems as one sentence, for the deck's list and the Overview.
-export function unraidTrouble(d: Health): string | undefined {
-  const parts = unraidProblems(d);
+export function unraidTrouble(d: Health & Pick<UnraidSnapshot, "crashed">): string | undefined {
+  const crashed = crashedIssue(d);
+  const parts = [...unraidProblems(d), ...(crashed ? [crashed.says] : [])];
   return parts.length ? parts.map((x, i) => (i ? lower(x) : x)).join(", and ") : undefined;
 }
 
@@ -192,7 +193,7 @@ export function unraidTrouble(d: Health): string | undefined {
 // and what it didn't send this time. Amber, worth a look: nothing is known
 // to be wrong, but what's wrong there would go unseen. Only the parts that
 // can turn the card red or amber: Docker is often off, or left out of a
-// key's permissions, on purpose, and the VMs are the page's alone.
+// key's permissions, on purpose, and so is the VM Manager.
 type Watched = Exclude<NonNullable<UnraidSnapshot["unread"]>[number], "containers">;
 const WATCHED: Record<Watched, { name: string; short: string }> = {
   notifications: { name: "the notifications", short: "notifications" },
@@ -224,8 +225,17 @@ export function unraidPartsNotRead(d: Pick<UnraidSnapshot, "unread" | "refused">
   return out;
 }
 
-// The VMs that crashed, which the page alone reads.
+// The VMs that crashed, which the page lists.
 export const crashedVms = (d: Pick<UnraidDetail, "vms">) => (d.vms ?? []).filter((v) => v.state === "CRASHED");
+
+// The same for a card (#1482), in a sentence and a line. Apart from
+// unraidProblemList: the page has a section for them, above the array.
+export function crashedIssue(d: Pick<UnraidSnapshot, "crashed">): { says: string; line: string } | null {
+  const [first, ...rest] = d.crashed ?? [];
+  if (first === undefined) return null;
+  if (rest.length === 0) return { says: `The VM ${first} crashed`, line: cut(`${first} crashed`) };
+  return { says: `The VM ${first} and ${rest.length} more crashed`, line: `${rest.length + 1} VMs crashed` };
+}
 
 // About how long a running parity check or sync has left (#1138), in words:
 // what's left of the largest parity disk, which it reads end to end, at the

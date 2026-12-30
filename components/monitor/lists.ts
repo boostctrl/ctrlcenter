@@ -23,13 +23,13 @@ import type { ProxmoxGuest, ProxmoxNode } from "@/lib/services/proxmox";
 import { guestId, haFailed, proxmoxPartsNotRead } from "@/lib/services/proxmox-health";
 import type { ContainerHealth } from "@/lib/services/portainer";
 import type { UnraidDisk } from "@/lib/services/unraid";
-import { OPERATION_NAMES, arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, parityTimeLeft } from "@/lib/services/unraid-health";
+import { OPERATION_NAMES, arrayIssue, arraySetUp, arrayStateWords, crashedIssue, diskIssue, diskState, parityTimeLeft } from "@/lib/services/unraid-health";
 import { METHOD_LABELS, streamMethodOf, type StreamMethod } from "@/lib/stream-method";
 import { arrComing, seesPlaying, tileContent, withRest, type TileView } from "./glances";
 import type { GlyphName } from "./kit/glyphs";
 import type { Tone } from "./kit/tone";
 import { troubleLine } from "@/lib/service-errors";
-import { integrationTrouble } from "./trouble";
+import { integrationTrouble, type Trouble } from "./trouble";
 import { diskHeat, durationLabel, fullness, parityPill, stoppedAt } from "./unraid-words";
 
 export type ListRow = {
@@ -431,8 +431,12 @@ export function listCaption(type: ServiceId): string {
 function noticeOf(entry: MonitorEntry, now: number): ListContent["notice"] {
   if (entry.type === "docker" || entry.type === "portainer") return undefined;
   // What turns Unraid's tile red is its array's, its parity's or a disk's,
-  // each a row here.
-  const list = integrationTrouble(entry, now).filter((t) => !(entry.type === "unraid" && t.kind === "tile"));
+  // each a row here, but for a VM that crashed.
+  const crashed = entry.type === "unraid" && entry.data ? crashedIssue(entry.data) : null;
+  const list: Pick<Trouble, "tone" | "message" | "count">[] = [
+    ...(crashed ? [{ tone: "down" as const, message: crashed.says }] : []),
+    ...integrationTrouble(entry, now).filter((t) => !(entry.type === "unraid" && t.kind === "tile")),
+  ];
   const first = list.find((t) => t.tone === "down") ?? list[0];
   if (!first) return undefined;
   return { tone: first.tone, text: withRest(first.message, list.reduce((n, t) => (t === first ? n : n + (t.count ?? 1)), 0)) };

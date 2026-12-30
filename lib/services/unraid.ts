@@ -30,7 +30,7 @@ import {
 } from "./http";
 import { containerHealth, type ContainerHealth } from "./portainer";
 import { UNRAID_DOCUMENTS, UNRAID_NOTICE_LIMIT, type UnraidDocument } from "./unraid-queries";
-import { diskState } from "./unraid-health";
+import { crashedVms, diskState } from "./unraid-health";
 import { log, hostOf } from "../log";
 import { isPlainHttp } from "../urls";
 
@@ -149,6 +149,9 @@ export type UnraidSnapshot = {
   // (FORBIDDEN), with what it needs: said as that, not as Docker or the VM
   // Manager not answering.
   refused?: Partial<Record<UnraidPart, string>>;
+  // The names of the VMs that crashed (#1482); left out for none, and where
+  // the VMs couldn't be read, as with the VM Manager off.
+  crashed?: string[];
 };
 
 // The parts read apart from the array, each of which a key may be refused.
@@ -630,12 +633,13 @@ export function mapUnraidSystem(raw: unknown): UnraidSystem | null {
 // --- The reads ---
 
 // The card's read: the array must answer; the rest, each best effort.
-async function readSnapshot(cfg: UnraidConfig): Promise<UnraidSnapshot> {
-  const [arrayR, parityR, dockerR, noticesR] = await Promise.allSettled([
+async function readParts(cfg: UnraidConfig): Promise<{ snapshot: UnraidSnapshot; vmsR: PromiseSettledResult<UnraidVm[]> }> {
+  const [arrayR, parityR, dockerR, noticesR, vmsR] = await Promise.allSettled([
     graphql(cfg, "array"),
     graphql(cfg, "parity"),
     graphql(cfg, "docker"),
     graphql(cfg, "notifications", { limit: UNRAID_NOTICE_LIMIT }),
+    graphql(cfg, "vms").then(mapUnraidVms),
   ]);
   if (arrayR.status === "rejected") throw arrayR.reason;
   const { array, disks, parity, listsUnread } = mapUnraidArray(arrayR.value);
@@ -647,7 +651,8 @@ async function readSnapshot(cfg: UnraidConfig): Promise<UnraidSnapshot> {
   ];
   const docker = dockerR.status === "fulfilled" ? mapUnraidContainers(dockerR.value) : mapUnraidContainers(null);
   const refused = refusals({ containers: dockerR, notifications: noticesR, parity: parityR });
-  return {
+  const crashed = vmsR.status === "fulfilled" ? crashedVms({ vms: vmsR.value }).map((v) => v.name) : [];
+  const snapshot: UnraidSnapshot = {
     array,
     disks,
     parity: parityR.status === "fulfilled" ? mapUnraidParity(parity, parityR.value) : parity,
@@ -655,7 +660,9 @@ async function readSnapshot(cfg: UnraidConfig): Promise<UnraidSnapshot> {
     notifications: noticesR.status === "fulfilled" ? mapUnraidNotifications(noticesR.value) : mapUnraidNotifications(null),
     ...(unread.length > 0 ? { unread } : {}),
     ...(refused ? { refused } : {}),
+    ...(crashed.length > 0 ? { crashed } : {}),
   };
+  return { snapshot, vmsR };
 }
 
 // The parts Unraid refused the key, each with what it said the key needs.
@@ -667,8 +674,8 @@ function refusals(parts: Partial<Record<UnraidPart, PromiseSettledResult<unknown
   return Object.keys(out).length > 0 ? out : null;
 }
 
-export function getUnraidSnapshot(cfg: UnraidConfig): Promise<UnraidSnapshot> {
-  return readSnapshot(cfg);
+export async function getUnraidSnapshot(cfg: UnraidConfig): Promise<UnraidSnapshot> {
+  return (await readParts(cfg)).snapshot;
 }
 
 // The containers alone: what the command palette offers to start, stop
@@ -677,14 +684,10 @@ export async function listUnraidContainers(cfg: UnraidConfig): Promise<UnraidCon
   return mapUnraidContainers(await graphql(cfg, "docker")).containers;
 }
 
-// The page's read: the card's, and the VMs and the system, best effort.
+// The page's read: the card's, all the VMs, and the system, best effort.
 export async function getUnraidDetail(cfg: UnraidConfig): Promise<UnraidDetail> {
-  const [snapshot, vmsR, systemR] = await Promise.all([
-    readSnapshot(cfg),
-    graphql(cfg, "vms").then(mapUnraidVms).then(
-      (v): PromiseSettledResult<UnraidVm[]> => ({ status: "fulfilled", value: v }),
-      (reason): PromiseSettledResult<UnraidVm[]> => ({ status: "rejected", reason })
-    ),
+  const [{ snapshot, vmsR }, systemR] = await Promise.all([
+    readParts(cfg),
     graphql(cfg, "system").then(mapUnraidSystem).then(
       (v): PromiseSettledResult<UnraidSystem | null> => ({ status: "fulfilled", value: v }),
       (reason): PromiseSettledResult<UnraidSystem | null> => ({ status: "rejected", reason })
@@ -700,8 +703,8 @@ export async function getUnraidDetail(cfg: UnraidConfig): Promise<UnraidDetail> 
 }
 
 // The page's data from a newer reading of the card's (#1484): everything but
-// the VMs and the system, which only the page reads and so are its last ones,
-// if it has any. The VMs are marked as older than the rest, and how busy it was
+// the VMs and the system, of which only the page has more than those that
+// crashed, and so are its last ones, if it has any. The VMs are marked as older than the rest, and how busy it was
 // then goes: it's of a moment that's over.
 export function unraidDetailFrom(snapshot: UnraidSnapshot, last: UnraidDetail | null): UnraidDetail {
   const { vms, system } = last?.refused ?? {};

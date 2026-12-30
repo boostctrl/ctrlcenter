@@ -351,7 +351,9 @@ export default function ProxmoxDetail({ data }: { data: ProxmoxDetailData }) {
                 : lastOk !== null && now !== null
                   ? `Last ${since(lastOk, now)}`
                   : data.backups.length === 0
-                    ? "No backups in the last day"
+                    ? data.lastBackup && now !== null
+                      ? `None in the last day, the last ${since(data.lastBackup, now)}`
+                      : "No backups in the last day"
                     : undefined
           }
         />

@@ -1,9 +1,8 @@
 // Every stream playing now, across Plex, Tautulli and Jellyfin (#721): the
 // Streams page lists them, and the Integrations deck's Streams tile counts
 // them and opens it. A server that several of them read counts once, by Plex
-// before Tautulli (#664, #1357). Emby's, a lighter integration's, are counted
-// too, but not listed: it reads what's playing, not who's watching (#1116,
-// #1177).
+// before Tautulli (#664, #1357). Emby's, a lighter integration's, are listed
+// by what's playing alone: it doesn't read who's watching (#1116, #1177).
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot } from "./services/lite";
 import { answeredWrong, serviceTrouble } from "./service-errors";
@@ -54,16 +53,18 @@ function serverOf(e: MonitorEntry): string | null {
 // The integrations whose streams another counts already: a Tautulli watching
 // a Plex that's connected too (#664), or a second integration for a server
 // (#1357). One that answers counts them rather than one that doesn't, then a
-// Plex rather than a Tautulli, then the first.
-export function countedElsewhere(snapshot: MonitorSnapshot): Set<string> {
+// Plex rather than a Tautulli, then the first. Each, by its id, with the id of
+// the one that counts it.
+export function countedElsewhere(snapshot: MonitorSnapshot): Map<string, string> {
   const rank = (e: MonitorEntry) => (e.error === null ? 0 : 2) + (e.type === "tautulli" ? 1 : 0);
-  const servers = new Set<string>();
-  const elsewhere = new Set<string>();
+  const servers = new Map<string, string>();
+  const elsewhere = new Map<string, string>();
   for (const e of [...snapshot].sort((a, b) => rank(a) - rank(b))) {
     const server = serverOf(e);
     if (server === null) continue;
-    if (servers.has(server)) elsewhere.add(e.id);
-    else servers.add(server);
+    const counts = servers.get(server);
+    if (counts !== undefined) elsewhere.set(e.id, counts);
+    else servers.set(server, e.id);
   }
   return elsewhere;
 }
@@ -98,9 +99,12 @@ export type StreamsView = {
   // The sources that couldn't be read, by label, and why: a refused key
   // won't come right by itself, as one out of reach may (#1159).
   unread: { label: string; trouble: UnreadTrouble }[];
-  // Those counted but not listed (Emby's), each with how many it plays,
-  // transcodes and has paused.
-  counted: { id: string; label: string; streams: number; transcoding: number; paused: number }[];
+  // Those listed by title alone (Emby's), each with how many it plays,
+  // transcodes and has paused, and the first of what's playing.
+  counted: { id: string; label: string; streams: number; transcoding: number; paused: number; playing: NonNullable<LiteSnapshot["playing"]> }[];
+  // Those whose streams another counts, by label, as both read one server
+  // (#1482): nothing said why two cards with 2 streams each were 2 here.
+  same: { label: string; as: string }[];
   // Whether any stream source is connected at all.
   any: boolean;
 };
@@ -124,7 +128,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
     total += n.streams;
     transcoding += n.transcoding;
     unsaid += n.unsaid;
-    counted.push({ id: e.id, label: e.label, streams: n.streams, transcoding: n.transcoding, paused: n.paused });
+    counted.push({ id: e.id, label: e.label, streams: n.streams, transcoding: n.transcoding, paused: n.paused, playing: (e.data as LiteSnapshot).playing ?? [] });
   }
   for (const e of sources) {
     if (!e.data) {
@@ -142,5 +146,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
       for (const s of e.data.sessions) streams.push({ ...s, source });
     }
   }
-  return { streams, total, transcoding, unsaid, unread, counted, any: sources.length + lighter.length > 0 };
+  const labels = new Map(snapshot.map((e) => [e.id, e.label]));
+  const same = [...elsewhere].map(([id, as]) => ({ label: labels.get(id) ?? id, as: labels.get(as) ?? as }));
+  return { streams, total, transcoding, unsaid, unread, counted, same, any: sources.length + lighter.length > 0 };
 }

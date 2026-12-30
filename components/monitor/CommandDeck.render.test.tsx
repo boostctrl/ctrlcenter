@@ -84,8 +84,8 @@ describe("the DNS queries total's trend", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json({ range: "hour", at: [0, 1], series: url.includes("pihole") ? { "queries-in-24-hours": [0, 200] } : { queries: [100, 100] } })));
     try {
       const { container } = render(<CommandDeck snapshot={[entry("adguard"), entry("pihole")]} now={0} />);
-      // From 100 to 300, of a scale to 300.
-      await vi.waitFor(() => expect(container.querySelector("li svg polyline")?.getAttribute("points")).toBe("0.0,11.7 100.0,1.0"));
+      // From 100 to 300, of a scale to 300: the last minute of the line's hour.
+      await vi.waitFor(() => expect(container.querySelector("li svg polyline")?.getAttribute("points")).toBe("98.3,11.7 100.0,1.0"));
     } finally {
       vi.unstubAllGlobals();
     }

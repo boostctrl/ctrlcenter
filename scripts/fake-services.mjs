@@ -1296,6 +1296,16 @@ function uptimeKuma(now) {
   });
   return { heartbeatList, uptimeList };
 }
+// The status page itself, which has its monitors' names.
+const uptimeKumaPage = () => ({
+  config: { slug: "home", title: "Home", published: true },
+  incidents: [],
+  publicGroupList: [
+    { id: 1, name: "Apps", weight: 1, monitorList: KUMA_MONITORS.slice(0, 4).map((name, i) => ({ id: i + 1, name, sendUrl: 0, type: "http" })) },
+    { id: 2, name: "The rest", weight: 2, monitorList: KUMA_MONITORS.slice(4).map((name, i) => ({ id: i + 5, name, sendUrl: 0, type: "ping" })) },
+  ],
+  maintenanceList: [],
+});
 
 function servarrLite(bare, version, queue, missing, health) {
   if (bare === "/api/v1/system/status") return { appName: "", version };
@@ -2746,6 +2756,7 @@ function handle(req, res, actions) {
   // behind a proxy's subpath: its status page is /uptimekuma/status/home,
   // and the page's JSON is read from its root, /uptimekuma/api/….
   if (url.pathname === "/uptimekuma/api/status-page/heartbeat/home") return send(res, 200, uptimeKuma(now));
+  if (url.pathname === "/uptimekuma/api/status-page/home") return send(res, 200, uptimeKumaPage());
   if (LITE_SERVICES.has(service)) return liteService(service, req, res, bare, now);
   if (service === "household") return household(req, res, bare, now, actions.zone);
   // Unraid's GraphQL API (#1133) answers a wrong key itself.

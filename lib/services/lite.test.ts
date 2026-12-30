@@ -973,6 +973,17 @@ app_build_info{version="1.8.2"} 1
     expect(await probeLite("caddy", cfg)).toEqual({ ok: false, error: "Is the URL a Caddy? Nothing there reads as metrics." });
   });
 
+  it("names the server an Emby answers for (#1482)", async () => {
+    const emby = (ServerName: unknown) => {
+      answer = () => Response.json({ Version: "4.10.3.0", Id: "a", ServerName });
+      return probeLite("emby", cfg);
+    };
+    expect(await emby("media-box")).toEqual({ ok: true, detail: "Emby 4.10.3.0 on media-box" });
+    // A container's id names none, nor does what isn't a name.
+    expect(await emby("58d802ee6407")).toEqual({ ok: true, detail: "Emby 4.10.3.0" });
+    expect(await emby({ a: 1 })).toEqual({ ok: true, detail: "Emby 4.10.3.0" });
+  });
+
   // #1160: four exporters could be told apart only by the names they had
   // here, and one in a container gave no root disk and no word on why. The
   // lines are a real 1.13.1's, run each way.

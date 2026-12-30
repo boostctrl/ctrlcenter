@@ -10,7 +10,7 @@ export const audiobookshelf = defineLite({
   tagline: "Audiobooks and podcasts",
   icon: "audiobookshelf",
   group: "Media",
-  intro: "Its libraries, and how many people are listening now.",
+  intro: "Its libraries, how many people are listening now, and to what.",
   placeholder: "http://192.168.1.10:13378",
   credentials: "apiKey",
   keyLabel: "API key",

@@ -131,6 +131,24 @@ describe("Proxmox VE's backups not all read", () => {
     expect(worthALook(e, 0)).toBe(true);
   });
 
+  // #1482: with its alert on, nothing but the alert said so.
+  it("is amber for a day with no backup, while the integration alerts about that", () => {
+    const hour = 3_600_000;
+    const none = { backupsFrom: 100 * hour, lastBackup: 98 * hour };
+    expect(integrationTrouble(entry(none), 0)).toEqual([]);
+    // Its alert waits three hours past the day: so does this.
+    expect(integrationTrouble(entry({ ...none, noBackupAfter: 180 }), 0)).toEqual([]);
+    const late = entry({ ...none, noBackupAfter: 60 });
+    expect(integrationTrouble(late, 0)).toEqual([{ kind: "health", tone: "warn", message: "No backup has run in the last day: the last one ended 26 hours ago" }]);
+    expect(worthALook(late, 0)).toBe(true);
+    expect(integrationTrouble(entry({ ...none, lastBackup: null, noBackupAfter: 180 }), 0)).toEqual([
+      { kind: "health", tone: "warn", message: "No backup has run in the last two days" },
+    ]);
+    // Not while a node's can't be read: one may have run there.
+    const unsure = entry({ ...none, noBackupAfter: 60, unread: ["backups:pve1"] });
+    expect(integrationTrouble(unsure, 0).map((t) => t.message)).toEqual(["Not all of pve1's backups in the last day could be read"]);
+  });
+
   // #651's review: a node online whose list didn't come back read "OK".
   it("is amber for a node online whose backups didn't come back", () => {
     const e = entry({ unread: ["backups:pve1"] });
@@ -202,8 +220,17 @@ describe("a part that wasn't read", () => {
     expect(amberCounts(unraid({ unread: ["notifications"], refused: { notifications: "x" } }), 0)).toBe("1 problem");
   });
 
-  // Only the page reads the VMs.
-  it("leaves a crashed VM to Unraid's page, which needs fixing", () => {
+  // #1482: the page was red and its card green, as only the page read the VMs.
+  it("is red for a crashed VM on Unraid's card too, which names it", () => {
+    const one = unraid({ crashed: ["Ubuntu"] });
+    expect(integrationTrouble(one, 0)).toEqual([{ kind: "tile", tone: "down", message: "The VM Ubuntu crashed" }]);
+    expect(GLANCES.unraid(one.data as never, 0)).toMatchObject({ alert: true, calm: true, lines: expect.arrayContaining(["Ubuntu crashed"]) });
+    const three = unraid({ crashed: ["Ubuntu", "Windows 11", "Home"] });
+    expect(integrationTrouble(three, 0).map((t) => t.message)).toEqual(["The VM Ubuntu and 2 more crashed"]);
+    expect(GLANCES.unraid(three.data as never, 0).lines[0]).toBe("3 VMs crashed");
+  });
+
+  it("goes by the page's own VMs on Unraid's page", () => {
     const vm = (state: string) => ({ vms: [{ id: "v", name: "Ubuntu", state, running: false }] });
     expect(page(unraid({}), vm("CRASHED"))).toBe("down");
     expect(page(unraid({}), vm("SHUTOFF"))).toBeNull();

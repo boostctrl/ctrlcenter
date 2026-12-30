@@ -17,7 +17,7 @@ Over a plain `http://` address the key crosses your network readable, and the Se
 - **VMs** and their state.
 - **Alerts and warnings** Unraid raised that are still unread, the latest ten listed with when each was raised. Archive one in Unraid once it's dealt with, and CtrlCenter lets it go. Its other notifications are counted.
 
-Its card turns red, and says why, when the array isn't started, a disk is disabled, the wrong one or reports errors, the parity check finds errors, the array is over 90% full, or there's an unread alert. A server with no array set up yet isn't red.
+Its card turns red, and says why, when the array isn't started, a disk is disabled, the wrong one or reports errors, the parity check finds errors, the array is over 90% full, a VM crashed, or there's an unread alert. A server with no array set up yet isn't red.
 
 ## What it can't see
 

@@ -21,7 +21,7 @@ import {
 } from "./services/registry";
 import { LITE_CATALOG } from "./services/catalog";
 import { fieldKey } from "./services/catalog/schema";
-import { guardedBy, integrationLabels, isLiteType, SERVICE_META } from "./services/ids";
+import { alertAfterMinutes, alertConditionsOn, guardedBy, integrationLabels, isLiteType, SERVICE_META } from "./services/ids";
 import type { GuardedClient } from "./services/gluetun";
 import { listContainers, type PortainerContainer } from "./services/portainer";
 import { resolveIntegration } from "./services/resolve";
@@ -261,11 +261,19 @@ function withGuards(entries: MonitorEntry[], integrations: Integration[]): Monit
   });
 }
 
-// Give each UniFi entry the devices its integration allows offline (#723),
-// on every read as the guards are, so a change shows at once. Exported for
-// the unit tests.
+// Give each entry what its integration's settings say of it, on every read as
+// the guards are, so a change shows at once: a UniFi the devices it allows
+// offline (#723), and a Proxmox VE whose alert for a day with no backup is on
+// how long that waits (#1482). Exported for the unit tests.
 export function withAllowances(entries: MonitorEntry[], integrations: Integration[]): MonitorEntry[] {
   return entries.map((e) => {
+    if (e.type === "proxmox" && e.data) {
+      const { noBackupAfter: _old, ...data } = e.data;
+      void _old;
+      const i = integrations.find((x) => x.id === e.id);
+      const on = i && alertConditionsOn(i).includes("noBackup");
+      return { ...e, data: on ? { ...data, noBackupAfter: alertAfterMinutes(i, "noBackup") } : data };
+    }
     if (e.type !== "unifi" || !e.data) return e;
     const allowed = integrations.find((i) => i.id === e.id)?.offlineAllowed ?? 0;
     // A copy: the cached snapshot is shared with every other reader.

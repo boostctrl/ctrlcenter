@@ -20,8 +20,8 @@ import { guardVerdict } from "@/lib/vpn-guard";
 import { sayError, serviceTrouble, TIMED_OUT } from "@/lib/service-errors";
 import { daysBetween, localZone, weekdayBefore } from "@/lib/datetime";
 import { METHOD_LABELS, streamMethodOf, type StreamMethod } from "@/lib/stream-method";
-import { OPERATION_NAMES, UNRAID_FULL, arraySetUp, arrayStateWords, unraidPartsNotRead, unraidProblemList, unraidTrouble } from "@/lib/services/unraid-health";
-import { clusterUse, proxmoxBackupsUnsure, proxmoxPartsNotRead, proxmoxProblemList, proxmoxTrouble } from "@/lib/services/proxmox-health";
+import { OPERATION_NAMES, UNRAID_FULL, arraySetUp, arrayStateWords, crashedIssue, unraidPartsNotRead, unraidProblemList, unraidTrouble } from "@/lib/services/unraid-health";
+import { clusterUse, proxmoxBackupsUnsure, proxmoxNoBackup, proxmoxPartsNotRead, proxmoxProblemList, proxmoxTrouble } from "@/lib/services/proxmox-health";
 import { HELD_CARD, counted, grouped, haLead, haTrouble } from "@/lib/services/homeassistant-health";
 
 // A service's tile visual — chosen so it always means something:
@@ -671,7 +671,8 @@ function unraidGlance(d: ServiceSnapshotMap["unraid"]): Glance {
       lines: [...(n.alert > 0 ? [unread] : []), arrayStateWords(a.state), "Assign disks to it in Unraid", ...(n.alert > 0 || !unread ? [] : [unread])].map(line).slice(0, 3),
     };
   }
-  const problems = unraidProblemList(d);
+  const crashed = crashedIssue(d);
+  const problems = [...unraidProblemList(d), ...(crashed ? [crashed] : [])];
   const parity = p.running || p.paused ? `${OPERATION_NAMES[p.operation]} ${p.progress ?? 0}%${p.paused ? " · paused" : ""}` : null;
   const containers = t.total > 0 ? `${t.running}/${t.total} containers up` : null;
   const notices = [n.alert > 0 ? plural(n.alert, "alert") : null, n.warning > 0 ? plural(n.warning, "warning") : null].filter(Boolean).join(" · ");
@@ -727,6 +728,7 @@ function proxmoxGlance(d: ServiceSnapshotMap["proxmox"]): Glance {
     // backups not all read, none seen failed.
     ...proxmoxPartsNotRead(d).map((p) => p.line),
     proxmoxBackupsUnsure(d) ? "Not all backups read" : null,
+    proxmoxNoBackup(d) ? "No backup in the last day" : null,
   ].filter((x): x is string => Boolean(x));
   const version = d.version ? `Proxmox VE ${d.version}` : "Proxmox VE";
   // What it is ahead of what it's using, so a card with a problem on it

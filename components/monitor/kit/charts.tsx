@@ -6,26 +6,31 @@ import type { SegmentTone } from "../glances";
 import { TONE_FILL, type Tone } from "./tone";
 
 // A line through the last `points` values, scaled to the largest, with an
-// optional soft fill under it.
+// optional soft fill under it. `whole`: drawn as part of all `points`, so a few
+// minutes of an hour end at its right edge rather than fill it (#1482).
 export function Sparkline({
   data,
   className = "h-4 w-full",
   points = 32,
   area = false,
+  whole = false,
 }: {
   data: number[];
   className?: string;
   points?: number;
   area?: boolean;
+  whole?: boolean;
 }) {
   const pts = data.slice(-points);
   const max = Math.max(...pts, 1);
   const w = 100;
   const h = 18;
-  const step = pts.length > 1 ? w / (pts.length - 1) : w;
+  const across = whole ? Math.max(points, pts.length) : pts.length;
+  const step = across > 1 ? w / (across - 1) : w;
+  const from = (across - pts.length) * step;
   // A unit in from the top and the foot: at its highest and at zero, half the
   // line's width was cut off at the picture's edge.
-  const coords = pts.map((v, i) => `${(i * step).toFixed(1)},${(h - 1 - (v / max) * (h - 2)).toFixed(1)}`);
+  const coords = pts.map((v, i) => `${(from + i * step).toFixed(1)},${(h - 1 - (v / max) * (h - 2)).toFixed(1)}`);
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
@@ -34,7 +39,7 @@ export function Sparkline({
       className={`text-[var(--accent-from)] ${className}`}
     >
       {area && pts.length > 1 && (
-        <polygon points={`0,${h} ${coords.join(" ")} ${w},${h}`} fill="currentColor" opacity="0.12" />
+        <polygon points={`${from.toFixed(1)},${h} ${coords.join(" ")} ${w},${h}`} fill="currentColor" opacity="0.12" />
       )}
       <polyline
         points={coords.join(" ")}

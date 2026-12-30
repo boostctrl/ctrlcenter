@@ -116,6 +116,7 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
       notices: [{ id: L("notice-id"), level: "alert", title: L("title"), message: L("notice"), description: L("description"), at: NOW }],
       complete: true,
     },
+    crashed: [L("vm")],
   },
   proxmox: {
     version: L("version"),

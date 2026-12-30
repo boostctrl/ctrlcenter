@@ -93,10 +93,10 @@ describe("combinedStreams", () => {
 
   it("lists a server once that two integrations read, and counts it once (#1357)", () => {
     const two = [jellyfin("j", [session("Ana")], "abc"), jellyfin("k", [session("Ana")], "abc")];
-    expect(combinedStreams(two)).toMatchObject({ total: 1, streams: [{ source: { id: "j" } }] });
+    expect(combinedStreams(two)).toMatchObject({ total: 1, streams: [{ source: { id: "j" } }], same: [{ label: "Jellyfin k", as: "Jellyfin j" }] });
     const emby = (id: string) =>
       ({ id, type: "emby", label: id, ...status, data: { server: "abc", fields: [{ label: "Streams", value: "2", number: 2 }], share: null, trouble: [] } }) as unknown as MonitorEntry;
-    expect(combinedStreams([emby("e"), emby("f")])).toMatchObject({ total: 2, counted: [{ id: "e" }] });
+    expect(combinedStreams([emby("e"), emby("f")])).toMatchObject({ total: 2, counted: [{ id: "e", playing: [] }], same: [{ label: "f", as: "e" }] });
   });
 
   it("counts every stream, though each server lists only its first few", () => {
@@ -108,7 +108,7 @@ describe("combinedStreams", () => {
   it("names a server it couldn't read, and leaves out the other integrations", () => {
     const down: MonitorEntry = { ...(plex("p", "abc", []) as Extract<MonitorEntry, { type: "plex" }>), data: null, error: "Couldn't connect" };
     const qbit = { id: "q", type: "qbittorrent", label: "q", ...status, data: null } as MonitorEntry;
-    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [{ label: "Plex p", trouble: "unreachable" }], counted: [], any: true });
+    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [{ label: "Plex p", trouble: "unreachable" }], counted: [], same: [], any: true });
     expect(combinedStreams([qbit]).any).toBe(false);
     // And why (#1159): a refused key won't come right by itself.
     const why = (error: string) => combinedStreams([{ ...down, error } as MonitorEntry]).unread[0]?.trouble;

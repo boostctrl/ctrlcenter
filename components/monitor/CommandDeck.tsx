@@ -514,6 +514,16 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   return out;
 }
 
+// A total's line in words, for a screen reader (#1482): where it's gone since
+// it began, at most an hour ago.
+export function trendSaid(trend: readonly number[]): string {
+  const since = trend.length >= 55 ? "an hour ago" : `${trend.length - 1} minute${trend.length === 2 ? "" : "s"} ago`;
+  const first = trend[0];
+  const last = trend[trend.length - 1];
+  const near = Math.abs(last - first) <= 0.05 * Math.max(Math.abs(first), Math.abs(last));
+  return near ? `about as ${since}` : `${last > first ? "up from" : "down from"} ${since}`;
+}
+
 // How many totals to a row, so the last isn't alone on one: Downloads had a
 // row to itself, three spaces empty beside it (#1136).
 export function vitalColumns(n: number): string {
@@ -774,7 +784,12 @@ export default function CommandDeck({
                     )}
                     {v.note && <span className="text-xs text-balance text-ink-50">{v.note}</span>}
                     {/* The last hour, when there's a line to draw (#530). */}
-                    {v.trend && <Sparkline data={v.trend} points={60} area className="mt-1.5 h-5 w-full" />}
+                    {v.trend && (
+                      <>
+                        <Sparkline data={v.trend} points={60} area whole className="mt-1.5 h-5 w-full" />
+                        <span className="sr-only">, {trendSaid(v.trend)}</span>
+                      </>
+                    )}
                   </>
                 );
                 const sums = v.sums;
@@ -795,6 +810,12 @@ export default function CommandDeck({
                 );
               })}
             </ul>
+          )}
+          {/* Nothing said what a line was of (#1482); once for all of them. */}
+          {vitals.some((v) => v.trend) && (
+            <p aria-hidden className="col-span-2 -mt-3 text-xs text-ink-45 sm:col-span-1 sm:-mt-4">
+              Each line is its last hour.
+            </p>
           )}
         </div>
       </div>

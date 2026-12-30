@@ -32,6 +32,8 @@ here.
 - **Sonarr's and Radarr's cards say when downloads are stuck** (#1475), and so do the Overview and *Needs a look*. An app's card can show how many, with the queue, what's missing and the free space (#1486).
 - **An app's figures are easier to set up and read** (#1486): the editor shows what each says now and lets you order them. Anyone but an admin reads why a card's dot is amber, a favorite says it too, and a folded group counts those that need a look.
 - **What's empty says what to do next** (#1427), in one card with its button, on every page and in the admin's lists. What's still loading keeps its room, so less of a page jumps as it comes in.
+- **More of what's wrong is said where you look** (#1482): a crashed VM turns Unraid's card red, Uptime Kuma's monitors that are down are named, and an alert about several says which is new. With *A day passes with no backup* on, Proxmox VE's card says it too.
+- **The Streams page lists what Emby plays** (#1482), by title, and says when two integrations read one server. The lines over the Integrations page say they're the last hour's.
 
 ### Fixed
 
