@@ -11,8 +11,9 @@ import { useKeyedRows } from "./useKeyedRows";
 
 // One feed widget's fields in its editor on Admin → Boards & widgets (#167,
 // #297): its URL list (each row with a Test/autodiscover button and passive
-// fetch-health badge), title, entry count, summaries and pictures toggles, and how it's
-// shown on the Reading page (#1147). The editor
+// fetch-health badge), title, entry count, summaries and pictures toggles, how it's
+// shown on the Reading page (#1147), and whether a story's article is fetched
+// for it (#1437). The editor
 // around it carries the name, the Shown switch and Remove. Owns its
 // URL-rows keying, so it must be its own component (hooks can't be called
 // inside the parent's map).
@@ -114,6 +115,14 @@ export function FeedCardEditor({
         <option value="noPictures">Its stories, without pictures</option>
         <option value="hidden">Not shown</option>
       </SelectField>
+      {feed.reading !== "hidden" && (
+        <ToggleRow
+          label="Fetch full articles"
+          hint="When a feed has only a summary, opening a story on Reading fetches its page from its site, once a day at most, and shows the article. Permissions, in Accounts & groups, says for whom."
+          checked={feed.fullArticles}
+          onChange={(fullArticles) => onChange({ fullArticles })}
+        />
+      )}
     </>
   );
 }

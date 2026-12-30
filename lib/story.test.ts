@@ -37,6 +37,7 @@ describe("readStory", () => {
       feed: "The Courier",
       text: {
         lang: "en-gb",
+        dir: "ltr",
         article: {
           nodes: [
             { tag: "h2", children: ["Up"] },
@@ -87,7 +88,7 @@ describe("a story's pictures (#1432)", () => {
   });
 
   it("are found by their names in that story, and no other", async () => {
-    expect(await storyPicture(a(), idOf(3), pictureId(b))).toBe(b);
+    expect(await storyPicture(a(), idOf(3), pictureId(b))).toEqual({ address: b, feeds: ["https://a.example/feed"] });
     expect(await storyPicture(a(), idOf(1), pictureId(b))).toBeNull();
     expect(await storyPicture(a(), idOf(9), pictureId(b))).toBeNull();
     for (const name of ["", b, "undefined"]) expect(await storyPicture(a(), idOf(3), name)).toBeNull();

@@ -267,6 +267,17 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           on its machine); one the feed names anywhere else in your network
           isn&apos;t fetched.
         </P>
+        <P>
+          Many feeds carry only a summary of each story. With{" "}
+          <strong>Fetch full articles</strong> on, opening one on Reading
+          has CtrlCenter fetch the story&apos;s page from its site and show
+          the article, for people who have <strong>Full articles</strong>{" "}
+          under <A href="/admin/people?view=permissions">Permissions</A>:
+          members, unless you change it. The site sees CtrlCenter&apos;s
+          address, not the reader&apos;s. An article is kept for a day. A
+          page that isn&apos;t free to read, or that its site won&apos;t
+          give CtrlCenter, is left to be read there.
+        </P>
       </>
     ),
   },

@@ -175,7 +175,10 @@ export function Accounts() {
           one, a page isn&apos;t in the menu, and its address asks a visitor
           to sign in if that could open it. Calendar and Feed cards stay on
           the boards they&apos;re on, for whoever gets those boards. Media
-          brings its cards on boards, and the releases on the calendar.
+          brings its cards on boards, and the releases on the calendar.{" "}
+          <strong>Full articles</strong> is for a feed card set to fetch
+          them: whether opening a story on the Reading page can send
+          CtrlCenter to its site for the article.
         </P>
         <P>
           Admins see everything, and that can&apos;t be changed. A

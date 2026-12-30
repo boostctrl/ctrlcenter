@@ -172,7 +172,7 @@ Who gets a board, an app or a tile is its own setting. What they see on it, and 
 auth:
   permissions:
     everyone: [counts, calendarPage, readingPage]
-    members: [mediaPage, playing, health]
+    members: [fullArticles, mediaPage, playing, health]
     groups:
       friends: [playing]     # a set of its own, added to what members have
       kids: everyone         # or everyone, or members: nothing added
@@ -183,6 +183,7 @@ auth:
 | `counts` | A service's counts and states, on an integration tile or a card of Home Assistant's sensors they get, and an app's card with [figures](#figures-on-its-card) for them | Everyone |
 | `calendarPage` | The calendar page | Everyone |
 | `readingPage` | The reading page | Everyone |
+| `fullArticles` | A story's article, fetched from its site when they open it on the reading page, from a feed card with `fullArticles` on | Members |
 | `mediaPage` | [The Media page](#the-media-page), its cards, and what's coming on the calendar | Members |
 | `playing` | What's playing on Plex, Jellyfin, Emby, Tautulli or Audiobookshelf: the titles, never who's watching or listening | Members |
 | `health` | How many problems a service such as Sonarr reports, and amber on a tile with something worth a look. A few, such as Proxmox, have what's wrong among their `counts` | Members |
@@ -298,7 +299,7 @@ widgets:
 | `calendar` | `url`, `name` (the card's heading, and what the calendar page calls it), `count` (how many the list has; a wide card is the next seven days), `homeView` (`agenda` or `month`), `sources` (what it shows beside its events: any of `holidays`, `notices`, `countdowns`, `episodes` and `movies`; the first two unless you say), `hideWhenEmpty`, `username`, `password` |
 | `notes` | `title`, `content` |
 | `todo` (a to-do list, filled in on the board) | `title`. What's on it is kept beside the file, in [`todo/`](/reference/files/#whats-in-it). |
-| `feed` | `title`, `urls`, `count`, `summaries`, `pictures`, `reading` (on the Reading page: `shown`, `noPictures` or `hidden`) |
+| `feed` | `title`, `urls`, `count`, `summaries`, `pictures`, `reading` (on the Reading page: `shown`, `noPictures` or `hidden`), `fullArticles` (`true` fetches the article of a story opened there when its feed has only a summary, for whoever [has the permission](#what-they-see-on-it); off unless you say) |
 | `countdown` | `title`, `items` with a `label` and a `date` |
 | `worldClocks` | `title`, `items` with a `label` and a `timeZone`, `seconds` |
 | `systemStats` | `title`, `parts` (any of `cpu`, `load`, `temperature`, `memory`, `disks`, `network` and `uptime`; `cpu`, `memory` and `disks` unless you say), `disks` with a `label` and a `path` |

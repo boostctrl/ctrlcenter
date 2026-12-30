@@ -35,7 +35,7 @@ describe("What they see", () => {
   it("names the boards they can't open, and leaves a heading they have none of off their headings", () => {
     render(<WhatTheySeeSection account={null} seen={seen} enabled heldForTwoFactor={false} saved sees={["counts", "readingPage"]} />);
     expect(screen.getByText("Counts and states, Reading page")).toBeTruthy();
-    expect(screen.getByText("Not Calendar page, Media page, What’s playing, Health")).toBeTruthy();
+    expect(screen.getByText("Not Calendar page, Full articles, Media page, What’s playing, Health")).toBeTruthy();
     expect(screen.getByText("Not Garage (admins only); Media (for family)")).toBeTruthy();
     expect(screen.getByText("Not Jellyfin (for family)")).toBeTruthy();
     expect(screen.getByText("Not Wiki, Runbook (admins only)")).toBeTruthy();

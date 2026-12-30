@@ -46,7 +46,7 @@ describe("the permission sets (#1183)", () => {
 describe("who has one, at the widest", () => {
   it("is everyone, members, some groups or the admins alone", () => {
     const sets = setsOf(site({ everyone: ["counts"], members: ["playing"], groups: { family: ["health", "playing"], crew: "members" } }));
-    expect(PERMISSIONS.map((p) => reachOf(sets, p))).toEqual(["everyone", "admins", "admins", "admins", "members", "groups"]);
+    expect(PERMISSIONS.map((p) => reachOf(sets, p))).toEqual(["everyone", "admins", "admins", "admins", "admins", "members", "groups"]);
   });
 });
 

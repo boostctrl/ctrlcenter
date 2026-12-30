@@ -64,4 +64,15 @@ describe("the card on the Reading page (#1147)", () => {
     await user.selectOptions(select, "Not shown");
     expect(select.value).toBe("hidden");
   });
+
+  // #1437: the server asks a site for nothing until an admin says so.
+  it("fetches no articles until the admin turns that on, and can't when it isn't there", async () => {
+    const user = setup();
+    const toggle = () => screen.queryByRole("switch", { name: /^Fetch full articles/ }) as HTMLInputElement | null;
+    expect(toggle()!.checked).toBe(false);
+    await user.click(toggle()!);
+    expect(toggle()!.checked).toBe(true);
+    await user.selectOptions(screen.getByLabelText(/^On the Reading page/), "Not shown");
+    expect(toggle()).toBeNull();
+  });
 });

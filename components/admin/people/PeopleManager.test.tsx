@@ -45,7 +45,7 @@ const account = (over: Partial<Account> & { id: string }): Account => ({
 const phone = { id: "p1", name: "Phone", rpId: "home.example.com", createdAt: 1, lastUsedAt: null };
 const LISTING: Listing = {
   current: "admin",
-  permissions: { everyone: ["counts", "calendarPage", "readingPage"], members: ["counts", "calendarPage", "readingPage", "mediaPage", "playing", "health"], groups: {} },
+  permissions: { everyone: ["counts", "calendarPage", "readingPage"], members: ["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage", "playing", "health"], groups: {} },
   groups: ["family", "ops"],
   groupUsage: [
     { id: "family", members: ["sam"], boards: 1, apps: 2, bookmarks: 0, only: 1 },
@@ -243,7 +243,7 @@ describe("Accounts: an account's editor (#590)", () => {
     const tab = (name: RegExp) => user.click(within(editor).getByRole("tab", { name }));
     const role = () => within(editor).getByRole("combobox", { name: /^Role/ }) as HTMLSelectElement;
     await tab(/What they see/);
-    expect(within(editor).getByText("Permissions (1 of 6)")).toBeTruthy();
+    expect(within(editor).getByText("Permissions (1 of 7)")).toBeTruthy();
     await tab(/Profile/);
     await user.click(within(editor).getByRole("button", { name: "ops" }));
     expect(within(editor).getByText("Shown in ops. Nothing changes for Sam until you save.")).toBeTruthy();
@@ -252,7 +252,7 @@ describe("Accounts: an account's editor (#590)", () => {
     expect(within(editor).getByText("Counts and states, What’s playing")).toBeTruthy();
     // Put back, and as it was.
     await user.click(within(editor).getByRole("button", { name: "Put back" }));
-    expect(within(editor).getByText("Permissions (1 of 6)")).toBeTruthy();
+    expect(within(editor).getByText("Permissions (1 of 7)")).toBeTruthy();
     // Tried again and left: nothing was sent, and it says so.
     await tab(/Profile/);
     await user.selectOptions(role(), "admin");
@@ -524,7 +524,7 @@ describe("Permissions", () => {
     await user.click(screen.getByRole("tab", { name: "Permissions · not saved" }));
     const back = within(screen.getByRole("region", { name: "Permissions" }));
     expect(sent).toEqual([]);
-    const now = { everyone: ["counts", "readingPage"], members: ["counts", "calendarPage", "readingPage", "mediaPage", "health"], groups: { ops: ["playing"] } } as Listing["permissions"];
+    const now = { everyone: ["counts", "readingPage"], members: ["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage", "health"], groups: { ops: ["playing"] } } as Listing["permissions"];
     respond = (s) => {
       if (s.url !== "/api/permissions") return null;
       listing.permissions = now;

@@ -18,6 +18,8 @@ vi.mock("@/lib/feed-picture", async (actual) => ({
   ...(await actual<typeof import("@/lib/feed-picture")>()),
   feedPicture: vi.fn(async () => ({ bytes: new Uint8Array([1]), type: "image/png" })),
 }));
+// A story's own page, which is on the internet.
+vi.mock("@/lib/article-page", async (actual) => ({ ...(await actual<typeof import("@/lib/article-page")>()), articlePage: vi.fn(async () => ({ none: "gone" })) }));
 vi.mock("@/lib/wol", async (actual) => ({ ...(await actual<typeof import("@/lib/wol")>()), sendWake: vi.fn(async () => {}) }));
 
 const APP = path.join(__dirname, "..");
@@ -70,6 +72,8 @@ const eachs = (what: string | string[], also: string[] = []): Case["gets"] => {
 let poster = "";
 let invite: () => Promise<string>;
 let picture: (address: string) => string;
+// A story's id, by the name it has in its feed.
+let story: (name: string) => string;
 
 const ROUTES: Record<string, Case> = {
   // An account's own.
@@ -123,6 +127,8 @@ const ROUTES: Record<string, Case> = {
   "GET /api/status/uptime": anyone(200, undefined, {}, eachs("app", [mark("everyone", "alone")])),
   "GET /api/status/badge/[id]": anyone(200, id(`${mark("members", "app")}.svg`), { visitor: 404, held: 404 }, { member: [mark("members", "app-name")], group: [mark("members", "app-name")] }),
   "GET /api/feed/picture": anyone(200, () => ({ query: `?feed=${mark("ops", "feed")}&p=${picture(feedPictureAddress("ops"))}` }), { visitor: 404, member: 404, held: 404, token: 404 }),
+  // Of a card that isn't set to fetch any, nobody's (CARDS has one that is).
+  "POST /api/feed/article": anyone(404, () => ({ body: { feed: mark("everyone", "feed"), story: story(mark("everyone", "story")) } })),
   "GET /api/media/poster/[token]": anyone(200, () => ({ params: { token: poster } }), { visitor: 404, held: 404, token: 404 }),
   // A list card set for members: who may tick what's on it.
   "PATCH /api/todo/[id]": own(200, { ...id(cardId("members", "todo")), body: { do: "tick", id: "a", done: true } }, { held: 401 }, { member: [mark("members", "card-has-thing")], group: [mark("members", "card-has-thing")] }),
@@ -245,7 +251,13 @@ const ROUTES: Record<string, Case> = {
 // A card's own audience (#1235), where a route goes by a card: the ones on a
 // board everyone can open, each for some of them.
 const cardPicture = (whose: "everyone" | "members" | "admins") => () => ({ query: `?feed=${cardId(whose, "feed")}&p=${picture(cardPictureAddress(whose))}` });
+// Who may have the article of a story fetched: whose card it is, once their
+// permissions have Full articles.
+const cardStory = (whose: "everyone" | "members" | "admins") => () => ({ body: { feed: cardId(whose, "feed"), story: story(mark(whose, "card-has-story")) } });
 const CARDS: [string, Case][] = [
+  ["POST /api/feed/article", anyone(200, cardStory("everyone"), { visitor: 404, held: 404, token: 404 })],
+  ["POST /api/feed/article", anyone(200, cardStory("members"), { visitor: 404, held: 404, token: 404 })],
+  ["POST /api/feed/article", anyone(404, cardStory("admins"), { admin: 200, token: 404 })],
   ["GET /api/feed/picture", anyone(200, cardPicture("everyone"), { token: 200 })],
   ["GET /api/feed/picture", anyone(200, cardPicture("members"), { visitor: 404, held: 404, token: 404 })],
   ["GET /api/feed/picture", anyone(404, cardPicture("admins"), { admin: 200 })],
@@ -290,6 +302,8 @@ beforeAll(async () => {
   poster = (await readMediaPage(config.settings.media, config.integrations)).recent.cards[0].poster!.split("/").pop()!;
   const { pictureId } = await import("@/lib/feed-picture");
   picture = pictureId;
+  const { storyId } = await import("@/lib/story");
+  story = (name) => storyId({ url: `https://example.com/${name}`, title: "", publishedAt: null });
   const { createInvite } = await import("@/lib/invites");
   invite = async () => (await createInvite(OTHER, "invite", "admin")).token;
 }, 60_000);

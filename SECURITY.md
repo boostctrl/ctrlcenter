@@ -154,6 +154,21 @@ keep the surrounding deployment safe.
   of at most 3 MB, fetched within six seconds. A picture is fetched only
   for someone who can see its feed: one on a private board is never
   fetched for a visitor.
+- **A story's article.** With *Fetch full articles* on a feed card (off
+  until an admin turns it on), opening a story whose feed has only a
+  summary has the server fetch the story's page and show the article in it.
+  It does that when someone opens the story, never ahead of time, and only
+  for people *Permissions* gives *Full articles*: members, unless you change
+  it. A browser names the story, never an address, and each address people
+  come from gets at most 30 fetches in ten minutes. The page is asked for as
+  a picture is, from public addresses alone, not even the feed's own on your
+  network: at most 2 MB in eight seconds, as `CtrlCenter`, with no cookies
+  and nothing about who asked. The site sees your server's address, and
+  which story was opened. The article is found in a separate thread, stopped
+  after three seconds, and its text is rebuilt from a short list of elements:
+  none of the page's scripts, styles or frames reach a browser. A page that
+  says it isn't free to read isn't shown. An article is kept in memory for a
+  day, and a page that couldn't be had isn't asked for again for half an hour.
 - **Where a feed or a calendar redirects.** The server fetches a feed's or
   a calendar's address as the admin gave it, and follows a redirect on
   that same host. When the address is on your network (a private address,

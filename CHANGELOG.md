@@ -18,6 +18,7 @@ here.
 - **Choose who sees each card** (#1235): *Who sees it*, in every widget's settings, keeps a card to members or to admins, and nobody else is told it's there. An older version [shows it to everyone](https://boostctrl.github.io/ctrlcenter/start/upgrading/#going-back).
 - **A to-do list for the household** (#1438): add *To-do list* to a board for the shopping or the chores. Anyone signed in who sees the card adds to it and ticks things off, two at once too; a visitor reads it, and a kiosk shows what's left.
 - **System stats can show more** (#1234): the load average, the CPU's temperature, the network in and out, and the uptime, each switched on under *Shows* in the card's settings.
+- **Whole articles in Reading** (#1437): *Fetch full articles*, on a feed card, has CtrlCenter fetch a story's page when someone opens it and its feed has only a summary. It's off until you turn it on, and for members unless *Permissions* says otherwise.
 
 ### Changed
 

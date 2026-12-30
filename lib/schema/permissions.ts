@@ -11,7 +11,7 @@
 import { z } from "zod";
 import { USER_ID_PATTERN } from "./auth-names";
 
-export const PERMISSIONS = ["counts", "calendarPage", "readingPage", "mediaPage", "playing", "health"] as const;
+export const PERMISSIONS = ["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage", "playing", "health"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 // A group's set by name: no more than Members have, whatever that is.

@@ -11,6 +11,7 @@ export const PERMISSION_HINTS: Record<Permission, string> = {
   counts: "On a service’s tile, a sensors card or an app’s card",
   calendarPage: "The page, not the cards on boards",
   readingPage: "The page, not the cards on boards",
+  fullArticles: "Fetched when a story is opened",
   mediaPage: "Its cards and releases too",
   playing: "Titles, never who’s watching",
   health: "Problems reported, amber tiles",
@@ -66,8 +67,10 @@ export function withoutCounts(d: SetsDraft): string[] {
   if (idle(members)) return ["members"];
   return Object.keys(d.groups).filter((g) => idle([...members, ...setOf(d, g)]));
 }
-// What a set comes to, for the same reason.
-export const comesTo = (set: readonly Permission[]): Permission[] => (set.includes("counts") ? [...set] : set.filter((p) => p !== "playing" && p !== "health"));
+// What a set comes to, for the same reason; and an article is opened from the
+// Reading page, so it's nothing without that.
+export const comesTo = (set: readonly Permission[]): Permission[] =>
+  set.filter((p) => (p === "playing" || p === "health" ? set.includes("counts") : p !== "fullArticles" || set.includes("readingPage")));
 
 const diff = (was: readonly Permission[], now: readonly Permission[]): SetChange | null => {
   const give = now.filter((p) => !was.includes(p));

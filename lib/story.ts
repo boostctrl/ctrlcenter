@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { PublicConfig } from "./api-auth";
 import { readArticle, readPlainText, type Article, type ArticleElement, type ArticleNode } from "./article";
+import { articlePage, keptPage, type NoPage, type PageAnswer } from "./article-page";
 import { fetchFeeds, storyText, type Feed, type FeedItem, type FeedText } from "./feed";
 import { pictureId, pictureSrc } from "./feed-picture";
 import { readingFeeds } from "./nav";
@@ -31,10 +32,19 @@ export function storyCard({ config, viewer, access }: Pick<PublicConfig, "config
   return readingFeeds(config, viewer).find((w) => w.id === card) ?? null;
 }
 
+// Whether this viewer's opening a story of this card may fetch its article
+// (#1437): the card is set to, and their permission set has it.
+export const mayFetch = (card: FeedCard, access: PublicConfig["access"]): boolean => card.fullArticles && access.can.has("fullArticles");
+
 // Why a story has no text here:
-// - summaryOnly: its feed carries only a summary, or nothing that can be shown.
-export type NoText = "summaryOnly";
-export type StoryText = { article: Article; lang?: string } | { none: NoText };
+// - summaryOnly: its feed carries only a summary, or nothing that can be
+//   shown, and there's no more to be had here;
+// - canFetch: the same, and this viewer may have the article fetched, by
+//   POST /api/feed/article (app/api/feed/article/route.ts);
+// - or what came of fetching it lately (lib/article-page.ts's NoPage).
+export type NoText = "summaryOnly" | "canFetch" | NoPage;
+// `dir`: which way it's written, when its page or its language says.
+export type StoryText = { article: Article; lang?: string; dir?: "ltr" | "rtl" } | { none: NoText };
 
 export type Story = {
   id: string;
@@ -61,12 +71,16 @@ export type Story = {
 // isn't in them, or no longer.
 export type StoryAnswer = { story: Story } | { missing: "feed" | "story" };
 
-export async function readStory(card: FeedCard, id: string): Promise<StoryAnswer> {
+// `fetches`: this viewer may have articles fetched (mayFetch). Nothing is
+// fetched here all the same: an article fetched in the last day is shown, and
+// for one that wasn't the text says canFetch, so that following a link to a
+// story, or a browser getting it ready, never sends the server anywhere.
+export async function readStory(card: FeedCard, id: string, fetches = false): Promise<StoryAnswer> {
   const found = await findStory(card, id);
   if ("missing" in found) return found;
   const { feed, at } = found;
   const item = feed.items[at];
-  const text = await textOf(card, item, id);
+  const text = textOf(card, item, id, fetches);
   const beside = (n: number) => (feed.items[n] ? { id: storyId(feed.items[n]), title: feed.items[n].title } : null);
   const lead = item.image && card.reading === "shown" && !("article" in text && picturesIn(text.article.nodes).length > 0) ? pictureSrc(card.id, item.image) : null;
   return {
@@ -86,15 +100,31 @@ export async function readStory(card: FeedCard, id: string): Promise<StoryAnswer
   };
 }
 
+// A story's text with its article fetched, if that's what it takes (#1435),
+// for someone who may (mayFetch) and has opened it. Null for a story that
+// isn't there.
+export async function fetchStory(card: FeedCard, id: string): Promise<StoryText | null> {
+  const found = await findStory(card, id);
+  if ("missing" in found) return null;
+  const item = found.feed.items[found.at];
+  const text = textOf(card, item, id, true);
+  return "none" in text && text.none === "canFetch" ? shown(card, id, await articlePage(item.url)) : text;
+}
+
 // The address of the picture `picture` names in a story's text, for the
-// picture route. Null when the story has none by that name, or its card shows
-// none on the Reading page.
-export async function storyPicture(card: FeedCard, id: string, picture: string): Promise<string | null> {
+// picture route, and the feed addresses that are trusted for it: the card's
+// for what its feed says, none for what a page elsewhere does. Null when the
+// story has none by that name, or its card shows none on the Reading page.
+export async function storyPicture(card: FeedCard, id: string, picture: string, fetches = false): Promise<{ address: string; feeds: string[] } | null> {
   if (card.reading !== "shown") return null;
   const found = await findStory(card, id);
   if ("missing" in found) return null;
-  const article = articleIn(card, found.feed.items[found.at]);
-  return picturesIn(article?.nodes ?? []).find((src) => pictureId(src) === picture) ?? null;
+  const item = found.feed.items[found.at];
+  const carried = articleIn(card, item);
+  const page = carried || !fetches ? null : keptPage(item.url);
+  const nodes = carried?.nodes ?? (page && "article" in page ? page.article.nodes : []);
+  const address = picturesIn(nodes).find((src) => pictureId(src) === picture);
+  return address ? { address, feeds: carried ? feedUrls(card) : [] } : null;
 }
 
 // The story by this id in the card's feeds, by where it is in their list.
@@ -121,14 +151,26 @@ function articleIn(card: FeedCard, item: FeedItem): Article | null {
   return text && articleOf(text, item.url);
 }
 
-// The same as a page may have it: a browser asks this server for a picture
-// (app/api/feed/picture), and is never told where it's from.
-async function textOf(card: FeedCard, item: FeedItem, id: string): Promise<StoryText> {
+// A story's text from what's here already, asking nothing of anyone.
+function textOf(card: FeedCard, item: FeedItem, id: string, fetches: boolean): StoryText {
   const carried = articleIn(card, item);
-  if (!carried) return { none: "summaryOnly" };
-  const article = withPictures(carried, (address) => (card.reading === "shown" ? pictureSrc(card.id, address, id) : null));
-  const lang = storyText(feedUrls(card), readingKey(item))?.lang;
-  return article.nodes.length === 0 ? { none: "summaryOnly" } : { article, ...(lang ? { lang } : {}) };
+  if (carried) {
+    const lang = storyText(feedUrls(card), readingKey(item))?.lang;
+    return shown(card, id, { article: carried, ...(lang ? { lang, dir: RIGHT_TO_LEFT.test(lang) ? "rtl" : "ltr" } : {}) });
+  }
+  // A story with no address has no page to fetch.
+  if (!fetches || !card.fullArticles || item.url === "") return { none: "summaryOnly" };
+  const page = keptPage(item.url);
+  return page ? shown(card, id, page) : { none: "canFetch" };
+}
+const RIGHT_TO_LEFT = /^(?:ar|arc|ckb|dv|fa|he|iw|ks|ps|sd|syr|ug|ur|yi)(?:-|$)/i;
+
+// A text as a page may have it: a browser asks this server for a picture
+// (app/api/feed/picture), and is never told where it's from.
+function shown(card: FeedCard, id: string, text: PageAnswer): StoryText {
+  if ("none" in text) return text;
+  const article = withPictures(text.article, (address) => (card.reading === "shown" ? pictureSrc(card.id, address, id) : null));
+  return article.nodes.length === 0 ? { none: "summaryOnly" } : { ...text, article };
 }
 
 const picturesIn = (nodes: readonly ArticleNode[]): string[] => nodes.flatMap((n) => (typeof n === "string" ? [] : n.src ? [n.src] : picturesIn(n.children ?? [])));

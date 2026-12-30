@@ -96,7 +96,8 @@ but not sought.
 - **A cloud service.** No account with us and no telemetry. An install and
   its visitors reach only what its features need (the weather and its
   location lookup, the icon index, the services it's connected to, alert
-  channels), each listed in SECURITY.md and allowed by name in the
+  channels, a story's own page once a feed card is set to fetch it), each
+  listed in SECURITY.md and allowed by name in the
   content-security policy.
 - **Multi-tenant.** One household or site per install.
 

@@ -56,19 +56,19 @@ describe("PATCH /api/permissions", () => {
   });
 
   it("gives and takes what it's sent, set by set, and leaves the rest", async () => {
-    expect(await listed()).toEqual({ everyone: ["counts", "calendarPage", "readingPage"], members: ["counts", "calendarPage", "readingPage", "mediaPage", "playing", "health"], groups: {} });
+    expect(await listed()).toEqual({ everyone: ["counts", "calendarPage", "readingPage"], members: ["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage", "playing", "health"], groups: {} });
     const res = await patch({ members: { take: ["playing", "health"] }, groups: { family: { give: ["playing"] }, ops: { give: ["health"] } } });
     expect(res.status).toBe(200);
     expect((await res.json()).permissions).toEqual({
       everyone: ["counts", "calendarPage", "readingPage"],
-      members: ["counts", "calendarPage", "readingPage", "mediaPage"],
+      members: ["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage"],
       groups: { family: ["playing"], ops: ["health"] },
     });
     expect(await latestAuditEntry()).toMatchObject({ kind: "permissions.changed", detail: "members lost What’s playing, Health; the group family got What’s playing; the group ops got Health" });
     await patch({ groups: { family: { take: ["playing"] } } });
     expect((await listed()).groups).toEqual({ ops: ["health"] });
     await patch({ groups: { ops: { take: ["health"] } } });
-    expect((await stored()).auth.permissions).toEqual({ members: ["counts", "calendarPage", "readingPage", "mediaPage"] });
+    expect((await stored()).auth.permissions).toEqual({ members: ["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage"] });
   });
 
   // The try-out's: a tab open since before put back what another one took.
@@ -78,7 +78,7 @@ describe("PATCH /api/permissions", () => {
     const now = await listed();
     expect(now.everyone).toEqual(["counts", "calendarPage", "health"]);
     // What everyone lost, members had, and keep.
-    expect(now.members).toEqual(["counts", "calendarPage", "readingPage", "mediaPage", "health"]);
+    expect(now.members).toEqual(["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage", "health"]);
   });
 
   it("keeps the Media page's own setting in step, for 3.9", async () => {

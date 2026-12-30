@@ -66,6 +66,10 @@ const PUBLIC_ROUTES = [
   // decides which feeds the caller can see, and the route answers only
   // for theirs.
   "app/api/feed/picture/route.ts",
+  // The article of a story someone opened (#1437): readPublicConfig decides
+  // which cards' stories they may read, and their permission set whether the
+  // server fetches it for them.
+  "app/api/feed/article/route.ts",
 ];
 
 // One handler of a file that's otherwise an admin's: the rest of the file is
