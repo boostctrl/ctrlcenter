@@ -60,6 +60,11 @@ const arr: Figure<Arr>[] = [
   { key: "grabbed", label: "Grabbed this week", short: "grabbed", read: landed((w) => w.grabbed) },
   { key: "errors", label: "Health errors", short: "errors", one: "error", for: "health", wrong: true, read: arrProblems("error") },
   { key: "warnings", label: "Health warnings", short: "warnings", one: "warning", for: "health", wrong: true, read: arrProblems("warning") },
+  // What its page lists (#1486), and Lidarr's figures have.
+  { key: "stuck", label: "Downloads stuck", short: "stuck", for: "health", wrong: true, read: (d) => d.downloads?.stuck.length.toString() ?? null },
+  { key: "queue", label: "In the queue", short: "queued", for: "admin", read: (d) => d.downloads?.total.toString() ?? null },
+  { key: "missing", label: "Missing", short: "missing", for: "admin", read: (d) => (d.missingCount === undefined ? null : formatCount(d.missingCount)) },
+  { key: "free", label: "Free on its fullest disk", short: "free", for: "admin", read: (d) => (d.leastFree === undefined ? null : formatBytes(d.leastFree)) },
 ];
 
 type Totals = { totals: { running: number; stopped: number; unhealthy: number; total: number } };
@@ -107,7 +112,7 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
     { key: "updates", label: "Container updates", short: "updates", one: "update", for: "admin", read: (d) => (d.unread?.includes("containers") ? null : String(d.containers.filter((c) => c.updateAvailable).length)) },
   ],
   proxmox: [
-    { key: "guests", label: "Guests running", short: "guests", one: "guest", read: (d) => (d.unread?.includes("guests") ? null : String(d.guests.running)) },
+    { key: "guests", label: "Guests running", short: "guests up", one: "guest up", read: (d) => (d.unread?.includes("guests") ? null : String(d.guests.running)) },
     { key: "nodes", label: "Nodes online", short: "nodes up", read: (d) => upOf(d.nodes.filter((n) => n.online === true).length, d.nodes.length) },
     { key: "cpu", label: "CPU in use", short: "CPU", for: "admin", read: (d) => percent(clusterUse(d.nodes).cpu) },
     { key: "memory", label: "Memory in use", short: "memory", for: "admin", read: (d) => percent(clusterUse(d.nodes).mem) },
@@ -138,8 +143,8 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
   radarr: arr,
   qbittorrent: [
     { key: "downloading", label: "Downloading", short: "downloading", read: (d) => String(d.counts.downloading) },
-    { key: "down", label: "Download speed", short: "down", read: (d) => formatSpeed(d.downSpeed) },
-    { key: "up", label: "Upload speed", short: "up", read: (d) => formatSpeed(d.upSpeed) },
+    { key: "down", label: "Download speed", short: "download", read: (d) => formatSpeed(d.downSpeed) },
+    { key: "up", label: "Upload speed", short: "upload", read: (d) => formatSpeed(d.upSpeed) },
     { key: "seeding", label: "Seeding", short: "seeding", read: (d) => String(d.counts.seeding) },
     { key: "torrents", label: "Torrents", short: "torrents", one: "torrent", read: (d) => String(d.counts.total) },
     { key: "errored", label: "Errored torrents", short: "errored", for: "health", wrong: true, read: (d) => String(d.counts.errored) },
@@ -182,12 +187,15 @@ const SHORT: Record<string, string> = {
   "Imported this week": "imported",
 };
 
-type LiteDefinitionField = { label: string; one?: string };
+// A client's speeds are "Down" and "Up", which on a card of its own read as
+// what's down and what's up (#1486).
+const RATE: Record<string, string> = { Down: "download", Up: "upload" };
+type LiteDefinitionField = { label: string; one?: string; format?: string };
 function liteFigures(fields: readonly LiteDefinitionField[]): Figure<LiteSnapshot>[] {
-  return fields.slice(0, LITE_SHOWN).map(({ label, one }) => ({
+  return fields.slice(0, LITE_SHOWN).map(({ label, one, format }) => ({
     key: fieldKey(label),
     label,
-    short: SHORT[label] ?? lowerFirst(label),
+    short: SHORT[label] ?? (format === "rate" ? RATE[label] : undefined) ?? lowerFirst(label),
     ...(one && !SHORT[label] ? { one: lowerFirst(one) } : {}),
     read: (d) => d.fields.find((f) => f.label === label)?.value ?? null,
   }));

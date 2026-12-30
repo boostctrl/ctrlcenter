@@ -32,6 +32,8 @@ const wiki = app({ id: "wiki", name: "Wiki" });
 
 // The integrations set up, for the services found (#543).
 let integrations: Integration[] = [];
+// What the integrations say, as /api/monitor gives it.
+let monitor: object[] = [];
 // The groups there, and whether status checks are on, for a test that needs
 // them.
 let groupsThere: { id: string; name: string }[] = [];
@@ -108,6 +110,7 @@ beforeEach(() => {
       const method = init?.method ?? "GET";
       // The group list's refresh hasn't come back yet.
       if (url === "/api/groups") return new Promise<Response>(() => {});
+      if (url === "/api/monitor") return Response.json(monitor);
       if (method === "GET") return Response.json({});
       const body = init?.body ? JSON.parse(String(init.body)) : {};
       sent.push({ url, method, body });
@@ -1165,16 +1168,38 @@ describe("Apps: the figures on its card", () => {
     for (const name of ["Response time of its check", "Health errors", "Grabbed this week"]) await user.click(within(editor).getByLabelText(name));
     await waitFor(() => expect(last().figures).toEqual(["upcoming", "response", "errors", "grabbed"]));
     expect(within(editor).getByLabelText<HTMLInputElement>("Health warnings").disabled).toBe(true);
-    expect(within(editor).getByText(/On the card: upcoming, response, errors, grabbed\./)).toBeTruthy();
+    // And in whatever order they're put after (#1486).
+    const order = () => within(editor).getAllByRole("button", { name: /^Leave out / }).map((b) => b.getAttribute("aria-label")!.slice(10));
+    expect(order()).toEqual(["Coming up in two weeks", "Response time of its check", "Health errors", "Grabbed this week"]);
+    await user.click(within(editor).getByRole("button", { name: "Move Health errors up" }));
+    await waitFor(() => expect(last().figures).toEqual(["upcoming", "errors", "response", "grabbed"]));
     await user.selectOptions(within(editor).getByLabelText("Who sees them"), "members");
     await waitFor(() => expect(last().figuresFor).toBe("members"));
     expect(within(editor).getByText("Anyone signed in who sees the app gets them.")).toBeTruthy();
+    // Who gets less than all of them, beside each.
+    expect(within(editor).getByLabelText("In the queue (admins only)")).toBeTruthy();
+    expect(within(editor).getByLabelText("Health warnings (only with Health)")).toBeTruthy();
     // None again: all three go.
     await user.selectOptions(within(editor).getByLabelText("Integration"), "");
     await waitFor(() => expect(last()).toEqual({ integration: null, figures: ["response"], figuresFor: "members" }));
     await user.click(within(editor).getByLabelText("Response time of its check"));
     await waitFor(() => expect(last()).toEqual({ integration: null, figures: null, figuresFor: null }));
     checksOn = false;
+  });
+
+  // #1486: the editor had no values, and said nothing of one that's off.
+  it("shows what each says now, or why the card has none", async () => {
+    integrations = [sonarr, integrationSchema.parse({ id: "off", type: "radarr", url: "https://films.example.com", apiKey: "k", enabled: false })];
+    const data = { upcoming: [{ title: "x", subtitle: "", at: null }], recent: [], health: [], downloads: { total: 7, stuck: [] } };
+    monitor = [{ id: "sonarr", type: "sonarr", label: "Sonarr", configured: true, enabled: true, urlSet: true, actionsAllowed: false, data, error: null, at: null }];
+    const user = userEvent.setup();
+    const editor = await open({ ...tv, integration: "sonarr" });
+    const beside = (name: string) => within(editor).getByLabelText(name).closest("label")!.nextElementSibling?.textContent;
+    await waitFor(() => expect(beside("In the queue")).toBe("7"));
+    expect([beside("Coming up in two weeks"), beside("Missing")]).toEqual(["1", "–"]);
+    await user.selectOptions(within(editor).getByLabelText("Integration"), "off");
+    expect(within(editor).getByText(/^It's switched off, so the card shows none of these/)).toBeTruthy();
+    monitor = [];
   });
 
   it("keeps what another kind has too, and puts the response time beside its own", async () => {

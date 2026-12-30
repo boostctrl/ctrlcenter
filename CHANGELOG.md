@@ -24,6 +24,8 @@ here.
 - **Members can have what's coming up on Sonarr and Radarr as a list** (#1487), on a card an admin has opened to them: those who may see the same episodes and films on the calendar. A visitor gets the card's figures. An episode has its name there too.
 - **Every page starts in the same place** (#1426): Status, Weather, the calendar, Reading, Media, My account, Notifications and the Help share their margins and the size of their title, on a phone and on a wide screen.
 - **Some 800 more icons to pick from** (#1370): those the icon set has only as a PNG, such as Ghost, Code Server, Organizr and Wireshark. An app named after one gets it, in setup, an import and discovery too.
+- **Sonarr's and Radarr's cards say when downloads are stuck** (#1475), and so do the Overview and *Needs a look*. An app's card can show how many, with the queue, what's missing and the free space (#1486).
+- **An app's figures are easier to set up and read** (#1486): the editor shows what each says now and lets you order them. Anyone but an admin reads why a card's dot is amber, a favorite says it too, and a folded group counts those that need a look.
 
 ### Fixed
 

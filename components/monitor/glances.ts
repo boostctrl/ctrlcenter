@@ -803,12 +803,17 @@ function dockerGlance(d: ServiceSnapshotMap["docker"]): Glance {
 }
 
 // Its health in a line: the errors, else the warnings, and a notice as
-// neither (#491). Unread, it says so (#1138).
-export function arrHealthLine(d: Pick<ServiceSnapshotMap["sonarr"], "health" | "unread">): string[] {
-  if (d.unread?.includes("health")) return ["Couldn't read its health"];
+// neither (#491), then how many downloads are stuck (#1475: ten were, and its
+// card said "1 error"). Unread, it says so (#1138).
+export function arrHealthLine(d: Pick<ServiceSnapshotMap["sonarr"], "health" | "unread" | "downloads">): string[] {
   const errors = d.health.filter((h) => h.type === "error").length;
   const warnings = d.health.filter((h) => h.type === "warning").length;
-  return errors > 0 ? [plural(errors, "error")] : warnings > 0 ? [plural(warnings, "warning")] : [];
+  const stuck = d.downloads?.stuck.length ?? 0;
+  const said = [
+    d.unread?.includes("health") ? "Couldn't read its health" : errors > 0 ? plural(errors, "error") : warnings > 0 ? plural(warnings, "warning") : null,
+    stuck > 0 ? `${plural(stuck, "download")} stuck` : null,
+  ].filter(Boolean);
+  return said.length > 0 ? [said.join(" · ")] : [];
 }
 
 // How many episodes or films are due in the next two weeks, or null when that

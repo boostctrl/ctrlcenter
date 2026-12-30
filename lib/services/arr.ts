@@ -78,6 +78,12 @@ export type ArrSnapshot = {
   // the week nor the list above, so what landed isn't known at all.
   // `calendar`: what's coming up.
   unread?: ("health" | "history" | "calendar" | "queue" | "missing")[];
+  // Of what its page lists, what a card says (#1475, #1486): the downloads in
+  // the queue and which are stuck, how much is missing, and the room on the
+  // disk with the least. Each absent when it couldn't be read.
+  downloads?: { total: number; stuck: ArrStuckDownload[] };
+  missingCount?: number;
+  leastFree?: number;
 };
 
 export const ARR_UPCOMING_CAP = 12;
@@ -346,7 +352,8 @@ export async function getArrSnapshot(
   kind: ArrKind,
   cfg: ArrConfig,
   // The detail read pulls a deeper history; the glance snapshot stays lean.
-  opts: { recentCap?: number; upcomingCap?: number; historyPageSize?: number; links?: boolean } = {}
+  // `short`: without what the page reads for itself, whole.
+  opts: { recentCap?: number; upcomingCap?: number; historyPageSize?: number; links?: boolean; short?: boolean } = {}
 ): Promise<ArrSnapshot> {
   // Rows link into the service only on its own page (#522).
   const base = opts.links ? linkBase(cfg) : undefined;
@@ -371,6 +378,7 @@ export async function getArrSnapshot(
   // The week's activity (#702), every record since ARR_WEEK_DAYS ago.
   const sincePath = `/api/v3/history/since?date=${encodeURIComponent(new Date(now - ARR_WEEK_DAYS * 86_400_000).toISOString())}`;
 
+  const beside = opts.short ? null : besideOf(kind, cfg);
   const [calR, histR, healthR, weekR] = await Promise.allSettled([
     arrShaped<unknown[]>(kind, cfg, calendarPath, Array.isArray),
     arrShaped<RawHistoryPage>(kind, cfg, historyPath, isPage),
@@ -412,6 +420,31 @@ export async function getArrSnapshot(
     ...(week ? { week } : {}),
     health,
     ...(unread.length > 0 ? { unread } : {}),
+    ...(await beside),
+  };
+}
+
+// The queue, what's missing and the disks, as a card has them. Each is best
+// effort: a card stands on the reads above. The queue is asked for without
+// its series and films, a few KB to a row, which only a stuck one needs, to be
+// named.
+async function besideOf(kind: ArrKind, cfg: ArrConfig): Promise<Pick<ArrSnapshot, "downloads" | "missingCount" | "leastFree">> {
+  const [queue, missing, disks] = await Promise.all(
+    [queuePath(kind, false), "/api/v3/wanted/missing?page=1&pageSize=1&monitored=true", "/api/v3/diskspace"].map((path) => arrJson<unknown>(kind, cfg, path).catch(() => null))
+  );
+  const downloads = queue === null ? null : downloadsOf(kind, queue);
+  const named = downloads && downloads.stuck.length > 0 ? await getArrStuck(kind, cfg).catch(() => null) : null;
+  return {
+    ...(downloads ? { downloads: { ...downloads, ...(named ? { stuck: named.stuck } : {}) } } : {}),
+    ...countsBeside(missing, disks),
+  };
+}
+const downloadsOf = (kind: ArrKind, queue: unknown): NonNullable<ArrSnapshot["downloads"]> => ({ total: queueCount(kind, queue), stuck: mapStuck(kind, queue).stuck });
+function countsBeside(missing: unknown, disks: unknown): Pick<ArrSnapshot, "missingCount" | "leastFree"> {
+  const free = mapDisks(disks).map((d) => d.free);
+  return {
+    ...(missing === null ? {} : { missingCount: total(missing, records(missing).length) }),
+    ...(free.length > 0 ? { leastFree: Math.min(...free) } : {}),
   };
 }
 
@@ -680,8 +713,10 @@ export function mapStuck(kind: ArrKind, raw: unknown): ArrStuckQueue {
 
 // With what isn't matched to a series or a film, which the *arr leaves out
 // unless it's asked: that's one kind of stuck, and nothing showed it (#1398).
-const queuePath = (kind: ArrKind) =>
-  `/api/v3/queue?page=1&pageSize=${ARR_QUEUE_SCAN}&${kind === "sonarr" ? "includeSeries=true&includeEpisode=true&includeUnknownSeriesItems=true" : "includeMovie=true&includeUnknownMovieItems=true"}`;
+const queuePath = (kind: ArrKind, named = true) =>
+  `/api/v3/queue?page=1&pageSize=${ARR_QUEUE_SCAN}&${
+    kind === "sonarr" ? `${named ? "includeSeries=true&includeEpisode=true&" : ""}includeUnknownSeriesItems=true` : `${named ? "includeMovie=true&" : ""}includeUnknownMovieItems=true`
+  }`;
 
 export async function getArrStuck(kind: ArrKind, cfg: ArrConfig): Promise<ArrStuckQueue> {
   return mapStuck(kind, await arrJson<unknown>(kind, cfg, queuePath(kind), QUEUE_MAX_BYTES));
@@ -808,6 +843,7 @@ export async function getArrDetail(kind: ArrKind, cfg: ArrConfig): Promise<ArrDe
       upcomingCap: ARR_UPCOMING_PAGE_CAP,
       historyPageSize: DETAIL_HISTORY_PAGE_SIZE,
       links: true,
+      short: true,
     }),
     libraryOf(kind, cfg),
     arrJson<unknown>(kind, cfg, queuePath(kind), QUEUE_MAX_BYTES).catch(() => null),
@@ -823,6 +859,9 @@ export async function getArrDetail(kind: ArrKind, cfg: ArrConfig): Promise<ArrDe
   return {
     ...snapshot,
     ...(unread.length > 0 ? { unread } : {}),
+    // So the page's own verdict is its card's.
+    ...(queueR === null ? {} : { downloads: downloadsOf(kind, queueR) }),
+    ...countsBeside(missingR, diskR),
     queue: mapQueue(kind, queueR, base),
     queueTotal: queueCount(kind, queueR),
     missing,

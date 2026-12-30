@@ -7,7 +7,9 @@ import type { AppItem } from "@/lib/schema";
 import type { HomeData } from "@/lib/widgets/data";
 import type { LayoutWidget } from "@/lib/layout";
 import { CustomizeBanner, CustomizeProvider } from "../Customize";
+import { AppServices } from "../FoldedApps";
 import { StatusProvider } from "../StatusProvider";
+import type { AppFigures } from "@/lib/widgets/app-figures";
 
 // The dashboard on a phone (#642): favorites first as icons, with
 // Customize to pin by touch (#633); apps widgets that fold.
@@ -228,6 +230,24 @@ describe("the dashboard on a phone (#642)", () => {
       const two = show();
       await waitFor(() => expect(said()).toBe("Tools3 apps · 1 down · 1 in maintenance"));
       two.unmount();
+
+      // One whose integration needs a look, which its own check says nothing
+      // of (#1486): once it's in, where that was slow to answer.
+      answer([{ ...plex, up: false }, { ...nas, up: true }]);
+      const mark = { word: "Worth a look", title: "Unraid: 1 alert" };
+      let arrive = (_: AppFigures) => {};
+      const late = new Promise<AppFigures>((r) => (arrive = r));
+      const three = render(
+        <StatusProvider>
+          <AppServices.Provider value={{ plex: { figures: [], mark }, nas: { figures: [], late } }}>
+            <CustomizeProvider>{WIDGET_RENDERERS.apps(widget("tools", "apps"), ctx())}</CustomizeProvider>
+          </AppServices.Provider>
+        </StatusProvider>
+      );
+      await waitFor(() => expect(said()).toBe("Tools3 apps · 1 down"));
+      arrive({ figures: [], mark });
+      await waitFor(() => expect(said()).toBe("Tools3 apps · 1 down · 1 needs a look"));
+      three.unmount();
 
       // Not one still waiting for its first check, nor one with a warning.
       answer([{ ...plex, warning: "Certificate expires in 5 days" }, { ...nas, pending: true }]);

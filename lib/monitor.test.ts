@@ -83,9 +83,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// The requests one Sonarr snapshot makes: its calendar, history, health,
-// and the week's whole history (#702).
-const SONARR_READS = 4;
+// The requests one Sonarr snapshot makes: its calendar, history, health, the
+// week's whole history (#702), its queue, what's missing and its disks (#1475).
+const SONARR_READS = 7;
 
 describe("getMonitorSnapshot", () => {
   it("never fetches for services that are disabled or missing a URL", async () => {

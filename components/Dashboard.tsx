@@ -51,6 +51,7 @@ import { forWhom, keptBack } from "./admin/boards/boardView";
 import { gatherAt, placeAmong, stepTogether } from "./moveTogether";
 import { MAX_AREAS, flowOf, gathered, type Area, type FlowItem } from "@/lib/areas";
 import { AreaFrame } from "./AreaFrame";
+import { AppServices } from "./FoldedApps";
 import { BoardSection, type SectionHolds } from "./BoardSection";
 import { FOLDS_KEY, foldKey, setFold, useFolds } from "./areaFolds";
 
@@ -1550,6 +1551,7 @@ export default function Dashboard({
 
   return (
     <UndoGestureContext.Provider value={gesture}>
+    <AppServices.Provider value={data.appFigures}>
       {/* The cards' content is inert while editing (#313), the greeting's
           heading with it, so the editor names the page itself: under the
           board's own name, where the page is headed with it (#1392). */}
@@ -1884,6 +1886,7 @@ export default function Dashboard({
           />
         </ConfirmProvider>
       )}
+    </AppServices.Provider>
     </UndoGestureContext.Provider>
   );
 }

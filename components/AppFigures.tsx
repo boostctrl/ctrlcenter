@@ -52,9 +52,16 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
       {leads}
     </Link>
   );
+  // For whoever has no such link, the reason itself, where a phone and the
+  // keyboard read it too (#1486). The figure it's about says it already.
+  const reason = !details && mark?.why && !service.figures.some((f) => f.wrong) ? (
+    <span className="flex h-full max-w-[60%] shrink-0 items-end text-right text-[11px] leading-[1rem] text-ink-60">
+      <span className="line-clamp-2">{mark.why}</span>
+    </span>
+  ) : null;
   const figure = (f: ShownFigure, className = "") => (
     <div key={f.key} className={`flex min-w-max flex-col-reverse ${className}`}>
-      <dt className="whitespace-nowrap text-[11px] leading-[1rem] text-ink-55">{f.label}</dt>
+      <dt className="whitespace-nowrap text-xs leading-[1rem] text-ink-55 on-phone:text-[length:calc(11px*var(--text-grow))] not-pointer-coarse:text-[length:calc(11px*var(--text-grow))]">{f.label}</dt>
       <dd className="whitespace-nowrap text-sm leading-[1.25rem] font-semibold text-ink-90 tabular-nums">{(f.key === RESPONSE_FIGURE ? response : f.value) ?? "–"}</dd>
     </div>
   );
@@ -73,15 +80,15 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
   const row = (
     // A line of its own under the name, or all of one but for its link, whose
     // figures stand closer: four fit there as they do without it.
-    <dl className={`flex h-[2.25rem] flex-wrap overflow-hidden ${why ? "min-w-0 flex-1 gap-x-2.5" : `w-full gap-x-4 on-phone:gap-x-3 ${fade}`}`}>
+    <dl className={`flex h-[2.25rem] flex-wrap overflow-hidden ${why || reason ? "min-w-0 flex-1 gap-x-2.5" : `w-full gap-x-4 on-phone:gap-x-3 ${fade}`}`}>
       {/* On a phone, where one or two fit, the one its dot is amber for. */}
       {service.figures.map((f) => figure(f, `flex-1 ${mark && f.wrong ? "on-phone:order-first" : ""}`))}
     </dl>
   );
-  return why ? (
+  return why || reason ? (
     <div className={`flex h-[2.25rem] w-full gap-x-2.5 ${fade}`}>
       {row}
-      {why}
+      {why || reason}
     </div>
   ) : (
     row

@@ -16,7 +16,7 @@ import { tileShownTo } from "../visibility";
 import { within } from "../within";
 import { blankFigures, readFigures, shownKeys, type ShownFigure } from "@/components/monitor/figures";
 import { tileContent, withRest, type TileView } from "@/components/monitor/glances";
-import { amberCounts, integrationTrouble, worthALook } from "@/components/monitor/trouble";
+import { amberWords, integrationTrouble, worthALook } from "@/components/monitor/trouble";
 import type { MonitorEntry } from "../monitor";
 import { integrationPath, integrationSettings, problemAt } from "../admin-nav";
 import { readEntries, viewOf } from "./integration-tiles";
@@ -26,8 +26,9 @@ export type AppFigures = {
   figures: ShownFigure[];
   // That its integration needs a look, for the card's own mark: the word a
   // tile has for it, and which integration it is and what's wrong, as far as
-  // they may know.
-  mark?: { word: string; title: string };
+  // they may know. `why`: the same in a few words, for whoever has no link to
+  // where it's said (#1486): only a pointer resting on the card read it.
+  mark?: { word: string; title: string; why?: string };
   // For the admin, in the row's place: why there's nothing of the
   // integration's to show. The app's own time stays beside it.
   note?: string;
@@ -60,12 +61,13 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
   // its tile tells them: it went, and the dot from amber to green, as things
   // got worse (#1231's second try-out).
   if (state !== "live" && state !== "stale") {
-    if (!admin) return { figures: blank, mark: { word: "Needs fixing", title: `${name}: ${tileContent(entry, now, view, timeZone).lines[0]}` } };
+    if (!admin) return { figures: blank, mark: { word: "Needs fixing", title: `${name}: ${tileContent(entry, now, view, timeZone).lines[0]}`, why: "Not working" } };
     const why = troubleLine(entry.error);
     const note = `${own.length > 0 ? "Figures missing" : "No figures"}. ${entry.error && serviceTrouble(entry.error) === "other" ? sayError(entry.error) : why}`;
     return { figures: own, note, mark: { word: "Needs fixing", title: `${name}: ${why}` } };
   }
   const figures = readFigures(entry, blank, now, timeZone);
+  const why = (words: string) => (admin ? {} : { why: words });
   // As its tile's dot, for the same viewer. Which thing it is, is an
   // admin's to read; anyone else gets how many, or only that there's one.
   const said = (tone: "down" | "warn", count: string | null, words: string) => {
@@ -73,9 +75,10 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
     if (list.length === 0) return `${name}: ${count ?? words}`;
     return `${name}: ${withRest(list[0].message, list.slice(1).reduce((n, t) => n + (t.count ?? 1), 0))}`;
   };
-  if (state === "stale") return { figures, mark: { word: "Stale", title: `${name}: its last reading, as it isn't answering` } };
-  if (tileContent(entry, now, view, timeZone).alert) return { figures, mark: { word: "Needs fixing", title: said("down", null, "needs fixing") } };
-  if (health && worthALook(entry, now)) return { figures, mark: { word: "Worth a look", title: said("warn", amberCounts(entry, now), "worth a look") } };
+  if (state === "stale") return { figures, mark: { word: "Stale", title: `${name}: its last reading, as it isn't answering`, ...why("Not up to date") } };
+  const tile = tileContent(entry, now, view, timeZone);
+  if (tile.alert) return { figures, mark: { word: "Needs fixing", title: said("down", tile.wrong ?? null, "needs fixing"), ...why(tile.wrong ?? "Needs fixing") } };
+  if (health && worthALook(entry, now)) return { figures, mark: { word: "Worth a look", title: said("warn", admin ? null : amberWords(entry, now), "worth a look"), ...why(amberWords(entry, now)) } };
   return { figures };
 }
 

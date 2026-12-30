@@ -75,7 +75,7 @@ describe("who gets an app's figures", () => {
     const apps = [app({ integration: "proxmox", figures: ["cpu", "guests", "memory"], figuresFor: "public" }), app({ id: "b", integration: "proxmox", figures: ["cpu"], figuresFor: "public" })];
     for (const who of ["visitor", "member"] as const) {
       const out = await load(apps, [of("proxmox")], who);
-      expect(out.a.figures).toEqual([{ key: "guests", label: "guests", value: "3" }]);
+      expect(out.a.figures).toEqual([{ key: "guests", label: "guests up", value: "3" }]);
       // Only admins' figures: they'd get a card whose dot spoke for a service
       // nothing on it names, so there's no entry.
       expect(out.b).toBeUndefined();
@@ -105,7 +105,9 @@ describe("the card's own mark", () => {
   it("is the integration's red for whoever its tile is red for, saying which it is, and what only to an admin", async () => {
     answer();
     expect(await mark("admin")).toEqual({ word: "Needs fixing", title: `Sonarr: ${L("health")}` });
-    for (const who of ["member", "visitor"] as const) expect(await mark(who)).toEqual({ word: "Needs fixing", title: "Sonarr: needs fixing" });
+    // With why in a few words, as far as their tile says it (#1486).
+    expect(await mark("member")).toEqual({ word: "Needs fixing", title: "Sonarr: 1 error", why: "1 error" });
+    expect(await mark("visitor")).toEqual({ word: "Needs fixing", title: "Sonarr: needs fixing", why: "Needs fixing" });
   });
 
   it("stays for an admin where none of its figures has anything to show", async () => {
@@ -118,7 +120,7 @@ describe("the card's own mark", () => {
   it("is its amber for those with Health alone", async () => {
     answer(amber);
     expect(await mark("admin")).toMatchObject({ word: "Worth a look", title: expect.stringContaining("LEAK") });
-    expect(await mark("member")).toEqual({ word: "Worth a look", title: "Sonarr: worth a look" });
+    expect(await mark("member")).toEqual({ word: "Worth a look", title: "Sonarr: 1 warning", why: "1 warning" });
     expect(await mark("visitor")).toBeUndefined();
   });
 

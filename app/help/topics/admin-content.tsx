@@ -315,9 +315,9 @@ export function Apps() {
         <ul className={LIST_CLASS}>
           <li>
             The kind&apos;s first few show unless you tick others, up to
-            four, in the order you tick them. A narrow card shows as many as
-            fit on one line: on a phone, the first one or two, or the one
-            its dot is amber for.
+            four, each with what it says now. The arrows under them change
+            their order. A narrow card shows as many as fit on one line: on a
+            phone, the first one or two, or the one its dot is amber for.
           </li>
           <li>
             <strong>Response time of its check</strong> is the app&apos;s
@@ -334,15 +334,17 @@ export function Apps() {
           <li>
             The card&apos;s dot turns amber when the integration has
             something to fix or worth a look, for those who can see its
-            figures, and <strong>Details</strong> beside them leads you to
-            which. Red is still an app that&apos;s down: the status page,
+            figures. <strong>Details</strong> beside them leads you to which;
+            anyone else reads a few words there, such as
+            &ldquo;1&nbsp;warning&rdquo;. Red is still an app that&apos;s down: the status page,
             uptime and alerts stay about the app&apos;s own check.
           </li>
           <li>
             When the integration can&apos;t be read, the card says why to
             you, and has a dash for each figure to anyone else. One
             that&apos;s off leaves them an ordinary app&apos;s card. A
-            favorite shows no figures, only the dot.
+            favorite shows no figures, only the dot and why it&apos;s amber.
+            A folded group on a phone says how many need a look.
           </li>
         </ul>
       </Part>

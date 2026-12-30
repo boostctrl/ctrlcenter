@@ -573,6 +573,41 @@ describe("the detail page's extras (#522, #523)", () => {
     ]);
   });
 
+  // #1475: ten episodes were stuck, and its card said nothing of them.
+  it("says what's stuck, missing and free for its card, and asks for names only when something is", async () => {
+    const asked: string[] = [];
+    const answers = (rows: object[], failing = "none") =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string | URL) => {
+          const url = String(input);
+          asked.push(url);
+          if (url.includes(failing)) return new Response(null, { status: 500 });
+          if (url.includes("/api/v3/queue"))
+            return Response.json({ totalRecords: rows.length, records: rows.map((r) => ({ ...r, ...(url.includes("includeSeries=true") ? { series: { title: "Slow Horses" }, episode: { seasonNumber: 4, episodeNumber: 2 } } : {}) })) });
+          if (url.includes("/diskspace")) return Response.json([{ path: "/tv", freeSpace: 900 }, { path: "/config", freeSpace: 200 }]);
+          return Response.json(/\/api\/v3\/(calendar|health|history\/since)/.test(url) ? [] : { totalRecords: 37, records: [] });
+        })
+      );
+    const queues = () => asked.filter((u) => u.includes("/api/v3/queue"));
+    const row = (id: string, tracked: string) => ({ id: 1, downloadId: id, title: "Slow.Horses.S04E02.1080p", status: "completed", trackedDownloadStatus: tracked, trackedDownloadState: "importPending" });
+
+    // A season's episodes are one download, as its page counts them.
+    answers([row("a", "ok"), row("a", "ok"), row("b", "ok")]);
+    expect(await getArrSnapshot("sonarr", { url: "http://s.lan", apiKey: "k" })).toMatchObject({ downloads: { total: 2, stuck: [] }, missingCount: 37, leastFree: 200 });
+    expect(queues()).toHaveLength(1);
+    expect(queues()[0]).not.toContain("includeSeries");
+
+    answers([row("a", "warning"), row("b", "ok")]);
+    const stuck = await getArrSnapshot("sonarr", { url: "http://s.lan", apiKey: "k" });
+    expect(stuck.downloads).toMatchObject({ total: 2, stuck: [{ name: "Slow Horses S04E02", state: "Import pending" }] });
+    // What can't be read is left out, not nought, and the card stands.
+    answers([], "/queue");
+    const without = await getArrSnapshot("sonarr", { url: "http://s.lan", apiKey: "k" });
+    expect(without).not.toHaveProperty("downloads");
+    expect(without.missingCount).toBe(37);
+  });
+
   it("sums the library into the parts of a whole", () => {
     expect(
       mapLibrary("sonarr", [

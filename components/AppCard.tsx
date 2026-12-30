@@ -46,6 +46,9 @@ export default function AppCard({
   const service = useAppFigures(read);
   const status = withIntegration(checked, service?.mark, useBoardStatusStyle());
   const mark = customizing ? null : status;
+  // Without the row that says it, a favorite's second line says why its dot is
+  // amber (#1486).
+  const why = !figures && !customizing && status?.state === "warning" && service?.mark ? (service.mark.why ?? service.mark.word) : null;
   const row = figures && service && (service.note !== undefined || service.figures.length > 0) ? service : null;
 
   return (
@@ -112,8 +115,8 @@ export default function AppCard({
         </a>
         {/* On a phone too, smaller and on one line (#819: "Photos" was
             left off a phone's tile, and Immich was found only by searching). */}
-        {app.subtitle && (
-          <p className="truncate text-sm text-ink-55 type-wrap on-phone:text-xs">{app.subtitle}</p>
+        {(why || app.subtitle) && (
+          <p className="truncate text-sm text-ink-55 type-wrap on-phone:text-xs">{why ?? app.subtitle}</p>
         )}
       </div>
       {/* Nothing to pin in a read-only View as (#786), but its room is kept,

@@ -1,13 +1,18 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { figuresOf, shownKeys } from "@/components/monitor/figures";
+import { figuresOf, readFigures, shownKeys } from "@/components/monitor/figures";
+import type { MonitorEntry } from "@/lib/monitor";
+import { serviceState } from "@/lib/monitor-state";
+import { troubleLine } from "@/lib/service-errors";
+import { integrationSettings } from "@/lib/admin-nav";
 import { integrationOf } from "@/lib/integration-open";
 import { setsOf, type ResolvedSets } from "@/lib/permissions";
 import { MAX_FIGURES, RESPONSE_FIGURE, type AppItem, type Integration } from "@/lib/schema";
 import type { ServiceId, TileChoice } from "@/lib/services/ids";
-import { Button, Hint, SelectField } from "../ui";
+import { Button, Hint, ListPanel, ListRow, MoveButtons, RemoveButton, SelectField } from "../ui";
+import { reorder } from "../useReorder";
 import IntegrationSelect from "../settings/widgets/IntegrationSelect";
 import { isTimed, type AppDraft } from "./appDraft";
 import { figureWords } from "./figureWords";
@@ -27,6 +32,27 @@ function withIntegration(d: AppDraft, integration: string, type: ServiceId | nul
   const keys = same.length > 0 ? [...same, ...own] : own.length > 0 && type ? [...shownKeys(type), ...own] : own;
   return { ...d, integration, figures: kept(type, keys.slice(0, MAX_FIGURES)) };
 }
+
+// What the integrations say just now, as the Integrations page reads them, for
+// the editor to show each figure as the card would (#1486). Null until it's
+// in, and where it can't be had, which the editor does without.
+function useReadings(wanted: boolean): { entries: MonitorEntry[]; at: number } | null {
+  const [read, setRead] = useState<{ entries: MonitorEntry[]; at: number } | null>(null);
+  useEffect(() => {
+    if (!wanted) return;
+    const stop = new AbortController();
+    fetch("/api/monitor", { signal: stop.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((entries: unknown) => Array.isArray(entries) && setRead({ entries: entries as MonitorEntry[], at: Date.now() }))
+      .catch(() => {});
+    return () => stop.abort();
+  }, [wanted]);
+  return read;
+}
+
+// Who doesn't get one, beside it: "Everyone who sees the app gets them" was
+// followed by those that aren't for everyone (#1486).
+const FOR: Record<string, string> = { admin: "admins only", health: "only with Health" };
 
 // The figures an app's card shows (#1231): which integration reads the app's
 // service, which of its figures, and who gets them.
@@ -58,11 +84,29 @@ export default function AppFiguresPane({
   const keys = shownKeys(type, d.figures);
   const timed = isTimed(d, checksOn);
   const options = [
-    ...(type ? figuresOf(type).map((f) => ({ key: f.key, label: f.label, short: f.short })) : []),
-    ...(timed || keys.includes(RESPONSE_FIGURE) ? [{ key: RESPONSE_FIGURE, label: "Response time of its check", short: "response" }] : []),
+    ...(type ? figuresOf(type).map((f) => ({ key: f.key, label: f.label, who: FOR[f.for ?? ""] })) : []),
+    ...(timed || keys.includes(RESPONSE_FIGURE) ? [{ key: RESPONSE_FIGURE, label: "Response time of its check", who: undefined }] : []),
   ];
   const tick = (key: string, on: boolean) => set({ ...d, figures: kept(type, on ? [...keys, key] : keys.filter((k) => k !== key)) });
-  const order = keys.map((k) => options.find((o) => o.key === k)?.short ?? k).join(", ");
+  const nameOf = (key: string) => options.find((o) => o.key === key)?.label ?? key;
+  const readings = useReadings(type !== null);
+  const integration = integrations.find((i) => i.id === d.integration);
+  const entry = readings?.entries.find((e) => e.id === d.integration && e.type === type);
+  const values = new Map(
+    entry && readings && type
+      ? readFigures(entry, figuresOf(type).map((f) => ({ key: f.key, label: f.short, value: null })), readings.at).map((f) => [f.key, f.value ?? "–"])
+      : []
+  );
+  // Why the card has none of them just now, which the list below doesn't show.
+  const missing = !integration
+    ? null
+    : !integration.enabled
+      ? "It's switched off, so the card shows none of these until it's on again."
+      : !integration.url.trim()
+        ? "It isn't set up yet, so the card shows none of these until it is."
+        : entry && serviceState(entry) === "unreachable"
+          ? `It can't be read just now, so the card shows none of these: ${troubleLine(entry.error)}.`
+          : null;
   return (
     <>
       <Hint>A row of figures under the app&apos;s name on its card, from the integration that reads the service: some of what its own tile and page show.</Hint>
@@ -104,6 +148,14 @@ export default function AppFiguresPane({
         </Hint>
       )}
       {keys.length > 0 && <Hint>{figureWords(d.figuresFor, type, keys, permissions ?? DEFAULTS)}</Hint>}
+      {missing && (
+        <Hint>
+          {missing}{" "}
+          <Link href={integrationSettings(d.integration)} className="underline underline-offset-2 hover:text-ink-80">
+            Its settings
+          </Link>
+        </Hint>
+      )}
       {options.length > 0 && (
         <fieldset className="flex flex-col gap-1">
           <legend className="text-[13px] font-medium text-ink-60">Figures</legend>
@@ -114,20 +166,39 @@ export default function AppFiguresPane({
               // no use for it, which None says.
               const held = on ? type !== null && keys.length === 1 : keys.length >= MAX_FIGURES;
               return (
-                <label key={o.key} className={`inline-flex min-h-11 items-center gap-2 text-sm ${held ? "cursor-not-allowed text-ink-50" : "cursor-pointer text-ink-80"}`}>
-                  <input type="checkbox" checked={on} disabled={held} onChange={(e) => tick(o.key, e.target.checked)} className="accent-focus h-4 w-4" />
-                  {o.label}
-                </label>
+                <div key={o.key} className="flex items-center gap-3">
+                  <label className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm ${held ? "cursor-not-allowed text-ink-50" : "cursor-pointer text-ink-80"}`}>
+                    <input type="checkbox" checked={on} disabled={held} onChange={(e) => tick(o.key, e.target.checked)} className="accent-focus h-4 w-4" />
+                    <span className="min-w-0">
+                      {o.label}
+                      {o.who && d.figuresFor !== "admin" && <span className="text-ink-60"> ({o.who})</span>}
+                    </span>
+                  </label>
+                  {values.has(o.key) && <span className="shrink-0 text-sm text-ink-60 tabular-nums">{values.get(o.key)}</span>}
+                </div>
               );
             })}
           </div>
           {keys.length > 0 && (
             <Hint>
-              On the card: {order}. Up to {MAX_FIGURES}, in the order they&apos;re ticked; a narrow card, as on a phone, shows the first one or two.
+              Up to {MAX_FIGURES}. A narrow card, as on a phone, shows the first one or two.
               {type !== null && keys.length === 1 && " For none, choose None as the integration."}
             </Hint>
           )}
         </fieldset>
+      )}
+      {keys.length > 1 && (
+        <ListPanel label="Their order on the card">
+          {keys.map((key, i) => (
+            <ListRow
+              key={key}
+              move={<MoveButtons index={i} count={keys.length} label={nameOf(key)} onMove={(from, to) => set({ ...d, figures: kept(type, reorder(keys, from, to)) })} />}
+              first={<span className="min-w-0 flex-1 text-sm text-ink-80">{nameOf(key)}</span>}
+              remove={<RemoveButton label={`Leave out ${nameOf(key)}`} onClick={() => tick(key, false)} />}
+              ruled={i < keys.length - 1}
+            />
+          ))}
+        </ListPanel>
       )}
     </>
   );

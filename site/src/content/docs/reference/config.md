@@ -94,7 +94,7 @@ apps:
 
 `response` is how long the app's own check took. It works with every kind, or with no `integration` at all, and visitors never get it. The rest depend on the kind: [its integration's page](/integrations/) lists them, under *On an app's card*.
 
-The card's dot is amber while the integration has something to fix or worth a look, for those its figures are for, and an admin's card has a *Details* link to it. Red is still an app whose own check fails, which the status page, uptime and alerts go by.
+The card's dot is amber while the integration has something to fix or worth a look, for those its figures are for, and an admin's card has a *Details* link to it, where anyone else's says why in a few words. Red is still an app whose own check fails, which the status page, uptime and alerts go by.
 
 ### How it's checked
 

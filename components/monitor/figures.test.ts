@@ -23,6 +23,8 @@ type Data = Record<string, never>;
 const of = (type: ServiceId) => SNAPSHOTS[type] as Data;
 const landedArr = (d: Data) =>
   ["error", "warning"].map((type) => ({ ...d, recent: ["imported", "imported", "grabbed"].map((event) => ({ title: "x", subtitle: "", event, at: NOW - 3600_000 })), health: [{ type, message: "x" }] }));
+// What its page lists, and a card counts (#1486).
+const BESIDE = { health: [], downloads: { total: 7, stuck: [{}, {}] }, missingCount: 42, leastFree: 5 * 1024 ** 3 };
 // Each kind as it's read, and again as it is when what its tile leads with is
 // something else, so that every figure has a tile that says it.
 const READINGS = (type: ServiceId): unknown[] => {
@@ -45,8 +47,8 @@ const READINGS = (type: ServiceId): unknown[] => {
     ],
     npm: () => [{ ...d, expired: 2 }],
     truenas: () => [{ ...d, alerts: [], apps: [{ name: "a", running: true, upgradeAvailable: true }] }],
-    sonarr: () => landedArr(d),
-    radarr: () => landedArr(d),
+    sonarr: () => [...landedArr(d), { ...d, ...BESIDE }],
+    radarr: () => [...landedArr(d), { ...d, ...BESIDE }],
     seerr: () => [{ ...d, pending: 0 }],
     adguard: () => [{ ...d, avgProcessingMs: 12.4 }],
     unifi: () => [{ ...d, devices: { online: 4, disconnected: 0, pending: 0 }, internet: { ...(d.internet as object), downRate: 5_000_000, upRate: 300_000 } }],
@@ -69,7 +71,9 @@ function said(type: ServiceId, data: unknown, view: TileView): (value: string) =
   const why = view === "public" || view === "playing" ? null : amberCounts(e, NOW);
   const words = [why ?? "", ...tiles.flatMap((t) => [`${t.center} ${t.caption}`, ...t.lines, t.arc ?? "", t.counts ?? "", t.wrong ?? ""])].join(" ⋅ ");
   const drawn = tiles.flatMap((t) => (t.visual?.kind === "segments" ? t.visual.parts.map((p) => p.value) : []));
-  const charted = view === "admin" ? Object.values(metricsOf(type, data) ?? {}) : [];
+  const { downloads, missingCount = 0, leastFree = 0 } = data as Partial<typeof BESIDE>;
+  const listed = [downloads?.total ?? 0, missingCount, leastFree / 1024];
+  const charted = view === "admin" ? [...Object.values(metricsOf(type, data) ?? {}), ...listed] : [];
   const has = (v: string) => new RegExp(`(^|[^\\w./])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\w.%/])`).test(words);
   return (value) => {
     if (has(value) || has(value.replace("/", " of ")) || has(`${value}/${value}`) || has(value.replace(/\/s$/, ""))) return true;

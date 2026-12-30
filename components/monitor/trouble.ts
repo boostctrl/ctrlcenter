@@ -21,8 +21,8 @@ import { crashedVms, unraidPartsNotRead } from "@/lib/services/unraid-health";
 // then a service's own alerts (TrueNAS's, the notifications Unraid raised
 // at warning or alert that are still unread, Home Assistant's
 // notifications), what can't be reached, a red
-// tile's trouble or a repair Home Assistant has in red, an *arr's warnings that stop downloads, and errored
-// torrents last.
+// tile's trouble or a repair Home Assistant has in red, an *arr's warnings
+// that stop downloads, and errored torrents and stuck downloads last.
 export type TroubleKind = "guard" | "alert" | "offline" | "tile" | "health" | "errored";
 export const TROUBLE_ORDER: TroubleKind[] = ["guard", "alert", "offline", "tile", "health", "errored"];
 
@@ -110,6 +110,15 @@ export function integrationTrouble(e: MonitorEntry, now: number | null): Trouble
   if (e.type === "sonarr" || e.type === "radarr")
     for (const h of e.data.health)
       if (h.type === "warning" && stopsDownloads(h.message)) out.push({ kind: "health", tone: "warn", message: h.message });
+  // A download that failed or can't be imported (#1475), named as an errored
+  // torrent is. Amber: it waits for someone, and nothing else stops for it.
+  if ((e.type === "sonarr" || e.type === "radarr") && e.data.downloads && e.data.downloads.stuck.length > 0) {
+    const { stuck } = e.data.downloads;
+    const names = stuck.map((d) => d.name).slice(0, ERRORED_NAMED);
+    const rest = stuck.length - names.length;
+    const list = rest > 0 ? `${names.join(", ")} and ${rest} more` : names.join(" and ");
+    out.push({ kind: "errored", tone: "warn", message: stuck.length === 1 ? `A download is stuck: ${list}` : `${stuck.length} downloads are stuck: ${list}` });
+  }
   // A part not read (#1138): Unraid's, TrueNAS's alerts, an *arr's health.
   // Amber, as nothing is known to be wrong, but what's wrong there would go
   // unseen, where the card and the page read green. TrueNAS's apps don't
