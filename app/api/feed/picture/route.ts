@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   if (story !== null) {
     const card = storyCard(pub, params.get("feed") ?? "");
     const found = card && (await storyPicture(card, story, params.get("p") ?? "", mayFetch(card, access)));
-    return found ? answer(found.address, found.feeds) : missing();
+    return found ? answer(found.address, found.feeds, card.id) : missing();
   }
   const widget = activeFeeds(config, viewer).find((w) => w.id === params.get("feed") && ((w.reading === "shown" && access.can.has("readingPage")) || w.pictures));
   const id = params.get("p") ?? "";
@@ -45,11 +45,11 @@ export async function GET(request: NextRequest) {
     image = feed?.items.find((i) => i.image && pictureId(i.image) === id)?.image;
     if (image) break;
   }
-  return image ? answer(image, urls) : missing();
+  return image ? answer(image, urls, widget.id) : missing();
 }
 
-async function answer(address: string, urls: string[]) {
-  const picture = await feedPicture(address, urls);
+async function answer(address: string, urls: string[], card: string) {
+  const picture = await feedPicture(address, urls, card);
   if (!picture) return NextResponse.json({ error: "Couldn't fetch it" }, { status: 502 });
   return new NextResponse(Buffer.from(picture.bytes), {
     headers: {

@@ -35,8 +35,11 @@ const LIMITS = { maxBytes: MAX_PICTURE_BYTES, timeoutMs: 6_000, redirects: 3 };
 const PICTURE_TTL_MS = 60 * 60_000;
 const CACHE_BYTES = 64 * 1024 * 1024;
 // Fetched at once, whoever asks: a story can name a hundred, and each may be
-// MAX_PICTURE_BYTES while it's coming in. The rest wait their turn.
+// MAX_PICTURE_BYTES while it's coming in. The rest wait their turn. One card's
+// are no more than half of them, so the others' still come while a story on it
+// has a hundred that are slow.
 const AT_ONCE = 8;
+const EACH_CARD = 4;
 // A picture that couldn't be had isn't asked for again for five minutes.
 const FAILURE_TTL_MS = 5 * 60_000;
 const MAX_FAILURES = 1_000;
@@ -87,7 +90,7 @@ const state = globalSingleton("__ctrlcenterFeedPictures", () => ({
   failures: new Map<string, number>(),
   inflight: new Map<string, Promise<Picture | null>>(),
 }));
-const inTurn = turns("feed-pictures", AT_ONCE);
+const inTurn = turns("feed-pictures", AT_ONCE, { each: EACH_CARD });
 
 function remember(key: string, picture: Picture): void {
   const old = state.cache.get(key);
@@ -110,13 +113,13 @@ function remember(key: string, picture: Picture): void {
 // widget's own feed addresses. What's kept is kept by the address and the
 // feed origins it was fetched as trusting: a picture a widget on the LAN
 // could have isn't one for a widget that can't, and one refused for the
-// second isn't refused for the first.
-export async function feedPicture(address: string, feedUrls: readonly string[]): Promise<Picture | null> {
+// second isn't refused for the first. `card` is whose turn it's fetched in.
+export async function feedPicture(address: string, feedUrls: readonly string[], card = ""): Promise<Picture | null> {
   const origins = feedOrigins(feedUrls);
-  return cachedPicture(`${origins.join(" ")}\n${address}`, address, origins);
+  return cachedPicture(`${origins.join(" ")}\n${address}`, address, origins, card);
 }
 
-async function cachedPicture(key: string, address: string, origins: string[]): Promise<Picture | null> {
+async function cachedPicture(key: string, address: string, origins: string[], card: string): Promise<Picture | null> {
   const now = Date.now();
   const cached = state.cache.get(key);
   if (cached && now - cached.at < PICTURE_TTL_MS) return cached.picture;
@@ -124,7 +127,7 @@ async function cachedPicture(key: string, address: string, origins: string[]): P
   if (failed !== undefined && now - failed < FAILURE_TTL_MS) return null;
   let pending = state.inflight.get(key);
   if (!pending) {
-    pending = inTurn(() => fetchPicture(address, LIMITS, (url) => pictureReach(url, origins)))
+    pending = inTurn(() => fetchPicture(address, LIMITS, (url) => pictureReach(url, origins)), card)
       .then((picture) => {
         state.failures.delete(key);
         remember(key, picture);

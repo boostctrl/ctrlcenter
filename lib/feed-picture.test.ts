@@ -12,6 +12,8 @@ let hits = 0;
 // How many are being answered, and the most there were.
 let now = 0;
 let most = 0;
+// Pictures that don't come until they're let go.
+const held: (() => void)[] = [];
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -28,6 +30,7 @@ beforeAll(async () => {
       most = Math.max(most, ++now);
       return void setTimeout(() => (now--, path.endsWith("bad") ? res.writeHead(500).end() : res.writeHead(200).end(PNG)), 30);
     }
+    if (path.startsWith("/held/")) return void held.push(() => res.writeHead(200).end(PNG));
     if (path === "/loop") return res.writeHead(302, { location: "/loop" }).end();
     res.writeHead(404).end();
   });
@@ -91,12 +94,25 @@ describe("feedPicture (#841)", () => {
   });
 
   it("fetches a few at a time, and every one in the end (#1432)", async () => {
-    const got = await Promise.all(Array.from({ length: 40 }, (_, n) => feedPicture(`${base}/slow/${n}${n % 3 ? "" : "bad"}`, FEED())));
+    const got = await Promise.all(Array.from({ length: 40 }, (_, n) => feedPicture(`${base}/slow/${n}${n % 3 ? "" : "bad"}`, FEED(), `card-${n % 4}`)));
     expect(got.filter((p) => p === null)).toHaveLength(14);
     expect(hits).toBe(40);
     expect(most).toBe(8);
     expect(await feedPicture(`${base}/a.png`, FEED())).not.toBeNull();
   });
+
+  it("still fetches another card's while one waits for a hundred", async () => {
+    const all = Array.from({ length: 100 }, (_, n) => feedPicture(`${base}/held/${n}`, FEED(), "slow"));
+    await expect.poll(() => held.length).toBe(4);
+    expect(await Promise.all(Array.from({ length: 12 }, (_, n) => feedPicture(`${base}/slow/${n}`, FEED(), "other")))).not.toContain(null);
+    // No more of the first's were asked for meanwhile.
+    expect(held).toHaveLength(4);
+    for (let n = 0; n < 100; n++) {
+      await expect.poll(() => held.length).toBeGreaterThan(n);
+      held[n]();
+    }
+    expect(await Promise.all(all)).not.toContain(null);
+  }, 15_000);
 
   it("trusts the feed's own address, not every port on its host", async () => {
     // Another port on the feed's machine: not the feed's address.

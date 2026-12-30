@@ -53,7 +53,7 @@ const state = globalSingleton("__ctrlcenterArticlePages", () => ({
   inflight: new Map<string, Promise<PageAnswer>>(),
 }));
 // Two pages parsed at once, and a few more fetched or waiting to be parsed.
-const fetching = turns("article-fetch", 6, 20);
+const fetching = turns("article-fetch", 6, { line: 20 });
 const parsing = turns("article-parse", 2);
 
 // What's known of the page at `address` without asking for it: its article,
