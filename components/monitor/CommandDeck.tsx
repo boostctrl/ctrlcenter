@@ -7,7 +7,7 @@ import type { History } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import type { LiteSnapshot } from "@/lib/services/registry";
-import { formatBytes, formatSpeed, formatUnraidUse } from "@/lib/format";
+import { formatBytes, formatSpeed, formatUnraidUse, sizesWhole } from "@/lib/format";
 import { INTEGRATIONS_PATH, integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
 import { countedElsewhere, liteStreams } from "@/lib/streams";
 import { guardVerdict } from "@/lib/vpn-guard";
@@ -154,7 +154,8 @@ function StatusCore({
 // not reporting the figure, or turned off, isn't in it. `newTab`: one
 // lighter service's, whose address is the service's own (#755), opens in a
 // tab of its own, as its card's Open does.
-type Vital = { label: string; value: string; sub?: string; tone?: Tone; href: string; sums?: string[]; newTab?: true; trend?: number[] };
+// `note`: a line under the rest on how it was counted, never in its tone.
+type Vital = { label: string; value: string; sub?: string; note?: string; tone?: Tone; href: string; sums?: string[]; newTab?: true; trend?: number[] };
 
 // The reading each total's trend line follows over the last hour (#530),
 // summed across the integrations of its type (the fullest pool for TrueNAS,
@@ -395,21 +396,17 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     // two didn't add up to the total (#1484).
     const size = pools.length === 0 ? formatUnraidUse : formatBytes;
     const arraysFree = sum(arrays.map((a) => a.free ?? 0));
-    const both = pools.length > 0 && arraysFree > 0 ? `Unraid's ${formatUnraidUse(arraysFree)} is ${formatBytes(arraysFree)}` : null;
+    const note = pools.length > 0 && arraysFree > 0 ? sizesWhole(`Unraid's ${formatUnraidUse(arraysFree)} is ${formatBytes(arraysFree)}`) : null;
     out.push({
       label: "Storage",
       value: `${size(sum(pools.map((p) => p.free ?? 0)) + arraysFree)} free`,
       sub:
-        [
-          stopped > 0
-            ? `${stopped === 1 ? "An array" : `${stopped} arrays`} not started`
-            : fullest !== null
-              ? `${what} ${Math.round(fullest * 100)}%${what === "Array" ? " used" : ""}`
-              : null,
-          both,
-        ]
-          .filter(Boolean)
-          .join(" · ") || undefined,
+        stopped > 0
+          ? `${stopped === 1 ? "An array" : `${stopped} arrays`} not started`
+          : fullest !== null
+            ? `${what} ${Math.round(fullest * 100)}%${what === "Array" ? " used" : ""}`
+            : undefined,
+      ...(note ? { note } : {}),
       tone: stopped > 0 || (fullest !== null && fullest >= 0.9) ? "down" : fullest !== null && fullest >= 0.8 ? "warn" : undefined,
       ...opens([...tn, ...ur]),
       trend: trends.truenas,
@@ -780,6 +777,7 @@ export default function CommandDeck({
                         {v.sub}
                       </span>
                     )}
+                    {v.note && <span className="text-xs text-balance text-ink-50">{v.note}</span>}
                     {/* The last hour, when there's a line to draw (#530). */}
                     {v.trend && <Sparkline data={v.trend} points={60} area className="mt-1.5 h-5 w-full" />}
                   </>
