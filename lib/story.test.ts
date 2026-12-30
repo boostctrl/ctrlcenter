@@ -1,0 +1,110 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { parseFeed } from "./feed";
+import { READING_PER_FEED } from "./reading";
+import { readStory, storyCard, storyId, withPictures, type StoryAnswer } from "./story";
+import { feedSchema, type InstanceOf } from "./schema";
+import { ADMIN_ACCESS } from "./permissions";
+
+const LONG = "A sentence that says a little more of the story. ".repeat(12).trim();
+const item = (n: number, body: string, more = "") =>
+  `<item><title>Story ${n}</title><link>https://news.example/${n}</link><pubDate>${new Date(Date.UTC(2026, 0, 40 - n)).toUTCString()}</pubDate>${body}${more}</item>`;
+const rss = (title: string, items: string) => `<rss><channel><title>${title}</title><language>en-gb</language>${items}</channel></rss>`;
+const FEEDS: Record<string, string> = {
+  "https://a.example/feed": rss("The Courier", item(1, `<content:encoded><![CDATA[<h1>Up</h1><p>${LONG} <a href="/more">More</a></p><p><img src="/a.png"></p><script>x()</script>]]></content:encoded>`, "<dc:creator>Ada</dc:creator>") + item(2, "<description>Only a summary.</description>") + item(3, `<content:encoded><![CDATA[<figure><img src="/b.png"><figcaption>${LONG}</figcaption></figure>]]></content:encoded>`)),
+  "https://b.example/feed": rss("The Post", Array.from({ length: 40 }, (_, n) => item(100 + n, "")).join("")),
+  "https://long.example/feed": rss("Long", item(1, `<content:encoded>&lt;p&gt;${"word ".repeat(60_000)}</content:encoded>`)),
+};
+beforeAll(() => {
+  vi.stubGlobal("fetch", vi.fn(async (address: string) => (FEEDS[address] ? new Response(FEEDS[address]) : new Response(null, { status: 500 }))));
+});
+afterAll(() => vi.unstubAllGlobals());
+
+const card = (urls: string[], more: object = {}): InstanceOf<"feed"> => ({ ...feedSchema.parse({ urls, ...more }), id: "news", type: "feed" }) as InstanceOf<"feed">;
+const idOf = (n: number) => storyId({ url: `https://news.example/${n}`, title: "", publishedAt: null });
+const story = (answer: StoryAnswer) => ("story" in answer ? answer.story : null);
+
+describe("readStory", () => {
+  it("has a story's own facts, and its text made safe", async () => {
+    const got = story(await readStory(card(["https://a.example/feed"]), idOf(1)));
+    expect(got).toEqual({
+      id: idOf(1),
+      key: "https://news.example/1",
+      title: "Story 1",
+      url: "https://news.example/1",
+      publishedAt: Date.UTC(2026, 0, 39),
+      author: "Ada",
+      feed: "The Courier",
+      text: {
+        lang: "en-gb",
+        article: { nodes: [{ tag: "h2", children: ["Up"] }, { tag: "p", children: [`${LONG} `, { tag: "a", href: "https://news.example/more", children: ["More"] }] }] },
+      },
+      newer: null,
+      older: { id: idOf(2), title: "Story 2" },
+    });
+  });
+
+  it("says why there's no text, or no story", async () => {
+    const a = card(["https://a.example/feed"], { title: "Local" });
+    const second = story(await readStory(a, idOf(2)));
+    expect(second?.text).toEqual({ none: "summaryOnly" });
+    expect([second?.feed, second?.newer?.title, second?.older?.title]).toEqual(["Local", "Story 1", "Story 3"]);
+    // A picture and its caption alone are nothing without the picture.
+    expect(story(await readStory(a, idOf(3)))?.text).toEqual({ none: "summaryOnly" });
+    expect(await readStory(a, idOf(9))).toEqual({ missing: "story" });
+    for (const id of ["", "https://news.example/1", "../../etc/passwd", `${idOf(1)}x`, "__proto__"]) expect(await readStory(a, id)).toEqual({ missing: "story" });
+    expect(await readStory(card(["https://down.example/feed"]), idOf(1))).toEqual({ missing: "feed" });
+  });
+
+  it("finds a story wherever its card's list has it, and no further", async () => {
+    const both = card(["https://a.example/feed", "https://b.example/feed"]);
+    const got = story(await readStory(both, idOf(1)));
+    expect(got?.feed).toBe("The Courier");
+    expect(story(await readStory(card(["https://b.example/feed"]), idOf(100 + READING_PER_FEED - 1)))?.older).toBeNull();
+    expect(await readStory(card(["https://b.example/feed"]), idOf(100 + READING_PER_FEED))).toEqual({ missing: "story" });
+  });
+
+  it("says when a story was cut short", async () => {
+    const text = story(await readStory(card(["https://long.example/feed"]), idOf(1)))?.text;
+    expect(text && "article" in text && text.article.cut).toBe(true);
+  });
+});
+
+describe("storyCard", () => {
+  const feed = card(["https://a.example/feed"]);
+  const pub = (widget: object, can: string[], audience: object = { visibility: "public" }) =>
+    ({ config: { settings: {}, boards: [{ id: "home", ...audience, layout: { sections: [{ widget: "news" }] } }], widgets: [widget] }, viewer: null, access: { who: "visitor", can: new Set(can) } }) as unknown as Parameters<typeof storyCard>[0];
+  it("is only for who may open the Reading page, and a card that's on it", () => {
+    expect(storyCard(pub(feed, ["readingPage"]), "news")).toBe(feed);
+    expect(storyCard(pub(feed, ["counts"]), "news")).toBeNull();
+    expect(storyCard(pub(feed, ["readingPage"]), "other")).toBeNull();
+    expect(storyCard(pub({ ...feed, reading: "hidden" }, ["readingPage"]), "news")).toBeNull();
+    expect(storyCard(pub(feed, ["readingPage"], { visibility: "private" }), "news")).toBeNull();
+    expect(ADMIN_ACCESS.can.has("readingPage")).toBe(true);
+  });
+});
+
+describe("storyId", () => {
+  it("is the story's for as long as its feed gives it the same address, and says nothing of it", () => {
+    const { items } = parseFeed(FEEDS["https://a.example/feed"]);
+    expect(storyId(items[0])).toBe(idOf(1));
+    expect(storyId(items[0])).toMatch(/^[\w-]{22}$/);
+    expect(new Set(items.map(storyId)).size).toBe(3);
+    expect(storyId({ url: "", title: "a", publishedAt: 1 })).not.toBe(storyId({ url: "", title: "a", publishedAt: 2 }));
+  });
+});
+
+describe("withPictures", () => {
+  const img = (src: string) => ({ tag: "img" as const, src });
+  it("gives each picture the address it's told, or takes it out with its figure", () => {
+    const nodes = [
+      { tag: "p" as const, children: ["a", img("1")] },
+      { tag: "p" as const, children: [img("2")] },
+      { tag: "figure" as const, children: [img("2"), { tag: "figcaption" as const, children: ["b"] }] },
+      { tag: "figure" as const, children: [{ tag: "pre" as const, children: ["c"] }, img("2")] },
+      { tag: "table" as const, children: [{ tag: "tbody" as const, children: [{ tag: "tr" as const, children: [{ tag: "td" as const, children: [] }] }] }] },
+    ];
+    const got = withPictures({ nodes, cut: true }, (src) => (src === "1" ? "/one" : null));
+    expect(got).toEqual({ cut: true, nodes: [{ tag: "p", children: ["a", img("/one")] }, { tag: "figure", children: [{ tag: "pre", children: ["c"] }] }, nodes[4]] });
+    expect(nodes[0].children[1]).toEqual(img("1"));
+  });
+});
