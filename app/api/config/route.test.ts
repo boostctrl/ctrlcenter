@@ -29,6 +29,8 @@ beforeEach(async () => {
   await fs.writeFile(configPath, YAML.dump({ settings: { title: "Before" } }), "utf8");
 });
 
+// What's here now, a restored config above all.
+const kept = async () => (await import("@/lib/config")).readConfigInternal();
 const importConfig = (body: unknown, auth = true) =>
   restore.POST(
     request("/api/config/restore", { method: "POST", body, session: auth ? session : undefined })
@@ -119,6 +121,7 @@ describe("/api/config", () => {
   it("imports a valid file, replacing the config", async () => {
     const res = await importConfig({ settings: { title: "After" }, apps: [], bookmarks: [] });
     expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
     const onDisk = YAML.load(await fs.readFile(configPath, "utf8")) as {
       settings: { title: string };
     };
@@ -143,7 +146,7 @@ describe("/api/config", () => {
     const fixture = path.join(process.cwd(), "lib", "__fixtures__", "config-2.13.yaml");
     const res = await importConfig(YAML.load(await fs.readFile(fixture, "utf8")));
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = await kept();
     expect(body.schemaVersion).toBe(3);
     expect(body.groups.length).toBeGreaterThan(0);
     expect(body.widgets.length).toBeGreaterThan(0);
@@ -199,8 +202,8 @@ describe("/api/config", () => {
       integrations: [{ id: "sonarr", type: "sonarr", url: "http://sonarr:8989", apiKey: "k" }],
     });
     expect(ok.status).toBe(200);
-    const body = await ok.json();
-    expect(body.widgets.map((w: { id: string }) => w.id)).toContain("tile");
+    const body = await kept();
+    expect(body.widgets.map((w) => w.id)).toContain("tile");
     expect(body.boards[0].layout.sections).toHaveLength(2);
   });
 
@@ -605,12 +608,13 @@ describe("a restore of a backup without secrets", () => {
     // Both cards here: nothing to say.
     const whole = await (await importConfig(backup)).json();
     expect(whole.leftOut).toBeUndefined();
-    expect(whole.widgets.map((w: { urls?: string[] }) => w.urls?.length)).toEqual([2, 2]);
+    const feedsOf = async () => (await kept()).widgets.flatMap((w) => (w.type === "feed" ? [w] : []));
+    expect((await feedsOf()).map((w) => w.urls.length)).toEqual([2, 2]);
     // One gone since.
     await write(feed("a", "Blogs"));
     const back = await (await importConfig(backup)).json();
     expect(back.leftOut).toBe("A feed card came back without addresses, as the backup leaves them out: News. Enter them again under Boards & widgets.");
-    expect(back.widgets.find((w: { id: string }) => w.id === "a").urls[0]).toBe("https://blog.example/rss");
+    expect((await feedsOf()).find((w) => w.id === "a")?.urls[0]).toBe("https://blog.example/rss");
   });
 });
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { noteChannelChanges } from "@/lib/channel-changes";
-import { readConfigInternal, replaceConfig, stripAuth } from "@/lib/config";
+import { readConfigInternal, replaceConfig } from "@/lib/config";
 import { requireRecentAuth } from "@/lib/reauth";
 import { migrateConfig, NewerConfigError } from "@/lib/config-migrate";
 import { bundledOutageNotesSchema, configSchema, importListError, type AuthConfig, type Settings, type WidgetInstance } from "@/lib/schema";
@@ -200,5 +200,5 @@ export async function POST(request: NextRequest) {
     await flush();
   }
   const leftOut = [leftOutWords(left), feedsLeftBlank(config.widgets)].filter(Boolean).join(" ");
-  return NextResponse.json({ ...stripAuth(config), ...(leftOut ? { leftOut } : {}), ...(keptLists ? { keptLists } : {}) });
+  return NextResponse.json({ ok: true, ...(leftOut ? { leftOut } : {}), ...(keptLists ? { keptLists } : {}) });
 }

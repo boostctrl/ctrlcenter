@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAdminRequest } from "@/lib/api-auth";
+import { isAdminRequest, viewerOf } from "@/lib/api-auth";
 import { listApps, createApp, reorderApps } from "@/lib/config";
 import { appInputSchema, reorderSchema } from "@/lib/schema";
 
+// To an API token, an app's push address is left out: the admin's pages show
+// it, and a token has no use for it.
 export async function GET(request: NextRequest) {
-  if (!(await isAdminRequest(request))) {
+  const viewer = await viewerOf(request);
+  if (!viewer?.isAdmin) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const apps = await listApps();
-  return NextResponse.json(apps);
+  return NextResponse.json(viewer.token ? apps.map((a) => ({ ...a, pushToken: "" })) : apps);
 }
 
 export async function POST(request: NextRequest) {

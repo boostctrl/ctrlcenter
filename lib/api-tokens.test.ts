@@ -66,7 +66,7 @@ describe("the token store", () => {
 
 describe("where a token may be used", () => {
   it("reads the status and Monitor APIs and the app and bookmark lists", () => {
-    for (const p of ["/api/status", "/api/status/history", "/api/status/history/nas", "/api/status/badge/nas", "/api/monitor", "/api/monitor/qb", "/api/monitor/qb/history", "/api/apps", "/api/bookmarks"]) {
+    for (const p of ["/api/status", "/api/status/history", "/api/status/history/nas", "/api/status/badge/nas", "/api/monitor", "/api/monitor/qb", "/api/monitor/qb/history", "/api/monitor/portainer", "/api/monitor/portainer/history", "/api/apps", "/api/bookmarks"]) {
       expect(tokenAllowed("GET", p, "read")).toBe(true);
     }
   });
@@ -91,7 +91,7 @@ describe("where a token may be used", () => {
       ["GET", "/api/settings"], ["PUT", "/api/settings"], ["GET", "/api/accounts"], ["GET", "/api/tokens"],
       ["POST", "/api/tokens"], ["GET", "/api/config"], ["POST", "/api/config/restore"], ["POST", "/api/monitor/test"],
       ["GET", "/api/config/copies"], ["GET", "/api/config/copies/2026-12-31T18-05-12-345Z.before-save.yaml"], ["POST", "/api/config/copies/2026-12-31T18-05-12-345Z.before-save.yaml"],
-      ["GET", "/api/monitor/test"], ["GET", "/api/monitor/compose/figures"], ["GET", "/api/monitor/portainer/figures"], ["POST", "/api/status/history/nas/note"], ["PUT", "/api/apps"], ["GET", "/api/sign-in"],
+      ["GET", "/api/monitor/test"], ["GET", "/api/monitor/discovery"], ["GET", "/api/monitor/palette"], ["GET", "/api/monitor/compose/figures"], ["GET", "/api/monitor/portainer/figures"], ["GET", "/api/monitor/media/activity"], ["POST", "/api/status/history/nas/note"], ["PUT", "/api/apps"], ["GET", "/api/sign-in"],
     ] as const) {
       expect(tokenAllowed(m, p, "actions")).toBe(false);
     }

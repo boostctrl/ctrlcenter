@@ -6,14 +6,19 @@
 // with the actions scope. Pure, so the proxy and the routes share it.
 import type { TokenScope } from "./api-tokens";
 
+// An integration by its id, and none of the addresses beside them that only
+// the site's own pages ask. The first Portainer's id is `portainer`, and what's
+// under it is asked for by a longer address than these.
+const INTEGRATION = "/api/monitor/(?!(?:action|discovery|palette|test)(?:/|$))[^/]+";
+
 const READ: RegExp[] = [
   /^\/api\/status$/,
   /^\/api\/status\/history$/,
   /^\/api\/status\/history\/[^/]+$/,
   /^\/api\/status\/badge\/[^/]+$/,
   /^\/api\/monitor$/,
-  /^\/api\/monitor\/(?!action$|test$|portainer$)[^/]+$/,
-  /^\/api\/monitor\/(?!action$|test$|portainer$)[^/]+\/history$/,
+  new RegExp(`^${INTEGRATION}$`),
+  new RegExp(`^${INTEGRATION}/history$`),
   /^\/api\/apps$/,
   /^\/api\/bookmarks$/,
 ];

@@ -58,6 +58,7 @@ here.
 
 ### Changed
 
+- **API tokens read what the API page lists, and no more.** An app's push address stays on the site's own pages, and restoring a backup answers with what it left out. An integration whose id is `portainer` can be read too.
 - **Members can have what's coming up on Sonarr and Radarr as a list** (#1487), on a card an admin has opened to them: those who may see the same episodes and films on the calendar. A visitor gets the card's figures. An episode has its name there too.
 - **Every page starts in the same place** (#1426): Status, Weather, the calendar, Reading, Media, My account, Notifications and the Help share their margins and the size of their title, on a phone and on a wide screen.
 - **Some 800 more icons to pick from** (#1370): those the icon set has only as a PNG, such as Ghost, Code Server, Organizr and Wireshark. An app named after one gets it, in setup, an import and discovery too.

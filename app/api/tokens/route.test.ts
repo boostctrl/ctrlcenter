@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import * as YAML from "js-yaml";
+import { appInputSchema } from "@/lib/schema";
 import { useScratchConfig, request, adminSession, memberSession, staleSession, latestAuditEntry } from "@/lib/testing/routes";
 
 // Personal API tokens (#538): making and revoking them, and what one can
@@ -90,6 +91,14 @@ describe("making and revoking tokens", () => {
 });
 
 describe("using a token", () => {
+  it("lists an app with no push address, which the admin's own pages have", async () => {
+    await config.createApp(appInputSchema.parse({ name: "Backup", url: "", checkType: "push", private: true }));
+    const listed = async (as: Parameters<typeof request>[1]) => ((await (await apps(request("/api/apps", as))).json()) as { name: string; pushToken: string }[]).find((x) => x.name === "Backup");
+    expect((await listed({ session: admin }))?.pushToken).not.toBe("");
+    const { token } = await (await make({ name: "a" }, admin)).json();
+    expect(await listed(bearer(token))).toMatchObject({ name: "Backup", pushToken: "" });
+  });
+
   it("reads as its account: an admin's sees every app, a member's what is shared with it", async () => {
     const adminToken = (await (await make({ name: "a" }, admin)).json()).token;
     expect((await apps(request("/api/apps", bearer(adminToken)))).status).toBe(200);
