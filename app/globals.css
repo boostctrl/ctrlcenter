@@ -3075,7 +3075,15 @@ h3,
   .widget-sized:not(.look-fill-none.look-borderless) > section > .glass-card:has(> .card-scroll) {
     display: flex;
     flex-direction: column;
+    /* Never `hidden` where it can be helped: a box that's hidden can still be
+       scrolled by a field coming into view, and what's only for a screen
+       reader in the rows, which is placed by the card, gave it room to be. The
+       card stood half empty then, with no way back (#1438). */
     overflow: hidden;
+    /* Asked for by name, or the build leaves the line above out. */
+    @supports (overflow: clip) {
+      overflow: clip;
+    }
     > .card-scroll {
       --fade: min(2.5rem, 30%);
       display: flex;
