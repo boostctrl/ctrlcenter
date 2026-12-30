@@ -426,20 +426,22 @@ function named(all: string[]): LiteNamed {
   return { names, more: all.length - names.length };
 }
 
-// Everything it watches (the definition's `listed`), in the service's order:
-// none of it where nothing there has a name (Uptime Kuma's page, not read).
+// Everything it watches (the definition's `listed`): what's wrong first, and
+// the rest in the service's order. None of it where nothing there has a name
+// (Uptime Kuma's page, not read).
+const PLACE: Partial<Record<string, number>> = { down: 0, warn: 1 };
 function listAll({ listed }: LiteDefinition, replies: Record<string, unknown>): NonNullable<LitePage["listed"]>["rows"] {
   if (!listed || !answered(listed, replies)) return [];
   const steps = parseLitePath(listed.path);
   if ("error" in steps) return [];
   const is = listed.is.map(({ where, ...state }) => ({ test: parseTest(where), ...state }));
   const patterns = [listed.names].flat();
-  return readPath(replies[listed.from], steps).flatMap((v) => {
-    const name = nameOf(patterns, partOf(v), PAGE_NAME_MAX);
-    if (name === null) return [];
+  const rows = readPath(replies[listed.from], steps).map((v) => {
     const state = is.find(({ test }) => !("error" in test) && passes(test, v));
-    return [{ name, says: state?.says ?? "Not checked yet", tone: state?.tone ?? "muted" }];
+    return { name: nameOf(patterns, partOf(v), PAGE_NAME_MAX), says: state?.says ?? "Not checked yet", tone: state?.tone ?? ("muted" as const) };
   });
+  if (!rows.some((r) => r.name)) return [];
+  return rows.map((r) => ({ ...r, name: r.name || "Without a name" })).sort((a, b) => (PLACE[a.tone] ?? 2) - (PLACE[b.tone] ?? 2));
 }
 
 type Which = NonNullable<LiteDefinition["health"][number]["which"]>;

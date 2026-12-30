@@ -35,4 +35,17 @@ export const healthchecks = defineLite({
     { from: "checks", path: "$.checks[*]", reduce: "count", where: '.status == "down"', test: "> 0", says: "{n} {check is|checks are} down", names: "{name}" },
     { from: "checks", path: "$.checks[*]", reduce: "count", where: '.status == "grace"', test: "> 0", says: "{n} {check is|checks are} late", names: "{name}", warn: true },
   ],
+  listed: {
+    title: "Checks",
+    from: "checks",
+    path: "$.checks[*]",
+    names: "{name}",
+    is: [
+      { where: '.status == "up"', says: "Up", tone: "up" },
+      { where: '.status == "down"', says: "Down", tone: "down" },
+      { where: '.status == "grace"', says: "Late", tone: "warn" },
+      { where: '.status == "new"', says: "New", tone: "muted" },
+      { where: '.status == "paused"', says: "Paused", tone: "muted" },
+    ],
+  },
 });

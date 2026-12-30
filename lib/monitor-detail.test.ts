@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getServiceDetail } from "./monitor-detail";
 import { getMonitorSnapshot } from "./monitor";
+import { recordSnapshot, resetHistory } from "./monitor-history";
 import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
 import type { GluetunSnapshot } from "./services/gluetun";
@@ -310,6 +311,30 @@ describe("a lighter integration's page", () => {
     await getMonitorSnapshot([gatus()], false);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(await page({ alertOn: ["health"] })).toMatchObject({ alerts: true });
+  });
+
+  // Every line flat, its charts were the figures again.
+  it("says whether its last day has anything to draw", async () => {
+    vi.useFakeTimers();
+    try {
+      answers(true);
+      const says = async (...before: [minutesAgo: number, up: number][]) => {
+        resetHistory();
+        vi.setSystemTime(Date.now() + 10 * 60_000);
+        for (const [minutes, up] of before)
+          recordSnapshot("checks", "gatus", { fields: [["Up", up], ["Endpoints", 1]].map(([label, number]) => ({ label, value: String(number), number })) }, Date.now() - minutes * 60_000);
+        return (await page())!.overTime;
+      };
+      // One reading, its own: that more are being collected is said there.
+      expect(await says()).toBe(true);
+      expect(await says([5, 0])).toBe(false);
+      expect(await says([5, 1])).toBe(true);
+      expect(await says([600, 0], [300, 0])).toBe(false);
+      expect(await says([600, 1], [300, 0])).toBe(true);
+    } finally {
+      resetHistory();
+      vi.useRealTimers();
+    }
   });
 
   // #1442: which providers rest is asked for by the page, and only then.

@@ -14,7 +14,8 @@ health rule a `well`, the sentence it reads when all's well, unless its `says`
 is a count that reads right at 0; and say which ones it found, by `names` where
 the card's own answer has them, or by `which` where only another request does,
 which the page alone then makes. What a figure counts that's routine goes in
-`noted`.
+`noted`, and what it watches by name (a monitor, an endpoint), with how each is,
+in `listed`.
 
 **Every one is checked against its real service**, so a misreading of its
 documentation can't hide in both its definition and its sample data. Its

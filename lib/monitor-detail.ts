@@ -23,6 +23,10 @@ import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
 import { alertsStanding } from "./integration-alerts";
 import { withLiteWhich, type LitePage, type LiteSnapshot } from "./services/lite";
+import { LITE_CATALOG, type LiteServiceId } from "./services/catalog";
+import { fieldKey } from "./services/catalog/schema";
+import { hasMoved } from "@/components/monitor/glances";
+import { historyOf, loadHistory, type HistoryRange } from "./monitor-history";
 import { log, errorReason } from "./log";
 import { globalSingleton } from "./singleton";
 
@@ -53,6 +57,8 @@ export type DetailResultFor<K extends ServiceId> = {
   // conditions that are on, and what those say of it now.
   alertsOn?: string[];
   standing?: string[];
+  // Of a lighter one: whether its last day has something to draw.
+  overTime?: boolean;
 };
 
 // The discriminated union over every type, so switching on `service` narrows
@@ -111,6 +117,21 @@ async function litePage(integration: Integration, entry: MonitorEntry): Promise<
   return whole;
 }
 
+// Whether a lighter one's last day has something to draw, or is yet to have two
+// readings: with every line flat, its charts were the figures above them again
+// (#1442). By the hour until there's a day to go by, as the page shows it.
+async function moved(id: string, type: LiteServiceId): Promise<boolean> {
+  await loadHistory();
+  const keys = LITE_CATALOG[type].fields.filter((f) => f.format !== "since").map((f) => fieldKey(f.label));
+  const over = (range: HistoryRange) => {
+    const { series } = historyOf(id, range);
+    return keys.map((key) => (series[key] ?? []).filter((v) => v !== null)).filter((values) => values.length > 1);
+  };
+  const day = over("day");
+  const lines = day.length > 0 ? day : over("hour");
+  return lines.length === 0 || lines.some(hasMoved);
+}
+
 // Fetch one configured integration's detail, by id (its Monitor URL, #300).
 // Returns null when there's no such integration or it isn't configured (the
 // page 404s); an unreachable one resolves to a result carrying the error,
@@ -144,7 +165,7 @@ export async function getServiceDetail(
     const [entry] = await getMonitorSnapshot([integration], actionsEnabled, { waitMs: LITE_WAIT_MS });
     const alerts = alertConditionsOn(integration).includes(LITE_HEALTH_CONDITION);
     const page = await litePage(integration, entry);
-    return { ...base, data: page ? { ...entry.data, page } : entry.data, error: entry.error, ...(entry.readAt ? { readAt: entry.readAt } : {}), alerts } as DetailResult;
+    return { ...base, data: page ? { ...entry.data, page } : entry.data, error: entry.error, ...(entry.readAt ? { readAt: entry.readAt } : {}), alerts, overTime: await moved(id, integration.type) } as DetailResult;
   }
   const resolved = { ...resolveIntegration(integration), ...(openUrl ? { openUrl } : {}) };
   const fingerprint = serviceFingerprint(integration);

@@ -136,7 +136,7 @@ function renderBody(result: DetailResult, refresh: () => void): ReactNode {
       return result.data && <GluetunDetail data={result.data} />;
     // Every lighter integration's, made from its definition (#1442).
     default:
-      return result.data && <LiteDetail service={result.service} data={result.data} alerts={result.alerts} />;
+      return result.data && <LiteDetail service={result.service} data={result.data} alerts={result.alerts} overTime={result.overTime} />;
   }
 }
 

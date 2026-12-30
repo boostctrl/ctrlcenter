@@ -217,8 +217,9 @@ const health = z.object({
 //   noted  — what the service says that's routine, and one of its figures
 //            counts ("Warnings 2"): in its health there, good to know, as a
 //            rule's `news` is, and never on its card nor in an alert.
-//   listed — everything it watches, by name and how each is, for one opened to
-//            see which there are. `is`: the first a thing passes says how.
+//   listed — everything it watches, by name and how each is, what's wrong
+//            first, for one opened to see which there are. `is`: the first a
+//            thing passes says how.
 const noted = z.object({ ...measure, test, says: z.string().min(1).max(80), names: names.optional(), which: which.optional() });
 const listed = z.object({
   title: z.string().min(1).max(24),

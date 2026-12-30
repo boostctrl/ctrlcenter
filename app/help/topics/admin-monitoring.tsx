@@ -359,10 +359,12 @@ export function Integrations() {
           it checks in words, with everything a problem is about rather than
           the first three, and what the service says that&apos;s routine.
           Which torrents errored in Deluge, which providers rest in Bazarr and
-          which alerts Netdata raised are asked for when you open it. Under
-          them are the last 24 hours, or the last
-          hour: a chart of each figure that moved, and a line for those that
-          hardly did. <strong>Open</strong> at its top leads to the service
+          which alerts Netdata raised are asked for when you open it. Uptime
+          Kuma&apos;s, Gatus&apos;s and Healthchecks&apos; list each check and
+          how it is, those that are down first. Once something has moved, the
+          last 24 hours, or the last hour, are under that: a chart of each
+          figure that did, and a line for those that hardly did.{" "}
+          <strong>Open</strong> at its top leads to the service
           itself; Caddy and the node exporter have nothing there to open. The
           full integrations are the ones people live in, with their lists,
           the detail and, for some, actions.

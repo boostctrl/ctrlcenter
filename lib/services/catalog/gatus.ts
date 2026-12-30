@@ -41,4 +41,14 @@ export const gatus = defineLite({
       names: ["{group}/{name}", "{name}"],
     },
   ],
+  listed: {
+    title: "Endpoints",
+    from: "statuses",
+    path: "$[*]",
+    names: ["{group}/{name}", "{name}"],
+    is: [
+      { where: ".results[-1].success == true", says: "Up", tone: "up" },
+      { where: ".results[-1].success == false", says: "Failing", tone: "down" },
+    ],
+  },
 });

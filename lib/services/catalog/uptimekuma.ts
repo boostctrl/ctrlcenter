@@ -46,4 +46,18 @@ export const uptimekuma = defineLite({
       says: "{n} {monitor is|monitors are} down",
     },
   ],
+  // Its numbers for each are in its source (src/util.ts): 2 while it tries one
+  // again before calling it down, 3 in a maintenance window.
+  listed: {
+    title: "Monitors",
+    from: "beats",
+    path: "$.heartbeatList.*[-1]",
+    names: "{name}",
+    is: [
+      { where: ".status == 1", says: "Up", tone: "up" },
+      { where: ".status == 0", says: "Down", tone: "down" },
+      { where: ".status == 2", says: "Pending", tone: "warn" },
+      { where: ".status == 3", says: "In maintenance", tone: "info" },
+    ],
+  },
 });

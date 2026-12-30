@@ -512,13 +512,16 @@ describe("what its page alone is given", () => {
     expect(page.noted).toEqual([{ rule: 0, text: "2 routine", names: [], more: 0 }]);
     expect(page.listed).toEqual({
       rows: [
-        { name: "a", says: "Up", tone: "up" },
         { name: "b", says: "Down", tone: "down" },
+        { name: "a", says: "Up", tone: "up" },
         { name: "c", says: "Not checked yet", tone: "muted" },
+        { name: "Without a name", says: "Up", tone: "up" },
       ],
       more: 0,
     });
     expect(mapLitePage(thing, { main: { routine: 0, all: [] } })).toEqual({ found: {}, noted: [] });
+    // Where their names come from didn't answer, none of them says anything.
+    expect(mapLitePage(thing, { main: { all: [{ up: true }, { up: false }] } }).listed).toBeUndefined();
   });
 
   it("names by another request only what a rule it's for found, and nothing where that didn't answer", () => {

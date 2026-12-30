@@ -27,11 +27,11 @@ const answers = (histories: Partial<Record<"hour" | "day", History["series"]>> =
   vi.stubGlobal("fetch", get);
   return get;
 };
-const show = (service: LiteServiceId, data: LiteSnapshot, alerts = false) =>
+const show = (service: LiteServiceId, data: LiteSnapshot, alerts = false, overTime = true) =>
   render(
     <MonitorIntegrationContext.Provider value="it">
       <MonitorLabelContext.Provider value={LITE_CATALOG[service].label}>
-        <LiteDetail service={service} data={data} alerts={alerts} />
+        <LiteDetail service={service} data={data} alerts={alerts} overTime={overTime} />
       </MonitorLabelContext.Provider>
     </MonitorIntegrationContext.Provider>
   );
@@ -62,7 +62,7 @@ describe("LiteDetail", () => {
   });
 
   it("says how long ago a moment was, and charts only the figures beside it (#1166)", async () => {
-    answers({ day: { applications: [4, 4, 4], clients: [3, 3, 3] } });
+    answers({ day: { applications: [100, 101, 101], clients: [3, 3, 3] } });
     show("gotify", reading("gotify", { newest: { messages: [{ date: "2026-12-30T09:00:00Z" }] }, applications: [{}, {}], clients: [{}] }, Date.UTC(2026, 11, 30, 12)));
     expect(screen.getByText("Last message").parentElement!.textContent).toBe("Last message3hago");
     await screen.findByText(/Nothing moved much/);
@@ -210,7 +210,50 @@ describe("LiteDetail", () => {
     expect(chart.getAttribute("aria-label")).toMatch(/^Speed: Down now .*; Up now /);
     expect(screen.getByRole("heading", { name: "Hardly moved in the last 24 hours" })).toBeDefined();
     const still = section("Over time").querySelector("dl")!;
-    expect([...still.children].map((el) => el.textContent)).toEqual(["Downloading2", "Torrents102, up 2"]);
+    // One that didn't move at all is above as it is (#1442's try-out: the
+    // figures were on the page twice).
+    expect([...still.children].map((el) => el.textContent)).toEqual(["Torrents102, up 2"]);
+  });
+
+  it("says so in a line where nothing moved, and has no charts where the server found none to draw", async () => {
+    answers({ day: { up: [7, 7, 7], monitors: [8, 8, 8], down: [1, 1, 1] } });
+    const data: LiteSnapshot = { fields: ["Up", "Monitors", "Down"].map((label) => ({ label, value: "1", number: 1 })), share: null, trouble: [] };
+    const { unmount } = show("uptimekuma", data);
+    await screen.findByText("Nothing moved in the last 24 hours.");
+    expect(section("Over time").querySelector("dl")).toBeNull();
+    unmount();
+    for (const service of ["uptimekuma", "pihole"] as const) {
+      const without = show(service, service === "pihole" ? { ...data, fields: data.fields.slice(0, 2) } : data, false, false);
+      expect(screen.queryByRole("region", { name: "Over time" }), service).toBeNull();
+      expect(section("Health")).toBeDefined();
+      without.unmount();
+    }
+  });
+
+  // Opened to see which there are: a count was all it said of those that were up.
+  it("lists each thing one watches and how it is, a dozen until asked", async () => {
+    answers();
+    const checks = (statuses: string[]) => reading("healthchecks", { checks: { checks: statuses.map((status, i) => ({ name: i === 1 ? "" : `job-${i}`, status })) } });
+    const { unmount } = show("healthchecks", checks(["up", "new", "paused", "grace", "down"]));
+    expect(rows("Checks")).toEqual(["job-4Down", "job-3Late", "job-0Up", "Without a nameNew", "job-2Paused"]);
+    unmount();
+    const many = show("healthchecks", checks(Array(30).fill("up")));
+    expect(rows("Checks")).toHaveLength(12);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show all 30" }));
+    expect(rows("Checks")).toHaveLength(30);
+    many.unmount();
+    const beats = { heartbeatList: Object.fromEntries([1, 0, 2, 3].map((status, id) => [id, [{ status: 1 }, { status }]])) };
+    const page = { publicGroupList: [{ monitorList: ["NAS", "Router", "Printer", "Backup"].map((name, id) => ({ id, name })) }] };
+    const uptime = show("uptimekuma", reading("uptimekuma", { beats, page }));
+    expect(rows("Monitors")).toEqual(["RouterDown", "PrinterPending", "NASUp", "BackupIn maintenance"]);
+    uptime.unmount();
+    // Its page, which has their names, wasn't read.
+    const nameless = show("uptimekuma", reading("uptimekuma", { beats }));
+    expect(screen.queryByRole("region", { name: "Monitors" })).toBeNull();
+    nameless.unmount();
+    const at = (name: string, group: string, results: object[]) => ({ key: name, name, group, results });
+    show("gatus", reading("gatus", { statuses: [at("Site", "", [{ success: true }]), at("Router", "Home", [{ success: false }]), at("New", "", [])] }));
+    expect(rows("Endpoints")).toEqual(["Home/RouterFailing", "SiteUp", "NewNot checked yet"]);
   });
 
   // Added a moment ago, its day is empty for the first half hour.
