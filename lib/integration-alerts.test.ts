@@ -99,6 +99,7 @@ describe("a lite integration's health", () => {
   // One with two rules that alerts at once (#1162).
   const read = CONDITION_READERS.speedtest!.health as (d: LiteSnapshot, ctx?: ReaderContext) => ConditionReading | null;
   const ctx = { integration: { type: "speedtest" as const }, known: () => true };
+  const of = (type: "healthchecks" | "caddy" | "pihole"): ReaderContext => ({ integration: { type }, known: () => true });
   const snap = (over: Partial<LiteSnapshot>): LiteSnapshot => ({ fields: [], share: null, trouble: [], ...over });
 
   it("names each tripped rule, and leaves an unread one alone", () => {
@@ -136,6 +137,17 @@ describe("a lite integration's health", () => {
     expect(read(snap({ trouble: [held] }), ctx)!.items.size).toBe(0);
   });
 
+  // #1443: "resolved: Blocking was off" was read twice.
+  it("says how it is now where a rule is about one state", () => {
+    const pihole = read(snap({}), of("pihole"))!.gone!;
+    expect(pihole("Blocking is off", "rule-0")).toBe("resolved: Blocking is on");
+    expect(read(snap({}), ctx)!.gone!("The last speed test failed: Timed out", "rule-0")).toBe("resolved: The last speed test didn't fail");
+    // Off, and then not starting: the other rule on it still stands.
+    const failed = read(snap({ trouble: [{ rule: 1, text: "Blocking failed to start" }] }), of("pihole"))!.gone!;
+    expect(failed("Blocking is off", "rule-0")).toBe("resolved: Blocking was off, though blocking failed to start");
+    expect(read(snap({}), of("caddy"))!.gone!("2 upstreams are down: a, b", "rule-1")).toBe("resolved: 2 upstreams were down: a, b");
+  });
+
   it("is no reading when none of its rules could be read", () => {
     expect(read(snap({ unread: [0, 1] }), ctx)).toBeNull();
   });
@@ -145,7 +157,7 @@ describe("a lite integration's health", () => {
   it("says a count that grows, and what's still wrong when a rule clears", () => {
     let state = new Map<string, HealthState>();
     const step = (trouble: LiteSnapshot["trouble"]) => {
-      const { next, events } = evaluateHealth(state, [{ integration: "hc", condition: "health", reading: read(snap({ trouble }), ctx)! }], 2);
+      const { next, events } = evaluateHealth(state, [{ integration: "hc", condition: "health", reading: { ...read(snap({ trouble }), of("healthchecks"))!, holdMs: 0 } }], 2);
       state = next;
       return events.map((e) => `${e.type} ${e.detail}`);
     };
@@ -166,7 +178,7 @@ describe("a lite integration's health", () => {
   it("says resolved once, and what's still wrong once, when rules clear together", () => {
     let state = new Map<string, HealthState>();
     const step = (trouble: LiteSnapshot["trouble"]) => {
-      const { next, events } = evaluateHealth(state, [{ integration: "c", condition: "health", reading: read(snap({ trouble }), ctx)! }], 1);
+      const { next, events } = evaluateHealth(state, [{ integration: "c", condition: "health", reading: { ...read(snap({ trouble }), of("caddy"))!, holdMs: 0 } }], 1);
       state = next;
       return mergeEvents(events);
     };
@@ -176,16 +188,16 @@ describe("a lite integration's health", () => {
     step([reload, upstream, blocking]);
     expect(step([blocking])).toEqual([
       expect.objectContaining({
-        detail: "resolved: Its last config reload failed; 1 upstream was down, though blocking is off",
-        headline: "resolved: Its last config reload failed and 1 more, though blocking is off",
-        facts: [{ label: "Cleared", value: "Its last config reload failed\n1 upstream was down, though blocking is off" }],
+        detail: "resolved: Its last config reload worked; 1 upstream was down, though blocking is off",
+        headline: "resolved: Its last config reload worked and 1 more, though blocking is off",
+        facts: [{ label: "Cleared", value: "Its last config reload worked\n1 upstream was down, though blocking is off" }],
       }),
     ]);
     step([reload, upstream]);
     expect(step([])).toEqual([
       expect.objectContaining({
-        detail: "resolved: Its last config reload failed; 1 upstream was down",
-        facts: [{ label: "Cleared", value: "Its last config reload failed\n1 upstream was down" }],
+        detail: "resolved: Its last config reload worked; 1 upstream was down",
+        facts: [{ label: "Cleared", value: "Its last config reload worked\n1 upstream was down" }],
       }),
     ]);
   });

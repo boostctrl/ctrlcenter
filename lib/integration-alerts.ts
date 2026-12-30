@@ -153,6 +153,16 @@ const wasSo = (warned: string): string => {
   return [sentence.replace(/\b(?:isn't|is|are|has|have|says|needs?)(?![\w'])/g, (w) => PAST[w]), ...names].join(": ");
 };
 const saidSo = (warned: string): string => `${RESOLVED}“${warned}”`;
+// Or how it is now, where a rule is about one state and not a count (#1443):
+// "Resolved: Blocking is on" says it at a glance, where "Blocking was off"
+// was read twice. Unless another rule on the same thing still finds it wrong.
+function wellNow(type: ServiceId | undefined, item: string | undefined, tripped: LiteSnapshot["trouble"]): string | null {
+  const rules = type && SERVICE_META[type].lite ? LITE_CATALOG[type as LiteServiceId].health : [];
+  const rule = item === undefined ? undefined : rules[Number(item.slice("rule-".length))];
+  if (!rule || rule.reduce === "count") return null;
+  const well = sayWell(rule);
+  return tripped.some((t) => rules[t.rule] && sayWell(rules[t.rule]) === well) ? null : well;
+}
 
 // Sonarr's and Radarr's failing health checks. They carry no id, so each is
 // known by its message; one that goes away has passed.
@@ -292,7 +302,7 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
         { bad: true, text: namedRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing ? { holdMs: 0 } : {}) },
       ])
     ),
-    gone: (warned, item, back) => `${RESOLVED}${wasSo(warned)}${alsoBack(item, back)}${though}`,
+    gone: (warned, item, back) => `${RESOLVED}${wellNow(ctx?.integration.type, item, d.trouble) ?? wasSo(warned)}${alsoBack(item, back)}${though}`,
     goneLead: RESOLVED,
     ...(though ? { goneTail: though } : {}),
     ...(unread.size > 0 ? { unread: (item: string) => unread.has(item) } : {}),
