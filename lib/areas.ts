@@ -78,6 +78,55 @@ export function joinedOnPhone<R extends { widget: string }>(phone: readonly R[] 
   return [...rest.slice(0, last + 1), ...phone.filter((r) => joining.has(r.widget)), ...rest.slice(last + 1)];
 }
 
+// A card in a section, or, for null, in none.
+export function inArea<T extends Placed>(card: T, area: string | null): T {
+  const { area: _was, ...rest } = card;
+  void _was;
+  return (area ? { ...rest, area } : rest) as T;
+}
+
+// Cards into a section, after those it has, or out of theirs to right after
+// it: the section stays where it was.
+export function movedToArea<T extends Placed>(cards: readonly T[], moves: (card: T) => boolean, area: string | null): T[] {
+  const list = [...cards];
+  const moving = list.filter((w) => moves(w) && (w.area ?? null) !== area);
+  for (const w of area ? moving : moving.toReversed()) {
+    const from = list.indexOf(w);
+    list.splice(from, 1);
+    const beside = (x: T) => x.area === (area ?? w.area);
+    const shown = list.findLastIndex((x) => beside(x) && !x.hidden);
+    const last = shown < 0 ? list.findLastIndex(beside) : shown;
+    list.splice(last < 0 ? from : last + 1, 0, inArea(w, area));
+  }
+  return list;
+}
+
+// A layout after a change, as it's kept (#829): each section's cards together,
+// and none without a card. On a phone with an arrangement of its own, a card
+// that joined a section goes beside the section's others there.
+type Arranged<T> = { sections: T[]; phone?: { widget: string; hidden?: boolean }[]; areas?: Area[] };
+export function settledAreas<T extends Placed, L extends Arranged<T>>(prev: L, next: L, idOf: (card: T) => string): L {
+  const sections = gathered(next.sections);
+  const areas = areasUsed(next.areas, sections);
+  let phone = next.phone;
+  if (phone && phone === prev.phone && next.sections !== prev.sections) {
+    const was = new Map(prev.sections.map((w) => [idOf(w), w.area]));
+    for (const { id } of areas ?? []) {
+      const inIt = sections.filter((w) => w.area === id);
+      const joining = new Set(inIt.filter((w) => was.has(idOf(w)) && was.get(idOf(w)) !== id).map(idOf));
+      if (joining.size > 0) phone = joinedOnPhone(phone, joining, new Set(inIt.map(idOf).filter((w) => !joining.has(w))));
+    }
+  }
+  const { areas: _areas, ...rest } = next;
+  void _areas;
+  return {
+    ...rest,
+    sections: inKnownAreas(sections, areas),
+    ...(areas ? { areas } : {}),
+    ...(phone ? { phone } : {}),
+  } as L;
+}
+
 // A new section's id: random, so one made later never takes up what a device
 // remembers of one that's gone. crypto.randomUUID is only there over HTTPS.
 export function newAreaId(taken: readonly { id: string }[] = []): string {

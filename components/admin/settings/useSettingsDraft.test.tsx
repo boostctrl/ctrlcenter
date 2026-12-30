@@ -126,3 +126,31 @@ describe("a change stored as a save is about to go out", () => {
     expect(sent).toMatchObject([{ theme: { design: "flat", font: "lora" } }]);
   });
 });
+
+// A board's sections go with a save where they're not what the page had, and
+// are left out where they are, as another page may have changed them (#1313).
+describe("a board's sections in a save", () => {
+  const areas = [{ id: "s", title: "Films" }];
+  const sections = [{ widget: "news", type: "feed", area: "s" }];
+
+  it("sends them for a board not stored yet, and then only once they change", async () => {
+    vi.useFakeTimers();
+    const sent: { layout: { areas?: unknown; phone?: unknown } }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => (sent.push(JSON.parse(String(init?.body)).upsert[0]), Response.json({}))));
+    const { result } = renderHook(() => useSettingsDraft(settingsSchema.parse({}), [newInstance("feed", "news")], [], [], []));
+    const change = async (edit: () => void) => {
+      act(edit);
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      return sent.at(-1)!.layout;
+    };
+    const { layout } = boardSchema.parse({ id: "x", name: "x", layout: { sections, areas } });
+    expect((await change(() => {
+      result.current.addBoard("Films");
+      result.current.updateBoardLayout("films", () => layout);
+    })).areas).toEqual(areas);
+    expect(await change(() => result.current.updateBoardRows("films", (rows) => rows.map((r) => ({ ...r, span: 6 }))))).not.toHaveProperty("areas");
+    expect((await change(() => result.current.updateBoardLayout("films", (l) => ({ ...l, areas: [{ id: "s", title: "Cinema" }] })))).areas).toEqual([{ id: "s", title: "Cinema" }]);
+    expect(sent).toHaveLength(3);
+    expect(sent.every((b) => !("phone" in b.layout))).toBe(true);
+  });
+});

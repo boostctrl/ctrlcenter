@@ -137,8 +137,14 @@ export function useSettingsDraft(
     const asSent = (b: Board) => ({ ...meta(b), layout: b.layout });
     const item = (b: Board, withLayout: boolean) => ({
       ...meta(b),
-      ...(withLayout ? { layout: { sections: b.layout.sections, was: had(b.id) } } : {}),
+      ...(withLayout ? { layout: { sections: b.layout.sections, ...own(b), was: had(b.id) } } : {}),
     });
+    // A phone's list and the sections only where they're not what the page had:
+    // left out, what's stored stays. A board not stored yet has none there.
+    const own = ({ id, layout }: Board) => {
+      const other = (key: "phone" | "areas") => (had(id) ?? [{} as Board["layout"]]).some((l) => !sameValue(l[key], layout[key]));
+      return { ...(other("phone") && { phone: layout.phone ?? null }), ...(other("areas") && { areas: layout.areas ?? null }) };
+    };
     const before = new Map(savedBoards.current.map((b) => [b.id, b]));
     const had = (id: string) => {
       const layouts = [before.get(id), unsureBoards.current.find((b) => b.id === id)].flatMap((b) => b?.layout ?? []);
@@ -328,11 +334,11 @@ export function useSettingsDraft(
     setBoards(change);
   };
   // Change one board's placed widgets: their order, width, and whether each
-  // shows. Saved with the boards.
+  // shows, or its sections with them (#1313). Saved with the boards.
+  const updateBoardLayout = (boardId: string, update: (layout: Board["layout"]) => Board["layout"]) =>
+    setBoards((bs) => bs.map((b) => (b.id === boardId ? { ...b, layout: update(b.layout) } : b)));
   const updateBoardRows = (boardId: string, update: (rows: Row[]) => Row[]) =>
-    setBoards((bs) =>
-      bs.map((b) => (b.id === boardId ? { ...b, layout: { ...b.layout, sections: update(b.layout.sections) } } : b))
-    );
+    updateBoardLayout(boardId, (layout) => ({ ...layout, sections: update(layout.sections) }));
 
   // Board management (#298): add, rename, reorder, set visibility, delete.
   // Deleting a board takes only its arrangement; the widget instances it
@@ -496,6 +502,7 @@ export function useSettingsDraft(
     adoptBoards,
     holdBoards,
     updateBoardRows,
+    updateBoardLayout,
     integrations,
     updateIntegration,
     addIntegration,

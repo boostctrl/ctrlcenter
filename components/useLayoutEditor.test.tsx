@@ -607,7 +607,7 @@ describe("the phone's view (#828)", () => {
     act(() => result.current.setDevice("phone"));
     act(() => result.current.toggleWidgetHidden("notes-1"));
     act(() => result.current.setDevice("wide"));
-    act(() => result.current.placeNew({ id: "copy", type: "notes", span: 8, hidden: true }, "notes-1", true));
+    act(() => result.current.placeCopies([{ row: { id: "copy", type: "notes", span: 8, hidden: true }, of: "notes-1", after: "notes-1" }]));
     act(() => result.current.placeNew({ id: "new", type: "notes", span: 8, hidden: true }, "notes-1"));
     expect(phoneOf(result.current.layout)).toBe("-notes-1 new -copy apps-1");
   });

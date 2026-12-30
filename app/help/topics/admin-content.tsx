@@ -841,7 +841,9 @@ export function Boards() {
             were in; a width like <strong>½</strong>, or an edge you drag, sets
             them all the same, <strong>+</strong> and <strong>−</strong>{" "}
             change each from its own size, and{" "}
-            <strong>Hide</strong> hides them all. <strong>Undo</strong> takes
+            <strong>Hide</strong> hides them all. Their{" "}
+            <strong>More</strong> copies them all, moves them to the top or
+            the end, or puts them in a section. <strong>Undo</strong> takes
             it back in one go, and <Kbd>Esc</Kbd> deselects them.
           </li>
           <li>
@@ -867,7 +869,9 @@ export function Boards() {
             in it, so the editor offers it no height.
           </li>
           <li>
-            <strong>The More menu</strong> in a card&apos;s toolbar adds{" "}
+            <strong>The More menu</strong> in a card&apos;s toolbar has{" "}
+            <strong>Move to top</strong> and <strong>Move to end</strong>, a
+            long way at once on a big board. It adds{" "}
             <strong>space on any side</strong> (above, below, or beside a
             card sharing its row), sets <strong>cards per row</strong> for
             the app and bookmark grids, hides the card&apos;s heading, and
@@ -929,8 +933,10 @@ export function Boards() {
           <strong>Shown</strong> switch takes it off the board or puts it
           back; press a widget (in the list or in the picture) and its
           settings open in place, saved as you type, with a look of its own
-          under <strong>Look</strong> and its width under{" "}
+          under <strong>Look</strong> and its width and section under{" "}
           <strong>Placement</strong>; drag the rows to reorder. A
+          section&apos;s title is over its rows, to type over, with a menu
+          that moves it, has it start closed or takes it apart. A
           widget&apos;s menu has <strong>Remove widget</strong>, which
           takes it away from every board with its content.
         </P>
@@ -946,8 +952,7 @@ export function Boards() {
             others).
           </li>
           <li>
-            Press <strong>More</strong>, or <strong>Section</strong> with
-            several selected, then <strong>New section</strong>.
+            Press <strong>More</strong>, then <strong>New section</strong>.
           </li>
           <li>
             Type its title and press <strong>Done</strong>.

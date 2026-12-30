@@ -27,7 +27,7 @@ import {
   type PhoneRow,
   type SpaceSide,
 } from "@/lib/layout";
-import { NEW_AREA_TITLE, areasUsed, gathered, inKnownAreas, joinedOnPhone, newAreaId, type Area } from "@/lib/areas";
+import { NEW_AREA_TITLE, areasUsed, gathered, inArea, movedToArea, newAreaId, settledAreas, type Area } from "@/lib/areas";
 import { MAX_HAD, PAGE_KEYS, keepOver, mergeArrangements, over, pageKept, pageNewer, pageOf, type Arrangement, type PageLayout } from "@/lib/layout-merge";
 import { sameValue } from "@/lib/same-value";
 import { isLargeNow, isPhoneNow, useIsLarge, useIsPhone } from "./useIsLarge";
@@ -70,37 +70,7 @@ let nextOnPhone = false;
 // `hidden` for one it leaves out, and none the board doesn't show.
 const cardsOn = (device: Device, l: EditableLayout): LayoutWidget[] => (device === "phone" ? phoneWidgets(l.sections, l.phone) : l.sections);
 
-// A layout after a change, as it's kept (#829): each section's cards together,
-// and none without a card. On a phone with an arrangement of its own, a card
-// that joined a section goes beside the section's others there.
-function settled(prev: EditableLayout, next: EditableLayout): EditableLayout {
-  const sections = gathered(next.sections);
-  const areas = areasUsed(next.areas, sections);
-  let phone = next.phone;
-  if (phone && phone === prev.phone && next.sections !== prev.sections) {
-    const was = new Map(prev.sections.map((w) => [w.id, w.area]));
-    for (const { id } of areas ?? []) {
-      const inIt = sections.filter((w) => w.area === id);
-      const joining = new Set(inIt.filter((w) => was.has(w.id) && was.get(w.id) !== id).map((w) => w.id));
-      if (joining.size > 0) phone = joinedOnPhone(phone, joining, new Set(inIt.filter((w) => !joining.has(w.id)).map((w) => w.id)));
-    }
-  }
-  const { areas: _areas, ...rest } = next;
-  void _areas;
-  return {
-    ...rest,
-    sections: inKnownAreas(sections, areas),
-    ...(areas ? { areas } : {}),
-    ...(phone ? { phone } : {}),
-  };
-}
-
-// A card in a section, or, for null, in none.
-export function inArea(w: LayoutWidget, area: string | null): LayoutWidget {
-  const { area: _was, ...rest } = w;
-  void _was;
-  return area ? { ...rest, area } : rest;
-}
+const settled = (prev: EditableLayout, next: EditableLayout): EditableLayout => settledAreas(prev, next, (w: LayoutWidget) => w.id);
 
 const samePhone = (a: EditableLayout, b: EditableLayout) => sameValue(a.phone, b.phone);
 const sameRows = (a: EditableLayout, b: EditableLayout) => sameValue(a.sections, b.sections);
@@ -328,7 +298,8 @@ export function useLayoutEditor({
     setSelection((s) => {
       if (s.every((id) => now.sections.some((w) => w.id === id))) return s;
       const kept = s.filter((id) => now.sections.some((w) => w.id === id));
-      const from = was.sections[was.sections.findIndex((w) => w.id === s.at(-1)) - 1]?.id;
+      // Past the other copies, when there were several (#1313).
+      const from = was.sections.slice(0, Math.max(0, was.sections.findIndex((w) => w.id === s.at(-1)))).findLast((w) => now.sections.some((x) => x.id === w.id))?.id;
       return kept.length > 0 || !from ? kept : [from];
     });
   }, []);
@@ -600,8 +571,9 @@ export function useLayoutEditor({
   }
   const stepTo = useCallback((kind: "undo" | "redo", to: EditableLayout) => {
     const from = latestRef.current;
-    const screen = lookAt(from, to);
+    // First, as it goes by which were selected.
     letGo(from, to);
+    const screen = lookAt(from, to);
     // As they were when they were hidden, with their controls.
     const back = shownAgain(cardsOn(screen, from), cardsOn(screen, to));
     if (back && back.area === undefined) setSelection(back.ids);
@@ -626,8 +598,8 @@ export function useLayoutEditor({
   function revertLayout() {
     const was = latestRef.current;
     mutateLayout(entryRef.current, true);
-    keepShown(entryRef.current);
     letGo(was, entryRef.current);
+    keepShown(entryRef.current);
   }
   function resetLayout() {
     // The home board: the stock arrangement over the stock instances, with
@@ -656,19 +628,7 @@ export function useLayoutEditor({
   // Cards into a section (#829), after those it has, or out of theirs to right
   // after it: the section stays where it was.
   const setCardsArea = (ids: readonly string[], area: string | null) =>
-    mutateLayout((prev) => {
-      const list = [...prev.sections];
-      const moving = list.filter((w) => ids.includes(w.id) && (w.area ?? null) !== area);
-      for (const w of area ? moving : moving.toReversed()) {
-        const from = list.indexOf(w);
-        list.splice(from, 1);
-        const beside = (x: LayoutWidget) => x.area === (area ?? w.area);
-        const shown = list.findLastIndex((x) => beside(x) && !x.hidden);
-        const last = shown < 0 ? list.findLastIndex(beside) : shown;
-        list.splice(last < 0 ? from : last + 1, 0, inArea(w, area));
-      }
-      return { ...prev, sections: list };
-    });
+    mutateLayout((prev) => ({ ...prev, sections: movedToArea(prev.sections, (w) => ids.includes(w.id), area) }));
   // A new section of these cards, where the first of them is.
   const makeArea = (ids: readonly string[]): string => {
     const id = newAreaId(latestRef.current.areas);
@@ -689,18 +649,21 @@ export function useLayoutEditor({
   };
   // A card new to the board, after another or at the end: on a wide screen,
   // and on a phone beside the same one where it's arranged on its own. A copy
-  // of one a phone leaves out is left out too.
-  const placeNew = (row: LayoutWidget, after: string | null, copy = false) =>
-    mutateLayout((prev) => {
-      const put = <T,>(list: T[], at: number, item: T) => [...list.slice(0, at), item, ...list.slice(at)];
-      const rest = prev.sections.filter((w) => w.id !== row.id);
-      const at = rest.findIndex((w) => w.id === after);
-      // After a card of a section it's in the section too (#829).
-      const next = { ...prev, sections: put(rest, at < 0 ? rest.length : at + 1, inArea({ ...row, hidden: false }, rest[at]?.area ?? null)) };
-      const there = (prev.phone ?? []).findIndex((r) => r.widget === after);
-      if (prev.phone && there >= 0) next.phone = put(prev.phone, there + 1, copy ? { ...prev.phone[there], widget: row.id } : { widget: row.id });
-      return next;
-    });
+  // (`of`) of one a phone leaves out is left out too.
+  const withNew = (prev: EditableLayout, row: LayoutWidget, after: string | null, of?: string): EditableLayout => {
+    const put = <T,>(list: T[], at: number, item: T) => [...list.slice(0, at), item, ...list.slice(at)];
+    const rest = prev.sections.filter((w) => w.id !== row.id);
+    const at = rest.findIndex((w) => w.id === after);
+    // After a card of a section it's in the section too (#829).
+    const next = { ...prev, sections: put(rest, at < 0 ? rest.length : at + 1, inArea({ ...row, hidden: false }, rest[at]?.area ?? null)) };
+    const there = (prev.phone ?? []).findIndex((r) => r.widget === after);
+    if (prev.phone && there >= 0) next.phone = put(prev.phone, there + 1, { ...prev.phone.find((r) => r.widget === of), widget: row.id });
+    return next;
+  };
+  const placeNew = (row: LayoutWidget, after: string | null) => mutateLayout((prev) => withNew(prev, row, after));
+  // Copies, one step to undo.
+  const placeCopies = (made: readonly { row: LayoutWidget; of: string; after: string }[]) =>
+    mutateLayout((prev) => made.reduce((l, { row, of, after }) => withNew(l, row, after, of), prev));
   // Per-widget edits match on the instance id, so two widgets of a type stay
   // independent.
   const editWidget = (key: string, edit: (w: LayoutWidget) => LayoutWidget) =>
@@ -1037,6 +1000,7 @@ export function useLayoutEditor({
     },
     resetPhone,
     placeNew,
+    placeCopies,
     setCardsArea,
     makeArea,
     editArea,
@@ -1051,6 +1015,7 @@ export function useLayoutEditor({
     selectedId,
     selection,
     select: setSelectedId,
+    selectAll: setSelection,
     toggleSelected,
     doneEditing,
     leaveEditing,

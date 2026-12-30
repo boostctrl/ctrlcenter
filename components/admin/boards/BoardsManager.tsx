@@ -8,6 +8,7 @@ import { isBlank } from "@/lib/board-rows";
 import { waitsForCards } from "@/lib/nav";
 import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, placeChosen, type CardAudience, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
+import { MAX_AREAS, newAreaId } from "@/lib/areas";
 import { templateLooks } from "@/lib/board-template-plan";
 import { BOARD_TEMPLATES, TILE_VIEWERS, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
 import { defaultSpanFor, withoutWidgets, type LayoutWidget, type WidgetType } from "@/lib/layout";
@@ -31,7 +32,7 @@ import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { useFeedHealth } from "../FeedHealth";
 import { createBoard as storeBoard, createWidget, deleteWidget, saveWidget } from "../settingsApi";
-import { DragGrip, Hint, MaxLengthNote, Switch, ToggleRow, controlClasses, fieldLabelClasses } from "../ui";
+import { DragGrip, Hint, MaxLengthNote, SelectField, Switch, ToggleRow, controlClasses, fieldLabelClasses } from "../ui";
 import { useReorder, dropIndicatorClass } from "../useReorder";
 import { INSTANCE_GROUPS } from "../settings/widgets";
 import CardLookPreview from "../settings/widgets/CardLookPreview";
@@ -43,6 +44,8 @@ import RowMenu from "../editor/RowMenu";
 import { editInAddress, useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
 import { LIST_SPAN } from "@/lib/widgets/list-span";
+import { SectionHeading, SectionTitleField } from "./SectionParts";
+import { canMoveSection, withNewSection, withSection, withSectionClosed, withSectionMoved, withSectionTitle, withoutSection } from "./sections";
 import { WIDTHS, boardRows, landing, listShows, listTooNarrow, rowLine, shownElsewhere, typeLabel, statusShows, visibilityOf, visitorsHome, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
 
 // The Boards & widgets page (#588): a board at a time, as a small picture of
@@ -65,9 +68,12 @@ const NOTHING: Partial<Record<WidgetType, string>> = {
   mediaFilms: MEDIA_PAGES,
 };
 
+// The Section choice's own, which no section's id is.
+const NEW_SECTION = "+";
+
 export default function BoardsManager({ initialEdit, initialBoard }: { initialEdit?: string; initialBoard?: string }) {
   const { draft: d, groupsState, items, themePacks, permissions } = useAdmin();
-  const { boards, widgets, savedBoardIds, updateBoardRows, updateBoard, moveBoard, removeBoard, addBoard, adoptWidgets, adoptBoards, holdBoards } = d;
+  const { boards, widgets, savedBoardIds, updateBoardRows, updateBoardLayout, updateBoard, moveBoard, removeBoard, addBoard, adoptWidgets, adoptBoards, holdBoards } = d;
   const toast = useToast();
   const confirm = useConfirm();
   const router = useRouter();
@@ -280,8 +286,15 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     setBoardId(id);
   }
 
-  const sectionOf = (w: LayoutWidget) => board.layout.areas?.find((a) => a.id === w.area);
-  const lineOf = (w: LayoutWidget) => {
+  const areas = board.layout.areas ?? [];
+  const sectionOf = (w: LayoutWidget) => areas.find((a) => a.id === w.area);
+  const nameSection = (id: string) => (title: string) => updateBoardLayout(board.id, (l) => withSectionTitle(l, id, title));
+  const putIn = (id: string, area: string) => {
+    const made = newAreaId(areas);
+    updateBoardLayout(board.id, (l) => (area === NEW_SECTION ? withNewSection(l, id, made) : withSection(l, id, area || null)));
+  };
+  // In the list, a section's own heading says that it starts closed.
+  const lineOf = (w: LayoutWidget, listed = false) => {
     const section = sectionOf(w);
     const instance = editedWidgets.find((i) => i.id === w.id);
     return rowLine(
@@ -291,7 +304,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       visibilityOf(instance, mediaCards, permissions),
       weatherAhead(instance) ?? statusShows(instance, groupsState.groups) ?? listShows(instance, w),
       board.layout.phone?.some((r) => r.widget === w.id && r.hidden),
-      section && `${section.title}${section.collapsed ? ", which starts closed" : ""}`,
+      section && `${section.title}${section.collapsed && !listed ? ", which starts closed" : ""}`,
       instance !== undefined && isBlank(instance, items.apps, items.bookmarks)
     );
   };
@@ -339,6 +352,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     // By the latest draft, so an editor's batched row changes compose (#163).
     const patch = (p: InstancePatch<WidgetInstance>) => editor.update((prev) => applyInstancePatch(prev, p));
     const custom = !WIDTHS.some((x) => x.span === row.span);
+    const section = sectionOf(row);
     const service = w.type === "integration" ? d.integrations.find((i) => i.id === w.integration) : undefined;
     const whoSees = <WhoSeesCard w={w} boards={shownElsewhere(w.id, boards, "")} onChange={(visibility) => patch({ visibility })} />;
     return (
@@ -462,7 +476,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           {
             id: "placement",
             label: "Placement",
-            summary: row.hidden ? `Not on ${name}` : `${widthLabel(row.span)} width`,
+            summary: row.hidden ? `Not on ${name}` : `${widthLabel(row.span)} width${section ? `, in ${section.title}` : ""}`,
             content: (
               <>
                 <ToggleRow
@@ -498,13 +512,30 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                     onChange={(span) => updateBoardRows(board.id, (list) => withSpan(list, row.id, row.type, Number(span)))}
                   />
                   <Hint>
-                    {custom ? `${widthLabel(row.span)}, set on the board. ` : ""}For its exact size, height, place and section, use{" "}
+                    {custom ? `${widthLabel(row.span)}, set on the board. ` : ""}For its exact size, height and place, use{" "}
                     <Link href={`${href}?edit=1`} className="underline underline-offset-2 hover:text-ink-80">
                       Arrange on the board
                     </Link>
                     .
                   </Hint>
                 </div>
+                {!row.hidden && (
+                  <SelectField
+                    label="Section"
+                    hint="A title over some of the board's widgets, which then move, hide and fold as one."
+                    value={row.area ?? ""}
+                    onChange={(e) => putIn(row.id, e.target.value)}
+                  >
+                    <option value="">None</option>
+                    {areas.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.title}
+                      </option>
+                    ))}
+                    {areas.length < MAX_AREAS && <option value={NEW_SECTION}>New section</option>}
+                  </SelectField>
+                )}
+                {!row.hidden && section && <SectionTitleField key={section.id} section={section} onTitle={nameSection(section.id)} />}
               </>
             ),
           },
@@ -931,33 +962,50 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       </section>
 
       <section aria-label="Widgets" data-editor-host className="glass-card @container flex flex-col p-2 [--surface-lift:0px]">
-        {shown.map((w, index) =>
-          w.id === openId ? (
-            <div key={w.id}>{editorNode}</div>
-          ) : (
-            <WidgetRow
-              key={w.id}
-              w={w}
-              label={widgetLabels[w.id]}
-              line={lineOf(w)}
-              boardName={name}
-              flash={editor.flashId === w.id}
-              dragProps={editing ? {} : handlers(index)}
-              gripProps={editing ? null : grip(index)}
-              indicator={`${dropIndicatorClass(index, { dragIndex, overIndex, dropEdge })} ${dragIndex === index ? "opacity-50" : ""}`}
-              onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
-              onShown={(on) => setShown(w, on)}
-              actions={[
-                { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
-                { label: "Move up", onSelect: () => place(w.id, index - 1), disabled: editing || !canMove(index, index - 1) },
-                { label: "Move down", onSelect: () => place(w.id, index + 1), disabled: editing || !canMove(index, index + 1) },
-                { label: w.area ? "Move to section top" : "Move to top", onSelect: () => place(w.id, 0), disabled: editing || !canMove(index, 0) },
-                { label: w.area ? "Move to section end" : "Move to end", onSelect: () => place(w.id, shown.length - 1), disabled: editing || !canMove(index, shown.length - 1) },
-                { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
-              ]}
-            />
-          )
-        )}
+        {shown.map((w, index) => {
+          const section = w.area !== shown[index - 1]?.area ? sectionOf(w) : undefined;
+          return (
+            <Fragment key={w.id}>
+              {section && (
+                <SectionHeading
+                  section={section}
+                  onTitle={nameSection(section.id)}
+                  actions={[
+                    { label: "Move up", onSelect: () => updateBoardLayout(board.id, (l) => withSectionMoved(l, shown, section.id, -1)), disabled: editing || !canMoveSection(shown, section.id, -1) },
+                    { label: "Move down", onSelect: () => updateBoardLayout(board.id, (l) => withSectionMoved(l, shown, section.id, 1)), disabled: editing || !canMoveSection(shown, section.id, 1) },
+                    { label: section.collapsed ? "Start open" : "Start closed", onSelect: () => updateBoardLayout(board.id, (l) => withSectionClosed(l, section.id, !section.collapsed)) },
+                    { label: "Ungroup", onSelect: () => updateBoardLayout(board.id, (l) => withoutSection(l, section.id)) },
+                  ]}
+                />
+              )}
+              {w.id === openId ? (
+                <div>{editorNode}</div>
+              ) : (
+                <WidgetRow
+                  w={w}
+                  label={widgetLabels[w.id]}
+                  line={lineOf(w, true)}
+                  boardName={name}
+                  flash={editor.flashId === w.id}
+                  dragProps={editing ? {} : handlers(index)}
+                  gripProps={editing ? null : grip(index)}
+                  // Those of a section in under its title.
+                  indicator={`${dropIndicatorClass(index, { dragIndex, overIndex, dropEdge })} ${dragIndex === index ? "opacity-50" : ""} ${w.area ? "@[30rem]:ml-4" : ""}`}
+                  onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
+                  onShown={(on) => setShown(w, on)}
+                  actions={[
+                    { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
+                    { label: "Move up", onSelect: () => place(w.id, index - 1), disabled: editing || !canMove(index, index - 1) },
+                    { label: "Move down", onSelect: () => place(w.id, index + 1), disabled: editing || !canMove(index, index + 1) },
+                    { label: w.area ? "Move to section top" : "Move to top", onSelect: () => place(w.id, 0), disabled: editing || !canMove(index, 0) },
+                    { label: w.area ? "Move to section end" : "Move to end", onSelect: () => place(w.id, shown.length - 1), disabled: editing || !canMove(index, shown.length - 1) },
+                    { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
+                  ]}
+                />
+              )}
+            </Fragment>
+          );
+        })}
         {rest.length > 0 && <ListHeading>Not on this board</ListHeading>}
         {rest.map(offBoard)}
         {spare.length > 0 && (

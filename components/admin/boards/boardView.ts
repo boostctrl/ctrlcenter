@@ -75,12 +75,17 @@ export function withPlace(rows: Row[], shown: readonly { id: string; area?: stri
   if (from === to) return rows;
   order.splice(from, 1);
   order.splice(to, 0, id);
+  return inOrder(rows, order, new Set([id]));
+}
+
+// The rows with the shown ones in this order, `moved` those that went anywhere.
+export function inOrder(rows: Row[], order: readonly string[], moved: ReadonlySet<string>): Row[] {
   const byId = new Map(rows.map((r) => [r.widget, r]));
   const known = new Set(order);
   const next = order.flatMap((w) => byId.get(w) ?? []);
   rows.forEach((r, i) => {
     if (r.hidden || known.has(r.widget)) return;
-    const before = rows.slice(0, i).findLast((p) => !p.hidden && p.widget !== id);
+    const before = rows.slice(0, i).findLast((p) => !p.hidden && !moved.has(p.widget));
     next.splice(before ? next.indexOf(before) + 1 : 0, 0, r);
   });
   return [...next, ...rows.filter((r) => r.hidden && !known.has(r.widget))];

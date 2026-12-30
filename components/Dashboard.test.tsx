@@ -1809,6 +1809,68 @@ describe("Dashboard's editor with several cards selected", () => {
     expect(selected()).toBe("b");
   });
 
+  // #1313: on a long board it was a step at a time, or a drag of seconds.
+  it("sends a card straight to the top or the end, and several with it", () => {
+    render(ui());
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(card("c"));
+    press("Move to top");
+    expect(order()).toBe("cabd");
+    expect(said()).toBe("Card c moved to position 1 of 4");
+    expect(screen.getByRole("button", { name: "Move to top" })).toHaveProperty("disabled", true);
+    press("Move to end");
+    expect(order()).toBe("abdc");
+    press("Undo");
+    expect(order()).toBe("cabd");
+    // Ones apart, in the order they're in.
+    fireEvent.click(card("b"), { shiftKey: true });
+    press("Move to end");
+    expect(order()).toBe("adcb");
+    expect(said()).toBe("2 cards moved to positions 3 to 4 of 4");
+    press("Move to end");
+    expect(said()).toBe("2 cards are already at the end");
+    press("Move to top");
+    expect(order()).toBe("cbad");
+  });
+
+  // #1313: one at a time, each time selected again.
+  it("copies several cards after the last of them, in one step to undo", async () => {
+    const { duplicateWidget, deleteWidget } = await import("./admin/settingsApi");
+    vi.mocked(duplicateWidget).mockImplementation(async (id) => ({ id: id === "a" ? "e" : "f", type: "notes", title: `Card ${id}`, content: id }));
+    vi.mocked(deleteWidget).mockClear();
+    const both = { ...withCopy, instances: { ...withCopy.instances, f: { type: "notes", title: "Card c", content: "c" } }, names: { ...withCopy.names, f: "Card c 2" } } as unknown as HomeData;
+    render(ui(both));
+    fireEvent.click(card("a"));
+    fireEvent.click(card("c"), { shiftKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    await act(async () => {});
+    expect(order()).toBe("abcefd");
+    expect(said()).toBe("Copies of 2 cards added after them");
+    // The copies are the ones selected.
+    expect(selected()).toBe("ef");
+    expect(document.activeElement?.getAttribute("data-widget-id")).toBe("f");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await act(async () => {});
+    expect(order()).toBe("abcd");
+    expect(vi.mocked(deleteWidget).mock.calls.map(([id]) => id)).toEqual(["e", "f"]);
+    // Back to one they were of.
+    expect(selected()).toBe("c");
+  });
+
+  it("keeps the copies it made when the rest can't be, and says how many", async () => {
+    const { duplicateWidget } = await import("./admin/settingsApi");
+    vi.mocked(duplicateWidget)
+      .mockReset()
+      .mockResolvedValueOnce({ id: "e", type: "notes", title: "Card a", content: "a" })
+      .mockRejectedValueOnce(new Error("At most 64 widgets"));
+    render(ui(withCopy));
+    fireEvent.click(card("a"));
+    fireEvent.click(card("b"), { shiftKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Copied 1 of 2. At most 64 widgets");
+    expect(order()).toBe("abecd");
+  });
+
   it("says why a card couldn't be copied", async () => {
     const { duplicateWidget } = await import("./admin/settingsApi");
     vi.mocked(duplicateWidget).mockRejectedValue(new Error("At most 64 widgets"));

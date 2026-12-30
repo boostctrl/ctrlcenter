@@ -245,6 +245,7 @@ function frameProps(overrides: Partial<Parameters<typeof WidgetFrame>[0]> = {}) 
     onDuplicate: vi.fn(),
     onAnnounce: vi.fn(),
     onMove: vi.fn(),
+    onMoveTo: () => {},
     onSpan: vi.fn(),
     onCards: vi.fn(),
     onHeight: vi.fn(),

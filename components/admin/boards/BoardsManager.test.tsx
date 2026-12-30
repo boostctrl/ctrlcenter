@@ -157,7 +157,8 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     const sections = home.layout.sections.map((row) => (["favorites", "apps"].includes(row.widget) ? { ...row, area: "s" } : row));
     mount(undefined, undefined, [{ ...home, layout: { sections, areas: [{ id: "s", title: "Yours", collapsed: true }] } }, ...rest]);
     expect(document.querySelector("[data-block-area]")!.textContent).toBe("Yours · starts closed");
-    expect(screen.getAllByText(/in Yours, which starts closed/)).toHaveLength(2);
+    expect(screen.getAllByText("Starts closed")).toHaveLength(1);
+    expect(screen.getAllByText(/ · in Yours\b/)).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "More for Applications" }));
     expect(screen.queryByRole("menuitem", { name: "Move to top" })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Move to section top" }));
@@ -165,6 +166,71 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     await user.click(screen.getByRole("button", { name: "More for Applications" }));
     expect(screen.getByRole("menuitem", { name: "Move to section end" })).toBeTruthy();
   });
+
+  // #1313: the page said which section a widget is in, and couldn't change it.
+  it("puts a widget in a section, new or not, and out again, and sends the sections with it", async () => {
+    const user = userEvent.setup();
+    mount();
+    const layout = () => (to("/api/boards").at(-1)?.body as { upsert?: { layout?: { sections: { widget: string; area?: string }[]; areas?: unknown } }[] })?.upsert?.[0]?.layout;
+    const placement = async (name: string) => {
+      // The last, after the picture's.
+      await user.click(screen.getAllByRole("button", { name: `Edit ${name}` }).at(-1)!);
+      await user.click(screen.getByRole("tab", { name: /^Placement/ }));
+      return screen.getByRole<HTMLSelectElement>("combobox", { name: "Section" });
+    };
+    const close = () => user.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    let choice = await placement("Applications");
+    expect([...choice.options].map((o) => o.textContent)).toEqual(["None", "New section"]);
+    await user.selectOptions(choice, "New section");
+    screen.getByRole("tab", { name: /^Placement\s*.*, in New section/ });
+    const title = screen.getAllByRole("textbox", { name: "Section title" }).at(-1)!;
+    await user.clear(title);
+    await user.type(title, "Media{Enter}");
+    await waitFor(() => expect(layout()?.areas).toEqual([{ id: expect.stringMatching(/^s-/), title: "Media" }]), { timeout: 4000 });
+    const { id } = (layout()!.areas as { id: string }[])[0];
+    expect(layout()!.sections.find((r) => r.widget === "apps")?.area).toBe(id);
+    await close();
+    // Another joins it, after what it has.
+    choice = await placement("Favorites");
+    await user.selectOptions(choice, "Media");
+    expect(blocks()).toEqual(["greeting", "apps", "favorites", "notes"]);
+    // Out again, both of them, and it's gone.
+    await user.selectOptions(choice, "None");
+    await close();
+    await user.selectOptions(await placement("Applications"), "None");
+    await waitFor(() => expect(layout()?.areas).toBeNull(), { timeout: 4000 });
+    expect(screen.queryByRole("textbox", { name: "Section title" })).toBeNull();
+  }, 20_000);
+
+  it("names a section over its widgets, moves it whole, and has it start closed or taken apart", async () => {
+    const user = userEvent.setup();
+    const [home, ...rest] = config.boards;
+    const sections = home.layout.sections.map((row) => (["favorites", "apps"].includes(row.widget) ? { ...row, area: "s" } : row));
+    mount(undefined, undefined, [{ ...home, layout: { sections, areas: [{ id: "s", title: "Yours" }] } }, ...rest]);
+    const title = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Section title" });
+    const press = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: /^More for the .* section$/ }));
+      await user.click(screen.getByRole("menuitem", { name }));
+    };
+    // One emptied is what it was.
+    await user.clear(title());
+    await user.tab();
+    expect(title().value).toBe("Yours");
+    await user.clear(title());
+    await user.type(title(), "Mine{Enter}");
+    expect(screen.getAllByText(/in Mine/).length).toBeGreaterThan(1);
+    await press("Move down");
+    expect(blocks()).toEqual(["greeting", "notes", "favorites", "apps"]);
+    await user.click(screen.getByRole("button", { name: "More for the Mine section" }));
+    expect(screen.getByRole("menuitem", { name: "Move down" })).toHaveProperty("disabled", true);
+    await user.keyboard("{Escape}");
+    await press("Start closed");
+    screen.getByText("Starts closed");
+    await waitFor(() => expect((to("/api/boards").at(-1)?.body as { upsert: { layout: { areas: unknown } }[] }).upsert[0].layout.areas).toEqual([{ id: "s", title: "Mine", collapsed: true }]), { timeout: 4000 });
+    await press("Ungroup");
+    expect(screen.queryByRole("textbox", { name: "Section title" })).toBeNull();
+    expect(blocks()).toEqual(["greeting", "notes", "favorites", "apps"]);
+  }, 20_000);
 
   it("lists the board's widgets in page order, then the ones it doesn't show", () => {
     mount();

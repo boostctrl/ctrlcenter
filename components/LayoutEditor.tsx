@@ -392,6 +392,7 @@ export function WidgetFrame({
   problem,
   onAnnounce,
   onMove,
+  onMoveTo,
   onSpan,
   onCards,
   onHeight,
@@ -458,7 +459,8 @@ export function WidgetFrame({
   onAdding: (on: boolean) => void;
   // `add`: beside what's selected already, or no longer.
   onSelect: (key: string, add?: boolean) => void;
-  // A copy of it, right after it (#830).
+  // A copy of it, right after it (#830), or of each of them when several are
+  // selected, together after the last (#1313).
   onDuplicate: (key: string) => void;
   // Why it can't be copied, when the site has all of its kind it can; and
   // what went wrong when it was tried.
@@ -469,6 +471,8 @@ export function WidgetFrame({
   // of, once that has stopped changing (useAnnouncer).
   onAnnounce: (message: string, of?: string) => void;
   onMove: (from: number, to: number) => void;
+  // To the top or the end of the board, or of its section.
+  onMoveTo: (end: "top" | "end") => void;
   onSpan: (key: string, span: number, from?: number) => void;
   onCards: (key: string, cards: number | undefined) => void;
   onHeight: (key: string, height: number | undefined) => void;
@@ -646,6 +650,47 @@ export function WidgetFrame({
   }
 
   const space = widget.space ?? {};
+  // What one card's menu and several's both have. The menu goes with a press,
+  // as it's over the cards that change; the keyboard's left on its button.
+  const shut = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const menu = e.currentTarget.closest("details");
+    if (menu) menu.open = false;
+    menu?.querySelector("summary")?.focus();
+  };
+  const duplicate = (
+    <button
+      type="button"
+      disabled={!!cantCopy || copying}
+      onClick={() => onDuplicate(key)}
+      title={cantCopy ?? (many ? "Add a copy of each after them, with the same settings" : `Add a copy of ${label} after it, with the same settings`)}
+      className={`${toolBtn} disabled:opacity-40`}
+    >
+      Duplicate
+    </button>
+  );
+  // Straight to an end (#1313): on a long board it was a step at a time, or a
+  // drag of several seconds. Which of several are at one is the board's to say.
+  const within = widget.area ? "section " : "";
+  const toEnds = (
+    <div className="flex flex-wrap gap-1.5">
+      {([["top", 0], ["end", count - 1]] as const).map(([name, at]) => (
+        <button
+          key={name}
+          type="button"
+          disabled={!many && index === at}
+          onClick={(e) => {
+            shut(e);
+            moved.current = "buttons";
+            onMoveTo(name);
+          }}
+          className={`${toolBtn} disabled:opacity-40`}
+        >
+          Move to {within}
+          {name}
+        </button>
+      ))}
+    </div>
+  );
   const heightStepper = (
     <StepGroup
       title="Card height — or drag the bottom edge; taller than the content adds breathing room, content widgets scroll."
@@ -679,6 +724,11 @@ export function WidgetFrame({
             <button type="button" aria-pressed={adding} onClick={() => onAdding(!adding)} className={toolBtn}>
               {adding ? "Done selecting" : "Select more"}
             </button>
+            {problem && (
+              <span role="alert" className="basis-full text-status-down">
+                {problem}
+              </span>
+            )}
           </>
         ) : problem ? (
           <span role="alert" className="text-status-down">
@@ -746,30 +796,27 @@ export function WidgetFrame({
         </button>
       )}
       {sizes && heightStepper}
-      {many && sections && (
-        <MoreMenu up={!isLarge} label="Section">
+      {many && (
+        <MoreMenu up={!isLarge}>
+          <div className="flex gap-1.5">{duplicate}</div>
+          {toEnds}
           {sections}
         </MoreMenu>
       )}
       {!many && (
       <MoreMenu up={!isLarge}>
         <div className="flex gap-1.5">
-          <button type="button" disabled={!!cantCopy || copying} onClick={() => onDuplicate(key)} title={cantCopy ?? `Add a copy of ${label} after it, with the same settings`} className={`${toolBtn} disabled:opacity-40`}>
-            Duplicate
-          </button>
+          {duplicate}
           {!adding && (
             <button type="button" onClick={(e) => {
-              // The menu goes, as on a phone it's over the cards to press;
-              // the keyboard's left on its button, not dropped to the page.
-              const menu = e.currentTarget.closest("details");
-              if (menu) menu.open = false;
-              menu?.querySelector("summary")?.focus();
+              shut(e);
               onAdding(true);
             }} title={`Select other cards too, to ${onPhone ? "move or hide" : "move, resize or hide"} them together`} className={toolBtn}>
               Select more
             </button>
           )}
         </div>
+        {toEnds}
         {!onPhone && (
         <div className="flex flex-col gap-1.5">
           <span className="text-[10px] tracking-wide text-ink-60 section-label">Space around card</span>
@@ -842,11 +889,18 @@ export function WidgetFrame({
               ? `Hide the ${together} cards from the page (they move to the tray below)`
               : `Hide ${label} from the page (it moves to the tray below)`
         }
-        className={toolBtn}
+        // In a phone's bar it takes what the row has left, and at least its first
+        // word's room, the rest of it going out of sight below that: on a narrow
+        // phone, or at large text, it put the button on a row of its own (#1313).
+        className={`${toolBtn} ${onPhone && !isLarge ? "max-w-max min-w-0 flex-[1_1_calc(2.2em+1.125rem)]" : ""}`}
       >
-        {/* The rest unseen where it would put the button on a row of its own
-            (#1313). */}
-        Hide{onPhone && <> <span className="max-[374px]:sr-only">on phones</span></>}
+        {onPhone ? (
+          <span className="flex h-[1lh] flex-wrap justify-center gap-x-[0.25em] overflow-hidden">
+            <span>Hide</span> <span className="whitespace-nowrap">on phones</span>
+          </span>
+        ) : (
+          "Hide"
+        )}
       </button>
     </FrameToolbar>
   );
@@ -945,12 +999,13 @@ export function WidgetFrame({
           hung under the card's edge rather than over its content (#1207):
           it was said only to a screen reader, which has it from the card's
           description, so this one is hidden from it. Not for a press or a
-          tap, which focus-visible leaves out. */}
+          tap, which focus-visible leaves out. Over the next card's name tag,
+          which covered the end of it on a narrow screen (#1313). */}
       {!placeholder && (
         <span
           aria-hidden
           data-key-hint
-          className="pointer-events-none absolute top-full left-3 z-20 mt-1.5 hidden max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-violet-600 px-2 py-1 text-[11px] leading-4 text-white shadow-sm group-focus-visible/frame:flex"
+          className="pointer-events-none absolute top-full left-3 z-[21] mt-1.5 hidden max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-violet-600 px-2 py-1 text-[11px] leading-4 text-white shadow-sm group-focus-visible/frame:flex"
         >
           {drag ? (
             <span>
@@ -1341,7 +1396,9 @@ function FrameToolbar({
       {/* As wide as the controls and no wider, wrapping within that: on one
           line it pushed the bar past the window's edge. */}
       {note && <div className="flex w-0 min-w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-ink-70">{note}</div>}
-      <div className={`flex flex-wrap items-center gap-1.5 ${docked ? "pb-0.5" : ""}`}>
+      {/* Closer together on the narrowest phones, whose row four of them at
+          large text just missed (#1313). */}
+      <div className={`flex flex-wrap items-center gap-1.5 ${docked ? "pb-0.5 max-[374px]:gap-1 max-[374px]:[&>button]:px-1.5 max-[374px]:[&>details>summary]:px-1.5" : ""}`}>
         {/* The card's own tag has its name too, on a screen too narrow for both. */}
         {docked && named && !nameOver && <span className="max-w-full min-w-0 truncate pr-1 font-medium text-ink-80 max-[374px]:hidden">{label}</span>}
         {children}

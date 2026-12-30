@@ -26,7 +26,7 @@ import {
 } from "@/lib/layout";
 import { focusWhereLost } from "./focusWhereLost";
 import { bringIntoSight, showAbove } from "./inSight";
-import { isLargeNow, useIsLarge } from "./useIsLarge";
+import { isLargeNow, useIsLarge, useIsPhone } from "./useIsLarge";
 import { ChipGroup } from "./ChipGroup";
 import { useEditMode } from "./EditMode";
 import { livePace, useLiveTiles } from "./useLiveTiles";
@@ -51,7 +51,7 @@ import { VISITOR_ID, readPlace } from "@/lib/what-they-see";
 import { createWidget, duplicateWidget } from "./admin/settingsApi";
 import { forWhom, keptBack } from "./admin/boards/boardView";
 import { gatherAt, placeAmong, stepTogether } from "./moveTogether";
-import { MAX_AREAS, flowOf, gathered, type Area, type FlowItem } from "@/lib/areas";
+import { MAX_AREAS, flowOf, gathered, inArea, type Area, type FlowItem } from "@/lib/areas";
 import { AreaFrame } from "./AreaFrame";
 import { AppServices } from "./FoldedApps";
 import { BoardSection, type SectionHolds } from "./BoardSection";
@@ -65,7 +65,7 @@ import { useKeepPlace } from "./useKeepPlace";
 import { PREPACKED_SCRIPT, prepackScript } from "./packGrid";
 import { useAnnouncer } from "./useAnnouncer";
 import { useCopies } from "./useCopies";
-import { inArea, useLayoutEditor, type Device } from "./useLayoutEditor";
+import { useLayoutEditor, type Device } from "./useLayoutEditor";
 import { UndoGestureContext } from "./useUndoHistory";
 import { emptyReason as widgetEmptyReason, widgetDef } from "@/lib/widgets/defs";
 import type { HomeData } from "@/lib/widgets/data";
@@ -263,6 +263,7 @@ export default function Dashboard({
     switchBoard,
     resetPhone,
     placeNew,
+    placeCopies,
     setCardsArea,
     makeArea,
     editArea,
@@ -277,6 +278,7 @@ export default function Dashboard({
     selectedId,
     selection,
     select,
+    selectAll,
     toggleSelected,
     doneEditing,
     leaveEditing,
@@ -337,6 +339,8 @@ export default function Dashboard({
   // and the Tab key.
   const own = (layout.phone?.length ?? 0) > 0;
   const isLarge = useIsLarge(!own);
+  // In a phone's view, whether what it leaves out is beside it or under it.
+  const trayBeside = !useIsPhone();
   const phoneCards = phoneWidgets(layout.sections, layout.phone);
   // Whether the page is headed with the board's name (BoardPage), as one
   // without a greeting on this screen is.
@@ -561,14 +565,36 @@ export default function Dashboard({
       return;
     }
     const far = Math.abs(to - from) > 1 && places[to] && !mine(places[to]);
-    const next = far ? gatherAt(places, mine, from, to) : stepTogether(places, mine, back ? -1 : 1);
+    moveTogether(places, far ? gatherAt(places, mine, from, to) : stepTogether(places, mine, back ? -1 : 1), card, back);
+  }
+  // Those selected with a card, among its places in a new order.
+  function moveTogether(places: FlowItem<LayoutWidget>[], next: FlowItem<LayoutWidget>[], card: LayoutWidget, back: boolean) {
+    const count = together(card);
+    const where = card.area ? ` in ${titleOf(card.area)}` : "";
     if (next.every((i, at) => i === places[at])) {
       announce(`${count} cards are already at the ${back ? "start" : "end"}${where}`);
       return;
     }
-    const at = next.findIndex(mine) + 1;
+    const at = next.findIndex((i) => i.area === null && isSelected(i.cards[0])) + 1;
     announce(`${count} cards moved to positions ${at} to ${at + count - 1} of ${places.length}${where}`);
     arrange(next, card.area, isSelected);
+  }
+  // Straight to the top or the end (#1313), of its section for one in one.
+  function moveToEnd(card: LayoutWidget, end: "top" | "end") {
+    const back = end === "top";
+    const places = placesIn(card.area);
+    const count = together(card);
+    if (count === 1) return moveCard(card, places.findIndex((i) => i.cards.includes(card)), back ? 0 : places.length - 1);
+    const mine = (i: FlowItem<LayoutWidget>) => i.area === null && isSelected(i.cards[0]);
+    const members = places.filter(mine);
+    // Some in a section and some not go where this one does.
+    if (members.length < count) {
+      if (phoneView) return moveWithSections(count, back, true);
+      const last = back ? places[0].cards[0] : places.at(-1)!.cards.at(-1)!;
+      return dropAt(liveWidgets.indexOf(card), liveWidgets.indexOf(last), card.area ?? null);
+    }
+    const rest = places.filter((i) => !mine(i));
+    moveTogether(places, back ? [...members, ...rest] : [...rest, ...members], card, back);
   }
   // On a phone they can't come together, as what's in a section is the
   // board's to say: each section with one of them goes along whole.
@@ -731,7 +757,7 @@ export default function Dashboard({
   // Held over the tray, where that's beside the cards (#1313): there's no slot
   // for it among them. Under them, the tray would come up from under the
   // pointer as they close up.
-  const leaving = phoneView && isLarge && cardDrag !== null && cardDrag.overTray && cardDrag.from !== null;
+  const leaving = phoneView && trayBeside && cardDrag !== null && cardDrag.overTray && cardDrag.from !== null;
   const displayFlow = flowOf(displayCells, (c) => c.widget);
   const draggedCell = cardDrag?.kind === "card" ? cells.find((c) => c.widget.id === cardDrag.id) : undefined;
   // A card held over somewhere its own cell isn't: in another section, or out
@@ -868,29 +894,38 @@ export default function Dashboard({
   }
 
   // A copy of a card, right after it and as large (#830), selected in its
-  // place. Undo takes it off the board and deletes it (useCopies).
+  // place; or of each card selected with it, in their order after the last of
+  // them, or of those in its section (#1313). Undo takes them off the board and
+  // deletes them (useCopies).
   async function duplicate(id: string) {
-    const from = layout.sections.find((w) => w.id === id);
-    if (!from || copying) return;
-    let made;
+    const card = layout.sections.find((w) => w.id === id);
+    if (!card || copying) return;
+    const of = together(card) > 1 ? selectedLive : [card];
+    const made: { row: LayoutWidget; of: string; after: string }[] = [];
+    const last = new Map(of.map((w) => [w.area, w.id]));
+    let why = "";
     setCopying(true);
-    try {
-      made = await duplicateWidget(id);
-    } catch (e) {
-      const why = e instanceof Error ? e.message : "Couldn't copy the widget";
-      setCopyError({ id, why });
-      return;
-    } finally {
-      setCopying(false);
+    for (const from of of) {
+      try {
+        const copy = await duplicateWidget(from.id);
+        const row: LayoutWidget = { ...from, id: copy.id };
+        copies.add(row, copy);
+        made.push({ row, of: from.id, after: last.get(from.area)! });
+        last.set(from.area, row.id);
+      } catch (e) {
+        why = e instanceof Error ? e.message : "Couldn't copy the widget";
+        break;
+      }
     }
-    setCopyError(null);
-    const row: LayoutWidget = { ...from, id: made.id };
-    copies.add(row, made);
-    placeNew(row, id, true);
-    announce(`Copy of ${labelFor(from)} added after it`);
+    setCopying(false);
+    const lead = made.at(-1)?.row.id;
+    setCopyError(why ? { id: lead ?? id, why: lead ? `Copied ${made.length} of ${of.length}. ${why}` : why } : null);
+    if (!lead) return;
+    placeCopies(made);
+    announce(of.length === 1 ? `Copy of ${labelFor(card)} added after it` : `Copies of ${made.length} cards added after them`);
     setAdding(false);
-    select(row.id);
-    setCopied(row.id);
+    selectAll(made.map(({ row }) => row.id));
+    setCopied(lead);
     router.refresh();
   }
   // Whether the widgets on other boards are unfolded, kept while there are none.
@@ -1345,6 +1380,7 @@ export default function Dashboard({
         previewClip={!!clip}
         fills={onTablet.fill}
         onMove={(from, to) => moveCard(widget, from, to)}
+        onMoveTo={(end) => moveToEnd(widget, end)}
         onSpan={setWidgetSpan}
         onCards={setWidgetCards}
         onHeight={setWidgetHeight}
@@ -1363,7 +1399,7 @@ export default function Dashboard({
         copying={copying}
         onSelect={selectCard}
         onDuplicate={(id) => void duplicate(id)}
-        cantCopy={full?.[widget.type]}
+        cantCopy={(together(widget) > 1 ? selectedLive : [widget]).map((w) => full?.[w.type]).find(Boolean)}
         problem={copyError?.id === widget.id ? copyError.why : undefined}
         onAnnounce={announce}
         onGrab={(e) => pointer.begin(e, widget.id, liveIds.indexOf(widget.id), null, { home: widget.area ?? null })}
@@ -1683,8 +1719,8 @@ export default function Dashboard({
         // A phone, with what it leaves out beside it, in reach however far
         // down the board is scrolled. A card's settings, when they're open,
         // are beside both where there's room (#1313).
-        <div data-drag-room className={`flex flex-col gap-12 lg:flex-row lg:items-start lg:gap-10 ${panelWidget ? "max-xl:lg:justify-center xl:justify-end xl:pr-[26rem]" : "lg:justify-center"}`}>
-          <div data-phone-outline className="md:mx-auto md:w-[390px] md:shrink-0 md:rounded-[2.5rem] md:border md:border-fg/20 md:px-6 md:py-8 lg:mx-0">
+        <div data-drag-room className={`flex flex-col gap-12 md:flex-row md:items-start md:gap-6 lg:gap-10 ${panelWidget ? "max-xl:lg:justify-center xl:justify-end xl:pr-[26rem]" : "lg:justify-center"}`}>
+          <div data-phone-outline className="md:w-[390px] md:shrink-0 md:rounded-[2.5rem] md:border md:border-fg/20 md:px-6 md:py-8">
             {displayCells.length === 0 &&
               (trayHere.length + trayAreas.length > 0 ? (
                 <p className="text-sm text-ink-60">Phones have no cards from this board. Show one, or drag it here.</p>
@@ -1693,8 +1729,11 @@ export default function Dashboard({
               ))}
             {grid}
           </div>
-          {/* A long one scrolls, clear of the editor's bar. */}
-          <div className="lg:sticky lg:top-6 lg:max-h-[calc(100dvh-8rem)] lg:w-80 lg:overflow-y-auto lg:overscroll-contain">{tray}</div>
+          {/* A long one scrolls, clear of the editor's bar, which on a tablet
+              has the picked card's controls in it. There it takes what's left
+              beside the phone: at the end of the page it was out of a drag's
+              reach (#1313). */}
+          <div className="md:sticky md:top-6 md:max-h-[calc(100dvh-16rem)] md:min-w-0 md:flex-1 md:overflow-y-auto md:overscroll-contain lg:max-h-[calc(100dvh-8rem)] lg:w-80 lg:flex-none">{tray}</div>
         </div>
       ) : (
         grid

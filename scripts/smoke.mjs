@@ -3011,7 +3011,7 @@ async function sectionsPhase(run) {
     const card = (id) => page.locator(`main .grid > [data-widget-id="${id}"]`);
     await card("sec-b").click();
     await card("sec-c").click({ modifiers: ["Shift"] });
-    await page.getByRole("toolbar", { name: /controls$/ }).locator("summary", { hasText: "Section" }).click();
+    await page.getByRole("toolbar", { name: /controls$/ }).locator("summary", { hasText: "More" }).click();
     await page.getByRole("button", { name: "New section" }).click();
     // Its title takes the keyboard, ready to be typed over.
     await page.waitForFunction(() => document.activeElement?.tagName === "INPUT", null, { timeout: 5_000 });

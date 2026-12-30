@@ -36,6 +36,7 @@ here.
 - **FreshRSS** (#1419), as a lighter integration: how many articles are unread, how many feeds it follows and how long ago the last article came in. It signs in with the API password from your FreshRSS profile.
 - **Navidrome** (#1419), as a lighter integration: how many people are listening and to what, by title, the songs in its library and how long ago it last looked for new ones. Any of its users can sign in, admin or not.
 - **PeaNUT** (#1419), as a lighter integration, for the UPS your home lab is on: how full its battery is, its load and how long it would last. An alert can tell you when the power goes; it's off until you turn it on.
+- **A board's sections in Admin** (#1313): a widget's *Placement*, in Boards & widgets, puts it in a section, new or not. The section's title is over its rows, to type over, with a menu to move it, have it start closed or take it apart.
 
 ### Changed
 
@@ -60,6 +61,7 @@ here.
 - **A pinned app you hide keeps its pin** (#1481): it leaves your favorites while it's hidden, and *Show*, or *Back to the site's layout*, puts it back among them. A card's settings in the layout editor end with *Close*, beside the editor's own *Done*.
 - **The theme builder says more** (#1371): that the site's look changes by day and night, and which scene a theme came with, as Admin's theme editor does now too.
 - **Moving in from Homepage** (#1419) also brings its Gotify, What's Up Docker, Paperless-ngx, FreshRSS, Navidrome and PeaNUT widgets, and says what's left to add where Homepage signed in another way.
+- **A long board takes fewer steps to arrange** (#1313): a card's *More* sends it straight to the top or the end, and copies several at once. On an upright tablet, what phones leave out is beside the phone, in a drag's reach.
 
 ### Fixed
 
@@ -69,6 +71,7 @@ here.
 - **A theme's preview in Admin shows its wallpaper** (#1480), and its scene around the sample card. A new theme says the number it gets where its name is taken, and, signed out, your settings say a change is kept.
 - **A pin or a change of units your account hasn't had yet shows from the start of the next page** (#1362), not a second late. And a first pin made on your phone no longer moves a board while you're using it on another screen.
 - **Moving visitors to *Themes only* keeps the theme they have on** (#1371), where it's one of the site's, and a settings card stays still under the pointer.
+- **In the board editor**, *Hide on phones* stays on its row at large text, and the next card's name no longer covers the keys listed under a picked one (#1313).
 
 ### Security
 
