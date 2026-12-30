@@ -6,7 +6,7 @@ import { integrationSchema, type Integration } from "./schema";
 import type { GluetunSnapshot } from "./services/gluetun";
 import type { LiteSnapshot } from "./services/lite";
 import { guardVerdict } from "./vpn-guard";
-import { FAKE_KEY, PROXMOX_TOKEN, proxmoxAnswer } from "../scripts/fake-services.mjs";
+import { FAKE_KEY, PROXMOX_TOKEN, proxmoxAnswer, startFakeServices } from "../scripts/fake-services.mjs";
 
 // A Gluetun's page (#205): its own reading, with the qBittorrent it guards
 // taken from that integration's snapshot.
@@ -273,6 +273,28 @@ describe("a full integration's Open (#1409)", () => {
 });
 
 // #1442: a lighter integration's page is its card's own reading.
+// #1443: the six that had no alerts before 3.10 say on their pages that they
+// can be had, and what one that's on would say now.
+describe("an integration's alerts, on its page", () => {
+  it("has which are on, and what they say of it, also as last read while it doesn't answer", async () => {
+    vi.unstubAllGlobals();
+    const services = await startFakeServices();
+    try {
+      const page = (over: Partial<Integration> = {}) => getServiceDetail("requests", [integrationSchema.parse({ id: "requests", type: "seerr", url: `${services.base}/seerr`, apiKey: FAKE_KEY, ...over })], false);
+      expect(await page()).toMatchObject({ alertsOn: [], standing: [] });
+      const on = { alertOn: ["waiting"], alertOver: { waiting: 0 } };
+      const standing = [expect.stringMatching(/^\d+ requests? (is|are) waiting for approval$/)];
+      expect(await page(on)).toMatchObject({ error: null, alertsOn: ["waiting"], standing });
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+      expect(await page(on)).toMatchObject({ error: "HTTP 500", alertsOn: ["waiting"], standing });
+      // Nothing of the kind on another's.
+      expect(await getServiceDetail("sonarr", list(), false)).not.toHaveProperty("alertsOn");
+    } finally {
+      await services.close();
+    }
+  });
+});
+
 describe("a lighter integration's page", () => {
   const gatus = (over: Partial<Integration> = {}) => integrationSchema.parse({ id: "checks", type: "gatus", url: "http://gatus.local:8080", ...over });
   const page = (over?: Partial<Integration>) => getServiceDetail("checks", [gatus(over)], true, [{ name: "Gatus", url: "https://status.example.com" }]);

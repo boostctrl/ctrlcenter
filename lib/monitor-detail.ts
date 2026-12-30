@@ -21,6 +21,7 @@ import { resolveIntegration } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
+import { alertsStanding } from "./integration-alerts";
 import { withLiteWhich, type LitePage, type LiteSnapshot } from "./services/lite";
 import { log, errorReason } from "./log";
 import { globalSingleton } from "./singleton";
@@ -48,6 +49,10 @@ export type DetailResultFor<K extends ServiceId> = {
   readAt?: number;
   // Whether a lighter one's health problems send alerts, as its page says.
   alerts?: boolean;
+  // Of a full one whose page says which alerts it can send (SAYS_ALERTS): its
+  // conditions that are on, and what those say of it now.
+  alertsOn?: string[];
+  standing?: string[];
 };
 
 // The discriminated union over every type, so switching on `service` narrows
@@ -55,6 +60,10 @@ export type DetailResultFor<K extends ServiceId> = {
 export type DetailResult = {
   [K in ServiceId]: DetailResultFor<K>;
 }[ServiceId];
+
+// The full ones that had no alerts until 3.10 (#1443), whose pages say they
+// can be had. The others' problems are on their pages in sections of their own.
+const SAYS_ALERTS: readonly ServiceId[] = ["adguard", "npm", "plex", "jellyfin", "seerr", "unifi"];
 
 // How long a lighter one's page waits for a reading that's due before it shows
 // the one at hand, and then for which ones a problem is about.
@@ -141,9 +150,11 @@ export async function getServiceDetail(
   const fingerprint = serviceFingerprint(integration);
   // As its card has it (#1482).
   const shown = (data: unknown) => (integration.type === "proxmox" ? withBackupWait(data as DetailData["proxmox"], integration) : data);
-  const read = (data: unknown): DetailResult => {
+  const alerting = async (data: DetailData[ServiceId] | null) =>
+    SAYS_ALERTS.includes(integration.type) ? { alertsOn: alertConditionsOn(integration), standing: data ? await alertsStanding(integration, data) : [] } : {};
+  const read = async (data: unknown): Promise<DetailResult> => {
     lastDetails.set(id, { fingerprint, data, at: Date.now() });
-    return { ...base, data: shown(data), error: null } as DetailResult;
+    return { ...base, data: shown(data), error: null, ...(await alerting(data as DetailData[ServiceId])) } as DetailResult;
   };
   // A Gluetun's page shows what it guards too (#205): the qBittorrent behind
   // it, from the snapshot the Monitor's cache holds. As it is now, as on the
@@ -166,9 +177,9 @@ export async function getServiceDetail(
     // (#723).
     if (integration.type === "unifi") {
       const d = data as DetailData["unifi"];
-      return read({ ...d, devices: { ...d.devices, allowed: integration.offlineAllowed ?? 0 } });
+      return await read({ ...d, devices: { ...d.devices, allowed: integration.offlineAllowed ?? 0 } });
     }
-    return read(await guarded(data));
+    return await read(await guarded(data));
   } catch (e) {
     const reason = e instanceof ServiceError ? e.message : "Detail failed";
     if (!(e instanceof ServiceError)) {
@@ -177,7 +188,7 @@ export async function getServiceDetail(
     // Another config's is the wrong target's now.
     const own = lastDetails.get(id);
     const last = newest(integration, own?.fingerprint === fingerprint ? own : null);
-    if (last) return { ...base, data: shown(await guarded(last.data)), error: reason, readAt: last.at } as DetailResult;
-    return { ...base, data: null, error: reason } as DetailResult;
+    if (last) return { ...base, data: shown(await guarded(last.data)), error: reason, readAt: last.at, ...(await alerting(last.data as DetailData[ServiceId])) } as DetailResult;
+    return { ...base, data: null, error: reason, ...(await alerting(null)) } as DetailResult;
   }
 }

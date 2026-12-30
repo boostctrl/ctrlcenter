@@ -23,7 +23,7 @@ import { integrationPath } from "@/lib/admin-nav";
 import { devicesDown } from "./services/unifi-devices";
 import type { Config, Integration } from "./schema";
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
-import type { LiteSnapshot, ServiceId, ServiceSnapshotMap } from "./services/registry";
+import type { DetailData, LiteSnapshot, ServiceId, ServiceSnapshotMap } from "./services/registry";
 import { alertAfterMinutes, alertConditionsOn, alertOverCount, LITE_HEALTH_CONDITION, LITE_IDS, SERVICE_META, type LiteServiceId } from "./services/ids";
 import { LITE_CATALOG } from "./services/catalog";
 import { listNames, namedRule, NAMED, sayWell } from "./services/catalog/schema";
@@ -1340,6 +1340,30 @@ const unlisted = globalSingleton("__ctrlcenterHealthUnlisted", () => new Set<str
 // What a condition read beyond the snapshot, where that changes slowly.
 const slowly = globalSingleton("__ctrlcenterHealthSlowly", () => new Map<string, { at: number; value: unknown }>());
 const SLOW_MS = 5 * 60_000;
+
+// What the alerts that are on for an integration say of it now, as its own page
+// has it (#1443): the page one led to said "Live" in green over a task that had
+// failed. Only of a condition that's on, as nobody else asked to be told. The
+// page's reading is the snapshot and more, and has what Plex's and Jellyfin's
+// conditions read of their own.
+const PAGE_DETAIL: { [K in ServiceId]?: (data: DetailData[K]) => unknown } = {
+  plex: (d) => ({ latest: d.latest }) satisfies PlexWaiting,
+  jellyfin: (d) => d.failedTasks.map((t, i) => ({ id: String(i), name: t.name, ok: false, error: t.error })) satisfies JellyfinTaskEnd[],
+};
+export async function alertsStanding<K extends ServiceId>(integration: Integration & { type: K }, data: DetailData[K], now = Date.now()): Promise<string[]> {
+  await loadAlertState();
+  const book = readBook("health", isHealthState);
+  const e = { id: integration.id, type: integration.type, data } as unknown as MonitorEntry;
+  const detail = PAGE_DETAIL[integration.type]?.(data);
+  return alertConditionsOn(integration).flatMap((condition) => {
+    const known = (item: string) => [seen, book].some((l) => l.has(healthKey(integration.id, condition, item)));
+    const reading = readCondition(e, condition, { integration, now, known, detail });
+    return [...(reading?.items.values() ?? [])]
+      .flatMap((r) => (r !== "hold" && r.bad ? [r] : []))
+      .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+      .map((r) => r.text.charAt(0).toUpperCase() + r.text.slice(1));
+  });
+}
 
 // For the tests: forget what was counted, seen and listed, as a restart would.
 export function resetCountedSnapshots(): void {

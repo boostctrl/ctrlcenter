@@ -441,6 +441,14 @@ export function Integrations() {
           when it was read
           (&ldquo;Can&rsquo;t reach · last reading 12m ago&rdquo;).
         </P>
+        <P>
+          The pages of AdGuard Home, Nginx Proxy Manager, Plex, Jellyfin,
+          Seerr and UniFi say which of their alerts are on, and lead to
+          them. While one that&apos;s on finds something (a scheduled task
+          that failed, more requests waiting than you allow), the page says
+          so at its top, and its status reads{" "}
+          <strong>Worth a look</strong>.
+        </P>
       </Part>
       <Part title="Streams">
         <P>

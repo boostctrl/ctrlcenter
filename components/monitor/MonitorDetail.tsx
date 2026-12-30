@@ -35,6 +35,7 @@ import ProxmoxDetail from "./detail/ProxmoxDetail";
 import HomeAssistantDetail from "./detail/HomeAssistantDetail";
 import GluetunDetail from "./detail/GluetunDetail";
 import LiteDetail from "./detail/LiteDetail";
+import AlertsNote from "./detail/AlertsNote";
 
 // The client shell for a service's page (#208): the shared header
 // (breadcrumb, logo, name, status, #508) plus a poll of /api/monitor/[id]
@@ -203,6 +204,7 @@ export default function MonitorDetail({ initial }: { initial: DetailResult }) {
     error: result.error,
   });
 
+  const level = detailLevel(result, now);
   const meta = SERVICE_META[result.service];
   // Its editor, on the Integrations page (#586).
   const settingsHref = `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}`;
@@ -247,7 +249,7 @@ export default function MonitorDetail({ initial }: { initial: DetailResult }) {
                 <span className="sr-only"> in a new tab</span>
               </a>
             )}
-            <StatusPill state={state} level={detailLevel(result, now)} updatedAt={updatedAt} now={now} />
+            <StatusPill state={state} level={level} updatedAt={updatedAt} now={now} />
           </div>
         </div>
       </div>
@@ -262,6 +264,7 @@ export default function MonitorDetail({ initial }: { initial: DetailResult }) {
               settingsHref={settingsHref}
             />
           )}
+          {result.alertsOn && <AlertsNote id={id} type={result.service} on={result.alertsOn} standing={result.standing ?? []} level={level} />}
           <MonitorIntegrationContext.Provider value={id}>
             <MonitorLabelContext.Provider value={result.label}>{renderBody(result, refresh)}</MonitorLabelContext.Provider>
           </MonitorIntegrationContext.Provider>

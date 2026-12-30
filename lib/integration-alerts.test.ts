@@ -27,6 +27,7 @@ import type { SeerrSnapshot } from "./services/seerr";
 import { alertStateSaved, resetAlertState } from "./alert-state";
 import {
   CONDITION_READERS,
+  alertsStanding,
   checkIntegrationAlerts,
   evaluateHealth,
   healthKey,
@@ -1211,6 +1212,31 @@ describe("checkIntegrationAlerts, the other types", () => {
         vi.useRealTimers();
         vi.mocked(getJellyfinTaskEnds).mockReset().mockResolvedValue([]);
       }
+    });
+
+    // The page a warning led to said "Live", in green.
+    it("says on an integration's own page what its alerts that are on say of it now", async () => {
+      const [on, off] = [["on"], []].map(([is]) => (type: "npm" | "plex" | "jellyfin" | "seerr" | "unifi", condition: string) =>
+        config([{ id: type, type, url: "http://x.lan", alertOn: is ? [condition] : [] }], 1).integrations[0]
+      );
+      const says = (i: unknown, data: object) => alertsStanding(i as Parameters<typeof alertsStanding>[0], data as never, NOW);
+      const jellyfin = { failedTasks: [{ name: "Scan Media Library", error: "Disk full" }, { name: "Clean Cache", error: "" }] };
+      expect(await says(on("jellyfin", "task"), jellyfin)).toEqual(["The task Scan Media Library failed (“Disk full”)", "The task Clean Cache failed"]);
+      expect(await says(off("jellyfin", "task"), jellyfin)).toEqual([]);
+      expect(await says(on("seerr", "waiting"), { pending: 23 })).toEqual(["23 requests are waiting for approval"]);
+      // Not over the number its admin set.
+      expect(await says(on("seerr", "waiting"), { pending: 5 })).toEqual([]);
+      expect(await says(on("plex", "update"), { version: "1.41.3", latest: "1.41.4", updateAvailable: true })).toEqual(["Version 1.41.4 is out, and it runs 1.41.3"]);
+      expect(await says(on("plex", "update"), { version: "1.41.3", latest: null, updateAvailable: false })).toEqual([]);
+      // The one that has expired first.
+      const ends = [{ id: 1, name: "a.lan", expiresAt: NOW + 3 * DAY }, { id: 2, name: "b.lan", expiresAt: NOW - DAY }];
+      expect(await says(on("npm", "certificate"), { certificateEnds: ends })).toEqual(["The certificate for b.lan has expired", "The certificate for a.lan expires in 3 days"]);
+      // Never seen online by the alert, one that's offline is no news here either.
+      const unifi = config([{ id: "unifi", type: "unifi", url: "http://x.lan", alertOn: ["device"] }], 1);
+      const site = (up: boolean) => ({ devices: { online: up ? 1 : 0, total: 1 }, deviceStates: [{ id: "ap", name: "Attic", up }] });
+      expect(await says(unifi.integrations[0], site(false))).toEqual([]);
+      await checkIntegrationAlerts(unifi, [entry("unifi", "unifi", 1, site(true) as unknown as UnifiSnapshot)]);
+      expect(await says(unifi.integrations[0], site(false))).toEqual(["Attic is offline"]);
     });
   });
 

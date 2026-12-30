@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import type { DetailResult } from "@/lib/monitor-detail";
 import MonitorDetail from "./MonitorDetail";
+import AlertsNote, { alertsSentence } from "./detail/AlertsNote";
 
 // An integration's page shell (#508): its header, the full-page state when
 // it can't be reached, and a failed refresh keeping what was shown.
@@ -152,5 +153,41 @@ describe("MonitorDetail", () => {
     screen.getByText("Holding");
     screen.getByText("Match");
     screen.getByText("51413");
+  });
+
+  // #1443: these six could send alerts and their pages didn't say so, and the
+  // one an alert led to said "Live" in green.
+  it("says which alerts it can send, and leads to them, with what one that's on says at its top", () => {
+    const seerr = (over: object) =>
+      ({
+        id: "requests",
+        service: "seerr",
+        label: "Seerr",
+        actionsAllowed: false,
+        openUrl: null,
+        data: { pending: 23, approved: 0, processing: 0, available: 0, total: 23, requests: [], waiting: [] },
+        error: null,
+        ...over,
+      }) as unknown as DetailResult;
+    const pill = () => screen.getAllByText(/^(Live|Worth a look|Needs fixing)$/).map((e) => e.textContent);
+    const off = render(<MonitorDetail initial={seerr({ alertsOn: [], standing: [] })} />);
+    screen.getByText(/^No alert is sent when requests pile up\./);
+    expect(screen.getByRole("link", { name: "Turn its alerts on" }).getAttribute("href")).toBe("/admin/integrations?edit=requests&section=alerts");
+    expect(pill()).toEqual(["Live"]);
+    off.unmount();
+    render(<MonitorDetail initial={seerr({ alertsOn: ["waiting"], standing: ["23 requests are waiting for approval"] })} />);
+    screen.getByText(/^You’re sent an alert when requests pile up\./);
+    screen.getByRole("link", { name: "Change its alerts" });
+    const says = screen.getByText("23 requests are waiting for approval");
+    expect(says.compareDocumentPosition(document.querySelector("dl") ?? says) & Node.DOCUMENT_POSITION_PRECEDING).toBe(0);
+    // In the header, over the section, and on what it says.
+    expect(pill()).toEqual(["Worth a look", "Worth a look", "Worth a look"]);
+  });
+
+  it("counts what its alerts say past the first few, which the page lists", () => {
+    render(<AlertsNote id="jf" type="jellyfin" on={["task"]} standing={["A", "B", "C", "D", "E"]} level="warn" />);
+    expect(screen.getAllByRole("listitem").map((li) => li.querySelector("p")!.textContent)).toEqual(["A", "B", "C", "And 2 more, below"]);
+    expect(alertsSentence("unifi", ["internet"])).toBe("You’re sent an alert when the internet goes down, not when a device goes offline.");
+    expect(alertsSentence("unifi", [])).toBe("No alert is sent when the internet goes down or a device goes offline.");
   });
 });
