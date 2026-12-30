@@ -6,7 +6,7 @@ import path from "node:path";
 // scrim, which leaves light-mode text unreadable (#269, #680). Every dialog
 // that dims the page puts an opaque base under its card.
 const ROOT = path.join(__dirname, "..");
-const SCRIM = /fixed inset-0 z-50[^"`]*bg-black\//;
+const SCRIM = /fixed inset-0 z-(?:50|\[55\])[^"`]*bg-black\//;
 
 function files(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

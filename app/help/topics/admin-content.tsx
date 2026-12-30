@@ -433,6 +433,9 @@ export function Boards() {
           Widgets are shared between boards: the same notes card can sit on
           two of them, and editing it changes both. Deleting a board keeps
           its widgets, unless you tick to delete the ones on no other board.
+          Those on no board are at the foot of{" "}
+          <strong>Boards &amp; widgets</strong>, where{" "}
+          <strong>Remove all</strong> clears them at once.
         </P>
       </Part>
       <Part title="Start a board from a template">
@@ -440,7 +443,7 @@ export function Boards() {
           Under <strong>Start from</strong>, a new board can be{" "}
           <strong>Empty</strong>, with every widget waiting in the
           editor&apos;s tray, or come with cards made for it from what your
-          site has:
+          site has, which the form draws before you make it:
         </P>
         <ul className={LIST_CLASS}>
           <li>
@@ -476,7 +479,8 @@ export function Boards() {
           other board. A calendar that everyone can see already, and that
           needs no sign-in, is used on Family and Office too.
           Integrations&apos; tiles are for admins until you choose who sees
-          each one, in its settings.
+          each one, in its settings, or for Media&apos;s all at once, under{" "}
+          <strong>Who sees its tiles</strong> in the form.
         </P>
       </Part>
       <Part title="A board as a kiosk">

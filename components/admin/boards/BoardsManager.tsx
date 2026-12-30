@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { boardNote, nothingOnWall } from "@/lib/board-notes";
 import { isBlank } from "@/lib/board-rows";
 import { waitsForCards } from "@/lib/nav";
-import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, placeChosen, type KioskView, type WidgetInstance } from "@/lib/schema";
+import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, placeChosen, type CardAudience, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
-import { BOARD_TEMPLATES, blurbOf, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
+import { templateLooks } from "@/lib/board-template-plan";
+import { BOARD_TEMPLATES, TILE_VIEWERS, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
 import { defaultSpanFor, withoutWidgets, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { isMediaCard, mediaCardAudiences, mediaKinds } from "@/lib/media-access";
@@ -17,6 +18,7 @@ import { instanceLabels } from "@/lib/widgets/labels";
 import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
 import { EmptyState } from "@/components/kit/states";
 import Icon from "@/components/Icon";
+import TemplateLook from "@/components/TemplateLook";
 import { allTags } from "@/lib/groups";
 import { packByRef, packKey } from "@/lib/theme";
 import { VISITOR_ID, rememberViewAsFrom, viewAsHref } from "@/lib/what-they-see";
@@ -94,7 +96,10 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const href = boardIndex === 0 ? "/" : `/b/${board.id}`;
   const rows = boardRows(board, widgets);
   const shown = rows.filter((r) => !r.hidden);
-  const rest = rows.filter((r) => r.hidden);
+  // The others: on another board, or on none, as a board deleted leaves its
+  // cards (#1294).
+  const rest = rows.filter((r) => r.hidden && shownElsewhere(r.id, boards, "").length > 0);
+  const spare = rows.filter((r) => r.hidden && shownElsewhere(r.id, boards, "").length === 0);
   // Health covers every URL the boards have fetched; each feed reads its own
   // rows out of it. Polls while any feed card exists.
   const feedHealth = useFeedHealth(widgets.some((w) => w.type === "feed"));
@@ -191,6 +196,36 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     toast(`Removed ${label}`);
   }
 
+  // All those on no board at once: a board deleted without its cards left them
+  // to be removed one at a time (#1294). One put on a board meanwhile, in
+  // another tab, stays.
+  async function removeSpare() {
+    const ids = spare.map((w) => w.id);
+    const ok = await confirm({
+      title: `Remove the ${ids.length} widgets on no board?`,
+      message: `${ids.map((id) => widgetLabels[id]).join(", ")}. Their settings and content go with them.`,
+      confirmLabel: `Remove ${ids.length} widgets`,
+      danger: true,
+    });
+    if (!ok) return;
+    const gone = new Set<string>();
+    let why = "";
+    for (const id of ids) {
+      try {
+        await deleteWidget(id, { onlyOn: "" });
+        gone.add(id);
+      } catch (e) {
+        why ||= e instanceof Error ? e.message : "Couldn't remove the widget";
+      }
+    }
+    for (const id of gone) editor.dropIfOpen(id);
+    adoptWidgets((list) => list.filter((w) => !gone.has(w.id)));
+    adoptBoards((list) => list.map((b) => ({ ...b, layout: withoutWidgets(b.layout, gone) })));
+    const left = ids.length - gone.size;
+    if (left > 0) toast(`${gone.size === 0 ? "None were removed" : `Removed ${gone.size}, and ${left} stayed`}: ${why}`, "error");
+    else toast(`Removed ${gone.size} widgets`);
+  }
+
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The name fields' limit notes, which describe them (MaxLengthNote).
   const newNameNote = useId();
@@ -198,6 +233,9 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const nameNote = useId();
   const [newName, setNewName] = useState<string | null>(null);
   const [template, setTemplate] = useState<BoardTemplateId>("empty");
+  // What each would make here (#1294), while a board is being started.
+  const looks = newName === null ? null : templateLooks({ apps: items.apps, boards, groups: groupsState.groups, integrations: d.integrations, settings: d.settings, widgets });
+  const [newTiles, setNewTiles] = useState<CardAudience>("admin");
   const [making, setMaking] = useState(false);
   // Why the last try was refused, in the form until the next.
   const [makeError, setMakeError] = useState<string | null>(null);
@@ -219,7 +257,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       setMaking(true);
       setMakeError(null);
       try {
-        const made = await storeBoard(typed, template);
+        const made = await storeBoard(typed, template, looks?.[template].tiles ? newTiles : undefined);
         adoptWidgets((list) => [...list, ...made.widgets]);
         adoptBoards((list) => [...list, made.board]);
         setNewName(null);
@@ -475,6 +513,30 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     );
   }
 
+  // A row of a widget this board doesn't show.
+  const offBoard = (w: LayoutWidget) =>
+    w.id === openId ? (
+      <div key={w.id}>{editorNode}</div>
+    ) : (
+      <WidgetRow
+        key={w.id}
+        w={w}
+        label={widgetLabels[w.id]}
+        line={lineOf(w)}
+        boardName={name}
+        flash={editor.flashId === w.id}
+        dragProps={{}}
+        gripProps={null}
+        indicator=""
+        onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
+        onShown={(on) => setShown(w, on)}
+        actions={[
+          { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
+          { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
+        ]}
+      />
+    );
+
   return (
     <div className="flex flex-col gap-4">
       <div data-steps-aside className="flex flex-wrap items-center gap-2">
@@ -508,7 +570,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           ))}
         </div>
         {boards.length < MAX_BOARDS && newName === null && (
-          <button type="button" onClick={() => { setTemplate("empty"); setMakeError(null); setNewName(""); }} className={buttonClasses("ghost", "sm")}>
+          <button type="button" onClick={() => { setTemplate("empty"); setNewTiles("admin"); setMakeError(null); setNewName(""); }} className={buttonClasses("ghost", "sm")}>
             New board
           </button>
         )}
@@ -573,6 +635,34 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
               ))}
             </select>
           </label>
+          {/* Under the list it's about, where a phone's bottom bar hid it at
+              the form's foot (#1294); wider, under the whole row. */}
+          <TemplateLook
+            id={templateNote}
+            template={template}
+            look={looks?.[template]}
+            mediaPage={d.settings.media.enabled}
+            more={
+              template === "empty"
+                ? " Widgets are shared, so the same notes card can sit on two boards."
+                : ` It opens in the layout editor. Its cards are its own, and your other boards stay as they are.${
+                    (template === "media" || template === "lab") && d.integrations.length === 0 ? " No service is connected yet, so its first tile waits for one (Integrations)." : ""
+                  }`
+            }
+            className="basis-full sm:order-last"
+          />
+          {(looks?.[template].tiles ?? 0) > 0 && (
+            <label className="flex w-full flex-col gap-1.5 text-sm sm:w-40">
+              <span className={fieldLabelClasses}>Who sees its tiles</span>
+              <select value={newTiles} onChange={(e) => setNewTiles(TILE_VIEWERS.find((v) => v.who === e.target.value)?.who ?? "admin")} className={controlClasses}>
+                {TILE_VIEWERS.map(({ who, label }) => (
+                  <option key={who} value={who}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5 text-sm">
             <label className="contents">
               <span className={fieldLabelClasses}>New board&apos;s name</span>
@@ -594,12 +684,6 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           <button type="button" disabled={making} onClick={() => setNewName(null)} className={buttonClasses("ghost", "sm")}>
             Cancel
           </button>
-          <p id={templateNote} className="basis-full text-xs text-ink-50">
-            {template === "empty"
-              ? "It starts empty: show widgets on it from the list below. Widgets are shared, so the same notes card can sit on two boards."
-              : `${blurbOf(template, d.settings.media.enabled)} It opens in the layout editor. Its cards are its own, and your other boards stay as they are.`}
-            {(template === "media" || template === "lab") && d.integrations.length === 0 && " No service is connected yet, so its first tile waits for one (Integrations)."}
-          </p>
           {makeError && (
             <p role="alert" className="basis-full text-sm text-status-down">
               {makeError}
@@ -874,35 +958,33 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
             />
           )
         )}
-        {rest.length > 0 && (
-          <h2 data-steps-aside className="px-2 pt-4 pb-1 text-xs font-semibold tracking-[0.18em] text-ink-50 section-label">
-            Not on this board
-          </h2>
+        {rest.length > 0 && <ListHeading>Not on this board</ListHeading>}
+        {rest.map(offBoard)}
+        {spare.length > 0 && (
+          <ListHeading
+            action={
+              spare.length > 1 && (
+                <button type="button" onClick={() => void removeSpare()} className={buttonClasses("ghost", "sm")}>
+                  Remove all {spare.length}
+                </button>
+              )
+            }
+          >
+            On no board
+          </ListHeading>
         )}
-        {rest.map((w) =>
-          w.id === openId ? (
-            <div key={w.id}>{editorNode}</div>
-          ) : (
-            <WidgetRow
-              key={w.id}
-              w={w}
-              label={widgetLabels[w.id]}
-              line={lineOf(w)}
-              boardName={name}
-              flash={editor.flashId === w.id}
-              dragProps={{}}
-              gripProps={null}
-              indicator=""
-              onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
-              onShown={(on) => setShown(w, on)}
-              actions={[
-                { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
-                { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
-              ]}
-            />
-          )
-        )}
+        {spare.map(offBoard)}
       </section>
+    </div>
+  );
+}
+
+// Over the widgets that aren't on the board, with what can be done to them all.
+function ListHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div data-steps-aside className="flex min-h-11 flex-wrap items-end justify-between gap-x-3 px-2 pt-3 pb-1">
+      <h2 className="text-xs font-semibold tracking-[0.18em] text-ink-50 section-label">{children}</h2>
+      {action}
     </div>
   );
 }

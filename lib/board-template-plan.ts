@@ -3,21 +3,32 @@
 // Each card is a widget of its own, since a widget is shared by every board
 // it's on. Nothing here is filled in with an example: a card with nothing to
 // show yet waits in the editor, which says what it needs. Pure.
-import type { BoardTemplateId } from "./board-templates";
+import { BOARD_TEMPLATE_IDS, type BoardTemplateId, type TemplateLook, type TemplateLooks } from "./board-templates";
 import { isValidTimeZone } from "./datetime";
-import type { LayoutSectionRow } from "./layout";
+import type { LayoutSectionRow, PhoneRow } from "./layout";
 import { MEDIA_CARD_TYPES, mediaCardAudiences } from "./media-access";
-import { newInstance, type AppItem, type BoardVisibility, type Config, type InstanceOf, type Integration, type WidgetInstance } from "./schema";
-import { SERVICE_IDS, SERVICE_META, type MONITOR_GROUPS, type ServiceId } from "./services/ids";
+import { boardName, newInstance, type AppItem, type BoardVisibility, type CardAudience, type Config, type InstanceOf, type Integration, type WidgetInstance } from "./schema";
+import { SERVICE_IDS, SERVICE_META, integrationLabels, type MONITOR_GROUPS, type ServiceId } from "./services/ids";
 import { cardShownTo } from "./visibility";
+import { instanceLabels } from "./widgets/labels";
 
 type Site = Pick<Config, "apps" | "boards" | "groups" | "integrations" | "settings" | "widgets">;
 type Cluster = (typeof MONITOR_GROUPS)[number];
-export type BoardPlan = { visibility: BoardVisibility; widgets: WidgetInstance[]; sections: LayoutSectionRow[] };
+// `phone`: the cards a phone has first (#828), where the board's own order
+// isn't one for a phone. The rest follow the board.
+export type BoardPlan = { visibility: BoardVisibility; widgets: WidgetInstance[]; sections: LayoutSectionRow[]; phone?: PhoneRow[] };
 
 // The most tiles a template makes: two rows of three. More are a press of
 // Add widget away.
 export const MAX_TEMPLATE_TILES = 6;
+
+// How wide each of them is, so that every row is a full one: three, or two
+// where that leaves a tile on its own (#1294: a space beside the last).
+function tileSpans(n: number): number[] {
+  if (n === 1) return [24];
+  const halves = n % 3 === 0 ? 0 : n % 3 === 1 ? 4 : 2;
+  return Array.from({ length: n }, (_, i) => (i < n - halves ? 8 : 12));
+}
 
 // And the most cards of apps on a family's.
 const MAX_FAMILY_GROUPS = 4;
@@ -98,8 +109,8 @@ function shownToEveryone<T extends WidgetInstance["type"]>(site: Site, type: T):
 // The address of a calendar everyone sees already, for a board open to
 // everyone. One that signs in isn't copied: its password would be kept twice,
 // or is the environment's, which is one calendar's alone (ENV_CALENDAR_ID).
-function sharedCalendar(site: Site): string {
-  return shownToEveryone(site, "calendar").find((c) => c.url.trim() !== "" && c.username.trim() === "" && c.password === "")?.url ?? "";
+function sharedCalendar(site: Site): InstanceOf<"calendar"> | undefined {
+  return shownToEveryone(site, "calendar").find((c) => c.url.trim() !== "" && c.username.trim() === "" && c.password === "");
 }
 
 // The clocks everyone sees already, else three to change, the site's own
@@ -118,8 +129,10 @@ function officeClocks(site: Site): { label: string; timeZone: string }[] {
   return [own, ...OFFICES.filter((o) => o.timeZone !== zone)].slice(0, 3);
 }
 
-// `newId` gives a widget of a type an id nothing has.
-export function planBoard(template: BoardTemplateId, site: Site, newId: (type: WidgetInstance["type"]) => string): BoardPlan {
+// `newId` gives a widget of a type an id nothing has. `seenBy`: who sees the
+// services' tiles on a board that isn't only for admins (#1294: each took a
+// change of its own).
+export function planBoard(template: BoardTemplateId, site: Site, newId: (type: WidgetInstance["type"]) => string, seenBy: CardAudience = "admin"): BoardPlan {
   const widgets: WidgetInstance[] = [];
   const sections: LayoutSectionRow[] = [];
   const add = <T extends WidgetInstance["type"]>(type: T, span: number, content: Partial<InstanceOf<T>> = {}) => {
@@ -128,10 +141,10 @@ export function planBoard(template: BoardTemplateId, site: Site, newId: (type: W
     sections.push({ widget: w.id, span, hidden: false });
   };
   // With none set up yet, one tile waits in the editor to be given one.
-  const tiles = (clusters: readonly Cluster[]) => {
+  const tiles = (clusters: readonly Cluster[], visibility: CardAudience = "admin") => {
     const list = tilesFor(site.integrations, clusters);
-    const span = list.length === 2 || list.length === 4 ? 12 : 8;
-    for (const i of list) add("integration", span, { integration: i.id });
+    const spans = tileSpans(list.length);
+    list.forEach((i, at) => add("integration", spans[at], { integration: i.id, visibility }));
     if (list.length === 0) add("integration", 8);
   };
   // A card of one group is headed by it, as the home page's are.
@@ -145,7 +158,7 @@ export function planBoard(template: BoardTemplateId, site: Site, newId: (type: W
     case "empty":
       break;
     case "media": {
-      tiles(MEDIA);
+      tiles(MEDIA, seenBy);
       const cards = mediaCardAudiences(site.settings.media, site.integrations);
       const fed = MEDIA_CARD_TYPES.filter((t) => cards[t] !== "off" && cards[t] !== "unfed");
       // What's new across the board; what's coming beside each other.
@@ -163,7 +176,7 @@ export function planBoard(template: BoardTemplateId, site: Site, newId: (type: W
     case "family": {
       // The clock lands under the weather, beside the taller calendar.
       add("weather", 8, { show: "days" });
-      add("calendar", 16, { url: sharedCalendar(site) });
+      add("calendar", 16, { url: sharedCalendar(site)?.url ?? "" });
       add("clock", 8, { seconds: false });
       add("notes", 24, { title: "Family notes" });
       add("favorites", 24);
@@ -175,10 +188,36 @@ export function planBoard(template: BoardTemplateId, site: Site, newId: (type: W
     case "office":
       add("notes", 16, { title: "Announcements" });
       add("worldClocks", 8, { title: "Our offices", items: officeClocks(site) });
-      add("calendar", 16, { url: sharedCalendar(site) });
+      add("calendar", 16, { url: sharedCalendar(site)?.url ?? "" });
       add("status", 8);
       add("bookmarks", 24, { title: "Links" });
       break;
   }
-  return { visibility: template === "lab" ? "private" : "public", widgets, sections };
+  // On a phone the calendar came between the weather and the time (#1294).
+  const first = template === "family" ? (["weather", "clock"] as const).flatMap((type) => widgets.filter((w) => w.type === type)) : [];
+  return {
+    visibility: template === "lab" ? "private" : "public",
+    widgets,
+    sections,
+    ...(first.length > 0 ? { phone: first.map((w) => ({ widget: w.id })) } : {}),
+  };
+}
+
+// Each template as it would be made now, for the forms that offer them.
+export function templateLooks(site: Site): TemplateLooks {
+  const services = integrationLabels(site.integrations);
+  const calendar = sharedCalendar(site);
+  const from = calendar && site.boards.find((b) => b.visibility === "public" && b.layout.sections.some((r) => r.widget === calendar.id && !r.hidden));
+  const look = (template: BoardTemplateId): TemplateLook => {
+    let n = 0;
+    const { visibility, widgets, sections } = planBoard(template, site, (type) => `${type}-${n++}`);
+    const names = instanceLabels(widgets, services);
+    const tiles = widgets.filter((w) => w.type === "integration" && w.integration !== "").length;
+    return {
+      cards: sections.map((r) => ({ name: names[r.widget], span: r.span })),
+      ...(from && widgets.some((w) => w.type === "calendar") ? { calendarOn: boardName(from) } : {}),
+      ...(visibility === "public" && tiles > 0 ? { tiles } : {}),
+    };
+  };
+  return Object.fromEntries(BOARD_TEMPLATE_IDS.map((t) => [t, look(t)])) as TemplateLooks;
 }

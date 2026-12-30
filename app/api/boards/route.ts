@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isAdminRequest } from "@/lib/api-auth";
 import { BOARD_TEMPLATE_IDS } from "@/lib/board-templates";
 import { BoardChangedError, CantAddBoardError, addBoard, readConfigInternal, replaceBoards, widgetForAdmin } from "@/lib/config";
-import { MAX_BOARD_NAME, boardsPatchSchema, boardsUpdateSchema } from "@/lib/schema";
+import { CARD_AUDIENCES, MAX_BOARD_NAME, boardsPatchSchema, boardsUpdateSchema } from "@/lib/schema";
 import { applyListPatch } from "@/lib/list-patch";
 
 // Admin-only: the board list (#298) — names, order and visibility. Settings →
@@ -58,6 +58,8 @@ export async function PUT(request: NextRequest) {
 const addSchema = z.object({
   name: z.string().trim().min(1, "Give the board a name").max(MAX_BOARD_NAME),
   template: z.enum(BOARD_TEMPLATE_IDS).default("empty"),
+  // Who sees the services' tiles on it (#1294).
+  tiles: z.enum(CARD_AUDIENCES).default("admin"),
 });
 
 export async function POST(request: NextRequest) {
@@ -69,7 +71,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid board" }, { status: 400 });
   }
   try {
-    const { board, widgets } = await addBoard(parsed.data.name, parsed.data.template);
+    const { board, widgets } = await addBoard(parsed.data.name, parsed.data.template, parsed.data.tiles);
     return NextResponse.json({ board, widgets: widgets.map(widgetForAdmin) }, { status: 201 });
   } catch (e) {
     if (e instanceof CantAddBoardError) return NextResponse.json({ error: e.message }, { status: 400 });

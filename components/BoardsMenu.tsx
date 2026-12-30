@@ -8,12 +8,13 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BOARD_TEMPLATES, blurbOf, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
+import { BOARD_TEMPLATES, TILE_VIEWERS, nameForTemplate, templateOf, type BoardTemplateId, type TemplateLooks } from "@/lib/board-templates";
 import { createBoard, deleteBoardAndCards, saveBoards } from "./admin/settingsApi";
 import { useConfirm } from "./admin/Confirm";
 import { useFocusTrap } from "./admin/useFocusTrap";
 import { Glyph } from "./site-bar/glyphs";
 import { MaxLengthNote } from "./admin/ui";
+import TemplateLook from "./TemplateLook";
 import { diffList } from "@/lib/list-patch";
 import { buttonClasses } from "@/lib/buttons";
 import ViewAsVisitor from "./ViewAsVisitor";
@@ -21,6 +22,7 @@ import { CARDS_GO_TOO, alsoTheirCards, deleteBoardTitle, visitorsHome } from "./
 import type { SaveState } from "./admin/useAutosave";
 import type { Audience } from "@/lib/schema/audience";
 import { boardOpeners } from "@/lib/visibility";
+import type { CardAudience } from "@/lib/schema";
 
 // A private board, as Boards & widgets sums up who opens it.
 function privateName(board: EditorBoard): string {
@@ -67,6 +69,7 @@ export default function BoardsMenu({
   leaveFor = (go) => (go(), true),
   own = [],
   mediaPage = true,
+  templates,
 }: {
   boards: EditorBoard[];
   currentId: string;
@@ -85,6 +88,8 @@ export default function BoardsMenu({
   own?: readonly string[];
   // Whether the Media page is on, which the Media template adds its rows of.
   mediaPage?: boolean;
+  // What each template would make here.
+  templates?: TemplateLooks;
 }) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -99,6 +104,7 @@ export default function BoardsMenu({
   // Said in its form: at the menu's foot it was below what's in sight.
   const [newError, setNewError] = useState<string | null>(null);
   const [template, setTemplate] = useState<BoardTemplateId>("empty");
+  const [tiles, setTiles] = useState<CardAudience>("admin");
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -228,9 +234,10 @@ export default function BoardsMenu({
     setBusy(true);
     setNewError(null);
     try {
-      const { board } = await createBoard(name, template);
+      const { board } = await createBoard(name, template, templates?.[template].tiles ? tiles : undefined);
       setNewName("");
       setTemplate("empty");
+      setTiles("admin");
       setOpen(false);
       const went = leaveFor(() => {
         onSwitch?.();
@@ -478,9 +485,21 @@ export default function BoardsMenu({
                     </option>
                   ))}
                 </select>
-                <p id="editor-new-board-blurb" className="text-xs text-ink-55">
-                  {blurbOf(template, mediaPage)}
-                </p>
+                <TemplateLook id="editor-new-board-blurb" template={template} look={templates?.[template]} mediaPage={mediaPage} />
+                {(templates?.[template].tiles ?? 0) > 0 && (
+                  <>
+                    <label htmlFor="editor-new-board-tiles" className="text-xs text-ink-60">
+                      Who sees its tiles
+                    </label>
+                    <select id="editor-new-board-tiles" value={tiles} onChange={(e) => setTiles(TILE_VIEWERS.find((v) => v.who === e.target.value)?.who ?? "admin")} className={field}>
+                      {TILE_VIEWERS.map(({ who, label }) => (
+                        <option key={who} value={who}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
                 <label
                   htmlFor="editor-new-board"
                   className="text-xs text-ink-60"

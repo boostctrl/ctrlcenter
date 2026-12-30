@@ -42,6 +42,7 @@ import EmptyBoard, { ON_WALL, SignInHere } from "./EmptyBoard";
 import { EmptyState } from "./kit/states";
 import { usePointerReorder, type CardDrag } from "./usePointerReorder";
 import WidgetPalette from "./WidgetPalette";
+import type { TemplateLooks } from "@/lib/board-templates";
 import BoardsMenu, { type EditorBoard, type PackChoice } from "./BoardsMenu";
 import ViewAsVisitor from "./ViewAsVisitor";
 import type { LeaveSettings } from "./WidgetPanel";
@@ -153,6 +154,7 @@ export default function Dashboard({
   packs = [],
   full,
   notOffered,
+  templates,
   widgets,
   phone,
   areas,
@@ -190,6 +192,8 @@ export default function Dashboard({
   full?: Partial<Record<string, string>>;
   // The kinds Add widget leaves out.
   notOffered?: readonly string[];
+  // What each board template would make here (#1294), for the board menu.
+  templates?: TemplateLooks;
   // The board's resolved widget arrangement (order + span + hidden).
   widgets: LayoutWidget[];
   // A phone's own arrangement of it (#828), of the cards above alone.
@@ -1884,7 +1888,7 @@ export default function Dashboard({
             onDone={doneEditing}
             leading={
               <>
-                {boards.length > 0 && <BoardsMenu boards={boards} currentId={boardId} packs={packs} save={saveStatus} onLeave={leave} onSwitch={switchBoard} leaveFor={leaveFor} mediaPage={!notOffered?.includes("mediaAdded")} own={layout.sections.filter((w) => !w.hidden && !elsewhere[w.id]).map((w) => w.id)} />}
+                {boards.length > 0 && <BoardsMenu boards={boards} currentId={boardId} packs={packs} save={saveStatus} onLeave={leave} onSwitch={switchBoard} leaveFor={leaveFor} mediaPage={!notOffered?.includes("mediaAdded")} templates={templates} own={layout.sections.filter((w) => !w.hidden && !elsewhere[w.id]).map((w) => w.id)} />}
                 <WidgetPalette onAdd={addWidget} full={full} notOffered={notOffered} className="shrink-0" />
               </>
             }

@@ -180,7 +180,7 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect(document.querySelector<HTMLElement>('[data-block="greeting"]')!.style.gridColumn).toBe("span 16 / span 16");
     // Everything else the site has waits below, off this board.
     const list = screen.getByRole("region", { name: "Widgets" });
-    expect(within(list).getByRole("heading", { name: "Not on this board" })).toBeTruthy();
+    expect(within(list).getAllByRole("heading").map((h) => h.textContent)).toEqual(["On no board"]);
     expect(rows()).toContain("clock");
     expect((screen.getByRole("switch", { name: "Show Clock on the Home board" }) as HTMLInputElement).checked).toBe(false);
     // The page that opens the board in the layout editor.
@@ -199,6 +199,27 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     // A widget on another board says so.
     expect(document.querySelector('[data-row="apps"]')!.textContent).toContain("Nothing to show yet · half width · also on Home");
     expect(document.querySelector('[data-row="favorites"]')!.textContent).toContain("On Home");
+    const order = [...document.querySelectorAll("[data-row], h2")].map((e) => e.getAttribute("data-row") ?? e.textContent);
+    expect(order.indexOf("Not on this board")).toBeLessThan(order.indexOf("favorites"));
+    expect(order.indexOf("favorites")).toBeLessThan(order.indexOf("On no board"));
+    expect(order.indexOf("On no board")).toBeLessThan(order.indexOf("clock"));
+  });
+
+  // #1294: a board deleted without its cards left each to be removed on its own.
+  it("removes every widget on no board at once, and none put on one meanwhile", async () => {
+    const user = userEvent.setup();
+    mount();
+    const spare = rows().slice(4);
+    expect(spare.length).toBeGreaterThan(2);
+    respond = (url, method) => (method === "DELETE" && url.includes(`/${spare[0]}?`) ? Response.json({ error: "It's on another board too" }, { status: 409 }) : new Response(null, { status: 204 }));
+    await user.click(screen.getByRole("button", { name: `Remove all ${spare.length}` }));
+    const dialog = await screen.findByRole("alertdialog", { name: `Remove the ${spare.length} widgets on no board?` });
+    expect(dialog.textContent).toMatch(/Clock.*Their settings and content go with them\./);
+    await user.click(within(dialog).getByRole("button", { name: `Remove ${spare.length} widgets` }));
+    await waitFor(() => expect(rows()).toEqual(["greeting", "favorites", "apps", "notes", spare[0]]));
+    expect(sent.filter((s) => s.method === "DELETE").map((s) => s.url)).toEqual(spare.map((id) => `/api/widgets/${id}?onlyOn=`));
+    expect(screen.getByText(new RegExp(`Removed ${spare.length - 1}, and 1 stayed: It's on another board too`))).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Remove all/ })).toBeNull();
   });
 
   // #1477: only the menu said it.
@@ -562,6 +583,11 @@ describe("Boards & widgets: the boards (#588)", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Start from" }), "Family");
     // Named for it, until a name is typed.
     expect((screen.getByRole("textbox", { name: "New board's name" }) as HTMLInputElement).value).toBe("Family");
+    // What it makes here, before it's made (#1294).
+    const cards = within(screen.getByRole("list", { name: "The cards it makes" })).getAllByRole("listitem");
+    expect(cards.map((c) => c.textContent)).toEqual(["Weather", "Calendar", "Clock", "Family notes", "Favorites", "Applications"]);
+    expect(cards.slice(0, 2).map((c) => c.style.gridColumn)).toEqual(["span 8", "span 16"]);
+    expect(screen.queryByRole("combobox", { name: "Who sees its tiles" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Add board" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/b/family?edit=1"));
     expect(to("/api/boards", "POST").map((s) => s.body)).toEqual([{ name: "Family", template: "family" }]);

@@ -113,7 +113,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       {pending && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          // Over the menu it can be asked from, which stayed bright (#1294).
+          className="fixed inset-0 z-[55] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
           onMouseDown={() => settle(false)}
         >
           {/* Opaque base under the translucent card: the glass surface alone

@@ -7,6 +7,8 @@ import { StatusProvider } from "@/components/StatusProvider";
 import { EditModeProvider } from "@/components/EditMode";
 import { areasUsed, inKnownAreas } from "@/lib/areas";
 import { phoneFor, phoneWidgets, resolveLayout, smallScreenTopGap } from "@/lib/layout";
+import { readConfigInternal } from "@/lib/config";
+import { templateLooks } from "@/lib/board-template-plan";
 import { anyoneSignedIn, readConfigAs, readPublicConfig, type PublicConfig } from "@/lib/api-auth";
 import { adminsOnly, emptyNote, forOthers, visibleTo } from "@/lib/visibility";
 import { nothingOnWall } from "@/lib/board-notes";
@@ -318,6 +320,7 @@ export default async function BoardPage({
         // The Media page's cards aren't offered while it's off (#1202), which
         // is the editor's to know.
         notOffered={editable && config.mediaCards.mediaAdded === "off" ? MEDIA_CARD_TYPES : undefined}
+        templates={editable ? templateLooks(await readConfigInternal()) : undefined}
         packs={editable ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
       />
       {/* A kiosk has no keyboard to jump between boards with. */}

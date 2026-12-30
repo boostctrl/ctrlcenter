@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { MAX_TEMPLATE_TILES, planBoard } from "./board-template-plan";
-import { BOARD_TEMPLATE_IDS, blurbOf, nameForTemplate, type BoardTemplateId } from "./board-templates";
+import { MAX_TEMPLATE_TILES, planBoard, templateLooks } from "./board-template-plan";
+import { BOARD_TEMPLATE_IDS, nameForTemplate, templateBlurb, type BoardTemplateId } from "./board-templates";
+import { phoneWidgets, type LayoutWidget } from "./layout";
 import { configSchema, widgetInstancesUpdateSchema, type Config } from "./schema";
 
 // What a board template puts on a new board (#827), from what the site has.
@@ -28,6 +29,27 @@ describe("planBoard", () => {
     const p = plan("media", site({ integrations: [integration("pihole"), integration("sonarr"), integration("plex"), integration("radarr", { enabled: false }), integration("jellyfin", { url: "" })] }));
     expect(kinds(p)).toEqual(["tile:plex", "tile:sonarr"]);
     expect(p.widgets.every((w) => w.type === "integration" && w.visibility === "admin")).toBe(true);
+  });
+
+  // #1294: each took a change of its own.
+  it("lets those said see Media's tiles, and never the Lab's", () => {
+    const config = site({ integrations: [integration("plex"), integration("pihole")] });
+    const seen = (template: BoardTemplateId) => planBoard(template, config, (type) => type, "members").widgets.flatMap((w) => (w.type === "integration" ? [w.visibility] : []));
+    expect(seen("media")).toEqual(["members"]);
+    expect(seen("lab")).toEqual(["admin"]);
+  });
+
+  it("fills every row of tiles, however many there are (#1294)", () => {
+    const some = ["plex", "jellyfin", "emby", "seerr", "sonarr", "radarr"].map((t) => integration(t));
+    const spans = (n: number) => plan("media", site({ integrations: some.slice(0, n) })).sections.map((r) => r.span);
+    expect([1, 2, 3, 4, 5, 6].map(spans)).toEqual([[24], [12, 12], [8, 8, 8], [12, 12, 12, 12], [8, 8, 8, 12, 12], [8, 8, 8, 8, 8, 8]]);
+  });
+
+  it("has the time under the weather on a phone, for a family (#1294)", () => {
+    const p = plan("family", site());
+    const row = (id: string) => ({ id, type: p.widgets.find((w) => w.id === id)!.type, span: 24, hidden: false }) as LayoutWidget;
+    expect(phoneWidgets(p.sections.map((r) => row(r.widget)), p.phone).map((w) => w.type)).toEqual(["weather", "clock", "calendar", "notes", "favorites", "apps"]);
+    expect(BOARD_TEMPLATE_IDS.filter((id) => plan(id, site()).phone)).toEqual(["family"]);
   });
 
   it("shares the tiles' places between the clusters", () => {
@@ -112,12 +134,32 @@ describe("planBoard", () => {
   });
 });
 
+describe("templateLooks (#1294)", () => {
+  it("has each template's cards by name and width, whose calendar it takes, and the tiles there's a choice of", () => {
+    const looks = templateLooks(
+      site({
+        integrations: [integration("plex"), integration("pihole")],
+        widgets: [{ id: "cal", type: "calendar", url: "https://cal.lan/secret.ics" }],
+        boards: [{ id: "home", name: "Hall", layout: { sections: [{ widget: "cal" }] } }],
+      })
+    );
+    expect(looks.empty).toEqual({ cards: [] });
+    expect(looks.media).toEqual({ cards: [{ name: "Plex", span: 24 }], tiles: 1 });
+    expect(looks.lab).toEqual({ cards: [{ name: "Status", span: 16 }, { name: "System stats", span: 8 }, { name: "Pi-hole", span: 24 }] });
+    expect([looks.family.calendarOn, looks.office.calendarOn]).toEqual(["Hall", "Hall"]);
+    expect(looks.office.cards.map((c) => c.name)).toEqual(["Announcements", "Our offices", "Calendar", "Status", "Links"]);
+    // Its address is the server's.
+    expect(JSON.stringify(looks)).not.toContain("secret");
+    expect(templateLooks(site()).family.calendarOn).toBeUndefined();
+  });
+});
+
 describe("nameForTemplate", () => {
   // It went on promising the Media page's rows while that page is off (#1294).
   it("leaves the Media page out of Media's line while it's off", () => {
-    expect(blurbOf("media", true)).toContain("what's new and coming from the Media page, and your media apps.");
-    expect(blurbOf("media", false)).toMatch(/^Up to six tiles for your media servers and downloads, and your media apps\./);
-    expect(blurbOf("lab", false)).toBe(blurbOf("lab", true));
+    expect(templateBlurb("media", true)).toContain("what's new and coming from the Media page, and your media apps.");
+    expect(templateBlurb("media", false)).toMatch(/^Up to six tiles for your media servers and downloads, and your media apps\./);
+    expect(templateBlurb("lab", false)).toBe(templateBlurb("lab", true));
   });
 
   it("names an unnamed board after its template, and leaves a typed name alone", () => {

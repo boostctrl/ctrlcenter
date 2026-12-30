@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { TemplateLooks } from "@/lib/board-templates";
 import type { Audience } from "@/lib/schema/audience";
 
 const push = vi.fn();
@@ -27,15 +28,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function start() {
+const looks = Object.fromEntries(["empty", "media", "lab", "family", "office"].map((id) => [id, { cards: [] }])) as unknown as TemplateLooks;
+async function start(template = "Lab", templates?: TemplateLooks) {
   const user = userEvent.setup();
   render(
     <ConfirmProvider>
-      <BoardsMenu boards={[{ id: "home", name: "Home", visibility: "public" }]} currentId="home" save="idle" />
+      <BoardsMenu boards={[{ id: "home", name: "Home", visibility: "public" }]} currentId="home" save="idle" templates={templates} />
     </ConfirmProvider>
   );
   await user.click(screen.getByRole("button", { name: "Board: Home" }));
-  await user.selectOptions(screen.getByRole("combobox", { name: "Start from" }), "Lab");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Start from" }), template);
   return user;
 }
 
@@ -49,6 +51,32 @@ describe("BoardsMenu: a new board", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/b/lab?edit=1"));
     expect(sent).toEqual([{ method: "POST", url: "/api/boards", body: { name: "Lab", template: "lab" } }]);
+  });
+
+  // #1294: each tile took a change of its own.
+  it("asks who sees Media's tiles, where it makes some, and sends it", async () => {
+    const user = await start("Media", { ...looks, media: { cards: [{ name: "Plex", span: 24 }], tiles: 1 } });
+    expect(within(screen.getByRole("list", { name: "The cards it makes" })).getByRole("listitem").textContent).toBe("Plex");
+    const who = screen.getByRole("combobox", { name: "Who sees its tiles" }) as HTMLSelectElement;
+    expect([...who.options].map((o) => o.textContent)).toEqual(["Admins only", "Members", "Everyone"]);
+    expect(who.value).toBe("admin");
+    await user.selectOptions(who, "Members");
+    // Only of the board that asks it.
+    await user.selectOptions(screen.getByRole("combobox", { name: "Start from" }), "Lab");
+    expect(screen.queryByRole("combobox", { name: "Who sees its tiles" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(sent).toEqual([{ method: "POST", url: "/api/boards", body: { name: "Lab", template: "lab" } }]));
+    cleanup();
+    sent = [];
+    const again = await start("Media", { ...looks, media: { cards: [], tiles: 1 } });
+    await again.selectOptions(screen.getByRole("combobox", { name: "Who sees its tiles" }), "Members");
+    await again.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(sent).toEqual([{ method: "POST", url: "/api/boards", body: { name: "Media", template: "media", tiles: "members" } }]));
+  });
+
+  it("says whose calendar a new one shows", async () => {
+    await start("Office", { ...looks, office: { cards: [], calendarOn: "Home" } });
+    expect(document.getElementById("editor-new-board-blurb")!.textContent).toContain("Its calendar has the events of the one on Home, which everyone can see already.");
   });
 
   it("says why when the server refuses it, and stays open", async () => {

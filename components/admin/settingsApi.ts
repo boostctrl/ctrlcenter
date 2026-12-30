@@ -4,7 +4,7 @@ import type {
   boardsUpdateSchema,
   settingsInputSchema,
 } from "@/lib/schema";
-import type { Board, ThemeEntryConfig, WidgetInstance } from "@/lib/schema";
+import type { Board, CardAudience, ThemeEntryConfig, WidgetInstance } from "@/lib/schema";
 import type { BoardTemplateId } from "@/lib/board-templates";
 import type { WidgetEditContext } from "@/lib/config/widgets";
 import type { Arrangement, PageLayout } from "@/lib/layout-merge";
@@ -75,13 +75,13 @@ export async function saveBoards(
 }
 
 // Add a board, empty or from a template with cards of its own (#827).
-export async function createBoard(name: string, template: BoardTemplateId): Promise<{ board: Board; widgets: WidgetInstance[] }> {
+export async function createBoard(name: string, template: BoardTemplateId, tiles: CardAudience = "admin"): Promise<{ board: Board; widgets: WidgetInstance[] }> {
   let res: Response;
   try {
     res = await fetchWithReauth("/api/boards", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, template }),
+      body: JSON.stringify({ name, template, ...(tiles !== "admin" && { tiles }) }),
     });
   } catch {
     throw new Error("Couldn't add the board");

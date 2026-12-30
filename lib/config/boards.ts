@@ -17,6 +17,7 @@ import {
   widgetInstancesUpdateSchemaFor,
   type Board,
   type BoardsUpdate,
+  type CardAudience,
   type WidgetInstance,
   type boardLayoutUpdateSchema,
 } from "../schema";
@@ -113,17 +114,17 @@ export class CantAddBoardError extends Error {}
 // Add a board at the end of the list, with the cards its template puts on it
 // (#827), all in one save: a board without its cards, or cards on no board,
 // is never stored. Nothing already there changes.
-export async function addBoard(name: string, template: BoardTemplateId): Promise<{ board: Board; widgets: WidgetInstance[] }> {
+export async function addBoard(name: string, template: BoardTemplateId, tiles: CardAudience = "admin"): Promise<{ board: Board; widgets: WidgetInstance[] }> {
   return mutate((config) => {
     if (config.boards.length >= MAX_BOARDS) throw new CantAddBoardError(`A site can have ${MAX_BOARDS} boards, and all of them are in use.`);
     const taken = new Set(config.widgets.map((w) => w.id));
-    const { visibility, widgets, sections } = planBoard(template, config, (type) => {
+    const { visibility, widgets, sections, phone } = planBoard(template, config, (type) => {
       let id = "";
       do id = `${type}-${randomUUID().slice(0, 8)}`;
       while (taken.has(id));
       taken.add(id);
       return id;
-    });
+    }, tiles);
     const room = Math.max(0, WIDGET_TOTAL_CAP.max - config.widgets.length);
     if (widgets.length > room)
       throw new CantAddBoardError(
@@ -137,7 +138,7 @@ export async function addBoard(name: string, template: BoardTemplateId): Promise
       id: newBoardId(name, config.boards.map((b) => b.id)),
       name: name.trim(),
       visibility,
-      layout: { sections },
+      layout: { sections, ...(phone ? { phone } : {}) },
     };
     config.widgets = [...config.widgets, ...widgets];
     config.boards = [...config.boards, board];

@@ -340,6 +340,7 @@ describe("POST /api/boards (#827)", () => {
     expect((await post({ name: "Lab", template: "lab" }, false)).status).toBe(401);
     expect((await post({ name: "  " })).status).toBe(400);
     expect((await post({ name: "Lab", template: "nope" })).status).toBe(400);
+    expect((await post({ name: "Media", template: "media", tiles: "all" })).status).toBe(400);
   });
 
   it("adds a board with cards of its own, and changes nothing already there", async () => {
@@ -354,6 +355,9 @@ describe("POST /api/boards (#827)", () => {
     const added = after.widgets.slice(before.widgets.length).map((w) => w.id);
     expect(made.board.layout.sections.map((r: { widget: string }) => r.widget)).toEqual(added);
     expect(new Set(after.widgets.map((w) => w.id)).size).toBe(after.widgets.length);
+    // A phone has the time under the weather, not past the calendar (#1294).
+    expect(made.board.layout.phone).toEqual([{ widget: added[0] }, { widget: added[2] }]);
+    expect(added[2]).toMatch(/^clock-/);
     // The same name again is a board of its own.
     expect((await (await post({ name: "Family" })).json()).board).toMatchObject({ id: "family-2", layout: { sections: [] } });
   });
