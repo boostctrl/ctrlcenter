@@ -152,7 +152,7 @@ export function SkyPanel({ id, label, title, parts, sky, now, timezone, timeForm
           ),
           [typeof sun === "string" ? "" : `${dayLength(sun)} of daylight`, skyWhere(sky, timezone, typeof sun !== "string")]
         )}
-      {moon && row("moon", <MoonGlyph phase={moon[0]} lit={moon[1]} southern={sky.southern} size="2.5em" />, MOON_PHASES[moon[0]], [nextMoonWords(sky.moons, today, sky.placeZone)])}
+      {moon && row("moon", <MoonGlyph phase={moon[0]} lit={moon[1]} southern={sky.southern} size="2.5em" />, MOON_PHASES[moon[0]], [`${moon[1]}% lit`, nextMoonWords(sky.moons, today, sky.placeZone)])}
       {holidays.map((h, i) => (
         <li key={`${h.date}-${h.name}`} className={item} data-starts={above && i === 0 ? "" : undefined}>
           <p className={name}>{h.name}</p>

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { describe, it, expect } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { newInstance, widgetInstanceUpdateSchema } from "@/lib/schema";
 import SkySettings from "./SkySettings";
 
 // What a card for the sky and the days has on it (#1229).
-function setup(holidaysOn = true) {
+function setup(holidaysOn = true, placeOn?: boolean) {
   let latest = newInstance("sky", "sky");
   function Harness() {
     const [w, setW] = useState(latest);
@@ -18,6 +18,7 @@ function setup(holidaysOn = true) {
         tags={[]}
         integrations={[]}
         holidaysOn={holidaysOn}
+        placeOn={placeOn}
         onChange={(patch) => {
           latest = { ...latest, ...(typeof patch === "function" ? patch(latest) : patch) };
           setW(latest);
@@ -53,5 +54,16 @@ describe("SkySettings", () => {
     expect(within(said()).getByRole("link", { name: "Calendar page" }).getAttribute("href")).toBe("/admin/general#settings-card-calendar-page");
     await user.click(screen.getByRole("switch", { name: /Public holidays/ }));
     expect(screen.getByText("Nothing is on, so the card doesn’t show.")).toBeTruthy();
+  });
+
+  it("says whose sun it is while no place is chosen (#1261)", async () => {
+    const { user } = setup(true, false);
+    const said = () => screen.queryByText(/^No place is chosen/);
+    expect(said()?.textContent).toBe("No place is chosen, so the sun is Washington's. Choose yours under Weather on General.");
+    await user.click(screen.getByRole("switch", { name: /Sunrise and sunset/ }));
+    expect(said()).toBeNull();
+    cleanup();
+    setup();
+    expect(said()).toBeNull();
   });
 });

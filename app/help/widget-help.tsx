@@ -73,7 +73,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         <P>
           Today&apos;s sunrise and sunset and how long the day is, the
           moon&apos;s phase with the next full or new moon, and the next
-          three public holidays. It needs no calendar, and your server works
+          three public holidays, or up to six on a large screen on a card
+          made tall enough. It needs no calendar, and your server works
           all of it out. Its settings say which of the three it has.
         </P>
         <P>
@@ -81,7 +82,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           <strong>Admin → General</strong>, whether the weather is on or
           off. The times are by the clock there, which the weather&apos;s
           forecast says, or with the weather off by the site&apos;s time
-          zone. The holidays are those
+          zone, whose clock the card names where it can&apos;t be the
+          place&apos;s. The holidays are those
           of the country chosen under Calendar page, on the same page; with
           none chosen, the card has only the sun and the moon. A
           kiosk&apos;s <strong>Ambient view</strong> has it as a panel, and

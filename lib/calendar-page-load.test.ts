@@ -139,7 +139,10 @@ describe("the calendar page with no feed (#839)", () => {
     fetchForecast.mockResolvedValue({ current: { temperature: 40, code: 0, isDay: true }, daily: [], timeZone: "Not/AZone" });
     expect((await loadCalendarPage(await as(null), NOW)).placeZone).toBe("UTC");
     setSite({ widgets: [], sections: {} });
-    expect((await loadCalendarPage(await as(null), NOW)).placeZone).toBe("America/Chicago");
+    const page = await loadCalendarPage(await as(null), NOW);
+    expect(page.placeZone).toBe("America/Chicago");
+    // Its place is Washington, near enough for the clock to be its own (#1261).
+    expect(page.otherClock).toBe(false);
   });
 
   it("puts a moon's quarter on its date by the place's clock, as the header names it", async () => {

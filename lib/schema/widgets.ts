@@ -29,9 +29,11 @@ export const weatherSchema = z.object({
 // coordinates are still the default's (#762), so a new install's weather
 // says where it's for. Other coordinates without a name stay unnamed.
 export function weatherPlace(w: { latitude: number; longitude: number; place?: string }): string {
-  if (w.place) return w.place;
-  return w.latitude === DEFAULT_WEATHER_PLACE.latitude && w.longitude === DEFAULT_WEATHER_PLACE.longitude ? DEFAULT_WEATHER_PLACE.name : "";
+  return w.place || (placeChosen(w) ? "" : DEFAULT_WEATHER_PLACE.name);
 }
+// Whether anyone has picked a place (#1261).
+export const placeChosen = (w: { latitude: number; longitude: number; place?: string }): boolean =>
+  !!w.place || w.latitude !== DEFAULT_WEATHER_PLACE.latitude || w.longitude !== DEFAULT_WEATHER_PLACE.longitude;
 
 // Agenda widget fed by a published iCal (.ics) URL. Stored leniently; the URL is
 // validated on the admin path. No `enabled` flag since 3.0 (#297): the widget

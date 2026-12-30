@@ -6,7 +6,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "r
 import { boardNote, nothingOnWall } from "@/lib/board-notes";
 import { isBlank } from "@/lib/board-rows";
 import { waitsForCards } from "@/lib/nav";
-import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
+import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, placeChosen, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
 import { BOARD_TEMPLATES, blurbOf, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
 import { defaultSpanFor, withoutWidgets, type LayoutWidget, type WidgetType } from "@/lib/layout";
@@ -363,6 +363,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   tiles={boardApps(items.apps)}
                   checksOn={d.settings.statusChecks}
                   holidaysOn={d.settings.calendarPage.holidays !== ""}
+                  placeOn={placeChosen(d.settings.weather)}
                   mediaOn={d.settings.media.enabled}
                   mediaFrom={mediaKinds(d.settings.media, d.integrations)}
                   integrations={integrationOptions}

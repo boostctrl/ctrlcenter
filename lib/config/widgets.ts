@@ -8,6 +8,7 @@ import {
   boardApps,
   monitoredApps,
   newInstance,
+  placeChosen,
   setLook,
   widgetInstancesUpdateSchemaFor,
   type AppItem,
@@ -94,6 +95,8 @@ export type WidgetEditContext = {
   checksOn: boolean;
   // Whether a country is chosen for public holidays (#1229).
   holidaysOn: boolean;
+  // Whether a place is chosen for the weather and the sun (#1261).
+  placeOn: boolean;
   // Whether the Media page is on, whose episodes and films a calendar's card
   // can show (#1248).
   mediaOn: boolean;
@@ -118,6 +121,7 @@ export async function widgetForEditing(id: string): Promise<WidgetEditContext | 
     tiles: boardApps(config.apps).map(({ group, tags, private: hidden }) => ({ group, tags, private: hidden })),
     checksOn: config.settings.statusChecks,
     holidaysOn: config.settings.calendarPage.holidays !== "",
+    placeOn: placeChosen(config.settings.weather),
     mediaOn: config.settings.media.enabled,
     mediaFrom: mediaKinds(config.settings.media, config.integrations),
     integrations: tileChoices(config.integrations),

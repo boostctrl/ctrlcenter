@@ -2,24 +2,29 @@
 
 import Link from "next/link";
 import { Hint, TextField, ToggleRow } from "../../ui";
-import { SKY_PARTS, type SkyPart } from "@/lib/schema";
+import { DEFAULT_WEATHER_PLACE, SKY_PARTS, type SkyPart } from "@/lib/schema";
 import { skyTitle } from "@/lib/sky";
 import type { InstanceEditorProps } from "./index";
 
 const PARTS: Record<SkyPart, { label: string; hint: string }> = {
   sun: { label: "Sunrise and sunset", hint: "With how long the day is." },
   moon: { label: "The moon", hint: "Its phase, how much of it is lit, and the next full or new moon." },
-  holidays: { label: "Public holidays", hint: "The next three, of the country chosen for the calendar page." },
+  holidays: { label: "Public holidays", hint: "The next three, or more on a card made taller, of the country chosen for the calendar page." },
 };
 const link = "underline underline-offset-2 hover:text-ink-80";
 
 // The fields of a card for the sky and the days in its editor (Admin →
 // Boards & widgets) (#1229). The place and the country are the site's.
-export default function SkySettings({ w, onChange, holidaysOn = true }: InstanceEditorProps<"sky">) {
+export default function SkySettings({ w, onChange, holidaysOn = true, placeOn = true }: InstanceEditorProps<"sky">) {
   const nothing = !w.parts.some((p) => p !== "holidays" || holidaysOn);
   const country = (
     <Link href="/admin/general#settings-card-calendar-page" className={link}>
       Calendar page
+    </Link>
+  );
+  const weather = (
+    <Link href="/admin/general#settings-card-weather" className={link}>
+      Weather
     </Link>
   );
   return (
@@ -49,12 +54,11 @@ export default function SkySettings({ w, onChange, holidaysOn = true }: Instance
           ""
         )}
       </p>
+      {!placeOn && w.parts.includes("sun") && (
+        <p className="text-sm text-ink-70">No place is chosen, so the sun is {DEFAULT_WEATHER_PLACE.name.split(",")[0]}&apos;s. Choose yours under {weather} on General.</p>
+      )}
       <Hint>
-        The place is the site&apos;s, under{" "}
-        <Link href="/admin/general#settings-card-weather" className={link}>
-          Weather
-        </Link>{" "}
-        on General, with the weather on or off{holidaysOn && <>, and the holidays&apos; country is under {country} there</>}. All of this is worked out on your server; with the weather on, its forecast says the place&apos;s time zone.
+        The place is the site&apos;s, under {weather} on General, with the weather on or off{holidaysOn && <>, and the holidays&apos; country is under {country} there</>}. All of this is worked out on your server; with the weather on, its forecast says the place&apos;s time zone. Without one the times are by the site&apos;s, which the card names where it can&apos;t be the place&apos;s.
       </Hint>
     </>
   );

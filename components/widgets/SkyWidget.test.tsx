@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import SkyWidget from "./SkyWidget";
+import type { SkyPart } from "@/lib/schema";
 import type { SkyData } from "@/lib/sky";
 
 const prefs = vi.hoisted(() => ({ timezone: "America/New_York", location: { isDefault: true } }));
@@ -51,8 +52,22 @@ describe("SkyWidget", () => {
     expect(screen.getByRole("link", { name: "View calendar" }).getAttribute("href")).toBe("/calendar");
     expect(screen.getByText(/^Waxing gibbous/).textContent).toBe("Waxing gibbous, 97% lit");
     expect(screen.getByText("Full moon tomorrow")).toBeTruthy();
-    const rows = within(screen.getByRole("list", { name: "Public holidays" })).getAllByRole("listitem");
+    const rows = within(screen.getByRole("list", { name: "Public holidays" })).getAllByRole("listitem").filter((r) => !r.className.startsWith("hidden"));
     expect(rows.map((r) => r.textContent)).toEqual(["Christmas DayFri, Dec 25in 3 days", "New Year's DayFri, Jan 1in 10 days", "Martin Luther King Jr. DayMon, Jan 18in 27 days"]);
+  });
+
+  // The fourth to the sixth wait for a height there's room for them at, by how
+  // the card is laid out (#1261).
+  it("has more holidays for a card made taller", () => {
+    const more = (parts: SkyPart[]) => {
+      show({ parts });
+      const waiting = screen.getAllByRole("listitem").filter((r) => r.classList.contains("hidden"));
+      const words = waiting.map((r) => [r.textContent, r.className.match(/min-height:[\d.]+rem/g)]);
+      cleanup();
+      return words;
+    };
+    expect(more(["sun", "moon", "holidays"])).toEqual([["Presidents' DayMon, Feb 15in 55 days", ["min-height:12.5rem", "min-height:23.5rem"]]]);
+    expect(more(["holidays"])).toEqual([["Presidents' DayMon, Feb 15in 55 days", ["min-height:12.5rem"]]]);
   });
 
   it("goes by the reader's day and the place's clock, which it names", () => {

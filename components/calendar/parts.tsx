@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import { clock, entryOver, headerEntries, entryTimeOn, type CalendarEntry, type CalendarPageData, type CalendarSource } from "@/lib/calendar-page";
-import { zoneTag, type TimeFormat } from "@/lib/datetime";
+import { clock, entryOver, headerEntries, entryTimeOn, sunClock, type CalendarEntry, type CalendarPageData, type CalendarSource } from "@/lib/calendar-page";
+import { type TimeFormat } from "@/lib/datetime";
 import { MOON_PHASES } from "@/lib/moon";
 import { footPadding } from "@/components/inSight";
 import RainChance from "@/components/RainChance";
@@ -123,13 +123,14 @@ export function MoonMark({ day, size = 14, named = false }: { day: string; size?
 }
 
 // The sun's times on a day, by the clock of the place it rises and sets
-// over, and that clock's name where it isn't the reader's: "Chicago" (#1150).
+// over, and that clock's name where it isn't the reader's (#1150), or not the
+// place's own: "Chicago".
 export function useSunTimes(): (day: string) => { rise: string; set: string; zone: string } | null {
   const { data, timezone, timeFormat } = useCalendar();
   return (day) => {
     const sun = data.sun[day];
     if (!sun || typeof sun === "string") return null;
-    return { rise: clock(sun[0], data.placeZone, timeFormat), set: clock(sun[1], data.placeZone, timeFormat), zone: zoneTag(data.placeZone, timezone) };
+    return { rise: clock(sun[0], data.placeZone, timeFormat), set: clock(sun[1], data.placeZone, timeFormat), zone: sunClock(data, timezone) };
   };
 }
 

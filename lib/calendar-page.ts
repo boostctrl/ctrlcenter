@@ -7,7 +7,7 @@
 // Pure, for the server loader (lib/calendar-page-load.ts), the client views
 // and the tests. Nothing here fetches.
 import { DAY_MS, dayKeyAt, zonedToUtc, type CalendarEvent } from "./calendar";
-import { formatInZone, formatRangeInZone, isValidTimeZone, normalizeIntlSpaces, timeOpts, type TimeFormat, type WeekStart } from "./datetime";
+import { formatInZone, formatRangeInZone, isValidTimeZone, normalizeIntlSpaces, timeOpts, zoneName, zoneTag, type TimeFormat, type WeekStart } from "./datetime";
 import { episodeGroupDetail } from "./episode-group";
 import type { Units } from "./weather";
 import type { Openers } from "./visibility";
@@ -123,6 +123,8 @@ export type CalendarPageData = {
   // their dates in: the place's own, as the forecast names it, else the
   // site's. And the place's name ("" when it has none).
   placeZone: string;
+  // That it's the site's zone, which can't be the place's own (#1261).
+  otherClock?: boolean;
   place: string;
   // South of the equator the moon is lit from the other side.
   southern: boolean;
@@ -492,6 +494,11 @@ export function weekKeyDay(key: string, day: string, starts: WeekStart = "sunday
 
 // A time of day in a zone: "3:00 PM".
 export const clock = (ms: number, timeZone: string, format: TimeFormat = "12h") => normalizeIntlSpaces(formatInZone(new Date(ms), timeZone, timeOpts(format)));
+
+// The name of the clock the sun's times go by, where it isn't the reader's
+// own, or is but can't be the place's (#1261).
+export const sunClock = (of: Pick<CalendarPageData, "placeZone" | "otherClock">, timezone: string): string =>
+  of.otherClock ? zoneName(of.placeZone) : zoneTag(of.placeZone, timezone);
 
 // An entry's time on one of its days, as a row shows it: "All day",
 // "3:00 PM", or, on a later day of one that runs on, "Until 1:30 AM".

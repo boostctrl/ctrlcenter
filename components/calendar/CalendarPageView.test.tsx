@@ -149,6 +149,11 @@ describe("today's header (#839)", () => {
     expect(screen.getByRole("heading", { level: 2, name: /Thursday, December 17, 2026/ }).closest("section")!.textContent).toMatch(/daylightChicago time/);
   });
 
+  it("names the sun's clock where it can't be the place's own (#1261)", () => {
+    render(<CalendarPageView data={page({ placeZone: "UTC", otherClock: true, place: "Sydney, New South Wales, AU" })} admin={false} />);
+    expect(screen.getByRole("heading", { level: 2, name: /Thursday, December 17, 2026/ }).closest("section")!.textContent).toMatch(/daylightSydney, New South Wales, AU, UTC time/);
+  });
+
   it("goes without the weather where it's off, and still has the sun and the moon", () => {
     render(<CalendarPageView data={page({ weather: null })} admin={false} />);
     const header = screen.getByRole("heading", { level: 2, name: /Thursday, December 17, 2026/ }).closest("section")!;

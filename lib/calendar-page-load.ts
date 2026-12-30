@@ -35,7 +35,7 @@ import { boardName, type CalendarExtra } from "./schema";
 import { weatherPlace } from "./schema/widgets";
 import { getArrReleases, type ArrRelease } from "./services/arr-releases";
 import { resolveIntegration } from "./services/resolve";
-import { placeZoneOf, sunAndMoon } from "./sky-load";
+import { isOtherClock, placeZoneOf, sunAndMoon } from "./sky-load";
 import { announcementState, STATUS_ANNOUNCEMENT_KIND_META } from "./status-announcements";
 import { fetchForecast } from "./weather";
 import { log, errorReason } from "./log";
@@ -484,6 +484,7 @@ export async function loadCalendarPage(
     from,
     to,
     placeZone,
+    otherClock: placeZone !== forecast?.timeZone && isOtherClock(placeZone, weather.longitude, Number(from.slice(0, 4))),
     place: weatherPlace(weather),
     southern: weather.latitude < 0,
     sources,

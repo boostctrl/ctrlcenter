@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { settingsSchema } from "./schema/settings";
 import { widgetInstanceSchema } from "./schema";
 import { holidaysAhead, nextMoonWords, skyShown, skyTitle, skyWhere } from "./sky";
-import { placeZoneOf, readSky } from "./sky-load";
+import { isOtherClock, placeZoneOf, readSky } from "./sky-load";
 
 const settings = (over: object = {}) => settingsSchema.parse({ timezone: "UTC", calendarPage: { holidays: "us" }, ...over });
 // 2:30 PM in Washington, the default place.
@@ -37,6 +37,21 @@ describe("readSky", () => {
     expect(sky.placeZone).toBe("UTC");
     expect(sky.holidays).toEqual([]);
     expect(skyShown(sky, ["holidays", "sun"])).toEqual(["sun"]);
+  });
+
+  // #1261: Sydney's sunrise was 12:42 PM on a site set to Chicago.
+  it("knows a clock that can't be the place's, unless the forecast says it is", () => {
+    const at = (zone: string, longitude: number) => isOtherClock(zone, longitude, 2026);
+    expect(at("America/Chicago", 151.2)).toBe(true);
+    expect(at("UTC", -77)).toBe(true);
+    // Across the date line, a day apart by the clock and none by the sun.
+    expect(at("Pacific/Auckland", -176.5)).toBe(false);
+    // Its own, daylight saving or a wide zone and all.
+    for (const [zone, longitude] of [["America/Chicago", -87.6], ["Europe/Madrid", -3.7], ["Australia/Sydney", 151.2], ["Asia/Kolkata", 72.9], ["Atlantic/Reykjavik", -21.9]] as const) expect(at(zone, longitude), zone).toBe(false);
+    const sydney = settings({ timezone: "America/Chicago", weather: { latitude: -33.87, longitude: 151.21, place: "Sydney, New South Wales, AU" } });
+    expect(readSky(sydney, NOW)).toMatchObject({ placeZone: "America/Chicago", otherClock: true });
+    expect(readSky(sydney, NOW, "Australia/Sydney").otherClock).toBe(false);
+    expect(readSky(sydney, NOW, "America/Chicago").otherClock).toBe(false);
   });
 
   it("says where the sun doesn't rise", () => {
@@ -89,6 +104,8 @@ describe("what a card says", () => {
     expect(skyWhere(chicago, "Asia/Tokyo")).toBe("Chicago time");
     expect(skyWhere({ ...chicago, place: "Evanston" }, "Asia/Tokyo")).toBe("Evanston, Chicago time");
     expect(skyWhere({ place: "Tromsø", placeZone: "Europe/Oslo" }, "Asia/Tokyo", false)).toBe("Tromsø");
+    // Whose clock it is, even on the reader's own, where it's not the place's.
+    expect(skyWhere({ place: "Sydney", placeZone: "America/Chicago", otherClock: true }, "America/Chicago")).toBe("Sydney, Chicago time");
   });
 
   it("is headed by what's on it", () => {

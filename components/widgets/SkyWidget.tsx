@@ -12,7 +12,7 @@ import { clock, dayLength } from "@/lib/calendar-page";
 import { dayKeyAt } from "@/lib/calendar";
 import type { TimeFormat } from "@/lib/datetime";
 import { MOON_PHASES } from "@/lib/moon";
-import { holidaysAhead, nextMoonWords, skyShown, skyTitle, skyWhere, type SkyData } from "@/lib/sky";
+import { SKY_HOLIDAYS, SKY_HOLIDAYS_MOST, holidaysAhead, nextMoonWords, skyShown, skyTitle, skyWhere, type SkyData } from "@/lib/sky";
 import type { SkyPart } from "@/lib/schema";
 
 // A card for the sky and the days (#1229): sunrise, sunset and the day's
@@ -22,6 +22,19 @@ import type { SkyPart } from "@/lib/schema";
 //
 // It's laid out by the card's own width: one under another, then the holidays
 // beside the sun and the moon, then all three side by side.
+//
+// Given a height on a large screen it lists as many holidays as there's room
+// for (#1261), where it only gained empty space: a fourth to a sixth, each from
+// the height it's whole at, beside the sun and the moon or on its own, and
+// under them.
+const MORE_BESIDE = [
+  "[@container_(min-width:34rem)_and_(min-height:12.5rem)]:flex",
+  "[@container_(min-width:34rem)_and_(min-height:16rem)]:flex",
+  "[@container_(min-width:34rem)_and_(min-height:19rem)]:flex",
+];
+const MORE_ALONE = ["[@container_(min-height:12.5rem)]:flex", "[@container_(min-height:16rem)]:flex", "[@container_(min-height:19rem)]:flex"];
+const MORE_UNDER = ["[@container_(min-height:23.5rem)]:flex", "[@container_(min-height:27rem)]:flex", "[@container_(min-height:30rem)]:flex"];
+
 export default function SkyWidget({
   sky,
   parts,
@@ -47,7 +60,8 @@ export default function SkyWidget({
   const has = (part: SkyPart) => shown.includes(part);
   const both = has("sun") && has("moon");
   const above = has("sun") || has("moon");
-  const holidays = has("holidays") ? holidaysAhead(sky.holidays, today) : [];
+  const holidays = has("holidays") ? holidaysAhead(sky.holidays, today, SKY_HOLIDAYS_MOST) : [];
+  const more = (i: number) => (i < SKY_HOLIDAYS ? "flex" : `hidden ${above ? `${MORE_BESIDE[i - SKY_HOLIDAYS]} ${MORE_UNDER[i - SKY_HOLIDAYS]}` : MORE_ALONE[i - SKY_HOLIDAYS]}`);
   return (
     <section>
       {showTitle && (
@@ -64,7 +78,7 @@ export default function SkyWidget({
           {title.trim() || skyTitle(shown)}
         </SectionTitle>
       )}
-      <div className="glass-card @container flex flex-col p-6">
+      <div className="glass-card @container flex flex-col p-6 off-tablet:in-[.widget-sized]:[container-type:size]">
         <CardScroll className="flex flex-col">
           {/* Fills a card made taller than it needs, in the middle of it. */}
           <div
@@ -73,16 +87,16 @@ export default function SkyWidget({
             }`}
           >
             {above && (
-              <div className={`grid items-center gap-5 ${both ? (holidays.length > 0 ? "@min-[56rem]:col-span-2 @min-[56rem]:grid-cols-2 @min-[56rem]:gap-x-8" : "@min-[34rem]:grid-cols-2 @min-[34rem]:gap-x-8") : ""}`}>
+              <div data-rows className={`grid items-center gap-5 ${both ? (holidays.length > 0 ? "@min-[56rem]:col-span-2 @min-[56rem]:grid-cols-2 @min-[56rem]:gap-x-8" : "@min-[34rem]:grid-cols-2 @min-[34rem]:gap-x-8") : ""}`}>
                 {has("sun") && <Sun sky={{ ...sky, place }} today={today} timezone={timezone} timeFormat={timeFormat} />}
                 {has("moon") && <Moon sky={sky} today={today} />}
               </div>
             )}
             {holidays.length > 0 && (
-              <ul aria-label="Public holidays" className={`divide-y divide-fg/10 ${above ? "border-t border-fg/10 pt-3 @min-[34rem]:border-t-0 @min-[34rem]:border-l @min-[34rem]:pt-0 @min-[34rem]:pl-8" : ""}`}>
+              <ul data-rows aria-label="Public holidays" className={above ? "border-t border-fg/10 pt-3 @min-[34rem]:border-t-0 @min-[34rem]:border-l @min-[34rem]:pt-0 @min-[34rem]:pl-8" : undefined}>
                 {/* The chip goes under the name where there's no room beside it. */}
-                {holidays.map((h) => (
-                  <li key={`${h.date}-${h.name}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0 @max-[13rem]:flex-col @max-[13rem]:items-start @max-[13rem]:gap-1">
+                {holidays.map((h, i) => (
+                  <li key={`${h.date}-${h.name}`} className={`${more(i)} items-center justify-between gap-3 not-first:mt-2 not-first:border-t not-first:border-fg/10 not-first:pt-2 @max-[13rem]:flex-col @max-[13rem]:items-start @max-[13rem]:gap-1`}>
                     <div className="min-w-0">
                       <p className="text-sm [overflow-wrap:anywhere] text-ink-90">{h.name}</p>
                       <p className="text-xs text-ink-55">{h.when}</p>
