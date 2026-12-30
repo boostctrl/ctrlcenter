@@ -42,7 +42,7 @@ const config = configSchema.parse({
   ],
 });
 
-function mount(edit?: string, board?: string, boards = config.boards, at = edit, permissions?: { everyone: []; members: []; groups: Record<string, never> }) {
+function mount(edit?: string, board?: string, boards = config.boards, at = edit, permissions?: { everyone: []; members: []; groups: Record<string, never> }, widgets = config.widgets) {
   if (at) window.history.replaceState(null, "", `/admin/boards?edit=${at}`);
   return render(
     <AdminShell
@@ -50,7 +50,7 @@ function mount(edit?: string, board?: string, boards = config.boards, at = edit,
         apps: [],
         bookmarks: [],
         settings: config.settings,
-        widgets: config.widgets,
+        widgets,
         boards,
         groups: [],
         integrations: [],
@@ -324,6 +324,27 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
     // The picture opens the same editor.
     await user.click(document.querySelector<HTMLElement>('[data-block="apps"]')!);
     expect(editorOf("Edit Applications")).toBeTruthy();
+  });
+
+  it("says in the picture who a card is for, where its board is open to more", () => {
+    const layout = { sections: [{ widget: "notes", span: 8 }, { widget: "clock", span: 8 }, { widget: "todo", span: 8 }] };
+    const kept = configSchema.parse({
+      widgets: [{ id: "notes", type: "notes", visibility: "admin" }, { id: "clock", type: "clock", visibility: "members" }, { id: "todo", type: "todo" }],
+      boards: [
+        { id: "home", name: "Home", layout },
+        { id: "family", name: "Family", visibility: "private", audience: { members: true }, layout },
+        { id: "mine", name: "Mine", visibility: "private", layout },
+      ],
+    });
+    const said = (board: string) => {
+      const { unmount } = mount(undefined, board, kept.boards, undefined, undefined, kept.widgets);
+      const words = [...document.querySelectorAll("[data-block]")].map((b) => b.textContent);
+      unmount();
+      return words;
+    };
+    expect(said("home")).toEqual(["Edit Notes · for admins", "Edit Clock · for members", "Edit To-do list"]);
+    expect(said("family")).toEqual(["Edit Notes · for admins", "Edit Clock", "Edit To-do list"]);
+    expect(said("mine")).toEqual(["Edit Notes", "Edit Clock", "Edit To-do list"]);
   });
 
   it("stores the one widget, whole, as the panel beside a board does", async () => {

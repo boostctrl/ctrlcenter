@@ -148,6 +148,10 @@ export function reaches(widgets: readonly WidgetInstance[], media: MediaCardAudi
   return Object.fromEntries(widgets.flatMap((w) => [visibilityOf(w, media, sets)].flatMap((to) => (to ? [[w.id, to] as const] : []))));
 }
 
+// Who a card is for, where that's fewer than can open its board (#1235).
+export const fewerThanOpen = (to: For | undefined, { level }: Openers): string | null =>
+  !to || to === "public" || level === "admins" || (to === "members" && level !== "everyone") ? null : FOR[to];
+
 // What of a card isn't for those its board is open to, for its tag in the
 // layout editor (#1250): visitors on a public one, members on one of theirs.
 // Who a card is for, where that's fewer than they are, in the words of Boards
@@ -163,13 +167,14 @@ const NAMED_MOST = 8;
 export function keptBack(
   w: (PublicInstance & { id?: string }) | undefined,
   { apps, bookmarks, checked = [], reach }: { apps: readonly (Kept & Pick<AppItem, "id" | "group" | "tags" | "onBoards" | "url">)[]; bookmarks: readonly (Kept & Pick<BookmarkItem, "group">)[]; checked?: readonly string[]; reach?: Reaches },
-  { level }: Openers
+  who: Openers
 ): KeptBack | null {
+  const { level } = who;
   if (!w || level === "admins") return null;
   const whole = (words: string) => ({ tag: words, all: words });
   // An admin's page has it as stored.
-  const to = reach ? reach[w.id ?? ""] : setTo(w as { type: string; visibility?: string });
-  if (to && to !== "public" && (level === "everyone" || to !== "members")) return whole(FOR[to]);
+  const fewerGet = fewerThanOpen(reach ? reach[w.id ?? ""] : setTo(w as { type: string; visibility?: string }), who);
+  if (fewerGet) return whole(fewerGet);
   if (level === "some") return null;
   const members = level === "members";
   const words = members ? "not for members" : "not for visitors";

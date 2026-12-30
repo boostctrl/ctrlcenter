@@ -15,6 +15,7 @@ import { defaultSpanFor, withoutWidgets, type LayoutWidget, type WidgetType } fr
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { isMediaCard, mediaCardAudiences, mediaKinds } from "@/lib/media-access";
 import { othersOf } from "@/lib/permissions";
+import { boardOpeners } from "@/lib/visibility";
 import { instanceLabels } from "@/lib/widgets/labels";
 import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
 import { EmptyState } from "@/components/kit/states";
@@ -46,7 +47,7 @@ import type { Target } from "../editor/editorMachine";
 import { LIST_SPAN } from "@/lib/widgets/list-span";
 import { SectionHeading, SectionTitleField } from "./SectionParts";
 import { canMoveSection, withNewSection, withSection, withSectionClosed, withSectionMoved, withSectionTitle, withoutSection } from "./sections";
-import { WIDTHS, boardRows, landing, listShows, listTooNarrow, rowLine, shownElsewhere, typeLabel, statusShows, visibilityOf, visitorsHome, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
+import { WIDTHS, boardRows, fewerThanOpen, landing, listShows, listTooNarrow, rowLine, shownElsewhere, typeLabel, statusShows, visibilityOf, visitorsHome, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
 
 // The Boards & widgets page (#588): a board at a time, as a small picture of
 // its layout over its widgets in page order. A widget's row opens into the
@@ -286,6 +287,8 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     setBoardId(id);
   }
 
+  // Who one is for, in the preview: a visitor's board hasn't got it (#1235).
+  const forFewer = (id: string) => fewerThanOpen(visibilityOf(editedWidgets.find((i) => i.id === id), mediaCards, permissions), boardOpeners(board));
   const areas = board.layout.areas ?? [];
   const sectionOf = (w: LayoutWidget) => areas.find((a) => a.id === w.area);
   const nameSection = (id: string) => (title: string) => updateBoardLayout(board.id, (l) => withSectionTitle(l, id, title));
@@ -950,6 +953,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                 >
                   <span className="truncate font-medium text-ink-90">
                     <span className="sr-only">Edit</span> {widgetLabels[w.id]}
+                    {forFewer(w.id) && <span className="font-normal text-ink-60"> · {forFewer(w.id)}</span>}
                   </span>
                 </button>
               </Fragment>

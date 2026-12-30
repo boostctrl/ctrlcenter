@@ -773,6 +773,8 @@ export function Boards() {
             pages too: a board of nothing but cards that aren&apos;t for
             someone isn&apos;t in their menu. The apps and bookmarks on a
             card go by their own Who sees it, so search still finds them.
+            The <strong>Layout preview</strong> marks a card that&apos;s
+            for fewer than can open the board.
           </li>
           <li>
             <strong>Give a card its own look.</strong> Under{" "}
