@@ -200,10 +200,16 @@ export const boardsShowing = (id: string, widgets: readonly WidgetInstance[], bo
     .filter((b) => b.shown)
     .map((b) => b.name);
 
+// And those with a card of its sensors, a Home Assistant's own kind (#1491).
+export const boardsWithSensors = (id: string, widgets: readonly WidgetInstance[], boards: readonly Board[]): string[] => {
+  const cards = new Set(widgets.filter((w) => w.type === "sensors" && w.integration === id && w.entities.length > 0).map((w) => w.id));
+  return boards.filter((b) => b.layout.sections.some((s) => cards.has(s.widget) && !s.hidden)).map(boardName);
+};
+
 // The line under each section's name. Actions are on as the integration
 // stores them: whether this admin may run them is their own second
 // factor's to say (#1089), on the toggle.
-export function integrationSummaries(d: IntegrationDraft, onBoards: string[]) {
+export function integrationSummaries(d: IntegrationDraft, onBoards: string[], withSensors: string[] = []) {
   const meta = SERVICE_META[d.type];
   const connection = !d.enabled ? "Turned off" : hostOf(d.url) || "No address yet";
   const conditions = meta.alertConditions ?? [];
@@ -212,7 +218,7 @@ export function integrationSummaries(d: IntegrationDraft, onBoards: string[]) {
   // nothing to alert about has (#1144).
   const alerts = on === 0 ? "None on" : on === conditions.length ? "All on" : `${on} of ${conditions.length} on`;
   const actions = meta.actions ? (d.allowActions ? "Actions on" : "Read-only") : null;
-  const tiles = onBoards.length > 0 ? `On ${onBoards.join(", ")}` : "On no board";
+  const tiles = [onBoards.length > 0 && `On ${onBoards.join(", ")}`, withSensors.length > 0 && `Sensors on ${withSensors.join(", ")}`].filter(Boolean).join(" · ") || "On no board";
   const allowed = meta.offlineAllowed && (d.offlineAllowed ?? 0) > 0 ? `${d.offlineAllowed} allowed offline` : null;
   return { connection, alerts, dashboard: [actions, allowed, tiles].filter(Boolean).join(" · ") };
 }

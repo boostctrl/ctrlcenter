@@ -4,6 +4,7 @@ import {
   asStored,
   blankIntegration,
   boardsShowing,
+  boardsWithSensors,
   envVariableExample,
   tileBoards,
   tileReach,
@@ -126,6 +127,27 @@ describe("an integration's draft", () => {
       { id: "infra", name: "Infra", shown: false, who: "admin", wall: false, shared: false },
     ]);
     expect(boardsShowing("nas", config.widgets, config.boards)).toEqual(["Home"]);
+  });
+
+  // #1491: "On no board", with a card of its sensors on several.
+  it("says which boards have a card of its sensors", () => {
+    const config = configSchema.parse({
+      widgets: [
+        { id: "house", type: "sensors", integration: "ha", entities: [{ id: "sensor.a" }] },
+        { id: "bare", type: "sensors", integration: "ha" },
+        { id: "other", type: "sensors", integration: "ha-2", entities: [{ id: "sensor.a" }] },
+      ],
+      boards: [
+        { id: "home", name: "Home", layout: { sections: [{ widget: "house" }] } },
+        { id: "hall", name: "Hall", layout: { sections: [{ widget: "house" }] } },
+        { id: "den", name: "Den", layout: { sections: [{ widget: "house", hidden: true }, { widget: "bare" }, { widget: "other" }] } },
+      ],
+    });
+    const on = boardsWithSensors("ha", config.widgets, config.boards);
+    expect(on).toEqual(["Home", "Hall"]);
+    const ha = integrationSchema.parse({ id: "ha", type: "homeassistant", url: "http://ha.lan" });
+    expect(integrationSummaries(ha, [], on).dashboard).toBe("Sensors on Home, Hall");
+    expect(integrationSummaries(ha, ["Den"], on).dashboard).toBe("On Den · Sensors on Home, Hall");
   });
 
   // #1181: a Members tile switched on for a wall screen, which showed nothing.

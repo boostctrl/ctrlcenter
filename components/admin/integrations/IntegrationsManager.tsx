@@ -61,6 +61,7 @@ import {
   blankIntegration,
   envVariableExample,
   boardsShowing,
+  boardsWithSensors,
   hostOf,
   integrationPayload,
   integrationSummaries,
@@ -843,7 +844,7 @@ export default function IntegrationsManager({
     const entry = openId ? byId.get(openId) : undefined;
     const content = entry ? tileContent(entry, now, "admin", timezone) : null;
     const onBoards = isNew ? [] : boardsShowing(draft.id, settings.widgets, settings.boards);
-    const summaries = integrationSummaries(draft, onBoards);
+    const summaries = integrationSummaries(draft, onBoards, isNew ? [] : boardsWithSensors(draft.id, settings.widgets, settings.boards));
     // The pre-3.0 variable still applies to the integration with the type's
     // own id (the one a 2.x config migrated to).
     const legacy = draft.id === draft.type ? meta.legacyEnv : null;
