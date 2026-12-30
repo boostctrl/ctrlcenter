@@ -160,6 +160,7 @@ what you changed under Permissions doesn't carry back.
 - **A color typed as a wallpaper's address says where a plain background is set** (#1480), and Blur, Dim and Fit wait for an address with a picture.
 - **A theme's colors show in a high-contrast mode of your system** (#1371): the palettes' samples in the theme builder and Admin → Themes were blank, as was the accent beside a theme's name.
 - **The theme builder's notes and values can be read on a phone** (#1371): what's under a slider or a wallpaper, and a color's code, were 10 pixels tall.
+- **The setup remembers each step when you go Back** (#1371): what you saved was shown as before, and the addresses you had pasted were gone.
 
 ### Security
 

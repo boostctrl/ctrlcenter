@@ -9,7 +9,7 @@
 // Finishing or skipping records settings.setupComplete and the setup never
 // shows again.
 import { noteSkipped } from "./SetupSkipped";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
 import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
@@ -101,12 +101,12 @@ export default function SetupWizard({
 }) {
   const router = useRouter();
   const [step, setStep] = useState(Math.min(settings.setupStep ?? 0, STEPS.length - 1));
-  // Held here rather than in its step (#384): Back and Next remount the step,
-  // which would forget the factor just turned on and offer it again.
-  const [twoFactor, setTwoFactor] = useState(twoFactorEnabled);
-  // The theme picked, for the same reason (#1308): Back and on again put
-  // Default there in its place. None is the one the site wears.
-  const [theme, setTheme] = useState<string | null>(null);
+  // The steps come to so far stay on the page, out of sight, as they were
+  // left: drawn again, Back offered two-factor once it was on (#384) and put
+  // Default over the theme picked (#1308), and what was saved or pasted was as
+  // the page had loaded (#1371).
+  const [seen, setSeen] = useState<readonly number[]>([step]);
+  if (!seen.includes(step)) setSeen([...seen, step]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -233,11 +233,20 @@ export default function SetupWizard({
             {STEPS[step]}
           </h2>
         </div>
-        {step === 0 && <LocationStep {...props} />}
-        {step === 1 && <AppsStep {...props} />}
-        {step === 2 && <AlertsStep {...props} />}
-        {step === 3 && <SecurityStep {...props} enabled={twoFactor} onChange={setTwoFactor} />}
-        {step === 4 && <ThemeStep {...props} packs={packs} picked={theme} onPick={setTheme} />}
+        {STEPS.map(
+          (name, i) =>
+            seen.includes(i) && (
+              <div key={name} hidden={i !== step}>
+                <StepShown value={i === step}>
+                  {i === 0 && <LocationStep {...props} />}
+                  {i === 1 && <AppsStep {...props} />}
+                  {i === 2 && <AlertsStep {...props} />}
+                  {i === 3 && <SecurityStep {...props} atFirst={twoFactorEnabled} />}
+                  {i === 4 && <ThemeStep {...props} packs={packs} />}
+                </StepShown>
+              </div>
+            )
+        )}
         {error && (
           <p role="alert" className="text-sm text-status-down">
             {error}
@@ -265,8 +274,9 @@ export default function SetupWizard({
   );
 }
 
-// Each step is a form with id "setup-step"; the footer's primary button
-// submits it.
+// Each step is a form, the one shown with id "setup-step"; the footer's
+// primary button submits it.
+const StepShown = createContext(false);
 // A step's form. Only its own submit saves the step: a dialog inside it is
 // portaled to <body> but React passes the dialog's submit up through the
 // step all the same, and the two-factor dialog's Activate once moved the
@@ -274,7 +284,7 @@ export default function SetupWizard({
 function StepForm({ onSubmit, children }: { onSubmit: () => void; children: React.ReactNode }) {
   return (
     <form
-      id="setup-step"
+      id={useContext(StepShown) ? "setup-step" : undefined}
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -408,6 +418,7 @@ function AppsStep({ onSave, onImport, saving }: StepProps) {
   // What this step has already added, so a retry after one add fails picks up
   // where it stopped instead of adding the earlier apps a second time (#464).
   const added = useRef(new Set<string>());
+  const [count, setCount] = useState(0);
   const { urls, skipped, names: given, repeated } = parsePasted(text);
   const names = urls.map((url) => given[url] ?? appNameFromUrl(url));
   const addOnce = async (key: string, app: Record<string, unknown>) => {
@@ -422,9 +433,13 @@ function AppsStep({ onSave, onImport, saving }: StepProps) {
       onSubmit={() =>
         onSave(async () => {
           const icons = await iconsFor(names);
-          for (const [i, url] of urls.entries()) await addOnce(`url:${url}`, { name: names[i], url, ...(icons[i] ? { icon: icons[i] } : {}) });
-          if (examples)
-            for (const app of EXAMPLE_APPS) await addOnce(`example:${app.name}`, { ...app, monitor: false });
+          try {
+            for (const [i, url] of urls.entries()) await addOnce(`url:${url}`, { name: names[i], url, ...(icons[i] ? { icon: icons[i] } : {}) });
+            if (examples)
+              for (const app of EXAMPLE_APPS) await addOnce(`example:${app.name}`, { ...app, monitor: false });
+          } finally {
+            setCount(added.current.size);
+          }
         })
       }
     >
@@ -470,6 +485,8 @@ function AppsStep({ onSave, onImport, saving }: StepProps) {
             {repeated.length > 3 && ` and ${repeated.length - 3} more`}
           </p>
         )}
+        {/* Come back to with Back (#1371), it adds none a second time. */}
+        {count > 0 && <p className="text-sm text-ink-60">{count === 1 ? "1 app is" : `${count} apps are`} added already. Saving again adds only what&apos;s new.</p>}
       </div>
       <ToggleRow
         label="Also add a few examples"
@@ -514,28 +531,27 @@ function AlertsStep({ settings, onSave }: StepProps) {
   const [statusChecks, setStatusChecks] = useState(settings.statusChecks);
   const [format, setFormat] = useState<AlertType>("generic");
   const [url, setUrl] = useState("");
+  // Whether one was saved here: emptied after Back, it's taken away again.
+  const saved = useRef(false);
+  const others = settings.alerts.channels.filter((c) => c.id !== SETUP_CHANNEL);
   return (
     <StepForm
       onSubmit={() =>
-        onSave(() =>
-          saveSettingsPatch(
+        onSave(async () => {
+          const to = url.trim();
+          await saveSettingsPatch(
             {
               statusChecks,
-              ...(statusChecks && url.trim()
-                ? {
-                    alerts: {
-                      enabled: true,
-                      channels: [
-                        ...settings.alerts.channels.filter((c) => c.id !== SETUP_CHANNEL),
-                        alertChannelSchema.parse({ id: SETUP_CHANNEL, type: "webhook", format, url: url.trim() }),
-                      ],
-                    },
-                  }
-                : {}),
+              ...(statusChecks && to
+                ? { alerts: { enabled: true, channels: [...others, alertChannelSchema.parse({ id: SETUP_CHANNEL, type: "webhook", format, url: to })] } }
+                : statusChecks && saved.current
+                  ? { alerts: { enabled: settings.alerts.enabled, channels: others } }
+                  : {}),
             },
             { fallback: "Couldn't save the status settings" }
-          )
-        )
+          );
+          if (statusChecks) saved.current = to !== "";
+        })
       }
     >
       {/* The alert fields show once checks are on: the hint says so, as
@@ -575,9 +591,9 @@ function AlertsStep({ settings, onSave }: StepProps) {
 // the same card as the account page; the step itself saves nothing.
 function SecurityStep({
   onSave,
-  enabled,
-  onChange,
-}: StepProps & { enabled: boolean; onChange: (enabled: boolean) => void }) {
+  atFirst,
+}: StepProps & { atFirst: boolean }) {
+  const [enabled, setEnabled] = useState(atFirst);
   return (
     <StepForm onSubmit={() => onSave(async () => undefined)}>
       <p className="text-sm text-ink-70">
@@ -586,13 +602,15 @@ function SecurityStep({
         alone isn&apos;t enough. Dashboard actions on integrations need it too.
         You can do this later from My account.
       </p>
-      <TwoFactor enabled={enabled} onChange={onChange} />
+      <TwoFactor enabled={enabled} onChange={setEnabled} />
       {enabled && <Hint>Done — keep the recovery codes somewhere safe.</Hint>}
     </StepForm>
   );
 }
 
-function ThemeStep({ settings, onSave, packs, picked: held, onPick }: StepProps & { packs: ThemePack[]; picked: string | null; onPick: (key: string) => void }) {
+function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[] }) {
+  // None is the one the site wears.
+  const [held, onPick] = useState<string | null>(null);
   // By the pack's gallery key, as the admin records it (#446). What the
   // site wears now is chosen to start with: its pack, or Default on a fresh
   // install, which names none (#964).

@@ -166,6 +166,50 @@ describe("SetupWizard", () => {
     expect(scrolled[0]).toBe(-520);
   });
 
+  // #1371: each was as the page had loaded, and the addresses were gone.
+  it("keeps what was saved in a step for Back, and adds no app twice", async () => {
+    const user = userEvent.setup();
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method) calls.push({ url, body: JSON.parse(String(init.body)) });
+        return Response.json(url === "/api/setup/icons" ? { icons: [] } : {});
+      })
+    );
+    render(<SetupWizard settings={settings} packs={[]} twoFactorEnabled={false} />, { wrapper: Page });
+    const save = async (next: string) => {
+      await user.click(screen.getByRole("button", { name: "Save and continue" }));
+      await screen.findByText(next);
+    };
+    const back = () => user.click(screen.getByRole("button", { name: "Back" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Units" }), "imperial");
+    await save("Step 2 of 5");
+    await user.type(screen.getByRole("textbox", { name: /^Paste your apps' addresses/ }), "http://10.0.0.7 NAS");
+    await save("Step 3 of 5");
+    await user.click(screen.getByRole("switch", { name: /^Status checks/ }));
+    await user.type(screen.getByRole("textbox", { name: /^Webhook URL/ }), "https://hook.example/a");
+    await save("Step 4 of 5");
+    await back();
+    const hook = screen.getByRole<HTMLInputElement>("textbox", { name: /^Webhook URL/ });
+    expect(hook.value).toBe("https://hook.example/a");
+    await back();
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Paste your apps' addresses/ }).value).toBe("http://10.0.0.7 NAS");
+    screen.getByText("1 app is added already. Saving again adds only what's new.");
+    await back();
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Units" }).value).toBe("imperial");
+    // The one form shown is the one the button saves.
+    expect(document.querySelectorAll("#setup-step")).toHaveLength(1);
+    await save("Step 2 of 5");
+    await save("Step 3 of 5");
+    expect(calls.filter((c) => c.url === "/api/apps")).toHaveLength(1);
+    // Emptied, the webhook saved before goes.
+    await user.clear(hook);
+    await save("Step 4 of 5");
+    const alerts = calls.map((c) => c.body.alerts as { channels: unknown[] } | undefined).filter((a) => a !== undefined);
+    expect(alerts.map((a) => a.channels.length)).toEqual([1, 0]);
+  });
+
   // #1308: Back, and on again, put Default there in its place.
   it("keeps the theme picked while another step is looked at", async () => {
     const user = userEvent.setup();
