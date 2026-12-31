@@ -76,6 +76,10 @@ const HEADINGS = "h1,h2,h3,h4,h5,h6";
 const SHOWS = "img,picture,video,audio,figure,table,pre,blockquote,math,svg image";
 const holdsBlocks = (el: Element): boolean => [...el.children].some((c) => isBlock(c) || holdsBlocks(c));
 
+// Whether it's words on buttons, or most of it is: a row of them says nothing.
+const PRESSED = "button,[role=button]";
+const isPressed = (el: Element): boolean => el.closest(PRESSED) !== null || all(el, PRESSED).reduce((n, one) => n + words(one).length, 0) > words(el).length / 2;
+
 // How many of an element's letters are in links.
 const linked = (el: Element): number => all(el, "a").reduce((n, a) => n + words(a).length, 0);
 
@@ -724,6 +728,18 @@ function missing(list: readonly Piece[], text: string, tidied = false): { share:
   return { share: list.length ? lost / total(list) : 0, count };
 }
 
+// Whether a paragraph that's still there lost more than a word or two from
+// inside it, as when a site hides nothing where it seems to: a link's words, or
+// a name's. What's read aloud after each link (", external") is less than that.
+const LOST_WITHIN = 0.25;
+function isHollow(p: Piece, has: string): boolean {
+  const one = same(p.text);
+  if (one.length < 2 * ENDS || has.includes(one) || !(has.includes(one.slice(0, ENDS)) || has.includes(one.slice(-ENDS)))) return false;
+  const parts = Array.from({ length: Math.floor(one.length / 8) }, (_, n) => one.slice(n * 8, n * 8 + 8));
+  const gone = parts.filter((part) => !has.includes(part)).length;
+  return gone >= 3 && gone > parts.length * LOST_WITHIN;
+}
+
 // What stands under each heading: the pieces up to the next one, and how many
 // pictures, tables and the like.
 type Section = { heading: Element; level: number; parts: Piece[]; shows: number };
@@ -761,9 +777,13 @@ function dropBareHeadings(from: Element, url: string): void {
 // Whether a part of the article went that wasn't a paragraph, which `missing`
 // counts: `before` is the page's own container as it came. A heading is left
 // with nothing under it, or what was under one is gone, or a table is, or a
-// good part of the lines between the first paragraph and the last. What's
-// beside the article doesn't count, by its box's name or its heading's words.
+// large picture between the first paragraph and the last, or a good part of the
+// lines there. What's beside the article doesn't count, by its box's name or its
+// heading's words.
 const LINES_MISSED = 0.15;
+const pictureOf = (img: Element): string => (img.getAttribute("src") || img.getAttribute("srcset")?.trim().split(/[\s,]/)[0] || "").split("?")[0];
+// Not a face, a logo or an icon, as far as it says.
+const isLarge = (img: Element): boolean => !["width", "height"].some((side) => Number.parseInt(img.getAttribute(side) ?? "", 10) < 200) && !/\.svg$/i.test(pictureOf(img)) && pictureOf(img) !== "";
 function lostPart(before: Element | null, took: Element, url: string): boolean {
   const now = sectionsOf(took);
   if (now.some((s, n) => isEmpty(s) && now[n + 1] && now[n + 1].level <= s.level)) return true;
@@ -784,7 +804,7 @@ function lostPart(before: Element | null, took: Element, url: string): boolean {
     told.set(el, is);
     return is;
   };
-  const isOwn = (p: Piece): boolean => nearest(p.el, before) && !isBeside(p.el);
+  const isOwn = (p: Piece): boolean => nearest(p.el, before) && !isBeside(p.el) && !isPressed(p.el);
   const sections = sectionsOf(before);
   // What else there is to read, with the headings under that one where they're
   // links, and up to the next paragraph: the article may go on from there.
@@ -802,6 +822,9 @@ function lostPart(before: Element | null, took: Element, url: string): boolean {
   }
   const lines = pieces(before).filter((p) => inMiddle(p.el) && !more.has(p.el) && isOwn(p));
   if (total(lines.filter(isGone)) > total(lines) * LINES_MISSED) return true;
+  // A picture between the paragraphs.
+  const shown = new Set(all(took, "img").map(pictureOf));
+  if (all(before, "img").some((img) => inMiddle(img) && !isBeside(img) && nearest(img, before) && isLarge(img) && !shown.has(pictureOf(img)) && !img.closest("a"))) return true;
   // A table's rows are counted folded away, too.
   return all(before, "table").some((table) => {
     const cells = inMiddle(table) && !isBeside(table.parentElement) ? pieces(table).filter((p) => p.el.closest("table") === table) : [];
@@ -888,7 +911,7 @@ export function find({ html, url }: PageGiven): PageFound {
   // Counted before what's hidden goes: an article may be folded away.
   const before = containerOf(document);
   const asWritten = (before?.el.cloneNode(true) as Element | undefined) ?? null;
-  const inIt = before ? proseIn(before.el).filter((p) => nearest(p.el, before.el) && !p.el.closest(`aside,nav,footer,form,dialog,${NOT_WORDS}`)) : [];
+  const inIt = before ? proseIn(before.el).filter((p) => nearest(p.el, before.el) && !isPressed(p.el) && !p.el.closest(`aside,nav,footer,form,dialog,${NOT_WORDS}`)) : [];
   // A line over its first sentence or under its last is its title's, or says
   // who wrote it, or what there is to press.
   const isSaid = inIt.map((p) => isSentence(p.text));
@@ -924,7 +947,7 @@ export function find({ html, url }: PageGiven): PageFound {
 
   const has = same(words(took));
   const lost = new Set(taken.map(same).filter((line) => line && !line.startsWith(PLAYS) && !has.includes(line))).size > MAX_TAKEN;
-  const short = goesOn || lost || missing(written, words(took), true).share > MISSED || (!own && left.share > MISSED_UNSURE) || prose < promised * 0.6 || lostPart(asWritten, took, url);
+  const short = goesOn || lost || missing(written, words(took), true).share > MISSED || (!own && left.share > MISSED_UNSURE) || prose < promised * 0.6 || written.some((p) => isHollow(p, has)) || lostPart(asWritten, took, url);
   const content = (hasVideo && players.length === 0 ? "<video></video>" : "") + took.innerHTML.replace(MARKED, (_, n: string) => players[Number(n)] ?? "");
   const unplaced = players.length > 0 && !/<(?:video|audio|iframe|lite-|amp-)/.test(content) ? players[0] : "";
   return {

@@ -80,6 +80,8 @@ describe("an article that isn't all there", () => {
   it.each([
     ["its page leads to a second one", `${nine}<p><a href="?page=2">Next page</a></p>`],
     ["a box of its own is named for something to share", `${nine}<div class="share">${["The pier is shut on Mondays.", "The ramp is open all week.", "The lights are out for now."].map(p).join("")}</div>${p(said(10))}`],
+    ["a good part of a paragraph is hidden", `${nine}<p>The search followed <span hidden>the arrest of the man who had kept the board's keys since the spring and </span>a complaint about the ramp and the lamps on it.</p>${p(said(10))}`],
+    ["a large picture went from among them", `${nine}<div class="extra"><img src="/pier.jpg" width="900" height="600"></div>${p(said(10))}`],
   ])("says so when %s", async (_, body) => {
     expect((await read(page(`<main><article>${body}</article></main>`))).partial).toBe(true);
   });
@@ -88,6 +90,7 @@ describe("an article that isn't all there", () => {
   const bar = `<div class="bar"><div><button aria-label="Save"><svg><title>Save Story</title><path d="M0 0"></path></svg><span>Save this story</span></button><button><svg><title>Comment</title></svg><div><svg><title>Loader</title></svg></div></button><button><div>Send it</div></button></div></div>`;
   it.each([
     ["buttons in a bar, again and again", bar + nine + bar + p(said(10)) + bar],
+    ["buttons in a row, with a lot to say", `${p(said(1))}<section>${["Read it in the app, in a window of its own", "Keep it to read at another time", "Send it to someone by mail", "Hear about the next one", "Say what you make of it", "Copy the way to it", "Turn off the moving pictures"].map((t) => `<button>${t}</button>`).join(" ")}</section>${story(2, 10).map(p).join("")}`],
     ["a box to sign up in", `${nine}<div class="newsletter-box"><p>Never miss a ferry again.</p><p>Get the week's news each Friday.</p><p>We never pass your address on.</p><form><input type="email"><button>Sign up</button></form></div>${p(said(10))}`],
     ["what else there is to read, after its first paragraph", `${p(said(1))}<div><h3>READ MORE</h3><ul>${["Lamps for the old pier", "The board's new chair", "Who owns the harbor wall", "A longer ramp by summer", "Two boats and one crew", "The lights go out at ten"].map((t, n) => `<li><a href="/${n}"><h4>${t}, and what came of all of it in the end</h4><time>${n + 2} days ago</time></a></li>`).join("")}</ul></div>${story(2, 10).map(p).join("")}`],
     ["the pages of its comments", `${nine}${p(said(10))}<div class="comments"><a href="?page=2">Older</a></div>`],
