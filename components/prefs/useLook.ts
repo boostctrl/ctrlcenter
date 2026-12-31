@@ -63,7 +63,6 @@ import {
   saveIcons,
   loadStatusColors,
   saveStatusColors,
-  loadWaitingLooks,
   loadWallpaper,
   saveWallpaper,
   loadPackChoice,
@@ -121,7 +120,7 @@ import {
   type Theme,
 } from "./themeApply";
 import { useSavedThemes } from "./useSavedThemes";
-import { forMode, initialLookState, NO_CHOICE, storeLook, useLookState, type LookState } from "./lookState";
+import { forMode, initialLookState, loadOwnLook, loadWaiting, NO_CHOICE, storeAsItWas, storeLook, useLookState, type LookState, type OwnLook } from "./lookState";
 
 export const THEME_KEY = "ctrlcenter:theme";
 
@@ -302,9 +301,10 @@ export type LookValue = {
   // The saved theme each mode's colors were put on from, by name, where that
   // theme may be kept only in another browser (#1051).
   lookNames: LookNames;
-  // The reader's own look that each mode has kept and isn't wearing, by its
-  // theme's name, where only the site's themes may be picked (#1371).
-  waiting: LookNames;
+  // The reader's own look as it's stored, where only the site's themes may be
+  // picked and it isn't read (#1371): what it is in each mode, as this has it
+  // for the look that's worn. Null where theirs is the one that's worn.
+  waiting: LookValue | null;
   // The theme last put on each mode, by its ref: which one it is, where
   // several have its look (#1197).
   putOn: PutOn;
@@ -558,6 +558,63 @@ function seedFor(override: AccentOverrides, dt: DefaultTheme, dark: boolean): Co
     foreground: ad?.foreground ?? (dark ? "#f4f4f6" : "#181b24"),
     accentFrom: a.from,
     accentTo: a.to,
+  };
+}
+
+// What a look is in each mode, its parts as they were chosen over the site's:
+// the one that's worn, and the reader's own while it waits (#1371).
+function lookIn(s: OwnLook, site: DefaultTheme) {
+  const rest = (mode: Mode) => restOf(s, site, mode === "dark");
+  const chosen = (pairs: readonly ModePair<unknown>[], mode: Mode) => pairs.some((pair) => pair[mode] !== null);
+  const densityFor = (mode: Mode): Density => s.densities[mode] ?? defDensity(rest(mode), mode === "dark");
+  return {
+    designFor: (mode: Mode): DesignId => s.designs[mode] ?? defDesign(site, mode === "dark"),
+    sceneFor: (mode: Mode): SceneId => s.scenes[mode] ?? defScene(site, mode === "dark"),
+    fontFor: (mode: Mode): FontId => s.fonts[mode] ?? defFont(rest(mode), mode === "dark"),
+    tuneFor: (mode: Mode) => tuneOf(s.tunes, site, mode === "dark"),
+    sceneFxFor: (mode: Mode) => sceneFxOf(s.sceneFxs, site, mode === "dark"),
+    headingFontFor: (mode: Mode) => headingOf(s.headings, rest(mode), mode === "dark"),
+    densityFor,
+    densitySetInLook: (mode: Mode) => s.densityBefore[mode] !== undefined && (s.densityBefore[mode] ?? defDensity(rest(mode), mode === "dark")) !== densityFor(mode),
+    typographyFor: (mode: Mode) => typographyOf(s.typographies, rest(mode), mode === "dark"),
+    iconsFor: (mode: Mode) => iconsOf(s.icons, rest(mode), mode === "dark"),
+    iconsFromSite: (mode: Mode) => s.icons[mode] === null && !wearsWhole(s, mode === "dark"),
+    statusFor: (mode: Mode) => statusOf(s.statuses, site, mode === "dark"),
+    wallpaperFor: (mode: Mode) => wallpaperOf(s.wallpapers, site, mode === "dark"),
+    colorsFor: (mode: Mode): ColorSet => {
+      const dark = mode === "dark";
+      const cs = variantFor(s.activeLook ?? adminLookOf(site), dark) ?? seedFor(s.accentOverride, site, dark);
+      const a = resolveAccent(overrideFor(s.accentOverride, dark), cs, defAccent(site));
+      return { ...cs, accentFrom: a.from, accentTo: a.to };
+    },
+    // Colors are stored as a pair, the other mode seeded from the site's
+    // when one is set, so a mode's colors count only where they differ.
+    chosenFor: (mode: Mode) => {
+      const colors = variantFor(s.activeLook, mode === "dark");
+      return (
+        (colors !== null && !colorSetsEqual(colors, seedFor(s.accentOverride, site, mode === "dark"))) ||
+        overrideFor(s.accentOverride, mode === "dark") !== null ||
+        chosen([s.designs, s.scenes, s.fonts, s.tunes, s.sceneFxs, s.headings, s.densities, s.typographies, s.icons, s.statuses, s.wallpapers], mode)
+      );
+    },
+    siteUnder: (mode: Mode) => {
+      if (chosen([s.designs, s.scenes, s.fonts, s.tunes, s.headings, s.densities, s.typographies, s.icons, s.statuses, s.wallpapers], mode)) return null;
+      return { colors: seedFor(NO_ACCENT_OVERRIDES, site, mode === "dark"), sceneFx: defSceneFx(site, mode === "dark") };
+    },
+    wearsWhole: (mode: Mode) => wearsWhole(s, mode === "dark"),
+    colorPartsFor: (mode: Mode): ColorParts => ({
+      colors: s.activeLook?.[mode] ?? null,
+      accent: s.accentOverride[mode],
+      name: s.lookNames[mode],
+      sceneFx: s.sceneFxs[mode],
+      status: s.statuses[mode],
+    }),
+    under: s.under,
+    along: s.along,
+    activeLook: s.activeLook,
+    lookNames: s.lookNames,
+    putOn: s.putOn,
+    accentOverride: s.accentOverride,
   };
 }
 
@@ -1221,6 +1278,7 @@ export function useLook(
       const dark = mode === "dark";
       const status = (dark ? pack.status : pack.statusLight ?? pack.status) ?? "none";
       const wallpaper = (dark ? pack.wallpaper : pack.wallpaperLight ?? pack.wallpaper) ?? "none";
+      const stored = policy === "packs" && !own ? loadOwnLook() : null;
       // One paint of each kind once every part is written (#440); each
       // reads the latest state, so it paints the setters' values (#363).
       batch(() => {
@@ -1246,7 +1304,11 @@ export function useLook(
       // (stable across a rename, #395): the parts above are what this visit
       // paints, but the next page load resolves the key against the site's
       // themes and reads nothing else.
-      if (policy === "packs" && !own) savePackChoice({ ...loadPackChoice(), [mode]: packKey(pack) });
+      if (!stored) return;
+      savePackChoice({ ...loadPackChoice(), [mode]: packKey(pack) });
+      const s = latest();
+      storeAsItWas(s, stored, dark ? "light" : "dark", seedFor(NO_ACCENT_OVERRIDES, siteOf(s), !dark));
+      update({ waiting: loadWaiting() });
     },
     [
       batch,
@@ -1263,6 +1325,9 @@ export function useLook(
       setStatusColors,
       setWallpaper,
       applyThemeColors,
+      latest,
+      siteOf,
+      update,
     ]
   );
 
@@ -1386,7 +1451,7 @@ export function useLook(
     update({
       activeLook: null,
       lookNames: {},
-      waiting: {},
+      waiting: null,
       putOn: {},
       accentOverride: NO_ACCENT_OVERRIDES,
       under: {},
@@ -1682,7 +1747,7 @@ export function useLook(
       wallpapers: storedWallpapers,
       activeLook: active,
       lookNames: gated ? {} : loadActiveThemeNames(),
-      waiting: policy === "packs" ? loadWaitingLooks() : {},
+      waiting: policy === "packs" ? loadWaiting() : null,
       putOn: gated ? { ...(dp ? { dark: packRef(packKey(dp)) } : {}), ...(lp ? { light: packRef(packKey(lp)) } : {}) } : loadPutOn(),
       under: gated ? {} : loadUnderPalettes(),
       along: gated ? NO_ALONG : loadAlong(),
@@ -1771,15 +1836,13 @@ export function useLook(
     const surfaceIsLight = activeColors
       ? isLightColor(activeColors.background)
       : isLight;
-    return {
+    const worn: LookValue = {
+      ...lookIn({ designs, scenes, fonts, tunes, sceneFxs, headings, densities, densityBefore, typographies, icons, statuses, wallpapers, activeLook, lookNames, putOn, accentOverride, under, along }, site),
       theme,
       resolvedMode: displayDark ? "dark" : "light",
       design: resolveDesign(displayDark),
       scene: resolveScene(displayDark),
       font: resolveFont(displayDark),
-      designFor: (mode: Mode) => resolveDesign(mode === "dark"),
-      sceneFor: (mode: Mode) => resolveScene(mode === "dark"),
-      fontFor: (mode: Mode) => resolveFont(mode === "dark"),
       defaultFontFor: (mode: Mode) => defFont(rest(mode === "dark"), mode === "dark"),
       defaultHeadingFontFor: (mode: Mode) => defHeading(rest(mode === "dark"), mode === "dark"),
       ownFontFor: (mode: Mode) => defFont(ownOf(site), mode === "dark"),
@@ -1787,46 +1850,14 @@ export function useLook(
       ownTypographyFor: (mode: Mode) => defTypography(ownOf(site), mode === "dark"),
       ownDensityFor: (mode: Mode) => defDensity(ownOf(site), mode === "dark"),
       ownIconsFor: () => defIcons(ownOf(site)),
-      tuneFor: (mode: Mode) => resolveTune(mode === "dark"),
-      sceneFxFor: (mode: Mode) => resolveSceneFx(mode === "dark"),
-      headingFontFor: (mode: Mode) => resolveHeading(mode === "dark"),
-      densityFor: (mode: Mode) => resolveDensity(mode === "dark"),
       ownDensity: (mode: Mode) => (densityBefore[mode] === undefined ? densities[mode] : densityBefore[mode]),
-      densitySetInLook: (mode: Mode) => densityBefore[mode] !== undefined && (densityBefore[mode] ?? defDensity(rest(mode === "dark"), mode === "dark")) !== resolveDensity(mode === "dark"),
-      typographyFor: (mode: Mode) => resolveTypography(mode === "dark"),
       defaultTypographyFor: (mode: Mode) => defTypography(rest(mode === "dark"), mode === "dark"),
-      iconsFor: (mode: Mode) => resolveIcons(mode === "dark"),
-      iconsFromSite: (mode: Mode) => icons[mode] === null && !wearsWhole({ designs, scenes, tunes, statuses, wallpapers }, mode === "dark"),
-      statusFor: (mode: Mode) => resolveStatus(mode === "dark"),
-      wallpaperFor: (mode: Mode) => resolveWallpaper(mode === "dark"),
       visitorTheming: policy,
-      colorsFor: (mode: Mode) => {
-        const dark = mode === "dark";
-        const cs = variantFor(effectiveLook, dark) ?? seedColorSet(dark);
-        const a = resolveAccent(overrideFor(accentOverride, dark), cs, defaultAccent);
-        return { ...cs, accentFrom: a.from, accentTo: a.to };
-      },
       reduceMotion,
       motion: reduceMotion ? "off" : (resolveSceneFx(displayDark)?.motion ?? "normal"),
       textSize,
       setTextSize,
       hydrated,
-      // Colors are stored as a pair, the other mode seeded from the site's
-      // when one is set, so a mode's colors count only where they differ.
-      chosenFor: (mode: Mode) => {
-        const dark = mode === "dark";
-        const colors = variantFor(activeLook, dark);
-        return (
-          (colors !== null && !colorSetsEqual(colors, seedColorSet(dark))) ||
-          overrideFor(accentOverride, dark) !== null ||
-          [designs, scenes, fonts, tunes, sceneFxs, headings, densities, typographies, icons, statuses, wallpapers].some((pair) => pair[mode] !== null)
-        );
-      },
-      siteUnder: (mode: Mode) => {
-        const dark = mode === "dark";
-        if ([designs, scenes, fonts, tunes, headings, densities, typographies, icons, statuses, wallpapers].some((pair) => pair[mode] !== null)) return null;
-        return { colors: seedFor(NO_ACCENT_OVERRIDES, site, dark), sceneFx: sceneFxOf({ dark: null, light: null }, site, dark) };
-      },
       siteParts: {
         designFor: (mode: Mode) => defDesign(site, mode === "dark"),
         sceneFor: (mode: Mode) => defScene(site, mode === "dark"),
@@ -1848,27 +1879,13 @@ export function useLook(
         ownIconsFor: () => defIcons(ownOf(site)),
       },
       arrived,
-      wearsWhole: (mode: Mode) => wearsWhole({ designs, scenes, tunes, statuses, wallpapers }, mode === "dark"),
-      under,
-      along,
       setAlong,
-      colorPartsFor: (mode: Mode) => ({
-        colors: activeLook?.[mode] ?? null,
-        accent: accentOverride[mode],
-        name: lookNames[mode],
-        sceneFx: sceneFxs[mode],
-        status: statuses[mode],
-      }),
       sceneFxAs: (choice: SceneFxChoice | null, mode: Mode) => sceneFxOf({ dark: choice, light: choice }, site, mode === "dark"),
       surfaceIsLight,
       iconsToned: ["mono", "accent"].includes(resolveIcons(displayDark)?.color ?? ""),
       customThemes,
-      activeLook,
-      lookNames,
-      waiting,
-      putOn,
+      waiting: null,
       activeColors,
-      accentOverride,
       activeAccent: resolveAccent(
         overrideFor(accentOverride, displayDark),
         activeColors,
@@ -1908,6 +1925,7 @@ export function useLook(
       keepLook,
       wearKept,
     };
+    return waiting ? { ...worn, waiting: { ...worn, ...lookIn(waiting, site), customThemes: waiting.customThemes } } : worn;
   }, [
     defaultAccent,
     adminLook,
@@ -1918,17 +1936,11 @@ export function useLook(
     resolveScene,
     rest,
     resolveFont,
-    resolveTune,
     resolveSceneFx,
     reduceMotion,
     textSize,
     setTextSize,
-    resolveHeading,
-    resolveDensity,
-    resolveTypography,
     resolveIcons,
-    resolveStatus,
-    resolveWallpaper,
     policy,
     hydrated,
     designs,
@@ -1943,7 +1955,6 @@ export function useLook(
     icons,
     statuses,
     wallpapers,
-    seedColorSet,
     systemDark,
     customThemes,
     activeLook,

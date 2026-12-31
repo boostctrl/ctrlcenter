@@ -1836,6 +1836,130 @@ describe("ThemeBuilder: what a code brings and doesn't", () => {
   });
 });
 
+// #1371: a look of the reader's own waits while only the site's may be picked,
+// and "Use the site's theme" or one of the site's took its place unasked.
+describe("ThemeBuilder: a look that waits under Themes only (#1371)", () => {
+  const show = (visitorTheming: "all" | "packs") =>
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} visitorTheming={visitorTheming} packs={THEME_PACKS}>
+        <ConfirmProvider>
+          <ThemeBuilder packs={THEME_PACKS} policy={visitorTheming} />
+        </ConfirmProvider>
+      </PrefsProvider>
+    );
+  const button = (name: string | RegExp) => screen.getByRole("button", { name });
+  const look = (mode: string) => within(screen.getAllByRole("group", { name: /^(Theme for|Editing): which look/ })[0]).getByRole("button", { name: mode });
+  const asked = () => screen.queryByRole("alertdialog")?.textContent ?? null;
+  const answer = (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name }));
+  const kept = () => JSON.stringify(Object.entries(localStorage).filter(([key]) => key !== "ctrlcenter:theme").sort());
+  // All that's stored for light, of every part.
+  const light = () =>
+    Object.entries(localStorage)
+      .filter(([, value]) => value.startsWith("{"))
+      .map(([key, value]) => [key, JSON.parse(value).light, JSON.parse(value).from?.light])
+      .filter(([, chosen]) => chosen)
+      .sort();
+  // Bloom with another background, on dark and light, made while that's theirs to do.
+  const make = async (user: ReturnType<typeof userEvent.setup>) => {
+    const all = show("all");
+    for (const mode of ["light", "dark"]) {
+      await user.click(look(mode));
+      await user.click(button(/^Bloom/));
+      await user.click(button("Edit Bloom"));
+      fireEvent.change(screen.getByLabelText("Background"), { target: { value: mode === "dark" ? "#123456" : "#fedcba" } });
+      await user.click(button("Close the editor"));
+    }
+    all.unmount();
+  };
+
+  it("asks before the site's theme takes its place, in both looks", async () => {
+    const user = userEvent.setup();
+    await make(user);
+    const was = kept();
+    show("packs");
+    screen.getByText(/ is off on this site\. Your Bloom with changes is kept, and comes back if that's on again\.$/);
+    await user.click(button("Use the site's theme"));
+    expect(asked()).toContain("Your Bloom with changes is kept until making your own is on again. This lets it go for good.");
+    await answer(user, "Cancel");
+    expect(kept()).toBe(was);
+    await user.click(button("Use the site's theme"));
+    await answer(user, "Use the site's theme");
+    await waitFor(() => expect(localStorage.getItem("ctrlcenter:activeTheme")).toBeNull());
+    screen.getByText(/ is off on this site\.$/);
+    await user.click(button("Use the site's theme"));
+    expect(asked()).not.toContain("for good");
+  });
+
+  it("asks before one of the site's themes takes its place, and leaves the other look's waiting", async () => {
+    const user = userEvent.setup();
+    await make(user);
+    const was = kept();
+    const lights = light();
+    const packs = show("packs");
+    await user.click(button(/^Ledger/));
+    expect(asked()).toContain("Your Bloom with changes in dark is kept until making your own is on again. This lets it go for good.");
+    await answer(user, "Cancel");
+    expect(kept()).toBe(was);
+    await user.click(button(/^Ledger/));
+    await answer(user, "Use it");
+    await waitFor(() => screen.getByText(/ is off on this site\.$/));
+    expect(light().filter(([key]) => key !== "ctrlcenter:pack")).toEqual(lights);
+    // Nothing of theirs is left to lose in dark.
+    await user.click(button(/^Mariana/));
+    expect(asked()).toBeNull();
+    // Light's still waits, and is asked about by itself.
+    await user.click(look("light"));
+    screen.getByText(/Your Bloom with changes is kept, and comes back if that's on again\.$/);
+    await user.click(button("Use the site's theme"));
+    expect(asked()).toContain("Your Bloom with changes in light is kept until");
+    await answer(user, "Cancel");
+    packs.unmount();
+    // And is there once it's theirs to have.
+    show("all");
+    screen.getByText(/^Dark: Mariana · Light: Bloom with changes/);
+    await user.click(look("light"));
+    expect(JSON.parse(localStorage.getItem("ctrlcenter:activeTheme")!).light.background).toBe("#fedcba");
+  });
+
+  it("doesn't ask about one that's saved as a theme, but does about one saved in another browser", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(THEMES_KEY, JSON.stringify([SAVED]));
+    const all = show("all");
+    await user.click(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: "Lagoon" }));
+    all.unmount();
+    const here = show("packs");
+    screen.getByText(/“Lagoon”, which you had on, is kept, and comes back if that's on again\.$/);
+    await user.click(button("Use the site's theme"));
+    expect(asked()).not.toContain("Lagoon");
+    await answer(user, "Cancel");
+    here.unmount();
+    localStorage.removeItem(THEMES_KEY);
+    show("packs");
+    await user.click(button("Use the site's theme"));
+    expect(asked()).toContain("“Lagoon”, which you had on, is kept until making your own is on again. This lets it go here: it's saved in another browser, not this one.");
+    await answer(user, "Cancel");
+    await user.click(button(/^Ledger/));
+    expect(asked()).toContain("“Lagoon”, which you had on in dark, is kept until");
+  });
+
+  // Colors are stored for both looks at once, the other's being the site's.
+  it("doesn't take the site's own look for one of theirs, once a theme was picked for the other", async () => {
+    const user = userEvent.setup();
+    for (const policy of ["all", "packs"] as const) {
+      localStorage.clear();
+      const first = show(policy);
+      await user.click(button(/^Ledger/));
+      first.unmount();
+      const then = show("packs");
+      await user.click(look("light"));
+      screen.getByText(/ is off on this site\.$/);
+      await user.click(button(/^Bloom/));
+      expect(asked()).toBeNull();
+      then.unmount();
+    }
+  });
+});
+
 describe("ThemeBuilder: with the keyboard, and many themes (#1353)", () => {
   const editing = () => screen.queryByRole("region", { name: /^Editing/ });
   const mariana = async (user: ReturnType<typeof userEvent.setup>) => {

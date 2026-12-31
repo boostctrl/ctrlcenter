@@ -4,6 +4,7 @@ import { createElement, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useLookPrefs } from "../PrefsProvider";
 import type { Mode } from "../prefs/themeApply";
+import type { LookValue } from "../prefs/useLook";
 import { useConfirm } from "../admin/Confirm";
 import {
   BASE_THEMES,
@@ -49,7 +50,7 @@ import { deepenForLight } from "../scenes/color";
 import { DEFAULT_DRAFT } from "./constants";
 import { OfferedTheme } from "./OfferedTheme";
 import { isSheet } from "./sceneFamilies";
-import { asTheSite, atPackDensity, baseName, baseOf, heldByAny, keptBefore, lookLabel, paletteOf, recolored, refUnder, sceneFxUnder, solidRef, themeRef, wearsEither, wearsPack, wearsSaved, worn, wornBefore, type Base } from "./wornTheme";
+import { asTheSite, atPackDensity, baseName, baseOf, heldByAny, keptBefore, lookLabel, paletteOf, recolored, refUnder, sceneFxUnder, solidRef, themeRef, wearsEither, wearsPack, wearsSaved, worn, wornBefore, wornTheme, type Base } from "./wornTheme";
 
 // A new theme as it starts (#1390), whatever it's to be called.
 const BLANK = blankTheme("");
@@ -193,9 +194,9 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   // recognised as. A part no palette touched is left as it is now, as it may
   // have been changed by hand since. Null where there's no palette to undo.
   type Beneath = { was: ColorParts; theme: string | null; full: SceneFxChoice | null };
-  function beneath(mode: Mode): Beneath | null {
-    const now = colorPartsFor(mode);
-    const known = under[mode];
+  function beneath(mode: Mode, of: LookValue = look): Beneath | null {
+    const now = of.colorPartsFor(mode);
+    const known = of.under[mode];
     if (known) {
       const { was, put, theme } = known;
       return {
@@ -205,7 +206,7 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
         full: alike(now.sceneFx, put.sceneFx) ? known.full : now.sceneFx,
       };
     }
-    const r = recoloredIn(mode);
+    const r = recolored(of, packs, mode);
     if (!r) return null;
     const fx = r.kind === "site" ? null : (r.sceneFx ?? "none");
     return {
@@ -405,13 +406,13 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   }
 
   // The look as it is in a mode once the palette on it is off.
-  function beforePalette(mode: Mode): typeof look {
-    const was = beneath(mode)?.was;
-    if (!was) return look;
+  function beforePalette(mode: Mode, of: LookValue): LookValue {
+    const was = beneath(mode, of)?.was;
+    if (!was) return of;
     const cs = was.colors ?? siteParts.colorsFor(mode);
     const colors = was.accent ? { ...cs, accentFrom: was.accent.from, accentTo: was.accent.to } : cs;
     return {
-      ...look,
+      ...of,
       colorsFor: () => colors,
       sceneFxFor: () => sceneFxAs(was.sceneFx, mode),
       statusFor: () => (was.status === null ? siteParts.statusFor(mode) : was.status === "none" ? null : was.status),
@@ -419,30 +420,46 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   }
 
   // Whether a mode has a new theme on (#1390), not saved yet.
-  const isNew = (mode: Mode) => look.putOn[mode] === NEW_REF;
+  const isNewIn = (of: LookValue, mode: Mode) => of.putOn[mode] === NEW_REF;
+  const isNew = (mode: Mode) => isNewIn(look, mode);
   // And changed from the blank one it started as, a palette too: closed, a
   // palette picked went with nothing asked (its second try-out). One that
   // has the blank's colors, over others picked by hand, is a change as well.
-  const changedNew = (mode: Mode) => isNew(mode) && !(wearsPack(look, BLANK, mode) && !look.densitySetInLook(mode) && !(under[mode] && !alike(under[mode].was.colors, BLANK[mode])));
+  const changedNewIn = (of: LookValue, mode: Mode) =>
+    isNewIn(of, mode) && !(wearsPack(of, BLANK, mode) && !of.densitySetInLook(mode) && !(of.under[mode] && !alike(of.under[mode].was.colors, BLANK[mode])));
+  const changedNew = (mode: Mode) => changedNewIn(look, mode);
   // Whether a mode's look is one that's lost once another is put over it:
   // yours, and no theme's here, on screen or under a palette that Undo
   // takes off (#937). Not the look of a theme that's here by its name, but
   // looks another way since the site changed (#1270), nor the one that a
   // deleted theme left: that was asked when it was deleted (#1353).
-  const ownLook = (mode: Mode) => {
-    if (!chosenFor(mode)) return false;
+  const ownIn = (of: LookValue, mode: Mode) => {
+    if (!of.chosenFor(mode)) return false;
     // A new theme (#1390) is yours whatever it's like, once it isn't as it
     // started, as New theme has that back. A palette picked for it counts
     // (#1393): closing it asked, and another theme pressed didn't.
-    if (isNew(mode)) return changedNew(mode);
-    if (under[mode]?.theme === null) return !heldByAny(beforePalette(mode), packs, mode);
-    if (under[mode]) return themeRef(look, packs, mode) === null && recoloredIn(mode) === null && !heldByAny(look, packs, mode);
+    if (isNewIn(of, mode)) return changedNewIn(of, mode);
+    const held = () => themeRef(of, packs, mode) !== null || recolored(of, packs, mode) !== null || heldByAny(of, packs, mode);
+    if (of.under[mode]?.theme === null) return !heldByAny(beforePalette(mode, of), packs, mode);
+    if (of.under[mode]) return !held();
     // The site's, with a density of the reader's own beside it at most: Use
     // the site's theme has it back.
-    if (asTheSite(look, mode)) return false;
-    const [ref, name] = [look.putOn[mode], lookNames[mode]];
-    if (ref === GONE_REF || (name !== undefined && customThemes.some((t) => t.name === name && (ref ?? savedRef(t.id)) === savedRef(t.id)))) return false;
-    return themeRef(look, packs, mode) === null && recoloredIn(mode) === null && !heldByAny(look, packs, mode);
+    if (asTheSite(of, mode)) return false;
+    const [ref, name] = [of.putOn[mode], of.lookNames[mode]];
+    if (ref === GONE_REF || (name !== undefined && of.customThemes.some((t) => t.name === name && (ref ?? savedRef(t.id)) === savedRef(t.id)))) return false;
+    return !held();
+  };
+  const ownLook = (mode: Mode) => ownIn(look, mode);
+  // The reader's own look that waits in a mode where only the site's themes may
+  // be picked (#1371), for a sentence that starts with it; null where there's
+  // none, or it's one of those. `where`: which mode, to tell it from the other.
+  const waits = (mode: Mode, where = ""): string | null => {
+    const w = look.waiting;
+    if (!w?.chosenFor(mode) || asTheSite(w, mode) || worn(w, packs, mode)?.pack || keptBefore(w, packs, mode)) return null;
+    const theme = wornTheme(w, packs, mode);
+    if (theme !== null) return `“${theme}”, which you had on${where},`;
+    const label = lookLabel(w, packs, mode);
+    return `${label ? `Your ${label}` : "The look you made"}${where}`;
   };
   // What a new theme replaced (#1390): the look, whole, a palette and what's
   // under it too, and the theme each mode was or was made from. The theme
@@ -469,6 +486,7 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   // can put back either. Both looks are said as one where they're the same.
   // `is`: what they are, without that they go.
   function wouldLose(modes: readonly Mode[]): { lost: Mode[]; one: boolean; is: string; says: string } | null {
+    if (look.waiting) return waitingLost(look.waiting, modes);
     const lost = hydrated ? modes.filter(ownLook) : [];
     if (lost.length === 0) return null;
     const from = lost.map((mode) => nameFromElsewhere(lookNames, mode, customThemes));
@@ -486,6 +504,21 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
         ? `Your ${lost.length === 2 ? "" : `${lost[0]} `}look is ${is[0]} ${from[0] ? "so here it" : "and"} can't be recovered once replaced.`
         : `Your ${lost[0]} look is ${is[0]} and your ${lost[1]} look is ${is[1]} so here they can't be recovered once replaced.`,
     };
+  }
+
+  // The same where theirs waits (#1371): it's that one that goes, and was let
+  // go unasked, being none of what's on the page.
+  function waitingLost(waiting: LookValue, modes: readonly Mode[]): ReturnType<typeof wouldLose> {
+    const lost = hydrated ? modes.filter((mode) => ownIn(waiting, mode)) : [];
+    if (lost.length === 0) return null;
+    const one = lost.length === 1 || waits("dark") === waits("light");
+    const is = one ? waits(lost[0], lost.length === 1 ? ` in ${lost[0]}` : "") : `${waits(lost[0], ` in ${lost[0]}`)} and ${waits(lost[1], ` in ${lost[1]}`)}`;
+    const it = one ? "it" : "them";
+    const away = lost.map((mode) => nameFromElsewhere(waiting.lookNames, mode, waiting.customThemes));
+    const says = `${is} ${one ? "is" : "are"} kept until making your own is on again. This lets ${it} go ${
+      away.every(Boolean) ? `here: ${one ? "it's" : "they're"} saved in another browser, not this one.` : "for good."
+    }`;
+    return { lost, one, is: says, says };
   }
 
   const [draft, setDraft] = useState<ThemeColors>(DEFAULT_DRAFT);
@@ -1005,7 +1038,7 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     readPasted,
     hostsNote,
     takeTheme,
-    waiting: look.waiting,
+    waits,
     autoPair,
     fileInputRef,
     accentStyle,

@@ -513,19 +513,6 @@ export function loadPutOn(): PutOn {
   }
 }
 
-// A look of the reader's own that's kept and not worn, by the name of the
-// theme it was put on from, "" for one that came from none: under "themes
-// only" (#1371) the site's stands in for it, and nothing said where it went.
-export function loadWaitingLooks(): LookNames {
-  const [colors, names, from] = [loadActiveTheme(), loadActiveThemeNames(), loadPutOn()];
-  const out: LookNames = {};
-  if (!colors) return out;
-  for (const m of ["dark", "light"] as const) {
-    if (names[m] || !/^(?:site$|pack:|before:)/.test(from[m] ?? "")) out[m] = names[m] ?? "";
-  }
-  return out;
-}
-
 export const packRef = (key: string) => `pack:${key}`;
 export const savedRef = (id: string) => `saved:${id}`;
 // A site theme as it was before an update gave it another look (#1381): put on

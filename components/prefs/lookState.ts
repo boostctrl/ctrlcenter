@@ -25,9 +25,40 @@ import {
   type UnderPalettes,
   type IconsChoice,
   type WallpaperChoice,
+  type CustomTheme,
+  loadAccentOverride,
+  loadActiveTheme,
+  loadActiveThemeNames,
+  loadAlong,
+  loadDensity,
+  loadDensityBefore,
+  loadDesign,
+  loadFont,
+  loadHeadingFont,
+  loadIcons,
+  loadPutOn,
+  loadScene,
+  loadSceneFx,
+  loadStatusColors,
+  loadThemes,
+  loadTune,
+  loadTypography,
+  loadUnderPalettes,
+  loadWallpaper,
+  saveAccentOverride,
   saveActiveTheme,
+  saveDesign,
+  saveFont,
+  saveHeadingFont,
+  saveIcons,
+  saveScene,
+  saveSceneFx,
+  saveStatusColors,
+  saveTune,
+  saveTypography,
+  saveWallpaper,
 } from "@/lib/prefs";
-import type { Density, DesignId, ModeColors, SceneId } from "@/lib/theme";
+import type { ColorSet, Density, DesignId, ModeColors, SceneId } from "@/lib/theme";
 import type { FontId } from "@/lib/fonts";
 import type { TextSize } from "@/lib/typography";
 import type { Mode, Theme } from "./themeApply";
@@ -60,9 +91,9 @@ export type LookState = {
   activeLook: ModeColors | null;
   // The saved theme each mode's colors came from, by name (#1051).
   lookNames: LookNames;
-  // The look of the reader's own that waits while they may pick only from the
-  // site's themes, by its theme's name (#1371).
-  waiting: LookNames;
+  // What's stored of the reader's own look, and their themes, while they may
+  // pick only from the site's and it isn't read (#1371); else null.
+  waiting: (OwnLook & { customThemes: CustomTheme[] }) | null;
   // The theme last put on each mode, of any that have its look (#1197).
   putOn: PutOn;
   accentOverride: AccentOverrides;
@@ -72,6 +103,76 @@ export type LookState = {
   along: Along;
   followSchedule: boolean;
 };
+
+// The parts of a look that are chosen for each mode, as they're stored.
+export type OwnLook = Pick<
+  LookState,
+  | "designs"
+  | "scenes"
+  | "fonts"
+  | "tunes"
+  | "sceneFxs"
+  | "headings"
+  | "densities"
+  | "densityBefore"
+  | "typographies"
+  | "icons"
+  | "statuses"
+  | "wallpapers"
+  | "activeLook"
+  | "lookNames"
+  | "putOn"
+  | "accentOverride"
+  | "under"
+  | "along"
+>;
+export const loadOwnLook = (): OwnLook => ({
+  designs: loadDesign(),
+  scenes: loadScene(),
+  fonts: loadFont(),
+  tunes: loadTune(),
+  sceneFxs: loadSceneFx(),
+  headings: loadHeadingFont(),
+  densities: loadDensity(),
+  densityBefore: loadDensityBefore(),
+  typographies: loadTypography(),
+  icons: loadIcons(),
+  statuses: loadStatusColors(),
+  wallpapers: loadWallpaper(),
+  activeLook: loadActiveTheme(),
+  lookNames: loadActiveThemeNames(),
+  putOn: loadPutOn(),
+  accentOverride: loadAccentOverride(),
+  under: loadUnderPalettes(),
+  along: loadAlong(),
+});
+export const loadWaiting = (): LookState["waiting"] => ({ ...loadOwnLook(), customThemes: loadThemes() });
+
+// One mode stored again as it was, beside the other as it is now. Every part
+// is stored for both at once, from the page's state, which under "themes only"
+// hasn't what the other mode has waiting: a theme picked for dark took light's
+// (#1371). Not the density, which is stored a mode at a time. `site`: the
+// site's colors for that mode, for a pair that had none.
+export function storeAsItWas(now: OwnLook, was: OwnLook, mode: Mode, site: ColorSet): void {
+  const back = <T extends object>(pair: T, had: T): T => ({ ...pair, [mode]: (had as Record<Mode, unknown>)[mode] });
+  saveDesign(back(now.designs, was.designs));
+  saveScene(back(now.scenes, was.scenes));
+  saveFont(back(now.fonts, was.fonts));
+  saveTune(back(now.tunes, was.tunes));
+  saveSceneFx(back(now.sceneFxs, was.sceneFxs));
+  saveHeadingFont(back(now.headings, was.headings));
+  saveTypography(back(now.typographies, was.typographies));
+  saveIcons(back(now.icons, was.icons), back(now.along.icons, was.along.icons));
+  saveStatusColors(back(now.statuses, was.statuses), back(now.along.status, was.along.status));
+  saveWallpaper(back(now.wallpapers, was.wallpapers));
+  saveAccentOverride(back(now.accentOverride, was.accentOverride));
+  saveActiveTheme(
+    now.activeLook && { ...now.activeLook, [mode]: was.activeLook?.[mode] ?? site },
+    back(now.lookNames, was.lookNames),
+    back(now.under, was.under),
+    back(now.putOn, was.putOn)
+  );
+}
 
 // The colors, and what's kept beside them, as the state has them.
 export const storeLook = (s: LookState) => saveActiveTheme(s.activeLook, s.lookNames, s.under, s.putOn);
@@ -102,7 +203,7 @@ export function initialLookState(mode: Theme, first: FirstLook = {}): LookState 
     wallpapers: NO_CHOICE,
     activeLook: null,
     lookNames: {},
-    waiting: {},
+    waiting: null,
     putOn: {},
     accentOverride: NO_ACCENT_OVERRIDES,
     under: {},

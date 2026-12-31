@@ -328,8 +328,8 @@ export default function ThemeBuilder({
   const line = names.endsWith("…") ? names : `${names}.`;
   // Theirs, where the admin has since kept visitors to the site's themes: it
   // had gone, back to the site's look, with no word of why (#1371).
-  const mine = packsOnly && !d.chosenFor(editMode) ? d.waiting[editMode] : undefined;
-  const kept = mine === undefined ? "" : ` ${mine ? `“${mine}”, which you had on,` : "The look you made"} is kept, and comes back if that's on again.`;
+  const mine = packsOnly ? d.waits(editMode) : null;
+  const kept = mine === null ? "" : ` ${mine} is kept, and comes back if that's on again.`;
   // Where the site's look is on, it can change by itself (#1371).
   const changes = themeSchedule?.follow && (bothLooks || (d.hydrated && !BOTH.every(d.chosenFor)));
   // What Edit is for: the theme whose editor is open, else the one the look

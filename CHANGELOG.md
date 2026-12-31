@@ -76,7 +76,7 @@ here.
 - **Reading, and a feed card with pictures**, no longer keep an empty column where none of a feed's pictures load (#1257).
 - **A theme with a picture shows it** (#1480): on its tile, in Admin and in everyone's Look, and in its preview in Admin, around the sample card. A new theme says the number it gets where its name is taken, and, signed out, your settings say a change is kept.
 - **A pin or a change of units your account hasn't had yet shows from the start of the next page** (#1362), not a second late. And a first pin made on your phone no longer moves a board while you're using it on another screen.
-- **Moving visitors to *Themes only* keeps the theme they have on** (#1371), where it's one of the site's, and a settings card stays still under the pointer.
+- **Moving visitors to *Themes only* keeps the theme they have on** (#1371), where it's one of the site's. A look of their own waits: they're asked before it goes, and a theme picked for dark no longer takes light's. A settings card stays still under the pointer.
 - **In the board editor**, *Hide on phones* stays on its row at large text, and the next card's name no longer covers the keys listed under a picked one (#1313).
 - **A chart of the last 24 hours ends at the figure above it** (#1442), on an integration's page, not at an average of the last quarter of an hour.
 - **A change to a board is on an ambient wall screen within a minute** (#1235), a card you've just kept to members among them. It took up to ten.
