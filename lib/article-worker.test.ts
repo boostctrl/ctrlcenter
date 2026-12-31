@@ -88,6 +88,53 @@ describe("an article that isn't all there", () => {
   });
 });
 
+// What isn't a paragraph goes missing too, and isn't let go without a word.
+describe("a list, a table or a picture among the paragraphs", () => {
+  const links = (...names: string[]) => `<ul>${names.map((name, n) => `<li><a href="/advice/${name.length}-${n}"><u>${name}</u></a></li>`).join("")}</ul>`;
+  const withIn = (what: string, after = "") => page(`<main><article><h1>Ferry back by spring</h1>${story(1, 3).map(p).join("")}${what}${story(4, 6).map(p).join("")}${after}</article></main>`);
+
+  it("stays where all of a list is links to the page's own site, under each heading and after the last paragraph", async () => {
+    const got = await read(withIn(`<h2>On the water</h2>${links("Learn to row", "Read a tide table")}<h2>On land</h2>${links("Mend a net", "Walk the wall")}`, `<h2>At home</h2>${links("Tie five knots", "Paint the pier")}<div class="tags">${links("Harbor", "Ferries")}</div><h2>More from the Post</h2>${links("Storm hits the coast", "Harbor wall")}`));
+    expect(got).toEqual({ none: undefined, partial: undefined, lines: [...story(1, 3), "On the water", "Learn to row", "Read a tide table", "On land", "Mend a net", "Walk the wall", ...story(4, 6), "At home", "Tie five knots", "Paint the pier"] });
+  });
+
+  it("is an article still when most of its words are such links", async () => {
+    const got = await read(page(`<main><article><p>${said(1)}</p><p>${said(2)}</p>${["On the water", "On land", "At home"].map((h) => `<h2>${h}</h2>${links(...Array.from({ length: 6 }, (_, n) => `${h}, a thing to try, number ${n + 1}`))}`).join("")}</article></main>`));
+    expect(got.lines).toHaveLength(2 + 3 * 7);
+    expect(got.partial).toBeUndefined();
+  });
+
+  it("stays where its box is an aside, and what else there is to read goes", async () => {
+    const got = await read(
+      withIn(`<aside class="inline"><h2>By the numbers</h2><table><tr><td>Boats</td><td>14</td></tr><tr><td>Berths</td><td>9</td></tr></table></aside>
+        <aside class="inline-photo"><figure><img src="/pier.jpg" width="800" height="600" alt="The pier"><figcaption>The pier</figcaption></figure></aside>
+        <aside data-behavior="article_related"><h2>Editor's Picks</h2><ul><li><a href="/x"><img src="/x.jpg"></a><h2><a href="/x">Storm hits the coast</a><div>Ada Marsh</div></h2></li><li><a href="/y"><img src="/y.jpg"></a><h2><a href="/y">Harbor wall to be rebuilt?</a><div>Bo Reed</div></h2></li></ul></aside>
+        <div class="box"><div><a href="/z"><img src="/z.jpg"></a></div><div><h3><a href="/coast">Coast</a></h3><h3><a href="/z">What the storm left behind</a></h3></div></div>`),
+    );
+    expect(got).toEqual({ none: undefined, partial: undefined, lines: [...story(1, 3), "By the numbers", "Boats14Berths9", "[picture]", "The pier", ...story(4, 6)] });
+  });
+
+  it("isn't mistaken for what's beside it by the name its heading gives itself", async () => {
+    const got = await read(withIn(`<h2 id="appendix-related-discussions">Appendix: related discussions</h2>${p(said(9))}`));
+    expect(got.lines).toContain("Appendix: related discussions");
+  });
+
+  it.each([
+    ["a heading is left with nothing under it", '<h2>What it costs</h2><div id="chart"></div><h2>Who pays</h2>'],
+    ["what's under one is folded away", `<h2>The timetable</h2><div hidden>${links("Morning", "Noon", "Evening")}</div><h2>Who pays</h2>`],
+    ["most of a table is", `<table><tr><td>Monday</td><td>09:10</td></tr>${["Tuesday", "Wednesday", "Thursday"].map((d, n) => `<tr style="display:none"><td>${d}</td><td>1${n}:25</td></tr>`).join("")}</table>`],
+  ])("says the article may not be whole when %s", async (_, what) => {
+    const got = await read(withIn(what));
+    expect(got.lines).toEqual(expect.arrayContaining(story(1, 6)));
+    expect(got.partial).toBe(true);
+  });
+
+  it("doesn't say so of a heading with one of its own under it, or of the last", async () => {
+    const got = await read(withIn(`<h2>What it costs</h2><h3>This year</h3>${p(said(9))}`, "<h2>Comments</h2>"));
+    expect(got).toEqual({ none: undefined, partial: undefined, lines: [...story(1, 3), "What it costs", "This year", said(9), ...story(4, 6)] });
+  });
+});
+
 describe("a page that's mostly links", () => {
   const entries = (n: number) => Array.from({ length: n }, (_, i) => `<li><a href="/e/${i}">Episode ${i}: the harbor through the year, with guests from the pier and the board</a></li>`).join("");
   it.each([
