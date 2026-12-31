@@ -1472,14 +1472,14 @@ describe("checkIntegrationAlerts, the other types", () => {
         await restart();
         await quiet(13, 14, "b");
         // Both were told of, so both are said to be over.
-        expect(await targets(15)).toEqual(["cleared: resolved: 1 target was down: b, and a before it"]);
+        expect(await targets(15)).toEqual(["cleared: resolved: 2 targets were down: b, a"]);
       });
 
       it("says at the end which were over before the last, and none that's down again with it", async () => {
         await quiet(0, 1, "a", "b", "c");
         expect(await targets(2, "a", "b", "c")).toEqual(["warning: 3 targets are down: a, b, c"]);
         await quiet(3, 4, "c");
-        expect(await targets(5)).toEqual(["cleared: resolved: 1 target was down: c, and a, b before it"]);
+        expect(await targets(5)).toEqual(["cleared: resolved: 3 targets were down: a, b, c"]);
         await quiet(6, 7, "a", "b");
         expect(await targets(8, "a", "b")).toEqual(["warning: 2 targets are down: a, b"]);
         await quiet(9, 9, "a");
@@ -1615,6 +1615,88 @@ describe("checkIntegrationAlerts, the other types", () => {
     // The switch about its problems says nothing of an update.
     for (const n of [34, 35, 36]) await at(n, { jellyfin: "10.11.4" }, wud("health"));
     expect(await sent()).toEqual([]);
+  });
+
+  // #1419: a power cut waited for a second reading, and quiet hours held it.
+  describe("a power cut, by a UPS", () => {
+    const site = config([{ id: "ups", type: "peanut", url: "http://peanut.lan", alertOn: ["health"] }]);
+    type Ups = { status: string; charge?: number; left?: number };
+    const at = (n: number, all: Record<string, Ups>) =>
+      checkIntegrationAlerts(
+        site,
+        [entry("ups", "peanut", n * MIN + 1, mapLiteSnapshot(LITE_CATALOG.peanut, { devices: Object.entries(all).map(([id, u]) => ({ "peanut.device_id": id, "ups.status": u.status, "battery.charge": u.charge, "battery.runtime": u.left })) }))],
+        n * MIN + 1
+      );
+    const events = async () => {
+      const { dispatchAlerts } = await import("./alerts");
+      const all = vi.mocked(dispatchAlerts).mock.calls.flatMap((c) => c[1].map((a) => a.event));
+      vi.mocked(dispatchAlerts).mockClear();
+      return all;
+    };
+
+    it("goes out at the first reading that has it, as an outage to quiet hours, and so does its end", async () => {
+      await at(0, { ups: { status: "OL" } });
+      expect(await events()).toEqual([]);
+      await at(1, { ups: { status: "OB DISCHRG" } });
+      expect(await events()).toMatchObject([{ type: "warning", quiet: "outages" }]);
+      await at(2, { ups: { status: "OB DISCHRG LB" } });
+      expect(await events()).toMatchObject([{ type: "warning", quiet: "outages" }]);
+      await restart();
+      await at(3, { ups: { status: "OL CHRG" } });
+      expect(await events()).toMatchObject([{ type: "cleared", quiet: "outages" }]);
+    });
+
+    it("leaves the others to a second reading, the time set and quiet hours, in a message of their own", async () => {
+      const old = { office: { status: "OL RB" }, rack: { status: "OL" } };
+      await at(0, old);
+      await at(1, old);
+      expect(await events()).toEqual([]);
+      await at(2, { ...old, rack: { status: "OB" } });
+      const said = await events();
+      expect(said).toHaveLength(2);
+      expect(said.map((e) => [e.detail?.includes("on battery"), e.quiet])).toEqual(expect.arrayContaining([[true, "outages"], [false, undefined]]));
+      await at(3, { office: { status: "OL" }, rack: { status: "OL" } });
+      expect((await events()).map((e) => [e.type, e.quiet])).toEqual(expect.arrayContaining([["cleared", "outages"], ["cleared", undefined]]));
+    });
+
+    it("says which one, how full it is and how long is left, as far as it says", async () => {
+      const said = async (n: number, all: Record<string, Ups>) => {
+        await at(n, all);
+        return (await events()).map((e) => [e.as, e.detail]);
+      };
+      const cut = { status: "OB DISCHRG", charge: 62, left: 870 };
+      expect(await said(1, { ups: cut })).toEqual([["On battery power", "ups is on battery: 62% full, about 14 minutes left"]]);
+      expect(await said(2, { ups: { ...cut, charge: 60 } })).toEqual([]);
+      expect(await said(3, { ups: { status: "OB DISCHRG LB", charge: 8.4, left: 59 } })).toEqual([["Battery nearly empty", "ups is nearly empty: 8% full, less than a minute left"]]);
+      // What it said then isn't so any more.
+      expect(await said(4, { ups: { status: "OL CHRG LB", charge: 9 } })).toEqual([[undefined, "resolved: ups was on battery, though ups is nearly empty"]]);
+      expect(await said(5, { ups: { status: "OL CHRG", charge: 40 } })).toEqual([[undefined, "resolved: ups was nearly empty"]]);
+      // Both at once: how it is, once.
+      expect(await said(6, { ups: { status: "OB LB", charge: 5, left: 60 } })).toEqual([["On battery power", "ups is on battery; ups is nearly empty: 5% full, about 1 minute left"]]);
+      expect(await said(7, { ups: { status: "OL", charge: 100 } })).toEqual([[undefined, "resolved: ups was on battery; ups was nearly empty"]]);
+      expect(await said(8, { ups: { status: "OB", left: 4_800 } })).toEqual([["On battery power", "ups is on battery: about 1 hour 20 minutes left"]]);
+      expect(await said(9, { ups: { status: "OL" } })).toHaveLength(1);
+      expect(await said(10, { ups: { status: "OB", charge: 100, left: 3_600 } })).toEqual([["On battery power", "ups is on battery: 100% full, about 1 hour left"]]);
+      expect(await said(11, { ups: { status: "OL" } })).toHaveLength(1);
+      expect(await said(12, { ups: { status: "OB" } })).toEqual([["On battery power", "ups is on battery"]]);
+    });
+
+    // Its try-out: "Resolved: 1 UPS was on battery: rack, and ups before it and
+    // 1 more".
+    it("says it of each of several, and which were over in the end", async () => {
+      const said = async (n: number, all: Record<string, Ups>) => {
+        await at(n, all);
+        return (await events()).map((e) => [e.detail, e.headline]);
+      };
+      const on = { status: "OL", charge: 100, left: 3_000 };
+      const off = { status: "OB", charge: 62, left: 870 };
+      expect(await said(1, { ups: off, rack: on })).toEqual([["ups is on battery: 62% full, about 14 minutes left", undefined]]);
+      expect(await said(2, { ups: off, rack: { status: "OB", charge: 100 } })).toEqual([["2 UPSes are on battery: rack (new, 100% full); ups (62% full, about 14 minutes left)", undefined]]);
+      await said(3, { ups: on, rack: { status: "OB LB", charge: 5 } });
+      expect(await said(4, { ups: on, rack: on })).toEqual([
+        ["resolved: 2 UPSes were on battery: ups, rack; rack was nearly empty", "resolved: 2 UPSes were on battery: ups, rack; and 1 other problem"],
+      ]);
+    });
   });
 
   // #1419: a document's file name can say what's in it.

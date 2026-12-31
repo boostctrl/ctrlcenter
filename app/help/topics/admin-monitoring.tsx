@@ -1078,7 +1078,9 @@ export function Alerts() {
           and inbound webhook events wait, while outages and security
           notices still come through; you choose which. An outage waits
           with its recovery, and a warning with its clearing, so neither
-          arrives without the other. When the window ends the channel gets
+          arrives without the other. A power cut that PeaNUT reports is an
+          outage here, so it reaches you at night as well, on a channel that
+          is sent warnings. When the window ends the channel gets
           one summary of what it held, with like events merged as a burst
           is (a season imported overnight is one line), or, if you prefer,
           nothing. What is held survives a restart. A test or a sample is
@@ -1348,7 +1350,8 @@ export function Alerts() {
           Integrations page&apos;s data once a minute, so it adds next to
           nothing to what is asked of the service, and it takes as many
           readings in a row as an outage takes failed checks, but for Home
-          Assistant&apos;s repairs and notifications, sent at the first. While a
+          Assistant&apos;s repairs and notifications, and a power cut that
+          PeaNUT reports, sent at the first. While a
           service can&apos;t be reached these send nothing: to hear of
           that, give the service an app whose uptime check watches the
           same address. A channel narrowed to some apps lists the integrations

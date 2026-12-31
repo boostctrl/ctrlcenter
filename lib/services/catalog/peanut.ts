@@ -4,7 +4,13 @@
 // UPS's status is several words ("OB DISCHRG LB"): on battery, low, a battery
 // to replace. One it can't read stays in the list with a status that says so,
 // and none of the figures.
-import { defineLite } from "./schema";
+import { defineLite, type LiteDefinitionInput } from "./schema";
+
+type Rule = NonNullable<LiteDefinitionInput["health"]>[number];
+
+// What a rule reads and names each by, and where each says how its battery is.
+const UPS = { from: "devices", path: "$[*]", reduce: "count", names: ["{peanut.device_id}", "{device.model}"] } satisfies Partial<Rule>;
+const BATTERY = { full: "battery.charge", left: "battery.runtime" };
 
 export const peanut = defineLite({
   id: "peanut",
@@ -33,18 +39,36 @@ export const peanut = defineLite({
   ],
   alertAfter: 2,
   health: [
-    { from: "devices", path: "$[*]", reduce: "count", where: '["ups.status"] has "OB"', names: ["{peanut.device_id}", "{device.model}"], test: "> 0", says: "{n} {UPS is|UPSes are} on battery", pressing: true },
-    { from: "devices", path: "$[*]", reduce: "count", where: '["ups.status"] has "LB"', names: ["{peanut.device_id}", "{device.model}"], test: "> 0", says: "{n} UPS {battery is|batteries are} nearly empty", pressing: true },
     {
-      from: "devices",
-      path: "$[*]",
-      reduce: "count",
+      ...UPS,
+      where: '["ups.status"] has "OB"',
+      test: "> 0",
+      says: "{n} {UPS is|UPSes are} on battery",
+      well: "No UPS is on battery",
+      any: "a UPS is on battery",
+      pressing: true,
+      outage: true,
+      each: { as: "On battery power", one: "{name} is on battery", ...BATTERY },
+    },
+    {
+      ...UPS,
+      where: '["ups.status"] has "LB"',
+      test: "> 0",
+      says: "{n} UPS {battery is|batteries are} nearly empty",
+      well: "No UPS battery is nearly empty",
+      any: "a UPS's battery is nearly empty",
+      pressing: true,
+      outage: true,
+      each: { as: "Battery nearly empty", one: "{name} is nearly empty", ...BATTERY },
+    },
+    {
+      ...UPS,
       where: '["ups.status"] == "Device Unreachable"',
-      names: ["{peanut.device_id}", "{device.model}"],
       test: "> 0",
       says: "{n} {UPS doesn't|UPSes don't} answer",
       well: "Every UPS answers",
+      any: "a UPS doesn't answer",
     },
-    { from: "devices", path: "$[*]", reduce: "count", where: '["ups.status"] has "RB"', names: ["{peanut.device_id}", "{device.model}"], test: "> 0", says: "{n} {UPS needs|UPSes need} a new battery", warn: true },
+    { ...UPS, where: '["ups.status"] has "RB"', test: "> 0", says: "{n} {UPS needs|UPSes need} a new battery", well: "No UPS needs a new battery", any: "a UPS needs a new battery", warn: true },
   ],
 });

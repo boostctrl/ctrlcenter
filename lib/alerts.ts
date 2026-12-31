@@ -85,6 +85,12 @@ export type AlertEvent = {
   headline?: string;
   // The ids of the things one message about several is about.
   covers?: string[];
+  // What it is to a channel's quiet hours, where its type doesn't say: a
+  // warning that the power's gone is an outage to them, and so is its clearing
+  // (#1419). Which channels it goes to is still its type's to say.
+  quiet?: QuietKind;
+  // What its report calls it in place of "Warning": "On battery power".
+  as?: string;
   // A channel's Send test (#291): a down alert, so it arrives as an outage
   // would, in words that say it's a test (#875: "🔴 CtrlCenter test alert
   // is down" under "Service down" read as a real one).
@@ -225,7 +231,7 @@ export function describeAlert(
         title: detailed || `${app.name}: warning`,
         emoji: "🟠",
         status: "warning",
-        label: "Warning",
+        label: event.as ?? "Warning",
       };
     case "cleared":
       return {
@@ -327,13 +333,8 @@ export function buildAlertRequest(
           method: "POST",
           headers: {
             Title: headerText(title),
-            Priority: event.type === "down" ? "high" : "default",
-            Tags:
-              event.type === "down"
-                ? "red_circle"
-                : event.type === "warning"
-                  ? "warning"
-                  : "green_circle",
+            Priority: urgencyOf(event) === "down" ? "high" : "default",
+            Tags: NTFY_TAG[urgencyOf(event)]!,
           },
           body: app.url ? `${text}\n${app.url}` : text,
         },
@@ -529,8 +530,7 @@ export type PlainMessage = {
 export function plainAlert(event: AlertEvent, app: AlertApp): PlainMessage {
   const { title, emoji } = describeAlert(event, app);
   const body = `${emoji} ${title}`;
-  const level = event.type === "down" || event.type === "warning" ? event.type : "up";
-  return { title, body, text: body, url: app.url.trim() || undefined, level };
+  return { title, body, text: body, url: app.url.trim() || undefined, level: urgencyOf(event) };
 }
 
 export function plainNotification(c: NotificationContent, level: Urgency = "info"): PlainMessage {
@@ -637,6 +637,10 @@ export function buildServiceRequest(ch: ServiceChannel, m: PlainMessage, onCut?:
 // How urgent a message is, for the services that take a priority: an
 // alert's own event, and nothing more than usual for a relayed one.
 type Urgency = PlainMessage["level"];
+// A warning that's an outage to quiet hours (a power cut, #1419) is as urgent
+// as one: let through at night, it came without a sound.
+const urgencyOf = ({ type, quiet }: AlertEvent): Urgency =>
+  type === "down" || (type === "warning" && quiet === "outages") ? "down" : type === "warning" ? "warning" : "up";
 
 // A header's value as fetch will take it: ASCII as written, anything else
 // in the RFC 2047 form ntfy reads (#561), so a title with an accent or an
@@ -819,11 +823,10 @@ type AlertOutgoing = Extract<Outgoing, { kind: "alert" }>;
 // Either as the report the renderers read, with how urgent it is.
 function reportOf(out: Outgoing): { content: NotificationContent; ctx: NotificationContext; urgency: Urgency } {
   if (out.kind === "notification") return { content: out.content, ctx: out.ctx, urgency: out.urgency ?? "info" };
-  const { type } = out.event;
   return {
     content: alertNotification(out.event, out.subject),
     ctx: alertContext(out.at, out.site),
-    urgency: type === "down" || type === "warning" ? type : "up",
+    urgency: urgencyOf(out.event),
   };
 }
 
@@ -1094,7 +1097,7 @@ function isPending(v: unknown): v is Pending {
   );
 }
 
-const quietKind = (p: Pending): QuietKind => p.quiet ?? (p.out.kind === "alert" ? quietKindOf(p.out.event.type) : "webhooks");
+const quietKind = (p: Pending): QuietKind => p.quiet ?? (p.out.kind === "alert" ? quietKindOf(p.out.event) : "webhooks");
 
 const pendingBook = () => readBook("deliveries", isPending);
 // A channel's waiting deliveries, oldest first (the book keeps insertion
@@ -2119,7 +2122,7 @@ export async function dispatchAlerts(
         ...(merged.size > 0 ? { "in place of a down not yet delivered": merged.size } : {}),
       });
       const out: Outgoing = { kind: "alert", event, subject, at, site };
-      return targets.map((ch) => deliverOrHold(ch, name(ch), out, quietKindOf(event.type), site?.timeZone ?? "UTC"));
+      return targets.map((ch) => deliverOrHold(ch, name(ch), out, quietKindOf(event), site?.timeZone ?? "UTC"));
     })
   );
   // The lines written without waiting (lib/delivery-log.ts), done too.

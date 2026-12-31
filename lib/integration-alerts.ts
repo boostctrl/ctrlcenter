@@ -16,8 +16,8 @@
 // new, good snapshot is a reading. An integration that can't be reached
 // alerts nothing (its app's uptime check covers that) and leaves its state
 // as it was, and so does a list a snapshot couldn't read. A problem takes as
-// many readings in a row as an outage takes failed checks, and is over at
-// the first reading without it. The state is kept in alert-state.json, so a
+// many readings in a row as an outage takes failed checks, but for a power cut
+// (#1419, `outage`), and is over at the first reading without it. The state is kept in alert-state.json, so a
 // restart announces nothing again.
 import { integrationPath } from "@/lib/admin-nav";
 import { devicesDown } from "./services/unifi-devices";
@@ -26,7 +26,7 @@ import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { DetailData, LiteSnapshot, ServiceId, ServiceSnapshotMap } from "./services/registry";
 import { alertAfterMinutes, alertConditionsOn, alertOverCount, LITE_HEALTH_CONDITION, LITE_IDS, SERVICE_META, type LiteServiceId } from "./services/ids";
 import { LITE_CATALOG } from "./services/catalog";
-import { listNames, namedRule, NAMED, sayWell } from "./services/catalog/schema";
+import { listNames, namedRule, NAMED, sayRule, sayWell } from "./services/catalog/schema";
 import { getPlexUpdate } from "./services/plex";
 import { getJellyfinTaskEnds, type JellyfinTaskEnd } from "./services/jellyfin";
 import { NPM_EXPIRING_DAYS } from "./services/npm";
@@ -62,8 +62,11 @@ import { log, errorReason } from "./log";
 // (#1163). `which`: each of those, where they can be told apart, so a warning
 // goes by which have been told of and not how many, and one of them is
 // waited for and confirmed on its own; `saying` is the text with some named
-// first. `holdMs`: how long this one lasts before its warning, where it
+// first, and with what's only so now, which its clearing leaves out: `tail`,
+// what it then ends with. `as`: what a report calls it (AlertEvent's). `holdMs`: how long this one lasts before its warning, where it
 // isn't as long as its condition's others (a critical alert among them).
+// `outage`: one that goes out at the first reading that has it, and is an
+// outage to a channel's quiet hours, with its clearing (#1419).
 // `warn`: on its own page it's worth a look, in amber, and not red (#1443).
 export type ItemReading =
   | {
@@ -74,7 +77,10 @@ export type ItemReading =
       level?: number;
       which?: string[];
       saying?: (first: ReadonlySet<string>, more: boolean) => string;
+      tail?: string;
+      as?: string;
       holdMs?: number;
+      outage?: true;
       warn?: true;
     }
   | "hold";
@@ -88,8 +94,8 @@ export type ItemReading =
 // which drops its warning quietly.
 export type ConditionReading = {
   items: Map<string, ItemReading>;
-  // `back`: which of those it told of were over before the last ones were.
-  gone: ((warned: string, item?: string, back?: readonly string[]) => string | null) | null;
+  // `told`: which it told of, where they can be told apart.
+  gone: ((warned: string, item?: string, told?: readonly string[]) => string | null) | null;
   // How long an item warned about has to stay gone before it clears, where
   // a reading or two without it says little (Home Assistant's repairs,
   // raised again as its integrations set up after a restart, #651), and
@@ -150,9 +156,10 @@ const RESOLVED = "resolved: ";
 // our own sentence, up to the names after it; what a service said itself is
 // quoted.
 const PAST: Record<string, string> = { is: "was", are: "were", "isn't": "wasn't", has: "had", have: "had", says: "said", needs: "needed", need: "needed" };
+const inPast = (sentence: string): string => sentence.replace(/\b(?:isn't|is|are|has|have|says|needs?)(?![\w'])/g, (w) => PAST[w]);
 const wasSo = (warned: string): string => {
   const [sentence, ...names] = warned.split(": ");
-  return [sentence.replace(/\b(?:isn't|is|are|has|have|says|needs?)(?![\w'])/g, (w) => PAST[w]), ...names].join(": ");
+  return [inPast(sentence), ...names].join(": ");
 };
 const saidSo = (warned: string): string => `${RESOLVED}“${warned}”`;
 // Or how it is now, where a rule is about one state and not a count (#1443):
@@ -256,24 +263,36 @@ function tellApart(found: readonly string[]): string[] {
 
 // What an alert says of a rule: which ones too, as alerts are an admin's
 // (#1160), but for one that keeps its names to the admin's pages.
-const toldRule = (t: LiteSnapshot["trouble"][number]) => (t.own ? t.text : namedRule(t));
+const toldRule = (t: LiteSnapshot["trouble"][number]) => (t.own ? t.text : (t.one ?? namedRule(t)));
 
 // Which of a rule's there are, and its text with some of them named first:
 // where some were told of before (`more`), those say they're new (#1482), as
-// "2 targets are down: a, b" didn't say which had just gone.
-function whichOf(t: LiteSnapshot["trouble"][number]): Pick<Exclude<ItemReading, "hold">, "which" | "saying"> {
-  if (!t.found) return {};
+// "2 targets are down: a, b" didn't say which had just gone. And each with
+// what it says of itself (#1419), after the sentence where it's the only one:
+// "ups is on battery: 62% full, about 14 minutes left".
+function whichOf(t: LiteSnapshot["trouble"][number]): Pick<Exclude<ItemReading, "hold">, "which" | "saying" | "tail"> {
+  const figures = t.figures ?? [];
+  const tail = figures.length === 1 ? `: ${figures[0]}` : "";
+  const ends = tail ? { tail } : {};
+  if (!t.found) return { ...(tail ? { saying: () => t.text + tail } : {}), ...ends };
   const found = t.found;
   const which = tellApart(found.map((name, i) => t.known?.[i] || name));
   return {
     which,
     saying: (first, more) => {
       if (t.own) return t.text;
-      const part = (is: boolean) => found.filter((_, i) => first.has(which[i]) === is);
+      if (tail) return toldRule(t) + tail;
+      const places = found.map((_, i) => i);
+      const part = (is: boolean) => places.filter((i) => first.has(which[i]) === is);
       const mark = more && part(false).length > 0;
-      if (!mark && found.length <= NAMED) return namedRule(t);
-      return namedRule({ text: t.text, names: listNames([...part(true).map((name) => (mark && name ? `${name} (new)` : name)), ...part(false)]) });
+      if (!mark && found.length <= NAMED && figures.length === 0) return toldRule(t);
+      const said = (i: number, isNew: boolean) => {
+        const notes = [isNew ? "new" : "", figures[i] ?? ""].filter(Boolean).join(", ");
+        return found[i] && notes ? `${found[i]} (${notes})` : found[i];
+      };
+      return namedRule({ text: t.text, names: listNames([...part(true).map((i) => said(i, mark)), ...part(false).map((i) => said(i, false))]) });
     },
+    ...ends,
   };
 }
 
@@ -291,24 +310,25 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
   // A rule that clears beside one still tripped says so: "resolved: 1
   // check was late" alone read as all clear, of a check that had gone down
   // (#1163).
-  const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => lowerFirst(toldRule(t))).join("; ")}` : "";
-  // Those told of that were over before it: "resolved: 1 target was down: b"
-  // left an a, that had been told of too, down as far as anyone knew.
-  const alsoBack = (item = "", back: readonly string[] = []) => {
+  const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => (t.one && !t.own ? t.one : lowerFirst(toldRule(t)))).join("; ")}` : "";
+  // All it told of, those that were over before the last among them: "resolved:
+  // 1 target was down: b" left an a, that had been told of too, down as far as
+  // anyone knew. Null where they aren't known by their names (tellApart).
+  const allBack = (item = "", told: readonly string[] = []): string | null => {
     const rule = ctx && SERVICE_META[ctx.integration.type].lite ? LITE_CATALOG[ctx.integration.type as LiteServiceId].health[Number(item.slice("rule-".length))] : undefined;
-    // Where they're known by their names (tellApart).
-    const names = !rule || rule.known ? [] : back.map((key) => key.replace(/#\d+$/, ""));
-    const said = listNames(names);
-    return said ? `, and ${said} before it` : "";
+    if (!rule || rule.reduce !== "count" || rule.known || rule.own || told.length === 0) return null;
+    const names = told.map((key) => key.replace(/#\d+$/, ""));
+    if (rule.each && names.length === 1 && names[0]) return inPast(rule.each.one).replace("{name}", () => names[0]);
+    return namedRule({ text: inPast(sayRule(rule.says, grouped(names.length))), names: listNames(names) });
   };
   return {
     items: new Map(
       d.trouble.filter((t) => t.alerts !== false).map((t): [string, ItemReading] => [
         `rule-${t.rule}`,
-        { bad: true, text: toldRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing ? { holdMs: 0 } : {}) },
+        { bad: true, text: toldRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing || t.outage ? { holdMs: 0 } : {}), ...(t.outage ? { outage: true as const } : {}), ...(t.as ? { as: t.as } : {}) },
       ])
     ),
-    gone: (warned, item, back) => `${RESOLVED}${wellNow(ctx?.integration.type, item, d.trouble) ?? wasSo(warned)}${alsoBack(item, back)}${though}`,
+    gone: (warned, item, told) => `${RESOLVED}${wellNow(ctx?.integration.type, item, d.trouble) ?? allBack(item, told) ?? wasSo(warned)}${though}`,
     goneLead: RESOLVED,
     ...(though ? { goneTail: though } : {}),
     ...(unread.size > 0 ? { unread: (item: string) => unread.has(item) } : {}),
@@ -1073,8 +1093,8 @@ function readCondition(e: MonitorEntry, condition: string, ctx: ReaderContext): 
 // For an item that says which ones it counts (`which`): `told`, those a
 // warning has been sent for since it began, and `fresh`, those it hasn't,
 // each with when it was first read and how many readings in a row have it.
-// `back`: those told of that the last reading no longer had.
 // `unreadSince`: while a wait runs, when it could no longer be read.
+// `outage`: what its reading said of it, for the clearing of one that's gone.
 export type HealthState = {
   warned: boolean;
   streak: number;
@@ -1085,8 +1105,8 @@ export type HealthState = {
   grewSince?: number;
   told?: string[];
   fresh?: Record<string, [since: number, streak: number]>;
-  back?: string[];
   unreadSince?: number;
+  outage?: true;
 };
 // `facts` are the report's rows (#534): the item's own, or, for one message
 // about several, each of theirs. `headline` is set on a merged one alone.
@@ -1104,6 +1124,10 @@ export type HealthEvent = {
   tail?: string;
   // How a message about several warnings opens (`many`).
   many?: (n: number) => string;
+  // An outage to a channel's quiet hours (its reading's `outage`), and what a
+  // report calls it (`as`).
+  quiet?: "outages";
+  as?: string;
   // Its item's rank, the worst first in one message.
   rank?: number;
   // The keys of the items one message about several names.
@@ -1178,6 +1202,9 @@ function freshOf(
   return { due, told, fresh: Object.fromEntries(fresh) };
 }
 
+// What an event of it is to quiet hours, where that isn't a warning.
+const quietOf = ({ outage }: { outage?: true }): Pick<HealthEvent, "quiet"> => (outage ? { quiet: "outages" } : {});
+
 // Pure step, alongside evaluateThresholds (lib/widget-alerts.ts): each
 // reading here is a new one.
 export function evaluateHealth(
@@ -1197,12 +1224,12 @@ export function evaluateHealth(
       next.set(key, unread ? paused(s, now) : resumed(s, now));
     }
     if (!reading) continue;
-    const need = reading.atOnce ? 1 : Math.max(1, Math.floor(confirmations));
     for (const [item, r] of reading.items) {
       if (r === "hold") continue;
       const holdMs = Math.max(0, r.holdMs ?? reading.holdMs ?? 0);
       const key = prefix + item;
       const cur = next.get(key);
+      const need = reading.atOnce || (r.bad && r.outage) ? 1 : Math.max(1, Math.floor(confirmations));
       if (r.bad) {
         const streak = Math.min(need, (cur?.streak ?? 0) + 1);
         const since = cur?.since ?? now;
@@ -1218,8 +1245,7 @@ export function evaluateHealth(
         const grewSince = above ? (cur.grewSince ?? now) : undefined;
         const grew = each ? each.due.size > 0 : grewSince !== undefined && lasted(grewSince, now, holdMs);
         if ((warned && !cur?.warned) || grew)
-          events.push({ key, integration, condition, type: "warning", detail: (each && r.saying?.(each.due, cur?.warned === true)) ?? r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}) });
-        const back = each && r.which ? each.told.filter((k) => !r.which!.includes(k)) : [];
+          events.push({ key, integration, condition, type: "warning", detail: (each && r.saying?.(each.due, cur?.warned === true)) ?? r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}), ...(r.tail ? { tail: r.tail } : {}), ...quietOf(r), ...(r.as ? { as: r.as } : {}) });
         const growing = grewSince !== undefined && !grew;
         const peak = warned && r.level !== undefined ? (growing || each?.due.size === 0 ? cur?.peak : Math.max(r.level, cur?.peak ?? r.level)) : undefined;
         next.set(key, {
@@ -1231,11 +1257,11 @@ export function evaluateHealth(
           ...(growing ? { grewSince } : {}),
           ...(each && each.told.length > 0 ? { told: each.told } : {}),
           ...(each && Object.keys(each.fresh).length > 0 ? { fresh: each.fresh } : {}),
-          ...(back.length > 0 ? { back } : {}),
+          ...(r.outage ? { outage: true as const } : {}),
         });
       } else if (cur) {
         if (cur.warned)
-          events.push({ key, integration, condition, type: "cleared", detail: r.text, ...(r.fact ? { facts: [r.fact] } : {}) });
+          events.push({ key, integration, condition, type: "cleared", detail: r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...quietOf(cur) });
         next.delete(key);
       }
     }
@@ -1253,7 +1279,7 @@ export function evaluateHealth(
           continue;
         }
       }
-      const said = cur.warned && reading.gone ? reading.gone(cur.text, item, cur.back) : null;
+      const said = cur.warned && reading.gone ? reading.gone(cur.text, item, cur.told) : null;
       if (said)
         events.push({
           key,
@@ -1263,11 +1289,21 @@ export function evaluateHealth(
           detail: said,
           ...(reading.goneLead && said.startsWith(reading.goneLead) ? { lead: reading.goneLead } : {}),
           ...(reading.goneTail && said.endsWith(reading.goneTail) ? { tail: reading.goneTail } : {}),
+          ...quietOf(cur),
         });
       next.delete(key);
     }
   }
   return { next, events };
+}
+
+// The first of several, and how many more. A message that ends its own
+// sentence (an alert's) doesn't end it twice. After a rule's, which ends in
+// names (`names`), "2 UPSes were on battery: rack, ups and 1 more" read as a
+// third of them (#1419).
+function headed(first: string, more: number, names: boolean): string {
+  const said = first.replace(/[\s.,;:!?]+$/, "");
+  return names && said.includes(": ") ? `${said}; and ${more} other problem${more === 1 ? "" : "s"}` : `${said} and ${more} more`;
 }
 
 // How many problems one message names before it counts the rest, and how
@@ -1278,11 +1314,12 @@ const MERGE_LISTED = 20;
 // One message for what one reading found under one condition: a switch that
 // drops takes every access point behind it, and that is one piece of news,
 // not ten. Events come out in the order their first one was found; within
-// one, the worst first, so what's named isn't the least of it.
+// one, the worst first, so what's named isn't the least of it. An outage to
+// quiet hours goes apart from what they hold.
 export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
   const groups = new Map<string, HealthEvent[]>();
   for (const e of events) {
-    const group = `${e.integration}|${e.condition}|${e.type}`;
+    const group = `${e.integration}|${e.condition}|${e.type}|${e.quiet ?? ""}`;
     groups.set(group, [...(groups.get(group) ?? []), e]);
   }
   return [...groups.values()].map((found) => {
@@ -1320,8 +1357,7 @@ export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
       covers: group.map((e) => e.key),
       detail: (many ? `${many}: ` : lead) + [...named, ...(rest > 0 ? [`and ${rest} more`] : [])].join("; ") + tail,
       facts,
-      // A message that ends its own sentence (an alert's) doesn't end it twice.
-      headline: many ?? `${lead}${bare(group[0]).replace(/[\s.,;:!?]+$/, "")} and ${group.length - 1} more${tail}`,
+      headline: many ?? lead + headed(bare(group[0]), group.length - 1, group[0].condition === LITE_HEALTH_CONDITION) + tail,
     };
   });
 }
@@ -1342,7 +1378,8 @@ function isHealthState(v: unknown): v is HealthState {
     (h.peak === undefined || (typeof h.peak === "number" && Number.isFinite(h.peak))) &&
     (h.grewSince === undefined || (typeof h.grewSince === "number" && Number.isFinite(h.grewSince))) &&
     (h.unreadSince === undefined || (typeof h.unreadSince === "number" && Number.isFinite(h.unreadSince))) &&
-    [h.told, h.back].every((l) => l === undefined || (Array.isArray(l) && l.every((t) => typeof t === "string"))) &&
+    (h.outage === undefined || h.outage === true) &&
+    (h.told === undefined || (Array.isArray(h.told) && h.told.every((t) => typeof t === "string"))) &&
     (h.fresh === undefined ||
       (!!h.fresh && typeof h.fresh === "object" && Object.values(h.fresh).every((f) => Array.isArray(f) && f.length === 2 && f.every((n) => Number.isFinite(n)))))
   );
@@ -1572,6 +1609,8 @@ export async function checkIntegrationAlerts(
             ...(ev.facts ? { facts: ev.facts } : {}),
             ...(ev.headline ? { headline: ev.headline } : {}),
             ...(ev.covers ? { covers: ev.covers } : {}),
+            ...(ev.quiet ? { quiet: ev.quiet } : {}),
+            ...(ev.as ? { as: ev.as } : {}),
           },
           subject: {
             kind: "integration" as const,

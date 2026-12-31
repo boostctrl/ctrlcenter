@@ -230,7 +230,7 @@ export function ChannelQuiet({
             <ChipToggles label={`${name}: held during quiet hours`} options={QUIET_OPTIONS} selected={q.hold} onChange={(hold) => set({ hold })} />
             <p className="text-xs text-ink-45">
               Everything else is sent as it happens. An outage is held with its recovery, and a warning with its clearing, so neither arrives
-              without the other. A test or a sample is always sent.
+              without the other. A power cut that PeaNUT reports counts as an outage here. A test or a sample is always sent.
             </p>
           </div>
           <div className="flex flex-col gap-1.5">

@@ -11,7 +11,7 @@
 // type, each with its own id.
 
 import { LITE_CATALOG, LITE_IDS, type LiteServiceId } from "./catalog";
-import { lowerFirst, sayRule } from "./catalog/schema";
+import { sayAny } from "./catalog/schema";
 
 // The full integrations: each its own client, glance and page. Those of a
 // group (MONITOR_GROUPS) are listed in this order.
@@ -769,21 +769,22 @@ function liteMeta(id: LiteServiceId): ServiceMeta {
     // One that doesn't wait, beside ones that do, says so (#1162).
     const waits = d.alertAfter !== undefined;
     const watched = rules
-      .map((h) => lowerFirst(sayRule(h.says, null)).replace(/^some ((?:[a-z]+ )?(?:warnings|alerts))$/, "$1") + (waits && h.pressing ? " (at once)" : ""))
+      .map((h) => sayAny(h).replace(/^some ((?:[a-z]+ )?(?:warnings|alerts))$/, "$1") + (waits && (h.pressing || h.outage) ? " (at once)" : ""))
       .join("; ");
     const one = rules.length === 1;
     // Without a wait, it's as soon as a second reading has it, which nothing
     // said (#1482).
     const when = waits ? `once ${one ? "it" : "one"} has lasted the time you set` : "as soon as it's confirmed";
     // What its card shows and no alert says, as Sonarr's own warnings.
-    const quiet = d.health.filter((h) => !h.alerts && !h.news).map((h) => lowerFirst(sayRule(h.says, null)));
+    const quiet = d.health.filter((h) => !h.alerts && !h.news).map(sayAny);
+    const outages = waits && rules.some((h) => h.outage) ? " What's sent at once is an outage to a channel's quiet hours: it goes out at night, unless the channel holds outages back too." : "";
     meta.alertConditions = [
       {
         id: LITE_HEALTH_CONDITION,
         label: `${d.label} reports a problem`,
         // What it looks for, said as that: the rules' words alone read as
         // what was so now, "Some upstreams are down." (#1159).
-        hint: `It watches for ${one ? "this" : "any of these"}, and alerts ${when}: ${watched}. Cleared when it's well again.${quiet.length > 0 ? ` Shown on its card, and not sent: ${quiet.join("; ")}.` : ""}`,
+        hint: `It watches for ${one ? "this" : "any of these"}, and alerts ${when}: ${watched}. Cleared when it's well again.${outages}${quiet.length > 0 ? ` Shown on its card, and not sent: ${quiet.join("; ")}.` : ""}`,
         ...(d.alertAfter !== undefined ? { after: { label: "Alert after (minutes)", minutes: d.alertAfter, min: 1, max: 1440 } } : {}),
       },
     ];

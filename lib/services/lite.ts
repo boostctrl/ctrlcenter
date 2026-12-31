@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { log, hostOf, errorReason } from "../log";
 import { LITE_CATALOG, type LiteServiceId } from "./catalog";
 import { listNames, lowerFirst, sayRule, type LiteDefinition } from "./catalog/schema";
-import { formatLiteValue, grouped } from "./lite-format";
+import { batteryWords, formatLiteValue, grouped } from "./lite-format";
 import { globalSingleton } from "../singleton";
 import {
   ServiceError,
@@ -36,7 +36,7 @@ import type { DayLine } from "../monitor-history";
 // look. `value` is null when the service didn't say (an optional request
 // that failed, a field it doesn't report). `share` is the headline field's
 // proportion, 0 to 1, when it is a percentage: the tile's ring.
-export type LiteFound = { rule: number; text: string; names?: string; found?: string[]; known?: string[]; own?: true; warn?: true; alerts?: false; level?: number; pressing?: true };
+export type LiteFound = { rule: number; text: string; names?: string; found?: string[]; known?: string[]; own?: true; warn?: true; alerts?: false; level?: number; pressing?: true; outage?: true; one?: string; figures?: string[]; as?: string };
 export type LiteSnapshot = {
   // `one`: the label for one of it, where that differs; `of`, the field
   // it's a part of (the definition's). `note`: what's said where there's none
@@ -47,7 +47,8 @@ export type LiteSnapshot = {
   share: number | null;
   // `warn`: an amber rule's (the definition's `warn`), worth a look.
   // `level`: how many a counting rule found, so an alert can say when it
-  // grows (#1163). `pressing`: one that can't wait (the definition's).
+  // grows (#1163). `pressing`: one that can't wait, and `outage`, one
+  // that can't keep until morning either (the definition's).
   // `names`: which ones, "api@file, web@docker and 3 more", where the
   // definition reads them (#1160). They come from the service, and can be
   // internal addresses: an admin's alone, so they're kept out of `text`,
@@ -56,6 +57,9 @@ export type LiteSnapshot = {
   // new one from those it has told of; left out past FOUND_MAX. `known`:
   // what each is known by there, where that isn't its name. `own`: an alert
   // leaves the names out (the definition's).
+  // `one`, `figures` and `as`, for an alert alone (the definition's `each`):
+  // the sentence for one alone by its name, what each says of itself, beside
+  // `found` and "" for one that says nothing, and what its report calls it.
   // `alerts: false`: shown, and never sent (#1081).
   trouble: LiteFound[];
   // What a rule found that's no problem (the definition's `news`): a
@@ -304,11 +308,17 @@ function withNames(def: LiteDefinition, replies: Record<string, unknown>): Recor
 // counts, those it counted; of any other, what holds each value that passes
 // its test: the disks that are nearly full, not only the fullest.
 function readNames(rule: Measure & { test?: string }, names: string | string[] | undefined, replies: Record<string, unknown>, longest = NAME_MAX): string[] {
-  const where = testsOf(rule);
-  if (names === undefined || where === null || !answered(rule, replies)) return [];
+  if (names === undefined) return [];
   const patterns = [names].flat();
+  return readFound(rule, replies, (part) => nameOf(patterns, part, longest) ?? "");
+}
+
+// What each of those says, by what's read of its parts.
+function readFound(rule: Measure & { test?: string }, replies: Record<string, unknown>, say: (part: (path: string) => unknown) => string): string[] {
+  const where = testsOf(rule);
+  if (where === null || !answered(rule, replies)) return [];
   const passed = (v: unknown) => where.every((t) => passes(t, v));
-  let found: (string | null)[] = [];
+  let found: string[] = [];
   if (rule.reduce !== "count") {
     const test = parseTest(rule.test ?? "");
     if ("error" in test) return [];
@@ -318,7 +328,7 @@ function readNames(rule: Measure & { test?: string }, names: string | string[] |
       const holders = readPath(replies[rule.from], steps.slice(0, -1));
       if (holders.length === 0) continue;
       const value = (v: unknown) => readPath(v, steps.slice(-1))[0];
-      found = holders.filter((v) => passed(value(v)) && passes(test, value(v))).map((v) => nameOf(patterns, partOf(v), longest));
+      found = holders.filter((v) => passed(value(v)) && passes(test, value(v))).map((v) => say(partOf(v)));
       break;
     }
   } else if (rule.metric !== undefined) {
@@ -326,7 +336,7 @@ function readNames(rule: Measure & { test?: string }, names: string | string[] |
       const selector = parseSelector(source);
       const series = "error" in selector ? [] : (selectSeries(replies[rule.from], selector) ?? []);
       if (series.length === 0) continue;
-      found = series.filter((s) => passed(s.value)).map((s) => nameOf(patterns, (label) => (Object.hasOwn(s.labels, label) ? s.labels[label] : undefined), longest));
+      found = series.filter((s) => passed(s.value)).map((s) => say((label) => (Object.hasOwn(s.labels, label) ? s.labels[label] : undefined)));
       break;
     }
   } else {
@@ -334,11 +344,11 @@ function readNames(rule: Measure & { test?: string }, names: string | string[] |
       const steps = parseLitePath(path);
       const values = "error" in steps ? [] : readPath(replies[rule.from], steps);
       if (values.length === 0) continue;
-      found = values.filter(passed).map((v) => nameOf(patterns, partOf(v), longest));
+      found = values.filter(passed).map((v) => say(partOf(v)));
       break;
     }
   }
-  return found.map((n) => n ?? "");
+  return found;
 }
 
 // Fold the replies (by request name; undefined for an optional one that
@@ -390,6 +400,8 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
     const found = readNames(rule, rule.names, replies);
     const names = listNames(found);
     const listed = names !== undefined && names !== "" && found.length <= FOUND_MAX;
+    const { each } = rule;
+    const figures = each ? readFound(rule, replies, (part) => batteryWords(part(each.full), part(each.left))) : [];
     (rule.news ? news : trouble).push({
       rule: index,
       text: sayRule(rule.says, n !== null ? grouped.format(n) : String(value)),
@@ -400,6 +412,10 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
       ...(rule.warn ? { warn: true as const } : {}),
       ...(rule.alerts ? {} : { alerts: false as const }),
       ...(rule.pressing ? { pressing: true as const } : {}),
+      ...(rule.outage ? { outage: true as const } : {}),
+      ...(each ? { as: each.as } : {}),
+      ...(each && found.length === 1 && found[0] ? { one: each.one.replace("{name}", () => found[0]) } : {}),
+      ...(figures.some(Boolean) && figures.length <= FOUND_MAX ? { figures } : {}),
       ...(rule.reduce === "count" && n !== null ? { level: n } : {}),
     });
   }

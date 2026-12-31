@@ -73,6 +73,17 @@ describe("the catalogue of lite integrations", () => {
     );
   });
 
+  // #1419: a power cut goes out at night, which nothing by its switch said, and
+  // "some UPSes are on battery" was said to someone with one.
+  it("says that a UPS's power cut is an outage to quiet hours", () => {
+    expect(SERVICE_META.peanut.alertConditions?.[0].hint).toBe(
+      "It watches for any of these, and alerts once one has lasted the time you set: a UPS is on battery (at once); a UPS's battery is nearly empty (at once); a UPS doesn't answer; a UPS needs a new battery. Cleared when it's well again. What's sent at once is an outage to a channel's quiet hours: it goes out at night, unless the channel holds outages back too."
+    );
+    // The others' that can't wait stay as they are.
+    expect(LITE_IDS.filter((id) => LITE_CATALOG[id].health.some((h) => h.outage))).toEqual(["peanut"]);
+    expect(LITE_CATALOG.peanut.health.map(sayWell)).toEqual(["No UPS is on battery", "No UPS battery is nearly empty", "Every UPS answers", "No UPS needs a new battery"]);
+  });
+
   // #1162: a state that passes by itself, such as a network rejoining after
   // a restart, sent an alert and its clearing.
   it("waits before it alerts where a reading can catch a passing state, and nowhere else", () => {

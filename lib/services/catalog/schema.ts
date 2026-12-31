@@ -177,7 +177,11 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2
 // `alerts` is false: shown, and never sent, as Sonarr's and Radarr's
 // warnings aren't (#1081). `pressing`
 // puts a red one first on the deck's list, with a NAS's own alerts: a drive
-// failing, an alert the service calls critical (#1136). `names` says which
+// failing, an alert the service calls critical (#1136). `outage`: it can't
+// keep until morning (#1419: a power cut, held as a warning until the server
+// it was about had gone off). Its alert goes out at the first reading that has
+// it, with none to confirm it, and is an outage to a channel's quiet hours, as
+// is its clearing. `names` says which
 // ones a counting rule found, "2 servers are down behind it: api@file,
 // web@docker". They can be internal addresses, so only an admin is told them
 // (#1160): `says` stays a count, which is all a tile for anyone else shows.
@@ -194,17 +198,26 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2
 // for one whose `says` doesn't put itself: "{n} checks are down" is "No checks
 // are down" by itself (sayWell; catalog.test.ts holds the rest to having one).
 // Two rules that read one thing share it.
+// `any`: what its switch says it watches for, where "some UPSes are on battery"
+// is odd to whoever has one.
 // `news`: what it finds isn't a problem but something to know of (#1415: a
 // container with an update waiting). Its card and page say it, and nothing
 // turns amber or red for it; the alert about it is a switch of its own, by
 // `id`, with these words.
+// `each`: what an alert says of a thing it found by what that says of itself
+// (#1419): "ups is on battery: 62% full, about 14 minutes left". `one` is the
+// sentence for one alone, by its name; `full` and `left` are the keys in it of
+// how full it is, as a percentage, and how long it has, in seconds, each left
+// out where it doesn't say. `as`: what a report calls it in place of "Warning".
 const names = z.union([nameParts, z.array(nameParts).min(1).max(3)]);
+const each = z.object({ as: z.string().min(1).max(30), one: z.string().regex(/^\{name\} \S/), full: z.string().min(1), left: z.string().min(1) });
 const which = z.object({ from: z.string().min(1), path: jsonPath, where: where.optional(), names });
 const health = z.object({
   ...measure,
   test,
   says: z.string().min(1).max(80),
   well: z.string().min(1).max(80).optional(),
+  any: z.string().min(1).max(80).optional(),
   names: names.optional(),
   which: which.optional(),
   known: nameParts.optional(),
@@ -212,6 +225,8 @@ const health = z.object({
   warn: z.boolean().default(false),
   alerts: z.boolean().default(true),
   pressing: z.boolean().default(false),
+  outage: z.boolean().default(false),
+  each: each.optional(),
   news: z.object({ id: z.string().regex(/^[a-z]+$/), label: z.string().min(1).max(60), hint: z.string().min(1).max(300) }).optional(),
 });
 
@@ -404,7 +419,7 @@ export const liteDefinitionSchema = z
     // catch one that passes by itself, such as a restart or a check that
     // failed once (#1162). The admin can change it (the integration's
     // `alertAfter`). Left out, it alerts at once. The card is red at once
-    // either way, and a `pressing` rule's alert doesn't wait.
+    // either way, and a `pressing` rule's alert doesn't wait, nor an `outage`'s.
     alertAfter: z.number().int().min(1).max(1440).optional(),
   })
   .superRefine((d, ctx) => {
@@ -438,7 +453,7 @@ export const liteDefinitionSchema = z
         ctx.addIssue({ code: "custom", message: "a rule that doesn't count names what holds each value it tests: its path ends in a name, and it adds nothing up", path: ["names"] });
       }
     });
-    if (d.alertAfter !== undefined && !d.health.some((h) => h.alerts && !h.pressing)) {
+    if (d.alertAfter !== undefined && !d.health.some((h) => h.alerts && !h.pressing && !h.outage)) {
       ctx.addIssue({ code: "custom", message: "alertAfter needs a health rule that waits", path: ["alertAfter"] });
     }
     // A path reads JSON and a metric reads Prometheus's format: each from a
@@ -516,6 +531,9 @@ export function sayRule(says: string, n: string | number | null): string {
   const general = text.replace(/\s*\([^()]*\{n\}[^()]*\)/g, "").replaceAll("{n}", "some");
   return general.charAt(0).toUpperCase() + general.slice(1);
 }
+
+// And as its switch says what it watches for.
+export const sayAny = (rule: { says: string; any?: string }): string => rule.any ?? lowerFirst(sayRule(rule.says, null));
 
 // The same rule while nothing trips it, on the service's page (#1442).
 export const sayWell = (rule: { says: string; well?: string }): string => rule.well ?? sayRule(rule.says, "No");

@@ -54,8 +54,10 @@ export function quietUntil(ch: Pick<AlertChannel, "quiet">, kind: QuietKind, at:
 }
 
 // The kind an alert's event is, for the window: an outage with its recovery,
-// a warning with its clearing — a pair is held or let by together.
-export function quietKindOf(type: "down" | "up" | "warning" | "cleared"): QuietKind {
+// a warning with its clearing — a pair is held or let by together. One that
+// says what it is (`quiet`, a power cut's) is that.
+export function quietKindOf({ type, quiet }: { type: "down" | "up" | "warning" | "cleared"; quiet?: QuietKind }): QuietKind {
+  if (quiet) return quiet;
   return type === "down" || type === "up" ? "outages" : "warnings";
 }
 

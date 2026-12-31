@@ -90,10 +90,13 @@ describe("quietUntil", () => {
   });
 
   it("pairs an outage with its recovery, and a warning with its clearing", () => {
-    expect(quietKindOf("down")).toBe("outages");
-    expect(quietKindOf("up")).toBe("outages");
-    expect(quietKindOf("warning")).toBe("warnings");
-    expect(quietKindOf("cleared")).toBe("warnings");
+    expect(quietKindOf({ type: "down" })).toBe("outages");
+    expect(quietKindOf({ type: "up" })).toBe("outages");
+    expect(quietKindOf({ type: "warning" })).toBe("warnings");
+    expect(quietKindOf({ type: "cleared" })).toBe("warnings");
+    // A power cut's, which says it is one (#1419).
+    expect(quietKindOf({ type: "warning", quiet: "outages" })).toBe("outages");
+    expect(quietKindOf({ type: "cleared", quiet: "outages" })).toBe("outages");
   });
 
   it("words the window as the app tells a time of day", () => {

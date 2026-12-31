@@ -42,6 +42,19 @@ function bits(n: number): string {
   return `${v >= 100 || u === 0 ? Math.round(v) : v.toFixed(1)} ${units[u]}`;
 }
 
+// How full a battery is and how long it has, in an alert's words (a rule's
+// `each`): "62% full, about 14 minutes left". What isn't known is left out.
+export function batteryWords(full: unknown, left: unknown): string {
+  const [charge, seconds] = [asNumber(full), asNumber(left)].map((n) => (n !== null && n >= 0 ? n : null));
+  return [charge === null ? "" : `${fixed(charge, 0)}% full`, seconds === null ? "" : timeLeft(seconds)].filter(Boolean).join(", ");
+}
+function timeLeft(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return "less than a minute left";
+  const some = (n: number, unit: string) => (n === 0 ? "" : `${grouped.format(n)} ${unit}${n === 1 ? "" : "s"}`);
+  return `about ${[some(Math.floor(minutes / 60), "hour"), some(minutes % 60, "minute")].filter(Boolean).join(" ")} left`;
+}
+
 export function formatLiteValue(value: unknown, format: LiteFormat, decimals?: number, scale?: number, now = Date.now()): string | null {
   if (value === undefined || value === null) return null;
   if (format === "since") {

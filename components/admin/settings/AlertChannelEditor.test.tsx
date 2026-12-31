@@ -209,6 +209,8 @@ describe("A channel's quiet hours (#541)", () => {
     expect((screen.getByLabelText(/^Until/) as HTMLInputElement).value).toBe("07:00");
     // Past midnight, it says so.
     expect(screen.getByText("The next morning.")).toBeTruthy();
+    // A power cut is sent as a warning, and holding those doesn't hold it (#1419).
+    expect(screen.getByText(/A power cut that PeaNUT reports counts as an outage here\./)).toBeTruthy();
     // Warnings and inbound webhooks are held by default; outages and security go through.
     const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
     expect([pressed("Down & recovered"), pressed("Warnings"), pressed("Inbound webhooks"), pressed("Security")]).toEqual([

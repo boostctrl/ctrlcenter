@@ -1857,6 +1857,37 @@ describe("Quiet hours (#541)", () => {
     expect(pendingHeld()[0].events).toBe(2);
   });
 
+  // #1419: a power cut at night waited until morning, by when the server was off.
+  it("takes a warning that says it's an outage for one, and its clearing with it", async () => {
+    const ups = { kind: "integration" as const, id: "ups", name: "PeaNUT", url: "" };
+    const cut = { id: "ups|health|rule-0", type: "warning" as const, detail: "ups is on battery", quiet: "outages" as const };
+    const cfg = config([
+      { id: "phone", url: "https://phone.test/h", quiet: quiet() },
+      { id: "asleep", url: "https://asleep.test/h", quiet: quiet({ hold: ["outages"] }) },
+      { id: "downs", url: "https://downs.test/h", onWarning: false },
+    ]);
+    await dispatchAlerts(cfg, [{ event: cut, subject: ups }], Date.now(), site);
+    await dispatchAlerts(cfg, [{ event: { ...cut, type: "cleared" }, subject: ups }], Date.now(), site);
+    // Which channels it's for is still a warning's to say.
+    expect(got().map(([host, body]) => [host, body.status])).toEqual([["phone.test", "warning"], ["phone.test", "cleared"]]);
+    expect(pendingHeld()).toMatchObject([{ channel: "asleep", events: 2 }]);
+    // Its report says what it is.
+    expect(alertNotification({ ...cut, as: "On battery power" }, ups).sheet).toMatchObject({ event: "On battery power", level: "warning", headline: "Ups is on battery" });
+  });
+
+  // And it came as quietly as any other warning, to be found in the morning.
+  it("sends a warning that's an outage with an outage's priority, and its clearing as any", async () => {
+    const ups = { kind: "integration" as const, id: "ups", name: "PeaNUT", url: "" };
+    const cut = { id: "ups|health|rule-0", type: "warning" as const, detail: "ups is on battery", quiet: "outages" as const };
+    for (const rich of [true, false]) {
+      const cfg = config([{ id: "phone", url: "https://phone.test/h", format: "ntfy", rich }]);
+      for (const event of [cut, { ...cut, type: "cleared" as const }, { ...cut, quiet: undefined }]) await dispatchAlerts(cfg, [{ event, subject: ups }], Date.now(), site);
+      const sent = fetchMock.mock.calls.slice(-3).map((c) => c[1].headers as Record<string, string>);
+      expect(sent.map((h) => h.Priority), `rich ${rich}`).toEqual(["high", "default", "default"]);
+    }
+    expect([cut, { ...cut, type: "cleared" as const }, { ...cut, quiet: undefined }].map((e) => plainAlert(e, ups).level)).toEqual(["down", "up", "warning"]);
+  });
+
   it("goes by the site's clock", async () => {
     const cfg = config([{ id: "phone", url: "https://phone.test/h", quiet: quiet() }]);
     // 23:30 UTC is 19:30 in New York: not quiet there yet.
