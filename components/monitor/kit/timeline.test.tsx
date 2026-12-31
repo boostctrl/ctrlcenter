@@ -85,6 +85,30 @@ describe("LineChart's legend", () => {
   });
 });
 
+// #1444: a disk that had gone to sleep read as 51°C on the day's chart, beside
+// "Spun down" in the list, and a phone had no way to read a moment.
+describe("LineChart, tried on a NAS", () => {
+  const disk = () => render(<LineChart label="Disks" at={at} format={(v) => `${v}°C`} series={[{ label: "Disk 2", color: 1, values: [49, 50, 51, null], now: null }]} />);
+  it("has none now of what the page knows has none, however new its last reading", () => {
+    disk();
+    expect(screen.getByRole("listitem").textContent).toBe("Disk 2 none now");
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe("Disks: Disk 2: none now, peak 51°C");
+  });
+  it("keeps the moment a finger tapped, until it leaves the chart", () => {
+    disk();
+    const chart = screen.getByRole("img");
+    chart.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect;
+    fireEvent.pointerDown(chart, { pointerType: "touch", clientX: 100 });
+    fireEvent.pointerLeave(chart, { pointerType: "touch" });
+    expect(screen.getByRole("status").textContent).toMatch(/Disk 250°C$/);
+    fireEvent.blur(chart);
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.pointerMove(chart, { pointerType: "mouse", clientX: 100 });
+    fireEvent.pointerLeave(chart, { pointerType: "mouse" });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
 // #752: the axis and the readout were in the browser's zone.
 // #1138: a figure a service stopped giving read as what it is now, and a
 // scale of whole numbers said one that wasn't.

@@ -13,7 +13,7 @@ describe("diskChart", () => {
     // One that never gave a temperature isn't on it, and one that's asleep now has none now.
     expect(chart.metrics).toEqual([
       { key: "a", label: "A", color: 1, now: 40 },
-      { key: "b", label: "B", color: 2, now: undefined },
+      { key: "b", label: "B", color: 2, now: null },
     ]);
     expect(chart.note).toBeUndefined();
   });

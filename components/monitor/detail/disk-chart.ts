@@ -27,7 +27,7 @@ export function diskChart(disks: Warm[], history: History | null): HistoryChart[
   return [
     {
       title: "Disk temperatures",
-      metrics: read.filter((d) => hottest.has(d)).map((d, i) => ({ key: d.metric, label: d.label, color: (i + 1) as ChartColor, now: d.temperature ?? undefined })),
+      metrics: read.filter((d) => hottest.has(d)).map((d, i) => ({ key: d.metric, label: d.label, color: (i + 1) as ChartColor, now: d.temperature })),
       format: degrees,
       steps: "degrees",
       always: true,

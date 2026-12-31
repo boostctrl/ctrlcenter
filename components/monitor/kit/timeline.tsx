@@ -19,15 +19,17 @@ import { useRovingFocus } from "@/components/useRovingFocus";
 // `now`: the figure the page shows beside the chart, where it has one. The
 // legend says it, and the line ends at it, rather than the last reading
 // recorded, which is up to a minute or two old, and lagged the page's cards
-// after an action ("Waiting 3" beside a card saying 2, #868).
-export type TimeSeries = { label: string; color: ChartColor; values: (number | null)[]; now?: number };
+// after an action ("Waiting 3" beside a card saying 2, #868). Null where the
+// page knows there's none now, as for a disk that's asleep: the last reading
+// of a day's chart is up to three quarters of an hour old (#1444).
+export type TimeSeries = { label: string; color: ChartColor; values: (number | null)[]; now?: number | null };
 
 // A figure no longer recorded has none now (#1138): its last, however old,
 // read as the current one. A reading or two missed is only that.
 const RECENT = 3;
 const endingNow = ({ values, now }: TimeSeries): (number | null)[] => {
   const last = values.findLastIndex((v) => v !== null);
-  return now === undefined || last < values.length - RECENT ? values : values.map((v, i) => (i === last ? now : v));
+  return now === undefined || now === null || last < values.length - RECENT ? values : values.map((v, i) => (i === last ? now : v));
 };
 
 const W = 600;
@@ -128,7 +130,7 @@ export function LineChart({
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const [low, max] = steps === "degrees" && all.length > 0 ? degreesFrom(all) : [0, niceMax(Math.max(...all, 0), steps)];
   const points = Math.max(...series.map((s) => s.values.filter((v) => v !== null).length), 0);
-  const latest = (s: TimeSeries) => s.now ?? s.values.slice(-RECENT).findLast((v) => v !== null) ?? null;
+  const latest = (s: TimeSeries) => s.now !== undefined ? s.now : s.values.slice(-RECENT).findLast((v) => v !== null) ?? null;
   // The middle isn't said where the format would round it: a scale to 1 read
   // "1, 1, 0", and one to 0.5% "0.5%, 0.3%, 0".
   const middle = low > 0 || saysHalf(format(max / 2), format(max)) ? format((low + max) / 2) : "";
@@ -181,11 +183,16 @@ export function LineChart({
             aria-label={`${label}: ${summary}`}
             aria-describedby={hover !== null ? `${id}-tip` : undefined}
             tabIndex={0}
+            onPointerDown={pick}
             onPointerMove={pick}
-            onPointerLeave={() => setHover(null)}
+            // A finger's moment stays until the next tap, here or elsewhere.
+            onPointerLeave={(e) => {
+              if (e.pointerType !== "touch") setHover(null);
+            }}
+            onPointerCancel={() => setHover(null)}
             onKeyDown={onKey}
             onBlur={() => setHover(null)}
-            className="absolute inset-0 cursor-crosshair rounded-sm"
+            className="absolute inset-0 cursor-crosshair touch-pan-y rounded-sm"
           >
             <svg aria-hidden viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
               {[0, 0.5, 1].map((f) => (
@@ -254,7 +261,7 @@ export function LineChart({
           <li key={s.label} className="inline-flex items-center gap-2">
             <span aria-hidden className="h-0.5 w-3 rounded-full forced-color-adjust-none" style={{ background: chartColor(s.color) }} />
             {s.label}
-            {latest(s) !== null && <span className="font-medium tabular-nums text-ink-85">{format(latest(s)!)}</span>}
+            {latest(s) !== null ? <span className="font-medium tabular-nums text-ink-85">{format(latest(s)!)}</span> : s.values.some((v) => v !== null) && <span>{" "}none now</span>}
           </li>
         ))}
       </ul>
@@ -267,7 +274,7 @@ export type HistoryChart = {
   // `now`: the page's own figure for it, for the legend (#868). `changed`: what
   // it did where it hardly moved, in words, or null for nothing
   // (MovingCharts): from what to what, left out.
-  metrics: { key: string; label: string; color: ChartColor; now?: number; changed?: (values: number[]) => string | null }[];
+  metrics: { key: string; label: string; color: ChartColor; now?: number | null; changed?: (values: number[]) => string | null }[];
   format: (v: number) => string;
   steps?: Steps;
   // Drawn also when nothing on it moved, as how its lines stand to each other

@@ -494,8 +494,8 @@ export function Integrations() {
           minute, whether or not the page is open, and keeps the last
           day of them, so the pages can chart speeds, streams, clients and
           the like over the last hour or 24 hours, and the totals at the
-          top show their trend. Point at a chart, or focus it and use the
-          arrow keys, to read any moment.
+          top show their trend. Point at a chart, tap it, or focus it and use
+          the arrow keys, to read any moment.
         </P>
         <P>
           TrueNAS&apos;s and Unraid&apos;s pages chart how busy the NAS is, its
@@ -933,7 +933,8 @@ export function Integrations() {
         <P>
           Docker&apos;s page, and an open environment on Portainer&apos;s, show
           each running container&apos;s CPU and memory, a moment after the
-          list. <strong>Sort by</strong> puts the most of either first, and this
+          list. Portainer&apos;s environments open once actions are turned on
+          for it. <strong>Sort by</strong> puts the most of either first, and this
           browser remembers it. 100% is all of one CPU, as{" "}
           <Code>docker stats</Code> counts it, so a container that uses several
           goes past it. Memory leaves out the files Linux keeps there while
