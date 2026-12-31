@@ -386,6 +386,13 @@ type TestResult = { ok: boolean; raw?: string; view?: ApiView; lists?: ApiListPa
 const shapeOf = (w: Api | null) =>
   w && JSON.stringify([w.url, w.method, w.headers, w.body, w.display, w.fields, w.list, w.thresholds, w.max]);
 
+// What a test came to, for a screen reader, whose place stays on the button.
+function said({ ok, view, error }: TestResult): string {
+  if (!ok || !view) return `The test failed: ${error}`;
+  if ("rows" in view) return `The widget shows ${view.rows.length === 1 ? "1 row" : `${view.rows.length} rows`}`;
+  return `The widget shows ${[view.label, view.value, view.unit].filter(Boolean).join(" ")}`;
+}
+
 // Fetch with the form's values and show the raw response and what the paths
 // picked out of it. A path that reached a list has a button that counts it.
 function ApiTest({ widget, onCount }: { widget: Api; onCount: (at: ApiListPath) => void }) {
@@ -414,6 +421,9 @@ function ApiTest({ widget, onCount }: { widget: Api; onCount: (at: ApiListPath) 
       <Button ref={testButton} type="button" variant="ghost" size="sm" className="self-start" disabled={busy || !widget.url.trim()} onClick={run}>
         {busy ? "Testing…" : "Test"}
       </Button>
+      <p role="status" className="sr-only">
+        {!busy && result && said(result)}
+      </p>
       {result && (
         // One column is as wide as the form too, not as the response's longest line.
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">

@@ -187,6 +187,7 @@ describe("API widget formats", () => {
       const { user } = setup({ display: "list", url: "http://nas.lan/api" });
       await user.click(screen.getByRole("button", { name: "Test" }));
       expect(await screen.findByText("And 20 more.")).toBeTruthy();
+      expect(screen.getByText("The widget shows 1 row").getAttribute("role")).toBe("status");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -198,6 +199,7 @@ describe("API widget formats", () => {
       const { user } = setup({ url: "http://nas.lan/api", fields: [{ label: "Kept", path: "$.size", unit: "" }] });
       await user.click(screen.getByRole("button", { name: "Test" }));
       expect(await screen.findByText("1288490188800")).toBeTruthy();
+      expect(screen.getByText("The widget shows Kept 1288490188800").getAttribute("role")).toBe("status");
       expect(screen.queryByText(/Changed since/)).toBeNull();
       await user.selectOptions(field("Field 1 reads as"), "bytes");
       expect(screen.getByText("Changed since. Test again to see it.")).toBeTruthy();

@@ -301,6 +301,20 @@ describe("fetching", () => {
 
 // What the alert check reads (#539): the number, as shown, and when it was
 // fetched, so the check can tell a new reading from the same one read again.
+describe("a card with no address yet", () => {
+  it("says that, and isn't asked for or logged as a failure", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const warned = vi.spyOn(log, "warn").mockImplementation(() => {});
+    const w = { ...newInstance("api", "blank"), alerts: true };
+    expect(await getApiView(w, CLOCK)).toEqual({ view: null, error: "It has no address yet. Give it one in its settings." });
+    expect(await getApiHeadline(w)).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+  });
+});
+
 describe("getApiHeadline", () => {
   it("reads the first field's number and its fetch time from the shared cache", async () => {
     swrCache("api-widget:60", 0).deleteWhere(() => true);

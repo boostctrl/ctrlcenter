@@ -160,7 +160,9 @@ type Cached = { data: unknown; error: string | null; at: number };
 // The widget's last fetch, through the cache keyed by widget and
 // fingerprint, with the widget's refresh as the TTL: the page and the alert
 // check (#539) share one fetch.
-function readCached(w: ApiWidget): Promise<Cached | undefined> {
+async function readCached(w: ApiWidget): Promise<Cached | undefined> {
+  // One just added isn't read, so the log has no failure of it.
+  if (w.url.trim() === "") return { data: null, error: "It has no address yet. Give it one in its settings.", at: 0 };
   const cache = swrCache<Cached>(`api-widget:${w.refresh}`, w.refresh * 1000);
   const key = `${w.id}|${fingerprint(w)}`;
   return cache.get(key, async (prev) => {

@@ -133,6 +133,7 @@ here.
 - **Saving an app, a bookmark or an integration no longer undoes what somebody else changed in it** (#1529) since you opened it. Where you both changed the same field, the editor shows both and you choose, and one that was deleted meanwhile can be added again.
 - **The keyboard can scroll what a service answered** under *Test* in an API card's settings: only a mouse or a finger could.
 - **An API card's settings stay on a phone's screen after *Test***: a long line in what the service answered pushed the form off its side.
+- **An API card with no address yet says so**, not that its URL must start with http, and what *Test* came to is read out to a screen reader.
 
 ### Security
 
