@@ -311,7 +311,8 @@ export function YourSettings() {
           where it stands, and open beside them; on a phone they&apos;re a
           list, and each opens full screen. Signed in, you have Profile,
           Look, Preferences, Your dashboard, Notifications (while an admin
-          has them on), Sign-in, Sessions and API tokens; as a visitor, Look, Preferences and Favorites. Everything
+          has them on), Sign-in and Sessions, and an admin has API tokens; as
+          a visitor, Look, Preferences and Favorites. Everything
           saves as you change it. As a visitor, it&apos;s saved in this
           browser only. Signed in, it&apos;s kept with your account too, so
           your look, favorites and settings follow you to every device and
@@ -778,8 +779,8 @@ export function YourAccount() {
       <Part title="Passkeys">
         <P>
           <strong>Passkeys</strong>, under <strong>My account → Sign-in</strong>{" "}
-          (<strong>My account</strong> in the site bar&apos;s menu, the bottom bar
-          and the admin&apos;s sidebar), sign in with a
+          (<strong>My account</strong> in the site bar&apos;s menu and the bottom
+          bar), sign in with a
           fingerprint, face or device PIN instead of the password and code:
           add one there, then choose <strong>Sign in with a
           passkey</strong> (or the browser&apos;s offer in the username

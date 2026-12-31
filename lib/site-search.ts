@@ -78,7 +78,7 @@ export const SIGN_IN_PLACE: SearchPlace = {
   id: "your-sign-in",
   name: "Your password and sign-in",
   href: "/account?section=sign-in",
-  words: "change my password two-factor two factor authentication authenticator app 2fa totp recovery backup codes passkeys sign in",
+  words: "change my password two-factor two factor authentication authenticator app 2fa totp recovery backup codes passkeys fingerprint face security key sign in",
 };
 
 // Status, by what people look for when something doesn't work: "wifi" and
