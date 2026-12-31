@@ -4288,11 +4288,17 @@ async function phoneLayout(ctx) {
     await p.evaluate((dy) => window.scrollBy(0, dy), (await top(low)) - (await top(bar)) + 60);
     await p.waitForTimeout(200);
     await low.tap({ position: { x: 20, y: 20 } });
-    await p.waitForTimeout(900);
-    const { y, height } = await low.boundingBox();
-    const foot = await top(bar);
-    // All of it, or from its top where it's taller than the room there is.
-    if (y + height > foot && y > 110) throw new Error(`a card picked low on a phone is behind its controls: ${Math.round(y)} to ${Math.round(y + height)}px, over ${Math.round(foot)}`);
+    // All of it, or from its top where it's taller than the room there is, once
+    // it has scrolled there: a fixed wait was too short on a slow computer.
+    let y, height, foot;
+    const isBehind = async () => {
+      ({ y, height } = await low.boundingBox());
+      foot = await top(bar);
+      return y + height > foot && y > 110;
+    };
+    await p.waitForTimeout(300);
+    for (let n = 0; n < 25 && (await isBehind()); n++) await p.waitForTimeout(200);
+    if (await isBehind()) throw new Error(`a card picked low on a phone is behind its controls: ${Math.round(y)} to ${Math.round(y + height)}px, over ${Math.round(foot)}`);
     await wide.reload();
     await wide.waitForTimeout(500);
     const after = await boxes(wide);
