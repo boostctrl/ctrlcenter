@@ -118,6 +118,7 @@ here.
 - **A stream's whole title shows on a phone** (#1531), an episode's name included, which came last and was cut off. Tautulli's *Plays per day* no longer draws every other day over the dates.
 - **An admin with no two-factor authentication is told a service's actions wait for that** (#985), where its page said to turn on what was on.
 - **Replacing the key that encrypts stored passwords** no longer loses the password of an integration CtrlCenter couldn't read, as after a slip in the file (#1459).
+- **A key held in a variable that isn't set** (#1506) no longer reads as a missing or refused key: *Test connection*, the service's card and its page name the variable. A service found on your server can be connected with its key in one, too.
 
 ### Security
 

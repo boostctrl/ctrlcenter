@@ -28,6 +28,7 @@ import type { LiteSnapshot } from "./services/lite";
 import { listContainers, type PortainerContainer } from "./services/portainer";
 import { getQbittorrentPort } from "./services/qbittorrent";
 import { resolveIntegration, signInOf } from "./services/resolve";
+import { namingUnset } from "./services/unset";
 import { ServiceError } from "./services/http";
 import { log, errorReason } from "./log";
 import { swrCache, type SwrEntry } from "./swr-cache";
@@ -201,7 +202,7 @@ function statusFor(integration: Integration, actionsEnabled: boolean, waitMs: nu
     async (): Promise<unknown> => {
       const cfg = resolveIntegration(integration);
       const show = async () => {
-        const data = await SERVICES[integration.type].snapshot(cfg);
+        const data = await namingUnset<unknown>(cfg, () => SERVICES[integration.type].snapshot(cfg));
         // Every good snapshot is a reading for the charts (#530).
         recordSnapshot(integration.id, integration.type, data);
         return data;

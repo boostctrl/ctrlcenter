@@ -531,8 +531,9 @@ export default function IntegrationsManager({
       // asked (no key typed, or an environment variable's name).
       let said: string | null = null;
       // One started from a service found (#543) is kept only once it
-      // answers: its address was guessed, and its key is what's typed.
-      if (checkFirst.current) {
+      // answers: its address was guessed, and its key is what's typed. Not
+      // where a variable holds it, which is read only once it's saved (#1506).
+      if (checkFirst.current && ![typed.username, typed.password, typed.apiKey].some(isEnvReference)) {
         const problem = await connectionProblem(d);
         if (problem) throw new Error(problem);
         said = `${name} connected`;

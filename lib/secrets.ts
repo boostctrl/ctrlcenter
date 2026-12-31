@@ -30,14 +30,14 @@ export function expandEnvRefs(value: string): string {
   );
 }
 
-// The variables a value names that aren't set, so a field read as empty
-// can say why (#651's try-out: a Homepage widget's {{HOMEPAGE_VAR_…}}
-// comes in as a reference whose variable may not be set yet). None inside
-// withoutEnvSecrets, where every reference is empty on purpose.
-export function unsetEnvRefs(value: string): string[] {
-  if (!value.includes("${") || envSecretsOff.getStore()) return [];
-  return [...value.matchAll(ENV_REF)].map((m) => m[1]).filter((name) => !RESERVED_ENV.has(name) && !process.env[name]);
-}
+// The variables a value names, but for the app's own, which it can't have.
+export const envRefs = (value: string): string[] => [...value.matchAll(ENV_REF)].map((m) => m[1]).filter((name) => !RESERVED_ENV.has(name));
+
+// Those that aren't set, so a field read as empty can say why (#651's try-out:
+// a Homepage widget's {{HOMEPAGE_VAR_…}} comes in as a reference whose variable
+// may not be set yet). None inside withoutEnvSecrets, where every reference is
+// empty on purpose.
+export const unsetEnvRefs = (value: string): string[] => (envSecretsOff.getStore() ? [] : envRefs(value).filter((name) => !process.env[name]));
 
 // Env-held secrets belong to the services they were configured for. A "Test
 // connection" probe takes its URL from the admin form, so if it ran with them

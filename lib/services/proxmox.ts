@@ -39,9 +39,8 @@ import { COULDNT_CONNECT } from "../service-errors";
 import { readAnswered, readFailed } from "../failure-log";
 import { isPlainHttp } from "../urls";
 
-// `username` is the token's ID (user@realm!name), `apiKey` its secret;
-// `unset`, the variables they name that aren't set.
-export type ProxmoxConfig = { url: string; username: string; apiKey: string; allowInsecureTls?: boolean; unset?: string[] };
+// `username` is the token's ID (user@realm!name), `apiKey` its secret.
+export type ProxmoxConfig = { url: string; username: string; apiKey: string; allowInsecureTls?: boolean };
 
 // --- What the card and the page read ---
 
@@ -287,13 +286,6 @@ export function proxmoxToken(username: string, apiKey: string): { id: string; se
 // token Proxmox VE couldn't take.
 function authorization(cfg: ProxmoxConfig): string {
   const { id, secret } = proxmoxToken(cfg.username, cfg.apiKey);
-  // A token read from a variable that isn't set (one a Homepage widget
-  // brought in, #651's try-out) is said as that, not as left blank.
-  const unset = cfg.unset ?? [];
-  if ((!id || !secret) && unset.length > 0) {
-    const names = unset.length === 1 ? `The variable ${unset[0]} isn't` : `The variables ${unset.slice(0, -1).join(", ")} and ${unset.at(-1)} aren't`;
-    throw new ServiceError(`${names} set: give CtrlCenter's container ${unset.length === 1 ? "it" : "them"}, as the token is read from ${unset.length === 1 ? "it" : "them"}`);
-  }
   if (!id) throw new ServiceError("Set the token ID, such as root@pam!ctrlcenter");
   if (!PROXMOX_TOKEN_ID.test(id)) throw new ServiceError("The token ID isn't one Proxmox VE makes: it's the user, ! and the token's name, such as root@pam!ctrlcenter");
   if (!secret) throw new ServiceError("Set the token's secret");

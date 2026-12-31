@@ -40,7 +40,7 @@ export const answeredWrong = (error: string): boolean => /^HTTP \d{3}$/.test(err
 const PASSING = /\bHTTP (429|5\d\d)$|^NPM is turning sign-ins away /;
 // What isn't an answer: a check that couldn't be made, or that wants
 // something the form hasn't given it.
-const UNASKED = /^(No URL set|Probe failed|Set |Add )| set: give CtrlCenter's container /;
+const UNASKED = /^(No URL set|Probe failed|Set |Add |A variable is read only )| set: give CtrlCenter's container /;
 
 // Whether what's at an address answered, but not as the service does: it's
 // another one's, or a proxy's page, or its path is missing (#1159). Most
@@ -48,6 +48,10 @@ const UNASKED = /^(No URL set|Probe failed|Set |Add )| set: give CtrlCenter's co
 // anything they said that isn't one of the above.
 export const answeredElsewhere = (error: string): boolean =>
   serviceTrouble(error) === "other" && !PASSING.test(error) && !UNASKED.test(error);
+
+// Whether it says nothing of what the service was signed in to with: it
+// didn't answer, or not as it does when it isn't down or asked too often.
+export const notOfSignIn = (error: string): boolean => serviceTrouble(error) === "unreachable" || PASSING.test(error);
 
 // Whether what came back says anything of the address at all.
 export const wasAsked = (error: string): boolean => !UNASKED.test(error);

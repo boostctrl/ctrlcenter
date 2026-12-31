@@ -22,6 +22,7 @@ import { resolveIntegration, signInOf } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
+import { namingUnset } from "./services/unset";
 import { getQbittorrentPort } from "./services/qbittorrent";
 import { withoutServers } from "./services/seerr";
 import { alertsStanding, type Standing } from "./integration-alerts";
@@ -233,7 +234,7 @@ export async function getServiceDetail(
   const port = vpnPort().catch(() => ({}));
   try {
     const show = async (): Promise<DetailResult> => {
-      const data = await SERVICES[integration.type].detail(resolved);
+      const data = await namingUnset<unknown>(resolved, () => SERVICES[integration.type].detail(resolved));
       // A UniFi's page counts its devices against those it allows offline
       // (#723).
       if (integration.type === "unifi") {

@@ -5,7 +5,8 @@ import { isAdminRequest } from "@/lib/api-auth";
 import { requireRecentAuth } from "@/lib/reauth";
 import { SERVICE_IDS, SERVICES } from "@/lib/services/registry";
 import { getSiteConfig } from "@/lib/config";
-import { resolveIntegration } from "@/lib/services/resolve";
+import { resolveIntegration, variablesOf } from "@/lib/services/resolve";
+import { unreadSaid, unsetSaid } from "@/lib/services/unset";
 import { isSavedUrl, withoutEnvSecrets } from "@/lib/secrets";
 
 // Admin-only "Test connection" for the Integrations settings: probes the
@@ -67,10 +68,12 @@ export async function POST(request: NextRequest) {
     password: fields.password === SECRET_PLACEHOLDER ? (saved?.password ?? "") : fields.password,
     apiKey: fields.apiKey === SECRET_PLACEHOLDER ? (saved?.apiKey ?? "") : fields.apiKey,
   };
-  const run = () =>
-    SERVICES[service].probe(
-      resolveIntegration({ ...fields, ...creds, id: integration, type: service })
-    );
-  const result = atSaved ? await run() : await withoutEnvSecrets(run);
-  return NextResponse.json(result);
+  const asked = { ...fields, ...creds, id: integration, type: service };
+  const run = async () => {
+    const cfg = resolveIntegration(asked);
+    return { result: await SERVICES[service].probe(cfg), unset: cfg.unset };
+  };
+  const { result, unset } = atSaved ? await run() : await withoutEnvSecrets(run);
+  if (result.ok || result.error === undefined) return NextResponse.json(result);
+  return NextResponse.json({ ...result, error: atSaved ? unsetSaid(unset, result.error) : unreadSaid(variablesOf(asked), result.error) });
 }

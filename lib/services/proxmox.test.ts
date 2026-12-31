@@ -121,11 +121,6 @@ describe("the token", () => {
     expect((await probe("ctrlcenter", "abc")).error).toMatch(/^The token ID isn't one Proxmox VE makes/);
     expect(await probe("root@pam!ctrlcenter", "")).toEqual({ ok: false, error: "Set the token's secret" });
     expect((await probe("root@pam!ctrlcenter", "abc\r\nX-Other: 1")).error).toMatch(/^The secret isn't one Proxmox VE makes/);
-    // One read from a variable that isn't set says so (#651's try-out).
-    expect(await probeProxmox({ url: "https://pve.lan:8006", username: "", apiKey: "", unset: ["HOMEPAGE_VAR_PVE_USER", "HOMEPAGE_VAR_PVE_SECRET"] })).toEqual({
-      ok: false,
-      error: "The variables HOMEPAGE_VAR_PVE_USER and HOMEPAGE_VAR_PVE_SECRET aren't set: give CtrlCenter's container them, as the token is read from them",
-    });
     expect(fetch).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });

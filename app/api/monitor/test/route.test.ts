@@ -54,6 +54,54 @@ describe("POST /api/monitor/test", () => {
     expect(keys[0]).toBe("");
   });
 
+  // A field that names a variable isn't blank, whatever the service says of
+  // the empty key it's sent (#1506).
+  describe("a key held in a variable", () => {
+    beforeAll(async () => {
+      const { replaceIntegrations, getSiteConfig } = await import("@/lib/config");
+      const add = (o: Record<string, unknown>) => integrationSchema.parse(o);
+      await replaceIntegrations([
+        ...(await getSiteConfig()).integrations,
+        add({ id: "paperless", type: "paperless", url: "http://paper.lan", apiKey: "${PAPERLESS_TOKEN}" }),
+        add({ id: "nextcloud", type: "nextcloud", url: "http://cloud.lan", username: "${NC_USER}", password: "${NC_PASS}" }),
+      ]);
+    });
+    const refuse = (status = 401) => vi.stubGlobal("fetch", vi.fn(async () => Response.json({}, { status })));
+    const said = async (body: Record<string, unknown>) => ((await (await probe(body)).json()) as { error?: string }).error;
+    const paperless = { service: "paperless", integration: "paperless", url: "http://paper.lan", apiKey: SECRET_PLACEHOLDER };
+
+    it("says which variable isn't set, by a key or a sign-in, from a lighter integration or a full one", async () => {
+      vi.stubEnv("S_KEY", "");
+      vi.stubEnv("CTRLCENTER_SONARR_KEY", "");
+      refuse();
+      expect(await said(paperless)).toBe("The variable PAPERLESS_TOKEN isn't set: give CtrlCenter's container it, as its sign-in is read from it");
+      expect(await said({ service: "nextcloud", integration: "nextcloud", url: "http://cloud.lan", username: "${NC_USER}", password: SECRET_PLACEHOLDER })).toBe(
+        "The variables NC_USER and NC_PASS aren't set: give CtrlCenter's container them, as its sign-in is read from them"
+      );
+      expect(await said({ integration: "sonarr", url: "http://saved.lan:8989", apiKey: "${S_KEY}" })).toMatch(/^The variable S_KEY isn't set/);
+    });
+
+    it("still calls one that's set and wrong refused, and one that isn't needed nothing", async () => {
+      vi.stubEnv("PAPERLESS_TOKEN", "wrong");
+      refuse();
+      expect(await said(paperless)).toMatch(/^Sign-in refused/);
+      vi.stubEnv("PAPERLESS_TOKEN", "");
+      refuse(503);
+      expect(await said(paperless)).toBe("HTTP 503");
+      stubFetch();
+      vi.stubEnv("S_KEY", "");
+      expect(await said({ integration: "sonarr", url: "http://saved.lan:8989", apiKey: "${S_KEY}" })).toBeUndefined();
+    });
+
+    it("says to save an address first, where a variable isn't read, set or not", async () => {
+      vi.stubEnv("PAPERLESS_TOKEN", "right");
+      refuse();
+      const words = "A variable is read only for a saved address: save this one, then test it again to check PAPERLESS_TOKEN";
+      expect(await said({ service: "paperless", url: "http://new.lan", apiKey: "${PAPERLESS_TOKEN}" })).toBe(words);
+      expect(await said({ service: "paperless", url: "http://new.lan", apiKey: "typed" })).toMatch(/^Sign-in refused/);
+    });
+  });
+
   // A stored key, the form's placeholder, sent to an address it isn't
   // saved for is a key re-pointed: a session alone can't have it sent
   // there without confirming who it is (#366), as a save can't.

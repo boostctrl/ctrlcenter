@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveIntegration } from "./resolve";
+import { resolveIntegration, variablesOf } from "./resolve";
 import { integrationLabels } from "./ids";
 import { withoutEnvSecrets } from "../secrets";
 import { integrationSchema } from "../schema";
@@ -43,11 +43,18 @@ describe("resolveIntegration", () => {
   // wasn't set yet read as a field left blank.
   it("names the variables its credentials read that aren't set, but not inside withoutEnvSecrets", async () => {
     vi.stubEnv("S_KEY", "k-env");
-    const r = resolveIntegration(sonarr({ apiKey: "${S_KEY}", username: "${HOMEPAGE_VAR_USER}", password: "${ADMIN_PASSWORD}" }));
-    expect(r.unset).toEqual(["HOMEPAGE_VAR_USER"]);
-    expect(resolveIntegration(sonarr({ apiKey: "${S_KEY}" })).unset).toBeUndefined();
-    const probe = await withoutEnvSecrets(async () => resolveIntegration(sonarr({ username: "${HOMEPAGE_VAR_USER}" })));
-    expect(probe.unset).toBeUndefined();
+    const unset = (type: string, over: Record<string, unknown>) => resolveIntegration(integrationSchema.parse({ id: "x", type, url: "http://s.lan", ...over })).unset;
+    expect(unset("sonarr", { apiKey: "${HOMEPAGE_VAR_KEY}" })).toEqual(["HOMEPAGE_VAR_KEY"]);
+    expect(unset("sonarr", { apiKey: "${S_KEY}" })).toBeUndefined();
+    expect(unset("qbittorrent", { username: "${HOMEPAGE_VAR_USER}", password: "${ADMIN_PASSWORD}" })).toEqual(["HOMEPAGE_VAR_USER"]);
+    expect(unset("proxmox", { username: "${PVE_USER}", apiKey: "${PVE_SECRET}" })).toEqual(["PVE_USER", "PVE_SECRET"]);
+    // Not of a field the type has no use for, nor one the older variable stands in for.
+    expect(unset("sonarr", { apiKey: "k", username: "${HOMEPAGE_VAR_USER}" })).toBeUndefined();
+    vi.stubEnv("CTRLCENTER_SONARR_KEY", "legacy");
+    expect(resolveIntegration(sonarr({ apiKey: "${HOMEPAGE_VAR_KEY}" })).unset).toBeUndefined();
+    const probe = await withoutEnvSecrets(async () => unset("sonarr", { apiKey: "${HOMEPAGE_VAR_KEY}" }));
+    expect(probe).toBeUndefined();
+    expect(variablesOf(sonarr({ apiKey: "${S_KEY}", username: "${HOMEPAGE_VAR_USER}" }))).toEqual(["S_KEY"]);
   });
 
   it("expands nothing from the environment inside withoutEnvSecrets", async () => {

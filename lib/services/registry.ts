@@ -98,8 +98,6 @@ export type ProbeFields = {
   password: string;
   apiKey: string;
   allowInsecureTls: boolean;
-  // The variables named in them that aren't set (lib/services/resolve.ts).
-  unset?: string[];
 };
 
 // Each type's detail payload (#208): the snapshot type, except the types with
@@ -219,7 +217,7 @@ export const SERVICES: {
   proxmox: {
     snapshot: (cfg) => getProxmoxSnapshot(cfg),
     detail: (cfg) => getProxmoxDetail(cfg),
-    probe: ({ url, username, apiKey, allowInsecureTls, unset }) => probeProxmox({ url, username, apiKey, allowInsecureTls, unset }),
+    probe: ({ url, username, apiKey, allowInsecureTls }) => probeProxmox({ url, username, apiKey, allowInsecureTls }),
   },
   unifi: {
     snapshot: (cfg) => getUnifiSnapshot(cfg),
