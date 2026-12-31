@@ -18,6 +18,7 @@ import { TRUSTED_PROXIES, TRUSTED_PROXY_HOPS, isCloudflareAddress, productionEnt
 import { NO_PASSWORD_MESSAGE } from "./auth";
 import { credentialStatus, type CredentialStatus } from "./config-crypto";
 import { oldConfigCopies, type OldCopy } from "./old-config-copies";
+import { BEFORE } from "./config/copies";
 import { formatInZone } from "./datetime";
 import { readConfigOnDisk } from "./config";
 import { expandEnvRefs } from "./secrets";
@@ -600,7 +601,7 @@ function oldCopyRow(copies: OldCopy[], n: (k: number) => string, timeZone: strin
   // What config.yaml.bak was kept before, where it was noted (#960): "an
   // import or a format change" left the admin to guess.
   const before = (c: OldCopy): string => {
-    if (dated(c)) return { import: "an import", upgrade: "an upgrade", save: "a save", restore: "going back to an earlier version" }[c.from ?? "save"];
+    if (dated(c)) return BEFORE[c.from ?? "save"];
     if (c.from === "import") return "an import";
     if (c.from === "upgrade") return "an upgrade rewrote it in a newer format";
     if (c.from === "save") return "a save that left out what CtrlCenter couldn't read in it";

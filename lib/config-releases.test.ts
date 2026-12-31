@@ -50,6 +50,8 @@ describe.each(RELEASES)("a config saved by %s", (release) => {
     home = openHome(release);
     text = onDisk();
     saved = YAML.load(text) as Raw;
+    // As the server starts (#1458), before anything reads it.
+    await (await import("./config/last-version")).noteVersion();
     store = await import("./config");
     config = await store.readConfigInternal();
   });
@@ -80,6 +82,13 @@ describe.each(RELEASES)("a config saved by %s", (release) => {
     expect(onDisk() !== text).toBe(steps);
     expect(fs.existsSync(home.at("config.yaml.bak"))).toBe(steps);
     if (steps) expect(fs.readFileSync(home.at("config.yaml.bak"), "utf8")).toBe(text);
+  });
+
+  it("keeps the file as it was among the dated copies, once", () => {
+    const copies = fs.readdirSync(home.at("config-copies"));
+    expect(copies.map((name) => name.slice(25))).toEqual(["before-upgrade.yaml"]);
+    expect(fs.readFileSync(home.at(`config-copies/${copies[0]}`), "utf8")).toBe(text);
+    expect(JSON.parse(fs.readFileSync(home.at("last-version.json"), "utf8"))).toHaveProperty("version");
   });
 
   it("changes nothing else when it's saved, and nothing at all the second time", async () => {

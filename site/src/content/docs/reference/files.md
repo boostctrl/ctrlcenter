@@ -30,7 +30,7 @@ To restore it, stop CtrlCenter, put the folder back, and start it again.
 | `config.yaml` | Your settings, apps, boards and accounts. [All of its settings](/reference/config/). |
 | `config.yaml.bak` | Your settings from just before the last import, or before an older file was rewritten for this version, or before a save that had to leave out what CtrlCenter couldn't read in the file. One from an older version can hold two-factor secrets, push checks' tokens and calendars' addresses that aren't encrypted: **Admin → Security**'s checklist says so, and deletes it when you press **Delete**. |
 | `config.yaml.bak.json` | Which of those `config.yaml.bak` was kept before, for the checklist to say. It goes when the checklist deletes the copy. |
-| `config-copies/` | Your settings as they were before a save in the admin, an import or an upgrade, with the date in each name. Ten are kept: the newest, and how each earlier day began. What's encrypted in `config.yaml` is encrypted in them too. A password you typed into the file yourself isn't, in the copy from before the save that encrypted it: **Admin → Security**'s checklist says so, and offers to delete it. |
+| `config-copies/` | Your settings as they were before a save in the admin, an import, or another version of CtrlCenter started, with the date in each name. Ten are kept: the newest, and how each earlier day began. What's encrypted in `config.yaml` is encrypted in them too. A password you typed into the file yourself isn't, in the copy from before the save that encrypted it: **Admin → Security**'s checklist says so, and offers to delete it. |
 | `config.v2.bak.yaml` | Your settings as they were before an upgrade from 2.x, kept in case you go back. It holds keys and passwords that aren't encrypted, your password's hash and two-factor secrets, so delete it once you're settled on 3.x: **Admin → Security**'s checklist offers to. |
 | `config.key` | The key that encrypts stored keys, passwords, push tokens, calendar addresses and two-factor secrets. Without it, you'd have to enter the keys and passwords again, and sign in with a recovery code. |
 | `session-secret` | Signs people's sessions. Without it, everyone signs in again. |
@@ -47,12 +47,13 @@ To restore it, stop CtrlCenter, put the folder back, and start it again.
 | `notifications/` | Members' alert settings, with their email addresses |
 | `discovery.json` | Services found on your servers, and the ones you've ignored |
 | `upgrade-notice.json` | What the last upgrade changed, for the notice in the admin |
+| `last-version.json` | Which version of CtrlCenter last started here, and when. If a newer one ran before it, that one too. |
 
 Only CtrlCenter's own user can read `config.yaml`, so use `sudo` to open it on the server.
 
 ## Go back to an old copy
 
-**In the admin**, open **Admin → Backup → Earlier versions**. It lists the last ten versions of your settings, from before a change, an import or an upgrade. **See what changes** says what going back to one would do, and **Go back to this version** does it. Your accounts, passwords, permissions and API tokens stay as they are now. Who sees each board, app, bookmark and card goes back too: **More people would see** says what that would show anyone. How it was before you went back is kept as well. [More on earlier versions](/guide/backup/#earlier-versions).
+**In the admin**, open **Admin → Backup → Earlier versions**. It lists the last ten versions of your settings, from before a change, an import, or another version of CtrlCenter started. **See what changes** says what going back to one would do, and **Go back to this version** does it. Your accounts, passwords, permissions and API tokens stay as they are now. Who sees each board, app, bookmark and card goes back too: **More people would see** says what that would show anyone. How it was before you went back is kept as well. [More on earlier versions](/guide/backup/#earlier-versions).
 
 **By hand**, if the admin won't open or you're going back to an older CtrlCenter, use one of the files in the config folder:
 

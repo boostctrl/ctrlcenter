@@ -49,6 +49,8 @@ next-env.d.ts
 # config/config.example.yaml; the app creates config.yaml on first run.
 /config/config.yaml
 /config/config.yaml.bak
+/config/config-copies/
+/config/last-version.json
 /config/status-history.json
 /config/status-history.db*
 /config/uploads/

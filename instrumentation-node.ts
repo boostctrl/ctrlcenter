@@ -4,13 +4,14 @@
 // widgets' threshold check (#539) and the look for services on the admin's
 // servers (#663), make the config files private, send the
 // webhook digests the last process left pending, and log the security
-// checklist's red rows.
+// checklist's red rows. Before any of it, note which version runs here (#1458).
 import { startStatusPoller } from "./lib/status-poller";
 import { startMonitorSampler } from "./lib/monitor-sampler";
 import { startWidgetAlerts } from "./lib/widget-alerts";
 import { startDiscoveryReader } from "./lib/discovery-server";
 import { CONFIG_FILE } from "./lib/config/store";
 import { tightenPrivateFiles } from "./lib/config/files";
+import { noteVersion } from "./lib/config/last-version";
 import { readConfigInternal } from "./lib/config";
 import { collectSecurityFacts, securityChecklist } from "./lib/security-checklist";
 import { restoreWebhookDigests } from "./lib/webhook-digest";
@@ -18,6 +19,9 @@ import { relayDigest, relayHeld } from "./lib/webhook-relay";
 import { log, errorReason } from "./lib/log";
 
 export async function registerNode() {
+  // First, as it keeps a copy of the config from before this version, and
+  // whatever reads the config may rewrite it in this version's shape.
+  await noteVersion();
   startStatusPoller();
   startMonitorSampler();
   startWidgetAlerts();

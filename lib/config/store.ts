@@ -643,6 +643,25 @@ export async function replaceConfig(input: unknown): Promise<Config> {
   return result;
 }
 
+// Before a version of CtrlCenter runs here for the first time (#1458), a copy
+// of the file as the one before left it: nothing has read it yet, so nothing
+// has rewritten it. `had` is whether there was a config to keep at all, which a
+// new install hasn't, and `copy` the name it's under, when one was made.
+export async function keepForVersion(before: "upgrade" | "downgrade"): Promise<{ had: boolean; copy: string | null }> {
+  const result = writes.queue.then(async () => {
+    const raw = await fs.readFile(CONFIG_PATH, "utf8").catch((e: NodeJS.ErrnoException) => {
+      if (e.code === "ENOENT") return "";
+      throw e;
+    });
+    if (isBlankYaml(raw)) return { had: false, copy: null };
+    const copy = await keepCopy(raw, before);
+    if (copy) await pruneCopies(copy, homeZone(raw));
+    return { had: true, copy };
+  });
+  writes.queue = result.catch(() => undefined);
+  return result;
+}
+
 // --- Going back to a dated copy (#1413) ---
 
 // A copy that isn't a config this can read.

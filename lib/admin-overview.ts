@@ -26,7 +26,7 @@ export type OverviewLevel = "bad" | "warn" | "info";
 // `checks`: an app whose check passes on a proxy's error (#667); `alerts`:
 // a channel whose alerts aren't getting through (#753).
 // `config`: what config.yaml holds that couldn't be read (#885), or that
-// this version doesn't know (#1459).
+// this version doesn't know (#1459), or a newer version having run on it (#1458).
 export type OverviewArea = "apps" | "checks" | "integrations" | "alerts" | "people" | "security" | "discovery" | "config";
 
 // One thing to act on, with where it is fixed.
@@ -230,6 +230,9 @@ export type OverviewFacts = {
   unread?: Pick<UnreadEntry, "what" | "why" | "kind">[];
   // The keys in it this version doesn't know (#1459), by name alone.
   unknownKeys?: Pick<UnknownKey, "what" | "like" | "first" | "seen">[];
+  // The newer version that ran on this config folder before this one (#1458),
+  // and this one, by name.
+  wentBack?: { newer: string; here: string } | null;
 };
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -490,6 +493,23 @@ export function buildOverview(f: OverviewFacts): Overview {
       where: "config.yaml",
       action: "Open the reference",
       href: DOCS_PLACES.configFile,
+    });
+  }
+  // A newer version ran on the same folder before this one (#1458), whether or
+  // not someone meant to go back. Before the rest of what's worth a look, as
+  // that can follow from it.
+  if (f.wentBack) {
+    const { newer, here } = f.wentBack;
+    const left = unread.length > 0 || (f.unknownKeys ?? []).length > 0;
+    attention.unshift({
+      id: "config:newer",
+      level: "warn",
+      area: "config",
+      title: "A newer CtrlCenter ran here before this one",
+      detail: `It was ${newer}, and this is ${here}. ${left ? "What the newer one added does nothing here, and stays in config.yaml for when you're back on it. " : ""}If you didn't mean to go back, start ${newer} again.`,
+      where: "Upgrade CtrlCenter",
+      action: "Read about going back",
+      href: DOCS_PLACES.goingBack,
     });
   }
   // The keys in it that aren't this version's (#1459): kept at a save, so

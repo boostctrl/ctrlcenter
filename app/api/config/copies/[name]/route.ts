@@ -3,7 +3,7 @@ import { z } from "zod";
 import { viewerOf } from "@/lib/api-auth";
 import { noteChannelChanges } from "@/lib/channel-changes";
 import { ChangedMeanwhileError, NotFoundError, previewCopy, readConfigInternal, restoreCopy, UnreadableCopyError } from "@/lib/config";
-import { copyFromName } from "@/lib/config/copies";
+import { BEFORE, copyFromName } from "@/lib/config/copies";
 import { NewerConfigError } from "@/lib/config-migrate";
 import { formatInZone, normalizeIntlSpaces, timeOpts, withZone, zoneName, type TimeFormat } from "@/lib/datetime";
 import { errorReason, log } from "@/lib/log";
@@ -24,7 +24,7 @@ const words = (name: string, { timezone, timeFormat }: { timezone: string; timeF
   const c = copyFromName(name);
   if (!c) return name;
   const at = normalizeIntlSpaces(formatInZone(new Date(c.at), timezone, { month: "short", day: "numeric", year: "numeric", ...timeOpts(timeFormat) }));
-  return `from ${withZone(at, zoneName(timezone))}, kept before ${{ save: "a save", import: "an import", upgrade: "an upgrade", restore: "going back" }[c.before]}`;
+  return `from ${withZone(at, zoneName(timezone))}, kept before ${BEFORE[c.before]}`;
 };
 
 // Why there's nothing to go back to, or null for an error of another kind.

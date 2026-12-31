@@ -465,10 +465,10 @@ export function Backup() {
           itself, listed in <strong>Admin → Backup</strong> under{" "}
           <strong>Earlier versions</strong>: how it was before a change in
           the admin, one every five minutes at most while you make changes,
-          and before an import, an upgrade or going back to one. Of more than
-          ten, the newest three stay, the newest from before each of those
-          three, and how each day began in your site&apos;s time zone, as far
-          as ten go.
+          and before an import, an upgrade, going back to one, or an older
+          CtrlCenter starting. Of more than ten, the newest three stay, the
+          newest from before each of those four, and how each day began in
+          your site&apos;s time zone, as far as ten go.
         </P>
         <P>
           <em>See what changes</em> beside one says what going back to it
@@ -644,6 +644,17 @@ export function Upgrading() {
           A bug report asks for it: <strong>Copy</strong> beside it copies
           it, and <strong>Report a bug</strong> opens the bug report form
           with it filled in.
+        </P>
+        <P>
+          The first time a version starts, it keeps the configuration as the
+          one before left it, under <strong>Earlier versions</strong> on the{" "}
+          <strong>Backup</strong> page. If a newer one ran here before it,
+          the Overview and the log say so for two weeks: what the newer one
+          added does nothing until you&apos;re back on it.{" "}
+          <A href={DOCS_PLACES.goingBack} external>
+            Going back to an older version
+          </A>{" "}
+          has the steps.
         </P>
         <P>
           CtrlCenter is under the MIT license. The packages and fonts it

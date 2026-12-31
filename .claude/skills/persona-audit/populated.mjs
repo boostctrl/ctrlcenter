@@ -30,7 +30,7 @@ export const POPULATED_LISTS = {
 // wasn't as it is now yet, more the older one is. One was cut short.
 const EARLIER = [
   [2, "save", (c) => void (c.apps = c.apps.filter((a) => a.id !== "old-nas"))],
-  [5, "save", (c) => Object.assign(c.integrations.find((i) => i.id === "sonarr-4k"), { name: "Sonarr UHD", apiKey: "the-key-before" })],
+  [5, "save", (c) => Object.assign(c.integrations.find((i) => i.id === "sonarr-4k"), { name: "Sonarr UHD", apiKey: c.integrations.find((i) => i.password).password })],
   [27, "restore", (c) => void (c.settings.weekStart = "monday")],
   [30, "save", (c) => Object.assign(c.apps.find((a) => a.id === "jellyfin"), { name: "Jellyfin (new)" })],
   [54, "save", null],

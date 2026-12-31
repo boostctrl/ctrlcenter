@@ -12,6 +12,7 @@ import { useConfirm } from "./Confirm";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
 import type { ChecklistLevel, ChecklistRow } from "@/lib/security-checklist";
+import type { KeptBefore } from "@/lib/config/kept-before";
 
 // The security checklist card's body (#367): one row per fact, with a
 // coloured dot for its state. Re-reads when `version` changes (the 2FA card
@@ -63,7 +64,7 @@ const isV2 = (file: string) => file.startsWith("config.v2.bak");
 const isDated = (file: string) => file.startsWith("config-copies/");
 
 // What config.yaml.bak was kept before, where that was noted (#960).
-const KEPT_BEFORE: Record<Exclude<ChecklistRow["fileFrom"], "restore" | undefined> | "either", string> = {
+const KEPT_BEFORE: Record<KeptBefore | "either", string> = {
   import: "import",
   upgrade: "upgrade that rewrote it",
   save: "save that left out what CtrlCenter couldn't read in it",
@@ -77,7 +78,7 @@ const copyMessage = (file: string, from?: ChecklistRow["fileFrom"]): string => {
     ? "It's one of the earlier versions of config.yaml listed under Backup. Once it's deleted, there's no going back to it."
     : isV2(file)
       ? "It's the 2.x config, kept from the upgrade to go back to 2.x with. Once it's deleted, going back to 2.x needs a backup of your own."
-      : `It's the copy of config.yaml from before the last ${KEPT_BEFORE[from && from !== "restore" ? from : "either"]}, kept to go back to. The next import makes a new one, with the credentials encrypted.`;
+      : `It's the copy of config.yaml from before the last ${KEPT_BEFORE[from && from in KEPT_BEFORE ? (from as KeptBefore) : "either"]}, kept to go back to. The next import makes a new one, with the credentials encrypted.`;
   return `${is} CtrlCenter goes on reading config.yaml as before.`;
 };
 

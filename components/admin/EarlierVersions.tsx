@@ -18,6 +18,7 @@ const KEPT_BEFORE: Record<ListedCopy["before"], string> = {
   save: "From before a change",
   import: "From before an import",
   upgrade: "From before an upgrade",
+  downgrade: "From before an older CtrlCenter started",
   restore: "From before going back to an earlier version",
 };
 // Past this many of a kind, the rest are a press away.

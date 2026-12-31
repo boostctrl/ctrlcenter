@@ -10,7 +10,7 @@ docker compose up -d
 
 A new release comes out most Sundays. The [release notes](https://github.com/boostctrl/ctrlcenter/releases) say what changed. To see which version you run, look at the foot of **Admin → Overview**.
 
-Back up the `config` folder first if you'd want to go back. [What's in it](/reference/files/).
+Back up the `config` folder first if you'd want to go back. [What's in it](/reference/files/). From 3.10, CtrlCenter also keeps `config.yaml` by itself the first time a new version starts, as the version before left it. That isn't the whole folder, or a copy anywhere else.
 
 ## Image tags
 
@@ -29,7 +29,13 @@ Back up the `config` folder first if you'd want to go back. [What's in it](/refe
 
 An older version may not open a newer version's `config.yaml`, which is why you need the copy. Anything you changed since is lost.
 
-If the version you go back to is 3.10 or later, it leaves the settings it doesn't know in `config.yaml` when it saves, and **Admin → Overview** names them. They do nothing there, and work again once you're back on the newer version. A version older than that takes them out.
+If you didn't make one, look in `config/config-copies/`. The newest file ending in `.before-upgrade.yaml` is your `config.yaml` from before the version you have now first started. To go back further than that one, take an earlier file, if it's still there. In step 2, put it in place of `config.yaml`, under the name it has in your folder:
+
+```bash
+sudo cp config/config-copies/2026-12-31T18-05-12-345Z.before-upgrade.yaml config/config.yaml
+```
+
+If the version you go back to is 3.10 or later, it leaves the settings it doesn't know in `config.yaml` when it saves, and **Admin → Overview** names them. They do nothing there, and work again once you're back on the newer version. For two weeks, the Overview and the log also say that a newer version ran before it, in case you didn't mean to go back. A version older than 3.10 does none of this, and takes those settings out.
 
 From 3.7 to 3.6, some things don't carry back if you keep 3.7's `config.yaml`. 3.7 encrypts two-factor secrets, push checks' tokens and calendars' addresses, and it keeps the inbound webhooks with each Sonarr, Radarr and Seerr. Putting back the copy you made before upgrading brings all of these back as they were. Without one, turn two-factor off before going back. In 3.6, set the webhooks up again and enter each calendar's address again. Push checks get no reports in 3.6, and work again with their old addresses once you're back on 3.7.
 

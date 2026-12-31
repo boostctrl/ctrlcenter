@@ -1,6 +1,7 @@
 // Dated copies of config.yaml (#1413): the file as it was before a save, an
-// import, an upgrade or going back to a copy, in config-copies/ beside it, for
-// Admin → Backup to list and go back to.
+// import, an upgrade, an older version of CtrlCenter (a downgrade, #1458) or
+// going back to a copy, in config-copies/ beside it, for Admin → Backup to list
+// and go back to.
 //
 // - Each is the file byte for byte, and as private as it (0600, in a folder
 //   of its owner's alone): what's encrypted in it stays encrypted.
@@ -26,12 +27,20 @@ export const SAVE_COPY_EVERY_MS = 5 * 60 * 1000;
 // The newest ones, which stay whatever they are (see copiesToDrop).
 const RECENT = 3;
 
-export const COPY_REASONS = ["save", "import", "upgrade", "restore"] as const;
+export const COPY_REASONS = ["save", "import", "upgrade", "downgrade", "restore"] as const;
 export type CopyReason = (typeof COPY_REASONS)[number];
+// What one was kept before, in a sentence.
+export const BEFORE: Record<CopyReason, string> = {
+  save: "a save",
+  import: "an import",
+  upgrade: "an upgrade",
+  downgrade: "an older CtrlCenter started",
+  restore: "going back to an earlier version",
+};
 // `at` is when it was made (epoch ms), and `before` what it was made before.
 export type ConfigCopy = { name: string; at: number; before: CopyReason };
 
-const NAME = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.before-(save|import|upgrade|restore)\.yaml$/;
+const NAME = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.before-(save|import|upgrade|downgrade|restore)\.yaml$/;
 
 // No colons in it, which some of the systems a volume is shared to refuse.
 const nameOf = (at: number, before: CopyReason) => `${new Date(at).toISOString().replace(/[:.]/g, "-")}.before-${before}.yaml`;

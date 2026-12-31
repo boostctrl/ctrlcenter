@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import fs from "node:fs/promises";
+import path from "node:path";
 import * as YAML from "js-yaml";
 import { useScratchConfig, request, adminSession, memberSession } from "@/lib/testing/routes";
 import { checkApp, checkSignature } from "@/lib/status-check";
@@ -127,5 +128,14 @@ describe("GET /api/overview", () => {
     expect(checkApp).toHaveBeenCalledTimes(3);
     expect(o.attention.filter((a) => a.area === "apps")).toEqual([]);
     expect(o.stats.find((s) => s.id === "apps")).toMatchObject({ value: "3 of 3 up", level: "ok" });
+  });
+
+  it("says a newer version ran on the folder before this one (#1458)", async () => {
+    const note = path.join(path.dirname(process.env.CONFIG_PATH!), "last-version.json");
+    const items = async () => (await read()).attention.filter((a) => a.id === "config:newer");
+    expect(await items()).toEqual([]);
+    await fs.writeFile(note, JSON.stringify({ version: "99.0.0", started: new Date().toISOString() }));
+    expect(await items()).toEqual([expect.objectContaining({ level: "warn", detail: expect.stringContaining("It was 99.0.0, and this is ") })]);
+    await fs.rm(note);
   });
 });

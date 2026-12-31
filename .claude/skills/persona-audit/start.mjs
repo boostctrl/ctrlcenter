@@ -82,8 +82,9 @@ if (state === "populated") {
   const config = populatedConfig(fake.base);
   fs.writeFileSync(configPath, YAML.dump(config));
   fs.writeFileSync(path.join(dataDir, "monitor-history.json"), JSON.stringify(sampleHistory(config.integrations)));
-  fs.mkdirSync(path.join(dataDir, "config-copies"));
-  for (const [name, text] of Object.entries(populatedCopies(config))) fs.writeFileSync(path.join(dataDir, "config-copies", name), text);
+  // This version has run on it already: nothing about it is new here.
+  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  fs.writeFileSync(path.join(dataDir, "last-version.json"), JSON.stringify({ version, started: new Date().toISOString() }));
   // What's on its to-do list, which is kept beside the config.
   fs.mkdirSync(path.join(dataDir, "todo"));
   for (const [card, items] of Object.entries(POPULATED_LISTS)) fs.writeFileSync(path.join(dataDir, "todo", `${card}.json`), JSON.stringify({ version: 1, at: 1, items }));
@@ -155,6 +156,10 @@ if (state === "populated") {
     await stop(1);
   }
   await api.dispose();
+  // The earlier versions, from the file as that saved it: with its keys
+  // encrypted, as they are in anyone's.
+  fs.mkdirSync(path.join(dataDir, "config-copies"), { mode: 0o700 });
+  for (const [name, text] of Object.entries(populatedCopies(YAML.load(fs.readFileSync(configPath, "utf8"))))) fs.writeFileSync(path.join(dataDir, "config-copies", name), text, { mode: 0o600 });
   accounts.member = { username: MEMBER.id, password: MEMBER.password };
 }
 

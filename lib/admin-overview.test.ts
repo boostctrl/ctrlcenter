@@ -665,6 +665,19 @@ describe("what config.yaml holds that can't be read (#885)", () => {
     expect(buildOverview(facts({ unread: [], unknownKeys: [] })).attention).toEqual([]);
   });
 
+  it("says a newer version ran here before this one, with what to read (#1458)", () => {
+    const [item, ...more] = buildOverview(facts({ wentBack: { newer: "3.11.0", here: "3.10.0" }, unknownKeys: [{ what: "settings.later" }] })).attention;
+    expect(item).toMatchObject({ id: "config:newer", level: "warn", title: "A newer CtrlCenter ran here before this one", href: expect.stringMatching(/start\/upgrading\/#going-back$/) });
+    expect(item.detail).toMatch(/^It was 3\.11\.0, and this is 3\.10\.0\. What the newer one added .+ stays in config\.yaml .+start 3\.11\.0 again\.$/);
+    expect(more.map((m) => m.id)).toEqual(["config:unknown"]);
+    // With nothing of the newer one's there, it doesn't say there is; and it
+    // comes before advice that was there already.
+    const o = buildOverview(facts({ wentBack: { newer: "3.11.0", here: "3.10.0" }, accounts: [account("sam", { requireTwoFactor: true })] }));
+    expect(o.attention.map((a) => a.id)).toEqual(["config:newer", "account:sam"]);
+    expect(o.attention[0].detail).toBe("It was 3.11.0, and this is 3.10.0. If you didn't mean to go back, start 3.11.0 again.");
+    expect(buildOverview(facts({ wentBack: null })).attention).toEqual([]);
+  });
+
   it("names the settings this version doesn't know, as news and not a fault (#1459)", () => {
     const [item] = buildOverview(facts({ unknownKeys: [{ what: "settings.later" }] })).attention;
     expect(item).toMatchObject({ id: "config:unknown", level: "info", title: "A setting in config.yaml isn't one this version knows" });
