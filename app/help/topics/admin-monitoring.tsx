@@ -1448,7 +1448,8 @@ export function Alerts() {
           problem the service reports (a pool, its own alerts, a crashed VM,
           a repair, a notification, an entity unavailable) sends what&apos;s already
           there when you turn it on. All of it is read from the
-          Integrations page&apos;s data once a minute, so it adds next to
+          Integrations page&apos;s data once a minute (a UPS&apos;s every
+          twenty seconds, so a short power cut is seen), so it adds next to
           nothing to what is asked of the service, and it takes as many
           readings in a row as an outage takes failed checks, but for Home
           Assistant&apos;s repairs and notifications, and a power cut that

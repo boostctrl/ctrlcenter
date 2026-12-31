@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { historyOf, loadHistory, recordSnapshot, resetHistory } from "./monitor-history";
-import { SAMPLE_AT_MS, sample, startMonitorSampler, untilNextSample } from "./monitor-sampler";
+import { getMonitorSnapshot } from "./monitor";
+import { checkIntegrationAlerts } from "./integration-alerts";
+import { POWER_AT_MS, SAMPLE_AT_MS, sample, samplePower, startMonitorSampler, untilNextSample } from "./monitor-sampler";
+import { LITE_HEALTH_CONDITION } from "./services/ids";
 
 // The service answers `took` ms after it's asked, unless it's down, and the
 // server's clock runs `late` ms on from each tick, as a busy server's does.
@@ -12,8 +15,9 @@ vi.mock("./monitor", () => ({
     return service.served;
   }),
 }));
-vi.mock("./config", () => ({ readConfigInternal: async () => ({ integrations: [{ id: "nas" }] }) }));
-vi.mock("./integration-alerts", () => ({ checkIntegrationAlerts: async () => {} }));
+const config = vi.hoisted(() => ({ settings: { alerts: { enabled: false, channels: [] as unknown[] } }, integrations: [{ id: "nas" }] as { id: string }[] }));
+vi.mock("./config", () => ({ readConfigInternal: async () => config }));
+vi.mock("./integration-alerts", () => ({ checkIntegrationAlerts: vi.fn(async () => {}) }));
 
 const MINUTE = 60_000;
 const NOON = Date.parse("2026-12-24T12:00:00Z");
@@ -63,5 +67,30 @@ describe("the Monitor's sampler", () => {
       await sample();
     }
     expect(historyOf("nas", "hour", NOON + 3 * MINUTE).series.ping.slice(-4)).toEqual([9, 9, null, 9]);
+  });
+
+  // #1503: a cut of half a minute came and went between two samples.
+  it("reads a UPS every twenty seconds while its alert is on, and nothing else", async () => {
+    const at = (s: number) => untilNextSample(NOON + s * 1_000, POWER_AT_MS) + s * 1_000;
+    expect([at(0), at(5), at(24.999), at(30)]).toEqual([5_000, 25_000, MINUTE + 5_000, MINUTE + 5_000]);
+    const ups = { id: "ups", type: "peanut", enabled: true, url: "http://ups.test", alertOn: [LITE_HEALTH_CONDITION] };
+    const others = [{ id: "nas", type: "docker", enabled: true, url: "http://nas.test", alertOn: ["container"] }, { ...ups, id: "quiet", alertOn: [] }, { ...ups, id: "pihole", type: "pihole" }];
+    const read = async (enabled: boolean) => {
+      vi.mocked(getMonitorSnapshot).mockClear();
+      vi.mocked(checkIntegrationAlerts).mockClear();
+      config.settings.alerts.enabled = enabled;
+      await samplePower();
+      expect(vi.mocked(checkIntegrationAlerts)).toHaveBeenCalledTimes(vi.mocked(getMonitorSnapshot).mock.calls.length);
+      return vi.mocked(getMonitorSnapshot).mock.calls.map(([which]) => which.map((i) => i.id));
+    };
+    const was = config.integrations;
+    config.integrations = [...others, ups];
+    config.settings.alerts.channels = [{ id: "c", type: "webhook", enabled: true, url: "https://hooks.test/a" }];
+    expect(await read(true)).toEqual([["ups"]]);
+    expect(await read(false)).toEqual([]);
+    config.integrations = others;
+    expect(await read(true)).toEqual([]);
+    config.integrations = was;
+    config.settings.alerts.enabled = false;
   });
 });

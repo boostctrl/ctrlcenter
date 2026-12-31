@@ -3,6 +3,10 @@ import { getMonitorSnapshot } from "./monitor";
 import { forgetHistory, loadHistory, recordSnapshot } from "./monitor-history";
 import { checkIntegrationAlerts } from "./integration-alerts";
 import { log, errorReason } from "./log";
+import { activeChannels } from "./alert-channels";
+import { alertConditionsOn, LITE_HEALTH_CONDITION } from "./services/ids";
+import { LITE_CATALOG, isLiteId } from "./services/catalog";
+import type { Config } from "./schema";
 
 // The Monitor's background sampler (#530): a snapshot of every connected
 // integration once a minute, whether or not anyone has the Monitor open, so
@@ -23,13 +27,18 @@ export const SAMPLE_AT_MS = 45_000;
 // service that doesn't answer holds up the others' alerts no longer.
 const WAIT_MS = 10_000;
 
-// How long from `now` until the next sample. Worked out again each time, so
-// a late one doesn't make the next late.
-export function untilNextSample(now: number): number {
-  const wait = SAMPLE_AT_MS - (now % TICK_MS);
+// Between them, a UPS that's to say when the power goes is read twice more
+// (#1503): a cut of half a minute came and went between two samples.
+export const POWER_AT_MS = [5_000, 25_000];
+
+// How long from `now` until the next sample, or the next of these times in a
+// minute. Worked out again each time, so a late one doesn't make the next
+// late.
+export function untilNextSample(now: number, at: readonly number[] = [SAMPLE_AT_MS]): number {
+  const waits = at.map((ms) => ms - (now % TICK_MS));
   // Past it this minute, or at it: a timer can ring a moment early, and a
   // minute isn't sampled twice.
-  return wait > 1_000 ? wait : wait + TICK_MS;
+  return Math.min(...waits.map((wait) => (wait > 1_000 ? wait : wait + TICK_MS)));
 }
 
 let started = false;
@@ -63,6 +72,28 @@ export async function sample(): Promise<void> {
   }
 }
 
+// The integrations with an alert on for an outage they report themselves: a
+// UPS on battery.
+function powerWatched({ settings, integrations }: Pick<Config, "settings" | "integrations">): Config["integrations"] {
+  if (!settings.alerts.enabled || activeChannels(settings.alerts).length === 0) return [];
+  return integrations.filter((i) => isLiteId(i.type) && LITE_CATALOG[i.type].health.some((h) => h.outage) && alertConditionsOn(i).includes(LITE_HEALTH_CONDITION));
+}
+
+// Exported for the tests.
+export async function samplePower(): Promise<void> {
+  if (running) return;
+  running = true;
+  try {
+    const config = await readConfigInternal();
+    const due = powerWatched(config);
+    if (due.length > 0) await checkIntegrationAlerts(config, await getMonitorSnapshot(due, false, { waitMs: WAIT_MS, all: config.integrations }));
+  } catch (e) {
+    log.warn(`power alerts: ${errorReason(e)}`);
+  } finally {
+    running = false;
+  }
+}
+
 export function startMonitorSampler(): void {
   if (started) return;
   started = true;
@@ -72,4 +103,10 @@ export function startMonitorSampler(): void {
       next(untilNextSample(Date.now()));
     }, wait).unref?.();
   next(FIRST_DELAY_MS);
+  const power = () =>
+    setTimeout(() => {
+      void samplePower();
+      power();
+    }, untilNextSample(Date.now(), POWER_AT_MS)).unref?.();
+  power();
 }
