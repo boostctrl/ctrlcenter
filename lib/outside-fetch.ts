@@ -119,6 +119,11 @@ export function isPublicAddress(address: string): boolean {
 // there, or (Unfit) one whose answer it won't take.
 export class Refused extends Error {}
 export class Unfit extends Refused {}
+export class TooLarge extends Unfit {
+  constructor() {
+    super("too large");
+  }
+}
 
 // dns.lookup, answering only with public addresses: the socket connects to
 // what this returns, so the check and the connection see the same address.
@@ -217,9 +222,20 @@ function redirectOf(res: Response, url: URL): URL | null {
 
 // The server's answer wasn't the thing itself: its status says why.
 export class NotGiven extends Error {
-  constructor(readonly status: number) {
+  // `againInMs`: how long it said to wait before asking again, when it did.
+  constructor(
+    readonly status: number,
+    readonly againInMs = 0
+  ) {
     super(`HTTP ${status}`);
   }
+}
+
+// A Retry-After, in seconds or as a date, or 0.
+function retryAfterMs(said: string | null): number {
+  if (!said) return 0;
+  const ms = /^\s*\d+\s*$/.test(said) ? Number(said) * 1_000 : Date.parse(said) - Date.now();
+  return ms > 0 ? ms : 0;
 }
 
 type Limits = { accept: string; maxBytes: number; timeoutMs: number; redirects: number };
@@ -246,14 +262,14 @@ async function outsideGet(
         url = next;
         continue;
       }
-      if (res.status !== 200) throw new NotGiven(res.status);
+      if (res.status !== 200) throw new NotGiven(res.status, retryAfterMs(res.headers.get("retry-after")));
       takes?.(res);
-      if (Number(res.headers.get("content-length")) > maxBytes) throw new Unfit("too large");
+      if (Number(res.headers.get("content-length")) > maxBytes) throw new TooLarge();
       const chunks: Uint8Array[] = [];
       let total = 0;
       for await (const chunk of res.body ?? []) {
         total += chunk.length;
-        if (total > maxBytes) throw new Unfit("too large");
+        if (total > maxBytes) throw new TooLarge();
         chunks.push(chunk);
       }
       return { bytes: Buffer.concat(chunks), url, headers: res.headers };

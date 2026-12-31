@@ -12,6 +12,7 @@ let picture: typeof import("../picture/route").GET;
 let pictureId: typeof import("@/lib/feed-picture").pictureId;
 let story: typeof import("@/lib/story");
 let forget: typeof import("@/lib/article-page").forgetArticlePages;
+let articlePage: typeof import("@/lib/article-page").articlePage;
 let fetchFeeds: typeof import("@/lib/feed").fetchFeeds;
 let readPublicConfig: typeof import("@/lib/api-auth").readPublicConfig;
 let world: Awaited<ReturnType<typeof outsideWorld>>;
@@ -75,7 +76,7 @@ beforeAll(async () => {
   const answer = (req: http.IncomingMessage, res: http.ServerResponse) => {
     if (req.url === "/bridge.png") return void res.writeHead(200, { "content-type": "image/png" }).end(PNG);
     if (req.url === "/strip") return void res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>Strip</title><img src='/strip.png'>");
-    if (req.url === "/shut") return void res.writeHead(403, { "content-type": "text/html" }).end("No");
+    if (req.url?.startsWith("/shut")) return void res.writeHead(403, { "content-type": "text/html" }).end("No");
     if (req.url === "/brief") return void res.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><title>Brief</title><article><p>${WORDS.repeat(4)}</p></article>`);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(PAGE);
   };
@@ -85,7 +86,7 @@ beforeAll(async () => {
   ({ GET: picture } = await import("../picture/route"));
   ({ pictureId } = await import("@/lib/feed-picture"));
   story = await import("@/lib/story");
-  ({ forgetArticlePages: forget } = await import("@/lib/article-page"));
+  ({ articlePage, forgetArticlePages: forget } = await import("@/lib/article-page"));
   ({ fetchFeeds } = await import("@/lib/feed"));
   ({ readPublicConfig } = await import("@/lib/api-auth"));
   admin = await adminSession();
@@ -239,6 +240,11 @@ describe("a story's article, for someone who opened it (#1437)", () => {
   }, 60_000);
 });
 
+// Two of the site's stories, asked for and refused.
+const turnedAway = async () => {
+  for (const path of ["shut", "shut/2"]) await articlePage(`https://news.example/${path}`);
+};
+
 describe("a site that turns this server away", () => {
   it("is named to an admin, by the feed that has its stories, and to nobody else", async () => {
     await write();
@@ -251,7 +257,7 @@ describe("a site that turns this server away", () => {
     expect(await of(admin)).toMatchObject({ ok: true });
     expect(await of(admin)).not.toHaveProperty("away");
     forget();
-    await ask("shut", { session: kim });
+    await turnedAway();
     expect(await of(admin)).toMatchObject({ ok: true, away: ["news.example"] });
     expect([await of(kim), await of()]).toEqual([401, 401]);
   });
@@ -298,7 +304,7 @@ describe("reading a story", () => {
     expect(await pages(kim)).toEqual([page("bridge"), undefined, page("whole"), undefined]);
     // So do the rest of a site that turns this server away.
     forget();
-    await ask("shut", { session: kim });
+    await turnedAway();
     expect(await pages(kim)).toEqual([undefined, undefined, page("whole"), undefined]);
     world.asked.length = 0;
     expect(await (await ask("bridge", { session: kim })).json()).toEqual({ none: "refused" });

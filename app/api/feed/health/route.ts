@@ -7,7 +7,7 @@ import { getFeedHealth, storyAddresses } from "@/lib/feed";
 // / "HTTP 500"), keyed by URL. Read-only diagnostics for a feed card's
 // editor — it reports what the home page's own fetches saw, so it fills in
 // as those happen; the Test feed button stays the fresh probe. With each, the
-// sites of its stories that turn this server away when it asks for an article
+// sites of its stories that give this server none when it asks for an article
 // (#1437).
 export async function GET(request: NextRequest) {
   if (!(await isAdminRequest(request))) {

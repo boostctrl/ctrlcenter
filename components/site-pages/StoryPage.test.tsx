@@ -228,7 +228,7 @@ describe("the place in a story, and the title as it opens", () => {
 
 describe("a story with no text in its feed", () => {
   it("has its summary, why, and the way to the original, and asks for nothing", () => {
-    for (const why of ["summaryOnly", "paywalled", "refused", "notPublic", "gone", "unreadable", "unreachable"] as const) {
+    for (const why of ["summaryOnly", "paywalled", "refused", "scripts", "slowDown", "tooLarge", "notPublic", "gone", "unreadable", "unreachable"] as const) {
       const { unmount } = render(none(why));
       expect(screen.queryByRole("article")).toBeNull();
       expect(screen.getByText("The park is open again.")).toBeTruthy();

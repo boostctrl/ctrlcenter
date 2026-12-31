@@ -23,7 +23,7 @@ import { parseHTML } from "linkedom";
 export type PageGiven = { html: string; url: string };
 export type PageFound =
   | { html: string; cut: boolean; partial: boolean; base: string; lang: string; dir: string }
-  | { none: "paywalled" | "unreadable" };
+  | { none: "paywalled" | "scripts" | "unreadable" };
 
 // What's found, at most; an article is a tenth of it. And at least: a page
 // with less in it than this has no article, or shows only its first lines.
@@ -46,6 +46,11 @@ const MISSED_UNSURE = 0.35;
 // taste, or the whole under a cover, and neither is ours to pass on.
 const NOT_FREE = /["']?isAccessibleForFree["']?\s{0,20}(?::|=|["'\s]{1,5}content\s{0,5}=)\s{0,20}["']?false\b/i;
 const LOCKED = /article:content_tier["']\s{1,20}content\s{0,5}=\s{0,5}["']locked/i;
+
+// A page with nothing in it but a word to turn JavaScript on, in any language:
+// a site's check of who asks, or one that a script fills.
+const WANTS_SCRIPTS = /(?:enabl|turn|activ|aktiv|allow|requir|need|habilit|attiv|ein(?:schalten|geschaltet)|inschakel)\S{0,12}[^.!?]{0,80}\b(?:java\s?script|js)\b|\b(?:java\s?script|js)\b[^.!?]{0,80}(?:enabl|disabl|turned|activ|aktiv|requir|need|habilit|attiv|deaktiv|ingeschakeld)/i;
+const FEW = 1_500;
 
 // --- Reading the tree ---
 
@@ -746,6 +751,9 @@ export function find({ html, url }: PageGiven): PageFound {
   const goesOn = hasNextPage(document, url);
   plainDrawings(document);
   for (const el of all(document, "script,style,template,svg title,svg desc")) el.remove();
+  // Why there's none, if there is none.
+  const shown = words(document.body);
+  const none = shown.length < FEW && WANTS_SCRIPTS.test(shown) ? "scripts" : "unreadable";
   const players = markPlayers(document, url);
   const holder = containerOf(document);
   if (holder) dropCustom(holder.el);
@@ -771,7 +779,7 @@ export function find({ html, url }: PageGiven): PageFound {
   // Its pick is as good as the page's own where it has all of that and its
   // pictures, and tidier.
   const took = own && (!pick || left.count > 0 || all(pick, "img").length < all(own, "figure img").length) ? own : pick;
-  if (!took) return { none: "unreadable" };
+  if (!took) return { none };
   if (took === own) taken.push(...(kept?.taken ?? []));
   dropBareHeadings(took, url);
 
@@ -780,7 +788,7 @@ export function find({ html, url }: PageGiven): PageFound {
   // Those that lead around its own site, as a menu's do. A roundup's don't.
   const links = all(took, "a").reduce((n, a) => n + (leadsHome(a, url) ? words(a).length : 0), 0);
   const prose = total(parts.filter((p) => isProse(p) && !p.text.startsWith("\u27e6")));
-  if (text < MIN_WORDS || links > text * (own?.tagName === "ARTICLE" ? MOSTLY : 0.5) || prose < MIN_WORDS / 2) return { none: "unreadable" };
+  if (text < MIN_WORDS || links > text * (own?.tagName === "ARTICLE" ? MOSTLY : 0.5) || prose < MIN_WORDS / 2) return { none };
 
   const has = same(words(took));
   const lost = new Set(taken.map(same).filter((line) => line && !line.startsWith(PLAYS) && !has.includes(line))).size > MAX_TAKEN;

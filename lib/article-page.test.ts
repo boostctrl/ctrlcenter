@@ -38,6 +38,10 @@ beforeAll(async () => {
     "/404": html("Not here", 404),
     "/410": html("Gone", 410),
     "/429": html("Too many requests", 429),
+    "/later": (_req: unknown, res: http.ServerResponse) => void res.writeHead(503, { "retry-after": "7200" }).end("Back soon"),
+    // A site's check of who asks, and a page that a script fills.
+    "/check": html(`<html lang="en"><head><title>news.example</title></head><body><p id="msg">Please enable JS and disable any ad blocker</p><script src="https://check.example/c.js"></script></body></html>`),
+    "/app": html(`<!doctype html><html lang="de"><head><title>Kurier</title></head><body><noscript>Bitte aktivieren Sie JavaScript, um diese Seite zu lesen.</noscript><div id="root"></div></body></html>`),
     "/451": html("Not in your country", 451),
     "/500": html("Oops", 500),
     "/pdf": (_req: unknown, res: http.ServerResponse) => void res.writeHead(200, { "content-type": "application/pdf" }).end("%PDF"),
@@ -102,13 +106,16 @@ describe("articlePage (#1435)", () => {
       ["/402", "refused"],
       ["/403", "refused"],
       ["/451", "refused"],
-      ["/429", "refused"],
+      ["/429", "slowDown"],
+      ["/later", "slowDown"],
+      ["/check", "scripts"],
+      ["/app", "scripts"],
       ["/404", "gone"],
       ["/410", "gone"],
       ["/500", "unreachable"],
       ["/pdf", "unreadable"],
       ["/first-lines", "unreadable"],
-      ["/large", "unreadable"],
+      ["/large", "tooLarge"],
       ["/to-nas", "notPublic"],
       ["/loop", "unreadable"],
     ]) {
@@ -187,30 +194,74 @@ describe("what's kept of a page", () => {
     clock.mockRestore();
   });
 
-  it("is that its site turns this server away, for all of the site's pages and six hours", async () => {
+  // What's known of the site's other pages by then.
+  const another = () => failedLately("https://news.example/another");
+  const later = (ms: number) => vi.spyOn(Date, "now").mockReturnValue(Date.now() + ms);
+
+  it("is that its site turns this server away, after two stories, for all of its pages and six hours", async () => {
     await read("/403");
+    expect(another()).toBeNull();
+    await read("/401");
     expect(await read("/2026/story")).toEqual({ none: "refused" });
-    expect(failedLately("https://news.example/another")).toBe("refused");
+    expect(another()).toBe("refused");
     expect(failedLately("https://other.example/another")).toBeNull();
-    expect(world.asked).toHaveLength(1);
-    const now = Date.now();
-    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 6 * 3_600_000 + 1);
-    expect(failedLately("https://news.example/another")).toBeNull();
-    // It gives one now, so a page of its for subscribers is that page's alone.
+    expect(world.asked).toHaveLength(2);
+    const clock = later(6 * 3_600_000 + 1);
+    expect(another()).toBeNull();
+    // It gives one now, so it takes three in a row, and what's here already is
+    // still to be read.
     expect("article" in (await read("/2026/story"))).toBe(true);
-    await read("/402");
-    expect(failedLately("https://news.example/another")).toBeNull();
-    // Two in a row aren't, and what's here already is still to be read.
-    await read("/403");
-    expect(failedLately("https://news.example/another")).toBe("refused");
+    for (const path of ["/402", "/403"]) await read(path);
+    expect(another()).toBeNull();
+    await read("/451");
+    expect(another()).toBe("refused");
     expect(failedLately("https://news.example/2026/story")).toBeNull();
     expect("article" in (await read("/2026/story"))).toBe(true);
     clock.mockRestore();
   });
 
-  it("isn't the site's doing when it's asked too often, or is down", async () => {
-    for (const path of ["/429", "/500", "/404", "/first-lines"]) await read(path);
-    expect(failedLately("https://news.example/another")).toBeNull();
+  it.each([
+    ["paywalled", ["/paywall", "/locked", "/paywall?2"]],
+    ["scripts", ["/check", "/app", "/check?2"]],
+  ])("is that its site's stories are %s, after three of them", async (why, paths) => {
+    for (const path of paths.slice(0, 2)) await read(path);
+    expect(another()).toBeNull();
+    // One that's read between them says that others may be.
+    await read("/2026/story");
+    await read(paths[2]);
+    expect(another()).toBeNull();
+    for (const path of paths) await read(`${path}${path.includes("?") ? "&" : "?"}3`);
+    expect(another()).toBe(why);
+    expect(world.asked).toHaveLength(4 + 2);
+    expect(await read("/404")).toEqual({ none: why });
+    expect(world.asked).toHaveLength(4 + 2);
+  });
+
+  it("isn't, for one story asked for again, or for one that fails otherwise", async () => {
+    await read("/403");
+    const clock = later(31 * 60_000);
+    await read("/403");
+    expect(world.asked).toHaveLength(2);
+    expect(another()).toBeNull();
+    for (const path of ["/paywall", "/500", "/404", "/first-lines", "/large", "/check"]) await read(path);
+    expect(another()).toBeNull();
+    clock.mockRestore();
+  });
+
+  it("is that its site is asked too often, at once, for as long as it says", async () => {
+    expect(await read("/429")).toEqual({ none: "slowDown" });
+    expect(await read("/2026/story")).toEqual({ none: "slowDown" });
+    expect(world.asked).toHaveLength(1);
+    let clock = later(31 * 60_000);
+    expect("article" in (await read("/2026/story"))).toBe(true);
+    expect(await read("/later")).toEqual({ none: "slowDown" });
+    clock.mockRestore();
+    clock = later((31 + 115) * 60_000);
+    expect(another()).toBe("slowDown");
+    clock.mockRestore();
+    clock = later((31 + 121) * 60_000);
+    expect(another()).toBeNull();
+    clock.mockRestore();
   });
 
   it("is no more than sixteen megabytes, the oldest gone first", async () => {

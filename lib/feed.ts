@@ -824,7 +824,7 @@ export type FeedHealth = {
   error?: string;
   // When the outcome was recorded (epoch ms).
   at: number;
-  // The sites of its stories that turn this server away when it asks for an
+  // The sites of its stories that give this server none when it asks for an
   // article (lib/article-sites.ts). Said by GET /api/feed/health.
   away?: string[];
 };

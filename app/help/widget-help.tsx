@@ -287,10 +287,11 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           members, unless you change it. The site sees CtrlCenter&apos;s
           address, not the reader&apos;s. An article is kept for a day, and
           says so when it may not be the whole of it. Some sites don&apos;t
-          give their pages to a server at all: their stories open there, as
-          they do with this off, and the card&apos;s settings name those
-          sites. A page that isn&apos;t free to read is left to be read
-          there too, and only pages at public addresses are fetched, so none
+          give their pages to a server at all, or only to subscribers: after
+          a story or three that couldn&apos;t be had, theirs open there for
+          some hours, as they do with this off, and the card&apos;s settings
+          name those sites. A page that isn&apos;t free to read is left to be
+          read there too, and only pages at public addresses are fetched, so none
           in your own network.
         </P>
       </>

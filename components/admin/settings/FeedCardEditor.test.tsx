@@ -77,18 +77,18 @@ describe("the card on the Reading page (#1147)", () => {
     expect(toggle()).toBeNull();
   });
 
-  it("names the sites that turn this server away, by the feed whose stories they have", async () => {
+  it("names the sites whose articles can't be had, by the feed whose stories they have", async () => {
     const url = "https://feeds.example/town.xml";
     const last = { ok: true, count: 9, at: Date.now() };
-    const line = () => screen.queryByText(/turns? CtrlCenter away/)?.textContent;
+    const line = () => screen.queryByText(/give CtrlCenter/)?.textContent;
     const user = setup({ [url]: { ...last, away: ["news.example"] } }, { urls: [url] });
     // It says nothing to who hasn't asked for articles.
     expect(line()).toBeUndefined();
     await user.click(screen.getByRole("switch", { name: /^Fetch full articles/ }));
-    expect(line()).toBe("news.example turns CtrlCenter away, so its stories open there.");
+    expect(line()).toBe("news.example doesn't give CtrlCenter its articles, so its stories open there.");
     for (const [away, said] of [
-      [["a.example", "b.example"], "a.example and b.example turn CtrlCenter away, so their stories open there."],
-      [["a.example", "b.example", "c.example"], "a.example and 2 other sites turn CtrlCenter away, so their stories open there."],
+      [["a.example", "b.example"], "a.example and b.example don't give CtrlCenter their articles, so their stories open there."],
+      [["a.example", "b.example", "c.example"], "a.example and 2 other sites don't give CtrlCenter their articles, so their stories open there."],
     ] as const) {
       cleanup();
       setup({ [url]: { ...last, away: [...away] } }, { urls: [url], fullArticles: true });
