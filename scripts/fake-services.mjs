@@ -990,7 +990,7 @@ function portainer(path) {
       Ports: list[1] === "1" ? (CONTAINER_PORTS[name] ?? []) : [],
     }));
   }
-  const one = /^\/api\/endpoints\/\d+\/docker\/containers\/(\d+c0*(\d+))\/stats\?/.exec(path);
+  const one = /^\/api\/endpoints\/\d+\/docker\/containers\/(\d+c(\d{62}))\/stats\?/.exec(path);
   if (one && CONTAINERS[Number(one[2])]) return containerStats(one[1], CONTAINERS[Number(one[2])][0], oneShot(path));
   if (/\/logs\?/.test(path)) return "logs";
   return undefined;
