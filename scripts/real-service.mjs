@@ -1501,10 +1501,10 @@ Object.assign(RECIPES, {
     // them. Its machine learning isn't needed for what's read.
     beside: {
       database: {
-        image: "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0",
+        image: "ghcr.io/immich-app/postgres:19-vectorchord1.5.0",
         env: { POSTGRES_USER: "postgres", POSTGRES_PASSWORD: PASS, POSTGRES_DB: "immich", POSTGRES_INITDB_ARGS: "--data-checksums" },
       },
-      redis: { image: "docker.io/valkey/valkey:8" },
+      redis: { image: "docker.io/valkey/valkey:9" },
     },
     setup: immichSetup,
   },
@@ -1649,7 +1649,12 @@ async function main(args) {
     return 0;
   } catch (e) {
     console.log(`FAIL  ${id}: ${e.message}`);
-    console.log(spawnSync("docker", ["logs", "--tail", "30", name], { encoding: "utf8" }).stdout);
+    // Its log's end and that of what runs beside it: one that waits for its
+    // database says nothing of it.
+    for (const c of [name, ...beside.map((b) => b.name)]) {
+      const { stdout, stderr } = spawnSync("docker", ["logs", "--tail", "30", c], { encoding: "utf8" });
+      console.log(`--- ${c}\n${stdout}${stderr}`);
+    }
     return 1;
   } finally {
     if (!keep) clear();
