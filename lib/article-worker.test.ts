@@ -429,6 +429,11 @@ describe("a video in an article", () => {
     ["a quiz's frame, filled by a script", '<div data-block="quiz"><div><iframe title="quiz" style="height:0"></iframe></div></div>', "See what\u2019s shown here on news.example"],
     ["an empty box for a chart", '<div class="chart-embed" data-src="visualisation/1"></div><script src="/embed.js"></script>', "See what\u2019s shown here on news.example"],
     ["code a script writes in its place", '<script src="https://gist.github.com/harbor/1f2e3d.js"></script>', "See what\u2019s shown here on news.example"],
+    ["a player's place, with its title in it", '<div class="player-placeholder-box"><div role="button" title="The pier"><img src="/v.jpg"><p>The first ferry leaves the pier with the board</p><span>2:05</span></div></div>', watch],
+    ["a frame with a button under it", '<div><iframe src="https://play.example/embed/1" width="640" height="360"></iframe><div><button>Full screen</button></div></div>', "See what\u2019s shown here on news.example"],
+    ["a video that says what a site learns of you", '<div data-video-id="5051"><img src="/v.jpg" width="640" height="360"><button aria-label="Accept and play"></button><div><strong>Load this video?</strong><p>The site it is on may learn who you are once you do.</p><button>Accept</button></div></div>', watch],
+    ["a picture that's a link to one", '<figure><div class="facade"><a href="https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1" aria-label="The pier"><img src="/v.jpg" width="640" height="360"></a></div></figure>', "Watch the video on YouTube"],
+    ["a picture with a button that plays it", '<div class="top"><div><img src="/v.jpg" width="900" height="600"></div><button aria-label="Play the video"></button></div>', watch],
     ["a player that waits to be pressed", '<p><lite-youtube videoid="dQw4w9WgXcQ" playlabel="Play: The pier"></lite-youtube></p>', "Watch the video on YouTube"],
     ["another site's player", '<div><iframe src="https://play.example/embed/1" width="640" height="360"></iframe></div>', "See what’s shown here on news.example"],
   ])("says so where it was, with a way to it: %s", async (_, what, line) => {

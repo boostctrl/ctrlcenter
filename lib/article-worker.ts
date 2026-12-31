@@ -176,7 +176,8 @@ function middleOf(from: Element | null | undefined, besideToo = false): (el: Ele
   const every = from ? proseIn(from).filter((p) => isSentence(p.text) || !(p.el.querySelector(`time,${AUTHOR}`) || p.el.closest(BYLINE))) : [];
   const own = from && !besideToo ? every.filter((p) => !hasAbove(p.el, from, (box) => box.matches("aside,footer,form") || PLAINLY_BESIDE.test(named(box))) && !saysMore(headingOver(p.el))) : [];
   const list = own.length > 0 ? own : every;
-  const [first, last] = [list[0]?.el, list.at(-1)?.el];
+  // A player over the first of them has a byline under it.
+  const [first, last] = [(list.find((p) => !p.text.startsWith("\u27e6")) ?? list[0])?.el, list.at(-1)?.el];
   if (!from || !first || !last) return () => false;
   const order = new Map(all(from, "*").map((el, n) => [el, n]));
   const [start, end] = [order.get(first) ?? 0, order.get(last) ?? 0];
@@ -202,7 +203,11 @@ const BESIDE = new RegExp(`${PLAINLY_BESIDE.source}|(?:^|[\\s_-])(?:comments?|re
 // What readers wrote under it.
 const COMMENTS = /(?:^|[\s_-])comments?[-_]?(?:box|list|section|area|thread)(?:$|[\s_-])/i;
 const JUST_COMMENTS = /(?:^|\s)comments(?:$|\s)/i;
-const PLAYER = /(?:video|media|audio|movie)[-_ ]?(?:js[-_ ]?)?player|(?:video|audio)[-_ ]?(?:embed|block)|player[-_ ]?(?:container|wrapper|embed)|jw-?player|brightcove|video-js/i;
+const PLAYER = /(?:video|media|audio|movie)[-_ ]?(?:js[-_ ]?)?player|(?:video|audio)[-_ ]?(?:embed|block)|player[-_ ]?(?:container|wrapper|embed|placeholder)|jw-?player|brightcove|video-js/i;
+// What a button to play one is called, by its name or in words.
+const PLAY_NAME = /(?:^|[\s_-])play[-_]?(?:button|btn|icon)(?:$|[\s_-])/i;
+const PLAY_WORDS = /^(?:play|watch|(?:video )?abspielen|lire la|reproducir|riproduci|afspelen)\b/i;
+const A_VIDEO = /^(?:https?:)?\/\/(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:watch\?|embed\/|shorts\/)|youtu\.be\/|(?:www\.|player\.)?vimeo\.com\/(?:video\/)?\d)/i;
 const VIDEO_IDS = ["data-video", "data-video-id", "data-videoid"];
 // What a script puts something in the place of itself with, and the names of
 // an empty box that one fills: code, a chart, a quiz.
@@ -275,6 +280,11 @@ function markPlayers(document: Document, url: string): string[] {
     const asked = all(el, "[src]").find((one) => one.tagName.endsWith("IFRAME"));
     put(el, frame(asked?.getAttribute("src") ?? url));
   }
+  // A picture that's a link to a video is that video.
+  for (const link of all(document, "a[href]")) {
+    const to = link.getAttribute("href") ?? "";
+    if (A_VIDEO.test(to) && link.querySelector("img,picture,[style*='background']") && size(words(link)) <= 200 && !link.closest("nav,li,header,footer")) put(link, frame(to));
+  }
   // A player that's only a number and a picture until it's pressed.
   for (const el of all(document, "lite-youtube,lite-vimeo,amp-youtube,amp-vimeo")) {
     const tag = el.tagName.toLowerCase();
@@ -285,7 +295,7 @@ function markPlayers(document: Document, url: string): string[] {
     if (id && words(el) === "") put(el, `<lite-youtube videoid="${id}"></lite-youtube>`);
   }
   for (const el of all(document, "figure,div")) {
-    if (!el.isConnected || !VIDEO_IDS.some((name) => el.getAttribute(name)?.trim()) || !el.querySelector("img,picture") || el.querySelector("p,li,h2,h3,video,iframe") || size(words(el)) > 200) continue;
+    if (!el.isConnected || !VIDEO_IDS.some((name) => el.getAttribute(name)?.trim()) || !el.querySelector("img,picture") || el.querySelector("li,h2,h3,video,iframe") || size(words(el)) > 400) continue;
     // What it's of is said under it. How long it is, on its own, says nothing.
     const caption = el.querySelector("figcaption");
     const kept = caption && !/^(?:\d{1,2}:){1,2}\d{2}$/.test(words(caption)) ? [caption] : [];
@@ -303,8 +313,19 @@ function markPlayers(document: Document, url: string): string[] {
   for (const el of all(document, "noscript")) if (!el.querySelector("img,video")) el.remove();
   // A page's own player is some empty boxes for a script to fill.
   for (const el of all(document, "[class],[id],[data-component],[data-testid],[data-block],[data-type]")) {
-    if (!el.isConnected || !isBlock(el) || !PLAYER.test(named(el)) || el.querySelector("p,li,h2,h3") || size(words(el)) > 200) continue;
+    if (!el.isConnected || !isBlock(el) || !PLAYER.test(named(el)) || size(words(el)) > 200) continue;
+    // One that's a picture to press until then may have its title in it.
+    const isPoster = el.querySelector("img,picture") !== null && el.querySelector("button,[role=button]") !== null && !pieces(el).some((p) => isSentence(p.text));
+    if (el.querySelector("p,li,h2,h3") && !isPoster) continue;
     put(el, /audio/i.test(named(el)) ? "<audio></audio>" : "<video></video>");
+  }
+  // Or a picture with a button that plays it, whatever they're called.
+  const isPlay = (el: Element): boolean => PLAY_NAME.test(el.getAttribute("class") ?? "") || ["aria-label", "title"].some((name) => PLAY_WORDS.test(el.getAttribute(name)?.trim() ?? ""));
+  for (const el of all(document, "[class],[aria-label],[title]")) {
+    if (!el.isConnected || !isPlay(el) || el.closest("a,li,nav,header,footer") || el.querySelector("video,audio,iframe")) continue;
+    let box: Element | null = el;
+    while (box && !box.querySelector("img,picture") && !/^(?:BODY|MAIN|ARTICLE)$/.test(box.tagName)) box = box.parentElement;
+    if (box && box.querySelector("img,picture") && all(box, "img").length === 1 && !box.querySelector("video,audio,iframe") && size(words(box)) <= 200 && !words(box.closest("figure") ?? box).includes("\u27e6") && !pieces(box).some((p) => isSentence(p.text))) put(box, "<video></video>");
   }
   for (const el of all(document, "video,audio,iframe,object,embed")) {
     if (!el.isConnected) continue;
