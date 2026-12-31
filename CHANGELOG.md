@@ -184,6 +184,7 @@ here.
 - **A session that ended is asked about on *My account* too**: changing your display name or your notifications said *Unauthorized*, with no way to sign in. The code comes after the password there, with the cursor in its field.
 - **A paused monitor from Uptime Kuma** no longer comes in with a note on how often it's checked, beside the one that it isn't.
 - **An editor no longer says *Saved* under a number it won't take.** Its foot says what's wrong, and closing it says what the field was set to (#1536).
+- **An editor closes when you go back to its list**, by *Apps* in the sidebar, say. It stayed open with nothing in the address, and closing the next one opened it again.
 
 ### Security
 

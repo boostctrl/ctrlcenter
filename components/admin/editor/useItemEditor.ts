@@ -215,6 +215,9 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
   const seed = useRef<OpenOptions<D> | null>(null);
   // Whether this page pushed the ?edit= entry the address is on.
   const pushed = useRef(false);
+  // Whether the address last changed by Back or Forward, which says for itself
+  // what opens and closes.
+  const popped = useRef(false);
   const mounted = useRef(true);
 
   const syncUrl = useCallback((target: Target | null) => {
@@ -672,6 +675,7 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
       // the page went: Back after View as's Done showed Accounts on the way
       // back to View as (#958).
       if (window.location.pathname !== opts.current.basePath) return;
+      popped.current = true;
       const id = editInAddress();
       const open = stateRef.current.open;
       if (id) {
@@ -711,11 +715,13 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
       firstAddress.current = false;
       return;
     }
+    const byBack = popped.current;
+    popped.current = false;
     if (window.location.pathname !== opts.current.basePath) return;
     const asked = new URLSearchParams(address);
     const follow = () => {
-      // Moved on since, by an editor that opened or closed.
-      if (new URLSearchParams(window.location.search).toString() !== address) return;
+      // Moved on since, by an editor that opened or closed, or to another page.
+      if (window.location.pathname !== opts.current.basePath || new URLSearchParams(window.location.search).toString() !== address) return;
       const id = asked.get("edit");
       const open = stateRef.current.open;
       const at = { section: asked.get("section") ?? undefined, field: asked.get("field") ?? undefined };
@@ -750,6 +756,11 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
         after.current = { reveal: true, focusEditor: true };
         setDraws((n) => n + 1);
         syncUrl(open);
+      } else if (open?.kind === "item" && !byBack) {
+        // To the list itself: it closes. Left open, it was one the address
+        // no longer named, and the next to close went Back to it.
+        pushed.current = false;
+        dispatch({ type: "leave", leave: { to: "close" } });
       }
     };
     const frame = requestAnimationFrame(follow);

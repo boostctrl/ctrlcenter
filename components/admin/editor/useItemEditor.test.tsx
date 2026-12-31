@@ -355,6 +355,22 @@ describe("useItemEditor, a link followed on its own page", () => {
     expect(window.location.search).toBe("?edit=sonarr");
   });
 
+  // "Apps" in the sidebar, or a group in the search, with an editor open: it
+  // stayed open with nothing in the address, and the next one closed went
+  // Back to it.
+  it("closes for a link to the list, which is what it leaves behind", async () => {
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    const { hook, follow } = setup("/admin/apps");
+    act(() => hook.result.current.requestOpen({ kind: "item", id: "plex" }));
+    expect(window.location.search).toBe("?edit=plex");
+    hook.rerender();
+    await frame();
+    await follow("/admin/apps");
+    expect(hook.result.current.state.open).toBeNull();
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+  });
+
   // #1374: Back brings the page as it was first asked for, the item with it.
   it("opens what the address names as the page comes back, not what it was first opened on", () => {
     const back = (at: string) => setup("/admin/apps?edit=plex", at).hook.result.current.state.open;
