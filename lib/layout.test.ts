@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { MAX_AREA_TITLE } from "./areas";
-import { resolveLayout, toSections, betweenRows, tabletPlaces, DEFAULT_SECTIONS, boardLayoutPatch, phoneFor, phoneRows, phoneWidgets, withoutWidgets, type LayoutWidget } from "./layout";
+import { resolveLayout, toSections, betweenRows, tabletPlaces, DEFAULT_SECTIONS, boardLayoutPatch, phoneFor, phoneRows, phoneWidgets, withWidgetsBack, withoutWidgets, type LayoutWidget } from "./layout";
 import {
   settingsSchema,
   configSchema,
@@ -373,5 +373,28 @@ describe("betweenRows", () => {
     expect(at(8, 8, 12)).toEqual([0, 2, 3]);
     expect(at(8)).toEqual([0, 1]);
     expect(at(30, 0)).toEqual([0, 1, 2]);
+  });
+});
+
+// #1527
+describe("widgets put back where they were", () => {
+  const row = (widget: string, area?: string) => ({ widget, ...(area && { area }) });
+  const was = {
+    sections: [row("a"), row("b", "s"), row("c", "s"), row("d"), row("e")],
+    areas: [{ id: "s", title: "S" }],
+    phone: [{ widget: "c" }, { widget: "e", hidden: true }],
+  };
+  const back = (gone: string[], change = (l: typeof was) => l) => withWidgetsBack(change(withoutWidgets(was, new Set(gone))), was, new Set(gone));
+
+  it("undoes withoutWidgets, whichever went", () => {
+    for (const gone of [["a"], ["e"], ["b", "c"], ["c", "e"], ["a", "b", "c", "d", "e"]]) expect(back(gone)).toEqual(was);
+  });
+
+  it("goes by what each came after, in an arrangement changed since", () => {
+    const moved = back(["b", "c"], (l) => ({ ...l, sections: [row("e"), row("a"), row("d"), row("new")] }));
+    expect(moved.sections).toEqual([row("e"), row("a"), row("b", "s"), row("c", "s"), row("d"), row("new")]);
+    expect(moved.areas).toEqual(was.areas);
+    // A phone that follows the board by now still does.
+    expect(back(["c"], ({ phone: _phone, ...l }) => (void _phone, l as typeof was))).not.toHaveProperty("phone");
   });
 });

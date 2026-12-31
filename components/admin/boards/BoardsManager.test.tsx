@@ -570,9 +570,53 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect(dialog.textContent).toMatch(/Clock.*Their settings and content go with them\./);
     await user.click(within(dialog).getByRole("button", { name: `Remove ${spare.length} widgets` }));
     await waitFor(() => expect(rows()).toEqual(["greeting", "favorites", "apps", "notes", spare[0]]));
-    expect(sent.filter((s) => s.method === "DELETE").map((s) => s.url)).toEqual(spare.map((id) => `/api/widgets/${id}?onlyOn=`));
+    expect(sent.filter((s) => s.method === "DELETE").map((s) => s.url.replace(/&undo=[\d-]+$/, ""))).toEqual(spare.map((id) => `/api/widgets/${id}?onlyOn=`));
     expect(screen.getByText(new RegExp(`Removed ${spare.length - 1}, and 1 stayed: It's on another board too`))).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Remove all/ })).toBeNull();
+  });
+
+  // #1527: it had no Undo, and removing one on boards has more to put back.
+  it("puts back all it removed, each where it was, by Undo or Ctrl+Z", async () => {
+    const user = userEvent.setup();
+    const boards = inSection(["favorites"]);
+    boards[0].layout.sections.push({ widget: "clock", span: 12, hidden: true });
+    mount(undefined, undefined, boards);
+    respond = (url, method) => (method === "DELETE" ? new Response(null, { status: 204 }) : url === "/api/widgets/restore" ? Response.json({ widgets: config.widgets, boards }) : Response.json({ ok: true }));
+    const before = rows();
+    await user.click(screen.getByRole("button", { name: /^Remove all/ }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Remove \d+ widgets/ }));
+    await screen.findByText(/^Removed \d+ widgets/);
+    expect(rows()).toEqual(["greeting", "favorites", "apps", "notes"]);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText(/^The \d+ widgets are back/);
+    expect(rows()).toEqual(before);
+    // The one its removals were named by.
+    const names = new Set(sent.filter((s) => s.method === "DELETE").map((s) => new URL(s.url, "http://x").searchParams.get("undo")));
+    expect(to("/api/widgets/restore", "POST").map((s) => s.body)).toEqual([{ undo: [...names][0] }]);
+    expect(names.size).toBe(1);
+
+    // One on a board, and the only one in its section.
+    await user.click(screen.getByRole("button", { name: "More for Favorites" }));
+    await user.click(screen.getByRole("menuitem", { name: "Remove widget" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove widget" }));
+    await screen.findByText(/^Removed Favorites/);
+    expect(list()).toBe("greeting apps notes");
+    await user.keyboard("{Control>}z{/Control}");
+    await screen.findByText(/^Favorites is back/);
+    expect(list()).toBe("greeting s favorites apps notes");
+    // The server has them: nothing sends the boards again.
+    expect(to("/api/boards")).toHaveLength(0);
+  });
+
+  it("says why when they can't be put back", async () => {
+    const user = userEvent.setup();
+    mount();
+    respond = (_url, method) => (method === "DELETE" ? new Response(null, { status: 204 }) : Response.json({ error: "They were removed too long ago" }, { status: 404 }));
+    await user.click(screen.getByRole("button", { name: /^Remove all/ }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Remove \d+ widgets/ }));
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await screen.findByText(/^The \d+ widgets couldn't be put back: They were removed too long ago/);
+    expect(rows()).toEqual(["greeting", "favorites", "apps", "notes"]);
   });
 
   // #1477: only the menu said it.
@@ -869,7 +913,7 @@ describe("Boards & widgets: what a board shows (#588)", () => {
     const dialog = screen.getByRole("alertdialog");
     expect(dialog.textContent).toContain("these boards: Home, Media");
     await user.click(within(dialog).getByRole("button", { name: "Remove widget" }));
-    await waitFor(() => expect(to("/api/widgets/apps", "DELETE")).toHaveLength(1));
+    await waitFor(() => expect(sent.filter((s) => s.method === "DELETE" && s.url.startsWith("/api/widgets/apps?undo="))).toHaveLength(1));
     await waitFor(() => expect(rows()).not.toContain("apps"));
     expect(blocks()).toEqual(["greeting", "favorites", "notes"]);
     // The server took its rows; nothing sends them again.

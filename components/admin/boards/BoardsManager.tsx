@@ -14,7 +14,7 @@ import { ambientPlan } from "@/lib/ambient";
 import { MAX_AREAS, newAreaId } from "@/lib/areas";
 import { templateLooks } from "@/lib/board-template-plan";
 import { BOARD_TEMPLATES, TILE_VIEWERS, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
-import { defaultSpanFor, withoutWidgets, type LayoutWidget, type WidgetType } from "@/lib/layout";
+import { defaultSpanFor, putBack, withWidgetsBack, withoutWidgets, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { isMediaCard, mediaCardAudiences, mediaKinds } from "@/lib/media-access";
 import { othersOf } from "@/lib/permissions";
@@ -36,12 +36,13 @@ import IconChooser from "../IconChooser";
 import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { useFeedHealth } from "../FeedHealth";
-import { createBoard as storeBoard, createWidget, deleteWidget, saveWidget } from "../settingsApi";
+import { createBoard as storeBoard, createWidget, deleteWidget, saveWidget, undoRemove } from "../settingsApi";
 import { DragGrip, Hint, MaxLengthNote, SelectField, Switch, ToggleRow, controlClasses, fieldLabelClasses } from "../ui";
 import { INSTANCE_GROUPS } from "../settings/widgets";
 import CardLookPreview from "../settings/widgets/CardLookPreview";
 import CardLookSettings, { lookSummary } from "../settings/widgets/CardLookSettings";
 import WhoSeesCard from "../settings/widgets/WhoSeesCard";
+import { asEdited } from "../settings/useSettingsDraft";
 import { applyInstancePatch, type InstancePatch } from "../settings/instancePatch";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
@@ -249,14 +250,37 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     const next = all.slice(all.findIndex((id) => gone.has(id))).find(stays) ?? all.findLast(stays);
     if (!next || !handBack(rowButton(next))) handBack('[role="tab"][aria-selected="true"]');
   };
+  // And back (#1527), as the server has them: their settings, who sees them and
+  // their places on every board. What's changed here since stays changed.
+  const undoFor = (undo: string, gone: ReadonlySet<string>, what: string) => ({
+    label: "Undo",
+    keys: true as const,
+    onClick: async () => {
+      let now: Awaited<ReturnType<typeof undoRemove>>;
+      try {
+        now = await undoRemove(undo);
+      } catch (e) {
+        toast(`${what} couldn't be put back: ${(e as Error).message}`, "error");
+        return;
+      }
+      const layouts = new Map(now.boards.map((b) => [b.id, b.layout]));
+      flushSync(() => {
+        adoptWidgets((list) => putBack(list, now.widgets.map(asEdited), (w) => w.id, gone));
+        adoptBoards((list) => list.map((b) => ({ ...b, layout: withWidgetsBack(b.layout, layouts.get(b.id) ?? b.layout, gone) })));
+      });
+      const first = now.widgets.find((w) => gone.has(w.id));
+      if (first) handBack(rowButton(first.id));
+      toast(gone.size === 1 ? `${what} is back` : `${what} are back`);
+    },
+  });
+  const removalName = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
 
   async function remove(id: string) {
     const label = widgetLabels[id] ?? "this widget";
     const on = boards.filter((b) => b.layout.sections.some((r) => r.widget === id && !r.hidden)).map((b) => boardName(b));
     const where =
       on.length === 0 ? "It isn't on any board right now." : `It comes off ${on.length === 1 ? `the ${on[0]} board` : `these boards: ${on.join(", ")}`}.`;
-    // Sections it's the only one in go with it. There's no Undo for this one, so
-    // that's said before.
+    // Sections it's the only one in go with it.
     const only = boards.flatMap(({ layout }) => sectionsShown(layout).filter((a) => !sectionsShown(withoutWidgets(layout, new Set([id]))).some((x) => x.id === a.id))).map((a) => a.title);
     const sections = only.length === 0 ? "" : ` So ${only.length > 1 ? "do the sections" : "does the section"} ${andList(only.map((t) => `“${t}”`))}, which ${only.length > 1 ? "have" : "has"} no other widget.`;
     const ok = await confirm({
@@ -267,14 +291,16 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       danger: true,
     });
     if (!ok) return;
+    const undo = removalName();
     try {
-      await deleteWidget(id);
+      await deleteWidget(id, { undo });
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't remove the widget", "error");
       return;
     }
-    dropped(new Set([id]));
-    toast(`Removed ${label}${only.length > 0 ? `. ${areGone(only)}` : ""}`);
+    const gone = new Set([id]);
+    dropped(gone);
+    toast(`Removed ${label}${only.length > 0 ? `. ${areGone(only)}` : ""}`, "success", undoFor(undo, gone, label));
   }
 
   // All those on no board at once: a board deleted without its cards left them
@@ -290,10 +316,11 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     });
     if (!ok) return;
     const gone = new Set<string>();
+    const undo = removalName();
     let why = "";
     for (const id of ids) {
       try {
-        await deleteWidget(id, { onlyOn: "" });
+        await deleteWidget(id, { onlyOn: "", undo });
         gone.add(id);
       } catch (e) {
         why ||= e instanceof Error ? e.message : "Couldn't remove the widget";
@@ -301,8 +328,9 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     }
     dropped(gone);
     const left = ids.length - gone.size;
-    if (left > 0) toast(`${gone.size === 0 ? "None were removed" : `Removed ${gone.size}, and ${left} stayed`}: ${why}`, "error");
-    else toast(`Removed ${gone.size} widgets`);
+    const back = gone.size > 0 ? undoFor(undo, gone, gone.size === 1 ? "It" : `The ${gone.size} widgets`) : undefined;
+    if (left > 0) toast(`${gone.size === 0 ? "None were removed" : `Removed ${gone.size}, and ${left} stayed`}: ${why}`, "error", back);
+    else toast(`Removed ${gone.size} widgets`, "success", back);
   }
 
   const [settingsOpen, setSettingsOpen] = useState(false);

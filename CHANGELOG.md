@@ -76,6 +76,7 @@ here.
 - **The icon picker finds an icon by its words in any order** (#1418), together or apart: "light bulb" as well as "lightbulb". It shows each icon's whole name, and the likeliest first.
 - **A new app has the icon of its name** (#1370): add one by hand, call it Plex, and it's Plex's, unless you pick another or a letter. A bookmark's is the same. One you already have keeps its letter, and its editor offers the icon.
 - **Every stream is listed** (#802), up to 50 a server, on *Streams* and on the media servers' own pages, behind *Show all*. They stopped at the first six, or ten of Emby's. Emby's say why one is converted too.
+- **Removing a widget in *Boards & widgets* can be undone** (#1527), and so can *Remove all*: *Undo* in the message puts each back on its boards, with its settings and who sees it.
 
 ### Fixed
 

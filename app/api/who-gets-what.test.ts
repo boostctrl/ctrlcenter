@@ -211,6 +211,7 @@ const ROUTES: Record<string, Case> = {
   "GET /api/widgets/[id]": admins(200, id(mark("ops", "feed"))),
   "PUT /api/widgets/[id]": admins(200, { ...id(mark("ops", "notes")), body: { id: mark("ops", "notes"), type: "notes", title: "Renamed", content: "" } }),
   "DELETE /api/widgets/[id]": admins(204, id(mark("ops", "notes"))),
+  "POST /api/widgets/restore": admins(404, { body: { undo: "none" } }),
   "POST /api/widgets/test": admins(200, { body: { widget: { id: "new", type: "api", url: "http://zz-secret-api.test/" } } }),
   "POST /api/calendar": admins(422, { body: { url: "http://zz-secret-calendar.test/a.ics" } }),
   "POST /api/calendar/test": admins(200, { body: { url: "http://zz-secret-calendar.test/a.ics" } }),

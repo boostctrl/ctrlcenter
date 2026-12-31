@@ -451,7 +451,8 @@ export function Boards() {
           its widgets, unless you tick to delete the ones on no other board.
           Those on no board are at the foot of{" "}
           <strong>Boards &amp; widgets</strong>, where{" "}
-          <strong>Remove all</strong> clears them at once.
+          <strong>Remove all</strong> clears them at once.{" "}
+          <strong>Undo</strong>, in the message after, puts them back.
         </P>
       </Part>
       <Part title="Start a board from a template">
@@ -969,7 +970,8 @@ export function Boards() {
           goes with its last widget: <strong>Undo</strong> in the message, or{" "}
           <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> while that&apos;s up, has it back. A
           widget&apos;s menu has <strong>Remove widget</strong>, which
-          takes it away from every board with its content.
+          takes it away from every board with its content;{" "}
+          <strong>Undo</strong> brings it all back.
         </P>
       </Part>
       <Part title="Sections">

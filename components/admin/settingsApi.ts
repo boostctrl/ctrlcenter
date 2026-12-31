@@ -139,9 +139,10 @@ export async function saveWidget(widget: WidgetInstance, { keepalive }: { keepal
 }
 
 // Delete a widget and its rows on every board (#318). `onlyOn`: not when a
-// board other than that one shows it (#1313).
-export async function deleteWidget(id: string, { keepalive, onlyOn, as }: { keepalive?: boolean; onlyOn?: string; as?: string } = {}): Promise<void> {
-  const only = new URLSearchParams({ ...(onlyOn !== undefined && { onlyOn }), ...(as !== undefined && { as }) }).toString();
+// board other than that one shows it (#1313). `undo`: a name for the removal
+// it's one of, for undoRemove.
+export async function deleteWidget(id: string, { keepalive, onlyOn, as, undo }: { keepalive?: boolean; onlyOn?: string; as?: string; undo?: string } = {}): Promise<void> {
+  const only = new URLSearchParams({ ...(onlyOn !== undefined && { onlyOn }), ...(as !== undefined && { as }), ...(undo !== undefined && { undo }) }).toString();
   let res: Response;
   try {
     res = await fetchWithReauth(`/api/widgets/${encodeURIComponent(id)}${only && `?${only}`}`, { method: "DELETE", keepalive });
@@ -153,6 +154,20 @@ export async function deleteWidget(id: string, { keepalive, onlyOn, as }: { keep
     const data = await res.json().catch(() => null);
     throw new Error(apiErrorMessage(data, "Couldn't remove the widget"));
   }
+}
+
+// The widgets of one removal back (#1527). Answers with every widget and board
+// as they're stored then.
+export async function undoRemove(undo: string): Promise<{ widgets: WidgetInstance[]; boards: Board[] }> {
+  let res: Response;
+  try {
+    res = await fetchWithReauth("/api/widgets/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ undo }) });
+  } catch {
+    throw new Error("CtrlCenter didn't answer");
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(res.status === 401 ? refusedWords() : apiErrorMessage(data, "Something went wrong"));
+  return data as { widgets: WidgetInstance[]; boards: Board[] };
 }
 
 // Delete a board and the cards on no other one (#827), at once. Answers with

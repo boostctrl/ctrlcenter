@@ -11,6 +11,8 @@ import { widgetsChangeTarget } from "@/lib/reauth-targets";
 // new, leaving every other instance untouched; DELETE removes it and its rows
 // on every board (#318), or, with `?onlyOn=<board>`, refuses when another
 // board shows it (#1313), and with `&as=<widgetStamp>`, when it's been changed.
+// `&undo=<name>` keeps it a while, for /api/widgets/restore (#1527).
+const UNDO_NAME = /^[A-Za-z0-9-]{1,64}$/;
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, { params }: Params) {
@@ -57,7 +59,9 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const asked = request.nextUrl.searchParams;
-  const removed = await removeWidget((await params).id, { on: asked.get("onlyOn") ?? undefined, as: asked.get("as") ?? undefined });
+  const undo = asked.get("undo") ?? undefined;
+  if (undo !== undefined && !UNDO_NAME.test(undo)) return NextResponse.json({ error: "Not a name for Undo" }, { status: 400 });
+  const removed = await removeWidget((await params).id, { on: asked.get("onlyOn") ?? undefined, as: asked.get("as") ?? undefined, undo });
   if (removed === "changed") return NextResponse.json({ error: "It's been changed since" }, { status: 409 });
   if (removed === "elsewhere") return NextResponse.json({ error: "It's on another board too" }, { status: 409 });
   if (!removed) return NextResponse.json({ error: "No such widget" }, { status: 404 });

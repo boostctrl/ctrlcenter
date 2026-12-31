@@ -1,4 +1,4 @@
-import { areasUsed, gathered, type Area } from "./areas";
+import { areasUsed, gathered, inKnownAreas, type Area } from "./areas";
 import { sameValue } from "./same-value";
 import { LEAST_SPAN, WIDGET_DEFS, WIDGET_IDS, widgetDef, widgetsWith, type WidgetDef } from "./widgets/defs";
 
@@ -299,6 +299,39 @@ export function withoutWidgets<L extends { sections: { widget: string; area?: st
     else delete kept.areas;
   }
   return kept;
+}
+
+// `list` with those of `was` that `back` names and it hasn't got, each after
+// the one it came after there.
+export function putBack<T>(list: readonly T[], was: readonly T[], idOf: (item: T) => string, back: ReadonlySet<string>): T[] {
+  const next = [...list];
+  const there = new Set(next.map(idOf));
+  let after = -1;
+  for (const item of was) {
+    const id = idOf(item);
+    if (back.has(id) && !there.has(id)) {
+      there.add(id);
+      next.splice(after + 1, 0, item);
+    }
+    const at = next.findIndex((x) => idOf(x) === id);
+    if (at >= 0) after = at;
+  }
+  return next;
+}
+
+// withoutWidgets undone (#1527): the cards' rows as `was` had them, among what
+// the arrangement is by now, and the sections that went with them. A phone's
+// list made since is left as it is: a card it doesn't name follows the board.
+export function withWidgetsBack<L extends { sections: { widget: string; area?: string }[]; phone?: PhoneRow[]; areas?: Area[] }>(layout: L, was: L, back: ReadonlySet<string>): L {
+  const sections = putBack(layout.sections, was.sections, (r) => r.widget, back);
+  const areas = areasUsed(putBack(layout.areas ?? [], was.areas ?? [], (a) => a.id, new Set(was.areas?.map((a) => a.id))), sections);
+  const left = was.phone?.some((r) => !back.has(r.widget));
+  const phone = was.phone && (layout.phone || !left) ? putBack(layout.phone ?? [], was.phone, (r) => r.widget, back) : layout.phone;
+  const next = { ...layout, sections: inKnownAreas(sections, areas) };
+  if (areas) next.areas = areas;
+  else delete next.areas;
+  if (phone && phone.length > 0) next.phone = phone;
+  return next;
 }
 
 // The rows to store for a resolved arrangement.

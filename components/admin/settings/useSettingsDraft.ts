@@ -38,6 +38,10 @@ type Row = Board["layout"]["sections"][number];
 // The settings the site's look is made of, and its bar's.
 const LOOK_KEYS = ["theme", "themeSchedule", "timezone", "weather", "siteBar", "search"] as const satisfies readonly (keyof Settings)[];
 
+// A widget as its editor has it: a feed card without blank addresses, and with
+// a row to type into when it has none.
+export const asEdited = (w: WidgetInstance): WidgetInstance => (w.type === "feed" ? { ...w, urls: feedUrls(w).length > 0 ? feedUrls(w) : [""] } : w);
+
 export function useSettingsDraft(
   initialSettings: Settings,
   initialWidgets: WidgetInstance[],
@@ -58,9 +62,7 @@ export function useSettingsDraft(
   // (the resolved list, like the home page uses), so a half-typed row saved
   // earlier doesn't linger; one with none left keeps a row to type into, as
   // it had when added: its box was gone on reopening (#951).
-  const [widgets, setWidgets] = useState<WidgetInstance[]>(() =>
-    initialWidgets.map((w) => (w.type === "feed" ? { ...w, urls: feedUrls(w).length > 0 ? feedUrls(w) : [""] } : w))
-  );
+  const [widgets, setWidgets] = useState<WidgetInstance[]>(() => initialWidgets.map(asEdited));
   // Persistence is automatic: every change debounce-saves via useAutosave —
   // only the keys that changed since the last successful save (settingsPatch),
   // so this tab can't revert what another surface saved meanwhile. `saved`

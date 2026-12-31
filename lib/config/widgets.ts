@@ -25,8 +25,9 @@ import { allTags } from "../groups";
 import { tileChoices, type TileChoice } from "../services/ids";
 import { widgetStamp } from "../widget-stamp";
 import { widgetForAdmin } from "./redact";
-import { readTodoList, removeTodoLists } from "../todo-lists";
+import { importTodoLists, readTodoList, removeTodoLists } from "../todo-lists";
 import { adminsFirst, cardShownTo } from "../visibility";
+import { forgetRemoved, putIn, removedWith, takeOut } from "./removed-widgets";
 import { mutate, readConfigInternal, unreadConfigEntries } from "./store";
 
 // A card whose look sets nothing (#831) is stored without one, so back to the
@@ -273,9 +274,14 @@ export async function addCalendarFeed(url: string, boardId?: string): Promise<{ 
 // told by it: one password put in place of another, as neither is sent. Nor
 // what's on a to-do list (#1438), which isn't in the config: one with anything
 // on it stays as well. Otherwise the list goes with its card.
-export async function removeWidget(id: string, only: { on?: string; as?: string } = {}): Promise<boolean | "elsewhere" | "changed"> {
-  const { on, as } = only;
+// `undo`: a name of the caller's for the removal this is one of, which
+// putBackWidgets takes back.
+export async function removeWidget(id: string, only: { on?: string; as?: string; undo?: string } = {}): Promise<boolean | "elsewhere" | "changed"> {
+  const { on, as, undo } = only;
   const listed = as !== undefined && (await readConfigInternal()).widgets.some((w) => w.id === id && w.type === "todo") && (await readTodoList(id).then((l) => l.items.length > 0, () => true));
+  // What was on its list, if it's a to-do list. One that can't be read comes
+  // back empty.
+  const items = undo === undefined ? [] : await readTodoList(id).then((l) => l.items, () => []);
   let list = false;
   const removed = await mutate((config) => {
     const widget = config.widgets.find((w) => w.id === id);
@@ -283,11 +289,25 @@ export async function removeWidget(id: string, only: { on?: string; as?: string 
     if (on !== undefined && config.boards.some((b) => b.id !== on && b.layout.sections.some((r) => r.widget === id && !r.hidden))) return "elsewhere";
     if (as !== undefined && (listed || widgetStamp(widgetForAdmin(widget)) !== as)) return "changed";
     list = widget.type === "todo";
-    config.widgets = config.widgets.filter((w) => w.id !== id);
-    for (const board of config.boards)
-      board.layout = withoutWidgets(board.layout, new Set([id]));
+    takeOut(config, widget, undo === undefined ? undefined : { key: undo, list: items });
     return true;
   });
   if (list) await removeTodoLists([id]);
   return removed;
+}
+
+// Undo (#1527): the widgets of one removal back as they were, with their
+// credentials, their places on every board and what was on a to-do list.
+// Null when nothing is kept under `undo` any more.
+export async function putBackWidgets(undo: string): Promise<{ widgets: WidgetInstance[]; boards: Board[] } | null> {
+  const removed = removedWith(undo);
+  if (!removed) return null;
+  const { back, ...now } = await mutate((config) => {
+    const done = putIn(config, removed);
+    if ("why" in done) throw new InvalidWidgetsError(done.why);
+    return { back: done.back, widgets: config.widgets, boards: config.boards };
+  });
+  forgetRemoved(undo);
+  await importTodoLists(Object.fromEntries(removed.filter((r) => r.list.length > 0).map((r) => [r.widget.id, r.list])), back);
+  return now;
 }
