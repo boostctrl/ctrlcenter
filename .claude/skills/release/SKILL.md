@@ -73,7 +73,13 @@ release of fixes alone (agreed 2026-12-13, #1010).
    only the candidate had reads better folded into its feature's entry, by
    hand on `develop` before the cut (its issue added to that entry then
    needs a try-out, #961).
-8. **Its milestone**: rename the week's to `X.Y.Z`, keeping its theme in its
+8. **Its home for the upgrade tests**: a release that changes `lib/schema/`
+   comes with a config and a folder it wrote itself, and `release-checks.mjs`
+   holds a final without them (#1446). Make them from the candidate, or the
+   week's nightly, in the days before: the unattended run can't.
+   `lib/__fixtures__/README.md` says how, in six minutes. If the config or
+   what a browser keeps changed after they were made, make them again.
+9. **Its milestone**: rename the week's to `X.Y.Z`, keeping its theme in its
    description, and move what's still open of its plan to the next week's and
    its findings to the pool (CLAUDE.md, Issues). The
    Release workflow closes it once the release is out (#810).

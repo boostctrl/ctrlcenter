@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { features } from "../scripts/changelog.mjs";
-import { addedSince, forCandidate, isResult, joined, late, suspension, untried, weeksMilestone } from "../scripts/release-checks.mjs";
+import { addedSince, forCandidate, isResult, joined, late, missingFixture, suspension, untried, weeksMilestone } from "../scripts/release-checks.mjs";
 
 // What a release asks of the features in it (#848): scripts/release-checks.mjs.
 const CHANGELOG = `# Changelog
@@ -221,5 +221,26 @@ describe("an entry tried before an issue was added to it (#961)", () => {
     const added = joined(now, history, since);
     expect(untried(now, results({ 786: [t(14)], 953: [t(14)] }), added)).toEqual([999]);
     expect(joined({ name: "New", issues: [1] }, history, since).get(1)).toEqual({ at: since, sha: "" });
+  });
+});
+
+describe("a config among the fixtures for each release that changes it (#1446)", () => {
+  const schema = "lib/schema/services.ts";
+
+  it("asks for it when what a config can hold has changed", () => {
+    expect(missingFixture("3.11.0", [schema, "lib/schema/services.test.ts", "components/x.tsx"])).toEqual({ fixture: "lib/__fixtures__/config-3.11.yaml", shapes: [schema] });
+  });
+
+  it("asks a patch for its minor's, made again", () => {
+    expect(missingFixture("3.11.2", [schema])?.fixture).toBe("lib/__fixtures__/config-3.11.yaml");
+    expect(missingFixture("3.11.2", [schema, "lib/__fixtures__/config-3.11.yaml"])).toBeNull();
+  });
+
+  it("isn't satisfied by another release's", () => {
+    expect(missingFixture("3.11.0", [schema, "lib/__fixtures__/config-3.1.yaml", "lib/__fixtures__/config-3.10.yaml"])).not.toBeNull();
+  });
+
+  it("asks for nothing when only the schema's tests have changed, or something else", () => {
+    expect(missingFixture("3.11.0", ["lib/schema/services.test.ts", "lib/config/store.ts", "CHANGELOG.md"])).toBeNull();
   });
 });

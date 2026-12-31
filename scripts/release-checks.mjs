@@ -26,6 +26,9 @@
 // that a security review has read everything in it (#1280, the maintainer,
 // 2026-12-27): the reviews move the security-reviewed branch as far as they've
 // read, and a final holds while something past it isn't docs or a test.
+// And that one that changes what a config can hold comes with the config it
+// writes, lib/__fixtures__/config-X.Y.yaml, for every release after it to be
+// tested on (#1446).
 //
 //   node scripts/release-checks.mjs --plan X.Y.Z [--at <when>]
 //
@@ -189,6 +192,16 @@ export function unreviewed(log) {
   return [...new Set(files)].sort();
 }
 
+// A release that changes what a config can hold (lib/schema/) needs the
+// config it writes among the tests' fixtures, made or remade since the last
+// final (#1446). Of the files changed since then: the fixture that's
+// missing, and what asks for it; null when nothing is.
+export function missingFixture(version, changed) {
+  const shapes = changed.filter((f) => /^lib\/schema\/.+\.ts$/.test(f) && !/\.test\.ts$/.test(f));
+  const fixture = `lib/__fixtures__/config-${version.split(".").slice(0, 2).join(".")}.yaml`;
+  return shapes.length > 0 && !changed.includes(fixture) ? { fixture, shapes } : null;
+}
+
 // The features that weren't in the changelog at the cutoff: by their issues,
 // so a reworded entry isn't a new one. One that was there is late too when
 // it names an issue no entry named then (#1090): a change folded into an
@@ -292,6 +305,14 @@ const byVersion = (a, b) => {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 };
 
+// The last release that wasn't a candidate, by its tag.
+const lastFinal = () =>
+  git("tag", "--merged", "HEAD", "--list", "v*")
+    .split("\n")
+    .filter((t) => /^v\d+\.\d+\.\d+$/.test(t))
+    .sort(byVersion)
+    .at(-1);
+
 function comments(issue) {
   const out = execFileSync(
     "gh",
@@ -324,11 +345,7 @@ function checkCandidate(version, at, changelog) {
     return 0;
   }
   // The config as the last release people run has it.
-  const last = git("tag", "--merged", "HEAD", "--list", "v*")
-    .split("\n")
-    .filter((t) => /^v\d+\.\d+\.\d+$/.test(t))
-    .sort(byVersion)
-    .at(-1);
+  const last = lastFinal();
   const files = (rev) => ({ migrate: fileAt(rev, "lib/config-migrate.ts"), schema: fileAt(rev, "lib/schema/config.ts") });
   const why = needsCandidate({
     note: unreleasedNote(changelog),
@@ -343,6 +360,21 @@ function checkCandidate(version, at, changelog) {
   }
   console.log(`✋ It needs a candidate out first, and no v${version}-rc.N has gone out (CLAUDE.md, Releases):`);
   for (const w of why) console.log(`      ${w}`);
+  return 1;
+}
+
+// Whether a final that changes the config has its own among the fixtures (#1446).
+function checkFixture(version) {
+  const last = lastFinal();
+  const missing = last && missingFixture(version, git("diff", "--name-only", "--diff-filter=d", `${last}..HEAD`).split("\n"));
+  if (!missing) {
+    console.log("The configs the tests upgrade have all this one needs.");
+    return 0;
+  }
+  const more = missing.shapes.length - 3;
+  console.log(`✋ It changes what a config can hold (${missing.shapes.slice(0, 3).join(", ")}${more > 0 ? ` and ${more} more` : ""}), and there's no ${missing.fixture} from it.`);
+  console.log(`      Make it from the release's candidate, or the week's nightly (lib/__fixtures__/README.md):`);
+  console.log(`      node scripts/release-home.mjs ${version.split(".").slice(0, 2).join(".")} --image ghcr.io/boostctrl/ctrlcenter:nightly`);
   return 1;
 }
 
@@ -418,7 +450,7 @@ function main(args) {
     return 2;
   }
   const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
-  const first = version && !version.includes("-") ? checkCandidate(version, at, changelog) | checkReviewed() : 0;
+  const first = version && !version.includes("-") ? checkCandidate(version, at, changelog) | checkReviewed() | checkFixture(version) : 0;
   return checkFeatures(changelog, at, version) | first;
 }
 
