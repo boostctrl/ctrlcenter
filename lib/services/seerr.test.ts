@@ -1,13 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   approveRequest,
+  approveRequestTo,
   declineRequest,
+  getSeerrChoices,
+  getSeerrDetail,
   getSeerrSnapshot,
   probeSeerr,
   mapSeerrRequest,
   requestMedia,
   requestStatus,
   searchSeerr,
+  whereTo,
+  withoutServers,
 } from "./seerr";
 
 const CFG = { url: "http://seerr.local:5055/", apiKey: "key123" };
@@ -125,7 +130,6 @@ describe("getSeerrSnapshot", () => {
   it("counts the requests Seerr has completed as available", async () => {
     stubApi({ count: { pending: 3, approved: 5, processing: 4, declined: 2, available: 1, completed: 40, total: 52 } });
     expect(await getSeerrSnapshot(CFG)).toMatchObject({ processing: 4, available: 41, declined: 2, totalRequests: 52 });
-    const { getSeerrDetail } = await import("./seerr");
     expect((await getSeerrDetail(CFG)).available).toBe(41);
   });
 
@@ -228,7 +232,6 @@ describe("probeSeerr", () => {
 
 describe("getSeerrDetail (#511)", () => {
   it("lists what's waiting for approval apart from the latest, looking each title up once", async () => {
-    const { getSeerrDetail } = await import("./seerr");
     // A Seerr that ignores the filter: the pending read returns everything,
     // and only the pending rows are listed as waiting.
     const fetchMock = stubApi({});
@@ -244,8 +247,7 @@ describe("getSeerrDetail (#511)", () => {
   });
 
   it("gives each row its poster and its page in Seerr (#522)", async () => {
-    const { getSeerrDetail, getSeerrSnapshot } = await import("./seerr");
-    stubApi({
+        stubApi({
       titles: {
         "movie/693134": { title: "Dune: Part Two", posterPath: "/abc123.jpg" },
         "tv/95396": { name: "Severance", posterPath: "javascript:alert(1)" },
@@ -263,6 +265,208 @@ describe("getSeerrDetail (#511)", () => {
     const snapshot = await getSeerrSnapshot(CFG);
     expect(snapshot.requests[0]).not.toHaveProperty("href");
     expect(snapshot.requests[0]).not.toHaveProperty("poster");
+  });
+});
+
+// #985: what Seerr has to send a request to, as Overseerr 1.35.0, Jellyseerr
+// 2.7.3 and Seerr 3.5.2 answer it.
+const RADARRS = [
+  { id: 0, name: "Radarr", is4k: false, isDefault: true, activeProfileId: 4, activeDirectory: "/movies" },
+  { id: 1, name: "Radarr for the children", is4k: false, isDefault: false, activeProfileId: 3, activeDirectory: "/children" },
+  { id: 2, name: "Radarr 4K", is4k: true, isDefault: true, activeProfileId: 5, activeDirectory: "/movies-4k" },
+];
+
+describe("where a request goes (#985)", () => {
+  it("names the server a waiting one goes to: the one chosen for it, or its kind's default", () => {
+    expect(whereTo({ status: 1 }, RADARRS)).toEqual({ server: "Radarr", choose: true });
+    expect(whereTo({ status: 1, serverId: null }, RADARRS)).toEqual({ server: "Radarr", choose: true });
+    expect(whereTo({ status: 1, is4k: true }, RADARRS)).toEqual({ server: "Radarr 4K", choose: true });
+    // Seerr's list names the chosen profile; Overseerr's doesn't.
+    expect(whereTo({ status: 1, serverId: 1, profileId: 3, profileName: "HD-720p" }, RADARRS)).toEqual({ server: "Radarr for the children", profile: "HD-720p", choose: true });
+    expect(whereTo({ status: 1, serverId: 1, profileId: 3 }, RADARRS)).toEqual({ server: "Radarr for the children", choose: true });
+  });
+
+  it("says one that goes nowhere, and nothing where that isn't known", () => {
+    // No default for 4K: Seerr leaves it approved, and sends it to none.
+    expect(whereTo({ status: 1, is4k: true }, RADARRS.slice(0, 2))).toEqual({ nowhere: true });
+    expect(whereTo({ status: 1, is4k: true }, [{ ...RADARRS[2], isDefault: false }])).toEqual({ nowhere: true, choose: true });
+    // A server Seerr no longer has, or one of the other kind, which its
+    // versions treat differently.
+    expect(whereTo({ status: 1, serverId: 9 }, RADARRS)).toEqual({ choose: true });
+    expect(whereTo({ status: 1, serverId: 2 }, RADARRS)).toEqual({ choose: true });
+    // No servers at all, or none it could read.
+    expect(whereTo({ status: 1 }, [])).toEqual({});
+  });
+
+  it("names the server an approved one went to, once Seerr says", () => {
+    expect(whereTo({ status: 2, media: { status: 3, serviceId: 0, serviceId4k: 2 } }, RADARRS)).toEqual({ server: "Radarr" });
+    expect(whereTo({ status: 2, is4k: true, media: { status: 3, serviceId: 0, serviceId4k: 2 } }, RADARRS)).toEqual({ server: "Radarr 4K" });
+    expect(whereTo({ status: 5, serverId: 1, media: { status: 5, serviceId: 0 } }, RADARRS)).toEqual({ server: "Radarr for the children" });
+    // Not there yet, failed on its way, or never sent.
+    expect(whereTo({ status: 2, media: { status: 3, serviceId: null } }, RADARRS)).toEqual({});
+    expect(whereTo({ status: 4, serverId: 1, media: { serviceId: 0 } }, RADARRS)).toEqual({});
+    expect(whereTo({ status: 3, serverId: 1 }, RADARRS)).toEqual({});
+  });
+});
+
+// A Seerr with one waiting request, which keeps what's sent to it.
+function stubSeerr({
+  request = {},
+  fail = {},
+  show = {},
+  servers = RADARRS,
+  late = 0,
+  forgets = false,
+}: { servers?: Record<string, unknown>[]; request?: Record<string, unknown>; fail?: Record<string, number>; show?: unknown; late?: number; forgets?: boolean } = {}) {
+  let held: Record<string, unknown> = { id: 7, status: 1, type: "movie", is4k: false, serverId: null, profileId: null, rootFolder: null, tags: null, languageProfileId: null, media: { tmdbId: 693134 }, ...request };
+  const sent: { method: string; path: string; body?: Record<string, unknown> }[] = [];
+  let saving: Record<string, unknown> | null = null;
+  let waits = late;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (input, init) => {
+      const path = new URL(String(input)).pathname.replace("/api/v1", "");
+      const method = init?.method ?? "GET";
+      if (method !== "GET") sent.push({ method, path, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
+      const failed = fail[`${method} ${path}`];
+      if (failed) return Response.json({ message: "Series Quota exceeded." }, { status: failed });
+      if (method === "PUT") {
+        saving = JSON.parse(String(init!.body)) as Record<string, unknown>;
+        return Response.json({ ...held, ...saving });
+      }
+      if (path === "/request/7/approve") return Response.json((held = { ...held, status: 2 }));
+      if (path === "/request/7") {
+        if (saving && !forgets && waits-- <= 0) held = { ...held, ...saving };
+        return Response.json(held);
+      }
+      if (path === "/service/radarr" || path === "/service/sonarr") return Response.json(servers);
+      const server = /^\/service\/(?:radarr|sonarr)\/(\d+)$/.exec(path);
+      if (server) return Response.json({ server: RADARRS[Number(server[1])], profiles: [{ id: 5, name: "Ultra-HD" }, { id: 4, name: "HD-1080p" }, { id: 3, name: "HD-720p" }], rootFolders: [] });
+      if (path.startsWith("/tv/")) return Response.json(show);
+      return new Response("", { status: 404 });
+    })
+  );
+  return sent;
+}
+
+describe("choosing where a request goes (#985)", () => {
+  it("offers the servers of its kind and the profiles of the one it goes to, with those it would have picked", async () => {
+    stubSeerr();
+    expect(await getSeerrChoices(CFG, 7)).toEqual({
+      servers: [{ id: 0, name: "Radarr", usual: true }, { id: 1, name: "Radarr for the children" }],
+      server: 0,
+      profiles: [{ id: 3, name: "HD-720p" }, { id: 4, name: "HD-1080p", usual: true }, { id: 5, name: "Ultra-HD" }],
+      profile: 4,
+    });
+    expect(await getSeerrChoices(CFG, 7, 1)).toMatchObject({ server: 1, profile: 3 });
+  });
+
+  it("offers a 4K request only 4K servers, and refuses one that isn't", async () => {
+    stubSeerr({ request: { is4k: true } });
+    expect((await getSeerrChoices(CFG, 7)).servers).toEqual([{ id: 2, name: "Radarr 4K", usual: true }]);
+    await expect(getSeerrChoices(CFG, 7, 0)).rejects.toThrow("Seerr doesn't offer that server for it");
+  });
+
+  it("picks the profile it was asked for in, and an anime's own", async () => {
+    stubSeerr({ request: { profileId: 5 } });
+    expect((await getSeerrChoices(CFG, 7)).profile).toBe(5);
+    // Another server's profiles have ids of their own.
+    expect((await getSeerrChoices(CFG, 7, 1)).profile).toBe(3);
+    const servers = [{ ...RADARRS[0], activeAnimeProfileId: 5 }];
+    stubSeerr({ servers, request: { type: "tv" }, show: { keywords: [{ id: 210024, name: "anime" }] } });
+    expect((await getSeerrChoices(CFG, 7)).profile).toBe(5);
+    stubSeerr({ servers, request: { type: "tv" }, show: { keywords: [] } });
+    expect((await getSeerrChoices(CFG, 7)).profile).toBe(4);
+  });
+
+  it("still offers the others when a server's profiles can't be read", async () => {
+    stubSeerr({ fail: { "GET /service/radarr/0": 500 } });
+    expect(await getSeerrChoices(CFG, 7)).toMatchObject({ server: 0, profiles: null, profile: null, servers: [{ id: 0 }, { id: 1 }] });
+  });
+
+  it("changes the request as Seerr's own page does, then approves it", async () => {
+    const sent = stubSeerr({ request: { rootFolder: "/movies/festival", tags: [2] } });
+    await approveRequestTo(CFG, 7, { server: 1, profile: 5 });
+    // Another server's folder and tags are its own: "" and null are its defaults.
+    expect(sent).toEqual([
+      { method: "PUT", path: "/request/7", body: { mediaType: "movie", serverId: 1, profileId: 5, rootFolder: "", tags: null } },
+      { method: "POST", path: "/request/7/approve" },
+    ]);
+  });
+
+  it("keeps a request's folder, tags and seasons where only its profile is changed", async () => {
+    const sent = stubSeerr({ request: { type: "tv", rootFolder: "/tv/shared", tags: [2], languageProfileId: 1, seasons: [{ seasonNumber: 1 }, { seasonNumber: 2 }] } });
+    await approveRequestTo(CFG, 7, { server: 0, profile: 5 });
+    expect(sent[0].body).toEqual({ mediaType: "tv", serverId: 0, profileId: 5, rootFolder: "/tv/shared", tags: [2], languageProfileId: 1, seasons: [1, 2] });
+  });
+
+  it("sends nothing Seerr doesn't offer for it", async () => {
+    const sent = stubSeerr();
+    await expect(approveRequestTo(CFG, 7, { server: 2, profile: 5 })).rejects.toThrow("Seerr doesn't offer that server for it");
+    await expect(approveRequestTo(CFG, 7, { server: 9, profile: 5 })).rejects.toThrow("Seerr doesn't offer that server for it");
+    await expect(approveRequestTo(CFG, 7, { server: 0, profile: 6 })).rejects.toThrow("that server has no such quality profile");
+    expect(sent).toEqual([]);
+    const gone = stubSeerr({ request: { status: 2 } });
+    await expect(approveRequestTo(CFG, 7, { server: 0, profile: 5 })).rejects.toThrow("it's no longer waiting for approval");
+    expect(gone).toEqual([]);
+  });
+
+  // Overseerr and Jellyseerr answer for a film before they've saved it, and
+  // Seerr's answer to an edit it left undone is a 202.
+  it("approves only once Seerr has kept the choice", async () => {
+    vi.useFakeTimers();
+    try {
+      const sent = stubSeerr({ late: 2 });
+      const done = approveRequestTo(CFG, 7, { server: 1, profile: 5 });
+      await vi.runAllTimersAsync();
+      await done;
+      expect(sent.map((s) => s.method)).toEqual(["PUT", "POST"]);
+      const lost = stubSeerr({ forgets: true });
+      const refused = expect(approveRequestTo(CFG, 7, { server: 1, profile: 5 })).rejects.toThrow("it didn't keep the server and profile, so it wasn't approved");
+      await vi.runAllTimersAsync();
+      await refused;
+      expect(lost.map((s) => s.method)).toEqual(["PUT"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says why Seerr refused: a quota, or someone else first", async () => {
+    stubSeerr({ request: { type: "tv", seasons: [{ seasonNumber: 1 }] }, fail: { "PUT /request/7": 403 } });
+    await expect(approveRequestTo(CFG, 7, { server: 0, profile: 5 })).rejects.toThrow("whoever asked for it is over their quota in Seerr");
+    stubSeerr({ fail: { "POST /request/7/approve": 409 } });
+    await expect(approveRequest(CFG, 7)).rejects.toThrow("it's no longer waiting for approval");
+  });
+});
+
+describe("the page's servers (#985)", () => {
+  const api = (servers: () => Response) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input) => {
+        const url = String(input);
+        if (url.includes("/service/")) return servers();
+        if (url.includes("/request/count")) return Response.json(COUNT);
+        return url.includes("/api/v1/request") ? Response.json(REQUESTS) : Response.json({ title: "T", name: "T" });
+      })
+    );
+
+  it("are on its rows when asked for, and nowhere else", async () => {
+    api(() => Response.json(RADARRS));
+    const detail = await getSeerrDetail(CFG, { servers: true });
+    expect(detail.waiting[0]).toMatchObject({ server: "Radarr", choose: true });
+    expect(JSON.stringify(withoutServers(detail))).not.toContain("Radarr");
+    expect(withoutServers(detail).waiting[0]).not.toHaveProperty("choose");
+    expect(JSON.stringify([await getSeerrDetail(CFG), await getSeerrSnapshot(CFG)])).not.toContain("Radarr");
+  });
+
+  it("leave the page as it was when the key or a proxy keeps them back", async () => {
+    for (const answer of [() => new Response("", { status: 403 }), () => new Response("<html>"), () => Response.json({ message: "no" })]) {
+      api(answer);
+      const detail = await getSeerrDetail(CFG, { servers: true });
+      expect(detail).toEqual(withoutServers(detail));
+      expect(detail.waiting).toHaveLength(1);
+    }
   });
 });
 

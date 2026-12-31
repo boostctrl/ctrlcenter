@@ -237,6 +237,7 @@ const ROUTES: Record<string, Case> = {
   "GET /api/monitor/portainer/containers": admins(200, { query: "?integration=portainer&endpoint=1" }),
   "GET /api/monitor/portainer/figures": admins(200, { query: "?integration=portainer&endpoint=1" }, { token: undefined }),
   "GET /api/monitor/portainer/logs": admins(200, { query: `?integration=portainer&endpoint=1&container=${container}` }),
+  "GET /api/monitor/seerr/choices": admins(409, { query: "?integration=none&request=1" }),
   "GET /api/monitor/discovery": admins(200, undefined, { token: undefined }),
   "POST /api/monitor/discovery": admins(200, { body: { key: "docker:x", ignored: true } }),
   "GET /api/monitor/jellyfin/image": admins(409, { query: "?integration=none" }),

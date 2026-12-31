@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startFakeServices, FAKE_KEY, FAKE_USER, FAKE_PASSWORD } from "../../scripts/fake-services.mjs";
 import { TORRENT_HASH_PATTERN, deleteTorrent, getQbittorrentDetail, pauseTorrent, recheckTorrent, resumeTorrent } from "./qbittorrent";
-import { approveRequest, declineRequest, getSeerrDetail } from "./seerr";
+import { approveRequest, approveRequestTo, declineRequest, getSeerrChoices, getSeerrDetail } from "./seerr";
 import { getArrDetail } from "./arr";
 
 // The sample services (scripts/fake-services.mjs) that the smoke run, the
@@ -70,6 +70,29 @@ describe("the sample Seerr", () => {
     if (before.waiting[0]) await approveRequest(cfg(), before.waiting[0].id);
     const after = await getSeerrDetail(cfg());
     expect(after.processing).toBe(processing(after));
+  });
+});
+
+// Before the other tests' approvals, which leave nothing waiting: a server
+// of its own.
+describe("the sample Seerr's servers (#985)", () => {
+  it("say where each request goes, and take another", async () => {
+    const own = await startFakeServices();
+    try {
+      const cfg = { url: `${own.base}/seerr`, apiKey: FAKE_KEY };
+      const read = () => getSeerrDetail(cfg, { servers: true });
+      const before = await read();
+      expect(before.waiting.map((r) => [r.is4k ?? false, r.server])).toEqual([[false, "Radarr"], [false, "Sonarr"], [true, "Radarr 4K"]]);
+      expect(before.requests.filter((r) => r.status === "processing" || r.status === "available").every((r) => r.server)).toBe(true);
+      const film = before.waiting[0];
+      const { servers, profiles } = await getSeerrChoices(cfg, film.id, 1);
+      expect(servers.map((s) => s.name)).toEqual(["Radarr", "Radarr for the children"]);
+      await approveRequestTo(cfg, film.id, { server: 1, profile: profiles![0].id });
+      expect((await read()).requests.find((r) => r.id === film.id)).toMatchObject({ status: "processing", server: "Radarr for the children", profile: profiles![0].name });
+      await expect(approveRequest(cfg, film.id)).rejects.toThrow("no longer waiting");
+    } finally {
+      await own.close();
+    }
   });
 });
 

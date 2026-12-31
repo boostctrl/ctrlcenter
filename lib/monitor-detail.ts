@@ -22,6 +22,7 @@ import { resolveIntegration, signInOf } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
+import { withoutServers } from "./services/seerr";
 import { alertsStanding, type Standing } from "./integration-alerts";
 import { withLiteWhich, type LitePage, type LiteSnapshot } from "./services/lite";
 import { LITE_CATALOG, type LiteServiceId } from "./services/catalog";
@@ -169,8 +170,13 @@ export async function getServiceDetail(
   }
   const resolved = { ...resolveIntegration(integration), ...(openUrl ? { openUrl } : {}) };
   const fingerprint = serviceFingerprint(integration);
-  // As its card has it (#1482).
-  const shown = (data: unknown) => (integration.type === "proxmox" ? withBackupWait(data as DetailData["proxmox"], integration) : data);
+  const shown = (data: unknown) => {
+    // As its card has it (#1482).
+    if (integration.type === "proxmox") return withBackupWait(data as DetailData["proxmox"], integration);
+    // Where Seerr's requests go is for who may choose it (#985).
+    if (integration.type === "seerr" && !head.actionsAllowed) return withoutServers(data as DetailData["seerr"]);
+    return data;
+  };
   const alerting = async (data: DetailData[ServiceId] | null) =>
     SAYS_ALERTS.includes(integration.type) ? { alertsOn: alertConditionsOn(integration), standing: data ? await alertsStanding(integration, data) : [] } : {};
   const read = async (data: unknown): Promise<DetailResult> => {

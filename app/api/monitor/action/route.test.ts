@@ -280,3 +280,52 @@ describe("POST /api/monitor/action, Unraid (#1133)", () => {
     expect((await act({ ...stop, service: "docker", container: CONTAINER })).status).toBe(409);
   });
 });
+
+// #985: approved to a server and a profile of one's choosing, which Seerr is
+// asked about rather than told.
+describe("POST /api/monitor/action, a Seerr approval that says where", () => {
+  beforeAll(async () => {
+    await fs.writeFile(configPath, YAML.dump({ integrations: [{ id: "seerr", type: "seerr", url: "http://seerr.lan", apiKey: "k", allowActions: true }] }), "utf8");
+    const { activateTotp } = await import("@/lib/config");
+    await activateTotp(FOUNDING_ACCOUNT_ID, "JBSWY3DPEHPK3PXP", []);
+  });
+  const approve = { integration: "seerr", service: "seerr", action: "approve", id: 7 };
+  const seerr = () => {
+    let request: Record<string, unknown> = { id: 7, status: 1, type: "movie", is4k: false, serverId: null };
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const { pathname } = new URL(String(input));
+      if (init?.method === "PUT") return Response.json((request = { ...request, ...JSON.parse(String(init.body)) }));
+      if (init?.method === "POST") return Response.json({});
+      if (pathname === "/api/v1/request/7") return Response.json(request);
+      if (pathname === "/api/v1/service/radarr") return Response.json([{ id: 0, name: "Radarr", isDefault: true }, { id: 1, name: "Radarr 4K", is4k: true }]);
+      return Response.json({ profiles: [{ id: 4, name: "HD-1080p" }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return () => fetchMock.mock.calls.filter(([, init]) => init?.method).map(([url, init]) => `${init!.method} ${new URL(String(url)).pathname}`);
+  };
+
+  it("approves with one request when nothing's chosen, and changes it first when something is", async () => {
+    let sent = seerr();
+    expect((await act(approve)).status).toBe(200);
+    expect(sent()).toEqual(["POST /api/v1/request/7/approve"]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    sent = seerr();
+    expect((await act({ ...approve, server: 0, profile: 4 })).status).toBe(200);
+    expect(sent()).toEqual(["PUT /api/v1/request/7", "POST /api/v1/request/7/approve"]);
+  });
+
+  it("sends Seerr nothing it doesn't offer, nor half a choice", async () => {
+    const sent = seerr();
+    for (const [choice, status] of [
+      [{ server: 1, profile: 4 }, 502],
+      [{ server: 0, profile: 9 }, 502],
+      [{ server: 0 }, 400],
+      [{ profile: 4 }, 400],
+      [{ server: "0/../../settings", profile: 4 }, 400],
+      [{ action: "decline", server: 0, profile: 4 }, 400],
+    ] as const) {
+      expect((await act({ ...approve, ...choice })).status, JSON.stringify(choice)).toBe(status);
+    }
+    expect(sent()).toEqual([]);
+  });
+});

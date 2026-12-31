@@ -10,7 +10,7 @@ import {
   deleteTorrent,
   TORRENT_HASH_PATTERN,
 } from "@/lib/services/qbittorrent";
-import { approveRequest, declineRequest, requestMedia } from "@/lib/services/seerr";
+import { approveRequest, approveRequestTo, declineRequest, requestMedia } from "@/lib/services/seerr";
 import {
   startContainer,
   stopContainer,
@@ -65,6 +65,11 @@ const bodySchema = z.discriminatedUnion("service", [
     id: z.number().int().nonnegative().optional(),
     mediaType: z.enum(["movie", "tv"]).optional(),
     mediaId: z.number().int().positive().optional(),
+    // Approved to a server and a quality profile of one's choosing (#985),
+    // both or neither: Seerr's own ids, held to what it offers for the
+    // request (approveRequestTo).
+    server: z.number().int().nonnegative().optional(),
+    profile: z.number().int().positive().optional(),
   }),
   z.object({
     integration,
@@ -102,6 +107,7 @@ async function perform(body: ActionBody, c: ResolvedIntegration): Promise<void> 
     }
     case "seerr": {
       if (body.action === "request") return requestMedia(c, body.mediaType!, body.mediaId!);
+      if (body.action === "approve" && body.server !== undefined) return approveRequestTo(c, body.id!, { server: body.server, profile: body.profile! });
       if (body.action === "approve") return approveRequest(c, body.id!);
       return declineRequest(c, body.id!);
     }
@@ -133,6 +139,10 @@ export async function POST(request: NextRequest) {
   const body = parsed.data;
   // Each Seerr verb carries what it acts on.
   if (body.service === "seerr" && (body.action === "request" ? !body.mediaType || !body.mediaId : body.id === undefined)) {
+    return NextResponse.json({ error: "Bad request" }, { status: 400 });
+  }
+  const chooses = body.service === "seerr" && (body.server !== undefined || body.profile !== undefined);
+  if (chooses && (body.action !== "approve" || body.server === undefined || body.profile === undefined)) {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }
 

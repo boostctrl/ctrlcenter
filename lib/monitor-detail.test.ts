@@ -296,6 +296,28 @@ describe("an integration's alerts, on its page", () => {
   });
 });
 
+// #985: only who may approve is told of Seerr's servers, as last read too.
+describe("a Seerr's servers, on its page", () => {
+  it("are there for who may approve, and no trace of them for anyone else", async () => {
+    vi.unstubAllGlobals();
+    const services = await startFakeServices();
+    try {
+      const page = async (allowActions: boolean, mayAct: boolean) =>
+        JSON.stringify((await getServiceDetail("ours", [integrationSchema.parse({ id: "ours", type: "seerr", url: `${services.base}/seerr`, apiKey: FAKE_KEY, allowActions })], mayAct))!.data);
+      const names = /Radarr|Sonarr|Ultra-HD|choose/;
+      expect(await page(true, true)).toMatch(names);
+      expect(await page(true, false)).not.toMatch(names);
+      expect(await page(false, true)).not.toMatch(names);
+      expect(await page(true, true)).toMatch(names);
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+      expect(await page(true, true)).toMatch(names);
+      expect(await page(true, false)).not.toMatch(names);
+    } finally {
+      await services.close();
+    }
+  });
+});
+
 describe("a lighter integration's page", () => {
   const gatus = (over: Partial<Integration> = {}) => integrationSchema.parse({ id: "checks", type: "gatus", url: "http://gatus.local:8080", ...over });
   const page = (over?: Partial<Integration>) => getServiceDetail("checks", [gatus(over)], true, [{ name: "Gatus", url: "https://status.example.com" }]);

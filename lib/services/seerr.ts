@@ -11,6 +11,7 @@
 // follow-up movie/tv lookup (bounded by the list cap, failures tolerated).
 
 import {
+  ServiceError,
   linkBase,
   serviceBase,
   serviceRequest,
@@ -50,6 +51,16 @@ export type SeerrRequest = {
   // On the page only (#522): the title's poster, and its page in Seerr.
   poster?: string;
   href?: string;
+  // On the page only, and only for who may approve (#985, withoutServers):
+  // the server approving sends it to, or that it went to once approved, with
+  // the quality profile where Seerr names one.
+  server?: string;
+  profile?: string;
+  // Waiting, and approving it sends it nowhere: none of Seerr's servers is
+  // the default for its kind.
+  nowhere?: true;
+  // Waiting, and Seerr has servers of its kind to choose from.
+  choose?: true;
 };
 
 export type SeerrSnapshot = {
@@ -94,6 +105,15 @@ type RawRequest = {
   createdAt?: string;
   is4k?: boolean;
   seasons?: { seasonNumber?: number }[];
+  // Where it's to go, where that was chosen for it (null when not): for its
+  // server's defaults otherwise.
+  serverId?: number | null;
+  profileId?: number | null;
+  rootFolder?: string | null;
+  languageProfileId?: number | null;
+  tags?: number[] | null;
+  // The chosen profile's name: Jellyseerr's and Seerr's lists have it.
+  profileName?: string;
   media?: {
     tmdbId?: number;
     mediaType?: string;
@@ -101,6 +121,9 @@ type RawRequest = {
     // `status4k` the same of its 4K copy.
     status?: number;
     status4k?: number;
+    // The Radarr or Sonarr it's in, and that of its 4K copy.
+    serviceId?: number | null;
+    serviceId4k?: number | null;
   };
   requestedBy?: {
     displayName?: string;
@@ -169,6 +192,67 @@ export function mapSeerrRequest(raw: RawRequest, title: string): SeerrRequest {
   };
 }
 
+// --- Where a request goes (#985) ---
+//
+// Seerr sends an approved request to one of the Radarrs or Sonarrs it has:
+// the one chosen for the request, or else the default for its kind (a film or
+// a series, 4K or not). Its `/service` endpoints name them to any account,
+// without their addresses or keys. Read in Overseerr 1.35.0, Jellyseerr 2.7.3
+// and Seerr 3.5.2, whose lists are the same.
+export type RawServer = {
+  id?: number;
+  name?: string;
+  is4k?: boolean;
+  isDefault?: boolean;
+  activeProfileId?: number;
+  // A Sonarr's for anime, where it has one of its own.
+  activeAnimeProfileId?: number;
+};
+type RawServerDetails = { server?: RawServer; profiles?: { id?: number; name?: string }[] };
+
+const serviceOf = (raw: RawRequest) => (raw.type === "tv" ? "sonarr" : "radarr");
+// Those a request can go to: a 4K one only to a 4K server, and the rest to
+// the others.
+const ofItsKind = (raw: RawRequest, servers: RawServer[]) => servers.filter((s) => (s.is4k === true) === (raw.is4k === true));
+// The server chosen for it, by whoever asked or in Seerr.
+const chosenOf = (raw: RawRequest) => (typeof raw.serverId === "number" && raw.serverId >= 0 ? raw.serverId : null);
+
+// What a row says of it. Nothing where Seerr doesn't say: a server chosen that
+// it no longer has, or of the other kind, goes to the default in one version
+// and as chosen in another.
+export function whereTo(raw: RawRequest, servers: RawServer[]): Pick<SeerrRequest, "server" | "profile" | "nowhere" | "choose"> {
+  if (servers.length === 0) return {};
+  const kind = ofItsKind(raw, servers);
+  const chosen = chosenOf(raw);
+  const named = (s: RawServer | undefined) => {
+    const name = s?.name?.trim();
+    const profile = s && s.id === chosen ? raw.profileName?.trim() : "";
+    return name ? { server: name, ...(profile ? { profile } : {}) } : {};
+  };
+  const status = requestStatus(raw);
+  if (status === "pending") {
+    const choose = kind.length > 0 ? { choose: true as const } : {};
+    if (chosen !== null) return { ...named(kind.find((s) => s.id === chosen)), ...choose };
+    const usual = kind.find((s) => s.isDefault === true);
+    return usual ? { ...named(usual), ...choose } : { nowhere: true, ...choose };
+  }
+  // One that failed didn't get there.
+  if (status === "declined" || status === "failed") return {};
+  const holds = raw.is4k === true ? raw.media?.serviceId4k : raw.media?.serviceId;
+  return named(kind.find((s) => s.id === chosen) ?? servers.find((s) => s.id === holds));
+}
+
+// The page's requests for who may not approve them, without what names Seerr's
+// servers: only who may choose one is told of them.
+export function withoutServers(d: SeerrDetail): SeerrDetail {
+  const plain = (r: SeerrRequest): SeerrRequest => {
+    const { server: _server, profile: _profile, nowhere: _nowhere, choose: _choose, ...rest } = r;
+    void [_server, _profile, _nowhere, _choose];
+    return rest;
+  };
+  return { ...d, requests: d.requests.map(plain), waiting: d.waiting.map(plain) };
+}
+
 // Seerr answers 403 to a bad API key.
 const KEY_ERRORS = { 403: "Invalid API key" };
 
@@ -215,6 +299,11 @@ async function readCount(cfg: SeerrConfig): Promise<RawCount> {
   return count;
 }
 
+async function readServers(cfg: SeerrConfig, service: "radarr" | "sonarr"): Promise<RawServer[]> {
+  const list = await seerrJson<RawServer[] | null>(cfg, `/api/v1/service/${service}`);
+  return Array.isArray(list) ? list.filter((s) => typeof s?.id === "number") : [];
+}
+
 export async function getSeerrSnapshot(cfg: SeerrConfig): Promise<SeerrSnapshot> {
   const [count, page] = await Promise.all([
     readCount(cfg),
@@ -239,14 +328,21 @@ export async function getSeerrSnapshot(cfg: SeerrConfig): Promise<SeerrSnapshot>
 
 // The page's read (#511). One title lookup per media, however many of the
 // requests shown name it.
-export async function getSeerrDetail(cfg: SeerrConfig): Promise<SeerrDetail> {
-  const [count, page, pending] = await Promise.all([
+//
+// With `servers`, where each request goes or went, for the page: one that
+// can't be read (a proxy that lets only some of Seerr's API through) leaves
+// the rows without, and approving as it is.
+export async function getSeerrDetail(cfg: SeerrConfig, { servers = false }: { servers?: boolean } = {}): Promise<SeerrDetail> {
+  const serversOf = (service: "radarr" | "sonarr") => (servers ? readServers(cfg, service).catch(() => []) : []);
+  const [count, page, pending, radarrs, sonarrs] = await Promise.all([
     readCount(cfg),
     seerrJson<RawRequestPage>(cfg, `/api/v1/request?take=${SEERR_DETAIL_RECENT}&skip=0&sort=added`),
     seerrJson<RawRequestPage>(
       cfg,
       `/api/v1/request?take=${SEERR_DETAIL_WAITING}&skip=0&sort=added&filter=pending`
     ),
+    serversOf("radarr"),
+    serversOf("sonarr"),
   ]);
   const base = linkBase(cfg);
   const media = new Map<string, Promise<{ title: string; poster?: string }>>();
@@ -265,6 +361,7 @@ export async function getSeerrDetail(cfg: SeerrConfig): Promise<SeerrDetail> {
         const tmdbId = raw.media?.tmdbId;
         return {
           ...mapSeerrRequest(raw, title),
+          ...whereTo(raw, raw.type === "tv" ? sonarrs : radarrs),
           ...(poster ? { poster } : {}),
           ...(typeof tmdbId === "number" ? { href: `${base}/${raw.type === "tv" ? "tv" : "movie"}/${tmdbId}` } : {}),
         };
@@ -299,8 +396,10 @@ async function seerrAction(cfg: SeerrConfig, path: string): Promise<void> {
     method: "POST",
     headers: { "X-Api-Key": cfg.apiKey },
   });
-  throwForStatus(res, KEY_ERRORS);
+  // Seerr's own answer to a second approval, since 3.5.
+  throwForStatus(res, { ...KEY_ERRORS, 409: NOT_WAITING });
 }
+const NOT_WAITING = "it's no longer waiting for approval";
 
 export function approveRequest(cfg: SeerrConfig, id: number): Promise<void> {
   return seerrAction(cfg, `/api/v1/request/${id}/approve`);
@@ -308,6 +407,127 @@ export function approveRequest(cfg: SeerrConfig, id: number): Promise<void> {
 
 export function declineRequest(cfg: SeerrConfig, id: number): Promise<void> {
   return seerrAction(cfg, `/api/v1/request/${id}/decline`);
+}
+
+// --- Approving to a server of one's own choosing (#985) ---
+//
+// Seerr's approve takes no choice: its own page changes the waiting request
+// (PUT /request/{id}) and then approves it, and so does this. What's offered,
+// and what's accepted, is what Seerr has for that request, asked again each
+// time.
+export type SeerrChoice = { server: number; profile: number };
+export type SeerrChoices = {
+  servers: { id: number; name: string; usual?: true }[];
+  // The one whose profiles these are, and which is picked for it as it stands.
+  server: number;
+  // Null when Seerr couldn't read them from that server.
+  profiles: { id: number; name: string; usual?: true }[] | null;
+  profile: number | null;
+};
+
+const NO_SUCH_SERVER = "Seerr doesn't offer that server for it";
+
+async function readWaiting(cfg: SeerrConfig, id: number): Promise<RawRequest> {
+  const raw = await seerrJson<RawRequest | null>(cfg, `/api/v1/request/${id}`);
+  if (typeof raw?.id !== "number") throw notTheService("Seerr");
+  if (raw.status !== 1) throw new ServiceError(NOT_WAITING);
+  return raw;
+}
+
+// The server it goes to as it stands, where Seerr says.
+const goesTo = (raw: RawRequest, kind: RawServer[]) => {
+  const chosen = chosenOf(raw);
+  return kind.find((s) => (chosen === null ? s.isDefault === true : s.id === chosen));
+};
+
+// A server's quality profiles, which Seerr asks the Radarr or Sonarr for.
+async function readProfiles(cfg: SeerrConfig, raw: RawRequest, server: number) {
+  const { profiles } = await seerrJson<RawServerDetails>(cfg, `/api/v1/service/${serviceOf(raw)}/${server}`);
+  return (Array.isArray(profiles) ? profiles : []).flatMap((p) =>
+    typeof p?.id === "number" && typeof p.name === "string" ? [{ id: p.id, name: p.name.trim() || `#${p.id}` }] : []
+  );
+}
+
+// TMDB's keyword for anime, which Seerr goes by to pick a Sonarr's profile
+// for it. Not known, it's taken for any other series.
+const ANIME = 210024;
+async function isAnime(cfg: SeerrConfig, raw: RawRequest): Promise<boolean> {
+  if (raw.type !== "tv" || typeof raw.media?.tmdbId !== "number") return false;
+  const show = await seerrJson<{ keywords?: { id?: number }[] }>(cfg, `/api/v1/tv/${raw.media.tmdbId}`).catch(() => null);
+  return Array.isArray(show?.keywords) && show.keywords.some((k) => k?.id === ANIME);
+}
+
+// What a waiting request can be sent to: every server of its kind, and the
+// profiles of `server`, or of the one it goes to as it stands.
+export async function getSeerrChoices(cfg: SeerrConfig, id: number, server?: number): Promise<SeerrChoices> {
+  const raw = await readWaiting(cfg, id);
+  const kind = ofItsKind(raw, await readServers(cfg, serviceOf(raw)));
+  const now = goesTo(raw, kind);
+  const at = server === undefined ? (now ?? kind[0]) : kind.find((s) => s.id === server);
+  if (!at) throw new ServiceError(server === undefined ? "Seerr has no server for it" : NO_SUCH_SERVER);
+  const [profiles, anime] = await Promise.all([
+    readProfiles(cfg, raw, at.id!).catch((e) => {
+      if (e instanceof ServiceError) return null;
+      throw e;
+    }),
+    isAnime(cfg, raw),
+  ]);
+  const usual = (anime && at.activeAnimeProfileId) || at.activeProfileId;
+  const has = (p: number | null | undefined) => profiles?.some((x) => x.id === p) === true;
+  // The profile it was asked for in, or that a rule of Seerr's gave it.
+  const asked = at.id === now?.id && has(raw.profileId) ? raw.profileId! : null;
+  return {
+    servers: kind.map((s) => ({ id: s.id!, name: s.name?.trim() || `#${s.id}`, ...(s.isDefault === true ? { usual: true as const } : {}) })),
+    server: at.id!,
+    profiles: profiles && profiles.map((p) => ({ ...p, ...(p.id === usual ? { usual: true as const } : {}) })).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })),
+    profile: asked ?? (has(usual) ? usual! : (profiles?.[0]?.id ?? null)),
+  };
+}
+
+// How often, and how far apart, a change is looked for before it's taken as
+// not made: Overseerr and Jellyseerr answer for a film before they've saved it.
+const KEPT_TRIES = 6;
+const KEPT_WAIT_MS = 250;
+
+export async function approveRequestTo(cfg: SeerrConfig, id: number, choice: SeerrChoice): Promise<void> {
+  const raw = await readWaiting(cfg, id);
+  const kind = ofItsKind(raw, await readServers(cfg, serviceOf(raw)));
+  if (!kind.some((s) => s.id === choice.server)) throw new ServiceError(NO_SUCH_SERVER);
+  const profiles = await readProfiles(cfg, raw, choice.server);
+  if (!profiles.some((p) => p.id === choice.profile)) throw new ServiceError("that server has no such quality profile");
+  // Its folder, language and tags are the server's own, so they go with it
+  // only where that stays the same. "" and 0 (its schema has no null) and
+  // null tags are Seerr's defaults for the server, an anime's among them.
+  const stays = goesTo(raw, kind)?.id === choice.server;
+  const { res, text } = await serviceRequest(`${serviceBase(cfg.url)}/api/v1/request/${id}`, {
+    method: "PUT",
+    headers: { "X-Api-Key": cfg.apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mediaType: raw.type === "tv" ? "tv" : "movie",
+      serverId: choice.server,
+      profileId: choice.profile,
+      rootFolder: (stays && raw.rootFolder) || "",
+      tags: stays ? (raw.tags ?? null) : null,
+      ...(raw.type === "tv"
+        ? {
+            languageProfileId: (stays && raw.languageProfileId) || 0,
+            seasons: (raw.seasons ?? []).flatMap((s) => (typeof s?.seasonNumber === "number" ? [s.seasonNumber] : [])),
+          }
+        : {}),
+    }),
+  });
+  // Seerr counts a series' seasons against its requester's quota again.
+  if (res.status === 403 && /quota/i.test(text)) throw new ServiceError("whoever asked for it is over their quota in Seerr");
+  throwForStatus(res, { ...KEY_ERRORS, 409: NOT_WAITING });
+  // Its answer is the change as asked for, so what it kept is read back: one
+  // it didn't would be approved to wherever it was going before.
+  for (let tries = 1; ; tries++) {
+    const kept = await readWaiting(cfg, id);
+    if (kept.serverId === choice.server && kept.profileId === choice.profile) break;
+    if (tries === KEPT_TRIES) throw new ServiceError("it didn't keep the server and profile, so it wasn't approved");
+    await new Promise((r) => setTimeout(r, KEPT_WAIT_MS));
+  }
+  await approveRequest(cfg, id);
 }
 
 // --- Requesting from the command palette (#546) ---

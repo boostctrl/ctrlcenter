@@ -185,7 +185,7 @@ export const SERVICES: {
   },
   seerr: {
     snapshot: (cfg) => getSeerrSnapshot(cfg),
-    detail: (cfg) => getSeerrDetail(cfg),
+    detail: (cfg) => getSeerrDetail(cfg, { servers: true }),
     probe: ({ url, apiKey }) => probeSeerr({ url, apiKey }),
   },
   portainer: {
