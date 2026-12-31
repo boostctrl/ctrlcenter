@@ -32,6 +32,11 @@ describe("cellSizing", () => {
     expect(scrolls).toBe(true);
   });
 
+  // #1416: centered, it ran over the cards above and below it.
+  it("gives an API card the same, so what doesn't fit is a scroll away", () => {
+    expect(cellSizing({ type: "api", height: 80 })).toEqual({ className: "widget-sized lg:h-[var(--widget-height)] widget-low-wide widget-least-wide", style: { "--widget-height": "80px" }, scrolls: true });
+  });
+
   it("centers the others in the height inside a clip box that stands off the cell (#354)", () => {
     const { className, style, clip } = cellSizing({ type: "headerCard", height: 160 });
     expect(className).toContain("widget-centered");
@@ -68,7 +73,7 @@ describe("cellSizing", () => {
   it("says which cards keep a height on a small screen", () => {
     const status = newInstance("status", "s");
     expect((["apps", "notes", "calendar"] as const).map((t) => sizedOnPhones(t))).toEqual([true, true, true]);
-    expect((["greeting", "headerCard", "weather", "sky"] as const).map((t) => sizedOnPhones(t))).toEqual([false, false, false, false]);
+    expect((["greeting", "headerCard", "weather", "sky", "api"] as const).map((t) => sizedOnPhones(t))).toEqual([false, false, false, false, false]);
     expect([sizedOnPhones("status", status), sizedOnPhones("status", { ...status, view: "list" })]).toEqual([false, true]);
   });
 

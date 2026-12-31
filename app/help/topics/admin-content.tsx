@@ -878,9 +878,9 @@ export function Boards() {
             card or the app grid, fading it at the edge there&apos;s more
             past, with a small arrow on that edge. A wall screen says there how
             many more there are. A phone keeps the height of a card that
-            scrolls, but for one of apps or bookmarks that needs less; one like
-            the greeting is as tall there as what&apos;s
-            in it, so the editor offers it no height.
+            scrolls, but for one of apps or bookmarks that needs less; the
+            greeting, the header, the weather or an API card is as tall there
+            as what&apos;s in it, so the editor offers it no height.
           </li>
           <li>
             <strong>The More menu</strong> in a card&apos;s toolbar has{" "}

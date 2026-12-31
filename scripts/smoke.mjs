@@ -4545,19 +4545,20 @@ async function sizedCells(ctx) {
 }
 
 // Cards at the least height there is keep to it (#1500), on a phone, on a
-// narrow one with larger text, and on a desktop, where the sky's has one too:
-// a card's own padding ran over the one under it, by more where there's a link
-// beside its title, which is a finger's 44px on a phone and has to stay so.
+// narrow one with larger text, and on a desktop, where the sky's and an API
+// card (#1416) have one too: a card's own padding ran over the one under it, by
+// more where there's a link beside its title, which is a finger's 44px on a
+// phone and has to stay so.
 async function lowCards(ctx) {
   const page = await ctx.newPage();
   const put = (path, data) => ctx.request.put(`${base}${path}`, { headers: { Origin: base }, data });
   try {
-    const ids = ["hall-news", "hall-week", "rules", "skies"];
+    const ids = ["hall-news", "hall-week", "rules", "skies", "health-api"];
     const made = await put("/api/boards", { upsert: [{ id: "smoke-low", name: "Low cards", visibility: "public" }] });
     const placed = await put("/api/boards/smoke-low/layout", { sections: ids.map((widget) => ({ widget, span: 12, height: 80 })) });
     if (!made.ok() || !placed.ok()) throw new Error(`making its board failed: HTTP ${made.status()} and ${placed.status()}`);
     await page.goto(`${base}/b/smoke-low`);
-    for (const [width, text, linked, of] of [[390, 100, 2, 3], [320, 125, 2, 3], [1440, 100, 3, 4]]) {
+    for (const [width, text, linked, of] of [[390, 100, 2, 3], [320, 125, 2, 3], [1440, 100, 3, 5]]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate((text) => (document.documentElement.style.fontSize = `${text}%`), text);
       const cards = () =>

@@ -1,3 +1,4 @@
+import CardScroll from "./CardScroll";
 import SectionTitle from "../SectionTitle";
 import type { ApiResult, ApiRow, ApiTone } from "@/lib/api-widget";
 import { sayError } from "@/lib/service-errors";
@@ -24,42 +25,46 @@ export default function ApiWidget({
   return (
     <section>
       {showTitle && <SectionTitle>{title}</SectionTitle>}
-      <div className="glass-card flex min-h-[6rem] flex-col justify-center gap-2 px-5 py-4">
-        {!view ? (
-          // What it means, as an integration's page says it: "HTTP 404" alone
-          // was no help (#1335). An admin's; a visitor is told less.
-          <p className={`text-sm ${error ? "text-ink-70" : "text-ink-55"}`}>{error ? sayError(error) : "No data"}</p>
-        ) : view.display === "stat" ? (
-          <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-            <span className={`text-3xl font-bold tabular-nums ${TONE[view.tone]}`}>
-              {view.value}
-              {view.unit && <span className="ml-1 text-base font-medium text-ink-55">{view.unit}</span>}
-            </span>
-            {view.label && <span className="text-sm text-ink-55">{view.label}</span>}
-          </div>
-        ) : view.display === "gauge" ? (
-          <div className="flex items-center gap-4">
-            <Ring ratio={view.ratio} tone={view.tone} />
+      {/* The least height is the content's on a small screen, as a card with a
+          height on a large one has no other there (sizing.ts). */}
+      <div className="glass-card flex min-h-[6rem] flex-col px-5 py-4 [--scroll-pad:1rem]">
+        <CardScroll className="flex min-h-15.5 flex-col justify-center gap-2 off-tablet:min-h-0">
+          {!view ? (
+            // What it means, as an integration's page says it: "HTTP 404" alone
+            // was no help (#1335). An admin's; a visitor is told less.
+            <p className={`text-sm ${error ? "text-ink-70" : "text-ink-55"}`}>{error ? sayError(error) : "No data"}</p>
+          ) : view.display === "stat" ? (
             <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-              <span className={`text-2xl font-bold tabular-nums ${TONE[view.tone]}`}>
+              <span className={`text-3xl font-bold tabular-nums ${TONE[view.tone]}`}>
                 {view.value}
-                {view.unit && <span className="ml-1 text-sm font-medium text-ink-55">{view.unit}</span>}
+                {view.unit && <span className="ml-1 text-base font-medium text-ink-55">{view.unit}</span>}
               </span>
               {view.label && <span className="text-sm text-ink-55">{view.label}</span>}
             </div>
-          </div>
-        ) : view.rows.length === 0 ? (
-          <p className="text-sm text-ink-55">Nothing to list.</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-fg/10">
-            {view.rows.map((row, i) => (
-              <li key={i} className="py-1.5">
-                <ApiRowLine {...row} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {view && error && <p className="text-xs text-ink-45">Showing the last good data — {error}</p>}
+          ) : view.display === "gauge" ? (
+            <div className="flex items-center gap-4">
+              <Ring ratio={view.ratio} tone={view.tone} />
+              <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+                <span className={`text-2xl font-bold tabular-nums ${TONE[view.tone]}`}>
+                  {view.value}
+                  {view.unit && <span className="ml-1 text-sm font-medium text-ink-55">{view.unit}</span>}
+                </span>
+                {view.label && <span className="text-sm text-ink-55">{view.label}</span>}
+              </div>
+            </div>
+          ) : view.rows.length === 0 ? (
+            <p className="text-sm text-ink-55">Nothing to list.</p>
+          ) : (
+            <ul data-rows className="flex flex-col divide-y divide-fg/10">
+              {view.rows.map((row, i) => (
+                <li key={i} className="py-1.5">
+                  <ApiRowLine {...row} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {view && error && <p className="text-xs text-ink-45">Showing the last good data — {error}</p>}
+        </CardScroll>
       </div>
     </section>
   );

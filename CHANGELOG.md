@@ -87,6 +87,7 @@ here.
 - **Three warnings are amber, as the rest are** (#1521): a change that hasn't reached your account, in *My account*, and an Applications card whose filter finds no app. They were as gray as the words beside them.
 - **An app or a bookmark that no card shows says so** (#1521), and what to do about it: as you add it, by its *Group* in the editor, and on its row. One added with no group could be on no board, without a word.
 - **A long text on an API card stays in its card** (#1416), beside its label, at every width. It ran out under the next card, and a phone's page slid sideways.
+- **An API card keeps to the height you give it** (#1416), the rest a scroll away. A short one ran over the cards above and below it, and a tall one left a gap.
 
 ### Security
 

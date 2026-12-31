@@ -250,6 +250,7 @@ export const WIDGET_DEFS = [
     least: 4,
     hidden: true,
     titled: true,
+    sized: true,
     noStock: true,
     empty:
       "No data yet: set its URL and fields in its settings, and check them with Test.",
