@@ -111,7 +111,8 @@ keep the surrounding deployment safe.
   **Test connection** against a different URL uses just what's typed in the
   form, and changing the saved one — or an API widget's request, a
   calendar's address or an email channel's mail server — asks you to
-  confirm it's you. `${ADMIN_PASSWORD}` and `${SESSION_SECRET}` never expand.
+  confirm it's you. `${ADMIN_PASSWORD}`, `${SESSION_SECRET}`, `${CONFIG_KEY}`
+  and `${CONFIG_KEY_PREVIOUS}` never expand.
   A service that redirects to another host gets an error, not the
   credential: only a redirect on the same host (or an upgrade to https)
   is followed.

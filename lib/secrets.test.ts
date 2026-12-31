@@ -49,13 +49,13 @@ describe("expandEnvRefs", () => {
 
   it("never expands the app's own credentials (#378)", () => {
     process.env.CTRLCENTER_TEST_KEY = "k3y";
-    const env = { ADMIN_PASSWORD: process.env.ADMIN_PASSWORD, SESSION_SECRET: process.env.SESSION_SECRET };
-    process.env.ADMIN_PASSWORD = "hunter2";
-    process.env.SESSION_SECRET = "signing-key";
+    const env = Object.fromEntries(["ADMIN_PASSWORD", "SESSION_SECRET", "CONFIG_KEY", "CONFIG_KEY_PREVIOUS"].map((k) => [k, process.env[k]]));
+    for (const k of Object.keys(env)) process.env[k] = "the-apps-own";
     try {
       expect(expandEnvRefs("https://x.example/?p=${ADMIN_PASSWORD}&s=${SESSION_SECRET}&k=${CTRLCENTER_TEST_KEY}")).toBe(
         "https://x.example/?p=&s=&k=k3y"
       );
+      for (const k of Object.keys(env)) expect(expandEnvRefs(`x\${${k}}`), k).toBe("x");
     } finally {
       for (const [k, v] of Object.entries(env)) {
         if (v === undefined) delete process.env[k];

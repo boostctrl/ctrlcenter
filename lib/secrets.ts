@@ -18,10 +18,11 @@ export function resolveSecret(envName: string, stored: string): string {
 // withoutEnvSecrets every reference expands to "", so a probe of a typed-in
 // URL can't be handed one.
 const ENV_REF = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
-// The app's own credentials are never a service's (#378): the admin password
-// and the cookie-signing secret always expand to "", so no widget or
-// integration can carry them to the host it calls.
-const RESERVED_ENV = new Set(["ADMIN_PASSWORD", "SESSION_SECRET"]);
+// The app's own credentials are never a service's (#378): the admin password,
+// the cookie-signing secret and the key config.yaml's secrets are encrypted
+// with, or were, always expand to "", so no widget or integration can carry
+// them to the host it calls.
+const RESERVED_ENV = new Set(["ADMIN_PASSWORD", "SESSION_SECRET", "CONFIG_KEY", "CONFIG_KEY_PREVIOUS"]);
 export function expandEnvRefs(value: string): string {
   if (!value.includes("${")) return value;
   const off = envSecretsOff.getStore();

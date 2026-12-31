@@ -70,7 +70,7 @@ JELLYFIN_KEY=0123456789abcdef
 
 *Test connection*, the service's card and its page name a variable that isn't set. For an address that isn't saved yet no variable is read, so save it first, then test it.
 
-An API widget's address and headers can use them too. `ADMIN_PASSWORD` and `SESSION_SECRET` can't be used this way.
+An API widget's address and headers can use them too. `ADMIN_PASSWORD`, `SESSION_SECRET`, `CONFIG_KEY` and `CONFIG_KEY_PREVIOUS` can't be used this way.
 
 ## Names from before 3.0
 
