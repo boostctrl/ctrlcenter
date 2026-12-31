@@ -205,6 +205,7 @@ here.
 - **A feed or a calendar that sends CtrlCenter on to another host** is followed onto your network only from an address on it: a private one, Tailscale's, or a name only a network has.
 - **An address with a name and password in it** is said to be that, where an integration, a calendar, a feed, an app's check, an alert channel or a webhook button can't use it. It said only that nothing answered.
 - **Importing a backup without secrets** fills a stored password in only where the file has the service at the address it's at now, and names those to enter again.
+- **A new group's name isn't lost when you reload as you type it** (#1532), in an app's or a bookmark's editor.
 
 ### Security
 

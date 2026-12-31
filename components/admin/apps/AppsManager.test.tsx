@@ -100,6 +100,7 @@ let iconAnswer: (names: string[]) => Response | Promise<Response>;
 let broughtIntoView: string[];
 beforeEach(() => {
   sent = [];
+  window.sessionStorage.clear();
   // jsdom has no decode(): each icon loads.
   Object.defineProperty(HTMLImageElement.prototype, "decode", { value: () => Promise.resolve(), configurable: true });
   icons = {};
@@ -1783,6 +1784,22 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
       expect(puts()[2].body).toMatchObject({ name: "Files", was: { name: "NAS!" } });
       await within(editor).findByText("Saved");
       expect(within(editor).queryByRole("alert")).toBeNull();
+    });
+
+    it("has the new group whose name was being typed", async () => {
+      const user = userEvent.setup();
+      const editor = await open(user, "NAS");
+      respond = () => new Promise(() => {});
+      await user.selectOptions(within(editor).getByLabelText("Group"), "New group…");
+      // Not named yet, it stays in the one it's in.
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      await user.type(within(editor).getByLabelText("New group's name"), "Storage");
+      expect(puts()).toEqual([]);
+      const leaves = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(leaves);
+      expect(leaves.defaultPrevented).toBe(false);
+      await waitFor(() => expect(puts()).toHaveLength(1));
+      expect(puts()[0].body).toMatchObject({ groupName: "Storage", was: { name: "NAS" } });
     });
 
     it("says so where it was refused, once", async () => {

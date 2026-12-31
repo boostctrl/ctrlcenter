@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Group } from "@/lib/schema";
 import AudiencePicker from "../AudiencePicker";
 import { visibilityLevel, withLevel, type Visibility } from "./visibility";
@@ -43,6 +43,23 @@ export function GroupField({
     const name = typed.trim();
     if (name !== value) onChange(name);
   };
+  // The page going away leaves the field too (#1532): the name goes with what
+  // the editor stores then, so this is heard before the editor's own.
+  const leaving = useRef<() => unknown>(commit);
+  useEffect(() => {
+    // With none typed yet, it stays in the group it's in.
+    leaving.current = () => typed.trim() && commit();
+  });
+  useEffect(() => {
+    if (!naming) return;
+    const left = () => leaving.current();
+    window.addEventListener("beforeunload", left, true);
+    window.addEventListener("pagehide", left, true);
+    return () => {
+      window.removeEventListener("beforeunload", left, true);
+      window.removeEventListener("pagehide", left, true);
+    };
+  }, [naming]);
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={fieldLabelClasses}>
