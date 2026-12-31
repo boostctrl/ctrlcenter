@@ -72,6 +72,24 @@ describe("a Gluetun's detail (#205)", () => {
     });
   });
 
+  // #802: read for this page alone, and the page is there without it.
+  it("has the port that qBittorrent listens on, where it says", async () => {
+    const listensOn = async () => {
+      const d = await getServiceDetail("vpn", list(), false);
+      return d?.service === "gluetun" ? d.data?.guarding?.listensOn : undefined;
+    };
+    expect(await listensOn()).toBeNull();
+    const answer = globalThis.fetch;
+    const settings = vi.fn(() => new Response(JSON.stringify({ listen_port: 6881, proxy_password: "secret" })));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => (String(input) === "http://qb.local:8080/api/v2/app/preferences" ? settings() : answer(input))));
+    expect(await listensOn()).toBe(6881);
+    expect(settings).toHaveBeenCalledTimes(1);
+    // Neither its card nor qBittorrent's own page asks.
+    await getMonitorSnapshot(list(), false);
+    await getServiceDetail("qb", list(), false);
+    expect(settings).toHaveBeenCalledTimes(1);
+  });
+
   it("follows the choice of which one runs behind it, or none", async () => {
     const second = await getServiceDetail("vpn", list({ guards: "qb-2" }), false);
     expect(second?.service === "gluetun" && second.data?.guarding).toMatchObject({ id: "qb-2", label: "qBittorrent 2", address: { v4: "198.51.100.7" } });

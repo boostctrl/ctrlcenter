@@ -1021,6 +1021,15 @@ export function Integrations() {
           counts while data is moving.
         </P>
         <P>
+          Its page also compares the port the VPN forwards with the one
+          qBittorrent listens on. When they differ, others can&apos;t connect
+          to it, so downloads can be slower and less is shared: set{" "}
+          <strong>Port used for incoming connections</strong>, in
+          qBittorrent&apos;s options under <strong>Connection</strong>, to the
+          forwarded one. The VPN may forward another port the next time it
+          connects.
+        </P>
+        <P>
           Gluetun&apos;s control server listens on
           port 8000 and, since 3.40, answers only to a role in its auth
           config. CtrlCenter only reads; it never pauses a torrent or

@@ -3,6 +3,7 @@ import {
   applyMaindata,
   deleteTorrent,
   getQbittorrentDetail,
+  getQbittorrentPort,
   getQbittorrentSnapshot,
   pauseTorrent,
   probeQbittorrent,
@@ -278,6 +279,20 @@ describe("getQbittorrentSnapshot", () => {
     // Before 5.1 it says nothing; and only something that reads as an address is kept.
     expect(externalAddress({})).toBeNull();
     expect(externalAddress({ last_external_address_v4: "<script>", last_external_address_v6: "not an address" })).toBeNull();
+  });
+
+  // #802, for the Gluetun it runs behind.
+  it("reads the port it listens on, and nothing else of its settings", async () => {
+    const port = async (settings: unknown) => {
+      clearQbitState();
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL) => (String(input).endsWith("/api/v2/app/preferences") ? new Response(JSON.stringify(settings)) : okLogin()));
+      return getQbittorrentPort(CFG);
+    };
+    expect(await port({ listen_port: 6881, random_port: false, proxy_password: "secret" })).toBe(6881);
+    // One each time it starts: 5's 0, and 4.3's switch beside the last.
+    expect(await port({ listen_port: 0, random_port: true })).toBe("random");
+    expect(await port({ listen_port: 6881, random_port: true })).toBe("random");
+    for (const none of [{}, null, { listen_port: "6881" }, { listen_port: 70000 }]) expect(await port(none)).toBeNull();
   });
 
   it("names no more stalled downloads than its cap, counting them all", async () => {

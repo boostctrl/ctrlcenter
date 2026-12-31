@@ -707,7 +707,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     label: "Gluetun",
     credentials: "apiKey",
     intro:
-      "The VPN tunnel's status, where it comes out and the port it forwards, read-only, on its page. Beside a qBittorrent it stands guard: it says when torrents move while the tunnel is down, or from an address that isn't the VPN's.",
+      "The VPN tunnel's status, where it comes out and the port it forwards, read-only, on its page. Beside a qBittorrent it stands guard: it says when torrents move while the tunnel is down, or from an address that isn't the VPN's. It also says when qBittorrent listens on another port than the forwarded one.",
     urlLabel: "Control server URL",
     placeholder: "http://192.168.1.10:8000",
     keyHint:

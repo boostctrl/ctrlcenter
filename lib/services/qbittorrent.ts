@@ -590,6 +590,19 @@ export async function getQbittorrentSnapshot(
   return { downSpeed, upSpeed, counts, torrents: sorted.slice(0, TORRENT_LIST_CAP), stalled, errored, external };
 }
 
+// The port it listens on for other clients, for the Gluetun it runs behind
+// (#802): "random" when it picks one each time it starts, null when it doesn't
+// say. Its settings hold passwords too (its mail's, a proxy's), so the port
+// alone is taken from them.
+export async function getQbittorrentPort(cfg: QbittorrentConfig): Promise<number | "random" | null> {
+  const settings = parseJson<{ listen_port?: unknown; random_port?: unknown } | null>(
+    await qbitRequest(serviceBase(cfg.url), cfg, "/api/v2/app/preferences")
+  );
+  const port = settings?.listen_port;
+  if (settings?.random_port === true || port === 0) return "random";
+  return typeof port === "number" && Number.isInteger(port) && port > 0 && port < 65536 ? port : null;
+}
+
 // What of a long list the page gets, in its own order: the ones it's opened
 // for among them, as one that lost its files is finished, and sorted last.
 function listedOf(sorted: QbittorrentTorrent[]): QbittorrentTorrent[] {

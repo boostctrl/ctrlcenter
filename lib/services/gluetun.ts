@@ -38,6 +38,10 @@ export type GuardedClient = {
   // The address the internet sees it at, as qBittorrent last detected it
   // (5.1 and later); null when it doesn't say.
   address: { v4: string | null; v6: string | null } | null;
+  // On Gluetun's page, the port it listens on for other clients (#802):
+  // "random" when it picks one each time it starts, null when it couldn't be
+  // read. Absent elsewhere, as only the page asks.
+  listensOn?: number | "random" | null;
 };
 
 export type GluetunSnapshot = {
@@ -51,6 +55,8 @@ export type GluetunSnapshot = {
   location: string | null;
   // The port the provider forwards, when port forwarding is on.
   forwardedPort: number | null;
+  // All of them, where it forwards several.
+  forwardedPorts?: number[];
   // Attached by lib/monitor.ts when a qBittorrent runs behind this tunnel
   // and its own snapshot was read.
   guarding?: GuardedClient;
@@ -111,13 +117,16 @@ export function mapGluetun(status: unknown, ip: unknown, port: unknown): Gluetun
   const publicIp = text(where.public_ip) || null;
   const place = [text(where.city) || text(where.region), text(where.country)].filter(Boolean).join(", ");
   const p = (port ?? {}) as RawPort;
-  const forwarded = typeof p.port === "number" ? p.port : Array.isArray(p.ports) ? p.ports[0] : undefined;
+  // Gluetun answers 0 while no port is forwarded.
+  const ports = [...new Set([p.port, ...(Array.isArray(p.ports) ? p.ports : [])])].filter(
+    (n): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n < 65536
+  );
   return {
     tunnel,
     publicIp,
     location: publicIp && place ? place.slice(0, 80) : null,
-    // Gluetun answers 0 while no port is forwarded.
-    forwardedPort: typeof forwarded === "number" && Number.isInteger(forwarded) && forwarded > 0 && forwarded < 65536 ? forwarded : null,
+    forwardedPort: ports[0] ?? null,
+    ...(ports.length > 1 ? { forwardedPorts: ports.slice(0, 10) } : {}),
   };
 }
 

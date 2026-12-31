@@ -3147,6 +3147,9 @@ function handle(req, res, actions) {
     case "qbittorrent":
       if (bare === "/api/v2/sync/maindata") body = qbittorrentMaindata(actions);
       else if (bare === "/api/v2/app/version") body = "v5.0.4";
+      // Its own port, not the one the sample Gluetun forwards (#802), among
+      // settings with a password in them, as the real ones have.
+      else if (bare === "/api/v2/app/preferences") body = { listen_port: 6881, random_port: false, web_ui_port: 8080, proxy_password: "sample-proxy-password" };
       break;
     case "portainer":
       body = portainer(path);

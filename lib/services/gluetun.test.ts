@@ -93,6 +93,10 @@ describe("mapGluetun", () => {
 
   it("reads the forwarded port from either shape, and only a real port", () => {
     expect(mapGluetun({ status: "running" }, null, { ports: [5914, 5915] }).forwardedPort).toBe(5914);
+    // All of several, as 3.41 sends them beside the first (#802).
+    expect(mapGluetun({ status: "running" }, null, { port: 5914, ports: [5914, 5915] })).toMatchObject({ forwardedPort: 5914, forwardedPorts: [5914, 5915] });
+    expect(mapGluetun({ status: "running" }, null, { port: 5914, ports: [5914] })).not.toHaveProperty("forwardedPorts");
+    expect(mapGluetun({ status: "running" }, null, { port: 0, ports: [] }).forwardedPort).toBeNull();
     expect(mapGluetun({ status: "running" }, null, { port: 70000 }).forwardedPort).toBeNull();
     expect(mapGluetun({ status: "running" }, null, { port: "5914" }).forwardedPort).toBeNull();
   });

@@ -35,6 +35,18 @@ export function sameAddress(d: Pick<GluetunSnapshot, "publicIp" | "guarding">): 
   return other ? other === mine : null;
 }
 
+// Whether the client can be reached through the VPN (#802): the port it
+// listens on is one the provider forwards. Null when that isn't known: no
+// tunnel, no port forwarded, or a client that didn't say. Gluetun can send a
+// forwarded port on to another, and says not to for a torrent client, which
+// tells others the port it listens on.
+export function portReaches(d: Pick<GluetunSnapshot, "tunnel" | "forwardedPort" | "forwardedPorts" | "guarding">): boolean | null {
+  const port = d.guarding?.listensOn;
+  const forwarded = d.forwardedPorts ?? (d.forwardedPort === null ? [] : [d.forwardedPort]);
+  if (d.tunnel !== "running" || port === undefined || port === null || forwarded.length === 0) return null;
+  return port !== "random" && forwarded.includes(port);
+}
+
 export function guardVerdict(d: GluetunSnapshot): GuardVerdict {
   const client = d.guarding;
   const up = d.tunnel === "running";

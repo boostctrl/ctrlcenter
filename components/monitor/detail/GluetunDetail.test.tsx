@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import GluetunDetail from "./GluetunDetail";
-import type { GluetunSnapshot } from "@/lib/services/gluetun";
+import type { GluetunSnapshot, GuardedClient } from "@/lib/services/gluetun";
 
 const tunnel: GluetunSnapshot = { tunnel: "running", publicIp: "203.0.113.42", location: "Amsterdam, Netherlands", forwardedPort: null };
 
@@ -14,5 +14,48 @@ describe("Gluetun's page", () => {
     expect(screen.getByText("Unknown")).toBeTruthy();
     expect(screen.getByText("qBittorrent 2 can't be read just now")).toBeTruthy();
     expect(screen.getByText(/^qBittorrent 2 is set to run behind this tunnel, and can't be read just now/)).toBeTruthy();
+  });
+
+  // #802
+  const behind = (listensOn: GuardedClient["listensOn"], over: Partial<GluetunSnapshot> = {}): GluetunSnapshot => ({
+    ...tunnel,
+    forwardedPort: 51413,
+    guarding: { id: "qb", label: "qBittorrent", transferring: true, active: 2, address: { v4: "203.0.113.42", v6: null }, listensOn },
+    ...over,
+  });
+  const row = () => screen.getByText("The port it listens on").closest("li")!.textContent;
+
+  it("flags a qBittorrent that listens on another port than the one forwarded, and leaves its guard be", () => {
+    const { rerender } = render(<GluetunDetail data={behind(6881)} />);
+    screen.getByText("The VPN forwards 51413, and qBittorrent listens on 6881, so others can't connect to it. Set the port in its options, under Connection, to 51413.");
+    screen.getByRole("heading", { name: "Forwarded port" });
+    screen.getByText("qBittorrent listens on 6881");
+    screen.getByText("Holding");
+    expect(row()).toBe("The port it listens onNot the one the VPN forwards, 51413: others can't connect to it.6881");
+    rerender(<GluetunDetail data={behind("random")} />);
+    screen.getByText(/qBittorrent listens on another port each time it starts, so/);
+    // Exposed as well, both are said, the guard's first.
+    rerender(<GluetunDetail data={behind(6881, { publicIp: "198.51.100.7" })} />);
+    screen.getByRole("heading", { name: "Guard" });
+    expect(screen.queryByRole("heading", { name: "Forwarded port" })).toBeNull();
+    screen.getByText("Exposed");
+    screen.getByText(/Set the port in its options/);
+  });
+
+  it("says so when they're the same, and nothing is wrong where one isn't known", () => {
+    const { rerender } = render(<GluetunDetail data={behind(51413)} />);
+    screen.getByText("qBittorrent listens on it");
+    expect(row()).toBe("The port it listens onThe one the VPN forwards: others can connect to it.51413");
+    const fine = () => expect(screen.queryByText(/Set the port in its options/)).toBeNull();
+    fine();
+    rerender(<GluetunDetail data={behind(null)} />);
+    expect(row()).toBe("The port it listens onNot read just now: its settings didn't come back.—");
+    fine();
+    rerender(<GluetunDetail data={behind(6881, { forwardedPort: null })} />);
+    expect(row()).toBe("The port it listens onThe VPN forwards no port, so others can't connect to it.6881");
+    fine();
+    rerender(<GluetunDetail data={behind(6881, { tunnel: "stopped" })} />);
+    expect(row()).toBe("The port it listens onNot compared while the tunnel is down.6881");
+    fine();
   });
 });

@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { integrationPath } from "@/lib/admin-nav";
 import type { GluetunSnapshot } from "@/lib/services/gluetun";
-import { guardVerdict, sameAddress } from "@/lib/vpn-guard";
+import { guardVerdict, portReaches, sameAddress } from "@/lib/vpn-guard";
 import { List, Notices, Row, Section, Stat, StatGrid, type Tone } from "../kit";
 
 // Gluetun's page (#205), on the page kit (#508): whether the tunnel is up,
 // where it comes out and the port it forwards, and the guard: what the
 // qBittorrent behind it is doing, and whether it comes out at the VPN's
 // address. Torrents moving while the tunnel is down, or from another
-// address, lead the page.
+// address, lead the page. And whether the port it listens on is the one that's
+// forwarded (#802), as others can't connect to it otherwise: worth a look, and
+// nothing the guard is about.
 
 const LEVEL_TONE: Record<ReturnType<typeof guardVerdict>["level"], Tone> = { ok: "up", warn: "warn", bad: "down" };
 
@@ -20,18 +22,34 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
   const up = data.tunnel === "running";
   const same = sameAddress(data);
   const theirs = client?.address ? (client.address.v4 ?? client.address.v6) : null;
+  const reaches = portReaches(data);
+  const listens = client?.listensOn;
+  const forwards = (data.forwardedPorts ?? [data.forwardedPort]).filter((p) => p !== null).join(" or ");
 
   return (
     <div className="flex flex-col gap-6">
-      {verdict.level !== "ok" && (
-        <Section title="Guard" flush>
+      {(verdict.level !== "ok" || reaches === false) && (
+        <Section title={verdict.level !== "ok" ? "Guard" : "Forwarded port"} flush>
           <Notices
             items={[
-              {
-                tone: LEVEL_TONE[verdict.level],
-                label: verdict.unguarded ? "No VPN" : verdict.exposed ? "Exposed" : verdict.level === "bad" ? "Down" : "Check",
-                message: `${verdict.headline}. ${verdict.detail}`,
-              },
+              ...(verdict.level !== "ok"
+                ? [
+                    {
+                      tone: LEVEL_TONE[verdict.level],
+                      label: verdict.unguarded ? "No VPN" : verdict.exposed ? "Exposed" : verdict.level === "bad" ? "Down" : "Check",
+                      message: `${verdict.headline}. ${verdict.detail}`,
+                    },
+                  ]
+                : []),
+              ...(reaches === false
+                ? [
+                    {
+                      tone: "warn" as const,
+                      label: "Port",
+                      message: `The VPN forwards ${forwards}, and ${client?.label} listens on ${listens === "random" ? "another port each time it starts" : listens}, so others can't connect to it. Set the port in its options, under Connection, to ${forwards}.`,
+                    },
+                  ]
+                : []),
             ]}
           />
         </Section>
@@ -52,7 +70,16 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
         <Stat
           label="Forwarded port"
           value={data.forwardedPort ?? "—"}
-          hint={data.forwardedPort ? "Open to the internet through the VPN" : "No port is forwarded"}
+          tone={reaches === false ? "warn" : undefined}
+          hint={
+            !data.forwardedPort
+              ? "No port is forwarded"
+              : reaches === null
+                ? "Open to the internet through the VPN"
+                : reaches
+                  ? `${client?.label} listens on it`
+                  : `${client?.label} listens on ${listens === "random" ? "another" : listens}`
+          }
         />
         <Stat
           label="Guard"
@@ -112,6 +139,25 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
               }
               trailing={same === true ? "Match" : same === false ? "Mismatch" : "—"}
             />
+            {listens !== undefined && (
+              <Row
+                primary="The port it listens on"
+                secondary={
+                  listens === null
+                    ? "Not read just now: its settings didn't come back."
+                    : !up
+                      ? "Not compared while the tunnel is down."
+                      : reaches === null
+                        ? "The VPN forwards no port, so others can't connect to it."
+                        : reaches
+                          ? "The one the VPN forwards: others can connect to it."
+                          : `Not the one the VPN forwards, ${forwards}: others can't connect to it.`
+                }
+                trailing={
+                  <span className={reaches === false ? "text-status-warning" : undefined}>{listens === "random" ? "a random one" : (listens ?? "—")}</span>
+                }
+              />
+            )}
           </List>
         )}
       </Section>

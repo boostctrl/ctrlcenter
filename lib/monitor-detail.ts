@@ -22,6 +22,7 @@ import { resolveIntegration, signInOf } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
+import { getQbittorrentPort } from "./services/qbittorrent";
 import { withoutServers } from "./services/seerr";
 import { alertsStanding, type Standing } from "./integration-alerts";
 import { withLiteWhich, type LitePage, type LiteSnapshot } from "./services/lite";
@@ -195,7 +196,11 @@ export async function getServiceDetail(
     const client = behind ? guardedClient((await getMonitorSnapshot([behind], actionsEnabled))[0]) : null;
     // Named as the whole list names it ("qBittorrent 2").
     const label = behind ? integrationLabels(integrations)[behind.id] : "";
-    if (client) return { ...tunnel, guarding: { ...client, label } };
+    // And the port it listens on (#802), which only this page asks it for.
+    if (client && behind) {
+      const listensOn = await getQbittorrentPort(resolveIntegration(behind)).catch(() => null);
+      return { ...tunnel, guarding: { ...client, label, listensOn } };
+    }
     return behind && isServiceConfigured(behind) ? { ...tunnel, guardingUnread: label } : tunnel;
   };
   try {

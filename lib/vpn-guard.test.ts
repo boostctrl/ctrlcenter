@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { guardVerdict, sameAddress } from "./vpn-guard";
+import { guardVerdict, portReaches, sameAddress } from "./vpn-guard";
 import type { GluetunSnapshot, GuardedClient } from "./services/gluetun";
 
 // The VPN guard's verdict (#205): a qBittorrent that looks healthy while its
@@ -36,6 +36,30 @@ describe("sameAddress", () => {
     expect(sameAddress(snap({ publicIp: null, guarding: client() }))).toBeNull();
     // The client only knows its IPv6 address, the tunnel its IPv4 one.
     expect(sameAddress(snap({ guarding: client({ address: { v4: null, v6: "2001:db8::1" } }) }))).toBeNull();
+  });
+});
+
+// #802: the usual reason others can't connect to a torrent client.
+describe("portReaches", () => {
+  const port = (listensOn: GuardedClient["listensOn"], over: Partial<GluetunSnapshot> = {}) => portReaches(snap({ forwardedPort: 51413, guarding: client({ listensOn }), ...over }));
+
+  it("says whether the port it listens on is forwarded", () => {
+    expect(port(51413)).toBe(true);
+    expect(port(6881)).toBe(false);
+    expect(port("random")).toBe(false);
+    expect(port(5915, { forwardedPorts: [51413, 5915] })).toBe(true);
+  });
+
+  it("can't tell without both, or while the tunnel is down", () => {
+    expect(port(null)).toBeNull();
+    expect(port(undefined)).toBeNull();
+    expect(port(6881, { forwardedPort: null })).toBeNull();
+    expect(port(6881, { tunnel: "stopped" })).toBeNull();
+    expect(port(6881, { guarding: undefined })).toBeNull();
+  });
+
+  it("is nothing the guard is about", () => {
+    expect(guardVerdict(snap({ forwardedPort: 51413, guarding: client({ listensOn: 6881 }) })).level).toBe("ok");
   });
 });
 
