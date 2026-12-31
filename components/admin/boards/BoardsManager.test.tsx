@@ -45,6 +45,7 @@ const config = configSchema.parse({
 
 function mount(edit?: string, board?: string, boards = config.boards, at = edit, permissions?: { everyone: []; members: []; groups: Record<string, never> }, widgets = config.widgets) {
   if (at) window.history.replaceState(null, "", `/admin/boards?edit=${at}`);
+  else if (board && at === undefined) window.history.replaceState(null, "", `/admin/boards?board=${board}`);
   return render(
     <AdminShell
       initial={{
@@ -998,6 +999,38 @@ describe("Boards & widgets: the boards (#588)", () => {
     mount("notes", undefined, boards, "apps");
     await waitFor(() => expect(screen.getByRole("tab", { name: "Media" }).getAttribute("aria-selected")).toBe("true"));
     expect(editorOf("Edit Applications")).toBeTruthy();
+  });
+
+  // A reload went to the first one, whichever was open.
+  it("has the board that's open in the address, and no more in the browser's history", async () => {
+    const user = userEvent.setup();
+    mount();
+    const entries = window.history.length;
+    const at = () => window.location.pathname + window.location.search;
+    expect(at()).toBe("/admin/boards");
+    await user.click(screen.getByRole("tab", { name: "Media" }));
+    expect(at()).toBe("/admin/boards?board=media");
+    await user.click(screen.getByRole("tab", { name: "Home" }));
+    expect(at()).toBe("/admin/boards");
+    await user.click(screen.getByRole("tab", { name: "Media" }));
+    expect(window.history.length).toBe(entries);
+    // A widget opened there goes beside it: Home has this one too.
+    await user.click(document.querySelector<HTMLElement>('[data-row="apps"] [data-row-open]')!);
+    expect(at()).toBe("/admin/boards?board=media&edit=apps");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(at()).toBe("/admin/boards?board=media"));
+    // Another board from an open one, which goes Back over the entry it made.
+    await user.click(document.querySelector<HTMLElement>('[data-row="apps"] [data-row-open]')!);
+    await user.click(screen.getByRole("tab", { name: "Home" }));
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Home" }).getAttribute("aria-selected")).toBe("true"));
+    await waitFor(() => expect(at()).toBe("/admin/boards"));
+  });
+
+  it("comes Back to the board the address names, not the one first asked for", () => {
+    window.history.replaceState(null, "", "/admin/boards?board=media");
+    mount(undefined, "home", undefined, "");
+    expect(screen.getByRole("tab", { name: "Media" }).getAttribute("aria-selected")).toBe("true");
+    expect(window.location.search).toBe("?board=media");
   });
 
   it("makes a new board, which starts empty, and names it in its settings", async () => {

@@ -8,6 +8,7 @@ import { boardNote, nothingOnWall } from "@/lib/board-notes";
 import { isBlank } from "@/lib/board-rows";
 import { andList } from "@/lib/format";
 import { waitsForCards } from "@/lib/nav";
+import { replaceAddress } from "@/lib/replace-address";
 import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, placeChosen, type Board, type CardAudience, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
 import { MAX_AREAS, newAreaId } from "@/lib/areas";
@@ -72,6 +73,7 @@ const NOTHING: Partial<Record<WidgetType, string>> = {
   mediaFilms: MEDIA_PAGES,
 };
 
+const BASE = "/admin/boards";
 // The Section choice's own, which no section's id is.
 const NEW_SECTION = "+";
 // The keyboard to a part of the list, once what had it has gone from there.
@@ -90,20 +92,16 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
 
   const rowOn = (id: string, widget: string) => boards.some((b) => b.id === id && b.layout.sections.some((r) => r.widget === widget && !r.hidden));
   const showing = (widget: string) => boards.find((b) => rowOn(b.id, widget));
-  // The board named in the address; else, for a link to one widget, the
-  // first board that shows it; else the home board.
-  const [boardId, setBoardId] = useState(() => {
-    if (initialBoard && boards.some((b) => b.id === initialBoard)) return initialBoard;
-    return ((initialEdit && showing(initialEdit)) || boards[0]).id;
-  });
-  // Back to this page, the address names the widget last open on it, not the
-  // one the page was first opened for (#1374): on a board that has it.
+  // The board the address names; else, for a link to one widget, the first
+  // board that shows it; else the home board.
+  const boardOf = (named: string | null | undefined, edit: string | null | undefined) =>
+    (boards.find((b) => b.id === named) ?? (edit ? showing(edit) : undefined) ?? boards[0]).id;
+  const [boardId, setBoardId] = useState(() => boardOf(initialBoard, initialEdit));
+  // Back to this page, the address says which was last open on it, and the page
+  // comes as it was first asked for (#1374).
   useLayoutEffect(() => {
-    const named = initialEdit && editInAddress();
-    if (!named || named === initialEdit || rowOn(boardId, named)) return;
-    const on = showing(named);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- once, as the page opens
-    if (on) setBoardId(on.id);
+    setBoardId(boardOf(new URLSearchParams(window.location.search).get("board"), editInAddress()));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as the page opens
   }, []);
   const boardIndex = Math.max(0, boards.findIndex((b) => b.id === boardId));
@@ -124,8 +122,15 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   // Who the Media page's cards are for (#1202).
   const mediaCards = mediaCardAudiences(d.settings.media, d.integrations);
 
+  // The board that's open is in the address, so a reload stays on it (#1313),
+  // but for one it would open at anyway.
+  const addressOf = (edit: string | null) => {
+    const asks = new URLSearchParams({ ...(boardOf(null, edit) !== board.id && { board: board.id }), ...(edit !== null && { edit }) }).toString();
+    return asks ? `${BASE}?${asks}` : BASE;
+  };
   const editor = useItemEditor<WidgetInstance>({
-    basePath: "/admin/boards",
+    basePath: BASE,
+    addressOf,
     initialEdit,
     draftOf: (target) => (target.kind === "item" ? (widgets.find((w) => w.id === target.id) ?? null) : null),
     stored: (w) => w,
@@ -165,6 +170,17 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       wanted.current = null;
     }
   }, [editing]);
+  // In place, so Back goes where it did. An open widget's is the editor's, and
+  // closing one goes Back, to the board as it was then.
+  const address = addressOf(null);
+  useEffect(() => {
+    const follow = () => {
+      if (window.location.pathname === BASE && editInAddress() === null && BASE + window.location.search !== address) replaceAddress(address);
+    };
+    follow();
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, [address]);
 
   // A change to which section a widget is in, or to whether it shows. A section
   // left with none goes, with its title (#1313): said, and there to have back,

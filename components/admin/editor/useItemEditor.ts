@@ -43,6 +43,9 @@ const FLASH_MS = 2400;
 export type ItemEditorOptions<D> = {
   // The list's address, which carries the open item as ?edit=<id> (rule 9).
   basePath: string;
+  // That address with this item open, or with none, where it says more than
+  // which (Boards & widgets' names the board).
+  addressOf?: (edit: string | null) => string;
   // The item the address named when the page loaded.
   initialEdit?: string;
   // The section that item opens on, when the address names one.
@@ -107,6 +110,10 @@ const reducedMotion = () =>
 // The item the address names now.
 export const editInAddress = () => new URLSearchParams(window.location.search).get("edit");
 
+// The list's address with this item open, or none.
+const listAddress = <D>({ basePath, addressOf }: ItemEditorOptions<D>, edit: string | null): string =>
+  addressOf ? addressOf(edit) : edit === null ? basePath : `${basePath}?edit=${encodeURIComponent(edit)}`;
+
 export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   const router = useRouter();
   const opts = useRef(options);
@@ -161,7 +168,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   const syncUrl = useCallback((target: Target | null) => {
     if (typeof window === "undefined") return;
     const base = opts.current.basePath;
-    const want = target?.kind === "item" ? `${base}?edit=${encodeURIComponent(target.id)}` : base;
+    const want = listAddress(opts.current, target?.kind === "item" ? target.id : null);
     if (window.location.pathname !== base) return;
     if (window.location.pathname + window.location.search === want) return;
     if (target?.kind === "item") {
@@ -608,10 +615,10 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     const named = editInAddress();
     if (named === open.id) {
       const here = window.location.pathname + window.location.search + window.location.hash;
-      window.history.replaceState(null, "", base);
+      window.history.replaceState(null, "", listAddress(opts.current, null));
       window.history.pushState(null, "", here);
     } else if (named === null) {
-      window.history.pushState(null, "", `${base}?edit=${encodeURIComponent(open.id)}`);
+      window.history.pushState(null, "", listAddress(opts.current, open.id));
     } else return;
     pushed.current = true;
   }, [state.held, state.pending, state.asking]);
