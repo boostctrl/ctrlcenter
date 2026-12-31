@@ -998,7 +998,11 @@ describe("Boards & widgets: the boards (#588)", () => {
         : Response.json({ ok: true });
     mount();
     await user.click(screen.getByRole("button", { name: "New board" }));
+    // This board's own picture, which read as part of the template (#1527).
+    const picture = () => screen.queryByRole("region", { name: "Layout preview" }) !== null;
+    expect(picture()).toBe(true);
     await user.selectOptions(screen.getByRole("combobox", { name: "Start from" }), "Family");
+    expect(picture()).toBe(false);
     // Named for it, until a name is typed.
     expect((screen.getByRole("textbox", { name: "New board's name" }) as HTMLInputElement).value).toBe("Family");
     // What it makes here, before it's made (#1294).

@@ -1062,8 +1062,9 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       )}
 
       {/* The board in small: each shown widget at its width, in page order.
-          A block opens that widget's row below. */}
-      <section data-steps-aside aria-label="Layout preview" className="glass-card flex flex-col gap-2 p-3 [--surface-lift:0px]">
+          A block opens that widget's row below. Not under a template's own
+          (TemplateLook), where it read as part of it (#1527). */}
+      <section data-steps-aside hidden={newName !== null && template !== "empty"} aria-label="Layout preview" className="glass-card flex flex-col gap-2 p-3 [--surface-lift:0px]">
         <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-xs text-ink-50">
           <span className="font-semibold tracking-wider text-ink-70 section-label">Layout preview</span>
           {shown.length > 0 && <span>Press a widget to open it below.</span>}
