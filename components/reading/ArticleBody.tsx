@@ -64,6 +64,7 @@ function StoryPicture({ node, alone }: { node: ArticleElement; alone: boolean })
       loading="lazy"
       decoding="async"
       data-guess={guess || undefined}
+      data-alone={alone || undefined}
       onLoad={() => setHere(true)}
       onError={() => setLost(true)}
     />

@@ -38,7 +38,7 @@ function wrongs(nodes: readonly ArticleNode[]): string[] {
     if (place.childNodes.length !== 1 || place.firstElementChild!.tagName !== "IMG") out.push(`a picture's place holds ${place.innerHTML}`);
     place.replaceWith(...place.childNodes);
   }
-  for (const img of holder.querySelectorAll("img")) img.removeAttribute("data-guess");
+  for (const img of holder.querySelectorAll("img")) for (const own of ["data-guess", "data-alone"]) img.removeAttribute(own);
   const walk = (el: Element, drawn: readonly ArticleNode[], depth: number) => {
     const read = [...el.childNodes].map((n) => (n instanceof Element ? n.tagName.toLowerCase() : (n.nodeValue ?? "")));
     const meant = drawn.map((n) => (typeof n === "string" ? n : n.tag));
@@ -69,7 +69,8 @@ const show = (html: string, base = STORY) => {
     .replaceAll("</table></div>", "</table>")
     .replaceAll(LARGER, "")
     .replaceAll("</span>", "")
-    .replaceAll(' data-guess="true"', "");
+    .replaceAll(' data-guess="true"', "")
+    .replaceAll(' data-alone="true"', "");
 };
 const PLACE = '<div data-wide="">';
 const LARGER = '<span data-larger="" class="relative">';
@@ -218,6 +219,13 @@ describe("the room a story's parts take", () => {
     expect(guesses('<p><img src="a.jpg"></p>')).toBe(1);
     expect(guesses('<p><img src="a.jpg" width="640" height="480"></p>')).toBe(0);
     expect(guesses('<p>Well <img src="face.png"> done</p>')).toBe(0);
+  });
+
+  // A drawing in black on nothing was lost on a dark page's color.
+  it("gives a picture that stands alone a ground, and not one among words", () => {
+    const grounds = (html: string) => (drawn(html).match(/data-alone/g) ?? []).length;
+    expect(grounds('<figure><img src="a.png" width="640" height="480"><figcaption>How it works</figcaption></figure>')).toBe(1);
+    expect(grounds('<p>Well <img src="face.png"> done</p>')).toBe(0);
   });
 });
 

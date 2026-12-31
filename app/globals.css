@@ -4090,6 +4090,12 @@ a.row-open:has(> [data-going])::after {
 .story-text img {
   border-radius: var(--control-radius);
 }
+/* A drawing with no ground of its own is seen on one, as it is when it's
+   larger (Larger.tsx): in dark, its black lines were lost on the page's color.
+   One among words, a face say, has none. */
+.story-text img[data-alone] {
+  background: color-mix(in srgb, white 55%, var(--background));
+}
 .story-text img[data-guess] {
   width: 100%;
   aspect-ratio: 3 / 2;
