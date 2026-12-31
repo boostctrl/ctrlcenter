@@ -4574,9 +4574,18 @@ async function sizedCells(ctx) {
     const appsHeight = () => fold.evaluate((el) => Math.round(el.closest(".widget-sized").getBoundingClientRect().height));
     const open = await eventually(page, appsHeight, (h) => h > 100 && h <= 220, 5_000);
     if (!open.ok) throw new Error(`on a phone the apps card is ${open.state}px tall, not 220px at most`);
-    await fold.getByRole("button").first().click();
-    const folded = await eventually(page, appsHeight, (h) => h <= 80, 5_000);
-    if (!folded.ok) throw new Error(`folded on a phone, the apps card keeps ${folded.state}px`);
+    // By the keyboard: folded, the card is its heading and nothing more, and
+    // opened again it's as tall as it was (#1317).
+    const toggle = fold.getByRole("button").first();
+    await toggle.press("Enter");
+    await fold.locator('[aria-expanded="false"]').waitFor({ timeout: 5_000 });
+    const heading = () => fold.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    const folded = await eventually(page, async () => [await appsHeight(), await heading()], ([card, own]) => card <= 80 && card === own, 5_000);
+    if (!folded.ok) throw new Error(`folded on a phone, the apps card is ${folded.state[0]}px tall for a heading of ${folded.state[1]}px`);
+    await toggle.press("Space");
+    await fold.locator('[aria-expanded="true"]').waitFor({ timeout: 5_000 });
+    const reopened = await eventually(page, appsHeight, (h) => h === open.state, 5_000);
+    if (!reopened.ok) throw new Error(`opened again on a phone, the apps card is ${reopened.state}px tall, not ${open.state}px as before`);
     await page.setViewportSize(wide);
     // The editor's preview of the apps card is the same 220px.
     await page.goto(`${base}/b/infra?edit=1`);
