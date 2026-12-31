@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { ContainerFigures } from "@/lib/services/container-figures";
+import type { HostFigures } from "@/lib/services/container-figures";
 
 // What each running container takes (#1445), for the list on a Docker host's
 // page and in an open Portainer environment: asked for once the list is there,
@@ -10,11 +10,10 @@ import type { ContainerFigures } from "@/lib/services/container-figures";
 // Where to ask: a Docker host's integration, or one environment of a
 // Portainer's. `reading`: the page's last one, a new one at each refresh.
 export type FiguresFrom = { integration: string; endpoint?: number; reading: unknown };
-export type Figures = Readonly<Record<string, ContainerFigures>>;
 
-const NONE: Figures = {};
+const NONE: HostFigures = { figures: {}, cpus: null, memory: null };
 
-async function fetchFigures({ integration, endpoint }: FiguresFrom, all: boolean, shown: string): Promise<Figures | null> {
+async function fetchFigures({ integration, endpoint }: FiguresFrom, all: boolean, shown: string): Promise<HostFigures | null> {
   const query = new URLSearchParams(all ? { all: "1" } : { shown });
   if (endpoint !== undefined) {
     query.set("integration", integration);
@@ -23,22 +22,22 @@ async function fetchFigures({ integration, endpoint }: FiguresFrom, all: boolean
   try {
     const res = await fetch(`/api/monitor/${endpoint === undefined ? encodeURIComponent(integration) : "portainer"}/figures?${query}`);
     if (!res.ok) return null;
-    const { figures } = (await res.json()) as { figures?: Figures };
-    return figures ?? NONE;
+    const read = (await res.json()) as Partial<HostFigures>;
+    return read.figures ? { ...NONE, ...read } : null;
   } catch {
     return null;
   }
 }
 
-// The figures by container id, null until the first answer. None, and no word
-// of it, where they can't be had: a socket proxy that refuses them still gives
-// the list. A reading that fails leaves the last ones, as the page leaves the
-// last list. `running`: the ids of those running, `shown`: of those on the
-// screen, `all`: whether each is wanted, to list them by it.
-export function useContainerFigures(from: FiguresFrom | undefined, running: string[], shown: string[], all: boolean): Figures | null {
-  const [figures, setFigures] = useState<Figures | null>(null);
+// The figures, null until the first answer. None, and why, where they can't be
+// had: a socket proxy that refuses them still gives the list. A reading that
+// fails leaves the last ones, as the page leaves the last list. `running`: the
+// ids of those running, `shown`: of those on the screen, `all`: whether each is
+// wanted, to list them by it.
+export function useContainerFigures(from: FiguresFrom | undefined, running: string[], shown: string[], all: boolean): HostFigures | null {
+  const [got, setGot] = useState<HostFigures | null>(null);
   const asked = useRef({ seq: 0, reading: undefined as unknown });
-  const held = useRef<Figures>(NONE);
+  const held = useRef<HostFigures>({ ...NONE, none: "unanswered" });
   const going = running.join(",");
   const onScreen = shown.map((id) => id.slice(0, 12)).join(",");
   const { integration, endpoint, reading } = from ?? {};
@@ -46,7 +45,7 @@ export function useContainerFigures(from: FiguresFrom | undefined, running: stri
     if (integration === undefined || going === "") return;
     // Within one reading of the page, only for what isn't here yet.
     const wanted = all ? going.split(",") : onScreen.split(",");
-    const have = Object.keys(held.current).map((id) => (all ? id : id.slice(0, 12)));
+    const have = Object.keys(held.current.figures).map((id) => (all ? id : id.slice(0, 12)));
     if (asked.current.reading === reading && wanted.every((id) => have.includes(id))) return;
     const { current } = asked;
     const seq = ++current.seq;
@@ -57,17 +56,17 @@ export function useContainerFigures(from: FiguresFrom | undefined, running: stri
         const read = await fetchFigures({ integration, endpoint, reading }, all, onScreen);
         if (seq !== current.seq) return;
         if (read) held.current = read;
-        setFigures(held.current);
+        setGot(held.current);
       },
       current.reading === reading ? 250 : 0
     );
     return () => clearTimeout(timer);
   }, [integration, endpoint, reading, going, onScreen, all]);
-  return from && running.length > 0 ? figures : NONE;
+  return from && running.length > 0 ? got : NONE;
 }
 
-// "0.4%", "37%", "212%": of one CPU, as `docker stats` counts it.
-export const cpuLabel = (cpu: number): string => `${cpu < 9.95 ? Number(cpu.toFixed(1)) : Math.round(cpu)}%`;
+// "0.4%", "1.0%", "37%", "212%": of one CPU, as `docker stats` counts it.
+export const cpuLabel = (cpu: number): string => `${cpu < 9.95 ? cpu.toFixed(1) : Math.round(cpu)}%`;
 
 // --- The order the list is in, as last picked in this browser. ---
 

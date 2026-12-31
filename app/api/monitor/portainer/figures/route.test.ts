@@ -38,7 +38,7 @@ describe("GET /api/monitor/portainer/figures", () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) => Response.json(String(input).endsWith("/containers/json") ? [{ Id: CONTAINER, State: "running" }, { Id: "b".repeat(64), State: "exited" }] : stats));
     vi.stubGlobal("fetch", fetchMock);
     const res = await figures("pt", "2");
-    expect(await res.json()).toEqual({ figures: { [CONTAINER]: { cpu: 40, memory: 5_000 } } });
+    expect(await res.json()).toEqual({ figures: { [CONTAINER]: { cpu: 40, memory: 5_000 } }, cpus: 4, memory: null });
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       "http://portainer.lan/api/endpoints/2/docker/containers/json",
       `http://portainer.lan/api/endpoints/2/docker/containers/${CONTAINER}/stats?stream=false&one-shot=true`,

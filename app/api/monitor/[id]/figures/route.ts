@@ -18,7 +18,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!integration || !isServiceConfigured(integration)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   try {
     const host = dockerFigures(resolveIntegration(integration), id);
-    return NextResponse.json({ figures: await readContainerFigures(host, wantedOf(request.nextUrl.searchParams)) });
+    return NextResponse.json(await readContainerFigures(host, wantedOf(request.nextUrl.searchParams)));
   } catch {
     // The page's own reading of the list says what's wrong, and logs it.
     return NextResponse.json({ error: "Couldn’t read the containers" }, { status: 502 });

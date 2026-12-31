@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const endpoint = Number(params.get("endpoint"));
   if (!Number.isInteger(endpoint) || endpoint <= 0) return NextResponse.json({ error: "Bad request" }, { status: 400 });
   try {
-    return NextResponse.json({ figures: await readContainerFigures(portainerFigures(guard.cfg, integration, endpoint), wantedOf(params)) });
+    return NextResponse.json(await readContainerFigures(portainerFigures(guard.cfg, integration, endpoint), wantedOf(params)));
   } catch {
     // Its list's own reading says what's wrong.
     return NextResponse.json({ error: "Couldn’t read the containers" }, { status: 502 });

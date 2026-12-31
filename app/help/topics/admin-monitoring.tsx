@@ -938,17 +938,18 @@ export function Integrations() {
           each running container&apos;s CPU and memory, a moment after the
           list. Portainer&apos;s environments open once actions are turned on
           for it. <strong>Sort by</strong> puts the most of either first, and this
-          browser remembers it. 100% is all of one CPU, as{" "}
+          browser remembers it. In any order, the three that take the most stand
+          out, from half a CPU up. 100% is all of one CPU, as{" "}
           <Code>docker stats</Code> counts it, so a container that uses several
-          goes past it. Memory leaves out the files Linux keeps there while
-          there&apos;s room.
+          goes past it; a line over the list says how many the host has. Memory
+          leaves out the files Linux keeps there while there&apos;s room.
         </P>
         <P>
           With more than 20 running, each refresh reads the ten busiest and
           those on your screen. The rest are read when you sort by CPU or
           memory, filter the list or show all of it. A socket proxy that passes
-          on the list but not these leaves the list without them; with{" "}
-          <Code>CONTAINERS=1</Code>, LinuxServer&apos;s passes on both.
+          on the list but not these leaves the list without them, and it says
+          so; with <Code>CONTAINERS=1</Code>, LinuxServer&apos;s passes on both.
         </P>
       </Part>
       <Part title="Actions from the page">

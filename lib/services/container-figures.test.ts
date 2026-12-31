@@ -8,7 +8,7 @@ const CPUS = 4;
 const id = (n: number) => n.toString(16).padStart(12, "0").padEnd(64, "a");
 const start = Date.UTC(2026, 11, 31);
 
-type Box = { cpu?: number; memory?: number; state?: string; status?: number; since?: number };
+type Box = { cpu?: number; memory?: number; limit?: number; state?: string; status?: number; since?: number };
 // A Docker of `boxes`, each using `cpu` percent of one CPU. `takes`: how long
 // it is about one's stats. `old`: one from before `one-shot`, which gives the
 // reading before too.
@@ -32,18 +32,19 @@ function docker(boxes: Box[], { takes = 0, old = false }: { takes?: number; old?
       const box = boxes[n];
       if (box.status) return { status: box.status, text: "<html>Forbidden</html>" };
       const now = Date.now();
-      return { status: 200, text: JSON.stringify({ cpu_stats: counts(box, now), precpu_stats: old ? counts(box, now - 1000) : { cpu_usage: { total_usage: 0 } }, memory_stats: { usage: (box.memory ?? 1) * 2, stats: { inactive_file: box.memory ?? 1 } } }) };
+      return { status: 200, text: JSON.stringify({ cpu_stats: counts(box, now), precpu_stats: old ? counts(box, now - 1000) : { cpu_usage: { total_usage: 0 } }, memory_stats: { usage: (box.memory ?? 1) * 2, limit: box.limit, stats: { inactive_file: box.memory ?? 1 } } }) };
     },
   };
   return { host, asked, most: () => most, take: () => asked.splice(0) };
 }
 const TOP: Wanted = { all: false, shown: new Set() };
-const read = async (host: ContainerHost, wanted = TOP) => {
+const whole = async (host: ContainerHost, wanted = TOP) => {
   const reading = readContainerFigures(host, wanted);
   reading.catch(() => {});
   await vi.advanceTimersByTimeAsync(FIGURES_BUDGET_MS);
   return reading;
 };
+const read = async (host: ContainerHost, wanted = TOP) => (await whole(host, wanted)).figures;
 
 beforeEach(() => {
   vi.useFakeTimers({ now: start });
@@ -59,7 +60,7 @@ describe("mapContainerStats", () => {
       precpu_stats: { cpu_usage: { total_usage: 1_208_106_000 }, system_cpu_usage: 38_273_668_000_000_000, online_cpus: 20 },
       memory_stats: { usage: 101_154_816, stats: { anon: 100_200_448, inactive_file: 20_480 }, limit: 268_435_456 },
     };
-    expect(mapContainerStats(answer)).toEqual({ now: { cpu: 1_708_854_000, system: 38_273_687_980_000_000 }, before: { cpu: 1_208_106_000, system: 38_273_668_000_000_000 }, cpus: 20, memory: 101_134_336 });
+    expect(mapContainerStats(answer)).toEqual({ now: { cpu: 1_708_854_000, system: 38_273_687_980_000_000 }, before: { cpu: 1_208_106_000, system: 38_273_668_000_000_000 }, cpus: 20, memory: 101_134_336, limit: 268_435_456 });
   });
 
   it("reads the older cgroups, where the CPUs are a list and the files go by another name", () => {
@@ -68,11 +69,11 @@ describe("mapContainerStats", () => {
       precpu_stats: { cpu_usage: { total_usage: 0 } },
       memory_stats: { usage: 6_537_216, max_usage: 6_651_904, stats: { total_inactive_file: 37_216, inactive_file: 1 }, limit: 67_108_864 },
     };
-    expect(mapContainerStats(answer)).toEqual({ now: { cpu: 100_215_355, system: 739_306_590_000_000 }, before: null, cpus: 4, memory: 6_500_000 });
+    expect(mapContainerStats(answer)).toEqual({ now: { cpu: 100_215_355, system: 739_306_590_000_000 }, before: null, cpus: 4, memory: 6_500_000, limit: 67_108_864 });
   });
 
   it("says nothing of what Docker didn't", () => {
-    expect(mapContainerStats({ cpu_stats: {}, memory_stats: {} })).toEqual({ now: null, before: null, cpus: 0, memory: null });
+    expect(mapContainerStats({ cpu_stats: {}, memory_stats: {} })).toEqual({ now: null, before: null, cpus: 0, memory: null, limit: 0 });
     for (const odd of [null, [], "x", { message: "No such container" }]) expect(mapContainerStats(odd)).toBeNull();
   });
 });
@@ -115,7 +116,7 @@ describe("readContainerFigures", () => {
     const reading = async () => {
       const got = readContainerFigures(host, TOP);
       await vi.advanceTimersByTimeAsync(1_200);
-      return got;
+      return (await got).figures;
     };
     const first = await reading();
     expect(Object.keys(first)).toHaveLength(12);
@@ -148,7 +149,7 @@ describe("readContainerFigures", () => {
     // Two seconds each: what a Docker older than 20.10 takes.
     const { host, take } = docker(Array.from({ length: 16 }, () => ({ cpu: 5 })), { takes: 2000, old: true });
     const from = Date.now();
-    const reading = readContainerFigures(host, TOP).then((figures) => [Object.keys(figures).length, Date.now() - from]);
+    const reading = readContainerFigures(host, TOP).then(({ figures }) => [Object.keys(figures).length, Date.now() - from]);
     await vi.advanceTimersByTimeAsync(20_000);
     expect(await reading).toEqual([8, FIGURES_BUDGET_MS]);
     take();
@@ -159,8 +160,31 @@ describe("readContainerFigures", () => {
 
   it("gives none where a proxy refuses them, without asking for each", async () => {
     const { host, asked } = docker(Array.from({ length: 40 }, () => ({ status: 403 })));
-    expect(await read(host)).toEqual({});
+    expect(await whole(host)).toEqual({ figures: {}, cpus: null, memory: null, none: "refused" });
     expect(asked.length).toBeLessThanOrEqual(4);
+  });
+
+  it("tells a refusal from an answer that doesn't come, and from nothing running", async () => {
+    const { host: slow } = docker([{ cpu: 5 }, { cpu: 5 }], { takes: FIGURES_BUDGET_MS * 2 });
+    expect((await whole({ ...slow, key: "slow" })).none).toBe("unanswered");
+    const { host: idle } = docker([{ state: "exited" }]);
+    expect((await whole({ ...idle, key: "idle" })).none).toBeUndefined();
+    // One of them refused is only that one's.
+    const { host: some } = docker([{ status: 403 }, { cpu: 5 }]);
+    expect((await whole({ ...some, key: "some" })).none).toBeUndefined();
+  });
+
+  // #1445's try-out: 143% and 701 MiB were out of an unknown.
+  it("says how many CPUs the host has, and how much memory where one may use all of it", async () => {
+    const MIB = 1024 ** 2;
+    const total = 65_753_572 * 1024;
+    const of = async (key: string, limits: number[]) => {
+      const { cpus, memory } = await whole({ ...docker(limits.map((limit) => ({ limit }))).host, key });
+      return [cpus, memory];
+    };
+    expect(await of("open", [512 * MIB, total, 2048 * MIB])).toEqual([CPUS, total]);
+    // Each held to a limit of its own: the largest isn't the host's.
+    expect(await of("held", [512 * MIB, 2048 * MIB])).toEqual([CPUS, null]);
   });
 
   it("leaves out one that won't say, and gives the rest", async () => {

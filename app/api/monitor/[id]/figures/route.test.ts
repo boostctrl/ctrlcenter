@@ -37,7 +37,7 @@ describe("GET /api/monitor/[id]/figures", () => {
       vi.fn<typeof fetch>(async (input) => (String(input).endsWith("/containers/json") ? Response.json([{ Id: CONTAINER, State: "running" }]) : new Response("<html>403 Forbidden</html>", { status: 403 })))
     );
     const res = await figures("compose");
-    expect([res.status, await res.json()]).toEqual([200, { figures: {} }]);
+    expect([res.status, await res.json()]).toEqual([200, { figures: {}, cpus: null, memory: null, none: "refused" }]);
   });
 
   it("fails in a word where the host can't be read", async () => {

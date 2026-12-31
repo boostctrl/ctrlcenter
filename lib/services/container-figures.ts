@@ -19,6 +19,17 @@ import { globalSingleton } from "../singleton";
 // doesn't say, as on a Raspberry Pi that doesn't count memory.
 export type ContainerFigures = { cpu: number | null; memory: number | null };
 
+// What a page's asking gets: the figures by container id, and of the host how
+// many CPUs it has and how much memory, as far as those say. `none`: why there
+// are no figures of any, while containers run: they're refused, as by a socket
+// proxy that passes on the list alone, or didn't come in time.
+export type HostFigures = {
+  figures: Record<string, ContainerFigures>;
+  cpus: number | null;
+  memory: number | null;
+  none?: "refused" | "unanswered";
+};
+
 // A Docker API as a page reaches it: a host's socket proxy, or an environment
 // in Portainer. `key` tells it from the others.
 export type ContainerHost = {
@@ -57,7 +68,8 @@ type Known = {
   at: number;
   from: (Count & { at: number }) | null;
 };
-type Host = { askedAt: number; known: Map<string, Known> };
+// `limit`: the most memory any of them may have.
+type Host = { askedAt: number; known: Map<string, Known>; cpus: number; limit: number };
 const hosts = globalSingleton<Map<string, Host>>("__ctrlcenterContainerFigures", () => new Map());
 
 export function forgetContainerFigures(): void {
@@ -66,7 +78,7 @@ export function forgetContainerFigures(): void {
 
 function hostAt(key: string, now: number): Host {
   for (const [k, h] of hosts) if (now - h.askedAt > FORGOTTEN_MS) hosts.delete(k);
-  const host = hosts.get(key) ?? { askedAt: now, known: new Map() };
+  const host = hosts.get(key) ?? { askedAt: now, known: new Map(), cpus: 0, limit: 0 };
   host.askedAt = now;
   hosts.set(key, host);
   return host;
@@ -76,7 +88,7 @@ type RawCpu = { cpu_usage?: { total_usage?: unknown; percpu_usage?: unknown }; s
 type RawStats = {
   cpu_stats?: RawCpu;
   precpu_stats?: RawCpu;
-  memory_stats?: { usage?: unknown; stats?: Record<string, unknown> };
+  memory_stats?: { usage?: unknown; limit?: unknown; stats?: Record<string, unknown> };
 };
 const count = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 
@@ -90,7 +102,7 @@ function cpuOf(raw: RawCpu | undefined): Count | null {
 // Exported for the unit tests: one container's /stats answer. Memory as
 // `docker stats` has it: less the inactive files, which the two versions of
 // Linux's cgroups call by two names.
-export function mapContainerStats(raw: unknown): { now: Count | null; before: Count | null; cpus: number; memory: number | null } | null {
+export function mapContainerStats(raw: unknown): { now: Count | null; before: Count | null; cpus: number; memory: number | null; limit: number } | null {
   if (!raw || typeof raw !== "object" || !("cpu_stats" in raw)) return null;
   const { cpu_stats, precpu_stats, memory_stats } = raw as RawStats;
   const each = cpu_stats?.cpu_usage?.percpu_usage;
@@ -101,6 +113,7 @@ export function mapContainerStats(raw: unknown): { now: Count | null; before: Co
     before: cpuOf(precpu_stats),
     cpus: count(cpu_stats?.online_cpus) || (Array.isArray(each) ? each.length : 0),
     memory: used === null ? null : files < used ? used - files : used,
+    limit: count(memory_stats?.limit) ?? 0,
   };
 }
 
@@ -110,6 +123,14 @@ function share(from: Count, to: Count, cpus: number): number | null {
   const [cpu, system] = [to.cpu - from.cpu, to.system - from.system];
   return cpu >= 0 && system > 0 && cpus > 0 ? Number(((cpu / system) * cpus * 100).toFixed(2)) : null;
 }
+
+// A container without a limit of its own has all the host's memory for one, and
+// Docker keeps the rest under that. A limit somebody set is a round number, in
+// whole MiB, where what Linux counts all but never is: with nothing but those,
+// how much the host has isn't said. (Docker's own /info has it, which the
+// socket proxies turn down unless told otherwise.)
+const MIB = 1024 ** 2;
+const hostMemory = (limit: number): number | null => (limit > 0 && limit % MIB !== 0 ? limit : null);
 
 const parsed = (text: string): unknown => {
   try {
@@ -136,10 +157,11 @@ function chosen(ids: string[], known: Map<string, Known>, wanted: Wanted): strin
 // or none at all where a socket proxy refuses to pass the question on, is left
 // out: the list says the rest of it. Throws only where the containers
 // themselves can't be read.
-export async function readContainerFigures(host: ContainerHost, wanted: Wanted): Promise<Record<string, ContainerFigures>> {
+export async function readContainerFigures(host: ContainerHost, wanted: Wanted): Promise<HostFigures> {
   const until = Date.now() + FIGURES_BUDGET_MS;
   const left = () => until - Date.now();
-  const { known } = hostAt(host.key, Date.now());
+  const kept = hostAt(host.key, Date.now());
+  const { known } = kept;
   const list = await host.get("/containers/json", left());
   const raw = parsed(list.text);
   if (list.status !== 200 || !Array.isArray(raw)) throw new Error(`HTTP ${list.status}`);
@@ -148,6 +170,7 @@ export async function readContainerFigures(host: ContainerHost, wanted: Wanted):
   for (const id of known.keys()) if (!running.has(id)) known.delete(id);
 
   let over = false;
+  let refused = false;
   let [answered, failed] = [0, 0];
   const read = async (id: string): Promise<void> => {
     if (over || left() <= 0) return;
@@ -156,21 +179,24 @@ export async function readContainerFigures(host: ContainerHost, wanted: Wanted):
     const res = await host.get(`/containers/${id}/stats?stream=false&one-shot=true`, left()).catch(() => null);
     const stats = res?.status === 200 ? mapContainerStats(parsed(res.text)) : null;
     if (!stats) {
+      refused ||= res?.status === 401 || res?.status === 403;
       // The first few all refused, or none answered: the rest are the same.
       if (++failed >= AT_ONCE && answered === 0) over = true;
       return;
     }
     answered++;
+    kept.cpus = stats.cpus || kept.cpus;
+    kept.limit = Math.max(kept.limit, stats.limit);
     const at = Date.now();
-    const kept = last?.from && at - last.from.at <= MOST_MS ? last.from : null;
-    const since = kept && at - kept.at >= LEAST_MS ? kept : stats.before;
+    const before = last?.from && at - last.from.at <= MOST_MS ? last.from : null;
+    const since = before && at - before.at >= LEAST_MS ? before : stats.before;
     const cpu = stats.now && since ? share(since, stats.now, stats.cpus) : null;
     // Too soon after the last count to go by: that one stands, and its figure.
-    const early = kept !== null && cpu === null && at - kept.at < LEAST_MS;
+    const early = before !== null && cpu === null && at - before.at < LEAST_MS;
     known.set(id, {
       figures: { cpu: early ? (last?.figures.cpu ?? null) : cpu, memory: stats.memory },
       at,
-      from: early ? kept : stats.now && { ...stats.now, at },
+      from: early ? before : stats.now && { ...stats.now, at },
     });
   };
   const readAll = async () => {
@@ -195,12 +221,14 @@ export async function readContainerFigures(host: ContainerHost, wanted: Wanted):
   over = true;
 
   const oldest = Date.now() - STALE_MS;
-  return Object.fromEntries(
+  const figures = Object.fromEntries(
     ids.flatMap((id) => {
       const k = known.get(id);
       return k && k.at >= oldest && (k.figures.cpu !== null || k.figures.memory !== null) ? [[id, k.figures]] : [];
     })
   );
+  const none = ids.length === 0 || Object.keys(figures).length > 0 ? {} : { none: refused ? ("refused" as const) : ("unanswered" as const) };
+  return { figures, cpus: kept.cpus || null, memory: hostMemory(kept.limit), ...none };
 }
 
 // What the page's request asks for.

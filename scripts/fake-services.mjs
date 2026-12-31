@@ -928,6 +928,8 @@ const CONTAINER_TAKES = {
 // GET /containers/{id}/stats as Docker 28 answers it: counts that go up, by the
 // clock, and with `one-shot` nothing of the reading before.
 const STATS_CPUS = 16;
+// As Linux counts 64 GiB: less what it keeps for itself. Each may use all of it.
+const HOST_MEMORY = 67_331_465_216;
 const NOT_READ = { cpu_usage: { total_usage: 0, usage_in_kernelmode: 0, usage_in_usermode: 0 }, throttling_data: { periods: 0, throttled_periods: 0, throttled_time: 0 } };
 function containerStats(id, name, oneShot, now = Date.now()) {
   const [cpu, mib] = CONTAINER_TAKES[name] ?? [0.1, 32];
@@ -946,7 +948,7 @@ function containerStats(id, name, oneShot, now = Date.now()) {
     preread: oneShot ? "0001-01-01T00:00:00Z" : new Date(now - 1000).toISOString(),
     cpu_stats: at(now),
     precpu_stats: oneShot ? NOT_READ : at(now - 1000),
-    memory_stats: { usage: mib * 1024 ** 2 + files, stats: { active_file: 20480, anon: mib * 1024 ** 2, inactive_file: files }, limit: 64 * GB },
+    memory_stats: { usage: mib * 1024 ** 2 + files, stats: { active_file: 20480, anon: mib * 1024 ** 2, inactive_file: files }, limit: HOST_MEMORY },
     pids_stats: { current: 11, limit: 76_000 },
     num_procs: 0,
     storage_stats: {},
