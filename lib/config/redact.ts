@@ -198,6 +198,8 @@ export function restoreIntegrations(incoming: Integration[], stored: Integration
     // leaves it out, such as an editor's from before it was turned on,
     // keeps the stored one.
     const whole = !i.webhook && was?.webhook ? { ...i, webhook: was.webhook } : i;
-    return mapIntegrationSecrets(whole, (v, old) => (v === SECRET_PLACEHOLDER && was ? (old ?? "") : v), was);
+    // One that isn't stored, as it was disconnected meanwhile, has none to stand
+    // for: the dots themselves were kept as its key.
+    return mapIntegrationSecrets(whole, (v, old) => (v === SECRET_PLACEHOLDER ? (old ?? "") : v), was);
   });
 }

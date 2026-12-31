@@ -221,6 +221,15 @@ describe("PUT /api/integrations with the admin's placeholders (#382)", () => {
     expect(saved.status).toBe(200);
     expect((await readConfigInternal()).integrations.find((i) => i.id === "keep")).toMatchObject({ apiKey: "secret", enabled: false });
   });
+
+  it("saves no key for one that was disconnected meanwhile, not the placeholder", async () => {
+    const { SECRET_PLACEHOLDER } = await import("@/lib/schema");
+    const { readConfigInternal } = await import("@/lib/config");
+    expect((await put([sonarr("keep")])).status).toBe(200);
+    // A tab from before "gone" was disconnected still has it, with its key hidden.
+    expect((await put([sonarr("keep"), { ...sonarr("gone"), apiKey: SECRET_PLACEHOLDER }])).status).toBe(200);
+    expect((await readConfigInternal()).integrations.find((i) => i.id === "gone")).toMatchObject({ apiKey: "" });
+  });
 });
 
 describe("PUT /api/integrations with a patch (#396)", () => {

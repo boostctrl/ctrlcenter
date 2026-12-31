@@ -99,8 +99,8 @@ describe("integrations in the admin's view (#382)", () => {
     expect(restored.map((i) => [i.id, i.url, i.password, i.apiKey])).toEqual([
       ["qb", "http://qb:8080", "hunter2", ""],
       ["sonarr", "http://s", "", "new-key"],
-      // No stored row to take it from: the placeholder is what was sent.
-      ["qb2", "http://qb", SECRET_PLACEHOLDER, ""],
+      // No stored row to take it from, so it has none.
+      ["qb2", "http://qb", "", ""],
     ]);
     // Emptying the field clears the credential.
     expect(restoreIntegrations([{ ...view[0], password: "" }], stored)[0].password).toBe("");

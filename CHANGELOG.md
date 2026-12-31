@@ -96,6 +96,7 @@ here.
 - **qBittorrent's page counts every torrent in its rings** (#1475), where past 200 they added up only those it lists. One that failed is always among those.
 - **The deck's *DNS queries* says when a server isn't answering** (#1441), and counts those that do, as *Downloads* does.
 - **An integration's name is whole at the top of its page** (#1442), where a phone cut *Nginx Proxy Manager* short.
+- **An integration disconnected in one tab**, then saved from another that still had it, comes back with an empty key. It kept the dots shown in place of its key as if they were one.
 - **A chart's scale** says 1 TiB, not 1000 GiB, and leaves out a middle it would round, such as 0.3% for 0.25% (#1442).
 - **Leaving a wall screen that has nothing for visitors** (#1235) leads to the home page, not to "Page not found".
 - **A very short card keeps to its own height** (#1500). With a link beside its title, it ran over the card under it on a phone.
