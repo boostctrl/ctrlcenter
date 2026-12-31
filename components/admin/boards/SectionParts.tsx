@@ -106,7 +106,7 @@ export function SectionHeading({
         {section.collapsed && <span className="px-2 text-xs text-ink-60">Starts closed</span>}
         <MaxLengthNote id={note} value={changed ? field.value : ""} max={MAX_AREA_TITLE} />
       </span>
-      <RowMenu label={`More for the ${section.title} section`} actions={actions} />
+      <RowMenu label={`More for the section ${section.title}`} actions={actions} />
     </div>
   );
 }

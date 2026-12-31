@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { boardNote, nothingOnWall } from "@/lib/board-notes";
 import { isBlank } from "@/lib/board-rows";
@@ -20,6 +21,7 @@ import { instanceLabels, shownFirst } from "@/lib/widgets/labels";
 import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
 import { EmptyState } from "@/components/kit/states";
 import Icon from "@/components/Icon";
+import { focusLost, handFocus } from "@/components/handFocus";
 import TemplateLook from "@/components/TemplateLook";
 import { allTags } from "@/lib/groups";
 import { packByRef, packKey } from "@/lib/theme";
@@ -71,6 +73,8 @@ const NOTHING: Partial<Record<WidgetType, string>> = {
 
 // The Section choice's own, which no section's id is.
 const NEW_SECTION = "+";
+// The keyboard to a part of the list, once what had it has gone from there.
+const handBack = (to: string): boolean => focusLost() && handFocus(document.querySelector<HTMLElement>(to));
 type Layout = Board["layout"];
 
 export default function BoardsManager({ initialEdit, initialBoard }: { initialEdit?: string; initialBoard?: string }) {
@@ -161,12 +165,25 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const setShown = (w: LayoutWidget, on: boolean) => updateBoardRows(board.id, (list) => withShown(list, w.id, w.type, on));
   // A change to which section a widget is in. One left with none goes, with
   // its title (#1313): said, and there to have back.
-  const regroup = (change: (l: Layout) => Layout) => {
+  const regroup = (change: (l: Layout) => Layout, said = (title: string) => `“${title}” had no other widget, and is gone`) => {
     const was = board.layout;
     const left = change(was).areas ?? [];
     updateBoardLayout(board.id, change);
-    for (const { id, title } of was.areas ?? [])
-      if (!left.some((a) => a.id === id)) toast(`${title} had no other widget, and is gone`, "success", { label: "Undo", onClick: () => updateBoardLayout(board.id, (l) => withSectionBack(l, was, id)) });
+    for (const { id, title } of was.areas ?? []) {
+      if (left.some((a) => a.id === id)) continue;
+      const undo = () => {
+        flushSync(() => updateBoardLayout(board.id, (l) => withSectionBack(l, was, id)));
+        handBack(`[data-section="${CSS.escape(id)}"] button`);
+      };
+      toast(said(title), "success", { label: "Undo", onClick: undo });
+    }
+  };
+  // Its menu goes with it, so the keyboard goes to the first of its rows, or
+  // of the list's where its one row is open.
+  const ungroup = (id: string) => {
+    flushSync(() => regroup((l) => withoutSection(l, id), (title) => `Ungrouped “${title}”`));
+    const its = shown.filter((w) => w.area === id).map((w) => `[data-row="${CSS.escape(w.id)}"] [data-row-open]`);
+    if (!its.some(handBack)) handBack("[data-row-open]");
   };
   const place = (id: string, to: Place) => regroup((l) => withPlaced(l, shown, id, to));
   const drag = useRowDrag(shown, (from, to) => place(shown[from].id, to));
@@ -1003,7 +1020,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                     { label: "Move up", onSelect: () => updateBoardLayout(board.id, (l) => withSectionMoved(l, shown, section.id, -1)), disabled: editing || !canMoveSection(shown, section.id, -1) },
                     { label: "Move down", onSelect: () => updateBoardLayout(board.id, (l) => withSectionMoved(l, shown, section.id, 1)), disabled: editing || !canMoveSection(shown, section.id, 1) },
                     { label: section.collapsed ? "Start open" : "Start closed", onSelect: () => updateBoardLayout(board.id, (l) => withSectionClosed(l, section.id, !section.collapsed)) },
-                    { label: "Ungroup", onSelect: () => updateBoardLayout(board.id, (l) => withoutSection(l, section.id)) },
+                    { label: "Ungroup", onSelect: () => ungroup(section.id) },
                   ]}
                 />
               )}

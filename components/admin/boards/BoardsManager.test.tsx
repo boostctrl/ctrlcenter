@@ -200,7 +200,7 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     mount(undefined, undefined, inSection(["apps"]));
     expect(hold("apps", () => rowOf("greeting"), "top")).toEqual(["over greeting"]);
     expect(list()).toBe("apps greeting favorites notes");
-    screen.getByText("Yours had no other widget, and is gone");
+    screen.getByText("“Yours” had no other widget, and is gone");
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect([list(), inYours()]).toEqual(["greeting favorites s apps notes", ["apps"]]);
   });
@@ -323,7 +323,7 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     mount(undefined, undefined, [{ ...home, layout: { sections, areas: [{ id: "s", title: "Yours" }] } }, ...rest]);
     const title = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Section title" });
     const press = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: /^More for the .* section$/ }));
+      await user.click(screen.getByRole("button", { name: /^More for the section / }));
       await user.click(screen.getByRole("menuitem", { name }));
     };
     // One emptied is what it was.
@@ -335,7 +335,7 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect(screen.getAllByText(/in Mine/).length).toBeGreaterThan(1);
     await press("Move down");
     expect(blocks()).toEqual(["greeting", "notes", "favorites", "apps"]);
-    await user.click(screen.getByRole("button", { name: "More for the Mine section" }));
+    await user.click(screen.getByRole("button", { name: "More for the section Mine" }));
     expect(screen.getByRole("menuitem", { name: "Move down" })).toHaveProperty("disabled", true);
     await user.keyboard("{Escape}");
     await press("Start closed");
@@ -344,6 +344,13 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     await press("Ungroup");
     expect(screen.queryByRole("textbox", { name: "Section title" })).toBeNull();
     expect(blocks()).toEqual(["greeting", "notes", "favorites", "apps"]);
+    // Its menu went with it, and the keyboard is on what was under it.
+    expect(document.activeElement).toBe(document.querySelector('[data-row="favorites"] [data-row-open]'));
+    screen.getByText("Ungrouped “Mine”");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect([title().value, blocks()]).toEqual(["Mine", ["greeting", "notes", "favorites", "apps"]]);
+    screen.getByText("Starts closed");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "More for the section Mine" }));
   }, 20_000);
 
   it("lists the board's widgets in page order, then the ones it doesn't show", () => {
