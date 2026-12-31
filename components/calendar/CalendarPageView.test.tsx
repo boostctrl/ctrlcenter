@@ -448,7 +448,7 @@ describe("the views (#839)", () => {
     const user = userEvent.setup();
     screenIs(true);
     render(<CalendarPageView data={page()} admin={false} />);
-    const fold = screen.getByRole("button", { name: "Showing all 3" });
+    const fold = screen.getByRole("button", { name: "Showing all 3 calendars" });
     const chips = document.getElementById(fold.getAttribute("aria-controls")!)!;
     expect(fold.getAttribute("aria-expanded")).toBe("false");
     expect(chips.className).toContain("max-sm:hidden");
@@ -456,7 +456,7 @@ describe("the views (#839)", () => {
     expect(fold.getAttribute("aria-expanded")).toBe("true");
     expect(chips.className).not.toContain("max-sm:hidden");
     await user.click(within(chips).getByRole("button", { name: /Episodes/ }));
-    expect(screen.getByRole("button", { name: "Showing 2 of 3" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Showing 2 of 3 calendars" })).toBeTruthy();
   });
 
   it("lists the days the forecast reaches with their weather, with nothing on them too", async () => {

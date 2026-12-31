@@ -349,7 +349,7 @@ export default function CalendarPageView({ data: sent, admin }: { data: Calendar
               onClick={() => setChipsOpen((o) => !o)}
               className={`${buttonClasses("ghost", "md", { onPage: true })} self-start sm:hidden`}
             >
-              {shown.length === data.sources.length ? `Showing all ${shown.length}` : `Showing ${shown.length} of ${data.sources.length}`}
+              {shown.length === data.sources.length ? `Showing all ${shown.length} calendars` : `Showing ${shown.length} of ${data.sources.length} calendars`}
               {unread > 0 && <span className="font-normal text-ink-60">{unread === 1 ? " · 1 can't be read" : ` · ${unread} can't be read`}</span>}
             </button>
             <div id={CHIPS_ID} className={chipsOpen ? "" : "max-sm:hidden"}>

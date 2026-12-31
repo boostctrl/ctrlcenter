@@ -100,7 +100,8 @@ export default function TodoWidget({
 
   const all = unanswered.reduce<TodoItem[]>(changedTodo, last.list?.items ?? []);
   // A wall screen, where nobody can tick or clear, has what's left alone.
-  const items = useOnWall() ? all.filter((i) => !i.done) : all;
+  const onWall = useOnWall();
+  const items = onWall ? all.filter((i) => !i.done) : all;
   const ticked = items.filter((i) => i.done);
   const notOn = (item: TodoItem) => failed.find((f) => rowOf(f.change) === item.id);
 
@@ -278,6 +279,8 @@ export default function TodoWidget({
                   ))}
                 </ul>
               )}
+              {/* Its ticks look pressable, and pressing one did nothing. */}
+              {!changeable && !onWall && items.length > 0 && <p className="mt-3 text-xs text-ink-60">To change it, sign in.</p>}
               {changeable && (
                 <>
                   {items.length < MAX_TODO_ITEMS || draft.text !== "" ? (

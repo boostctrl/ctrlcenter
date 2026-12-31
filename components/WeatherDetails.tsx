@@ -397,6 +397,13 @@ function Details({
                       as what's in them does (#824). */}
                   <span className="min-w-[calc(3rem*var(--text-size))] text-ink-70">
                     {dayLabel(d.date, i)}
+                    {/* A phone has no column for it, and it was left out
+                        there: the calendar said rain and this didn't. */}
+                    {!!d.precipProbabilityMax && (
+                      <span className="block text-xs tabular-nums text-ink-60 sm:hidden">
+                        {d.precipProbabilityMax}%<span className="sr-only"> chance of rain or snow</span>
+                      </span>
+                    )}
                   </span>
                   <span className="wx-icon min-w-[calc(1.5rem*var(--text-size))] text-center text-lg" aria-hidden>
                     {weatherCodeToIcon(d.code)}

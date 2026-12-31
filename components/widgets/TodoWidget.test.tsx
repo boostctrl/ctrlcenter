@@ -304,12 +304,15 @@ describe("a to-do list", () => {
     render(card(list(1, item("a", "Milk"), item("b", "Eggs", true)), { changeable: false }));
     expect(rows()).toEqual(["Milk", "Eggs, done"]);
     for (const role of ["checkbox", "button", "textbox"]) expect(screen.queryByRole(role)).toBeNull();
+    // Its ticks look like ones to press.
+    expect(screen.getByText("To change it, sign in.")).toBeTruthy();
   });
 
   it("has only what's left on a wall screen", () => {
     const start = list(1, item("a", "Milk"), item("b", "Eggs", true));
     const { rerender } = render(<OnWall>{card(start, { changeable: false })}</OnWall>);
     expect(rows()).toEqual(["Milk"]);
+    expect(screen.queryByText(/sign in/)).toBeNull();
     rerender(<OnWall>{card(list(2, item("a", "Milk", true)), { changeable: false })}</OnWall>);
     expect(screen.getByText("Nothing left to do.")).toBeTruthy();
     rerender(<OnWall>{card(list(3), { changeable: false })}</OnWall>);
