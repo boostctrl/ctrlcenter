@@ -155,7 +155,8 @@ describe("POST /api/config/import", () => {
     const refused = await add({ integrations: p.integrations }, admin);
     expect(refused.status).toBe(403);
     const fresh = await adminSession();
-    expect(await (await add({ integrations: p.integrations }, fresh)).json()).toMatchObject({ integrations: 1 });
+    // Which it became, for what's left to add of it to lead there (#1419).
+    expect(await (await add({ integrations: p.integrations }, fresh)).json()).toMatchObject({ integrations: 1, integrationIds: ["sonarr"] });
     const { readConfigInternal } = await import("@/lib/config");
     expect((await readConfigInternal()).integrations).toEqual([
       expect.objectContaining({ id: "sonarr", type: "sonarr", url: "http://sonarr:8989", apiKey: "abc123", enabled: true }),

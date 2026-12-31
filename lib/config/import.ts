@@ -57,6 +57,7 @@ export type ImportMerge = {
 // the groups they're in, "" for none (#1136).
 // `pushes`: the push checks among them, each with an address its job has to
 // be given (#775).
+// `integrationIds`: what the integrations became, in the order they came.
 export type ImportCounts = {
   apps: number;
   bookmarks: number;
@@ -68,6 +69,7 @@ export type ImportCounts = {
   iconNote?: string;
   offHome?: { apps: number; groups: string[] };
   pushes?: { id: string; name: string }[];
+  integrationIds?: string[];
 };
 
 // A new integration's id: its type's while that's free, else the type and a
@@ -131,9 +133,11 @@ export async function mergeImport(picks: ImportMerge): Promise<ImportCounts> {
     // One gone from the Media page's feeds (#840) can't be taken over.
     keepIntegrationRefs(config);
     const taken = new Set(config.integrations.map((i) => i.id));
+    const integrationIds: string[] = [];
     for (const i of picks.integrations) {
       const id = integrationId(i.type, taken);
       taken.add(id);
+      integrationIds.push(id);
       config.integrations.push(integrationSchema.parse({ ...i, id }));
     }
     for (const c of picks.channels) {
@@ -151,6 +155,7 @@ export async function mergeImport(picks: ImportMerge): Promise<ImportCounts> {
       ...(laid.note ? { layoutNote: laid.note } : {}),
       ...(unseen.length > 0 ? { offHome: { apps: unseen.length, groups } } : {}),
       ...(pushes.length > 0 ? { pushes } : {}),
+      ...(integrationIds.length > 0 ? { integrationIds } : {}),
       apps: picks.apps.length,
       bookmarks: picks.bookmarks.length,
       integrations: picks.integrations.length,

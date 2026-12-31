@@ -579,6 +579,10 @@ export function Backup() {
         <P>
           Adding integrations or alert channels asks you to confirm
           it&apos;s you if you haven&apos;t lately, as their own pages do.
+          What an integration still wants, such as a key the other dashboard
+          did without, is said beside it in the preview and listed again
+          once it&apos;s in, each with a way to its settings, until you press{" "}
+          <strong>Done with these</strong> or close the tab.
         </P>
       </Part>
     </>

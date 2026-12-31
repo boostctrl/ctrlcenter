@@ -310,7 +310,7 @@ describe("Homepage's files (#544)", () => {
       expect.objectContaining({ type: "sabnzbd", apiKey: "sabkey" }),
       expect.objectContaining({ type: "nzbget", username: "nzb", password: "getpw" }),
       // Homepage's Komga widget signs in with a password; CtrlCenter's takes an API key.
-      expect.objectContaining({ type: "komga", apiKey: "", note: "Add its key." }),
+      expect.objectContaining({ type: "komga", apiKey: "", note: "Add its API key, as CtrlCenter takes one where Homepage signed in with a username and password: Komga → your account → API Keys (Komga 1.20 or later)." }),
       expect.objectContaining({ type: "changedetection", apiKey: "cdkey" }),
       expect.objectContaining({ type: "technitium", apiKey: "dnstoken" }),
       expect.objectContaining({ type: "netdata", url: "http://netdata:19999" }),
@@ -364,11 +364,11 @@ describe("Homepage's files (#544)", () => {
       expect.objectContaining({ type: "emby", apiKey: "embykey" }),
       expect.objectContaining({ type: "prometheus", url: "http://prom:9090" }),
       // Homepage's Grafana widget signs in as an admin; CtrlCenter takes a service account's token.
-      expect.objectContaining({ type: "grafana", username: "", password: "", apiKey: "", note: "Add its key." }),
+      expect.objectContaining({ type: "grafana", username: "", password: "", apiKey: "", note: expect.stringMatching(/^Add its service account token, as CtrlCenter takes one where Homepage signed in with a username and password: Grafana → /) }),
       expect.objectContaining({ type: "healthchecks", apiKey: "hckey", note: "Homepage showed one check; CtrlCenter shows every check in its project." }),
       expect.objectContaining({ type: "gatus", url: "http://gatus:8080", note: "Homepage's widget sent no sign-in: add one if this Gatus asks for it." }),
       // Homepage's Kavita widget may sign in with a password; CtrlCenter takes an Auth Key.
-      expect.objectContaining({ type: "kavita", username: "", password: "", apiKey: "", note: "Add its key." }),
+      expect.objectContaining({ type: "kavita", username: "", password: "", apiKey: "", note: "Add its auth key, as CtrlCenter takes one where Homepage signed in with a username and password: Kavita → Settings → Auth Keys / OPDS → New (Kavita 0.9 or later), signed in as an admin." }),
       expect.objectContaining({ type: "kavita", apiKey: "kavitakey" }),
       expect.objectContaining({
         type: "autobrr",
@@ -432,14 +432,24 @@ describe("Homepage's files (#544)", () => {
       expect.objectContaining({ type: "wud", username: "", apiKey: "", note: "Add its username and password: Homepage signed in with a token." }),
       expect.objectContaining({ type: "wud", url: "http://wud3:3000", username: "" }),
       expect.objectContaining({ type: "paperless", apiKey: "papertoken" }),
-      // Its password isn't kept: CtrlCenter takes a token.
-      expect.objectContaining({ type: "paperless", username: "", password: "", apiKey: "", note: "Add its key." }),
+      // Its password isn't kept: CtrlCenter takes a token, and says why and
+      // where one is made ("Add its key.", of one that worked in Homepage).
+      expect.objectContaining({
+        type: "paperless",
+        username: "",
+        password: "",
+        apiKey: "",
+        note: "Add its API token, as CtrlCenter takes one where Homepage signed in with a username and password: Paperless-ngx → your name → My Profile → API Auth Token.",
+      }),
       expect.objectContaining({ type: "freshrss", username: "alex", password: "apipw" }),
       expect.objectContaining({ type: "navidrome", username: "alex", password: "", apiKey: "", note: "Add its password: Homepage had a token made from it." }),
       // Two UPSes of one PeaNUT are one integration, which reads both.
       expect.objectContaining({ type: "peanut", name: "Rack UPS", username: "", apiKey: "", note: expect.stringMatching(/^Homepage showed one UPS; CtrlCenter reads them all\./) }),
     ]);
     for (const i of [0, 1, 3, 4, 6]) expect(integrations[i]).not.toHaveProperty("note");
+    // What's left to add is told apart, to be said again once they're in: not
+    // what only tells how it's read here.
+    expect(integrations.map((i) => i.todo === undefined ? null : i.todo === i.note)).toEqual([null, null, true, null, null, true, null, true, null]);
     expect(JSON.stringify(integrations)).not.toMatch(/wudtoken|paperpw|abcdef|grains/);
   });
 

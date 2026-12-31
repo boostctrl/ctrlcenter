@@ -63,6 +63,9 @@ export type ImportedIntegration = Item & {
   username: string;
   password: string;
   apiKey: string;
+  // What's left to add before it can be read (its key, a password), of what
+  // its note says: kept to be read once it's in (#1419).
+  todo?: string;
 };
 
 export type ImportedChannel = Item & {

@@ -6,6 +6,7 @@
 // bookmarks.
 import { SERVICE_META, type ServiceId } from "../services/ids";
 import { LITE_CATALOG } from "../services/catalog";
+import { lowerFirst } from "../services/catalog/schema";
 import {
   HTTP_CHECK,
   UNCHECKED,
@@ -314,10 +315,11 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
   const used = byKey ? [key, ...(keyUser ? [keyUser] : [])] : [user, pass];
   const envs = used.flatMap((s) => (s.env ? [s.env] : []));
   const files = used.flatMap((s) => (s.file ? [s.file] : []));
-  const notes = [
+  // What's left to add, then what's read otherwise than Homepage read it.
+  const todo = [
     ...(envs.length > 0 ? [`Set ${envs.join(" and ")} for CtrlCenter too: it's read the same way.`] : []),
     ...(files.length > 0 ? [`Homepage read ${files.length === 1 ? "a secret" : "its secrets"} from the file ${files.join(" and ")} names: paste ${files.length === 1 ? "it" : "them"} in here.`] : []),
-    ...(byKey && !key.value && !key.file && signs ? [type === "proxmox" ? "Add its token's secret." : "Add its key."] : []),
+    ...(byKey && !key.value && !key.file && signs ? [type === "proxmox" ? "Add its token's secret." : pass.value || pass.env || pass.file ? keyInPlace(type) : "Add its key."] : []),
     ...(keyUser && !keyUser.value && !keyUser.file && !keyUser.env ? ["Add its token ID."] : []),
     // Nextcloud's says which: an admin's, as its widget may read with a
     // token of serverinfo's own.
@@ -325,6 +327,11 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
     // Homepage's Gatus widget sends none, so one behind a sign-in came
     // across refused without a word (#1116's try-out).
     ...(type === "gatus" ? ["Homepage's widget sent no sign-in: add one if this Gatus asks for it."] : []),
+    ...(type === "navidrome" ? ["Add its password: Homepage had a token made from it."] : []),
+    ...(type === "wud" && w.key !== undefined && !user.value ? ["Add its username and password: Homepage signed in with a token."] : []),
+  ];
+  const notes = [
+    ...todo,
     ...(type === "portainer" && w.env !== undefined ? ["Homepage read one environment; CtrlCenter reads them all."] : []),
     ...(type === "unraid" && [w.pool1, w.pool2, w.pool3, w.pool4].some((p) => p !== undefined) ? ["Homepage showed the pools it named; CtrlCenter shows every disk and pool."] : []),
     ...(type === "proxmox" && w.node !== undefined ? ["Homepage showed one node; CtrlCenter shows every node."] : []),
@@ -332,8 +339,6 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
     // A key made for Homepage may have only the permissions its widget read.
     ...(type === "autobrr" && (key.value || key.file) ? ["Its key needs Read-only access to Application config, Releases, Filters and IRC: autobrr → Settings → API keys → Edit key."] : []),
     ...(type === "mealie" && (w.version ?? 1) === 1 ? ["Homepage's widget read Mealie 1; CtrlCenter reads Mealie 2 or later."] : []),
-    ...(type === "navidrome" ? ["Add its password: Homepage had a token made from it."] : []),
-    ...(type === "wud" && w.key !== undefined && !user.value ? ["Add its username and password: Homepage signed in with a token."] : []),
     ...(type === "peanut" && w.key !== undefined ? ["Homepage showed one UPS; CtrlCenter reads them all."] : []),
     ...(type === "proxmox" && /^https:/i.test(url) ? [PROXMOX_TLS_NOTE] : []),
     ...(type === "traefik" ? ["CtrlCenter reads Traefik's metrics at this address, where Homepage read its dashboard's API: turn them on with metrics.prometheus if they aren't."] : []),
@@ -351,7 +356,16 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
     password: byKey ? "" : pass.value,
     apiKey: byKey ? key.value : "",
     ...(notes.length > 0 ? { note: notes.join(" ") } : {}),
+    ...(todo.length > 0 ? { todo: todo.join(" ") } : {}),
   });
+}
+
+// A key asked for where Homepage signed in with a password, which worked: why
+// it's wanted, and where one is made, as its form's hint starts.
+function keyInPlace(type: ServiceId): string {
+  const { keyLabel = "API key", keyHint = "" } = SERVICE_META[type];
+  const where = keyHint.split(/[.:] /)[0].replace(/\.$/, "");
+  return `Add its ${lowerFirst(keyLabel)}, as CtrlCenter takes one where Homepage signed in with a username and password${where ? `: ${where}` : ""}.`;
 }
 
 // docker.yaml (#750): Homepage's Docker hosts, a map of a name to where it

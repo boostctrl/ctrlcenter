@@ -199,6 +199,61 @@ describe("Bring in from another dashboard (#544)", () => {
     expect(sessionStorage.getItem("ctrlcenter:imported")).toBeNull();
   });
 
+  // #1419: "Add its password", and two more like it, went with the preview.
+  describe("what's left to add", () => {
+    const TODO = "Add its password: Homepage had a token made from it.";
+    const show = () =>
+      render(
+        <ToastProvider>
+          <ImportFrom />
+        </ToastProvider>
+      );
+
+    it("is kept for the page the reload brings, by each one's own settings", async () => {
+      const user = userEvent.setup();
+      const music = { ...PREVIEW.integrations[0], ref: "integration:1", type: "navidrome" as const, name: "Music", note: `${TODO} And more.`, todo: TODO };
+      previewed = { ...PREVIEW, apps: [], skipped: [], integrations: [PREVIEW.integrations[0], music, { ...music, ref: "integration:2", name: "Not picked" }] };
+      vi.mocked(fetch).mockImplementation(async (url, init) => {
+        sent.push({ url: String(url), body: JSON.parse(String(init?.body ?? "null")) });
+        return Response.json(String(url).endsWith("/preview") ? previewed : { apps: 0, bookmarks: 0, integrations: 2, channels: 0, integrationIds: ["sonarr", "navidrome-1a2b3c"] });
+      });
+      show();
+      await user.type(screen.getByLabelText("Or paste a file"), "x");
+      await user.click(screen.getByRole("button", { name: "Read" }));
+      await user.click(await screen.findByRole("checkbox", { name: /Not picked/ }));
+      await user.click(screen.getByRole("button", { name: "Add 2 items" }));
+      await screen.findByText("Added 2 integrations. Reloading…");
+      expect(JSON.parse(sessionStorage.getItem("ctrlcenter:imported")!).todo).toEqual([{ id: "navidrome-1a2b3c", name: "Music", what: TODO }]);
+    });
+
+    it("stays there to come back to, until it's said to be done", async () => {
+      const user = userEvent.setup();
+      const kept = [
+        { id: "navidrome", name: "Music", what: TODO },
+        { id: "paperless", name: "Papers", what: "Add its API token." },
+      ];
+      sessionStorage.setItem("ctrlcenter:imported", JSON.stringify({ apps: 0, bookmarks: 0, integrations: 3, channels: 0, todo: kept, at: 1 }));
+      const first = show();
+      expect((await screen.findByRole("status")).textContent).toContain("Added 3 integrations.");
+      const list = () => within(screen.getByRole("region", { name: "Still to add to 2 integrations" })).getAllByRole("listitem");
+      expect(list().map((li) => li.textContent)).toEqual([`Music: ${TODO}`, "Papers: Add its API token."]);
+      expect(within(list()[0]).getByRole("link", { name: "Music" }).getAttribute("href")).toBe("/admin/integrations?edit=navidrome");
+      // Off to the first one's settings, and back: the rest of the note is
+      // said, this isn't.
+      first.unmount();
+      window.dispatchEvent(new Event("pagehide"));
+      const second = show();
+      await screen.findByText(`: ${TODO}`);
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.queryByText(/Added/)).toBeNull();
+      expect(document.activeElement).toBe(document.body);
+      await user.click(screen.getByRole("button", { name: "Done with these" }));
+      expect(screen.queryByText(`: ${TODO}`)).toBeNull();
+      second.unmount();
+      expect(sessionStorage.getItem("ctrlcenter:imported")).toBeNull();
+    });
+  });
+
   // Admin pages change without a reload: once seen, it's said, and a later
   // visit to the page doesn't say it again (#934).
   it("forgets the note once it's been on show a few seconds", () => {

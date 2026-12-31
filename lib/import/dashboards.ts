@@ -144,19 +144,15 @@ function homerCard(service: string, card: string, item: Record<string, unknown>,
   const byKey = SERVICE_META[known.type].credentials === "apiKey";
   const twin = out.integrations.find((i) => i.type === known.type && i.url === url);
   if (twin) return noteTwin(twin, service, "card", byKey && key && key !== twin.apiKey ? "key" : null);
+  const todo = byKey && !key ? "Add its key." : token && !token.id ? "Add its token ID." : !byKey ? "Add its sign-in: Homer's card had none." : "";
   const note =
-    byKey && !key
-      ? "Add its key."
-      : token && !token.id
-        ? "Add its token ID."
-        : !byKey
-          ? "Add its sign-in: Homer's card had none."
-          : [
-              token && item.node !== undefined ? "Homer's card showed one node; CtrlCenter shows every node." : "",
-              token && /^https:/i.test(url) ? PROXMOX_TLS_NOTE : "",
-            ]
-              .filter(Boolean)
-              .join(" ");
+    todo ||
+    [
+      token && item.node !== undefined ? "Homer's card showed one node; CtrlCenter shows every node." : "",
+      token && /^https:/i.test(url) ? PROXMOX_TLS_NOTE : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
   out.integrations.push({
     ref: "",
     type: known.type,
@@ -166,6 +162,7 @@ function homerCard(service: string, card: string, item: Record<string, unknown>,
     password: "",
     apiKey: byKey ? key : "",
     ...(note ? { note } : {}),
+    ...(todo ? { todo } : {}),
   });
 }
 

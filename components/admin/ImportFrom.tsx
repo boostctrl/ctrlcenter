@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import Icon from "@/components/Icon";
-import { adminPage } from "@/lib/admin-nav";
+import { adminPage, integrationSettings } from "@/lib/admin-nav";
 import { SERVICE_META } from "@/lib/services/ids";
 import { CHANNEL_LABELS } from "@/lib/alert-channels";
 import type { CheckType } from "@/lib/status";
@@ -256,12 +256,25 @@ const ADDED_SHOWN_MS = 5000;
 // away.
 const PUSHES_FIRST = 5;
 
-// Forgets the note in storage, unless it's another import's by now.
+// Forgets the note in storage, unless it's another import's by now. What's
+// left to add stays, alone: the page is left for the first one's settings, and
+// the rest went with it (#1419).
 const forgetAdded = (raw: string | undefined) => {
   try {
-    if (raw !== undefined && sessionStorage.getItem(ADDED_KEY) === raw) sessionStorage.removeItem(ADDED_KEY);
+    if (raw === undefined || sessionStorage.getItem(ADDED_KEY) !== raw) return;
+    const { todo, kept, at } = JSON.parse(raw) as Partial<AddedCounts> & { at?: number };
+    if (kept) return;
+    if (todo?.length) sessionStorage.setItem(ADDED_KEY, JSON.stringify({ todo, kept: true, at }));
+    else sessionStorage.removeItem(ADDED_KEY);
   } catch {
     // No storage: nothing kept.
+  }
+};
+const forgetTodo = () => {
+  try {
+    sessionStorage.removeItem(ADDED_KEY);
+  } catch {
+    // As above.
   }
 };
 // `checks`: apps already here that took a check of the files' (#1396), and
@@ -275,6 +288,8 @@ const forgetAdded = (raw: string | undefined) => {
 // `pushes`: the push checks among them, whose jobs need their new addresses
 // (#775).
 // `left`, `leftMore`: what the files held that wasn't brought in (#914).
+// `todo`: the integrations among them that want something added yet, and what;
+// `kept`: that's all that's left of the note, the rest having been said.
 // `raw`: the note as stored, to forget it by.
 type AddedCounts = Record<Kind, number> & {
   checks?: number;
@@ -286,8 +301,11 @@ type AddedCounts = Record<Kind, number> & {
   pushes?: { id: string; name: string }[];
   left?: ImportPreview["skipped"];
   leftMore?: number;
+  todo?: Todo[];
+  kept?: boolean;
   raw?: string;
 };
+type Todo = { id?: string; name: string; what: string };
 
 function readAdded(): AddedCounts | null {
   try {
@@ -311,6 +329,8 @@ function readAdded(): AddedCounts | null {
       pushes: Array.isArray(v.pushes) ? v.pushes : [],
       left: Array.isArray(v.left) ? v.left : [],
       leftMore: v.leftMore ?? 0,
+      todo: Array.isArray(v.todo) ? v.todo.filter((t) => typeof t?.name === "string" && typeof t.what === "string") : [],
+      kept: v.kept === true,
       raw,
     };
   } catch {
@@ -406,9 +426,39 @@ function PushAddresses({ pushes }: { pushes: { id: string; name: string }[] }) {
   );
 }
 
+// What the integrations brought in still want (#1419): a password Homepage
+// had only a token of, a key it did without. Each leads to its own settings,
+// and the list is here to come back to until it's done with.
+function StillToAdd({ todo, onDone }: { todo: Todo[]; onDone: () => void }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2 text-ink-70">
+      <p id={`${id}-title`} className="font-medium text-ink-90">
+        Still to add to {plural(todo.length, "integration")}
+      </p>
+      <ul className="flex flex-col gap-1.5">
+        {todo.map((t, i) => (
+          <li key={i} className="[overflow-wrap:anywhere]">
+            <Link href={t.id ? integrationSettings(t.id) : adminPage("integrations").href} className="font-medium text-ink-80 underline underline-offset-2 hover:text-ink-90">
+              {t.name}
+            </Link>
+            <span>: {t.what}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button variant="ghost" size="sm" type="button" onClick={onDone}>
+          Done with these
+        </Button>
+        <span className="text-xs text-ink-55">Until then, they stay here while this tab is open.</span>
+      </div>
+    </section>
+  );
+}
+
 // After the reload: what came in, where it is, and what still keeps it
 // from doing anything (#739): checks and alerts are off on a new install.
-function AddedNote({ counts, checksOn, alertsOn }: { counts: AddedCounts; checksOn: boolean; alertsOn: boolean }) {
+function AddedNote({ counts, checksOn, alertsOn, onDone }: { counts: AddedCounts; checksOn: boolean; alertsOn: boolean; onDone: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.focus(), []);
   // Seen a few seconds, it's said (#934): admin pages change without a
@@ -489,6 +539,11 @@ function AddedNote({ counts, checksOn, alertsOn }: { counts: AddedCounts; checks
           </p>
         )}
       </div>
+      {!!counts.todo?.length && (
+        <div className="border-t border-fg/10 pt-3">
+          <StillToAdd todo={counts.todo} onDone={onDone} />
+        </div>
+      )}
       {!!counts.pushes?.length && <PushAddresses pushes={counts.pushes} />}
       {/* What was left behind, such as a Docker socket, said again: the
           reload took the preview's list with it (#914). */}
@@ -540,6 +595,12 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
     focusNext.current = null;
     el?.focus();
   });
+  // The list of what's left to add is done with, and its button gone.
+  function todoDone() {
+    focusNext.current = () => chooseRef.current;
+    forgetTodo();
+    setDone((d) => d && { ...d, todo: [] });
+  }
   const fileId = (i: number) => `${rowId}-file-${i}`;
   function removeFile(i: number) {
     // The next file's ×, else the one before, else Choose files.
@@ -644,14 +705,20 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
         focusNext.current = () => addRef.current;
         return;
       }
-      const c = data as AddedCounts;
+      const { integrationIds, ...c } = data as AddedCounts & { integrationIds?: string[] };
       setAdded(true);
       try {
         const unchecked = preview.apps.flatMap((a) => (a.onto && !picked.has(a.ref) ? [{ name: a.onto.name, checked: Boolean(a.onto.instead) }] : []));
+        // And what an import before this one left to add.
+        const todo = [
+          ...(done?.todo ?? []),
+          ...(chosen.integrations as ImportPreview["integrations"]).flatMap((i, at) => (i.todo ? [{ id: integrationIds?.[at], name: labelOf("integrations", i), what: i.todo }] : [])),
+        ];
         const left = {
           left: preview.skipped.slice(0, LEFT_KEPT),
           leftMore: Math.max(0, preview.skipped.length - LEFT_KEPT),
           ...(unchecked.length > 0 ? { unchecked } : {}),
+          ...(todo.length > 0 ? { todo } : {}),
         };
         sessionStorage.setItem(ADDED_KEY, JSON.stringify({ ...c, ...left, at: Date.now() }));
       } catch {
@@ -713,7 +780,12 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
       title="Bring in from another dashboard"
       intro="Homepage, Dashy, Homer, Heimdall or Flame, a browser's exported bookmarks, or an Uptime Kuma backup: their apps, bookmarks, integrations, checks and alert channels. You choose what to add before anything is saved, and nothing here is replaced."
     >
-      {done && !preview && <AddedNote counts={done} checksOn={checksOn} alertsOn={alertsOn} />}
+      {done && !preview && !done.kept && <AddedNote counts={done} checksOn={checksOn} alertsOn={alertsOn} onDone={todoDone} />}
+      {done?.kept && !preview && !!done.todo?.length && (
+        <div className={`${subCardClasses} p-4 text-sm`}>
+          <StillToAdd todo={done.todo} onDone={todoDone} />
+        </div>
+      )}
       {!preview ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
