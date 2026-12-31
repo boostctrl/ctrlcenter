@@ -26,6 +26,7 @@ import {
   announcementName,
   bannerLine,
   blankAnnouncement,
+  incidentAbout,
   excerpt,
   kindLine,
   newAnnouncementProblem,
@@ -46,7 +47,16 @@ const EXAMPLE_HOURS: Record<TimeFormat, string> = { "12h": "10–11pm", "24h": "
 
 const MARKDOWN = "Supports inline **bold**, *italic*, `code` and [links](https://…) (http/https only). Raw HTML is shown as plain text, never rendered.";
 
-export default function AnnouncementsManager({ initialEdit, initialAdd }: { initialEdit?: string; initialAdd?: string }) {
+export default function AnnouncementsManager({
+  initialEdit,
+  initialAdd,
+  about,
+}: {
+  initialEdit?: string;
+  initialAdd?: string;
+  // The app an incident is about, and since when it's been down.
+  about?: { app: string; since: number };
+}) {
   const { draft: d, items: { apps } } = useAdmin();
   const { announcement, statusAnnouncements, storeSettings } = d;
   const toast = useToast();
@@ -72,7 +82,7 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
     // maintenance window's, and ?add=incident an incident's (#968).
     initialAdd: initialAdd
       ? initialAdd === "maintenance" || initialAdd === "incident"
-        ? { seed: { kind: "status", value: { ...blankAnnouncement(newThemeId()), kind: initialAdd } } }
+        ? { seed: { kind: "status", value: { ...blankAnnouncement(newThemeId()), kind: initialAdd, ...(about ? incidentAbout(apps.find((a) => a.id === about.app)?.name, about.since, now) : null) } } }
         : {}
       : undefined,
     draftOf: (target) => {

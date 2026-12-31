@@ -7,6 +7,7 @@ import {
   blankAnnouncement,
   excerpt,
   kindLine,
+  incidentAbout,
   newAnnouncementProblem,
   scheduleLine,
 } from "./announcementView";
@@ -89,5 +90,18 @@ describe("a new announcement", () => {
     expect(fresh).toEqual({ id: "n1", title: "", body: "", kind: "info", startsAt: "", endsAt: "", apps: [] });
     expect(newAnnouncementProblem(fresh)).toBe("It needs a title or a message.");
     expect(newAnnouncementProblem({ ...fresh, body: "Back soon" })).toBeNull();
+    // A slip in its times would have it over before it began.
+    const times = { startsAt: "2027-01-02T20:00:00Z", endsAt: "2027-01-02T06:00:00Z" };
+    expect(newAnnouncementProblem({ ...fresh, title: "Upgrade", ...times })).toMatch(/^It ends before it starts\./);
+    expect(newAnnouncementProblem({ ...fresh, title: "Upgrade", ...times, endsAt: "2027-01-03T06:00:00Z" })).toBeNull();
+  });
+
+  it("starts an incident with the app that's down, and since when", () => {
+    const now = Date.parse("2026-12-31T12:00:00Z");
+    expect(incidentAbout("Old NAS", now - 90_500, now)).toEqual({ title: "Old NAS is down", startsAt: "2026-12-31T11:58:00.000Z" });
+    // An address anyone can type: no time, one to come, or an app that isn't there.
+    expect(incidentAbout("Old NAS", NaN, now)?.startsAt).toBe("");
+    expect(incidentAbout("Old NAS", now + 3_600_000, now)?.startsAt).toBe("");
+    expect(incidentAbout(undefined, now, now)).toBeNull();
   });
 });

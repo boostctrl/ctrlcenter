@@ -14,6 +14,15 @@ export type AnnouncementDraft = { kind: "banner"; value: AnnouncementConfig } | 
 
 export const blankAnnouncement = (id: string): StatusAnnouncement => ({ id, title: "", body: "", kind: "info", startsAt: "", endsAt: "", apps: [] });
 
+// What an outage's Post an incident starts it out with: which app is down, and
+// since when, to the minute the form shows. Both can be changed before it's
+// posted.
+export function incidentAbout(name: string | undefined, since: number, now: number): Pick<StatusAnnouncement, "title" | "startsAt"> | null {
+  if (!name) return null;
+  const minute = Math.floor(since / 60_000) * 60_000;
+  return { title: `${name} is down`, startsAt: minute > 0 && minute <= now ? new Date(minute).toISOString() : "" };
+}
+
 // A message as one short line: its markdown marks dropped, its space
 // collapsed, cut at a word.
 export function excerpt(text: string, max = 90): string {
@@ -73,4 +82,10 @@ export function scheduleLine(a: StatusAnnouncement, state: AnnouncementState): s
 
 // Why a new announcement can't be added yet.
 export const newAnnouncementProblem = (a: StatusAnnouncement): string | null =>
-  !a.title.trim() && !a.body.trim() ? "It needs a title or a message." : null;
+  !a.title.trim() && !a.body.trim()
+    ? "It needs a title or a message."
+    : // It was added all the same, and a maintenance window like it holds
+      // nothing (#391).
+      windowProblem(a) === "end-before-start"
+      ? "It ends before it starts. Check its times, under Schedule."
+      : null;

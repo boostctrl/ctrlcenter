@@ -141,6 +141,7 @@ function OutageRow({
   timeZone,
   zoneTag,
   isAdmin,
+  appId,
   onSaveNote,
 }: {
   outage: OutageEntry;
@@ -150,6 +151,8 @@ function OutageRow({
   // zone isn't the site's (#747).
   zoneTag: string;
   isAdmin: boolean;
+  // Whose it is, for an incident posted about it.
+  appId: string;
   onSaveNote: (startMs: number, note: string) => Promise<boolean>;
 }) {
   const ongoing = outage.endMs === null;
@@ -239,7 +242,7 @@ function OutageRow({
           nothing here to say so by (#1397). */}
       {ongoing && isAdmin && (
         <Link
-          href="/admin/announcements?add=incident"
+          href={`/admin/announcements?add=incident&app=${encodeURIComponent(appId)}&since=${outage.startMs}`}
           className="inline-flex items-center text-xs text-ink-60 underline decoration-fg/20 underline-offset-2 hover:text-ink-90 pointer-coarse:min-h-11"
         >
           Post an incident
@@ -604,7 +607,7 @@ export default function StatusDetail({
                       Its check changed {instantLabel(detail.changed!, timezone, zoneTag, timeFormat)}. {detail.outages.length - i === 1 ? "The outage" : "The outages"} below {detail.outages.length - i === 1 ? "is" : "are"} from before.
                     </li>
                   )}
-                  <OutageRow outage={o} now={now} timeZone={timezone} zoneTag={zoneTag} isAdmin={isAdmin} onSaveNote={saveNote} />
+                  <OutageRow outage={o} now={now} timeZone={timezone} zoneTag={zoneTag} isAdmin={isAdmin} appId={app.id} onSaveNote={saveNote} />
                 </Fragment>
               ))}
             </ul>

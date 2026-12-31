@@ -276,7 +276,7 @@ describe("an outage still going on", () => {
       const link = await screen.findByRole("link", { name: "Post an incident" });
       // Only a sign-in's answer has it (#1400).
       expect(screen.queryByRole("link", { name: "Count that as up" })).toBeNull();
-      expect(link.getAttribute("href")).toBe("/admin/announcements?add=incident");
+      expect(link.getAttribute("href")).toBe(`/admin/announcements?add=incident&app=nas&since=${start}`);
       expect(link.closest("li")!.textContent).toContain("ongoing");
       unmount();
       show(false);

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
 
@@ -251,6 +251,21 @@ describe("Announcements: one list (#589)", () => {
     renderAnnouncements([], {}, undefined, "incident");
     const editor = editorOf("New announcement");
     expect(within(editor).getByRole("button", { name: "Incident" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  // A window over before it began was added, and held nothing.
+  it("won't add one that ends before it starts", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/admin/announcements?add=maintenance");
+    renderAnnouncements([], {}, undefined, "maintenance");
+    const editor = editorOf("New announcement");
+    await user.type(within(editor).getByLabelText(/^Title/), "Upgrade");
+    await user.click(within(editor).getByRole("tab", { name: /^Schedule/ }));
+    fireEvent.change(within(editor).getByLabelText("Starts (optional)"), { target: { value: "2027-01-02T20:00" } });
+    fireEvent.change(within(editor).getByLabelText("Ends (optional)"), { target: { value: "2027-01-02T06:00" } });
+    await user.click(within(editor).getByRole("button", { name: "Add announcement" }));
+    expect(saves).toHaveLength(0);
+    expect(editor.textContent).toContain("It ends before it starts.");
   });
 
   it("removes an announcement from its menu, after asking", async () => {

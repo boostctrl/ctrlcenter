@@ -9,9 +9,11 @@ export const metadata: Metadata = { title: adminTitle("announcements") };
 // Apps page.
 // ?add= opens a new one's editor (#735), as Jump to a setting's Add
 // results do; ?add=maintenance, a maintenance window's, and ?add=incident
-// an incident's (#968).
+// an incident's (#968). With one, an outage's own link names the app that's
+// down and since when, so the incident starts out saying so.
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(adminPage("announcements").href);
-  const { edit, add } = await searchParams;
-  return <AnnouncementsPage edit={typeof edit === "string" ? edit : undefined} add={typeof add === "string" ? add : undefined} />;
+  const { edit, add, app, since } = await searchParams;
+  const about = add === "incident" && typeof app === "string" ? { app, since: typeof since === "string" ? Number(since) : NaN } : undefined;
+  return <AnnouncementsPage edit={typeof edit === "string" ? edit : undefined} add={typeof add === "string" ? add : undefined} about={about} />;
 }

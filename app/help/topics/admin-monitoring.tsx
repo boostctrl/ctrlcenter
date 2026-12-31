@@ -1710,7 +1710,8 @@ export function Announcements() {
           service itself. An outage still going on has no note yet: to tell
           people about it while it lasts, press{" "}
           <strong>Post an incident</strong> under it, which opens a new
-          announcement of that kind.
+          announcement of that kind with the app&apos;s name and when it
+          went down.
         </P>
         <P>
           Notes are stored with the recorded uptime history, not the
