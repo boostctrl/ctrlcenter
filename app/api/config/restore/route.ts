@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     ({ auth, settings: before } = await readConfigInternal());
   } catch (e) {
     // What the proxy would have said, and as seldom in the log (#264).
-    noteUnreadable(e);
+    await noteUnreadable(e);
     return NextResponse.json({ error: "The configuration couldn't be read" }, { status: 503 });
   }
   const viewer = await viewerOf(request, auth);

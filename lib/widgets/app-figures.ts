@@ -14,12 +14,13 @@ import { sayError, serviceTrouble, troubleLine } from "../service-errors";
 import { integrationLabels } from "../services/ids";
 import { tileShownTo } from "../visibility";
 import { within } from "../within";
-import { blankFigures, readFigures, shownKeys, type ShownFigure } from "@/components/monitor/figures";
+import { readFigures, type ShownFigure } from "@/components/monitor/figures";
 import { tileContent, withRest, type TileView } from "@/components/monitor/glances";
 import { amberWords, integrationTrouble, worstFirst, worthALook } from "@/components/monitor/trouble";
 import type { MonitorEntry } from "../monitor";
 import { integrationPath, integrationSettings } from "../admin-nav";
-import { readEntries, viewOf } from "./integration-tiles";
+import { cardFigures, viewOf } from "./card-figures";
+import { readEntries } from "./integration-tiles";
 
 export type AppFigures = {
   // The row, in its order; empty for an ordinary card.
@@ -99,16 +100,6 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
 
 // Its settings while it can't be read, else its page.
 const detailsOf = (i: Integration, f: AppFigures): string => (f.note !== undefined ? integrationSettings(i.id) : integrationPath(i.id));
-
-// The row an app's card has for this viewer, with nothing said in it yet: none
-// when its figures aren't for them.
-export function cardFigures(app: Omit<App, "id">, of: Integration | undefined, access: Access, checksOn: boolean): ShownFigure[] {
-  if (!tileShownTo({ visibility: app.figuresFor ?? "admin" }, access)) return [];
-  // A visitor isn't told how long a check took (#1191), and a push check times
-  // nothing.
-  const timed = checksOn && app.monitor !== false && app.checkType !== "push" && access.who !== "visitor";
-  return blankFigures(of?.type ?? null, shownKeys(of?.type ?? null, app.figures), viewOf(access), timed);
-}
 
 // Every app's on a board, by app id. An app whose figures aren't for this
 // viewer has no entry, and its integration isn't read for them. Each

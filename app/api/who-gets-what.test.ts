@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
+import * as YAML from "js-yaml";
 import { TEST_ORIGIN, request } from "@/lib/testing/routes";
 import { cardId, cardPictureAddress, HOOK_TOKEN, PUSH_TOKEN, VIEWERS, WHOSE, feedPictureAddress, mark, marksIn, notTheirs, openSite, type Site, type ViewerKind, type Whose } from "@/lib/testing/viewers";
 
@@ -70,6 +71,17 @@ const eachs = (what: string | string[], also: string[] = []): Case["gets"] => {
 let poster = "";
 let invite: () => Promise<string>;
 let picture: (address: string) => string;
+
+// The config as it was, with other keys in it, among its dated copies.
+async function copy(): Promise<string> {
+  const name = "2026-12-01T09-00-00-000Z.before-save.yaml";
+  const folder = path.join(path.dirname(process.env.CONFIG_PATH!), "config-copies");
+  const then = YAML.load(await site.text()) as { integrations: object[] };
+  then.integrations = then.integrations.map((i) => ({ ...i, apiKey: mark("secret", "key-then") }));
+  await fs.mkdir(folder, { recursive: true });
+  await fs.writeFile(path.join(folder, name), YAML.dump(then));
+  return name;
+}
 
 const ROUTES: Record<string, Case> = {
   // An account's own.
@@ -205,6 +217,10 @@ const ROUTES: Record<string, Case> = {
   "GET /api/feed/health": admins(200),
   "POST /api/feed/test": admins(200, { body: { url: "http://zz-secret-news.test/a.xml" } }),
   "GET /api/config": admins(200),
+  // A dated copy (#1413): what going back to it changes, by name.
+  "GET /api/config/copies": admins(200, async () => (await copy(), {})),
+  "GET /api/config/copies/[name]": admins(200, async () => ({ params: { name: await copy() } })),
+  "POST /api/config/copies/[name]": admins(409, async () => ({ params: { name: await copy() }, body: { seen: "something else" } })),
   "POST /api/config/import": admins(200, { body: { files: [{ name: "services.yaml", text: "- Lab:\n    - Router:\n        href: http://zz-secret-router.test" }] } }),
   "POST /api/config/import/preview": admins(200, { body: { files: [{ name: "services.yaml", text: "- Lab:\n    - Router:\n        href: http://zz-secret-router.test" }] } }),
   "POST /api/config/restore": admins(400, { body: { schemaVersion: 99 } }),

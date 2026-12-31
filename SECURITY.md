@@ -187,10 +187,11 @@ keep the surrounding deployment safe.
   credentials (the admin's forms show placeholders; reading one back, like
   exporting them, takes the password again), change where an integration's
   credentials are sent, silence or redirect the Security notifications, lengthen the
-  idle timeout, restore a backup or run a destructive action without the
-  password again. A sign-in from an address not seen in a month, and a
-  session used from an address other than the one it signed in from, are
-  announced on your Security channels. The remaining exposure is what a
+  idle timeout, restore a backup, go back to an earlier version of the
+  configuration or run a destructive action without the password again. A
+  sign-in from an address not seen in a month, and a session used from an
+  address other than the one it signed in from, are announced on your
+  Security channels. The remaining exposure is what a
   session can read in its window: the Integrations page and the integrations'
   addresses. Keep secrets in environment variables where you can, and give
   each integration the least privilege its service allows (both above).

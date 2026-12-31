@@ -4,8 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "./Toast";
 import { ConfirmProvider } from "./Confirm";
 
-// The importer has its own tests.
+// The importer and the earlier versions have their own tests.
 vi.mock("./ImportFrom", () => ({ default: () => null }));
+vi.mock("./EarlierVersions", () => ({ default: () => null }));
 const downloaded: string[] = [];
 vi.mock("@/lib/download", () => ({ downloadJson: (name: string) => downloaded.push(name) }));
 
@@ -102,7 +103,7 @@ describe("Backup", () => {
     );
     await user.upload(screen.getByLabelText("Import configuration file"), new File([JSON.stringify({ apps: [] })], "c.json", { type: "application/json" }));
     expect((await screen.findByRole("alertdialog")).textContent).toContain(
-      "as config.yaml.bak, and what's on your to-do lists as todo.bak, in place of any copies kept there before"
+      "under Earlier versions on this page, and beside the config file as config.yaml.bak, with what's on your to-do lists as todo.bak, in place of any copies kept there before"
     );
   });
 
@@ -125,7 +126,7 @@ describe("Backup", () => {
     );
     await user.click(screen.getByRole("button", { name: "Replace configuration" }));
     await waitFor(() =>
-      expect(window.sessionStorage.getItem("ctrlcenter:config-imported")).toMatch(/What was here before is in config\.yaml\.bak, and its to-do lists in todo\.bak\.$/)
+      expect(window.sessionStorage.getItem("ctrlcenter:config-imported")).toMatch(/What was here before is at the top of Earlier versions, and in config\.yaml\.bak, with its to-do lists in todo\.bak\.$/)
     );
     window.sessionStorage.clear();
   });

@@ -12,6 +12,13 @@ export function accountsOf(auth: AuthConfig): User[] {
   return auth.users.length > 0 ? auth.users : [foundingFromLegacy(auth)];
 }
 
+// What each of `users` is called, by id: its name as Accounts shows it, with
+// the id where two have the one name.
+export function accountNames(users: readonly Pick<User, "id" | "name">[]): Map<string, string> {
+  const name = (u: Pick<User, "id" | "name">) => u.name.trim() || u.id;
+  return new Map(users.map((u) => [u.id, users.some((o) => o.id !== u.id && name(o) === name(u)) ? `${name(u)} (${u.id})` : name(u)]));
+}
+
 // The founding admin as the legacy fields describe it.
 export function foundingFromLegacy(auth: AuthConfig): User {
   return userSchema.parse({

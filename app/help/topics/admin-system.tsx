@@ -325,7 +325,8 @@ export function Security() {
           sign-ins and failed attempts, sign-outs, sessions ended, password
           and two-factor changes, confirmations, exports with secrets, a
           new address or credentials for an integration, naming which, a
-          change to an alert channel, and dashboard actions; accounts and
+          change to an alert channel, going back to an earlier version of the
+          configuration, and dashboard actions; accounts and
           groups added, changed or removed, a password reset, a sign-in provider
           changed, connected or disconnected, passkeys added or removed,
           one-time sign-in links made and used, API tokens made, revoked or
@@ -456,6 +457,52 @@ export function Backup() {
           you ignored under <strong>Found on your servers</strong>: a
           backup that has them replaces the list, so a restore doesn&apos;t
           bring them all back.
+        </P>
+      </Part>
+      <Part title="Earlier versions">
+        <P>
+          CtrlCenter keeps the last ten versions of your configuration by
+          itself, listed in <strong>Admin → Backup</strong> under{" "}
+          <strong>Earlier versions</strong>: how it was before a change in
+          the admin, one every five minutes at most while you make changes,
+          and before an import, an upgrade or going back to one. Of more than
+          ten, the newest three stay, the newest from before each of those
+          three, and how each day began in your site&apos;s time zone, as far
+          as ten go.
+        </P>
+        <P>
+          <em>See what changes</em> beside one says what going back to it
+          would do, by name: what comes back, what goes away, what goes back
+          to how it was, what more people would see than do now, and which
+          services get the passwords and keys saved then.{" "}
+          <em>Go back to this version</em> does it, after confirming
+          it&apos;s you if you haven&apos;t lately. The version you have now
+          is kept first, so you can come back to it the same way.
+        </P>
+        <P>
+          What decides who gets in stays as it is now, whatever the version
+          says: accounts, passwords, two-factor, groups, permissions, the
+          sign-in methods, API tokens, the addresses of inbound webhooks and
+          push checks, and which services take actions. One you deleted since
+          comes back with a new push address, or its inbound webhook turned
+          off.
+        </P>
+        <P>
+          Who sees each board, app, bookmark and card is part of a version, so
+          that goes back with it. <em>More people would see</em> comes first
+          where it would show anyone more than now.
+        </P>
+        <P>
+          What&apos;s on to-do lists, uploaded pictures and fonts, and
+          uptime history aren&apos;t part of a version, so they stay as they
+          are, and a list or a picture you deleted doesn&apos;t come back.
+        </P>
+        <P>
+          They&apos;re files in <Code>config-copies</Code> beside{" "}
+          <Code>config.yaml</Code>, as private as it, with its passwords and
+          keys encrypted as they are there. They&apos;re no backup: they go
+          with the folder, so keep a copy of that, or an export, somewhere
+          else.
         </P>
       </Part>
       <Part title="Bringing in another dashboard">

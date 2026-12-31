@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { shownKeys } from "@/components/monitor/figures";
 import { startFakeServices, fakeSources } from "../scripts/fake-services.mjs";
-import { populatedConfig } from "../.claude/skills/persona-audit/populated.mjs";
+import { populatedConfig, populatedCopies } from "../.claude/skills/persona-audit/populated.mjs";
 import { sampleHistory } from "../.claude/skills/persona-audit/sample-history.mjs";
+import { parseConfigYaml } from "./config";
+import { copyFromName } from "./config/copies";
 import { fetchCalendarRange } from "./calendar-fetch";
 import { DAY_MS } from "./calendar";
 import { fetchFeeds } from "./feed";
@@ -55,6 +57,19 @@ describe("the sample home lab (#848)", () => {
     }
     // Some have none yet, as one added a moment ago does.
     expect(config.integrations.filter((i) => isLiteType(i.type) && !series[i.id]).map((i) => i.id)).toEqual(expect.arrayContaining(["netdata", "komga"]));
+  });
+
+  it("has ten earlier versions, one of which can't be read (#1413)", () => {
+    const copies = Object.entries(populatedCopies(populatedConfig(server.base)) as Record<string, string>);
+    expect(copies.map(([name]) => copyFromName(name)?.before)).toEqual(["save", "save", "restore", "save", "save", "import", "save", "save", "save", "upgrade"]);
+    const read = ([, text]: [string, string]) => {
+      try {
+        return configSchema.safeParse(parseConfigYaml(text)).success;
+      } catch {
+        return false;
+      }
+    };
+    expect(copies.map(read).filter((ok) => !ok)).toHaveLength(1);
   });
 
   it("has a board a phone shows in an order of its own (#828)", () => {

@@ -21,8 +21,7 @@ import type { AppItem, Integration } from "../schema";
 import { guardedBy, integrationLabels } from "../services/ids";
 import type { Viewing } from "../visibility";
 import { ATTENTION_LISTED, type AttentionIntegrations, type AttentionLevel, type AttentionLine } from "./attention-shape";
-import { cardFigures } from "./app-figures";
-import { viewOf } from "./integration-tiles";
+import { cardFigures, viewOf } from "./card-figures";
 
 // The integrations a Needs a look card is about, for this viewer, and those
 // they know of by an app's card alone. A member's card left out two whose dots

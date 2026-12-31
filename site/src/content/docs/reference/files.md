@@ -52,12 +52,15 @@ Only CtrlCenter's own user can read `config.yaml`, so use `sudo` to open it on t
 
 ## Go back to an old copy
 
-CtrlCenter keeps a copy of the config whenever something replaces it whole:
+**In the admin**, open **Admin → Backup → Earlier versions**. It lists the last ten versions of your settings, from before a change, an import or an upgrade. **See what changes** says what going back to one would do, and **Go back to this version** does it. Your accounts, passwords, permissions and API tokens stay as they are now. Who sees each board, app, bookmark and card goes back too: **More people would see** says what that would show anyone. How it was before you went back is kept as well. [More on earlier versions](/guide/backup/#earlier-versions).
 
+**By hand**, if the admin won't open or you're going back to an older CtrlCenter, use one of the files in the config folder:
+
+- One in `config-copies/`, the same ten versions. Its name has the date, in UTC, and what it was kept before: `2026-12-31T18-05-12-345Z.before-upgrade.yaml`.
 - `config.yaml.bak`, from before the last import, before an upgrade rewrote the file in a newer format, or before a save that had to leave out what CtrlCenter couldn't read in it. **Admin → Security**'s checklist says which, when it lists the copy, unless an older version kept it.
 - `config.v2.bak.yaml`, from before the upgrade from 2.x to 3.0. [From 2.x to 3.0](/start/upgrading/#from-2x-to-30) says how to go back to 2.x with it.
 
-To go back to `config.yaml.bak`, stop CtrlCenter, put it in place of `config.yaml`, and start it again. Anything changed since it was kept is lost, so keep the current file too:
+To go back to one, stop CtrlCenter, put it in place of `config.yaml`, and start it again. Anything changed since it was kept is lost, so keep the current file too. This way brings back the accounts, passwords and permissions of that day as well: someone you removed since can sign in again until you remove them. With `config.yaml.bak`, that's:
 
 ```bash
 docker compose stop

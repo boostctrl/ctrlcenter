@@ -85,8 +85,10 @@ export function AdminPortal() {
           confirm first — showing how many apps and bookmarks the file holds,
           and the title it will set — and saves your previous configuration
           to <Code>config.yaml.bak</Code> beside the config file, and
-          what&apos;s on your to-do lists to <Code>todo.bak</Code>, so a
-          mistaken import can be undone.
+          what&apos;s on your to-do lists to <Code>todo.bak</Code>.{" "}
+          <em>Earlier versions</em> there takes you back to how it was before
+          an import, or before a change you regret (see{" "}
+          <A href="/help/backup#earlier-versions">Earlier versions</A>).
         </P>
       </Part>
       <Part title="The General page">

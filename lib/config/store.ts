@@ -6,21 +6,26 @@
 import fs from "fs/promises";
 import path from "path";
 import * as YAML from "js-yaml";
-import { migrateConfig } from "../config-migrate";
-import { mapYamlStrings, sharing, updateYamlText } from "../config-yaml";
+import { migrateConfig, NewerConfigError } from "../config-migrate";
+import { createHash } from "node:crypto";
+import { mapYamlStrings, sameYaml, sharing, updateYamlText } from "../config-yaml";
 import { log, errorReason } from "../log";
 import { keepIntegrationRefs } from "./media-feeds";
 import { keepMediaWho, setMediaWho } from "../permissions";
 import { recordUpgrade } from "./upgrade";
 import { writeFileAtomic } from "./files";
 import { noteKeptBefore, type KeptBefore } from "./kept-before";
-import { dropCopy, keepCopy, pruneCopies, rewriteCopies, type CopyReason } from "./copies";
+import { configCopies, dropCopy, keepCopy, pruneCopies, readCopy, rewriteCopies, type ConfigCopy, type CopyReason } from "./copies";
+import { addUnlisted, changesOf, goingBackTo, type CopyChanges } from "./going-back";
+import { withWhatStays } from "./what-stays";
 import { restoreImportSecrets, mergeImportedAccounts } from "./redact";
 import { withGroups } from "../account-groups";
 import { freeFontName } from "../font-use";
-import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation, plaintextIn, resealer } from "../config-crypto";
+import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation, opener, plaintextIn, resealer } from "../config-crypto";
 import { localZone } from "../datetime";
+import { andList } from "../format";
 import { globalSingleton } from "../singleton";
+import { readTodoList } from "../todo-lists";
 import { settleSettings, unreadLine, unreadRows, type UnreadEntry } from "./unread";
 import { unknownLine } from "./near";
 import { withShownTo } from "./shown-to";
@@ -455,9 +460,22 @@ function homeZone(text: string): string {
 // (`replaced`), which replaces it all: only the accounts stay as they are,
 // with whatever a newer version keeps beside each. `reseal` is a new
 // encryption key's save, which the credentials among those need too. `copy` is
-// what the write is, for the dated copy kept before it (#1413).
-type Write = { raw: string; changed?: boolean; replaced?: boolean; reseal?: boolean; copy?: CopyReason };
-async function writeConfig(config: Config, { raw, changed = false, replaced = false, reseal = false, copy }: Write): Promise<void> {
+// what the write is, for the dated copy kept before it (#1413), and `onto` the
+// text the change goes onto when it isn't the file's: that of a copy gone back
+// to, whose comments and unknown keys come back with it.
+type Write = { raw: string; onto?: string; changed?: boolean; replaced?: boolean; reseal?: boolean; copy?: CopyReason };
+async function writeConfig(config: Config, write: Write): Promise<void> {
+  const { raw, replaced, reseal, copy } = write;
+  const { text, without } = await textOf(config, write);
+  if (without) {
+    log.warn(`config.yaml was saved without what CtrlCenter couldn't read in it: ${without}. The copy before the save is in ${path.basename(CONFIG_BAK)}.`);
+    if (!replaced) await snapshotBak(raw, "save");
+  }
+  await replaceFile(reseal ? mapYamlStrings(text, await resealer()) : text, raw, copy);
+}
+
+// The text that writes, and what in the file it has to go without, by name.
+async function textOf(config: Config, { raw, onto, changed = false, replaced = false }: Write): Promise<{ text: string; without?: string }> {
   // Whatever version the file was read at, it's written in this build's shape.
   const validated = configSchema.parse({
     ...config,
@@ -467,7 +485,7 @@ async function writeConfig(config: Config, { raw, changed = false, replaced = fa
   const keepUnread = !replaced && !changed;
   // One in an older shape is brought up to this one first, so what a
   // migration retires goes, and nothing else does.
-  const shaped = inThisShape(raw);
+  const shaped = inThisShape(onto ?? raw);
   // Always (re)stamp the version, even into a file that left it implicit.
   const read = readText(shaped, true);
   const before: Partial<Config> = read.config;
@@ -479,6 +497,7 @@ async function writeConfig(config: Config, { raw, changed = false, replaced = fa
     keysAt: [...unread.flatMap((e) => (e.at ? [e.at] : [])), ...(keepUnread ? read.waiting : []), ...unknown.map((k) => k.at)],
   };
   let text = updateYamlText(shaped, onDisk, readConfigText, before, keep);
+  let without: string | undefined;
   if (text === null && unread.length + unknown.length > 0) {
     // The file can't be edited in place (anchors, merge keys), and a plain
     // dump would erase what couldn't be read. Its comments go, as with any
@@ -488,14 +507,9 @@ async function writeConfig(config: Config, { raw, changed = false, replaced = fa
     const spelled = spelledOut(shaped, gone);
     text = spelled === null ? null : updateYamlText(spelled, onDisk, readConfigText, before, keep);
     const names = unknown.map((k) => k.what);
-    const without = (text === null ? [...unread.map(unreadLine), ...names] : gone.filter((k) => names.includes(k))).join("; ");
-    if (without) {
-      log.warn(`config.yaml was saved without what CtrlCenter couldn't read in it: ${without}. The copy before the save is in ${path.basename(CONFIG_BAK)}.`);
-      if (!replaced) await snapshotBak(raw, "save");
-    }
+    without = (text === null ? [...unread.map(unreadLine), ...names] : gone.filter((k) => names.includes(k))).join("; ");
   }
-  text ??= dump(onDisk);
-  await replaceFile(reseal ? mapYamlStrings(text, await resealer()) : text, raw, copy);
+  return { text: text ?? dump(onDisk), without };
 }
 
 // Thrown by an item mutator when the target id/category isn't in the config, so
@@ -624,6 +638,106 @@ export async function replaceConfig(input: unknown): Promise<Config> {
     // that the read couldn't take goes, as the import replaces it all.
     await writeConfig(restored, { raw, replaced: true, copy: "import" });
     return restored;
+  });
+  writes.queue = result.catch(() => undefined);
+  return result;
+}
+
+// --- Going back to a dated copy (#1413) ---
+
+// A copy that isn't a config this can read.
+export class UnreadableCopyError extends Error {}
+// What going back would change isn't what was said any more.
+export class ChangedMeanwhileError extends Error {}
+
+// The copies, the newest first, and whether each can be gone back to: not one
+// a newer version wrote in a format of its own, nor one that isn't a config.
+export type ListedCopy = ConfigCopy & { state: "ok" | "newer" | "unreadable" };
+export async function listConfigCopies(): Promise<ListedCopy[]> {
+  const out: ListedCopy[] = [];
+  for (const copy of await configCopies()) {
+    let state: ListedCopy["state"] = "ok";
+    try {
+      const raw = await readCopy(copy.name);
+      if (raw === null) continue; // Gone meanwhile.
+      if (isBlankYaml(raw)) state = "unreadable";
+      else readConfigText(raw);
+    } catch (e) {
+      state = e instanceof NewerConfigError ? "newer" : "unreadable";
+    }
+    out.push({ ...copy, state });
+  }
+  return out;
+}
+
+// The copy as it would be written here, and what that changes (lib/config/
+// going-back.ts). `seen` is the change's fingerprint: what someone was told
+// before they said yes.
+async function goingBack(name: string, now: Config, raw: string): Promise<{ config: Config; text: string; changes: CopyChanges; seen: string }> {
+  const copy = await readCopy(name);
+  if (copy === null) throw new NotFoundError(`No copy "${name}"`);
+  let then: string;
+  let was: Config;
+  try {
+    if (isBlankYaml(copy)) throw new Error("it's empty");
+    then = inThisShape(copy);
+    was = readConfigText(then);
+  } catch (e) {
+    if (e instanceof NewerConfigError) throw e;
+    throw new UnreadableCopyError("CtrlCenter can't read that copy, so there's nothing to go back to in it.");
+  }
+  const { config, notes } = goingBackTo(await decryptConfig(was), now);
+  const here = inThisShape(raw);
+  // A file with anchors in it is edited with them spelled out. One that can't be
+  // comes back as what's read of it.
+  const spelled = { then: () => spelledOut(then), here: () => spelledOut(here) };
+  const both = (a: string | null, b: string | null) => (a !== null && b !== null ? withWhatStays(a, b) : null);
+  const stays = both(then, here) ?? both(then, spelled.here()) ?? both(spelled.then(), spelled.here()) ?? { text: dump(was), lost: [], out: [] };
+  const { text } = await textOf(config, { raw, onto: stays.text });
+  if (stays.lost.length > 0) notes.push(`${andList(stays.lost)}: this version can't read ${stays.lost.length === 1 ? "it, so it comes" : "them, so they come"} back without the old inbound webhook, push address or actions.`);
+  if (stays.out.length > 0) notes.push(`${andList(stays.out)}: this version can't read what the earlier one has there, so that doesn't come back.`);
+
+  // What's on a to-do list goes with its card (lib/todo-lists.ts).
+  const emptied: string[] = [];
+  for (const w of config.widgets) {
+    if (w.type !== "todo" || now.widgets.some((o) => o.id === w.id)) continue;
+    const list = await readTodoList(w.id).catch(() => null);
+    if (list?.items.length === 0) emptied.push(w.title || "To-do list");
+  }
+  if (emptied.length > 0) notes.push(`${andList(emptied)}: ${emptied.length === 1 ? "this to-do list comes" : "these to-do lists come"} back empty. What was on ${emptied.length === 1 ? "it" : "them"} went with the card.`);
+
+  const changes = changesOf(now, config, notes);
+  const unlisted = (t: string) => {
+    const { file, unread } = readText(t);
+    return { file, unread, unknown: unknownIn(t, file).keys };
+  };
+  addUnlisted(changes, unlisted(raw), unlisted(text));
+  const { file, comments } = sameYaml(raw, text, await opener());
+  changes.same = file || copy === raw;
+  // Said last: what's in the file, and no part of the config.
+  if (!comments) notes.push("Comments in config.yaml go back to how they were.");
+  else if (!file && [changes.back, changes.gone, changes.changed, changes.credentials].every((l) => l.length === 0)) notes.push("Only how config.yaml is written changes, such as the order of its settings.");
+  return { config, text, changes, seen: createHash("sha256").update(JSON.stringify(changes)).digest("base64url").slice(0, 22) };
+}
+
+export async function previewCopy(name: string): Promise<{ changes: CopyChanges; seen: string }> {
+  const { config, raw } = await loadMigrated();
+  const { changes, seen } = await goingBack(name, config, raw);
+  return { changes, seen };
+}
+
+// Go back to a copy, if it still changes what was said (`seen`). A save like
+// any other: what's here now is kept first, as a copy to come back to, and
+// `kept` is its name, or null if it couldn't be.
+export async function restoreCopy(name: string, seen: string): Promise<{ config: Config; before: Config; kept: string | null }> {
+  const result = writes.queue.then(async () => {
+    const { config: before, raw } = await loadMigrated();
+    const plan = await goingBack(name, before, raw);
+    if (plan.seen !== seen) throw new ChangedMeanwhileError("The configuration changed meanwhile, so nothing was restored. Look at what would change again.");
+    await replaceFile(plan.text, raw, "restore");
+    let kept: string | null = null;
+    for (const c of await configCopies()) if (kept === null && (await readCopy(c.name)) === raw) kept = c.name;
+    return { config: plan.config, before, kept };
   });
   writes.queue = result.catch(() => undefined);
   return result;

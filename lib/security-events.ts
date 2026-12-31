@@ -72,6 +72,8 @@ export const SECURITY_EVENT_KINDS = [
   // An old copy of the config deleted from the Security checklist (#888);
   // `detail` names the file.
   "copy.deleted",
+  // The config put back as a dated copy has it (#1413); `detail` names it.
+  "copy.restored",
 ] as const;
 export type SecurityEventKind = (typeof SECURITY_EVENT_KINDS)[number];
 

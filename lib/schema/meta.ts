@@ -162,32 +162,34 @@ function counterpart(list: unknown[], item: unknown, index: number): unknown {
 // wiping the credentials the instance has; a file that carries its own
 // secrets keeps them. The other fields of an "all" section are the file's own
 // (#437): a blank Application URL in it is a cleared one, not a gap.
-export function restoreSecrets<T>(schema: z.ZodType, incoming: T, stored: unknown): T {
+// `missing` is what counts as a gap when it isn't a blank: a stored value no
+// key here opens, in a dated copy (#1413).
+export function restoreSecrets<T>(schema: z.ZodType, incoming: T, stored: unknown, missing = (v: string): boolean => v === ""): T {
   const stack = layers(schema);
   for (const s of stack) {
     if (secretFields.get(s)?.redact === "blank") {
       if (Array.isArray(incoming)) {
-        const blanked = incoming.length > 0 && incoming.every((v) => v === "");
+        const blanked = incoming.length > 0 && incoming.every((v) => typeof v === "string" && missing(v));
         return (blanked && Array.isArray(stored) ? stored : incoming) as T;
       }
-      return (incoming === "" && typeof stored === "string" ? stored : incoming) as T;
+      return (typeof incoming === "string" && missing(incoming) && typeof stored === "string" ? stored : incoming) as T;
     }
   }
   const base = stack[stack.length - 1];
   if (base instanceof z.ZodUnion) {
     const option = (base.options as z.ZodType[]).find((o) => o.safeParse(incoming).success);
-    return option ? restoreSecrets(option, incoming, stored) : incoming;
+    return option ? restoreSecrets(option, incoming, stored, missing) : incoming;
   }
   const item = lenientItems.get(base) ?? (base instanceof z.ZodArray ? (base.element as z.ZodType) : null);
   if (item && Array.isArray(incoming)) {
     const from = Array.isArray(stored) ? stored : [];
-    return incoming.map((v, i) => restoreSecrets(item, v, counterpart(from, v, i))) as T;
+    return incoming.map((v, i) => restoreSecrets(item, v, counterpart(from, v, i), missing)) as T;
   }
   if (base instanceof z.ZodObject && isPlainObject(incoming)) {
     const shape = base.shape as Record<string, z.ZodType>;
     const from = isPlainObject(stored) ? stored : {};
     return Object.fromEntries(
-      Object.entries(incoming).map(([k, v]) => [k, shape[k] ? restoreSecrets(shape[k], v, from[k]) : v])
+      Object.entries(incoming).map(([k, v]) => [k, shape[k] ? restoreSecrets(shape[k], v, from[k], missing) : v])
     ) as T;
   }
   return incoming;

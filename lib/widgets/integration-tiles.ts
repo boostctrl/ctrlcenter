@@ -12,7 +12,7 @@ import { canSeeMedia, feedsMedia } from "../media-access";
 import { getMonitorSnapshot, listedContainers, type MonitorEntry } from "../monitor";
 import { serviceState } from "../monitor-state";
 import { guardedBy, integrationLabels } from "../services/ids";
-import { tileContent, type TileContent, type TileView } from "@/components/monitor/glances";
+import { tileContent, type TileContent } from "@/components/monitor/glances";
 import { hasUnwell, listOf, seesList, type ListContent, type ListExtra } from "@/components/monitor/lists";
 import { amberCounts, worthALook } from "@/components/monitor/trouble";
 
@@ -30,21 +30,8 @@ export type IntegrationTile = TileContent & {
 // the navigation can ask it without loading the Monitor.
 import type { Access } from "../permissions";
 import { tileShownTo } from "../visibility";
-export { tileShownTo };
-
-// The view a viewer gets of any tile they may receive: theirs, whatever
-// the tile is set to (#1178). Everyone, Members and Admins nest, each
-// seeing at least what the one before does: a visitor counts and states,
-// anyone signed in only very safe details besides (what's playing, how
-// many problems), an admin everything. The members' view names no one, no
-// server and no error.
-// Which of those details they see is their permission set's to say (#1183):
-// Members have both unless an admin changed it.
-export const viewOf = ({ who, can }: Access): TileView => {
-  if (who === "admin") return "admin";
-  if (can.has("playing")) return can.has("health") ? "member" : "playing";
-  return can.has("health") ? "health" : "public";
-};
+import { viewOf } from "./card-figures";
+export { tileShownTo, viewOf };
 
 // Whether a signed-out visitor may receive this widget at all.
 export const shownToGuests = (w: InstanceOf<"integration">): boolean => w.visibility === "public";

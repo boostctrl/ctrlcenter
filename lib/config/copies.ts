@@ -117,8 +117,9 @@ export async function keepCopy(raw: string, before: CopyReason, now = Date.now()
     const newest = copies[0];
     if (newest && (before === "save" || newest.before === before) && (await readCopy(newest.name)) === raw) return null;
     await fs.mkdir(copiesDir(), { recursive: true, mode: 0o700 });
+    // A moment of its own, so which is the newer is never in doubt.
     let at = now;
-    while (!(await writeFileOnce(fileOf(nameOf(at, before)), raw))) at++;
+    while (copies.some((c) => c.at === at) || !(await writeFileOnce(fileOf(nameOf(at, before)), raw))) at++;
     state.failing = false;
     return nameOf(at, before);
   } catch (e) {

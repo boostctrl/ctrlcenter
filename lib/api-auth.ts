@@ -10,13 +10,12 @@ import { eventMeta, recordSecurityEvent } from "./security-events";
 import { notifySecurityEvent } from "./security-alerts";
 import type { SessionRecord } from "./sessions";
 import { allowedBeforeTwoFactor } from "./two-factor-gate";
-import { adminsOnly, cardShownTo, visibleTo } from "./visibility";
-import { withoutWidgets } from "./layout";
-import { boardsWithCards } from "./nav";
+import { adminsOnly } from "./visibility";
+import { theirsOf } from "./theirs";
 import { VISITOR_ID, readPlace } from "./what-they-see";
 import { accessOf, signedInAccess, type Access } from "./permissions";
 import { previewOf, withChange } from "./permissions-preview";
-import { mediaCardAudiences, mediaForViewer, type MediaCardAudiences } from "./media-access";
+import type { MediaCardAudiences } from "./media-access";
 import { emptiedFor } from "./board-rows";
 import { boardApps } from "./schema/apps-bookmarks";
 import { watchSessionAddress } from "./session-watch";
@@ -303,27 +302,18 @@ export async function readConfigAs(place: string): Promise<PublicConfig | null> 
 function publicConfigFor(config: Config, viewer: Viewer | null, access: Access, emptyBoards = false) {
   const isAdmin = viewer?.isAdmin === true;
   const safe = stripSecrets(stripAuth(config));
-  const apps = visibleTo(safe.apps, viewer);
-  const bookmarks = visibleTo(safe.bookmarks, viewer);
+  // What they get, and nothing said of the rest (lib/theirs.ts); what feeds the
+  // Media page is in no public config, so that's asked of the whole one.
+  const { apps, bookmarks, widgets, boards, media, mediaCards } = theirsOf({ ...safe, integrations: config.integrations }, viewer, access, emptyBoards);
   // A guest gets only the groups their apps and bookmarks belong to (#299),
   // so a group holding only private items doesn't give its name away.
   const used = new Set([...apps, ...bookmarks].map((i) => i.group));
-  // The cards that are for this viewer (#1235). Another's isn't here at all,
-  // nor is its place on a board, so no page can say there is one.
-  const widgets = isAdmin ? safe.widgets : safe.widgets.filter((w) => cardShownTo(w, access.who));
-  const others = new Set(safe.widgets.filter((w) => !widgets.includes(w)).map((w) => w.id));
-  const boards = others.size === 0 ? safe.boards : safe.boards.map((b) => ({ ...b, layout: withoutWidgets(b.layout, others) }));
   return {
     config: {
       ...safe,
-      // The Media page (#840): whether it's this viewer's to open, and
-      // never what feeds it.
-      settings: { ...safe.settings, media: mediaForViewer(safe.settings.media, access, config.integrations) },
-      // Who its cards on a board are for (#1202), for the server to say
-      // which rows a viewer gets; never sent to a page.
-      mediaCards: mediaCardAudiences(config.settings.media, config.integrations),
-      // One with nothing on it yet is only its editors' (#1193).
-      boards: isAdmin || emptyBoards ? boards : boardsWithCards(boards, widgets, viewer),
+      settings: { ...safe.settings, media },
+      mediaCards,
+      boards,
       widgets,
       apps,
       bookmarks,

@@ -25,6 +25,33 @@ export const POPULATED_LISTS = {
   ],
 };
 
+// Its ten earlier versions (#1413), as they're kept in `config-copies/` beside
+// it: how many hours ago, what each was kept before, and how much of the setup
+// wasn't as it is now yet, more the older one is. One was cut short.
+const EARLIER = [
+  [2, "save", (c) => void (c.apps = c.apps.filter((a) => a.id !== "old-nas"))],
+  [5, "save", (c) => Object.assign(c.integrations.find((i) => i.id === "sonarr-4k"), { name: "Sonarr UHD", apiKey: "the-key-before" })],
+  [27, "restore", (c) => void (c.settings.weekStart = "monday")],
+  [30, "save", (c) => Object.assign(c.apps.find((a) => a.id === "jellyfin"), { name: "Jellyfin (new)" })],
+  [54, "save", null],
+  [76, "import", (c) => c.bookmarks.push({ id: "old-wiki", name: "The old wiki", url: "https://wiki.example.com", group: c.bookmarks[0].group })],
+  [125, "save", (c) => void (c.widgets.find((w) => w.id === "attention").visibility = "public")],
+  [200, "save", (c) => Object.assign(c.boards.find((b) => b.id === "server-room"), { visibility: "public" })],
+  [290, "save", (c) => void c.apps.reverse()],
+  [470, "upgrade", (c) => void (c.apps = c.apps.slice(0, 9))],
+];
+export function populatedCopies(config) {
+  const was = structuredClone(config);
+  return Object.fromEntries(
+    EARLIER.map(([hours, before, differ]) => {
+      differ?.(was);
+      const text = YAML.dump(was);
+      const name = `${new Date(Date.now() - hours * 3_600_000).toISOString().replace(/[:.]/g, "-")}.before-${before}.yaml`;
+      return [name, differ ? text : `${text.slice(0, 4000)}\n  - {`];
+    })
+  );
+}
+
 // `base`: where the sample services answer.
 export function populatedConfig(base) {
   const config = YAML.load(fs.readFileSync(SAMPLE, "utf8"));

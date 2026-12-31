@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import fs from "node:fs/promises";
+import path from "node:path";
 import { adminSession, request, useScratchConfig } from "@/lib/testing/routes";
 import { log } from "@/lib/log";
 
@@ -73,9 +74,27 @@ describe("a config the proxy can't read (#264)", () => {
 
       // Said once in the log, with the reason, not for every request.
       expect(error).toHaveBeenCalledTimes(1);
-      expect(error.mock.calls[0][0]).toMatch(/couldn't read its configuration.*config\.yaml isn't valid YAML: duplicated mapping key, at line 3/);
+      expect(error.mock.calls[0][0]).toMatch(/couldn't read its configuration.*config\.yaml isn't valid YAML: duplicated mapping key, at line 3$/);
     } finally {
       error.mockRestore();
+    }
+  });
+
+  // #1413: who needs them is reading the log. The page is the same for
+  // everyone, as who's an admin is in the file it can't read.
+  it("says where the earlier versions are, in the log alone", async () => {
+    const copies = path.join(path.dirname(configPath), "config-copies");
+    await fs.mkdir(copies);
+    await fs.writeFile(path.join(copies, "2026-12-30T10-00-00-000Z.before-save.yaml"), "settings: {}\n");
+    await fs.writeFile(configPath, `# Now in another place\n${BROKEN}`, "utf8");
+    const error = vi.spyOn(log, "error").mockImplementation(() => {});
+    try {
+      const page = await (await proxy(request("/admin", { session: admin }))).text();
+      expect(error.mock.calls[0][0]).toMatch(/at line 4\. Earlier versions of it are in config-copies\/, beside it\.$/);
+      expect(page).not.toContain("config-copies");
+    } finally {
+      error.mockRestore();
+      await fs.rm(copies, { recursive: true });
     }
   });
 

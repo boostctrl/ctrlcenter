@@ -50,7 +50,7 @@ const parsed = (raw: string) => parseDocument(raw, { customTags: asWritten });
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-const keyOf = (key: unknown): string =>
+export const keyOf = (key: unknown): string =>
   isScalar(key) ? String(key.value) : String(key);
 
 const idOf = (v: unknown): string | undefined =>
@@ -80,7 +80,7 @@ function holdsKept(node: unknown, kept: Kept): boolean {
 
 // The pair at `path`, by what each key says: a key that isn't text (`404:`)
 // is text by the time the read has it.
-function pairAt(doc: Document, path: readonly (string | number)[]) {
+export function pairAt(doc: Document, path: readonly (string | number)[]) {
   let node: unknown = doc.contents;
   for (const [i, k] of path.entries()) {
     if (isSeq(node)) {
@@ -498,6 +498,48 @@ function pruned(value: unknown): unknown {
     );
   if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([k, x]) => [k, pruned(x)]));
   return value;
+}
+
+// `raw` after `edit`, which can take from `from` what it needs, comments and all;
+// null where either is a file this can't edit, as above.
+export function editYaml(raw: string, from: string, edit: (doc: Document, from: Document) => void): string | null {
+  const [doc, src] = [parsed(raw), parsed(from)];
+  if (doc.errors.length + src.errors.length > 0 || hasAliasesOrMerges(doc) || hasAliasesOrMerges(src)) return null;
+  edit(doc, src);
+  return doc.toString({ lineWidth: 0 });
+}
+
+// `pair`'s value at `path`, in place of what's there; with none, nothing is.
+export function putPair(doc: Document, path: readonly string[], pair: ReturnType<typeof pairAt>): void {
+  const has = pairAt(doc, path);
+  if (has && pair) has.value = pair.value;
+  else if (has) doc.deleteIn(path);
+  else if (pair) {
+    const parent = path.slice(0, -1);
+    if (!isMap(doc.getIn(parent, true))) doc.setIn(parent, doc.createNode({}));
+    (doc.getIn(parent, true) as YAMLMap).items.push(pair as YAMLMap["items"][number]);
+  }
+}
+
+// Whether two texts of config.yaml are the same file, however each is spaced,
+// with every piece of text through `open` first; and whether the comments in
+// them are.
+export function sameYaml(a: string, b: string, open: (v: string) => string): { file: boolean; comments: boolean } {
+  const [one, two] = [a, b].map((raw) => {
+    const doc = parsed(raw);
+    const comments: string[] = [];
+    const note = (n: { commentBefore?: string | null; comment?: string | null }) => void comments.push(...[n.commentBefore, n.comment].flatMap((c) => c?.split("\n").map((l) => l.trim()) ?? []));
+    note(doc);
+    visit(doc, {
+      Node(key, node) {
+        note(node as { commentBefore?: string });
+        if ("spaceBefore" in node) node.spaceBefore = false;
+        if (isScalar(node) && key !== "key" && typeof node.value === "string") node.value = open(node.value);
+      },
+    });
+    return { text: doc.errors.length > 0 ? raw : doc.toString({ lineWidth: 0 }), comments: comments.filter(Boolean).sort().join("\n") };
+  });
+  return { file: one.text === two.text, comments: one.comments === two.comments };
 }
 
 // `raw` with each piece of text in it through `fn`, and nothing else changed.

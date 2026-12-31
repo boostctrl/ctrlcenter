@@ -23,7 +23,7 @@ import * as YAML from "js-yaml";
 import { request } from "playwright-core";
 import { startFakeServices, fakeSources } from "../../../scripts/fake-services.mjs";
 import { startWeatherStub } from "../../../scripts/third-party-stubs.mjs";
-import { POPULATED_LISTS, populatedConfig } from "./populated.mjs";
+import { POPULATED_LISTS, populatedConfig, populatedCopies } from "./populated.mjs";
 import { sampleHistory } from "./sample-history.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -82,6 +82,8 @@ if (state === "populated") {
   const config = populatedConfig(fake.base);
   fs.writeFileSync(configPath, YAML.dump(config));
   fs.writeFileSync(path.join(dataDir, "monitor-history.json"), JSON.stringify(sampleHistory(config.integrations)));
+  fs.mkdirSync(path.join(dataDir, "config-copies"));
+  for (const [name, text] of Object.entries(populatedCopies(config))) fs.writeFileSync(path.join(dataDir, "config-copies", name), text);
   // What's on its to-do list, which is kept beside the config.
   fs.mkdirSync(path.join(dataDir, "todo"));
   for (const [card, items] of Object.entries(POPULATED_LISTS)) fs.writeFileSync(path.join(dataDir, "todo", `${card}.json`), JSON.stringify({ version: 1, at: 1, items }));

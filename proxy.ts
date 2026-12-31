@@ -190,7 +190,7 @@ export async function proxy(request: NextRequest) {
     // Anything else is no config problem, and isn't said to be one: it's
     // thrown on, and still nothing gets through.
     if (!(e instanceof UnreadableConfig)) throw e;
-    noteUnreadable(e.cause);
+    await noteUnreadable(e.cause);
     return withCsp(unreadable(isApi, nonce));
   }
 }

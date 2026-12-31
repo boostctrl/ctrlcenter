@@ -27,6 +27,8 @@ For more detail, and a line for every try, add `LOG_LEVEL=debug` to the `environ
 
 CtrlCenter can't read `config.yaml`, usually after an edit by hand. Until it can, a page says so and the admin's pages don't open, and the admin's API answers 503. The log says which line: `config.yaml isn't valid YAML: …, at line 12`. The usual mistakes are a section that's there twice, such as a second `settings:`, and a line indented wrongly. Fix it and reload the page. You don't need to restart.
 
+If you can't find it, go back to how the file was before: its earlier versions are in `config-copies/`, in the same folder. [How to go back to one](/reference/files/#go-back-to-an-old-copy).
+
 ## Signing in
 
 ### The password from .env doesn't work

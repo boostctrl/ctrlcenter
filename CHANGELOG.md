@@ -42,6 +42,7 @@ here.
 - **What each stream takes** (#802): on *Streams*, and on Plex's, Tautulli's, Jellyfin's and Emby's own pages, a stream's quality, what it's converted to, whether in hardware or in software, and its bandwidth, as far as its server says. *Streams* adds the bandwidth up, and says how much leaves your home.
 - **Whether qBittorrent gets the VPN's forwarded port** (#802): when it listens on another one, others can't connect to it and downloads can be slower. Gluetun's card turns amber for an admin, and its page and qBittorrent's say what to set.
 - **Going back a version won't lose newer settings from here on** (#1459): a save keeps whatever this version doesn't know in `config.yaml`, where it is. *Admin → Overview* names each one, and says what a misspelled one was probably meant to be.
+- **Go back to an earlier version of your setup** (#1413): *Admin → Backup* keeps the last ten, from before a change, an import or an upgrade, and says what going back would change. Accounts, passwords and permissions stay; who sees each board, app and card goes back too.
 
 ### Changed
 

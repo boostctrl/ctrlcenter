@@ -7,6 +7,7 @@ import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
+import EarlierVersions from "./EarlierVersions";
 import ImportFrom from "./ImportFrom";
 
 // A backup's file name, dated in the given zone (the browser's by default):
@@ -41,7 +42,8 @@ const LeftOut = ({ words }: { words: string }) => (
 // (#584); they were two buttons in the old portal's header, the export
 // behind a dialog. A backup leaves secrets out unless asked (#366), and an
 // import replaces everything, so it shows what the file holds and asks first.
-// Another dashboard's setup is brought in beside what's here (#544).
+// Going back to an earlier version is apart from both (#1413), and another
+// dashboard's setup is brought in beside what's here (#544).
 export default function Backup({ checksOn = true, alertsOn = true, integrations }: ComponentProps<typeof ImportFrom>) {
   const fileRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -128,10 +130,10 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
         `${plural(bookmarkCount, "bookmark")}${titleClause}. Importing it ` +
         "replaces your entire configuration: apps, bookmarks, boards, " +
         "settings, announcements and themes. The accounts here stay as they are, and any it has that " +
-        "aren't here are added. Your current configuration is first saved beside " +
+        "aren't here are added. The configuration as it is now is kept first: under Earlier versions on this page, and beside " +
         // It replaces the copy the Security checklist may be warning about
         // (#960), which the question didn't say.
-        "the config file as config.yaml.bak, and what's on your to-do lists as todo.bak, in place of any copies kept there before, so you can restore them." +
+        "the config file as config.yaml.bak, with what's on your to-do lists as todo.bak, in place of any copies kept there before." +
         backClause,
       confirmLabel: "Replace configuration",
       danger: true,
@@ -158,7 +160,7 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
         if (leftOut) window.sessionStorage.setItem(LEFT_KEY, leftOut);
         window.sessionStorage.setItem(
           IMPORTED_KEY,
-          `Imported ${file.name}: ${plural(appCount, "app")}, ${plural(bookmarkCount, "bookmark")} and the rest of its configuration. What was here before is in config.yaml.bak${keptLists ? ", and its to-do lists in todo.bak" : ""}.`
+          `Imported ${file.name}: ${plural(appCount, "app")}, ${plural(bookmarkCount, "bookmark")} and the rest of its configuration. What was here before is at the top of Earlier versions, and in config.yaml.bak${keptLists ? ", with its to-do lists in todo.bak" : ""}.`
         );
       } catch {
         // As above.
@@ -215,7 +217,7 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
 
       <Card
         title="Import"
-        intro="Replace the whole configuration with an exported file. What you have now is first saved beside the config file as config.yaml.bak, and what's on your to-do lists as todo.bak, in place of any copies kept there before."
+        intro="Replace the whole configuration with an exported file. The configuration as it is now is kept first: under Earlier versions, and beside the config file as config.yaml.bak, with what's on your to-do lists as todo.bak, in place of any copies kept there before."
       >
         <div>
           <Button variant="ghost" type="button" onClick={() => fileRef.current?.click()}>
@@ -232,6 +234,9 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
         </div>
         <LeftOut words={importLeft} />
       </Card>
+
+      {/* The page comes back as it now is, as after an import. */}
+      <EarlierVersions onRestored={() => window.location.reload()} />
 
       {/* Its preview lists a whole dashboard: it spans the grid. */}
       <div className="@5xl:col-span-2">

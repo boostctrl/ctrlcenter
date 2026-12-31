@@ -294,6 +294,13 @@ export async function resealer(): Promise<(v: string) => string> {
   };
 }
 
+// Opens a stored value, for comparing two texts of the config (#1413) and
+// nothing else: what it gives is never sent, said or written.
+export async function opener(): Promise<(v: string) => string> {
+  const { candidates } = await keysFor(false);
+  return (v) => (isSealed(v) ? (decryptValue(v, candidates)?.plain ?? v) : v);
+}
+
 // What config.yaml holds, for Settings → Security: where the key comes
 // from, and how many credentials are encrypted, still plaintext (encrypted
 // on the next save), or encrypted under a key that isn't here.

@@ -50,6 +50,7 @@ const LABEL: Record<SecurityEventKind, string> = {
   "invite.created": "One-time sign-in link made",
   "invite.used": "Password chosen from a one-time link",
   "copy.deleted": "Old config copy deleted",
+  "copy.restored": "Went back to an earlier version of the config",
 };
 
 // The entries that mean something went wrong, or that reshape the account.

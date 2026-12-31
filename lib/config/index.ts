@@ -17,7 +17,14 @@ export {
   unreadConfigEntries,
   unknownConfigKeys,
   configFromText,
+  listConfigCopies,
+  previewCopy,
+  restoreCopy,
+  UnreadableCopyError,
+  ChangedMeanwhileError,
 } from "./store";
+export type { ListedCopy } from "./store";
+export type { CopyChanges } from "./going-back";
 export type { UnreadEntry } from "./unread";
 export * from "./redact";
 export * from "./settings";
