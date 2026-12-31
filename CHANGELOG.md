@@ -152,6 +152,7 @@ here.
 - **More by keyboard**: the arrows move through the site's menu, where they scrolled it away. Enter picks the first city found. In the layout editor, wider and then narrower are two steps to Undo.
 - **Two-factor can be set up on a phone**: *Activate* was off the foot of an iPhone's screen, with no way to scroll to it. Any dialog taller than the screen scrolls now.
 - **A torrent stays where it is while you act on it**, on qBittorrent's page: paused, it went down the list from under your finger, and the next press was another's.
+- **"Streams", "downloads" and "requests" find their pages** in the search, for an admin: they offered a search of the web.
 
 ### Security
 

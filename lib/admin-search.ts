@@ -5,13 +5,14 @@
 //
 // Plain data and a plain match, so both are tested without a browser. A
 // setting added to a page is added here, by its label.
-import { ADMIN_PAGES, adminPage, integrationPath, type AdminPageId } from "./admin-nav";
+import { ADMIN_PAGES, adminPage, integrationPath, STREAMS_PATH, type AdminPageId } from "./admin-nav";
 import { CARD_TARGETS } from "./card-search";
 import { settingsCardId } from "./nav";
 import { SERVICE_NAMES, serviceNamed } from "./services/find";
 import { integrationLabels, SERVICE_META, type ServiceId } from "./services/ids";
 import { CHANNEL_LABELS } from "./alert-channels";
 import type { ChannelType } from "./schema/alerts";
+import { COUNTED_STREAM_SERVICES, STREAM_SERVICES } from "./streams";
 
 export type JumpTarget = {
   id: string;
@@ -247,6 +248,34 @@ const channelFields = (type: ChannelType): JumpField[] => [
   ...CHANNEL_PARTS,
 ];
 
+// What a service's page is looked for by, beside its name: what's on it.
+// "streams" and "downloads" offered a search of the web, though a page and a
+// tile have those names.
+const DOWNLOADS = "downloads downloading torrents queue speed";
+// Not "downloads", which is for what downloads them.
+const ARR = "queue grabbed imports imported upcoming releases stuck";
+const PLAYING = "streams streaming watching playing transcoding";
+const ON_PAGE: Partial<Record<ServiceId, string>> = {
+  qbittorrent: DOWNLOADS,
+  transmission: DOWNLOADS,
+  deluge: DOWNLOADS,
+  sabnzbd: "downloads downloading usenet queue speed",
+  nzbget: "downloads downloading usenet queue speed",
+  sonarr: `${ARR} episodes shows series tv`,
+  radarr: `${ARR} movies films`,
+  lidarr: `${ARR} music albums`,
+  plex: PLAYING,
+  jellyfin: PLAYING,
+  emby: PLAYING,
+  tautulli: `${PLAYING} history`,
+  seerr: "requests requested approve decline",
+  gluetun: "vpn tunnel forwarded port",
+};
+// Whole, as "leaked" is a word of every key's.
+const LEAKS = ["leak", "leaks", "vpn leak", "vpn leaks", "ip leak"];
+// Those whose streams are on one page together (lib/streams.ts).
+const STREAMS: readonly string[] = [...STREAM_SERVICES, ...COUNTED_STREAM_SERVICES];
+
 // The admin's own integrations and alert channels, by the names they gave
 // them (#784): "Sonarr" opens Sonarr's page, and under it, or for "sonarr api
 // key", its settings; "Phone" the channel called that.
@@ -262,6 +291,9 @@ export function ownTargets(own: {
   // 2" here too (#1136: both read "SABnzbd · Integration").
   const labels = integrationLabels(own.integrations.filter((i) => SERVICE_META[i.type]));
   return [
+    ...(own.integrations.some((i) => STREAMS.includes(i.type))
+      ? [{ id: "streams", label: "Streams", where: "Integrations", kind: "setting" as const, href: STREAMS_PATH, words: `${PLAYING} now who plex jellyfin emby tautulli` }]
+      : []),
     ...own.integrations.flatMap((i): JumpTarget[] => {
       const service = SERVICE_META[i.type]?.label ?? i.type;
       const both = {
@@ -270,7 +302,7 @@ export function ownTargets(own: {
         ...(SERVICE_META[i.type]?.icon ? { icon: SERVICE_META[i.type].icon } : {}),
       };
       return [
-        { ...both, id: `integration:${i.id}:page`, where: "Integration", href: integrationPath(i.id), words: `${service} ${i.type}` },
+        { ...both, id: `integration:${i.id}:page`, where: "Integration", href: integrationPath(i.id), words: `${service} ${i.type} ${ON_PAGE[i.type] ?? ""}`, ...(i.type === "gluetun" ? { asked: LEAKS } : {}) },
         {
           ...both,
           id: `integration:${i.id}`,

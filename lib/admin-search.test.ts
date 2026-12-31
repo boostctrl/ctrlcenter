@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import { SERVICE_IDS, SERVICE_META } from "./services/ids";
-import { JUMP_TARGETS, jumpMatches, jumpWhy, ownTargets, searchJump, jumpHref } from "./admin-search";
+import { JUMP_TARGETS, jumpMatches, jumpWhy, ownTargets, searchJump, jumpHref, type JumpTarget } from "./admin-search";
 import { ADMIN_PAGES, adminPageAt } from "./admin-nav";
 
 const labels = (q: string) => searchJump(q).map((t) => t.label);
@@ -134,6 +134,23 @@ describe("the admin's own integrations and channels", () => {
     expect(first("radarr 4k")).toMatchObject({ label: "Radarr 4K", href: "/admin/integrations/radarr-4k" });
     for (const q of ["sonarr settings", "configure sonarr"]) expect(first(q), q).toMatchObject({ href: "/admin/integrations?edit=sonarr" });
     expect(first("phone")).toMatchObject({ label: "Phone", where: "Alert channel", href: "/admin/alerts?edit=c1" });
+  });
+
+  // The media persona (#1402): these offered a search of the web alone.
+  it("are found by what's on their page", () => {
+    const own = (types: Parameters<typeof ownTargets>[0]["integrations"][number]["type"][]) =>
+      ownTargets({ integrations: types.map((type) => ({ id: type, type, name: "" })), channels: [] });
+    const labels = (q: string, of: JumpTarget[]) => searchJump(q, 8, of).map((t) => t.label);
+    const all = own(["qbittorrent", "sonarr", "plex", "seerr", "gluetun"]);
+    expect(labels("streams", all)[0]).toBe("Streams");
+    expect(searchJump("streams", 1, all)[0].href).toBe("/admin/integrations/streams");
+    // What downloads them, and not what asks for them.
+    expect(labels("downloads", own(["sonarr", "radarr", "qbittorrent", "sabnzbd"])).sort()).toEqual(["SABnzbd", "qBittorrent"]);
+    expect(labels("queue", all)).toEqual(expect.arrayContaining(["qBittorrent", "Sonarr"]));
+    expect(labels("requests", all)).toEqual(["Seerr"]);
+    expect(searchJump("leak", 1, all)[0]).toMatchObject({ label: "Gluetun", href: "/admin/integrations/gluetun" });
+    // No page of streams with nothing that has any.
+    expect(labels("streams", own(["sonarr"]))).toEqual([]);
   });
 
   // #1136: two SABnzbds both read "SABnzbd · Integration".
