@@ -33,6 +33,7 @@ import { UploadedFontsProvider } from "@/components/UploadedFonts";
 import IconTones from "@/components/IconTones";
 import SceneLayer from "@/components/scenes/SceneLayer";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
+import SkipLink from "@/components/SkipLink";
 import { HeldBack } from "@/components/useHeldPage";
 import { fontVariables } from "./fonts";
 import "./font-letters.css";
@@ -191,16 +192,7 @@ export default async function RootLayout({
       </head>
       <body className="relative min-h-full overflow-x-hidden antialiased">
         <IconTones />
-        {/* First Tab stop on every page (#274); every page's <main> carries
-            id="main-content", and tabIndex -1 so the focus moves there
-            (#947). Visible only while focused. On a kiosk it's tucked into
-            the corner, small (.skip-link, #905). */}
-        <a
-          href="#main-content"
-          className="skip-link sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-[var(--background)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg"
-        >
-          Skip to content
-        </a>
+        <SkipLink />
         <HeldBack />
         <PrefsProvider
           weatherEnabled={weather.enabled}

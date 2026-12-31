@@ -146,6 +146,7 @@ here.
 - **The Security checklist names the calendars signed-out visitors can read**, and says HTTPS comes before a public port too. A failed test alert says what *HTTP 401* or *404* means. An account's *What they see* says where that's changed.
 - **An uptime strip's first day starts at its first check**: a bar from before it could be red, or green. An import says when a DNS check stays apart from the app at its address, and *Move*, with no group written, reads *Take out of groups*.
 - **A phone's weather page says the chance of rain for each day of the week**, as a wider screen's and the calendar do. The calendar's folded list there says what it counts: *Showing all 6 calendars*.
+- **Closing an editor after *Skip to content* goes back to the row it was opened from**: the keyboard went to the top of the page.
 
 ### Security
 
