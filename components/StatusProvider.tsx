@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { CANT_CHECK_WORDS, downSince, emptySummary, forHousehold, inPlainWords, isOutage, statusSummary, waitingWords, wordsText, type AppStatus, type StatusResponse, type StatusTone } from "@/lib/status";
+import { CANT_CHECK_WORDS, downSince, emptySummary, forHousehold, inPlainWords, isOutage, statusSummary, tookWords, waitingWords, wordsText, type AppStatus, type StatusResponse, type StatusTone } from "@/lib/status";
 import { activeIncidents } from "@/lib/status-announcements";
 import type { StatusAnnouncement } from "@/lib/schema";
 import { useNow } from "./useNow";
@@ -153,11 +153,9 @@ export function withIntegration(own: AppMark | null, service: { word: string; ti
     : { ...own, label: `${own.label}. ${theirs.label}`, title: `${own.title}\n${theirs.title}` };
 }
 
-// How long an app's last check took (#1231), "142 ms"; null before the first
-// has come, or while it's down.
+// How long an app's last check took (#1231).
 export function useResponse(id: string): string | null {
-  const status = useContext(StatusContext)?.get(id);
-  return status?.up && !status.pending && !status.untimed ? `${status.ms} ms` : null;
+  return tookWords(useContext(StatusContext)?.get(id));
 }
 
 // An app's, or null when status checks are disabled (no provider), when it

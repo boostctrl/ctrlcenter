@@ -34,6 +34,8 @@ const wiki = app({ id: "wiki", name: "Wiki" });
 let integrations: Integration[] = [];
 // What the integrations say, as /api/monitor gives it.
 let monitor: object[] = [];
+// And what the apps' own checks got, as /api/status does.
+let checked: object[] = [];
 // The groups there, and whether status checks are on, for a test that needs
 // them.
 let groupsThere: { id: string; name: string }[] = [];
@@ -111,6 +113,7 @@ beforeEach(() => {
       // The group list's refresh hasn't come back yet.
       if (url === "/api/groups") return new Promise<Response>(() => {});
       if (url === "/api/monitor") return Response.json(monitor);
+      if (url === "/api/status") return Response.json({ checkedAt: 0, results: checked });
       if (method === "GET") return Response.json({});
       const body = init?.body ? JSON.parse(String(init.body)) : {};
       sent.push({ url, method, body });
@@ -1178,7 +1181,12 @@ describe("Apps: the figures on its card", () => {
     expect(within(editor).getByText("Anyone signed in who sees the app gets them.")).toBeTruthy();
     // Who gets less than all of them, beside each.
     expect(within(editor).getByLabelText("In the queue (admins only)")).toBeTruthy();
-    expect(within(editor).getByLabelText("Health warnings (only with Health)")).toBeTruthy();
+    // Members have Health unless it's taken from them, so these get all of it.
+    expect(within(editor).getByLabelText("Health warnings")).toBeTruthy();
+    await user.selectOptions(within(editor).getByLabelText("Who sees them"), "public");
+    expect(within(editor).getByLabelText("Health warnings (not for visitors)")).toBeTruthy();
+    expect(within(editor).getByLabelText("Response time of its check (not for visitors)")).toBeTruthy();
+    await user.selectOptions(within(editor).getByLabelText("Who sees them"), "members");
     // None again: all three go.
     await user.selectOptions(within(editor).getByLabelText("Integration"), "");
     await waitFor(() => expect(last()).toEqual({ integration: null, figures: ["response"], figuresFor: "members" }));
@@ -1192,14 +1200,20 @@ describe("Apps: the figures on its card", () => {
     integrations = [sonarr, integrationSchema.parse({ id: "off", type: "radarr", url: "https://films.example.com", apiKey: "k", enabled: false })];
     const data = { upcoming: [{ title: "x", subtitle: "", at: null }], recent: [], health: [], downloads: { total: 7, stuck: [] } };
     monitor = [{ id: "sonarr", type: "sonarr", label: "Sonarr", configured: true, enabled: true, urlSet: true, actionsAllowed: false, data, error: null, at: null }];
+    checksOn = true;
+    checked = [{ id: "tv", up: true, status: 200, ms: 142 }];
     const user = userEvent.setup();
     const editor = await open({ ...tv, integration: "sonarr" });
     const beside = (name: string) => within(editor).getByLabelText(name).closest("label")!.nextElementSibling?.textContent;
     await waitFor(() => expect(beside("In the queue")).toBe("7"));
     expect([beside("Coming up in two weeks"), beside("Missing")]).toEqual(["1", "–"]);
+    // And its own check's time, which had none.
+    await waitFor(() => expect(beside("Response time of its check")).toBe("142 ms"));
     await user.selectOptions(within(editor).getByLabelText("Integration"), "off");
     expect(within(editor).getByText(/^It's switched off, so the card shows none of these/)).toBeTruthy();
     monitor = [];
+    checked = [];
+    checksOn = false;
   });
 
   it("keeps what another kind has too, and puts the response time beside its own", async () => {

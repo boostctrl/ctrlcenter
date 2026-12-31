@@ -18,7 +18,7 @@ describe("figureWords", () => {
       "Everyone who sees the app gets them, signed in or not. CPU in use and Memory in use: admins only."
     );
     expect(figureWords("public", "sonarr", ["week", "errors", "response"], sets())).toBe(
-      "Everyone who sees the app gets them, signed in or not. Health errors: only those with Health. The response time: anyone signed in."
+      "Everyone who sees the app gets them, signed in or not. Health errors: only those with the Health permission. The response time: anyone signed in."
     );
     expect(figureWords("members", "sonarr", ["week", "errors", "response"], sets())).toBe("Anyone signed in who sees the app gets them.");
   });

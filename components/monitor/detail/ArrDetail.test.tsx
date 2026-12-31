@@ -203,6 +203,20 @@ describe("ArrDetail", () => {
     expect(screen.getByText("Nothing is missing.")).toBeDefined();
   });
 
+  // #1475: its card said "1 download stuck", and its page never "stuck".
+  it("says how many are stuck, and how where they agree", () => {
+    const hint = (...states: (string | undefined)[]) => {
+      const queue = states.map((state, i) => ({ title: `T${i}`, subtitle: "", progress: 1, status: "warning", timeLeft: null, size: null, ...(state ? { state } : {}) }));
+      const { unmount } = render(<ArrDetail kind="sonarr" data={{ ...data, queue, queueTotal: 4 }} />);
+      const said = screen.getByText("Queue", { selector: "span.section-label" }).closest("div")!.textContent;
+      unmount();
+      return said;
+    };
+    expect(hint("Import pending", "Import pending")).toBe("Queue42 stuck: import pending");
+    expect(hint("Import pending", "Download failed")).toBe("Queue42 stuck");
+    expect(hint(undefined)).toBe("Queue41 stuck");
+  });
+
   it("shows what's downloading, missing and the disks, each row opening in the service (#522, #523)", () => {
     render(
       <ArrDetail
@@ -242,7 +256,7 @@ describe("ArrDetail", () => {
     // One that's stuck puts the queue first, above the health list (#1398).
     expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label") ?? r.textContent?.slice(0, 5))[0]).toMatch(/^Queue/);
     // The stuck import shows in the headline tile.
-    expect(screen.getByText("Queue", { selector: "span.section-label" }).closest("div")?.textContent).toBe("Queue21 needs a look");
+    expect(screen.getByText("Queue", { selector: "span.section-label" }).closest("div")?.textContent).toBe("Queue21 stuck");
     const missing = screen.getByRole("region", { name: /Missing/ });
     expect(within(missing).getByRole("link", { name: /See them all/ }).getAttribute("href")).toBe("http://sonarr.lan/wanted/missing");
     expect(within(screen.getByRole("region", { name: /Disk space/ })).getByRole("listitem").textContent).toBe("/tv2.0 TiB free of 20 TiB90% used");

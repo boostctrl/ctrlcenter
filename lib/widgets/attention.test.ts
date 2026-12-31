@@ -171,9 +171,15 @@ describe("attentionLines", () => {
 
   it("says of one they know by an app's dot alone what that dot does", () => {
     const says = (e: MonitorEntry, access: Access) => attentionLines([e], { access, now: NOW, byApp: new Set([e.id]) }).lines.map((l) => `${l.level}: ${l.says}`);
-    expect(says(entry("sonarr", SNAPSHOTS.sonarr), asWho("member"))).toEqual(["down: Something needs fixing"]);
+    // As its card, which counts it since #1486, and never what it is.
+    expect(says(entry("sonarr", SNAPSHOTS.sonarr), asWho("member"))).toEqual(["down: 1 error"]);
+    expect(says(entry("sonarr", SNAPSHOTS.sonarr), asWho("visitor"))).toEqual(["down: Something needs fixing"]);
+    for (const who of ["member", "visitor"] as const) expect(says(entry("docker", SNAPSHOTS.docker), asWho(who))).toEqual(["down: 1 unhealthy"]);
+    // One only its tile tells of, not the card: how full a pool is.
+    const full = { ...(SNAPSHOTS.truenas as object), alerts: [], pools: [{ name: L("pool"), status: "ONLINE", healthy: true, usedRatio: 0.93, free: 1e12 }] };
+    expect(says(entry("truenas", full), asWho("member"))).toEqual(["down: Something needs fixing"]);
     expect(says(entry("qbittorrent", torrents(2)), asWho("member"))).toEqual(["warn: 2 errored torrents"]);
-    expect(says(entry("sonarr", { ...(SNAPSHOTS.sonarr as object), health: [{ type: "warning", message: "No indexers available" }] }), asWho("member"))).toEqual(["warn: Worth a look"]);
+    expect(says(entry("sonarr", { ...(SNAPSHOTS.sonarr as object), health: [{ type: "warning", message: "No indexers available" }] }), asWho("member"))).toEqual(["warn: 1 warning"]);
     expect(says(entry("qbittorrent", torrents(2)), asWho("visitor"))).toEqual([]);
     expect(says(entry("plex", null, "HTTP 404"), asWho("visitor"))).toEqual(["down: Not available right now"]);
   });

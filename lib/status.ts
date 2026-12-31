@@ -65,6 +65,10 @@ export function checkSignature(
   ]);
 }
 
+// How long an app's last check took (#1231), "142 ms": null before the first
+// has come, while it's down, and where nothing is timed.
+export const tookWords = (s: AppStatus | undefined): string | null => (s?.up && !s.pending && !s.untimed ? `${s.ms} ms` : null);
+
 // What a check asks, as a string: another one means its results from before
 // answer another question, which the history marks (#1196). Only what its
 // kind of check uses, so a new certificate warning, or a keyword kept from a

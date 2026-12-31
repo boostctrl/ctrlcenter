@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { onABoard, type AppItem, type Group, type Integration, type WidgetInstance } from "@/lib/schema";
 import type { ResolvedSets } from "@/lib/permissions";
 import { tileChoices } from "@/lib/services/ids";
-import { checkSignature } from "@/lib/status";
+import { checkSignature, tookWords } from "@/lib/status";
 import { EmptyState } from "@/components/kit/states";
 import Icon from "@/components/Icon";
 import { StateDot } from "@/components/StatusTimeline";
@@ -416,6 +416,7 @@ export default function AppsManager({
                 choices={choices}
                 others={apps.filter((a) => a.id !== openId)}
                 checksOn={statusChecksEnabled}
+                response={openId && statuses.has(openId) ? (tookWords(statuses.get(openId)) ?? "–") : null}
                 permissions={permissions}
               />
             ),

@@ -28,7 +28,7 @@ export function figureWords(who: AppDraft["figuresFor"], type: ServiceId | null,
   const health = healthy ? [] : shown.filter((f) => f.for === "health").map((f) => f.label);
   const rest = [
     admins.length > 0 ? `${list(admins)}: admins only.` : null,
-    health.length > 0 ? `${list(health)}: only those with Health.` : null,
+    health.length > 0 ? `${list(health)}: only those with the Health permission.` : null,
     counts.visitors && keys.includes(RESPONSE_FIGURE) ? "The response time: anyone signed in." : null,
   ].filter(Boolean);
   return [first, ...rest].join(" ");

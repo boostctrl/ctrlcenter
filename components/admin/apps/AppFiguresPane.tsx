@@ -50,9 +50,17 @@ function useReadings(wanted: boolean): { entries: MonitorEntry[]; at: number } |
   return read;
 }
 
-// Who doesn't get one, beside it: "Everyone who sees the app gets them" was
-// followed by those that aren't for everyone (#1486).
-const FOR: Record<string, string> = { admin: "admins only", health: "only with Health" };
+// Who doesn't get one, of those the figures are for, beside it: "Everyone who
+// sees the app gets them" was followed by those that aren't for everyone
+// (#1486). Health is a permission, which members have unless it was taken from
+// them, and "(only with Health)" didn't say so.
+function whoElse(of: string | undefined, figuresFor: AppDraft["figuresFor"], sets: ResolvedSets): string | null {
+  if (figuresFor === "admin" || !of || of === "counts") return null;
+  if (of === "admin") return "admins only";
+  if (figuresFor === "public" && sets.everyone.includes("health")) return null;
+  if (sets.members.includes("health")) return figuresFor === "public" ? "not for visitors" : null;
+  return "only with the Health permission";
+}
 
 // The figures an app's card shows (#1231): which integration reads the app's
 // service, which of its figures, and who gets them.
@@ -63,6 +71,7 @@ export default function AppFiguresPane({
   choices,
   others,
   checksOn,
+  response,
   permissions,
 }: {
   d: AppDraft;
@@ -73,6 +82,8 @@ export default function AppFiguresPane({
   // The other apps, one of which may be a better match for an integration.
   others: AppItem[];
   checksOn: boolean;
+  // What the app's own check took last, once that's known.
+  response: string | null;
   permissions?: ResolvedSets | null;
 }) {
   const typeOf = (id: string) => choices.find((c) => c.id === id)?.type ?? null;
@@ -84,19 +95,20 @@ export default function AppFiguresPane({
   const keys = shownKeys(type, d.figures);
   const timed = isTimed(d, checksOn);
   const options = [
-    ...(type ? figuresOf(type).map((f) => ({ key: f.key, label: f.label, who: FOR[f.for ?? ""] })) : []),
-    ...(timed || keys.includes(RESPONSE_FIGURE) ? [{ key: RESPONSE_FIGURE, label: "Response time of its check", who: undefined }] : []),
+    ...(type ? figuresOf(type).map((f) => ({ key: f.key, label: f.label, who: whoElse(f.for, d.figuresFor, permissions ?? DEFAULTS) })) : []),
+    ...(timed || keys.includes(RESPONSE_FIGURE) ? [{ key: RESPONSE_FIGURE, label: "Response time of its check", who: d.figuresFor === "public" ? "not for visitors" : null }] : []),
   ];
   const tick = (key: string, on: boolean) => set({ ...d, figures: kept(type, on ? [...keys, key] : keys.filter((k) => k !== key)) });
   const nameOf = (key: string) => options.find((o) => o.key === key)?.label ?? key;
   const readings = useReadings(type !== null);
   const integration = integrations.find((i) => i.id === d.integration);
   const entry = readings?.entries.find((e) => e.id === d.integration && e.type === type);
-  const values = new Map(
-    entry && readings && type
-      ? readFigures(entry, figuresOf(type).map((f) => ({ key: f.key, label: f.short, value: null })), readings.at).map((f) => [f.key, f.value ?? "–"])
-      : []
-  );
+  const values = new Map<string, string>([
+    ...(entry && readings && type
+      ? readFigures(entry, figuresOf(type).map((f) => ({ key: f.key, label: f.short, value: null })), readings.at).map((f): [string, string] => [f.key, f.value ?? "–"])
+      : []),
+    ...(response !== null ? [[RESPONSE_FIGURE, response] satisfies [string, string]] : []),
+  ]);
   // Why the card has none of them just now, which the list below doesn't show.
   const missing = !integration
     ? null
@@ -171,7 +183,7 @@ export default function AppFiguresPane({
                     <input type="checkbox" checked={on} disabled={held} onChange={(e) => tick(o.key, e.target.checked)} className="accent-focus h-4 w-4" />
                     <span className="min-w-0">
                       {o.label}
-                      {o.who && d.figuresFor !== "admin" && <span className="text-ink-60"> ({o.who})</span>}
+                      {o.who && <span className="text-ink-60"> ({o.who})</span>}
                     </span>
                   </label>
                   {values.has(o.key) && <span className="shrink-0 text-sm text-ink-60 tabular-nums">{values.get(o.key)}</span>}

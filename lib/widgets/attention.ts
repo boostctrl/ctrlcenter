@@ -9,7 +9,7 @@
 // from the page's own status checks (components/widgets/AttentionWidget.tsx).
 import { integrationPath, integrationSettings } from "@/lib/admin-nav";
 import { redWords, tileContent } from "@/components/monitor/glances";
-import { amberCounts, amberWords, integrationTrouble, isPressing, worstFirst, worthALook } from "@/components/monitor/trouble";
+import { amberWords, integrationTrouble, isPressing, worstFirst, worthALook } from "@/components/monitor/trouble";
 import { channelItem, type OverviewFacts } from "../admin-overview";
 import { troubleLine } from "../service-errors";
 import { getMonitorSnapshot, type MonitorEntry } from "../monitor";
@@ -116,17 +116,17 @@ function whereOf(e: MonitorEntry): string {
 }
 
 // Everyone else's of one integration, in their tile's words. One they know of by
-// an app's dot says as little as that does (figuresFrom, app-figures.ts): the
-// admin chose which figures go on the card.
+// an app's dot says what that card does (figuresFrom, app-figures.ts), and no
+// more: the admin chose which figures go on it.
 function othersLine(e: MonitorEntry, byApp: boolean, access: Access, now: number, timeZone?: string): AttentionLine | null {
   const view = viewOf(access);
   const tile = tileContent(e, now, view, timeZone);
   const line = (level: AttentionLevel, says: string): AttentionLine => ({ level, name: e.label, says });
   if (tile.state === "unreachable") return { ...line("down", tile.lines[0]), out: true };
-  if (tile.alert) return line("down", byApp ? "Something needs fixing" : redWords(tile));
+  if (tile.alert) return line("down", byApp ? (tile.wrong ?? "Something needs fixing") : redWords(tile));
   // A tile whose last reading is kept has a dot for it, and says no more:
   // what it would say with none.
   if (tile.state === "stale") return { ...line("stale", tileContent({ ...e, data: null } as MonitorEntry, now, view).lines[0]), out: true };
   // What's worth a look takes Health in their set (#1183), as on the tile.
-  return access.can.has("health") && worthALook(e, now) ? line("warn", byApp ? (amberCounts(e, now) ?? "Worth a look") : amberWords(e, now)) : null;
+  return access.can.has("health") && worthALook(e, now) ? line("warn", amberWords(e, now)) : null;
 }

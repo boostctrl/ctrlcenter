@@ -119,10 +119,11 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   });
   const stuckOnes = data.queue.filter((q) => q.status === "warning" || q.status === "failed");
   const stuck = stuckOnes.length;
-  // In the queue's own words when they agree (#799): "1 import pending".
+  // Stuck, as its card and an alert say (#1475), and in the queue's own words
+  // when they agree (#799): "1 stuck: import pending".
   const states = new Set(stuckOnes.map((q) => q.state ?? ""));
   const one = states.size === 1 ? [...states][0] : "";
-  const stuckHint = one ? `${stuck} ${one.charAt(0).toLowerCase()}${one.slice(1)}` : `${stuck} ${stuck === 1 ? "needs" : "need"} a look`;
+  const stuckHint = `${stuck} stuck${one ? `: ${one.charAt(0).toLowerCase()}${one.slice(1)}` : ""}`;
   // The disk with the least room is the one to watch.
   const tightest = [...data.disks].sort((a, b) => a.free - b.free)[0];
   const fullness = tightest?.total ? 1 - tightest.free / tightest.total : null;
