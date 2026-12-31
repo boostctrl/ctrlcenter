@@ -191,15 +191,18 @@ describe("getCdnIcon", () => {
     const fetchMock = vi.fn(async () => new Response("nope", { status: 404 }));
     vi.stubGlobal("fetch", fetchMock);
     await cache.iconNames("dashboard-icons"); // the list, which this CDN doesn't have either
-    // Far more distinct failing slugs than the 4096-entry cap.
-    for (let i = 0; i < 5000; i++) {
-      expect(await cache.getCdnIcon(`missing-${i}`)).toBeNull();
-    }
+    // As full as it gets, and then three more. Asking for each of the 4096 took
+    // seconds on a busy machine, and ran out of time.
     const negativeUntil = g.__ctrlcenterIconCache!.negativeUntil;
-    expect(negativeUntil.size).toBeLessThanOrEqual(4096);
+    for (let i = negativeUntil.size; i < 4096; i++) negativeUntil.set(`missing-${i}`, Date.now() + 60_000);
+    const [oldest] = negativeUntil.keys();
+    for (const slug of ["one-more", "two-more", "three-more"]) {
+      expect(await cache.getCdnIcon(slug)).toBeNull();
+      expect(negativeUntil.size).toBe(4096);
+    }
     // The most recent failures are the ones kept (oldest were evicted).
-    expect(negativeUntil.has("missing-4999")).toBe(true);
-    expect(negativeUntil.has("missing-0")).toBe(false);
+    expect(negativeUntil.has("three-more")).toBe(true);
+    expect(negativeUntil.has(oldest)).toBe(false);
   });
 
   // #1084: jsDelivr sometimes refuses a less-used icon with a 403 ("Package
