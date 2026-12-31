@@ -107,19 +107,19 @@ const total = (list: readonly Piece[]): number => list.reduce((n, p) => n + size
 
 // The largest thing around `el` that says no more than `most` and shows
 // nothing: the line or the box it's in, and not the article's own words. It
-// stops at a row of a list or a table, and at a heading or a sentence, unless
+// stops at a list or a row of one, and at a heading or a sentence, unless
 // `over` says those go too.
 function around(el: Element, most: number, over = false): Element {
   let box = el;
   for (let up = el.parentElement; up && !/^(?:BODY|MAIN|ARTICLE|FIGURE|TD|HTML)$/.test(up.tagName); up = up.parentElement) {
     if (size(words(up)) > most || up.querySelector(SHOWS)) break;
-    if (!over && (box.matches(ROW) || up.matches(HEADINGS) || up.querySelector(HEADINGS) || pieces(up).some((p) => isSentence(p.text)))) break;
+    if (!over && (box.matches(ROW) || up.matches(HEADINGS) || up.querySelector(`${HEADINGS},ul,ol,dl`) || pieces(up).some((p) => isSentence(p.text)))) break;
     box = up;
   }
   return box;
 }
 
-const sentences = (el: Element): string[] => pieces(el).filter((p) => isProse(p) || isSentence(p.text)).map((p) => p.text);
+const sentences = (el: Element): string[] => pieces(el).filter((p) => isProse(p) || (isSentence(p.text) && p.links < p.text.length / 2)).map((p) => p.text);
 
 // Whether a box has one of these names and little to say. A post that's
 // quoted from elsewhere is the article's, whatever it's in. A heading's id is
@@ -179,6 +179,9 @@ const AGO = /\b(?:\d{1,3}|an?|a few)\s?(?:s|secs?|seconds?|m|mins?|minutes?|h|hr
 const mark = (n: number): string => `\u27e6 what plays here is number ${n} of those on this page \u27e7`;
 const MARKED = /<p[^>]{0,200}>\s{0,20}\u27e6 what plays here is number (\d{1,4}) of those on this page \u27e7\s{0,20}<\/p>/g;
 
+// How such a line begins, as `same` has it.
+const PLAYS = "whatplayshereisnumber";
+
 function markPlayers(document: Document): string[] {
   const players: string[] = [];
   const put = (el: Element, html: string) => {
@@ -228,6 +231,8 @@ function dropWords(el: Element): void {
 // `find` to tell whether it was more than a line or two.
 function tidy(document: Document, titles: ReadonlySet<string>, article: Element | null): string[] {
   const taken: string[] = [];
+  // A box to sign up in isn't the article's, wherever it stands.
+  const signUps = new Set(all(document, "[class],[id]").filter((el) => PLAINLY_BESIDE.test(`${el.getAttribute("class") ?? ""} ${el.id}`) && el.querySelector("form,input,textarea")));
   for (const el of all(document, NOT_WORDS)) {
     // One in a sentence is a word of it: "Press Save and wait".
     const isWord = el.tagName === "LABEL" || (runsOn(el) > 0 && !el.matches("select,textarea,datalist"));
@@ -241,7 +246,7 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
   const inMiddle = middleOf(article ?? document.body);
   for (const el of all(document.body ?? document, "[class],[id]")) {
     if (!el.isConnected || !isBeside(el, PLAINLY_BESIDE) || el.querySelector("article")) continue;
-    if (inMiddle(el)) taken.push(...sentences(el));
+    if (inMiddle(el) && !signUps.has(el)) taken.push(...sentences(el));
     el.remove();
   }
 
@@ -262,7 +267,8 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
     if (box === el) continue;
     if (words(box) !== "") {
       if (box.closest(`p,${ROW},${HEADINGS}`) || (!isForm && all(box, "p").some((p) => words(p) !== ""))) continue;
-      if (middle) taken.push(...pieces(box).filter((p) => p.links === 0).map((p) => p.text));
+      // Another button's words aren't a line's.
+      if (middle) taken.push(...pieces(box).filter((p) => p.links === 0 && !p.el.closest("button,[role=button]")).map((p) => p.text));
     }
     box.remove();
   }
@@ -428,7 +434,7 @@ function leadsAway(link: Element, url: string): boolean {
 // stories, or comments; `others` says there were some as long.
 function containerOf(document: Document): { el: Element; others: boolean } | null {
   const isIn = (el: Element | null, names: RegExp): boolean => el !== null && (names.test(named(el)) || isIn(el.parentElement, names));
-  const outside = (el: Element) => !el.closest("aside,footer,nav") && !PLAINLY_BESIDE.test(named(el));
+  const outside = (el: Element) => !el.closest("aside,footer,nav,header") && !PLAINLY_BESIDE.test(named(el));
   const held = all(document, 'article,[itemprop~="articleBody"],main,[role="main"]')
     .filter(outside)
     .map((el) => ({ el, prose: total(proseIn(el).filter((p) => p.el === el || nearest(p.el, el))) }))
@@ -505,8 +511,10 @@ function ownWords(container: Element, url: string): { el: Element; taken: string
 }
 
 // How much of these paragraphs isn't in `text`. One that lost a word or two on
-// the way, to tidy, is there when it begins or ends as it did.
+// the way, to tidy, is there when it begins or ends as it did. A long one is
+// looked for a part at a time: some pages have their whole text in one.
 const ENDS = 30;
+const PART = 400;
 function missing(list: readonly Piece[], text: string, tidied = false): { share: number; count: number } {
   const has = same(text);
   // They're in order, so each is looked for from where the last one was.
@@ -516,11 +524,16 @@ function missing(list: readonly Piece[], text: string, tidied = false): { share:
     if (at !== -1) from = at;
     return at !== -1 || (from > 0 && has.lastIndexOf(part, from) !== -1);
   };
-  const gone = list.filter((p) => {
+  let [lost, count] = [0, 0];
+  for (const p of list) {
     const one = same(p.text);
-    return !holds(one) && !(tidied && one.length > ENDS && (holds(one.slice(0, ENDS)) || holds(one.slice(-ENDS))));
-  });
-  return { share: list.length ? total(gone) / total(list) : 0, count: gone.length };
+    const many = Math.max(1, Math.floor(one.length / PART));
+    const parts = Array.from({ length: many }, (_, n) => one.slice(n * PART, n + 1 < many ? (n + 1) * PART : undefined));
+    const gone = parts.filter((part) => !holds(part) && !(tidied && part.length > ENDS && (holds(part.slice(0, ENDS)) || holds(part.slice(-ENDS)))));
+    lost += (size(p.text) * gone.length) / parts.length;
+    if (gone.length > 0) count++;
+  }
+  return { share: list.length ? lost / total(list) : 0, count };
 }
 
 // What stands under each heading: the pieces up to the next one, and how many
@@ -598,6 +611,19 @@ function lostPart(before: Element | null, took: Element): boolean {
   });
 }
 
+// Whether this is the first page of several: it leads to the second, by its own
+// address with a 2 after it. The pages of its comments don't count.
+const SECOND = /^(?:\/(?:page\/?|p\/?)?2|[?&](?:page|p|pg|seite)=2)$/i;
+function hasNextPage(document: Document, url: string): boolean {
+  const path = (address: URL): string => address.pathname.replace(/\.html?$/, "").replace(/\/$/, "");
+  const here = new URL(url);
+  return all(document, "a[href]").some((a) => {
+    const to = URL.parse(a.getAttribute("href") ?? "", url);
+    if (!to || to.host !== here.host || !path(to).startsWith(path(here)) || !SECOND.test(path(to).slice(path(here).length) + to.search)) return false;
+    return !/comment|respon[ds]/i.test(to.hash) && !a.closest('[id*="comment" i],[class*="comment" i]');
+  });
+}
+
 // How long the page tells search engines its article is, in letters, or 0.
 function lengthSaid(document: Document): number {
   let most = 0;
@@ -641,7 +667,8 @@ export function find({ html, url }: PageGiven): PageFound {
   const titles = new Set([words(document.querySelector("title")), words(document.querySelector("h1")), document.querySelector('meta[property="og:title"]')?.getAttribute("content") ?? ""].map(same).filter(Boolean));
   const hasVideo = /"@type"\s{0,5}:\s{0,5}"VideoObject"/.test(html);
   const promised = lengthSaid(document);
-  for (const el of all(document, "script,style,template")) el.remove();
+  const goesOn = hasNextPage(document, url);
+  for (const el of all(document, "script,style,template,svg title,svg desc")) el.remove();
   // Counted before what's hidden goes: an article may be folded away.
   const before = containerOf(document);
   const asWritten = (before?.el.cloneNode(true) as Element | undefined) ?? null;
@@ -678,8 +705,8 @@ export function find({ html, url }: PageGiven): PageFound {
   if (text < MIN_WORDS || links > text * (own?.tagName === "ARTICLE" ? MOSTLY : 0.5) || prose < MIN_WORDS / 2) return { none: "unreadable" };
 
   const has = same(words(took));
-  const lost = taken.filter((line) => !has.includes(same(line))).length > MAX_TAKEN;
-  const short = lost || missing(written, words(took), true).share > MISSED || (!own && left.share > MISSED_UNSURE) || prose < promised * 0.6 || lostPart(asWritten, took);
+  const lost = new Set(taken.map(same).filter((line) => line && !line.startsWith(PLAYS) && !has.includes(line))).size > MAX_TAKEN;
+  const short = goesOn || lost || missing(written, words(took), true).share > MISSED || (!own && left.share > MISSED_UNSURE) || prose < promised * 0.6 || lostPart(asWritten, took);
   const content = (hasVideo && players.length === 0 ? "<video></video>" : "") + took.innerHTML.replace(MARKED, (_, n: string) => players[Number(n)] ?? "");
   const unplaced = players.length > 0 && !/<(?:video|audio|iframe)/.test(content) ? players[0] : "";
   return {

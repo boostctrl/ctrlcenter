@@ -77,6 +77,30 @@ describe("an article that isn't all there", () => {
     expect(got.partial).toBe(true);
   });
 
+  it.each([
+    ["its page leads to a second one", `${nine}<p><a href="?page=2">Next page</a></p>`],
+    ["a box of its own is named for something to share", `${nine}<div class="share">${["The pier is shut on Mondays.", "The ramp is open all week.", "The lights are out for now."].map(p).join("")}</div>${p(said(10))}`],
+  ])("says so when %s", async (_, body) => {
+    expect((await read(page(`<main><article>${body}</article></main>`))).partial).toBe(true);
+  });
+
+  // What went from between its paragraphs, and was never the article's.
+  const bar = `<div class="bar"><div><button aria-label="Save"><svg><title>Save Story</title><path d="M0 0"></path></svg><span>Save this story</span></button><button><svg><title>Comment</title></svg><div><svg><title>Loader</title></svg></div></button><button><div>Send it</div></button></div></div>`;
+  it.each([
+    ["buttons in a bar, again and again", bar + nine + bar + p(said(10)) + bar],
+    ["a box to sign up in", `${nine}<div class="newsletter-box"><p>Never miss a ferry again.</p><p>Get the week's news each Friday.</p><p>We never pass your address on.</p><form><input type="email"><button>Sign up</button></form></div>${p(said(10))}`],
+    ["the pages of its comments", `${nine}${p(said(10))}<div class="comments"><a href="?page=2">Older</a></div>`],
+  ])("doesn't say so for %s", async (_, body) => {
+    expect(await read(page(`<main><article>${body}</article></main>`))).toEqual({ none: undefined, lines: story(1, 10), partial: undefined });
+  });
+
+  it("doesn't say so of one that's all in one box, its paragraphs told apart by lines' ends", async () => {
+    const text = `${story(1, 20).join("<br><br>")}<blockquote>We said it would be back.</blockquote>${story(21, 40).join("<br><br>")}`;
+    const got = await read(`<!doctype html><html><head><title>Ferry back by spring</title></head><body><table><tr><td><a href="/">Home</a></td><td><font size="2">${text}</font></td></tr></table></body></html>`);
+    expect(got.partial).toBeUndefined();
+    expect(got.lines.filter((l) => l.includes("Paragraph")).length).toBeGreaterThan(0);
+  });
+
   it("isn't one whose page has its styles among its paragraphs", async () => {
     const styled = story(1, 9).map((s, n) => `<div><style>.box-${n} { ${"margin: 0; ".repeat(40)} }</style>${s}</div>`).join("");
     expect(await read(page(`<main><article>${styled}</article></main>`))).toEqual({ none: undefined, lines: story(1, 9), partial: undefined });
