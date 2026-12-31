@@ -10,15 +10,11 @@ import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
 import { isLiteType, SERVICE_META } from "@/lib/services/ids";
 import type { LiteSnapshot } from "@/lib/services/registry";
 import type { TorrentSort } from "@/lib/torrent-sort";
-import { LiveDot, OfflineState, StaleNotice } from "./kit";
+import { OfflineState, StaleNotice, StatusPill } from "./kit";
 import { detailLevel } from "./trouble";
 import { usePolling } from "@/components/usePolling";
 import { useNow } from "@/components/useNow";
-import {
-  serviceState,
-  sinceLabel,
-  type ServiceState,
-} from "./state";
+import { serviceState, sinceLabel } from "./state";
 import QbittorrentDetail from "./detail/QbittorrentDetail";
 import AdguardDetail from "./detail/AdguardDetail";
 import TautulliDetail from "./detail/TautulliDetail";
@@ -51,46 +47,6 @@ import AlertsNote from "./detail/AlertsNote";
 // #531), a few seconds for qBittorrent, half a minute for Sonarr. The
 // masthead's "updated Xs ago" label re-ticks between polls.
 const CLOCK_MS = 5_000;
-
-// The masthead's live status pill: the same dot vocabulary the cockpit tiles
-// use, a short health read, and — while data is flowing — how long ago it
-// last refreshed. `now`/`updatedAt` are null until mount so the relative label
-// can't mismatch on hydration. Live but in trouble, it says so as the deck
-// does, in red or amber (#936): a green "Live" sat beside a Health card
-// warning that nothing could be fetched.
-function StatusPill({
-  state,
-  level,
-  updatedAt,
-  now,
-}: {
-  state: ServiceState;
-  level: "down" | "warn" | null;
-  updatedAt: number | null;
-  now: number | null;
-}) {
-  const label =
-    state === "live"
-      ? level === "down"
-        ? "Needs fixing"
-        : level === "warn"
-          ? "Worth a look"
-          : "Live"
-      : state === "stale"
-        ? "Stale"
-        : "Offline";
-  const since =
-    state !== "unreachable" && updatedAt !== null && now !== null
-      ? sinceLabel(now - updatedAt)
-      : null;
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-fg/10 bg-fg/5 px-3.5 py-1.5 text-xs">
-      <LiveDot state={state} alert={level === "down"} warn={level === "warn"} />
-      <span className="font-medium text-ink-80">{label}</span>
-      {since && <span className="text-ink-40">· updated {since}</span>}
-    </span>
-  );
-}
 
 function renderBody(result: DetailResult, refresh: () => void, torrentSort: TorrentSort | undefined): ReactNode {
   switch (result.service) {

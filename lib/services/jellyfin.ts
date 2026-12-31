@@ -13,7 +13,7 @@ import { globalSingleton } from "../singleton";
 import { log, errorReason } from "../log";
 import { readCappedBytes } from "../fetch-body";
 import { jellyfinStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
-import { bandwidthOf, jellyfinDetails, type Bandwidth, type StreamDetails } from "../stream-details";
+import { bandwidthOf, jellyfinDetails, STREAMS_KEPT, type Bandwidth, type StreamDetails } from "../stream-details";
 import { namedApart, shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
 
 export type JellyfinConfig = { url: string; apiKey: string };
@@ -70,7 +70,7 @@ export type JellyfinDetail = JellyfinSnapshot & {
   failedTasks: JellyfinTask[];
 };
 
-export const JELLYFIN_SESSION_CAP = 6;
+export const JELLYFIN_SESSION_CAP = STREAMS_KEPT;
 export const JELLYFIN_LIBRARY_CAP = 12;
 export const JELLYFIN_RECENT_CAP = 12;
 
@@ -173,7 +173,7 @@ export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "strea
       ...(details ? { details } : {}),
     };
   });
-  const bandwidth = bandwidthOf(sessions.map((s) => s.details));
+  const bandwidth = bandwidthOf(sessions);
   const unsaid = sessions.filter((s) => !s.playback).length;
   return {
     streamCount: sessions.length,

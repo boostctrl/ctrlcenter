@@ -117,7 +117,7 @@ describe("combinedStreams", () => {
   it("names a server it couldn't read, and leaves out the other integrations", () => {
     const down: MonitorEntry = { ...(plex("p", "abc", []) as Extract<MonitorEntry, { type: "plex" }>), data: null, error: "Couldn't connect" };
     const qbit = { id: "q", type: "qbittorrent", label: "q", ...status, data: null } as MonitorEntry;
-    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, paused: 0, unsaid: 0, unread: [{ label: "Plex p", trouble: "unreachable" }], counted: [], more: [], same: [], any: true });
+    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, paused: 0, unsaid: 0, unread: [{ label: "Plex p", trouble: "unreachable" }], readAt: null, counted: [], more: [], same: [], any: true });
     expect(combinedStreams([qbit]).any).toBe(false);
     // And why (#1159): a refused key won't come right by itself.
     const why = (error: string) => combinedStreams([{ ...down, error } as MonitorEntry]).unread[0]?.trouble;
@@ -125,6 +125,22 @@ describe("combinedStreams", () => {
     expect(why("HTTP 502")).toBe("wrong");
     expect(why("Timed out")).toBe("unreachable");
     expect(why("Not a Plex server")).toBe("other");
+  });
+
+  // One that refused its key went on with what it played before, for hours.
+  it("counts nothing of a server that has stopped answering, and says when it last did", () => {
+    const at = (e: MonitorEntry, readAt: number, error: string | null = null) => ({ ...e, readAt, error }) as MonitorEntry;
+    const one = plex("p", "abc", [session("Ana", "transcode")]);
+    const gone = at(jellyfin("j", [session("Bo")], "den"), 5_000, "Invalid API key");
+    const view = combinedStreams([at(one, 60_000), gone, at(jellyfin("second", [session("Bo")], "attic"), 58_000)]);
+    expect(view).toMatchObject({ total: 2, transcoding: 1, unread: [{ label: "Jellyfin j", trouble: "refused", at: 5_000 }], readAt: 58_000 });
+    expect(view.streams.map((s) => s.source.id)).toEqual(["p", "second"]);
+    expect(combinedStreams([gone])).toMatchObject({ total: 0, streams: [], readAt: null, any: true });
+    // Another integration that reads the same server and answers counts it, and
+    // neither is said to when neither does.
+    const twin = jellyfin("twin", [session("Bo")], "den");
+    expect(combinedStreams([gone, at(twin, 60_000)])).toMatchObject({ total: 1, unread: [], same: [{ label: "Jellyfin j", as: "Jellyfin twin" }] });
+    expect(combinedStreams([gone, at(twin, 4_000, "Invalid API key")])).toMatchObject({ total: 0, same: [] });
   });
 
   // #1116: Emby, a lighter integration, says how many and not what.
@@ -158,14 +174,10 @@ describe("combinedStreams", () => {
 });
 
 // #802's try-out.
-describe("a server that plays more than it lists, or stopped answering", () => {
+describe("a server that plays more than it lists", () => {
   const busy = plex("p", "m1", [{ ...session("Ana"), paused: true }, session("Ben")], 9);
   it("counts all that are paused, by the server's own count where it has one", () => {
     expect(combinedStreams([busy, tautulli("t", "m2", "paused")]).paused).toBe(2);
     expect(combinedStreams([{ ...busy, data: { ...busy.data, pausedCount: 5 } } as MonitorEntry]).paused).toBe(5);
-  });
-  it("names it, and keeps what it last said", () => {
-    expect(combinedStreams([{ ...busy, error: "HTTP 500" } as MonitorEntry])).toMatchObject({ total: 9, old: ["Plex p"], unread: [] });
-    expect(combinedStreams([busy])).not.toHaveProperty("old");
   });
 });

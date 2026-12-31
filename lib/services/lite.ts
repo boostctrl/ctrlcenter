@@ -31,7 +31,8 @@ import { asNumber, hasWildcard, parseLitePath, parseTest, passes, readPath, read
 import { parsePrometheus, parseSelector, selectSeries } from "./prometheus";
 import type { ResolvedIntegration } from "./resolve";
 import type { DayLine } from "../monitor-history";
-import { bandwidthOf, embyDetails, type Bandwidth, type StreamDetails } from "../stream-details";
+import { bandwidthOf, embyDetails, STREAMS_KEPT, type Bandwidth, type StreamDetails } from "../stream-details";
+import { embyStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
 
 // A lite integration's snapshot: its fields, formatted, and what needs a
 // look. `value` is null when the service didn't say (an optional request
@@ -74,8 +75,8 @@ export type LiteSnapshot = {
   news?: LiteFound[];
   // What a media server is playing (#1177), by title; absent when it didn't
   // say. Only an admin and those with What's playing are told it, and of its
-  // bandwidth and quality (#802) only an admin.
-  playing?: { title: string; paused?: true; method?: "transcode"; details?: StreamDetails }[];
+  // bandwidth and quality (#802), and why it's converted, only an admin.
+  playing?: { title: string; paused?: true; method?: StreamMethod; reasons?: StreamReason[]; details?: StreamDetails }[];
   // What its streams take together, listed or not, where it says.
   bandwidth?: Bandwidth;
   // How many of its streams don't say how they play, when any don't.
@@ -218,7 +219,7 @@ const PAGE_MAX = 200;
 // not: 123 updates, where there were 4, named three of the 4 (#1415).
 const FOUND_MAX = 200;
 // How many titles a snapshot keeps, past the two a tile has room for.
-const PLAYING_MAX = 10;
+const PLAYING_MAX = STREAMS_KEPT;
 
 // An address in a name, without its user, password and query (#1160): a key
 // can be in any of them, and a name goes out in alerts. Nor a part of its path
@@ -273,17 +274,23 @@ function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Pic
   };
   const [paused, transcoding] = [says(def.playing.paused), says(def.playing.transcoding)];
   const unsaid = how ? all.filter((v) => !says(how)(v)).length : 0;
-  const details = all.map(def.playing.details === "emby" ? embyDetails : () => undefined);
-  const bandwidth = bandwidthOf(details);
+  const emby = def.playing.details === "emby";
+  const details = all.map(emby ? embyDetails : () => undefined);
+  const bandwidth = bandwidthOf(details.map((d) => ({ details: d })));
   return {
     playing: all
       .slice(0, PLAYING_MAX)
-      .map((v, i) => ({
-        title: nameOf(title, partOf(v)) ?? "(untitled)",
-        ...(paused(v) ? { paused: true as const } : {}),
-        ...(transcoding(v) ? { method: "transcode" as const } : {}),
-        ...(details[i] ? { details: details[i] } : {}),
-      })),
+      .map((v, i) => {
+        const { method, reasons } = emby ? embyStreamMethod(v) : { reasons: [] };
+        const how = transcoding(v) ? "transcode" : method;
+        return {
+          title: nameOf(title, partOf(v)) ?? "(untitled)",
+          ...(paused(v) ? { paused: true as const } : {}),
+          ...(how ? { method: how } : {}),
+          ...(reasons.length > 0 ? { reasons } : {}),
+          ...(details[i] ? { details: details[i] } : {}),
+        };
+      }),
     ...(unsaid > 0 ? { unsaid } : {}),
     ...(bandwidth ? { bandwidth } : {}),
   };

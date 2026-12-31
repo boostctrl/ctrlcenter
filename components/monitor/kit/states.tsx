@@ -7,7 +7,7 @@ import { buttonClasses } from "@/lib/buttons";
 import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
 import { useMonitorIntegration, useNeedsTwoFactor } from "../actions";
 import { Glyph } from "./glyphs";
-import { STATE_DOT, type ServiceState } from "../state";
+import { STATE_DOT, sinceLabel, type ServiceState } from "../state";
 import { sayError, serviceTrouble, TIMED_OUT, troubleTitle } from "@/lib/service-errors";
 import { SERVICE_META, credentialWord, type ServiceId } from "@/lib/services/ids";
 
@@ -142,6 +142,46 @@ export function LiveDot({ state, warn = false, alert = false }: { state: Service
       <span
         className={`relative inline-flex h-2 w-2 rounded-full ${red ? "bg-status-down" : amber ? "bg-status-warning-mark" : STATE_DOT[state]}`}
       />
+    </span>
+  );
+}
+
+// The masthead's live status pill: the same dot vocabulary the cockpit tiles
+// use, a short health read, and — while data is flowing — how long ago it
+// last refreshed. `now`/`updatedAt` are null until mount so the relative label
+// can't mismatch on hydration. Live but in trouble, it says so as the deck
+// does, in red or amber (#936): a green "Live" sat beside a Health card
+// warning that nothing could be fetched.
+export function StatusPill({
+  state,
+  level,
+  updatedAt,
+  now,
+}: {
+  state: ServiceState;
+  level: "down" | "warn" | null;
+  updatedAt: number | null;
+  now: number | null;
+}) {
+  const label =
+    state === "live"
+      ? level === "down"
+        ? "Needs fixing"
+        : level === "warn"
+          ? "Worth a look"
+          : "Live"
+      : state === "stale"
+        ? "Stale"
+        : "Offline";
+  const since =
+    state !== "unreachable" && updatedAt !== null && now !== null
+      ? sinceLabel(now - updatedAt)
+      : null;
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border border-fg/10 bg-fg/5 px-3.5 py-1.5 text-xs">
+      <LiveDot state={state} alert={level === "down"} warn={level === "warn"} />
+      <span className="font-medium text-ink-80">{label}</span>
+      {since && <span className="text-ink-40">· updated {since}</span>}
     </span>
   );
 }

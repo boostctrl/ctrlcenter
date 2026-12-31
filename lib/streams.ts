@@ -7,7 +7,7 @@ import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot } from "./services/lite";
 import { answeredWrong, serviceTrouble } from "./service-errors";
 import type { StreamMethod, StreamReason } from "./stream-method";
-import type { Bandwidth, StreamDetails } from "./stream-details";
+import { bothBandwidths, type Bandwidth, type StreamDetails } from "./stream-details";
 
 export const STREAM_SERVICES = ["plex", "tautulli", "jellyfin"] as const;
 type StreamService = (typeof STREAM_SERVICES)[number];
@@ -108,12 +108,13 @@ export type StreamsView = {
   // What they take together, and how many of them say it (#802); absent when
   // none does.
   bandwidth?: Bandwidth;
-  // The sources that couldn't be read, by label, and why: a refused key
-  // won't come right by itself, as one out of reach may (#1159).
-  unread: { label: string; trouble: UnreadTrouble }[];
-  // Those that stopped answering, by label: what's here of them is from when
-  // they last did (#802's try-out). Absent when all answer.
-  old?: string[];
+  // The sources that couldn't be read, by label, why, and when they last
+  // could: a refused key won't come right by itself, as one out of reach may
+  // (#1159). What they played then isn't here: it isn't what's playing now.
+  unread: { label: string; trouble: UnreadTrouble; at?: number }[];
+  // When what's here was read: the oldest of those that could be. Null where
+  // none could.
+  readAt: number | null;
   // Those listed by title alone (Emby's), each with how many it plays,
   // transcodes and has paused, and the first of what's playing.
   counted: { id: string; label: string; streams: number; transcoding: number; paused: number; playing: NonNullable<LiteSnapshot["playing"]> }[];
@@ -138,41 +139,47 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   let paused = 0;
   let unsaid = 0;
   let bandwidth: Bandwidth | undefined;
-  const takes = (b: Bandwidth | undefined) => {
-    if (b) bandwidth = { kbps: (bandwidth?.kbps ?? 0) + b.kbps, streams: (bandwidth?.streams ?? 0) + b.streams };
-  };
   const unread: StreamsView["unread"] = [];
+  const failed = (e: MonitorEntry) => {
+    if (e.error) unread.push({ label: e.label, trouble: unreadTrouble(e.error), ...(e.data && e.readAt ? { at: e.readAt } : {}) });
+  };
+  const times: number[] = [];
+  const counts = new Set<string>();
+  const read = (e: MonitorEntry, b: Bandwidth | undefined) => {
+    counts.add(e.id);
+    if (e.readAt) times.push(e.readAt);
+    bandwidth = bothBandwidths(bandwidth, b);
+  };
   const counted: StreamsView["counted"] = [];
-  const old = [...lighter, ...sources].filter((e) => e.data && e.error).map((e) => e.label);
   const more: StreamsView["more"] = [];
   const listed = ({ id, label }: MonitorEntry, n: number, of: number) => {
     if (of > n) more.push({ id, label, streams: of - n });
   };
   for (const e of lighter) {
-    const n = e.data ? liteStreams(e.data as LiteSnapshot) : null;
+    const n = e.data && !e.error ? liteStreams(e.data as LiteSnapshot) : null;
     if (n === null || n.streams === null) {
-      if (e.error) unread.push({ label: e.label, trouble: unreadTrouble(e.error) });
+      failed(e);
       continue;
     }
     total += n.streams;
     transcoding += n.transcoding;
     paused += n.paused;
     unsaid += n.unsaid;
-    takes((e.data as LiteSnapshot).bandwidth);
+    read(e, (e.data as LiteSnapshot).bandwidth);
     const playing = (e.data as LiteSnapshot).playing ?? [];
     counted.push({ id: e.id, label: e.label, streams: n.streams, transcoding: n.transcoding, paused: n.paused, playing });
     listed(e, playing.length, n.streams);
   }
   for (const e of sources) {
-    if (!e.data) {
-      if (e.error) unread.push({ label: e.label, trouble: unreadTrouble(e.error) });
+    if (!e.data || e.error) {
+      failed(e);
       continue;
     }
     const source = { id: e.id, label: e.label, type: e.type };
     total += e.data.streamCount;
     transcoding += e.data.transcodeCount;
     paused += pausedOf(e.data);
-    takes(e.data.bandwidth);
+    read(e, e.data.bandwidth);
     listed(e, e.data.sessions.length, e.data.streamCount);
     if (e.type === "tautulli") {
       for (const s of e.data.sessions)
@@ -183,6 +190,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
     }
   }
   const labels = new Map(snapshot.map((e) => [e.id, e.label]));
-  const same = [...elsewhere].map(([id, as]) => ({ label: labels.get(id) ?? id, as: labels.get(as) ?? as }));
-  return { streams, total, transcoding, paused, unsaid, ...(bandwidth ? { bandwidth } : {}), unread, ...(old.length > 0 ? { old } : {}), counted, more, same, any: sources.length + lighter.length > 0 };
+  // Of a server that could be read: nothing is counted of any other.
+  const same = [...elsewhere].filter(([, as]) => counts.has(as)).map(([id, as]) => ({ label: labels.get(id) ?? id, as: labels.get(as) ?? as }));
+  return { streams, total, transcoding, paused, unsaid, ...(bandwidth ? { bandwidth } : {}), readAt: times.length > 0 ? Math.min(...times) : null, unread, counted, more, same, any: sources.length + lighter.length > 0 };
 }

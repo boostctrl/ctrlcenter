@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import StreamsPage, { unreadSaid } from "./StreamsPage";
 import type { StreamDetails } from "@/lib/stream-details";
 import type { StreamsView } from "@/lib/streams";
 
 // #1116: Emby, a lighter integration, says what it plays and not to whom,
 // so its streams are listed by title alone, first, and said to be.
-const view = (over: Partial<StreamsView>): StreamsView => ({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [], counted: [], more: [], same: [], any: true, ...over,
+const view = (over: Partial<StreamsView>): StreamsView => ({ streams: [], total: 0, transcoding: 0, unsaid: 0, readAt: null, unread: [], counted: [], more: [], same: [], any: true, ...over,
   paused: over.paused ?? (over.streams ?? []).filter((s) => s.paused).length + (over.counted ?? []).reduce((n, c) => n + c.paused, 0),
 });
 const emby = (id: string, label: string, streams: number, transcoding = 0, paused = 0) => ({
@@ -52,6 +52,12 @@ describe("the Streams page with Emby", () => {
     expect(screen.queryByText(/more not listed/)).toBeNull();
   });
 
+  it("says why Emby converts one", () => {
+    const one = { ...emby("emby", "Emby", 1, 1), playing: [{ title: "Heat", method: "transcode" as const, reasons: ["video" as const, "bandwidth" as const] }] };
+    render(<StreamsPage initial={view({ total: 1, transcoding: 1, counted: [one] })} />);
+    expect(screen.getByRole("listitem").textContent).toBe("HeatEmby · PlayingTranscodeWhy: video, bandwidth");
+  });
+
   it("counts the others' paused with Emby's, and says nothing of an Emby playing nothing", () => {
     render(
       <StreamsPage
@@ -84,7 +90,11 @@ describe("the Streams page with Emby", () => {
     ]);
     expect(seen(undefined)).toEqual(["Jellyfin · Ana · Paused · 8 Mbps 1080p · TV", "Why: bandwidth"]);
     expect(seen({ to: h264, encoded: "hardware" })[1]).toBe("To 1080p H.264 · encoded in hardware");
-    expect(seen({ decoded: "software", encoded: "software" }).slice(0, 2)).toEqual(["Jellyfin · Ana · Paused · 8 Mbps 1080p · TV", "Converted in software"]);
+    // Not as if nothing had been done to it.
+    expect(seen({ video: h264, to: h264, hardwareOn: true })[1]).toBe("Stays 1080p H.264 · set to use hardware");
+    expect(seen({ hardwareOn: true })[1]).toBe("Set to use hardware");
+    expect(seen({ video: hevc, to: h264, decoded: "software", encoded: "hardware" })[1]).toBe("4K HEVC →to 1080p H.264 · partly in software (decoding), may stutter");
+    expect(seen({ decoded: "software", encoded: "software" }).slice(0, 2)).toEqual(["Jellyfin · Ana · Paused · 8 Mbps 1080p · TV", "Converted in software, may stutter"]);
     expect(seen({ video: hevc, kbps: 320 }, { method: "direct-play", reasons: [] })).toEqual(["Jellyfin · Ana · Paused · TV", "4K HEVC · 320\u00a0kbps"]);
   });
 
@@ -95,9 +105,44 @@ describe("the Streams page with Emby", () => {
     unmount();
     const some = render(<StreamsPage initial={view({ streams: [ana], total: 3, bandwidth: { kbps: 900, streams: 1 } })} />);
     expect(stat()).toBe("Bandwidth900kbpsOf 1 stream · 2 unknown");
+    // And which, in its row.
+    expect(screen.getByRole("listitem").textContent).toContain("Bandwidth unknown");
     some.unmount();
     render(<StreamsPage initial={view({ streams: [ana], total: 3 })} />);
-    expect(screen.queryByText("Bandwidth")).toBeNull();
+    expect(stat()).toBe("BandwidthUnknownIts server doesn't say");
+    expect(screen.queryByText(/Bandwidth unknown/)).toBeNull();
+  });
+
+  it("says what software and hardware mean, once a stream is converted in either", () => {
+    const words = /In software, the server’s processor converts the video, and may not keep up; in hardware, its graphics chip does\.$/;
+    const { unmount } = render(<StreamsPage initial={view({ streams: [ana], total: 1 })} />);
+    expect(screen.queryByText(words)).toBeNull();
+    unmount();
+    render(<StreamsPage initial={view({ streams: [{ ...ana, details: { decoded: "software", encoded: "software" } }], total: 1 })} />);
+    expect(screen.getByText(words)).toBeDefined();
+  });
+
+  it("lists the first of many, each server's, and the rest on asking", () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...ana, title: `Film ${i + 1}` }));
+    const plex = { id: "p", label: "Plex", type: "plex" as const };
+    render(<StreamsPage initial={view({ streams: [...many, { ...ana, title: "Heat", source: plex }], total: 16, more: [{ id: "jf", label: "Jellyfin", streams: 3 }] })} />);
+    const rows = () => screen.getAllByRole("listitem").map((l) => l.textContent!.replace(/^(Film \d+|Heat).*/, "$1"));
+    expect(rows()).toEqual([...many.slice(0, 8).map((s) => s.title), "Show 12 of 15 on Jellyfin", "Heat"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show 12 of 15 on Jellyfin" }));
+    expect(rows()).toEqual([...many.map((s) => s.title), "Show fewer on Jellyfin", "3 more on Jellyfin, not listed.", "Heat"]);
+  });
+
+  it("says when it was read, as each server's own page does, and what's wrong where one couldn't be", async () => {
+    const at = Date.now() - 6 * 60_000;
+    const { unmount } = render(<StreamsPage initial={view({ streams: [ana], total: 1, readAt: Date.now() })} />);
+    expect((await screen.findByText(/updated just now/)).parentElement!.textContent).toBe("Live· updated just now");
+    unmount();
+    const some = render(<StreamsPage initial={view({ streams: [ana], total: 1, readAt: Date.now(), unread: [{ label: "Den Emby", trouble: "refused", at }] })} />);
+    expect((await screen.findByText(/updated just now/)).parentElement!.textContent).toBe("Worth a look· updated just now");
+    expect(screen.getByRole("status").textContent).toBe("Den Emby (last read 6m ago) refused the sign-in, so its streams aren’t counted here.");
+    some.unmount();
+    render(<StreamsPage initial={view({ unread: [{ label: "Den Emby", trouble: "refused", at }] })} />);
+    screen.getByText("Offline");
   });
 
   it("says that two of them read the one server", () => {
@@ -144,17 +189,18 @@ describe("the Streams page with Emby", () => {
         { label: "Jellyfin", trouble: "wrong" },
         { label: "Tautulli", trouble: "wrong" },
         { label: "Den Plex", trouble: "other" },
-      ]),
+      ], null),
     ).toBe(
       "Couldn’t reach Plex just now, so its streams aren’t counted here. Den Emby refused the sign-in, so its streams aren’t counted here. Jellyfin and Tautulli didn’t answer as they should, so their streams aren’t counted here. Couldn’t read Den Plex, so its streams aren’t counted here.",
     );
   });
 });
 
-// #802's try-out: four servers answering 500 for a minute, and 30 streams
-// here as if they were live.
-it("says whose streams are from before, where a server stopped answering", () => {
-  render(<StreamsPage initial={view({ total: 2, paused: 1, old: ["Plex", "Emby"] })} />);
-  expect(screen.getByRole("status").textContent).toBe("Plex and Emby can’t be read just now, so their streams are as they were when they last answered.");
-  screen.getByText("1 paused");
+// #802's try-out.
+it("counts those paused that aren't listed too", () => {
+  render(<StreamsPage initial={view({ total: 60, paused: 12 })} />);
+  screen.getByText("12 paused");
+  cleanup();
+  render(<StreamsPage initial={view({})} />);
+  expect(screen.queryByText("Bandwidth")).toBeNull();
 });

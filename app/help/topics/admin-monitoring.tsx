@@ -460,8 +460,9 @@ export function Integrations() {
           what&apos;s on, who&apos;s watching, from which server, on which
           player and how far in. A server that two integrations read, such as
           Plex and the Tautulli watching it, counts once. Emby&apos;s streams
-          are listed by title, with the ones it transcodes, as who&apos;s
-          watching isn&apos;t read from it. Each of the others says
+          are listed by title, as who&apos;s watching isn&apos;t read from
+          it. A server that can&apos;t be read is named at the top, with when
+          it last was, and its streams aren&apos;t counted. Each stream says
           how it plays, here and on its service&apos;s own page: <strong>Direct Play</strong> sends the
           file as it is; <strong>Direct Stream</strong> copies its video and
           audio into a container the player takes; <strong>Transcode</strong>{" "}
@@ -474,18 +475,21 @@ export function Integrations() {
           Under a stream is as much as its server says of the rest: the
           quality of its video and, when it&apos;s converted, the one it&apos;s
           sent in; whether that&apos;s done <strong>in hardware</strong> or{" "}
-          <strong>in software</strong>, which keeps the processor busy; and
-          its bandwidth. <strong>Bandwidth</strong>, at the top, adds up the
-          streams that say theirs.
+          <strong>in software</strong>, which keeps the processor busy and is
+          the likeliest to stutter; and its bandwidth.{" "}
+          <strong>Bandwidth</strong>, at the top, adds up the streams that say
+          theirs, and says how much of it goes <strong>outside home</strong>:
+          compare that with your upload speed when someone away from home has
+          trouble. Emby&apos;s isn&apos;t split that way.
         </P>
         <P>
           The servers don&apos;t all say the same. Plex and Tautulli give the
           bandwidth Plex sets aside for a stream, which can be more than it
           takes. Emby gives it for what it converts or copies, and Jellyfin
           only for what it converts. Jellyfin doesn&apos;t say whether a
-          stream uses its hardware, so <strong>in software</strong> is there
-          when hardware is turned off on that server, and nothing when
-          it&apos;s on.
+          stream uses its hardware, so it&apos;s <strong>in software</strong>{" "}
+          when hardware is turned off on that server, and{" "}
+          <strong>set to use hardware</strong> when it&apos;s on.
         </P>
       </Part>
       <Part title="Readings and history">

@@ -104,3 +104,10 @@ export function jellyfinStreamMethod(
   if (reasons.length === 0 && method === "direct-stream") reasons.push("container");
   return { method, reasons: ordered(reasons) };
 }
+
+// Emby's play method and its reasons, in the same words: Jellyfin's names are
+// from it. Neither when it leaves the method out.
+export function embyStreamMethod(session: unknown): { method?: StreamMethod; reasons: StreamReason[] } {
+  const s = session as { PlayState?: { PlayMethod?: unknown } | null; TranscodingInfo?: Record<string, unknown> | null } | null;
+  return jellyfinStreamMethod(s?.PlayState?.PlayMethod, s?.TranscodingInfo) ?? { reasons: [] };
+}

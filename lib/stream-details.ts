@@ -19,7 +19,14 @@ export type StreamDetails = {
   // What reads the file's video, and what makes the new one.
   decoded?: ConvertedBy;
   encoded?: ConvertedBy;
+  // Its server has hardware switched on for it, and doesn't say whether it's
+  // used (Jellyfin).
+  hardwareOn?: true;
 };
+
+// How many streams of one server are kept with what each is. With more, the
+// count and the bandwidth are still of them all.
+export const STREAMS_KEPT = 50;
 
 type Raw = Record<string, unknown>;
 const word = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
@@ -185,7 +192,7 @@ export function tautulliDetails(session: unknown): StreamDetails | undefined {
 
 // --- Jellyfin, and Emby, which it came from ---
 
-function sessionDetails(session: unknown, copies: boolean, by: (t: Raw) => Pick<StreamDetails, "decoded" | "encoded">): StreamDetails | undefined {
+function sessionDetails(session: unknown, copies: boolean, by: (t: Raw) => Pick<StreamDetails, "decoded" | "encoded" | "hardwareOn">): StreamDetails | undefined {
   const s = obj(session);
   const file = list(obj(s.NowPlayingItem).MediaStreams).find((m) => word(m.Type).toLowerCase() === "video");
   const video = file && known({ size: measuredSize(file.Width, file.Height, yes(file.IsInterlaced)), codec: codecName(file.Codec) });
@@ -205,10 +212,13 @@ function sessionDetails(session: unknown, copies: boolean, by: (t: Raw) => Pick<
 
 // Jellyfin gives its own setting for hardware, not whether this stream uses
 // it: a video it only copies has it too, and one the hardware can't do is
-// converted without. Off, it's software for certain; on, it isn't said. And of
+// converted without. Off, it's software for certain; on, that's all it says. And of
 // a video it copies, its bandwidth is no use: 6.0 Mbps for a file of 3.1.
 export const jellyfinDetails = (session: unknown) =>
-  sessionDetails(session, false, (t) => (word(t.HardwareAccelerationType).toLowerCase() === "none" ? { decoded: "software", encoded: "software" } : {}));
+  sessionDetails(session, false, (t) => {
+    const set = word(t.HardwareAccelerationType).toLowerCase();
+    return set === "none" ? { decoded: "software", encoded: "software" } : set !== "" ? { hardwareOn: true } : {};
+  });
 
 // Emby says it of each stream.
 const byHardware = (v: unknown): ConvertedBy | undefined => (v === true ? "hardware" : v === false ? "software" : undefined);
@@ -225,25 +235,52 @@ export function qualitySaid(d: StreamDetails): { from: string; to: string } {
   return { from: qualityWords(d.video), to: qualityWords(d.to) };
 }
 
-// What converts the video: "in hardware", "in software", or each half's own.
-export function convertedSaid({ decoded, encoded }: Pick<StreamDetails, "decoded" | "encoded">): string | null {
+// What converts the video: "in hardware", "in software", or in part.
+export function convertedSaid({ decoded, encoded, hardwareOn }: Pick<StreamDetails, "decoded" | "encoded" | "hardwareOn">): string | null {
   if (decoded && decoded === encoded) return `in ${decoded}`;
-  const parts = [decoded && `decoded in ${decoded}`, encoded && `encoded in ${encoded}`].filter(Boolean);
-  return parts.length > 0 ? parts.join(", ") : null;
+  if (decoded && encoded) return `partly in software (${decoded === "software" ? "decoding" : "encoding"})`;
+  if (decoded) return `decoded in ${decoded}`;
+  if (encoded) return `encoded in ${encoded}`;
+  return hardwareOn ? "set to use hardware" : null;
 }
+// Whether the server's processor does it, or half of it: hard work, which it
+// may not keep up with.
+export const inSoftware = ({ decoded, encoded }: Pick<StreamDetails, "decoded" | "encoded">) => decoded === "software" || encoded === "software";
 
-// "8.4 Mbps", "62 Mbps", "320 kbps": in bits, as Plex, Tautulli and Jellyfin
+// "8.4 Mbps", "62 Mbps", "320 kbps", "1.4 Gbps": in bits, as Plex, Tautulli and Jellyfin
 // themselves have it (#1398).
 export function bitrateSaid(kbps: number): string {
   if (Math.round(kbps) < 1000) return `${Math.round(kbps)} kbps`;
-  const mbps = kbps / 1000;
-  return `${mbps >= 9.95 ? Math.round(mbps) : mbps.toFixed(1)} Mbps`;
+  const [n, unit] = kbps < 999_500 ? [kbps / 1000, "Mbps"] : [kbps / 1_000_000, "Gbps"];
+  return `${n >= 9.95 ? Math.round(n) : n.toFixed(1)} ${unit}`;
 }
 
 // What several streams take together, and how many of them say: undefined when
-// none does.
-export type Bandwidth = { kbps: number; streams: number };
-export function bandwidthOf(details: readonly (StreamDetails | undefined)[]): Bandwidth | undefined {
-  const rates = details.flatMap((d) => (d?.kbps ? [d.kbps] : []));
-  return rates.length > 0 ? { kbps: rates.reduce((sum, k) => sum + k, 0), streams: rates.length } : undefined;
+// none does. `away` is what of it goes outside the home, absent where the
+// server doesn't say where any of them plays (Emby), and `partly` marks a sum
+// with some of those in it.
+export type Bandwidth = { kbps: number; streams: number; away?: number; partly?: true };
+export function bandwidthOf(streams: readonly { details?: StreamDetails; remote?: boolean }[]): Bandwidth | undefined {
+  const said = streams.filter((s) => s.details?.kbps);
+  if (said.length === 0) return undefined;
+  const sum = (of: typeof said) => of.reduce((n, s) => n + s.details!.kbps!, 0);
+  return { kbps: sum(said), streams: said.length, ...(said.every((s) => s.remote !== undefined) ? { away: sum(said.filter((s) => s.remote)) } : {}) };
+}
+export function bothBandwidths(a: Bandwidth | undefined, b: Bandwidth | undefined): Bandwidth | undefined {
+  if (!a || !b) return a ?? b;
+  const partly = a.partly || b.partly || (a.away === undefined) !== (b.away === undefined);
+  const away = a.away === undefined && b.away === undefined ? undefined : (a.away ?? 0) + (b.away ?? 0);
+  return { kbps: a.kbps + b.kbps, streams: a.streams + b.streams, ...(away === undefined ? {} : { away }), ...(partly ? { partly } : {}) };
+}
+
+// Under their total: what of it leaves the home, which is what an upload
+// speed has to carry, and how many of them don't say.
+export function bandwidthSaid(b: Bandwidth, total: number): string {
+  const unknown = Math.max(0, total - b.streams);
+  const parts = [
+    b.away ? `${b.partly ? "at least " : ""}${bitrateSaid(b.away)} outside home` : b.away === 0 && !b.partly && unknown === 0 ? "all at home" : unknown > 0 ? `of ${b.streams} ${b.streams === 1 ? "stream" : "streams"}` : null,
+    unknown > 0 ? `${unknown} unknown` : null,
+  ].filter(Boolean);
+  const said = parts.join(" · ") || "across every stream";
+  return said.charAt(0).toUpperCase() + said.slice(1);
 }

@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { readCappedBytes } from "../fetch-body";
 import { plexStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
-import { bandwidthOf, plexDetails, plexSourceOf, plexSourceQuality, plexVersions, type Bandwidth, type StreamDetails, type VideoQuality } from "../stream-details";
+import { bandwidthOf, plexDetails, plexSourceOf, plexSourceQuality, plexVersions, STREAMS_KEPT, type Bandwidth, type StreamDetails, type VideoQuality } from "../stream-details";
 import { namedApart, shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
 
 export type PlexConfig = { url: string; apiKey: string };
@@ -63,7 +63,7 @@ export type PlexDetail = PlexSnapshot & {
   recent: PlexRecent[];
 };
 
-export const PLEX_SESSION_CAP = 6;
+export const PLEX_SESSION_CAP = STREAMS_KEPT;
 export const PLEX_LIBRARY_CAP = 12;
 export const PLEX_RECENT_CAP = 12;
 
@@ -166,7 +166,7 @@ export function mapPlexSessions(raw: unknown, sources: ReadonlyMap<string, Video
       ...(details ? { details } : {}),
     };
   });
-  const bandwidth = bandwidthOf(sessions.map((s) => s.details));
+  const bandwidth = bandwidthOf(sessions);
   return {
     streamCount: sessions.length,
     transcodeCount: sessions.filter((s) => s.playback === "transcode").length,
@@ -280,10 +280,15 @@ const SLOW_MS = 5 * 60_000;
 type Held = { at: number; value: Promise<unknown> };
 const slowState = globalSingleton<Map<string, Held>>("__ctrlcenterPlexSlow", () => new Map());
 
-function held<T>(cfg: PlexConfig, part: string, read: () => Promise<T>, failed: (v: T) => boolean = () => false): Promise<T> {
-  const key = createHash("sha256").update(`${part}\n${serviceBase(cfg.url)}\n${cfg.apiKey}`).digest("hex");
+const heldKey = (cfg: PlexConfig, part: string) => createHash("sha256").update(`${part}\n${serviceBase(cfg.url)}\n${cfg.apiKey}`).digest("hex");
+const heldNow = (key: string) => {
   const hit = slowState.get(key);
-  if (hit && Date.now() - hit.at < SLOW_MS) return hit.value as Promise<T>;
+  return hit && Date.now() - hit.at < SLOW_MS ? hit : null;
+};
+function held<T>(cfg: PlexConfig, part: string, read: () => Promise<T>, failed: (v: T) => boolean = () => false): Promise<T> {
+  const key = heldKey(cfg, part);
+  const hit = heldNow(key);
+  if (hit) return hit.value as Promise<T>;
   const value = read();
   const entry = { at: Date.now(), value };
   slowState.set(key, entry);
@@ -316,14 +321,18 @@ const root = (cfg: PlexConfig) => held(cfg, "root", () => readRoot(cfg));
 // file is (#802): the session itself has only what's sent. One more request
 // for each such film or episode, held as the rest of what changes slowly is,
 // and one that fails isn't tried again till then. A slow answer isn't waited
-// for: it's there by the next reading.
+// for: it's there by the next reading. With many, a few new ones are asked for
+// each time, and the rest with the next.
 const SOURCE_WAIT_MS = 1_500;
+const SOURCES_AT_ONCE = 6;
 const sourceKey = (from: { item: string; media: string }) => `${from.item}/${from.media}`;
 async function readSessions(cfg: PlexConfig): Promise<ReturnType<typeof mapPlexSessions>> {
   const raw = await plexJson<unknown>(cfg, "/status/sessions");
+  let asked = 0;
   const from = playingIn(raw)
     .slice(0, PLEX_SESSION_CAP)
-    .flatMap((s) => plexSourceOf(s) ?? []);
+    .flatMap((s) => plexSourceOf(s) ?? [])
+    .filter((f) => heldNow(heldKey(cfg, `item:${f.item}`)) !== null || asked++ < SOURCES_AT_ONCE);
   if (from.length === 0) return mapPlexSessions(raw);
   const sources = new Map<string, VideoQuality | undefined>();
   let timer: ReturnType<typeof setTimeout> | undefined;

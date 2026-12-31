@@ -39,7 +39,7 @@ here.
 - **A NAS's last day** (#1444): Unraid's page charts its CPU, its memory and each disk's temperature, and TrueNAS's its load, its memory and its disks'. With many disks, the five hottest are drawn. On Unraid, and TrueNAS before 25.10, a sleeping disk isn't woken for it.
 - **What each container takes** (#1445): its CPU and memory, on Docker's page, and on Portainer's once actions are allowed there. *Sort by* lists the most of either first. The list doesn't wait for them, and stands without them where a socket proxy refuses them.
 - **Choose where a Seerr request goes** (#985): once actions are allowed, each one waiting says which Radarr or Sonarr it goes to, and *Change* picks another, or another quality profile, before it's approved. *Approve* is still one press, and the request then says where it went.
-- **What each stream takes** (#802): on *Streams*, and on Plex's, Tautulli's, Jellyfin's and Emby's own pages, a stream's quality, what it's converted to, whether in hardware or in software, and its bandwidth, as far as its server says. *Streams* adds the bandwidth up.
+- **What each stream takes** (#802): on *Streams*, and on Plex's, Tautulli's, Jellyfin's and Emby's own pages, a stream's quality, what it's converted to, whether in hardware or in software, and its bandwidth, as far as its server says. *Streams* adds the bandwidth up, and says how much leaves your home.
 - **Whether qBittorrent gets the VPN's forwarded port** (#802): Gluetun's page compares the port it forwards with the one qBittorrent listens on, and says what to set when they differ, as others can't connect to it then.
 
 ### Changed
@@ -72,6 +72,7 @@ here.
 - **An app that's down says so in words** (#1486): *Down*, or *Maintenance*, on its card, in place of what the app is. One that still answers during its maintenance says that too, to anyone signed in. Your favorites on a phone have the same words, and their dots.
 - **The icon picker finds an icon by its words in any order** (#1418), together or apart: "light bulb" as well as "lightbulb". It shows each icon's whole name, and the likeliest first.
 - **A new app has the icon of its name** (#1370): add one by hand, call it Plex, and it's Plex's, unless you pick another or a letter. A bookmark's is the same. One you already have keeps its letter, and its editor offers the icon.
+- **Every stream is listed** (#802), up to 50 a server, on *Streams* and on the media servers' own pages, behind *Show all*. They stopped at the first six, or ten of Emby's. Emby's say why one is converted too.
 
 ### Fixed
 
@@ -109,6 +110,8 @@ here.
 - **One press decides one Seerr request** (#985), on its page and in the search: the next took the place of one just approved, so a second press approved that too. On the page each stays put, and says what came of it, or who decided it in Seerr first.
 - **Seerr's page says how many more requests wait** (#985) than the 20 it lists. On a phone, *Approve* and *Decline* are under a request's title, which had room for a few letters a line beside them (#1531).
 - **An action that isn't answered in time says it may have been done** (#985), where a page said it hadn't been.
+- **Streams counts only the servers it can read** (#802): one that stopped answering went on with its last streams, as if they were playing now. The page names it, why, and when it was last read, and has the *Live* mark its neighbours have.
+- **A stream's whole title shows on a phone** (#1531), an episode's name included, which came last and was cut off. Tautulli's *Plays per day* no longer draws every other day over the dates.
 - **An admin with no two-factor authentication is told a service's actions wait for that** (#985), where its page said to turn on what was on.
 
 ### Security

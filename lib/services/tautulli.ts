@@ -18,7 +18,7 @@ import {
 import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { tautulliStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
-import { bandwidthOf, tautulliDetails, type Bandwidth, type StreamDetails } from "../stream-details";
+import { bandwidthOf, STREAMS_KEPT, tautulliDetails, type Bandwidth, type StreamDetails } from "../stream-details";
 
 export type TautulliConfig = { url: string; apiKey: string };
 
@@ -61,7 +61,7 @@ export type TautulliSnapshot = {
   server?: string;
 };
 
-export const TAUTULLI_SESSION_CAP = 6;
+export const TAUTULLI_SESSION_CAP = STREAMS_KEPT;
 
 // One row of recent watch history (the detail page, #223): who watched what and
 // when, and whether it was a transcode.
@@ -179,7 +179,8 @@ export function mapTautulliActivity(raw: unknown, base?: string): TautulliSnapsh
   const data = (raw ?? {}) as RawActivity;
   const rows = Array.isArray(data.sessions) ? data.sessions : [];
   const details = rows.map(tautulliDetails);
-  const bandwidth = bandwidthOf(details);
+  const away = (s: RawSession) => s.location === "wan";
+  const bandwidth = bandwidthOf(rows.map((s, i) => ({ details: details[i], remote: away(s) })));
   const sessions = rows.slice(0, TAUTULLI_SESSION_CAP).map(
     (s, i): TautulliSession => ({
       user: s.friendly_name?.trim() || s.user?.trim() || "(unknown)",
@@ -195,7 +196,7 @@ export function mapTautulliActivity(raw: unknown, base?: string): TautulliSnapsh
       progress: Math.min(100, Math.max(0, num(s.progress_percent) ?? 0)),
       quality: s.quality_profile?.trim() || "",
       player: [s.player?.trim(), s.platform?.trim()].filter(Boolean).join(" · ").slice(0, 80),
-      remote: s.location === "wan",
+      remote: away(s),
       ...(details[i] ? { details: details[i] } : {}),
       ...infoLink(base, s.rating_key),
     })

@@ -206,6 +206,29 @@ describe("against the sample Plex", () => {
     }
   });
 
+  // Every stream is listed now, so many can need it at once.
+  it("asks for a few of many converted films' files at a time", async () => {
+    forgetPlexReadings();
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL | Request) => {
+      const { pathname } = new URL(String(url));
+      const item = /\/library\/metadata\/(\d+)$/.exec(pathname)?.[1];
+      if (item) asked.push(item);
+      const Media = [{ id: 1, videoResolution: "4k", videoCodec: "hevc" }];
+      const Metadata = item ? [{ Media }] : Array.from({ length: 10 }, (_, i) => ({ ratingKey: String(i + 1), title: `Film ${i + 1}`, Media, TranscodeSession: { videoDecision: "transcode", videoCodec: "h264" } }));
+      return Response.json({ MediaContainer: { machineIdentifier: "abc", Metadata } });
+    });
+    try {
+      const known = async () => (await getPlexSnapshot(cfg)).sessions.filter((s) => s.details?.video?.size === "4K").length;
+      expect([await known(), asked.length]).toEqual([6, 6]);
+      expect([await known(), asked.length]).toEqual([10, 10]);
+      expect([await known(), asked.length]).toEqual([10, 10]);
+    } finally {
+      vi.unstubAllGlobals();
+      forgetPlexReadings();
+    }
+  });
+
   it("fetches an item's artwork as an image, and refuses a wrong token", async () => {
     const image = await plexImage(cfg, ART);
     expect(image.type).toBe("image/png");

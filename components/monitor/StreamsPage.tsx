@@ -1,17 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { MonitorSnapshot } from "@/lib/monitor";
 import { INTEGRATIONS_PATH, integrationPath } from "@/lib/admin-nav";
 import { buttonClasses } from "@/lib/buttons";
 import { SERVICE_META } from "@/lib/services/ids";
 import { combinedStreams, COUNTED_STREAM_SERVICES, STREAM_SERVICES, type StreamsView, type UnreadTrouble } from "@/lib/streams";
-import { bitrateSaid } from "@/lib/stream-details";
-import { METHOD_LABELS } from "@/lib/stream-method";
+import { bandwidthSaid, bitrateSaid } from "@/lib/stream-details";
 import { usePolling } from "@/components/usePolling";
-import { EmptyRow, Glyph, GlyphBubble, List, Pill, Row, Section, Stat, StatGrid } from "./kit";
-import StreamRow, { StreamFacts } from "./detail/StreamRow";
+import { useNow } from "@/components/useNow";
+import { EmptyRow, Glyph, List, MoreButton, Section, Stat, StatGrid, StatusPill, useMounted } from "./kit";
+import { sinceLabel } from "./state";
+import StreamRow, { converterSaid, STREAMS_SHOWN, TitleRow } from "./detail/StreamRow";
 
 // The Streams page (#721): every stream playing now across Plex, Tautulli
 // and Jellyfin in one list, each saying where it plays from and whether it
@@ -19,6 +20,9 @@ import StreamRow, { StreamFacts } from "./detail/StreamRow";
 // playing alone, and said to be (#1116, #1482). Seeded with the server's read, then kept
 // fresh from /api/monitor at the quickest of the services' live rates.
 const LIVE_MS = Math.min(...[...STREAM_SERVICES, ...COUNTED_STREAM_SERVICES].map((t) => SERVICE_META[t].liveMs));
+
+// How often "updated 8s ago" is said again between the reads.
+const CLOCK_MS = 5_000;
 
 const and = (names: string[]) =>
   names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -31,20 +35,16 @@ const WHY: Record<UnreadTrouble, (names: string, one: boolean) => string> = {
   wrong: (names, one) => `${names} didn’t answer as ${one ? "it" : "they"} should`,
   other: (names) => `Couldn’t read ${names}`,
 };
-export function unreadSaid(unread: StreamsView["unread"]): string {
+export function unreadSaid(unread: StreamsView["unread"], now: number | null): string {
   return (Object.keys(WHY) as UnreadTrouble[])
     .flatMap((trouble) => {
-      const names = unread.filter((u) => u.trouble === trouble).map((u) => u.label);
+      const names = unread.filter((u) => u.trouble === trouble).map((u) => (u.at !== undefined && now !== null ? `${u.label} (last read ${sinceLabel(now - u.at)})` : u.label));
       if (names.length === 0) return [];
       const one = names.length === 1;
       return [`${WHY[trouble](and(names), one)}, so ${one ? "its" : "their"} streams aren’t counted here.`];
     })
     .join(" ");
 }
-
-// Those that did answer, and don't now.
-export const oldSaid = (old: string[]): string =>
-  `${and(old)} can’t be read just now, so ${old.length === 1 ? "its" : "their"} streams are as they were when ${old.length === 1 ? "it" : "they"} last answered.`;
 
 export default function StreamsPage({ initial }: { initial: StreamsView }) {
   const [view, setView] = useState(initial);
@@ -59,20 +59,57 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
     }
   }, []);
   usePolling(load, LIVE_MS, { immediate: false });
+  const clock = useNow(CLOCK_MS);
+  const now = useMounted() ? clock : null;
+  // The servers whose every stream is shown.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) =>
+    setOpened((was) => {
+      const next = new Set(was);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
-  const { streams, total, transcoding, paused, unsaid, bandwidth, unread, old, counted, more, same, any } = view;
+  const { streams, total, transcoding, paused, unsaid, bandwidth, unread, counted, more, same, any, readAt } = view;
   const playing = counted.filter((c) => c.streams > 0);
-  const servers = new Set([...streams.map((s) => s.source.id), ...playing.map((c) => c.id)]).size;
-  // A server lists its first few, and then says how many more it plays.
-  const lists = (id: string) => playing.some((c) => c.id === id && c.playing.length > 0) || streams.some((s) => s.source.id === id);
-  const rest = (of: (id: string) => boolean) =>
-    more
-      .filter((m) => of(m.id))
-      .map((m) => (
-        <li key={`${m.id}-more`} className="px-5 py-3 text-sm text-ink-55">
-          {m.streams} {lists(m.id) ? "more on" : "on"} {m.label}, not listed.
+  const from = new Set([...streams.map((s) => s.source.id), ...playing.map((c) => c.id)]).size;
+  // Each server's together, Emby's first: the first few, the rest on asking,
+  // and how many more it plays than it's kept (#1482).
+  const unknown = bandwidth !== undefined;
+  const servers = [
+    ...playing.map((c) => ({ id: c.id, label: c.label, rows: c.playing.map((t, i): ReactNode => <TitleRow key={`${c.id}-${i}`} t={t} source={c.label} unknown={unknown && !t.details?.kbps} />) })),
+    ...[...new Map(streams.map((s) => [s.source.id, s.source.label]))].map(([id, label]) => ({
+      id,
+      label,
+      rows: streams
+        .filter((s) => s.source.id === id)
+        .map((s, i): ReactNode => <StreamRow key={`${id}-${s.user}-${s.title}-${i}`} s={{ ...s, source: label }} unknown={unknown && !s.details?.kbps} />),
+    })),
+  ];
+  // One that counts streams it lists none of comes last.
+  const listed = [...servers.filter((s) => s.rows.length > 0), ...more.filter((m) => !servers.some((s) => s.id === m.id && s.rows.length > 0)).map((m) => ({ id: m.id, label: m.label, rows: [] }))];
+  const rowsOf = ({ id, label, rows }: (typeof listed)[number]): ReactNode[] => {
+    const rest = more.find((m) => m.id === id)?.streams ?? 0;
+    const long = rows.length > STREAMS_SHOWN;
+    const open = opened.has(id);
+    return [
+      ...(open || !long ? rows : rows.slice(0, STREAMS_SHOWN)),
+      long && (
+        <li key={`${id}-all`}>
+          <MoreButton expanded={open} total={rows.length} of={rows.length + rest} on={label} onToggle={() => toggle(id)} />
         </li>
-      ));
+      ),
+      rest > 0 && (open || !long) && (
+        <li key={`${id}-more`} className="px-5 py-3 text-sm text-ink-55">
+          {rest} {rows.length > 0 ? "more on" : "on"} {label}, not listed.
+        </li>
+      ),
+    ];
+  };
+  const legend = [
+    streams.length > 0 && "Direct Play sends the file as it is. Direct Stream copies its video and audio into a container the player takes. Transcode converts it, for the reasons each stream gives.",
+    converterSaid([...streams, ...playing.flatMap((c) => c.playing)].map((s) => s.details)),
+  ].filter(Boolean);
   return (
     <>
       <div className="flex flex-col gap-5">
@@ -85,14 +122,20 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
             Streams
           </span>
         </nav>
-        <div className="flex min-w-0 items-center gap-4">
-          <span className="glass-card flex h-14 w-14 shrink-0 items-center justify-center text-ink-80 [--surface-lift:0px]">
-            <Glyph name="play" className="h-7 w-7" />
-          </span>
-          <div className="on-page min-w-0">
-            <h1 className="text-3xl font-bold tracking-tight">Streams</h1>
-            <p className="text-sm text-ink-50">What&apos;s playing now on your media servers</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="glass-card flex h-14 w-14 shrink-0 items-center justify-center text-ink-80 [--surface-lift:0px]">
+              <Glyph name="play" className="h-7 w-7" />
+            </span>
+            <div className="on-page min-w-0">
+              <h1 className="text-3xl font-bold tracking-tight">Streams</h1>
+              <p className="text-sm text-ink-50">What&apos;s playing now on your media servers</p>
+            </div>
           </div>
+          {/* As each server's own page has it. */}
+          {(readAt !== null || unread.length > 0) && (
+            <StatusPill state={readAt === null ? "unreachable" : "live"} level={unread.length > 0 ? "warn" : null} updatedAt={readAt} now={now === null ? null : Math.max(now, readAt ?? 0)} />
+          )}
         </div>
       </div>
 
@@ -108,7 +151,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
         </section>
       ) : (
         <div className="flex flex-col gap-6">
-          {(unread.length > 0 || old) && (
+          {unread.length > 0 && (
             <p
               role="status"
               className="page-control flex items-start gap-2.5 rounded-xl border border-status-warning/30 bg-status-warning/10 px-4 py-3 text-sm text-ink-85 [--control-color:var(--status-warning)] [--control-ink:10%]"
@@ -116,10 +159,10 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
               <span className="mt-0.5 shrink-0 text-status-warning">
                 <Glyph name="alert" />
               </span>
-              <span>{[unreadSaid(unread), old && oldSaid(old)].filter(Boolean).join(" ")}</span>
+              <span>{unreadSaid(unread, now)}</span>
             </p>
           )}
-          <StatGrid across={bandwidth ? 5 : 4}>
+          <StatGrid across={total > 0 ? 5 : 4}>
             <Stat
               label="Streaming now"
               value={total}
@@ -139,16 +182,16 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
             />
             <Stat
               label="Servers"
-              value={servers}
-              hint={total === 0 ? "None playing" : servers === 1 ? "Playing from one" : `Playing from ${servers}`}
+              value={from}
+              hint={total === 0 ? "None playing" : from === 1 ? "Playing from one" : `Playing from ${from}`}
             />
             {/* Only what's said: a server may leave some out, or all (#802). */}
-            {bandwidth && (
+            {total > 0 && (
               <Stat
                 label="Bandwidth"
-                value={bitrateSaid(bandwidth.kbps).split(" ")[0]}
-                unit={bitrateSaid(bandwidth.kbps).split(" ")[1]}
-                hint={bandwidth.streams >= total ? "Across every stream" : `Of ${bandwidth.streams} ${bandwidth.streams === 1 ? "stream" : "streams"} · ${total - bandwidth.streams} unknown`}
+                value={bandwidth ? bitrateSaid(bandwidth.kbps).split(" ")[0] : "Unknown"}
+                unit={bandwidth && bitrateSaid(bandwidth.kbps).split(" ")[1]}
+                hint={bandwidth ? bandwidthSaid(bandwidth, total) : from === 1 ? "Its server doesn't say" : "Their servers don't say"}
               />
             )}
           </StatGrid>
@@ -157,11 +200,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
             title="Now playing"
             count={total}
             // Said of the streams listed, and only with some (#1116's try-out).
-            description={
-              streams.length > 0
-                ? "Direct Play sends the file as it is. Direct Stream copies its video and audio into a container the player takes. Transcode converts it, for the reasons each stream gives."
-                : undefined
-            }
+            description={legend.length > 0 ? legend.join(" ") : undefined}
             flush
           >
             {total > 0 ? (
@@ -189,27 +228,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
                     . Listed by title, as who&apos;s watching isn&apos;t read from {playing.length === 1 ? "it" : "them"}.
                   </p>
                 )}
-                <List>
-                  {playing.flatMap((c) => [
-                    ...c.playing.map((t, i) => (
-                      <Row
-                        key={`${c.id}-${i}`}
-                        leading={<GlyphBubble name={t.paused ? "pause" : "play"} tone={t.paused ? "muted" : "up"} />}
-                        primary={t.title}
-                        title={t.title}
-                        secondary={`${c.label} · ${t.paused ? "Paused" : "Playing"}`}
-                        trailing={t.method && <Pill tone="info">{METHOD_LABELS[t.method]}</Pill>}
-                        below={t.details && <StreamFacts details={t.details} />}
-                      />
-                    )),
-                    ...(lists(c.id) ? rest((id) => id === c.id) : []),
-                  ])}
-                  {streams.flatMap((s, i) => [
-                    <StreamRow key={`${s.source.id}-${s.user}-${s.title}-${i}`} s={{ ...s, source: s.source.label }} />,
-                    ...(s.source.id === streams[i + 1]?.source.id ? [] : rest((id) => id === s.source.id)),
-                  ])}
-                  {rest((id) => !lists(id))}
-                </List>
+                <List>{listed.flatMap(rowsOf)}</List>
               </>
             ) : (
               <EmptyRow>{unread.length > 0 ? "Nothing playing on the servers that could be read." : "Nobody is watching right now."}</EmptyRow>

@@ -7,13 +7,12 @@ import { LITE_CATALOG, type LiteServiceId } from "@/lib/services/catalog";
 import { fieldKey, lowerFirst, sayWell, type LiteDefinition } from "@/lib/services/catalog/schema";
 import type { LiteFound, LiteNamed } from "@/lib/services/lite";
 import type { LiteSnapshot } from "@/lib/services/registry";
-import { METHOD_LABELS } from "@/lib/stream-method";
 import { formatLiteValue, grouped } from "@/lib/services/lite-format";
 import { useMonitorIntegration, useMonitorLabel } from "../actions";
 import { overADay, saysFigure } from "../glances";
-import { EmptyRow, GlyphBubble, List, MoreButton, Notices, Pill, Row, Section, Stat, StatGrid, UsageBar, type ChartColor, type Tone } from "../kit";
+import { EmptyRow, List, MoreButton, Notices, Pill, Row, Section, Stat, StatGrid, UsageBar, type ChartColor, type Tone } from "../kit";
 import { MovingCharts, fromTo, type HistoryChart } from "../kit/timeline";
-import { StreamFacts } from "./StreamRow";
+import { converterSaid, STREAMS_SHOWN, TitleRow } from "./StreamRow";
 
 // A lighter integration's page (#1442), the same for all of them and made from
 // the service's definition (lib/services/catalog/): every figure it reads,
@@ -30,7 +29,7 @@ export default function LiteDetail({ service, data, alerts = false, overTime = t
   const def = LITE_CATALOG[service];
   const stats = data.fields.map((read, i) => <Figure key={read.label} field={def.fields[i]} read={read} data={data} def={def} />);
   const health = def.health.length > 0 ? <Health def={def} data={data} alerts={alerts} stale={stale} /> : null;
-  const playing = data.playing ? <Playing titles={data.playing} streams={data.fields[0].number ?? 0} /> : null;
+  const playing = data.playing ? <Playing titles={data.playing} streams={data.fields[0].number ?? 0} unknown={data.bandwidth !== undefined} /> : null;
   const listed = data.page?.listed && def.listed ? <Listed title={def.listed.title} {...data.page.listed} /> : null;
   const charts = overTime && def.fields.some((f) => f.format !== "since") ? <MovingCharts charts={() => chartsOf(def, data)} /> : null;
   // What's wrong is what the page was opened for: where it's one column, it
@@ -95,20 +94,23 @@ function Figure({ field, read, data, def }: { field: Field; read: Read; data: Li
 }
 
 // What it's playing, by title: who for isn't read (#1177).
-function Playing({ titles, streams }: { titles: NonNullable<LiteSnapshot["playing"]>; streams: number }) {
-  const more = streams - titles.length;
+function Playing({ titles, streams, unknown }: { titles: NonNullable<LiteSnapshot["playing"]>; streams: number; unknown: boolean }) {
+  const [all, setAll] = useState(false);
+  const count = Math.max(streams, titles.length);
+  const long = titles.length > STREAMS_SHOWN;
   return (
-    <Section title="Playing now" count={Math.max(streams, titles.length)} flush>
+    <Section title="Playing now" count={count} description={converterSaid(titles.map((t) => t.details))} flush>
       {titles.length === 0 ? (
         <EmptyRow>Nothing is playing.</EmptyRow>
       ) : (
         <List>
-          {titles.map((t, i) => (
-            <Row key={i} leading={<GlyphBubble name={t.paused ? "pause" : "play"} tone={t.paused ? "muted" : "up"} />} primary={t.title} title={t.title} secondary={t.paused ? "Paused" : "Playing"} trailing={t.method && <Pill tone="info">{METHOD_LABELS[t.method]}</Pill>} below={t.details && <StreamFacts details={t.details} />} />
+          {(all ? titles : titles.slice(0, STREAMS_SHOWN)).map((t, i) => (
+            <TitleRow key={i} t={t} unknown={unknown} />
           ))}
         </List>
       )}
-      {titles.length > 0 && more > 0 && <EmptyRow>And {more} more.</EmptyRow>}
+      {long && <MoreButton expanded={all} total={titles.length} of={count} onToggle={() => setAll((v) => !v)} />}
+      {titles.length > 0 && count > titles.length && (all || !long) && <EmptyRow>And {count - titles.length} more.</EmptyRow>}
     </Section>
   );
 }

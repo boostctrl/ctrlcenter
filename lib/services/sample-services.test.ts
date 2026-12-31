@@ -89,7 +89,7 @@ describe("the sample Seerr's servers (#985)", () => {
       expect(servers.map((s) => s.name)).toEqual(["Radarr", "Radarr for the children"]);
       await approveRequestTo(cfg, film.id, { server: 1, profile: profiles![0].id });
       expect((await read()).requests.find((r) => r.id === film.id)).toMatchObject({ status: "processing", server: "Radarr for the children", profile: profiles![0].name });
-      await expect(approveRequest(cfg, film.id)).rejects.toThrow("no longer waiting");
+      await expect(approveRequest(cfg, film.id)).rejects.toThrow("it's already approved, and it went to Radarr for the children");
     } finally {
       await own.close();
     }

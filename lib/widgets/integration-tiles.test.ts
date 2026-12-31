@@ -170,7 +170,7 @@ describe("members' views", () => {
     const read = (type: "emby" | "audiobookshelf") => {
       const { replies } = JSON.parse(readFileSync(path.join(process.cwd(), `lib/services/catalog/checked/${type}.json`), "utf8"));
       const data = mapLiteSnapshot(LITE_CATALOG[type], replies);
-      expect(Object.keys(data.playing![0])).toEqual(["title"]);
+      expect(Object.keys(data.playing![0])).toEqual(type === "emby" ? ["title", "method"] : ["title"]);
       return (view: Parameters<typeof tileContent>[2]) => tileContent(entry(type, data), NOW, view);
     };
     const emby = read("emby");

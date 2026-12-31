@@ -216,30 +216,34 @@ export function Row({
 // `of`: how many there are, where the list holds fewer than that, so the
 // button says what it shows ("Show 200 of 320", #651's try-out) rather
 // than "Show all 200". `inline`: under a few lines of text rather than at the
-// foot of a card (which ones a problem is about, #1442).
+// foot of a card (which ones a problem is about, #1442). `on`: whose they are,
+// as a row of a list of several servers' (#802).
 export function MoreButton({
   expanded,
   total,
   of,
   inline = false,
+  on,
   onToggle,
 }: {
   expanded: boolean;
   total: number;
   of?: number;
   inline?: boolean;
+  on?: string;
   onToggle: () => void;
 }) {
+  const whose = on ? ` on ${on}` : "";
   return (
     <button
       type="button"
       aria-expanded={expanded}
       onClick={onToggle}
       className={`text-xs font-medium text-ink-60 transition-colors hover:text-ink-85 ${
-        inline ? "mt-0.5 block rounded-sm py-1.5 underline underline-offset-2 pointer-coarse:py-2.5" : "w-full border-t border-fg/[0.07] px-5 py-3 hover:bg-fg/[0.03]"
+        inline ? "mt-0.5 block rounded-sm py-1.5 underline underline-offset-2 pointer-coarse:py-2.5" : `w-full px-5 py-3 hover:bg-fg/[0.03] ${on ? "[overflow-wrap:anywhere]" : "border-t border-fg/[0.07]"}`
       }`}
     >
-      {expanded ? "Show fewer" : of !== undefined && of > total ? `Show ${total} of ${of.toLocaleString("en-US")}` : `Show all ${total}`}
+      {(expanded ? "Show fewer" : of !== undefined && of > total ? `Show ${total} of ${of.toLocaleString("en-US")}` : `Show all ${total}`) + whose}
     </button>
   );
 }

@@ -7,7 +7,7 @@ import { pausedOf } from "@/lib/streams";
 import { EmptyRow, GlyphBubble, List, MoreButton, Notices, Poster, Row, Section, Stat, StatGrid, ago, useMounted } from "../kit";
 import type { GlyphName } from "../kit/glyphs";
 import { HistoryCharts } from "../kit/timeline";
-import StreamRow from "./StreamRow";
+import { converterSaid, StreamList } from "./StreamRow";
 
 // Jellyfin's page (#545), on the page kit (#508): who's watching now, and
 // whether the server is transcoding it; then its libraries, what was added
@@ -92,22 +92,8 @@ export default function JellyfinDetail({ id, data }: { id: string; data: Jellyfi
         </Section>
       )}
 
-      <Section title="Now playing" count={data.streamCount} flush>
-        {data.sessions.length > 0 ? (
-          <>
-            <List>
-              {data.sessions.map((s, i) => (
-                <StreamRow key={`${s.user}-${s.title}-${i}`} s={s} />
-              ))}
-            </List>
-            {/* The list holds the first few; the count is every stream (#659). */}
-            {data.streamCount > data.sessions.length && (
-              <p className="px-5 py-3 text-sm text-ink-55">{data.streamCount - data.sessions.length} more not listed.</p>
-            )}
-          </>
-        ) : (
-          <EmptyRow>Nobody is watching right now.</EmptyRow>
-        )}
+      <Section title="Now playing" count={data.streamCount} description={converterSaid(data.sessions.map((s) => s.details))} flush>
+        <StreamList streams={data.sessions} count={data.streamCount} unknown={data.bandwidth !== undefined} />
       </Section>
 
       <div className="grid gap-6 lg:grid-cols-2">

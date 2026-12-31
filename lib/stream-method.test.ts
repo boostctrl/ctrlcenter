@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { jellyfinStreamMethod, plexStreamMethod, streamHow, streamMethodOf, tautulliStreamMethod } from "./stream-method";
+import { embyStreamMethod, jellyfinStreamMethod, plexStreamMethod, streamHow, streamMethodOf, tautulliStreamMethod } from "./stream-method";
 
 // #721: how each stream plays, and why it isn't direct play, in one set of
 // words for Plex, Tautulli and Jellyfin.
@@ -35,6 +35,15 @@ describe("how a stream plays", () => {
       "video",
       "bandwidth",
     ]);
+  });
+
+  it("reads Emby's, whose names those are, and nothing where it leaves the method out", () => {
+    const session = (PlayMethod?: string) => ({ PlayState: { PlayMethod }, TranscodingInfo: { TranscodeReasons: ["VideoCodecNotSupported"] } });
+    expect(embyStreamMethod(session("Transcode"))).toEqual({ method: "transcode", reasons: ["video"] });
+    // What it last converted may still be there.
+    expect(embyStreamMethod(session("DirectPlay"))).toEqual({ method: "direct-play", reasons: [] });
+    expect(embyStreamMethod(session())).toEqual({ reasons: [] });
+    expect(embyStreamMethod(null)).toEqual({ reasons: [] });
   });
 
   // #1495: its schema lets it leave the method out, which read as direct.

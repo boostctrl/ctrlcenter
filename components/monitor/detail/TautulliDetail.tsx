@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { TautulliDetail as TautulliDetailData, TautulliSession } from "@/lib/services/tautulli";
+import { bandwidthSaid, bitrateSaid } from "@/lib/stream-details";
 import { useNow } from "@/components/useNow";
 import { pausedOf } from "@/lib/streams";
 import {
@@ -22,20 +23,13 @@ import {
   type ChartColor,
 } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
-import StreamRow from "./StreamRow";
+import { converterSaid, StreamList } from "./StreamRow";
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
 // Tautulli's page (#512), on the page kit (#508): who's watching now, with
 // each stream's progress and whether the server is transcoding it, and what
 // was watched lately.
-
-// Tautulli reports bandwidth in kbps.
-function bandwidth(kbps: number | null): { value: string; unit: string } {
-  if (kbps === null || kbps <= 0) return { value: "0", unit: "Mbps" };
-  if (kbps >= 1000) return { value: (kbps / 1000).toFixed(1), unit: "Mbps" };
-  return { value: String(Math.round(kbps)), unit: "kbps" };
-}
 
 // How many watched titles show before "Show all": about the height of a
 // few streams beside them, so the two cards end near each other (#521).
@@ -65,7 +59,10 @@ export default function TautulliDetail({ data }: { data: TautulliDetailData }) {
     values: [d.tv, d.movies, d.music],
   }));
   const mostPlays = Math.max(...stats.topUsers.map((u) => u.plays), 1);
-  const bw = bandwidth(data.totalBandwidthKbps);
+  // What the streams below say, in the words of theirs, or Tautulli's own total
+  // where none does. The chart's figure is the same one.
+  const kbps = data.bandwidth?.kbps ?? data.totalBandwidthKbps ?? 0;
+  const [rate, unit] = kbps > 0 ? bitrateSaid(kbps).split(" ") : ["0", "Mbps"];
   const paused = pausedOf(data);
   const viewers = new Set(data.history.map((h) => h.user)).size;
 
@@ -82,7 +79,12 @@ export default function TautulliDetail({ data }: { data: TautulliDetailData }) {
           value={data.transcodeCount}
           hint={data.transcodeCount === 0 ? "Everything plays direct" : "The server is converting these"}
         />
-        <Stat label="Bandwidth" value={bw.value} unit={bw.unit} hint="Across every stream" />
+        <Stat
+          label="Bandwidth"
+          value={rate}
+          unit={unit}
+          hint={data.streamCount === 0 ? "Nothing playing" : data.bandwidth ? bandwidthSaid(data.bandwidth, data.streamCount) : "Across every stream"}
+        />
         <Stat
           label="Watched lately"
           value={data.history.length}
@@ -102,8 +104,8 @@ export default function TautulliDetail({ data }: { data: TautulliDetailData }) {
           },
           {
             title: "Bandwidth",
-            metrics: [{ key: "bandwidth", label: "Bandwidth", color: 3 }],
-            format: (kbps) => `${(kbps / 1000).toFixed(kbps >= 10_000 ? 0 : 1)} Mbps`,
+            metrics: [{ key: "bandwidth", label: "Bandwidth", color: 3, now: kbps }],
+            format: (v) => (v > 0 ? bitrateSaid(v) : "0 Mbps"),
           },
         ]}
       />
@@ -141,16 +143,8 @@ export default function TautulliDetail({ data }: { data: TautulliDetailData }) {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Section title="Now playing" count={data.sessions.length} flush>
-          {data.sessions.length > 0 ? (
-            <List>
-              {data.sessions.map((s, i) => (
-                <StreamRow key={`${s.user}-${s.title}-${i}`} s={{ ...s, paused: s.state === "paused", state: STATE_LABEL[s.state] }} />
-              ))}
-            </List>
-          ) : (
-            <EmptyRow>Nobody is watching right now.</EmptyRow>
-          )}
+        <Section title="Now playing" count={data.streamCount} description={converterSaid(data.sessions.map((s) => s.details))} flush>
+          <StreamList streams={data.sessions.map((s) => ({ ...s, paused: s.state === "paused", state: STATE_LABEL[s.state] }))} count={data.streamCount} unknown={data.bandwidth !== undefined} />
         </Section>
 
         <Section title="Recently watched" count={data.history.length} flush>

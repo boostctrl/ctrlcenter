@@ -46,12 +46,16 @@ describe("BarChart", () => {
         ]}
         slots={[
           { label: "Sat", values: [2, 1] },
+          { label: "", values: [0, 0] },
           { label: "Today", values: [0, 4] },
         ]}
       />
     );
     const chart = screen.getByRole("img");
     expect(chart.getAttribute("aria-label")).toBe("This week: 2 Imported, 5 Grabbed");
+    // A day that isn't named has the line all the same, for its bars to stand
+    // where the others do.
+    expect(within(chart).getAllByText((_, el) => el?.className.startsWith("truncate") ?? false).map((el) => el.textContent)).toEqual(["Sat", "\u00a0", "Today"]);
     expect(within(chart).getByTitle("Today: 0 Imported, 4 Grabbed")).toBeDefined();
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Imported2", "Grabbed5"]);
   });

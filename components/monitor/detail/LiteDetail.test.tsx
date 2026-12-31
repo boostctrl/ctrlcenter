@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { History } from "@/lib/monitor-history";
 import type { LiteSnapshot } from "@/lib/services/registry";
@@ -62,7 +62,19 @@ describe("LiteDetail", () => {
     // What Emby says of one (#802).
     const converting = { VideoCodec: "h264", IsVideoDirect: false, Bitrate: 1_500_000, Width: 1280, Height: 720, VideoDecoderIsHardware: false, VideoEncoderIsHardware: false };
     show("emby", reading("emby", { sessions: [{ NowPlayingItem: { Name: "Dune", MediaStreams: [{ Type: "Video", Codec: "hevc", Width: 3840, Height: 1608 }] }, PlayState: { PlayMethod: "Transcode" }, TranscodingInfo: converting }] }));
-    expect(rows("Playing now")).toEqual(["DunePlayingTranscode4K HEVC →to 720p H.264 · in software · 1.5\u00a0Mbps"]);
+    expect(rows("Playing now")).toEqual(["DunePlayingTranscode4K HEVC →to 720p H.264 · in software, may stutter · 1.5\u00a0Mbps"]);
+    // One it plays as it is says so, and that it doesn't say what it takes.
+    cleanup();
+    const direct = (Name: string) => ({ NowPlayingItem: { Name }, PlayState: { PlayMethod: "DirectPlay" } });
+    show("emby", reading("emby", { sessions: [{ NowPlayingItem: { Name: "Dune" }, PlayState: { PlayMethod: "Transcode" }, TranscodingInfo: converting }, direct("Heat")] }));
+    expect(rows("Playing now")).toEqual(["DunePlayingTranscodeTo 720p H.264 · in software, may stutter · 1.5\u00a0Mbps", "HeatPlayingDirect PlayBandwidth unknown"]);
+    expect(within(section("Playing now")).getByText(/^In software, the server’s processor/)).toBeDefined();
+    // Every one of many, on asking.
+    cleanup();
+    show("emby", reading("emby", { sessions: Array.from({ length: 12 }, (_, i) => direct(`Film ${i + 1}`)) }));
+    expect(rows("Playing now")).toHaveLength(8);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 12" }));
+    expect(rows("Playing now")).toHaveLength(12);
     await screen.findByText(/Collecting readings/);
   });
 

@@ -332,7 +332,9 @@ export function BarChart({
                   )
               )}
             </div>
-            <span className="truncate text-[11px] text-ink-50">{slot.label}</span>
+            {/* A line of its height with none in it too, or its bars stand lower
+                than the others, over their dates. */}
+            <span className="truncate text-[11px] text-ink-50">{slot.label || "\u00a0"}</span>
           </div>
         ))}
       </div>

@@ -138,7 +138,7 @@ describe("getTautulliSnapshot", () => {
 
 describe("mapTautulliActivity", () => {
   it("caps the session list and tolerates missing fields", () => {
-    const sessions = Array.from({ length: 10 }, () => ({}));
+    const sessions = Array.from({ length: TAUTULLI_SESSION_CAP + 4 }, () => ({}));
     const snap = mapTautulliActivity({ sessions });
     expect(snap.sessions).toHaveLength(TAUTULLI_SESSION_CAP);
     expect(snap.sessions[0]).toEqual({
@@ -154,7 +154,7 @@ describe("mapTautulliActivity", () => {
       remote: false,
     });
     // No stream_count in the payload — fall back to the session rows.
-    expect(snap.streamCount).toBe(10);
+    expect(snap.streamCount).toBe(TAUTULLI_SESSION_CAP + 4);
     expect(snap.totalBandwidthKbps).toBeNull();
   });
 });

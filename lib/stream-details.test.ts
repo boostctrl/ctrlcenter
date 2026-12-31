@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  bandwidthSaid,
+  bothBandwidths,
   bandwidthOf,
   bitrateSaid,
   convertedSaid,
@@ -134,6 +136,10 @@ describe("Jellyfin's and Emby's", () => {
     expect(d).not.toHaveProperty("encoded");
     expect(jellyfinDetails(converting({}))).not.toHaveProperty("encoded");
     expect(embyDetails(converting({}))).not.toHaveProperty("encoded");
+    // But say that it's on.
+    expect(d).toMatchObject({ hardwareOn: true });
+    expect(jellyfinDetails(converting({ HardwareAccelerationType: "none" }))).not.toHaveProperty("hardwareOn");
+    expect(jellyfinDetails(converting({}))).not.toHaveProperty("hardwareOn");
   });
 
   it("say nothing of converting a video that's copied, or a file played as it is", () => {
@@ -161,20 +167,40 @@ describe("in words", () => {
   it("say what's known", () => {
     expect(qualitySaid({ video: { size: "4K", codec: "HEVC" }, to: { codec: "H.264" } })).toEqual({ from: "4K HEVC", to: "H.264" });
     expect(convertedSaid({ decoded: "hardware", encoded: "hardware" })).toBe("in hardware");
-    expect(convertedSaid({ decoded: "software", encoded: "hardware" })).toBe("decoded in software, encoded in hardware");
+    expect(convertedSaid({ decoded: "software", encoded: "hardware" })).toBe("partly in software (decoding)");
+    expect(convertedSaid({ decoded: "hardware", encoded: "software" })).toBe("partly in software (encoding)");
     expect(convertedSaid({ encoded: "hardware" })).toBe("encoded in hardware");
     expect(convertedSaid({})).toBeNull();
+    expect(convertedSaid({ hardwareOn: true })).toBe("set to use hardware");
   });
 
   it("count a rate in megabits, as the services do", () => {
-    expect([320, 999.6, 1436, 8420, 9960, 62_400].map(bitrateSaid)).toEqual(["320 kbps", "1.0 Mbps", "1.4 Mbps", "8.4 Mbps", "10 Mbps", "62 Mbps"]);
+    expect([320, 999.6, 1436, 8420, 9960, 62_400, 999_400, 999_600, 1_436_000, 12_400_000].map(bitrateSaid)).toEqual(["320 kbps", "1.0 Mbps", "1.4 Mbps", "8.4 Mbps", "10 Mbps", "62 Mbps", "999 Mbps", "1.0 Gbps", "1.4 Gbps", "12 Gbps"]);
   });
 
   it("add up only the rates that are given", () => {
-    expect(bandwidthOf([{ kbps: 100 }, undefined, { video: { size: "4K" } }, { kbps: 50 }])).toEqual({ kbps: 150, streams: 2 });
-    expect(bandwidthOf([undefined, {}])).toBeUndefined();
+    const of = (kbps?: number, remote?: boolean) => ({ details: kbps ? { kbps } : { video: { size: "4K" } }, remote });
+    expect(bandwidthOf([of(100), {}, of(), of(50)])).toEqual({ kbps: 150, streams: 2 });
+    expect(bandwidthOf([{}, of()])).toBeUndefined();
+    // And what leaves the home, where each says where it plays.
+    expect(bandwidthOf([of(100, true), of(50, false), of(undefined, true)])).toEqual({ kbps: 150, streams: 2, away: 100 });
     // Not a rate, or no stream's.
     expect(tautulliDetails({ bandwidth: "-5" })).toBeUndefined();
     expect(plexDetails({ Session: { bandwidth: 9e12 } })).toBeUndefined();
+  });
+
+  it("add up several servers', saying what leaves the home as far as it's known", () => {
+    const plex = { kbps: 42_000, streams: 2, away: 11_000 };
+    const emby = { kbps: 2_600, streams: 1 };
+    expect(bothBandwidths(undefined, plex)).toBe(plex);
+    expect(bothBandwidths(plex, { kbps: 8_000, streams: 1, away: 0 })).toEqual({ kbps: 50_000, streams: 3, away: 11_000 });
+    expect(bothBandwidths(plex, emby)).toEqual({ kbps: 44_600, streams: 3, away: 11_000, partly: true });
+    expect(bothBandwidths(emby, emby)).toEqual({ kbps: 5_200, streams: 2 });
+    expect(bandwidthSaid(plex, 2)).toBe("11 Mbps outside home");
+    expect(bandwidthSaid(plex, 5)).toBe("11 Mbps outside home · 3 unknown");
+    expect(bandwidthSaid(bothBandwidths(plex, emby)!, 3)).toBe("At least 11 Mbps outside home");
+    expect(bandwidthSaid({ ...plex, away: 0 }, 2)).toBe("All at home");
+    expect(bandwidthSaid({ ...plex, away: 0 }, 3)).toBe("Of 2 streams · 1 unknown");
+    expect(bandwidthSaid(emby, 1)).toBe("Across every stream");
   });
 });
