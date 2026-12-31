@@ -46,7 +46,7 @@ export const CONFIRM_GUESSING = "authentication codes in a signed-in session";
 const NOTIFY_COOLDOWN_MS = 10 * 60 * 1000;
 // What only somebody signed in as an account can do, and to that account
 // alone: each account's is its own fact, however soon after another's.
-const OWN_KINDS: SecurityEvent["kind"][] = ["invite.used", "password.changed", "totp.disabled", "totp.codes", "passkey.added", "export.secrets"];
+const OWN_KINDS: SecurityEvent["kind"][] = ["invite.used", "password.changed", "totp.enabled", "totp.disabled", "totp.codes", "passkey.added", "export.secrets"];
 const lastNotified = globalSingleton(
   "__ctrlcenterSecurityNotified",
   () => new Map<string, number>()
@@ -94,7 +94,7 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       if (e.detail === CONFIRM_GUESSING) {
         return {
           title: "A session was ended after repeated wrong codes",
-          body: `Too many wrong authentication codes were tried for ${whose}, the last of them ${where(e)} by someone signed in as it, confirming it's them. That session was ended. If that wasn't you, sign out everywhere else and change the password, under My account.`,
+          body: `Too many wrong authentication codes were tried for ${whose}, the last of them ${where(e)}, where someone already signed in to that account was asked to confirm it's them. That session was ended. If that wasn't you, sign out everywhere else and change the password, under My account.`,
         };
       }
       if (e.detail === SESSION_GUESSING) {
@@ -113,11 +113,21 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
         title: "Login locked after repeated failures",
         body: `Too many wrong passwords ${where(e)}; that address is locked out for a while. Nothing got in.`,
       };
-    case "totp.disabled":
+    // The Security page has said so since #368.
+    case "totp.enabled":
+      return {
+        title: "Two-factor authentication turned on",
+        body: `Two-factor was turned on for ${whose} ${where(e)}: signing in takes a code from the authenticator it was set up with. That account's other sessions were signed out. If nobody expected that, another admin can turn it off under Admin → People and reset the password. For an only admin, the documentation's troubleshooting page has what to do, under "I lost my authenticator".`,
+      };
+    case "totp.disabled": {
+      // By an admin, for somebody else: the entry is the admin's, and its
+      // detail has whose it was ("for sam").
+      const theirs = /^for (\S+)$/.exec(e.detail ?? "")?.[1];
       return {
         title: "Two-factor authentication turned off",
-        body: `The second factor of ${whose} was turned off ${where(e)}.`,
+        body: `${theirs ? `${who} turned off the second factor of "${theirs}"` : `The second factor of ${whose} was turned off`} ${where(e)}: signing in no longer takes a code. If nobody expected that, change that account's password and sign it out everywhere.`,
       };
+    }
     case "totp.codes":
       return {
         title: "New recovery codes made",

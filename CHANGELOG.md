@@ -176,6 +176,7 @@ here.
 - **"Saved" stays in sight on a phone.** In the editor of an app, a bookmark or anything else in Admin it was at the foot of the form, far below the field you had changed. It's at the foot of the screen now, with *Close*.
 - **Tab works in a question asked over another**, as *Confirm it's you* is over *Change password*. It went back to the first field at each press, so the buttons couldn't be reached from the keyboard.
 - **Too many attempts says how long to wait**, wherever a password or a code is asked for, where *Try again later* said nothing of when. The welcome says when the password you were given is wrong.
+- **Security channels hear that two-factor was turned on**, as the Security page says they do. Turned off by an admin for somebody else, it's their name that's given.
 
 ### Security
 

@@ -23,6 +23,9 @@ describe("securityNotification (#368)", () => {
   it("notifies the account-shaping events and the lockout", () => {
     expect(securityNotification(ev({ kind: "signin.locked" }))?.title).toMatch(/locked/);
     expect(securityNotification(ev({ kind: "totp.disabled" }))?.title).toMatch(/turned off/);
+    // The Security page said "the second factor changing", and turning it on
+    // told nobody.
+    expect(securityNotification(ev({ kind: "totp.enabled", account: "sam" }))).toMatchObject({ title: "Two-factor authentication turned on", body: expect.stringMatching(/for "sam" .*takes a code/) });
     expect(securityNotification(ev({ kind: "password.changed" }))?.title).toMatch(/password changed/i);
     const actions = securityNotification(ev({ kind: "actions.enabled", detail: "qBittorrent" }));
     expect([actions?.title, actions?.body]).toEqual(["qBittorrent: dashboard actions turned on", expect.stringContaining("qBittorrent")]);
@@ -75,7 +78,7 @@ describe("notification pacing (#392)", () => {
   // One person's own can't stand in for another's.
   it("paces what's done to one's own account per account, whatever a passkey is called", () => {
     const t = Date.now() + 4 * 60 * 60_000;
-    for (const kind of ["passkey.added", "export.secrets", "totp.codes", "totp.disabled", "password.changed"] as const) {
+    for (const kind of ["passkey.added", "export.secrets", "totp.codes", "totp.enabled", "totp.disabled", "password.changed"] as const) {
       expect(notificationDue(ev({ kind, account: "sam", detail: "Phone" }), t), kind).toBe(true);
       expect(notificationDue(ev({ kind, account: "ada", detail: "Phone" }), t + 1000), kind).toBe(true);
       expect(notificationDue(ev({ kind, account: "sam", detail: "Phone" }), t + 2000), kind).toBe(false);
@@ -115,7 +118,7 @@ describe("notification pacing (#392)", () => {
     const ended = (account: string) => ev({ kind: "signin.locked", account, detail: CONFIRM_GUESSING });
     const n = securityNotification(ended("sam"));
     expect(n?.title).toBe("A session was ended after repeated wrong codes");
-    expect(n?.body).toMatch(/for "sam".*by someone signed in as it.*That session was ended/);
+    expect(n?.body).toMatch(/for "sam".*where someone already signed in to that account was asked to confirm.*That session was ended/);
     const t = Date.now() + 86_400_000;
     expect([notificationDue(ended("sam"), t), notificationDue(ended("sam"), t + 1000), notificationDue(ended("ada"), t + 1000)]).toEqual([true, false, true]);
   });
@@ -150,6 +153,9 @@ describe("the account in a notification (#423)", () => {
     expect(signin?.body).toMatch(/^Someone signed in/);
     const off = securityNotification({ ...base, kind: "totp.disabled" });
     expect(off?.body).toMatch(/second factor of the admin was turned off/);
+    // An admin turning off someone else's: it had the admin's as turned off.
+    const theirs = securityNotification({ ...base, kind: "totp.disabled", account: "ada", detail: "for sam" });
+    expect(theirs?.body).toMatch(/^The account "ada" turned off the second factor of "sam" /);
   });
   // #915: they get past the second factor, so making them is worth a word.
   it("says new recovery codes were made, and what to do if nobody expected it", () => {

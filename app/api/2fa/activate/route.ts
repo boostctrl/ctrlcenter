@@ -5,6 +5,7 @@ import { rateLimit, pruneRateLimit, clientKey } from "@/lib/rate-limit";
 import { verifyTotp, generateRecoveryCodes } from "@/lib/totp";
 import { hashRecoveryCodes } from "@/lib/recovery-codes";
 import { totpActivateSchema } from "@/lib/schema";
+import { notifySecurityEvent } from "@/lib/security-alerts";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { revokeSessions } from "@/lib/sessions";
 import { tooMany } from "@/lib/too-many";
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
     if (e instanceof TotpStateError) return NextResponse.json({ error: e.message }, { status: e.status });
     throw e;
   }
-  await recordSecurityEvent("totp.enabled", eventMeta(request, account.id));
+  notifySecurityEvent(await recordSecurityEvent("totp.enabled", eventMeta(request, account.id)));
   // The account's other sessions end (#1112): one from before the second
   // factor, a stolen one among them, would otherwise gain what it unlocks,
   // dashboard actions first (#1089). This one stays.
