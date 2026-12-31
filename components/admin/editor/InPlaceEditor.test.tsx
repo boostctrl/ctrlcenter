@@ -52,6 +52,25 @@ describe("InPlaceEditor, what stopped a save", () => {
     expect(sticks()).toBe(false);
   });
 
+  // The audit's of December 31: "Saved" was half a screen below the name.
+  it("keeps in sight on a phone that a change is saved, with what else can be done under it", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.startsWith("(max-width"), addEventListener: nothing, removeEventListener: nothing }));
+    const { rerender } = render(editor({}, { onDelete: nothing }));
+    expect(sticks()).toBe(false);
+    for (const state of [{ dirty: true }, { save: "saving" as const, dirty: true }, { save: "saved" as const }]) {
+      rerender(editor(state, { onDelete: nothing }));
+      expect(sticks()).toBe(true);
+    }
+    const foot = screen.getByRole("status").parentElement!;
+    const more = screen.getByRole("button", { name: "Delete" });
+    expect(foot.querySelector("[data-editor-leave]")?.textContent).toBe("Close");
+    expect(foot.contains(more)).toBe(false);
+    expect(foot.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // A new one has nothing saved to say so of.
+    rerender(editor({ open: { kind: "new" }, dirty: true }));
+    expect(sticks()).toBe(false);
+  });
+
   it("has the question about leaving in sight too", () => {
     render(editor({ dirty: true, invalid: "It needs a name.", asking: { leave: { to: "close" }, reason: "It needs a name." } }));
     expect(screen.getByRole("group", { name: "Changes that can't be saved" }).className).toMatch(/(^| )sticky( |$)/);

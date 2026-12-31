@@ -6,6 +6,7 @@ import { useClearOfFocus } from "@/components/useClearOfFocus";
 import AsideStrip from "./AsideStrip";
 import ElsewhereBar from "./ElsewhereBar";
 import { useEscapeAround } from "@/components/useEscapeAround";
+import { useIsPhone } from "@/components/useIsLarge";
 import { NOT_ADDED, saveLine, type EditorState } from "./editorMachine";
 import type { Elsewhere } from "./useItemEditor";
 
@@ -147,6 +148,22 @@ export default function InPlaceEditor({
   // the question about leaving. What only waits to be saved doesn't: it's
   // chosen, not wrong.
   const wrong = line.tone === "down" || (line.tone === "warn" && line.text !== state.held);
+  // On a phone the foot is half a screen or more below the field being
+  // changed, and nothing there said it was saved: once something's changed,
+  // that stays in sight too, with Close. What else can be done to the item is
+  // under it, in its place at the end.
+  const phone = useIsPhone();
+  const stuck = wrong || (phone && !isNew && (state.dirty || state.save !== "idle"));
+  const more = (onDelete || footerActions) && (
+    <>
+      {onDelete && (
+        <button type="button" onClick={onDelete} className={buttonClasses("danger", "sm")}>
+          {deleteLabel}
+        </button>
+      )}
+      {footerActions}
+    </>
+  );
   const asideRef = useRef<HTMLDivElement>(null);
 
   // The question about leaving takes the footer's place, and with it the
@@ -165,7 +182,7 @@ export default function InPlaceEditor({
   const elsewhereBar = useRef<HTMLDivElement>(null);
   useClearOfFocus(bar, asking === "leave");
   useClearOfFocus(elsewhereBar, asking === "elsewhere");
-  useClearOfFocus(footer, wrong && !asking);
+  useClearOfFocus(footer, stuck && !asking);
   const wasAsking = useRef(asking);
   const lastField = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -373,17 +390,8 @@ export default function InPlaceEditor({
           className={`${QUESTION} ${STUCK}`}
         />
       ) : (
-        <div ref={footer} className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3 sm:px-5 ${wrong ? `glass-card-solid rounded-b-[inherit] ${STUCK}` : ""}`}>
-          {/* Away on a phone while the rest is stuck there, which leaves the
-              form more of the screen. */}
-          <span className={wrong ? "contents max-md:hidden" : "contents"}>
-            {onDelete && (
-              <button type="button" onClick={onDelete} className={buttonClasses("danger", "sm")}>
-                {deleteLabel}
-              </button>
-            )}
-            {footerActions}
-          </span>
+        <div ref={footer} className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3 sm:px-5 ${stuck ? `glass-card-solid ${phone && more ? "" : "rounded-b-[inherit]"} ${STUCK}` : ""}`}>
+          {!phone && more}
           <span role="status" className={`min-w-0 flex-1 basis-40 text-right text-xs ${TONE[line.tone]}`}>
             {line.text}
           </span>
@@ -420,6 +428,7 @@ export default function InPlaceEditor({
           )}
         </div>
       )}
+      {phone && !asking && more && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3">{more}</div>}
     </section>
   );
 }
