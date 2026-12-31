@@ -95,6 +95,9 @@ export type ItemEditorOptions<D, T = unknown> = {
     again: (id: string, draft: D, from: Base<T, D>) => Promise<T>;
     // Its editor closed on one that was deleted: it goes from the list.
     onGone: (id: string) => void;
+    // The change the page before this one sent as it went, sent again, if there
+    // was one: the item as it's stored now, and which of its keys were changed.
+    resume?: () => Promise<{ item: T & { id: string }; ours: string[] } | null>;
     // What else to say of adding it again.
     againNote?: (draft: D) => string | null;
   };
@@ -826,6 +829,25 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
     seed.current = opts.current.initialAdd ?? null;
     dispatch({ type: "leave", leave: { to: "open", target: { kind: "new" } } });
   }, [wantsAdd, dispatch]);
+
+  // What the page before this one sent as it went (#1532). This one may be
+  // drawn from before that, with the same editor open again: it takes in what's
+  // stored now, and what was that change is no other's.
+  useEffect(() => {
+    void opts.current.shared?.resume?.().then((last) => {
+      const { shared } = opts.current;
+      if (!last || !shared || !mounted.current || stateRef.current.elsewhere) return;
+      const target: Target = { kind: "item", id: last.item.id };
+      if (!sameTarget(stateRef.current.open, target)) return;
+      const from = fromOf(target.id);
+      if (!from) return;
+      const own = shared.draftOf({ ...from.item, ...Object.fromEntries(last.ours.map((k) => [k, (last.item as Record<string, unknown>)[k]])) });
+      if (!inFlight.current) tookIn(target, from.draft, from, last.item);
+      unheard.current.push(own);
+    });
+    // As the page opens, once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The page going away. A draft that can be stored is stored on the way
   // out; one that can't makes the browser ask. A held one (#1164) can't be

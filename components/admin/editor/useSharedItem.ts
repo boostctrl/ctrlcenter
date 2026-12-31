@@ -9,6 +9,7 @@ import { notOurs, Unreached } from "../unreached";
 import type { GroupsState } from "../useGroups";
 import { ChangedElsewhere, GoneElsewhere } from "./changedElsewhere";
 import { changesIn, type Base, type Shared } from "./elsewhere";
+import { dropLastChange, keepLastChange, takeLastChange } from "./lastChange";
 
 // How an app's and a bookmark's editor stores one that somebody else may be
 // changing too (#1529): only what was changed here is sent, with the item as it
@@ -78,17 +79,22 @@ export function useSharedItem<T extends Row, D>({
     return { ...now, pushToken: (Array.isArray(all) && all.find((x) => x.id === now.id)?.pushToken) || "" };
   };
 
+  const stored = (item: T) => setList((prev) => prev.map((x) => (x.id === item.id ? item : x)));
+  const notSaved = (name: string, why: Error) => toast(`Your last change to ${name} isn't saved. ${why.message}`, "error");
+
   async function put(id: string, body: Record<string, unknown>, from: Base<T, D> | undefined, how: { keepalive?: boolean; leaving?: boolean } = {}): Promise<T> {
-    const stored = (item: T) => setList((prev) => prev.map((x) => (x.id === id ? item : x)));
+    if (how.keepalive && from) keepLastChange({ url, id, name: from.item.name, body });
     try {
       const saved = await sendItem<T>(`${url}/${id}`, "PUT", body, how.keepalive);
+      // The page has stayed, and saved again since.
+      if (!how.keepalive) dropLastChange();
       await hearOf(saved, "groupName" in body);
       stored(saved);
       return saved;
     } catch (e) {
       const elsewhere = e instanceof ChangedElsewhere || e instanceof GoneElsewhere;
       // With no editor left to ask in.
-      if (elsewhere && how.leaving) toast(`Your last change to ${from?.item.name ?? "it"} isn't saved. ${e.message}`, "error");
+      if (elsewhere && how.leaving) notSaved(from?.item.name ?? "it", e);
       if (!(e instanceof ChangedElsewhere) || !from) throw e;
       const now = await withToken(e.now as T, from.item);
       await hearOf(now, false);
@@ -97,8 +103,28 @@ export function useSharedItem<T extends Row, D>({
     }
   }
 
+  // What the page before this one sent as it went, with the item as it's stored
+  // now, and which of its keys that change made what they are.
+  async function resume(): Promise<{ item: T; ours: string[] } | null> {
+    const last = takeLastChange(url);
+    if (!last) return null;
+    try {
+      const item = await put(last.id, last.body, undefined);
+      return { item, ours: Object.keys(last.body).map((k) => (k === "groupName" ? "group" : k)) };
+    } catch (e) {
+      notSaved(last.name, e instanceof Unreached ? new Error("The server couldn't be reached.") : (e as Error));
+      const was = list.find((x) => x.id === last.id);
+      if (!(e instanceof ChangedElsewhere) || !was) return null;
+      const now = await withToken(e.now as T, was);
+      await hearOf(now, false);
+      stored(now);
+      return { item: now, ours: [] };
+    }
+  }
+
   return {
     ...shared,
+    resume,
     itemOf: (id: string) => list.find((x) => x.id === id),
     add: async (body: object): Promise<T> => {
       const saved = await sendItem<T>(url, "POST", body);

@@ -1737,6 +1737,88 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     expect(puts()[1].body).toMatchObject({ name: "Files", was: { name: "NAS" } });
   });
 
+  // #1532: the page that comes after a reload, which may be drawn from before
+  // the last change was stored.
+  describe("after a reload", () => {
+    const leave = async (user: ReturnType<typeof userEvent.setup>) => {
+      const { unmount } = mount();
+      await user.click(screen.getByRole("button", { name: "Edit NAS" }));
+      respond = () => new Promise(() => {});
+      await user.type(within(editorOf("Edit NAS")).getByLabelText("Name"), "!");
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      await waitFor(() => expect(puts()).toHaveLength(1));
+      unmount();
+      sent.length = 0;
+    };
+
+    it("takes in the change sent as the page went, and doesn't take it for somebody else's", async () => {
+      const user = userEvent.setup();
+      await leave(user);
+      const answer = (_url: string, _method: string, body: Record<string, unknown>) => Response.json(stored("nas", { ...nas, ...body, subtitle: "Attic" }));
+      let reach = () => {};
+      respond = (...asked) => new Promise((done) => (reach = () => done(answer(...asked))));
+      const editor = await open(user, "NAS");
+      respond = answer;
+      reach();
+      await waitFor(() => expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("NAS!"));
+      expect(within(editor).getByLabelText<HTMLInputElement>("Subtitle").value).toBe("Attic");
+      expect(puts()[0].body).toMatchObject({ name: "NAS!", was: { name: "NAS" } });
+      await user.type(within(editor).getByLabelText("Name"), "?");
+      await waitFor(() => expect(puts()).toHaveLength(2), { timeout: 2000 });
+      expect(puts()[1].body).toMatchObject({ name: "NAS!?", was: { name: "NAS!", subtitle: "Attic" } });
+      expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it("doesn't ask about it when the same field is changed before that's heard of", async () => {
+      const user = userEvent.setup();
+      await leave(user);
+      const there = app({ ...nas, name: "NAS!" });
+      let reach = () => {};
+      respond = () => new Promise((done) => (reach = () => done(Response.json(there))));
+      const editor = await open(user, "NAS");
+      respond = (_url, _method, body) => ((body.was as AppItem).name === "NAS" ? refuse(["name"], there)() : Response.json(stored("nas", { ...there, ...body })));
+      await type(user, editor, "Name", "Files");
+      reach();
+      await waitFor(() => expect(puts()).toHaveLength(3), { timeout: 4000 });
+      expect(puts()[2].body).toMatchObject({ name: "Files", was: { name: "NAS!" } });
+      await within(editor).findByText("Saved");
+      expect(within(editor).queryByRole("alert")).toBeNull();
+    });
+
+    it("says so where it was refused, once", async () => {
+      const user = userEvent.setup();
+      await leave(user);
+      respond = refuse(["name"], app({ ...nas, name: "Storage" }));
+      const { unmount } = mount();
+      await screen.findByText("Your last change to NAS isn't saved. It was changed elsewhere meanwhile.");
+      expect(rowNames()).toContain("Storage");
+      unmount();
+      sent.length = 0;
+      mount();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(puts()).toEqual([]);
+    });
+
+    it("sends nothing again once the page has stayed and saved since", async () => {
+      const user = userEvent.setup();
+      const { unmount } = mount();
+      await user.click(screen.getByRole("button", { name: "Edit NAS" }));
+      respond = (_url, _method, body) => Response.json(stored("nas", { ...nas, ...body }));
+      const editor = editorOf("Edit NAS");
+      await user.type(within(editor).getByLabelText("Name"), "!");
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      await within(editor).findByText("Saved");
+      await user.type(within(editor).getByLabelText("Name"), "?");
+      await waitFor(() => expect(puts()).toHaveLength(2), { timeout: 2000 });
+      await within(editor).findByText("Saved");
+      unmount();
+      sent.length = 0;
+      mount();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(puts()).toEqual([]);
+    });
+  });
+
   // The try-out's: Undo put back this page's own copy, from before.
   it("puts back what was deleted as it was stored, not as this page had it", async () => {
     const user = userEvent.setup();
