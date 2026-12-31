@@ -205,7 +205,7 @@ function Hour({ time, temperature, code, isDay, precipProbability }: HourPoint) 
         // Each size under a variant, with the theme's text size written in
         // (#824): a bare `text-[11px]` is restated in app/globals.css over
         // any variant's.
-        <Rain chance={precipProbability} className="@max-[17rem]:gap-px @max-[17rem]:text-[length:calc(10px*var(--text-grow))] @min-[17rem]:text-[length:calc(11px*var(--text-grow))]" drop="@max-[17rem]:size-[7px]" />
+        <Rain chance={precipProbability} className="@max-[17rem]:gap-px @max-[17rem]:text-[length:calc(10px*var(--text-grow))] @min-[17rem]:text-[length:calc(11px*var(--text-grow))]" drop="size-[9px] @max-[17rem]:size-[7px]" />
       )}
     </li>
   );
@@ -231,7 +231,7 @@ function Day({ date, code, max, min, precipProbabilityMax: rain, today, tight }:
                 ? "@max-[20rem]:gap-px @max-[20rem]:text-[length:calc(10px*var(--text-grow))] @min-[16.5rem]:order-last @min-[20rem]:text-[length:calc(11px*var(--text-grow))]"
                 : "text-[length:calc(11px*var(--text-grow))] @min-[14.5rem]:order-last"
             }
-            drop={tight ? "@max-[20rem]:size-[7px]" : ""}
+            drop={tight ? "size-[9px] @max-[20rem]:size-[7px]" : undefined}
           />
         )}
       </span>

@@ -98,10 +98,12 @@ function ContainerRow<C extends ListedContainer>({
     <li ref={ref} className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${inset ? "py-2.5 pr-5 pl-8 sm:pl-[4.25rem]" : "px-5 py-3"} ${menu ? "@max-md:py-2 @max-md:pr-2.5" : ""}`}>
       <Dot tone={toneOf(c)} />
       <div className="min-w-[10rem] flex-1">
-        <p className="text-sm text-ink-85 @max-md:line-clamp-2 @max-md:[overflow-wrap:anywhere] @md:truncate" title={c.name}>
+        {/* Whole for a finger, which gets no tooltip: a tablet's upright cut
+            it beside its buttons (#1476). */}
+        <p className="text-sm text-ink-85 @max-md:line-clamp-2 @max-md:[overflow-wrap:anywhere] @md:not-pointer-coarse:truncate @md:pointer-coarse:[overflow-wrap:anywhere]" title={c.name}>
           {c.name}
         </p>
-        <p className="truncate text-xs text-ink-50" title={c.image || undefined}>
+        <p className="text-xs text-ink-50 @max-md:truncate @md:not-pointer-coarse:truncate @md:pointer-coarse:[overflow-wrap:anywhere]" title={c.image || undefined}>
           {busy && last ? (
             DOING[last.action]
           ) : (

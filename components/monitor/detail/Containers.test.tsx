@@ -26,6 +26,16 @@ describe("Containers", () => {
     expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
   });
 
+  // #1476: a tablet upright cut a name beside its buttons, and a finger gets no
+  // tooltip.
+  it("shows a name whole where there's only a finger to press it", () => {
+    render(<Containers containers={[box("immich-machine-learning")]} total={1} acting={idle} />);
+    const name = screen.getByText("immich-machine-learning").className.split(" ");
+    expect(name).toContain("@md:pointer-coarse:[overflow-wrap:anywhere]");
+    expect(name).toContain("@md:not-pointer-coarse:truncate");
+    expect(name).not.toContain("@md:truncate");
+  });
+
   it("cuts a long one short, but never what may need fixing", async () => {
     const user = userEvent.setup();
     const list = [

@@ -590,9 +590,10 @@ export function Boards() {
             upright, the days run down. A day with more on than fits lists
             a few of its events at a time and turns to the rest, saying
             which are on show (<em>3–4 of 10</em>). A long name is
-            shortened, less so where its day has room. A quiet week is a
-            week of weather, each day&apos;s sky said in words, with the
-            chance of rain, on a tablet upright; with no weather either, a line under the date says{" "}
+            shortened, less so where its day has room. A drop beside a day
+            is its chance of rain or snow, from 20%. A quiet week is a
+            week of weather, each day&apos;s sky said in words on a tablet
+            upright; with no weather either, a line under the date says{" "}
             <em>Nothing on this week</em>, and on a board with nothing for
             a wall screen, that there&apos;s nothing here for visitors. On
             a board with no panels, a

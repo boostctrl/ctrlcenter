@@ -467,13 +467,29 @@ describe("Ambient: the week as seven days (#847)", () => {
     expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
   });
 
-  // #1476: the weather card says it, and the wall didn't.
-  it("says the chance of rain where a day's sky is in words", () => {
+  // #1476: the weather card says it, and the wall didn't; then only a quiet
+  // week did, as "Rain, 60%", and one with something on nothing at all.
+  it("says the chance of rain by a drop, on a week with something on, a quiet one, and one of weather alone", () => {
     const rainy = { ...FORECAST, daily: FORECAST.daily.map((d, i) => ({ ...d, precipProbabilityMax: i === 1 ? 60 : i === 2 ? 15 : null })) };
-    render(<Ambient data={data({ events: [], countdowns: [], panels: [], initialForecast: rainy })} apps={APPS} />);
-    expect(days()[1].textContent).toContain("Rain, 60% chance of rain or snow");
-    // Not a small one, nor one the forecast doesn't have.
-    for (const i of [0, 2, 3]) expect(days()[i].textContent).not.toContain("%");
+    const note = { kind: "note" as const, id: "rules", title: "House rules", content: "Bay 3 is ours." };
+    for (const week of [{ panels: [note] }, { events: [], countdowns: [], panels: [note] }, { events: [], countdowns: [], panels: [] }]) {
+      const { unmount } = render(<Ambient data={data({ ...week, initialForecast: rainy })} apps={APPS} />);
+      const said = within(days()[1]).getAllByText((_, el) => el!.textContent === "60% chance of rain or snow" && !!el!.querySelector("svg"));
+      expect(said.length).toBeGreaterThan(0);
+      // Not a small one, nor one the forecast doesn't have.
+      for (const i of [0, 2, 3]) expect(days()[i].textContent).not.toContain("%");
+      unmount();
+    }
+  });
+
+  it("shortens the days' names upright beside it, not their events'", () => {
+    const upright = () => within(days()[1]).getByText("Sun").className.split(" ").includes("wall-tall:inline");
+    const { unmount } = render(<Ambient data={data({})} apps={APPS} />);
+    expect(upright()).toBe(false);
+    unmount();
+    render(<Ambient data={data({ initialForecast: { ...FORECAST, daily: FORECAST.daily.map((d) => ({ ...d, precipProbabilityMax: 40 })) } })} apps={APPS} />);
+    expect(upright()).toBe(true);
+    expect(within(days()[1]).getByText("Sunday").className).toContain("wall-tall:sr-only");
   });
 
   // #905: upright, a quiet week beside panels was forecasts down the left
@@ -2207,7 +2223,7 @@ describe("Ambient: a board with little on it fills the screen (#904)", () => {
     const room = days()[2].querySelector("[data-ambient-wordless]")!;
     expect(room.getAttribute("aria-hidden")).toBe("true");
     expect(room.className).toContain("wall-wide:min-h-[2.5em]");
-    expect(room.className).toBe(within(days()[1]).getByText("Rain").className.replace("line-clamp-2 text-ink-60 ", ""));
+    expect(room.className).toBe(within(days()[1]).getByText("Rain").parentElement!.className);
   });
 
   it("is an ordinary board as soon as there's a panel, something on, or a calendar still to read", () => {

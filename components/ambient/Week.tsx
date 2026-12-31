@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { AMBIENT_DAY_LISTED, WEEK_NAME, evenPages, refitWeek, weekAtMost, type AmbientDay, type AmbientForecastDay, type WeekFit } from "@/lib/ambient";
 import { weatherCodeLabel, weatherCodeToIcon } from "@/lib/weather";
+import RainChance from "../RainChance";
 import { WEEK_ID, pageAt, useTurn, useWall } from "./turns";
 
 // The week on the ambient view (#847): the next seven days, each with its
@@ -161,16 +162,18 @@ const FORECAST_FITS = "wall-wide:gap-[0.3em] wall-wide:text-[min(1.05em,1.85vw)]
 
 // A day's name: the weekday in full where there's a row for it. In a column
 // its short form shows, and the full one is still what a screen reader
-// says. Then the day of the month, except today's.
-function DayName({ day, today, className = "" }: { day: AmbientDay; today: boolean; className?: string }) {
+// says. So too upright, beside the chance of rain (`tight`): in full, the two
+// took a word's room from every event's name. Then the day of the month, except
+// today's.
+function DayName({ day, today, tight = false, className = "" }: { day: AmbientDay; today: boolean; tight?: boolean; className?: string }) {
   return (
     <p className={`flex min-w-0 items-baseline gap-[0.4em] text-[1.14em] leading-tight ${today ? "font-bold" : "font-semibold"} ${className}`}>
       {day.label === day.short ? (
         <span>{day.label}</span>
       ) : (
         <>
-          <span className="truncate wall-wide:sr-only">{day.label}</span>
-          <span aria-hidden className="hidden wall-wide:inline">
+          <span className={`truncate wall-wide:sr-only ${tight ? "wall-tall:sr-only" : ""}`}>{day.label}</span>
+          <span aria-hidden className={`hidden wall-wide:inline ${tight ? "wall-tall:inline" : ""}`}>
             {day.short}
           </span>
         </>
@@ -188,27 +191,39 @@ function DayName({ day, today, className = "" }: { day: AmbientDay; today: boole
   );
 }
 
-// A day's sky in words, and its chance of rain or snow from where that's worth
-// an umbrella (#1476): only where a day's words are shown, as a day with
-// events has no room beside its figures.
-const RAIN_SAID = 20;
+// A day's sky in words.
 const wordsOf = (code: number) => weatherCodeLabel(code).replace("—", "").trim();
-const rainOf = (weather: AmbientForecastDay | undefined) => ((weather?.precipProbabilityMax ?? 0) >= RAIN_SAID ? `${weather!.precipProbabilityMax}%` : "");
+
+// A day's chance of rain or snow (#1476), from where that's worth an umbrella:
+// a drop and its share, as the weather card has it.
+const RAIN_SAID = 20;
+const isWet = (weather: AmbientForecastDay | undefined) => (weather?.precipProbabilityMax ?? 0) >= RAIN_SAID;
+const Rain = ({ weather, className = "" }: { weather: AmbientForecastDay | undefined; className?: string }) =>
+  isWet(weather) ? (
+    <span className={`shrink-0 leading-tight ${className}`}>
+      <RainChance chance={weather!.precipProbabilityMax!} drop="size-[0.65em]" />
+    </span>
+  ) : null;
 
 // A day of a week of weather that has the stage to itself (#904): its name,
 // its sky as a picture and in words, and its high and low. In a row
 // upright and on a phone, the words between the name and the figures; in a
 // column on a tablet on its side, the figures one over the other and the
-// words last. `now` is today's where the forecast has no day for it.
+// words last. The chance of rain is under the figures in a row, as high as two
+// lines of words, and under the words in a column. `now` is today's where the
+// forecast has no day for it, and `wet` whether any day of the week has rain
+// to say.
 function WeatherDay({
   day,
   today,
   weather,
   now,
+  wet,
   frame,
 }: {
   day: AmbientDay;
   today: boolean;
+  wet: boolean;
   weather?: AmbientForecastDay;
   now?: { code: number; temperature: number; isDay: boolean };
   frame: string;
@@ -217,20 +232,22 @@ function WeatherDay({
   // A code there are no words for says nothing: its line's room is kept,
   // with no empty line in it for a screen reader to stop at.
   const words = sky ? wordsOf(sky.code) : "";
-  const rain = rainOf(weather);
-  // In a column the words have two lines' room, whatever a day has, so each
-  // day's stand level with its neighbours'.
-  const wordsRoom = "min-w-0 flex-1 text-[0.9em] leading-tight wall-wide:order-last wall-wide:min-h-[2.5em] wall-wide:max-w-full wall-wide:flex-none";
+  // In a column the words have two lines' room, whatever a day has, and the
+  // rain one where a day has any, so each day's stand level with its
+  // neighbours'.
+  const wordsRoom = `min-w-0 flex-1 text-[0.9em] leading-tight wall-wide:order-last wall-wide:flex wall-wide:max-w-full wall-wide:flex-none wall-wide:flex-col wall-wide:items-center ${wet ? "wall-wide:min-h-[3.75em]" : "wall-wide:min-h-[2.5em]"}`;
   // In rows the names, the pictures and the figures each stand in a column
   // of their own, down the week: as wide as "Wednesday 16", and "100°".
   // To the pixel on a phone, where the size is one size; a little over on
   // a tablet upright, where it follows the screen and a fraction of a pixel
   // short cut the name to "Wednesd…".
   const figure = "w-[2.1em] text-[1.1em] text-end wall-wide:w-auto";
+  // Upright the rows share the card's height, whose seventh holds two lines
+  // and the least room over and under them (wall-tall:py-[0.2em]).
   return (
     <li
       data-day={day.iso}
-      className={`flex min-w-0 flex-1 items-center gap-x-[0.5em] border-fg/10 px-[0.65em] py-[0.45em] wall:gap-x-[0.7em] wall-wide:flex-col wall-wide:justify-evenly wall-wide:gap-y-[0.2em] wall-wide:px-[0.3em] wall-wide:py-[0.5em] wall-wide:text-center ${frame}`}
+      className={`flex min-w-0 flex-1 items-center gap-x-[0.5em] border-fg/10 px-[0.65em] py-[0.45em] wall:gap-x-[0.7em] wall-tall:py-[0.2em] wall-wide:flex-col wall-wide:justify-evenly wall-wide:gap-y-[0.2em] wall-wide:px-[0.3em] wall-wide:py-[0.5em] wall-wide:text-center ${frame}`}
     >
       <DayName day={day} today={today} className="w-[7.2em] shrink-0 wall-tall:w-[7.7em] wall-wide:w-auto wall-wide:max-w-full wall-wide:justify-center" />
       {sky && (
@@ -238,33 +255,33 @@ function WeatherDay({
           <span className="wx-icon ambient-week-icon w-[1.1em] shrink-0 text-center leading-none wall-wide:w-auto" aria-hidden>
             {weather ? weatherCodeToIcon(weather.code) : weatherCodeToIcon(sky.code, now?.isDay)}
           </span>
-          {words ? (
-            <p className={`line-clamp-2 text-ink-60 ${wordsRoom}`}>
-              {words}
-              {rain && (
-                <>
-                  , <span className="whitespace-nowrap tabular-nums">{rain}</span>
-                  <span className="sr-only"> chance of rain or snow</span>
-                </>
-              )}
-            </p>
-          ) : <span aria-hidden data-ambient-wordless className={wordsRoom} />}
+          {words || isWet(weather) ? (
+            <div className={wordsRoom}>
+              {words && <p className="line-clamp-2 min-w-0 text-ink-60 wall-wide:max-w-full">{words}</p>}
+              <Rain weather={weather} className="hidden wall-wide:block" />
+            </div>
+          ) : (
+            <span aria-hidden data-ambient-wordless className={wordsRoom} />
+          )}
           {/* In a column the figures have two figures' room, as the words
               have two lines'. */}
-          <p className="flex shrink-0 items-baseline gap-[0.4em] leading-none tabular-nums wall-wide:min-h-[3.35em] wall-wide:flex-col wall-wide:items-center wall-wide:gap-[0.15em]">
-            <span className="sr-only">{weather ? "high" : "now"}</span>
-            <span className={`font-semibold wall-wide:text-[1.9em] ${figure}`}>{Math.round(weather ? weather.max : now!.temperature)}°</span>
-            {weather ? (
-              <>
-                <span className="sr-only">low</span>
-                <span className={`text-ink-60 wall-wide:text-[1.3em] ${figure}`}>{Math.round(weather.min)}°</span>
-              </>
-            ) : (
-              // The reading now has no low: its place is kept in a row, so
-              // the figure stands under the highs.
-              <span aria-hidden className={`wall-wide:hidden ${figure}`} />
-            )}
-          </p>
+          <div className="flex shrink-0 flex-col items-end gap-[0.1em]">
+            <p className="flex items-baseline gap-[0.4em] leading-none tabular-nums wall-wide:min-h-[3.35em] wall-wide:flex-col wall-wide:items-center wall-wide:gap-[0.15em]">
+              <span className="sr-only">{weather ? "high" : "now"}</span>
+              <span className={`font-semibold wall-wide:text-[1.9em] ${figure}`}>{Math.round(weather ? weather.max : now!.temperature)}°</span>
+              {weather ? (
+                <>
+                  <span className="sr-only">low</span>
+                  <span className={`text-ink-60 wall-wide:text-[1.3em] ${figure}`}>{Math.round(weather.min)}°</span>
+                </>
+              ) : (
+                // The reading now has no low: its place is kept in a row, so
+                // the figure stands under the highs.
+                <span aria-hidden className={`wall-wide:hidden ${figure}`} />
+              )}
+            </p>
+            <Rain weather={weather} className="text-[0.9em] wall-wide:hidden" />
+          </div>
         </>
       )}
     </li>
@@ -305,7 +322,8 @@ export default function Week({
   const counts = days.map((d) => d.events.length);
   // Fitted anew for other events, or other names: what's long isn't the same.
   const names = days.map((d) => d.events.map((e) => `${e.summary} ${e.detail ?? ""}`).join("\n")).join("\n\n");
-  const fit = useFit(list, `${large}|${held}|${fill}|${current ? 1 : 0}|${days.map((d) => `${d.iso}:${d.events.length}:${forecast.has(d.iso) ? 1 : 0}`).join()}|${names}`, counts, large);
+  const wet = days.some((d) => isWet(forecast.get(d.iso)));
+  const fit = useFit(list, `${large}|${held}|${fill}|${wet}|${current ? 1 : 0}|${days.map((d) => `${d.iso}:${d.events.length}:${forecast.has(d.iso) ? 1 : 0}`).join()}|${names}`, counts, large);
   // Each day's events a page at a time, as many to a page as to any other.
   const pages = days.map((day, i) => evenPages(day.events.length, fit.days[i]?.listed ?? AMBIENT_DAY_LISTED));
   // The days turn together, each through its own; the stage keeps the week
@@ -329,13 +347,13 @@ export default function Week({
     line: skies ? "wall-tall:w-full wall-tall:gap-[0.6em]" : "",
     figure: skies ? "wall-tall:w-[2.3em] wall-tall:text-end" : "",
   };
-  const words = (code: number, rain = "") =>
+  const words = (code: number) =>
     skies ? (
       // For the eye: a screen reader is told the sky beside it.
       // (With a line's own height: cut to one line, a tight one loses the
       // tails of its letters.)
       <span aria-hidden className="hidden min-w-0 flex-1 truncate text-[0.95em] leading-[1.35] text-ink-60 wall-tall:block">
-        {[wordsOf(code), rain].filter(Boolean).join(", ")}
+        {wordsOf(code)}
       </span>
     ) : null;
   return (
@@ -371,7 +389,7 @@ export default function Week({
               : i === 1
                 ? "wall-wide:border-l wall-wide:border-transparent"
                 : "border-t wall-wide:border-t-0 wall-wide:border-l";
-          if (fill) return <WeatherDay key={day.iso} day={day} today={i === 0} weather={weather} now={now} frame={frame} />;
+          if (fill) return <WeatherDay key={day.iso} day={day} today={i === 0} wet={wet} weather={weather} now={now} frame={frame} />;
           const lines = fit.days[i]?.lines ?? 3;
           const turns = wall && pages[i].length > 1;
           const at = turns ? pageAt(turn, pages[i].length, longest) : 0;
@@ -393,18 +411,25 @@ export default function Week({
               <div
                 className={`flex shrink-0 items-baseline justify-between gap-x-[0.6em] gap-y-[0.15em] wall:w-[15.5em] wall-tall:grid wall-tall:content-start wall-wide:w-auto wall-wide:flex-col wall-wide:items-start wall-wide:justify-start wall-wide:gap-[0.3em] ${sky.row}`}
               >
-                <DayName day={day} today={i === 0} />
+                {/* The rain stands at the end of the name's line, beside the
+                    forecast in a row and over it in a column, so no day is
+                    taller for it. Where the line hasn't the room, in a theme's
+                    wide font, it goes to a second one, which isn't shown. */}
+                <div className="-mb-[0.2em] flex h-[1.625em] w-full min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-[0.4em] gap-y-[1em] overflow-hidden wall-wide:flex-none">
+                  <DayName day={day} today={i === 0} tight={wet && !skies} />
+                  <Rain weather={weather} className={`text-[0.9em] ${skies ? "wall-tall:hidden" : ""}`} />
+                </div>
                 {weather && (
                   <p className={`flex shrink-0 items-center gap-[0.4em] text-[1.05em] leading-none ${FORECAST_FITS} ${sky.line}`}>
                     <span className="wx-icon text-[1.25em]" aria-hidden>
                       {weatherCodeToIcon(weather.code)}
                     </span>
-                    {words(weather.code, rainOf(weather))}
+                    {words(weather.code)}
+                    {skies && <Rain weather={weather} className="hidden wall-tall:block" />}
                     <span className="sr-only">{weatherCodeLabel(weather.code).replace("—", "")}, high</span>
                     <span className={`font-semibold tabular-nums ${sky.figure}`}>{Math.round(weather.max)}°</span>
                     <span className="sr-only">low</span>
                     <span className={`text-ink-60 tabular-nums ${sky.figure}`}>{Math.round(weather.min)}°</span>
-                    {rainOf(weather) && <span className="sr-only">{rainOf(weather)} chance of rain or snow</span>}
                   </p>
                 )}
                 {now && (
