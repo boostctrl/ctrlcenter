@@ -342,9 +342,10 @@ export function Apps() {
           <li>
             The card&apos;s dot turns amber when the integration has
             something to fix or worth a look, for those who can see its
-            figures. <strong>Details</strong> beside them leads you to which;
-            anyone else reads a few words there, such as
-            &ldquo;1&nbsp;warning&rdquo;. Red is still an app that&apos;s down: the status page,
+            figures. A few words beside them say what, such as
+            &ldquo;1&nbsp;download stuck&rdquo;, and lead you to it; where a
+            figure says it already, that&apos;s <strong>Details</strong>.
+            Anyone else reads the words alone. Red is still an app that&apos;s down: the status page,
             uptime and alerts stay about the app&apos;s own check.
           </li>
           <li>

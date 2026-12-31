@@ -104,7 +104,7 @@ describe("the card's own mark", () => {
 
   it("is the integration's red for whoever its tile is red for, saying which it is, and what only to an admin", async () => {
     answer();
-    expect(await mark("admin")).toEqual({ word: "Needs fixing", title: `Sonarr: ${L("health")}` });
+    expect(await mark("admin")).toEqual({ word: "Needs fixing", title: `Sonarr: ${L("health")}`, why: "1 error" });
     // With why in a few words, as far as their tile says it (#1486).
     expect(await mark("member")).toEqual({ word: "Needs fixing", title: "Sonarr: 1 error", why: "1 error" });
     expect(await mark("visitor")).toEqual({ word: "Needs fixing", title: "Sonarr: needs fixing", why: "Needs fixing" });
@@ -113,7 +113,7 @@ describe("the card's own mark", () => {
   it("stays for an admin where none of its figures has anything to show", async () => {
     answer();
     const apps = [app({ figures: [RESPONSE_FIGURE], figuresFor: "public", monitor: false })];
-    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], mark: { word: "Needs fixing", title: `Sonarr: ${L("health")}` }, details: "/admin/integrations/sonarr" });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], mark: { word: "Needs fixing", title: `Sonarr: ${L("health")}`, why: "1 error" }, details: "/admin/integrations/sonarr" });
     for (const who of ["member", "visitor"] as const) expect((await load(apps, [sonarr], who)).a).toBeUndefined();
   });
 
@@ -122,6 +122,22 @@ describe("the card's own mark", () => {
     expect(await mark("admin")).toMatchObject({ word: "Worth a look", title: expect.stringContaining("LEAK") });
     expect(await mark("member")).toEqual({ word: "Worth a look", title: "Sonarr: 1 warning", why: "1 warning" });
     expect(await mark("visitor")).toBeUndefined();
+  });
+
+  // #1475: an admin's card named one of Radarr's three and said nothing of the
+  // others, nor that downloads are stuck unless that's one of its figures.
+  it("counts all of it for an admin too, and names the worst with how many more there are", async () => {
+    const stuck = [{ key: "a", name: "A film", failed: true }];
+    answer({
+      data: { upcoming: [], recent: [], health: [{ type: "warning", message: "Missing root folder: /films" }, { type: "error", message: "All download clients are unavailable." }], downloads: { total: 1, stuck } },
+    });
+    const { a } = await load([app({ figures: ["upcoming"] })], [sonarr], "admin");
+    expect(a.mark).toEqual({ word: "Needs fixing", title: "Sonarr: All download clients are unavailable, and 2 more problems", why: "1 error · 1 download stuck" });
+    answer({ data: { upcoming: [], recent: [], health: [], downloads: { total: 1, stuck } } });
+    expect((await load([app({ figures: ["upcoming"] })], [sonarr], "admin")).a.mark).toEqual({ word: "Worth a look", title: "Sonarr: A download is stuck: A film", why: "1 download stuck" });
+    // Nothing its own tile counts for anyone: the link says where to read it.
+    answer({ data: { ...(SNAPSHOTS.truenas as object), alerts: [], pools: [{ name: "tank", status: "ONLINE", healthy: true, usedRatio: 0.93, free: 1e12 }] } });
+    expect((await load([app({ integration: "truenas" })], [of("truenas")], "admin")).a.mark).toEqual({ word: "Needs fixing", title: "TrueNAS: Pool tank is 93% full" });
   });
 
   // #1486: "1 warning" beside a dot that was for "1 error · 1 download stuck",

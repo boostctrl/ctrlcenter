@@ -16,7 +16,7 @@ import { tileShownTo } from "../visibility";
 import { within } from "../within";
 import { blankFigures, readFigures, shownKeys, type ShownFigure } from "@/components/monitor/figures";
 import { tileContent, withRest, type TileView } from "@/components/monitor/glances";
-import { amberWords, integrationTrouble, worthALook } from "@/components/monitor/trouble";
+import { amberWords, integrationTrouble, worstFirst, worthALook } from "@/components/monitor/trouble";
 import type { MonitorEntry } from "../monitor";
 import { integrationPath, integrationSettings } from "../admin-nav";
 import { readEntries, viewOf } from "./integration-tiles";
@@ -26,8 +26,9 @@ export type AppFigures = {
   figures: ShownFigure[];
   // That its integration needs a look, for the card's own mark: the word a
   // tile has for it, and which integration it is and what's wrong, as far as
-  // they may know. `why`: the same in a few words, for whoever has no link to
-  // where it's said (#1486): only a pointer resting on the card read it.
+  // they may know. `why`: the same in a few words, on the card itself (#1486):
+  // only a pointer resting on it read the other. By count for anyone, an
+  // admin too, whose link says it (#1475).
   // `said`: the row's own figures are all of that already.
   mark?: { word: string; title: string; why?: string; said?: true };
   // For the admin, in the row's place: why there's nothing of the
@@ -79,18 +80,20 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
     return { figures: own, note, mark: { ...UNREAD, title: `${name}: ${why}` } };
   }
   const figures = readFigures(entry, blank, now, timeZone);
-  const why = (words: string) => (admin ? {} : reason(words, figures));
   // As its tile's dot, for the same viewer. Which thing it is, is an
-  // admin's to read; anyone else gets how many, or only that there's one.
-  const said = (tone: "down" | "warn", count: string | null, words: string) => {
-    const list = admin ? integrationTrouble(entry, now).filter((t) => t.tone === tone) : [];
-    if (list.length === 0) return `${name}: ${count ?? words}`;
-    return `${name}: ${withRest(list[0].message, list.slice(1).reduce((n, t) => n + (t.count ?? 1), 0))}`;
+  // admin's to read, the worst of them and how many more there are, amber ones
+  // too; anyone else gets how many, or only that there's one.
+  const mark = (word: string, count: string | null | undefined, words: string): AppFigures["mark"] => {
+    const [first, ...rest] = admin ? worstFirst(integrationTrouble(entry, now)) : [];
+    const title = `${name}: ${first ? withRest(first.message, rest.reduce((n, t) => n + (t.count ?? 1), 0)) : (count ?? words)}`;
+    // With no count for it, an admin's link says where to read it instead.
+    return { word, title, ...(count ? reason(count, figures) : admin ? {} : { why: word }) };
   };
   if (state === "stale") return { figures, mark: { ...OLD, title: `${name}: its last reading, as it isn't answering` } };
   const tile = tileContent(entry, now, view, timeZone);
-  if (tile.alert) return { figures, mark: { word: "Needs fixing", title: said("down", tile.wrong ?? null, "needs fixing"), ...why(tile.wrong ?? "Needs fixing") } };
-  if (health && worthALook(entry, now)) return { figures, mark: { word: "Worth a look", title: said("warn", admin ? null : amberWords(entry, now), "worth a look"), ...why(amberWords(entry, now)) } };
+  // An admin's tile names what's wrong where a member's counts it.
+  if (tile.alert) return { figures, mark: mark("Needs fixing", (admin ? tileContent(entry, now, "member", timeZone) : tile).wrong, "needs fixing") };
+  if (health && worthALook(entry, now)) return { figures, mark: mark("Worth a look", amberWords(entry, now), "worth a look") };
   return { figures };
 }
 

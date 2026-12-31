@@ -54,24 +54,27 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
   const response = useResponse(app.id);
   const fade = faded ? "opacity-50" : "";
   const { note, details, mark } = service;
+  // Why its dot is amber, in a few words, where a phone and the keyboard read
+  // it too (#1486), but where the figures say all of it.
+  const says = note === undefined && mark?.why && !mark.said ? mark.why : null;
   // To where it's said what the integration needs (#1231): over the card's
-  // own link, and as tall as a finger wants on a phone.
+  // own link, and as tall as a finger wants on a phone. It says why itself
+  // (#1475): a stuck download was said only to those with no link.
   const leads = note === undefined ? "Details" : "Settings";
   const why = details && (
     <Link
       href={details}
-      aria-label={`${leads}: ${mark?.title ?? `${app.name}. ${note}`}`}
-      className="relative z-10 flex h-full shrink-0 items-end text-[11px] leading-[1rem] text-ink-60 underline decoration-fg/30 underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-1 hover:text-fg"
+      aria-label={`${says ? `${says}. ` : ""}${leads}: ${mark?.title ?? `${app.name}. ${note}`}`}
+      className="relative z-10 flex h-full max-w-[min(60%,7rem)] shrink-0 items-end text-right text-[11px] leading-[1rem] text-ink-60 underline decoration-fg/30 underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-1 hover:text-fg"
     >
-      {leads}
+      <span className="line-clamp-2">{says ? <Reason says={says} /> : leads}</span>
     </Link>
   );
-  // For whoever has no such link, the reason itself, where a phone and the
-  // keyboard read it too (#1486), but where the figures say all of it.
-  const reason = !details && mark?.why && !mark.said ? (
-    <span className="flex h-full max-w-[60%] shrink-0 items-end text-right text-[11px] leading-[1rem] text-ink-60">
+  // For whoever has no such link, the words alone.
+  const reason = !details && says ? (
+    <span className="flex h-full max-w-[min(60%,7rem)] shrink-0 items-end text-right text-[11px] leading-[1rem] text-ink-60">
       <span className="line-clamp-2">
-        <Reason says={mark.why} />
+        <Reason says={says} />
       </span>
     </span>
   ) : null;

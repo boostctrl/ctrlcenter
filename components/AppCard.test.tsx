@@ -237,6 +237,10 @@ describe("an app card's figures", () => {
     expect(link.getAttribute("href")).toBe("/admin/integrations/plex");
     expect(link.textContent).toBe("Details");
     expect(row()).toEqual(["3 streams", "– response"]);
+    // Itself saying why, by count, where there is one (#1475), and with that
+    // first for whoever hears it or says it.
+    render(<AppCard app={app} service={{ figures, mark: { word: "Worth a look", title: "Plex: A download is stuck: A film", why: "1 download stuck" }, details: "/admin/integrations/plex" }} />);
+    expect(screen.getByRole("link", { name: "1 download stuck. Details: Plex: A download is stuck: A film" }).textContent).toBe("1 download stuck");
   });
 });
 
