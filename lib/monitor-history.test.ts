@@ -135,6 +135,15 @@ describe("recording and reading back", () => {
     expect(h.series.transcodes.filter((v) => v !== null)).toEqual([0.5, 1]);
   });
 
+  // #1444: two minutes at 100% were a day that peaked at 31%.
+  it("has the day's highest readings beside its averages, and when they were", () => {
+    for (let m = 40; m >= 0; m--) recordSnapshot("tower", "unraid", { load: { cpu: m === 30 || m === 31 ? 100 : 10, memory: 33 } }, T0 - m * MIN);
+    const { series, peaks } = historyOf("tower", "day", T0);
+    expect(Math.max(...series.cpu.filter((v) => v !== null))).toBeLessThan(0.3);
+    expect(peaks).toEqual({ cpu: { at: T0 - 31 * MIN, value: 1 }, mem: { at: T0 - 40 * MIN, value: 0.33 } });
+    expect(historyOf("tower", "hour", T0).peaks).toBeUndefined();
+  });
+
   it("forgets the integrations that are gone", () => {
     recordSnapshot("a", "seerr", { pending: 1, processing: 0 }, T0);
     recordSnapshot("b", "seerr", { pending: 2, processing: 0 }, T0);

@@ -274,7 +274,7 @@ describe("LiteDetail", () => {
     });
     // The two speeds on one chart.
     const chart = await screen.findByRole("img");
-    expect(chart.getAttribute("aria-label")).toMatch(/^Speed: Down now .*; Up now /);
+    expect(chart.getAttribute("aria-label")).toMatch(/^Speed, in 15-minute averages: Down now .*; Up now /);
     expect(screen.getByRole("heading", { name: "Hardly moved in the last 24 hours" })).toBeDefined();
     const still = section("Over time").querySelector("dl")!;
     // One that didn't move at all is above as it is (#1442's try-out: the

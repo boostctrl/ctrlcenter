@@ -248,6 +248,49 @@ describe("LineChart's degrees", () => {
   });
 });
 
+// #1444: a day that touched 100% said it peaked at 31%, and a disk hot for a
+// few minutes and then asleep wasn't on it.
+describe("A day's averages", () => {
+  const noon = Date.UTC(2026, 11, 31, 12);
+  const quarter = 15 * 60_000;
+  const times = [0, 1, 2, 3].map((i) => noon + i * quarter);
+  const draw = (values: (number | null)[], peak?: { at: number; value: number }, begun = false) =>
+    render(<LineChart label="CPU" at={times} averaged begun={begun} format={(v) => `${v}%`} series={[{ label: "CPU", color: 1, values, peak }]} />);
+
+  it("say they are, and the true peak where the line hides it", () => {
+    draw([10, 31, 10, 10], { at: noon + 20 * 60_000, value: 100 });
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe("CPU, in 15-minute averages: CPU now 10%, peak 100%");
+    expect(screen.getByRole("listitem").textContent).toBe("CPU10%peak 100% at 12:20 PM");
+    cleanup();
+    // One the line all but reaches is heard, and not written under it.
+    draw([10, 31, 10, 10], { at: noon + 20 * 60_000, value: 32 });
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain("peak 32%");
+    expect(screen.getByRole("listitem").textContent).toBe("CPU10%");
+  });
+
+  it("say of yesterday's that they were", () => {
+    const start = Date.UTC(2026, 11, 30, 23, 30);
+    const across = [0, 1, 2, 3].map((i) => start + i * quarter);
+    render(<LineChart label="CPU" at={across} averaged format={String} series={[{ label: "CPU", color: 1, values: [5, 5, 5, 5], peak: { at: start, value: 90 } }]} />);
+    expect(screen.getByText("Now").parentElement?.firstElementChild?.textContent).toBe("Yesterday 11:30 PM");
+    expect(screen.getByRole("listitem").textContent).toBe("CPU5peak 90 yesterday 11:30 PM");
+    fireEvent.keyDown(screen.getByRole("img"), { key: "Home" });
+    expect(screen.getByRole("status").textContent).toMatch(/^Yesterday 11:30 PM/);
+    fireEvent.keyDown(screen.getByRole("img"), { key: "End" });
+    expect(screen.getByRole("status").textContent).toMatch(/^12:15 AM/);
+  });
+
+  it("have a dot for a reading with none beside it", () => {
+    const dots = (container: HTMLElement) => container.querySelector("path[stroke-width='7']")!.getAttribute("d");
+    expect(dots(draw([null, 40, null, null], undefined, true).container)).toBe("M200.0,32.0h0");
+    cleanup();
+    expect(dots(draw([50, null, 40, null, 25, 25]).container)).toBe("M0.0,0.0h0M240.0,32.0h0");
+    cleanup();
+    draw([null, 40, null, null]);
+    expect(screen.getByText(/Collecting readings/)).toBeDefined();
+  });
+});
+
 describe("LineChart's times", () => {
   it("are in the viewer's zone, named once on the axis and on the readout", () => {
     zone.value = { timezone: "Asia/Tokyo", zoneTag: "Tokyo" };

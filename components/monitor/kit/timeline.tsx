@@ -6,13 +6,13 @@
 // arrow keys with every series' value at that moment, and says what it shows
 // to a screen reader.
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import type { History, HistoryRange } from "@/lib/monitor-history";
+import type { History, HistoryRange, Peak } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
 import { useMonitorIntegration } from "../actions";
 import { hasMoved } from "../glances";
 import { chartColor, type ChartColor } from "./charts";
 import { Section } from "./layout";
-import { clock } from "./time";
+import { clock, daysFrom } from "./time";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useRovingFocus } from "@/components/useRovingFocus";
 
@@ -21,8 +21,9 @@ import { useRovingFocus } from "@/components/useRovingFocus";
 // recorded, which is up to a minute or two old, and lagged the page's cards
 // after an action ("Waiting 3" beside a card saying 2, #868). Null where the
 // page knows there's none now, as for a disk that's asleep: the last reading
-// of a day's chart is up to three quarters of an hour old (#1444).
-export type TimeSeries = { label: string; color: ChartColor; values: (number | null)[]; now?: number | null };
+// of a day's chart is up to three quarters of an hour old (#1444). `peak`: its
+// highest reading, where the values are averages of them.
+export type TimeSeries = { label: string; color: ChartColor; values: (number | null)[]; now?: number | null; peak?: Peak };
 
 // A figure no longer recorded has none now (#1138): its last, however old,
 // read as the current one. A reading or two missed is only that.
@@ -83,6 +84,16 @@ function linePath(values: (number | null)[], [low, max]: [number, number]): stri
     pen = true;
   });
   return d;
+}
+
+// The readings with none on either side, each of them a dot, as a line needs
+// two: a disk awake for a quarter of an hour of the day (#1444).
+function lonePath(values: (number | null)[], scale: [number, number]): string {
+  const none = (i: number) => (values[i] ?? null) === null;
+  return linePath(
+    values.map((v, i) => (none(i - 1) && none(i + 1) ? v : null)),
+    scale
+  ).replace(/(?<=\d)(?=M|$)/g, "h0");
 }
 
 // The area under the first series, a run at a time.
@@ -181,10 +192,17 @@ export function LineChart({
   format,
   label,
   steps,
+  averaged = false,
+  begun = false,
 }: {
   at: number[];
   series: TimeSeries[];
   format: (v: number) => string;
+  // Each value is the average of a step's readings, and says so.
+  averaged?: boolean;
+  // The rest of what's recorded is under way, so one reading here is all there
+  // was, not the first.
+  begun?: boolean;
   // The values are bytes, shown in 1024 steps, seconds, shown as time, or
   // degrees, whose scale starts where they do.
   steps?: Steps;
@@ -205,7 +223,14 @@ export function LineChart({
   // The middle isn't said where the format would round it: a scale to 1 read
   // "1, 1, 0", and one to 0.5% "0.5%, 0.3%, 0".
   const middle = low > 0 || saysHalf(format(max / 2), format(max)) ? format((low + max) / 2) : "";
-  const peak = (s: TimeSeries) => Math.max(...s.values.filter((v): v is number => v !== null), s.now ?? 0, 0);
+  const drawn = (s: TimeSeries) => Math.max(...s.values.filter((v): v is number => v !== null), 0);
+  const peak = (s: TimeSeries) => Math.max(drawn(s), s.now ?? 0, s.peak?.value ?? 0);
+  // One the line falls short of by more than the eye takes for its height is
+  // said under it, with when it was.
+  const above = (s: TimeSeries) => (s.peak && s.peak.value - drawn(s) > 0.1 * (max - low) ? s.peak : null);
+  // "Yesterday 11:45 PM": just after midnight, a day's first half is
+  // yesterday's (#1444).
+  const yesterday = (t: number) => daysFrom(t, at[at.length - 1], timezone) < 0;
   const summary = series
     .map((s) => (latest(s) === null ? `${s.label}: ${s.values.some((v) => v !== null) ? `none now, peak ${format(peak(s))}` : "no readings"}` : `${s.label} now ${format(latest(s)!)}, peak ${format(peak(s))}`))
     .join("; ");
@@ -218,7 +243,7 @@ export function LineChart({
     setPointed({ i: Math.min(last, Math.max(0, to)), touch: false });
   };
 
-  if (points < 2) {
+  if (points < (begun ? 1 : 2)) {
     return (
       <p className="flex h-40 items-center justify-center px-6 text-center text-sm text-ink-50">
         Collecting readings. The chart fills in as CtrlCenter records one a minute.
@@ -241,7 +266,7 @@ export function LineChart({
         <div className="relative h-40 min-w-0 flex-1">
           <div
             role="img"
-            aria-label={`${label}: ${summary}`}
+            aria-label={`${label}${averaged ? ", in 15-minute averages" : ""}: ${summary}`}
             aria-describedby={hover !== null ? `${id}-tip` : undefined}
             tabIndex={0}
             {...pointing}
@@ -255,16 +280,10 @@ export function LineChart({
               {/* An area is an amount, and says so only from zero. */}
               {low === 0 && <path d={areaPath(series[0].values, max)} fill={chartColor(series[0].color)} opacity="0.12" />}
               {series.map((s) => (
-                <path
-                  key={s.label}
-                  d={linePath(s.values, [low, max])}
-                  fill="none"
-                  stroke={chartColor(s.color)}
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                />
+                <g key={s.label} fill="none" stroke={chartColor(s.color)} strokeLinejoin="round" strokeLinecap="round">
+                  <path d={linePath(s.values, [low, max])} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+                  <path d={lonePath(s.values, [low, max])} strokeWidth="7" vectorEffect="non-scaling-stroke" />
+                </g>
               ))}
             </svg>
           </div>
@@ -290,7 +309,10 @@ export function LineChart({
                 className={`pointer-events-none absolute top-0 z-10 min-w-36 rounded-lg border border-fg/10 bg-[var(--background)] px-3 py-2 text-xs shadow-lg ${side}`}
                 style={{ left: `${left}%` }}
               >
-                <p className="mb-1 font-medium text-ink-70">{clock(at[hover], timezone, zoneTag, timeFormat)}</p>
+                <p className="mb-1 font-medium text-ink-70">
+                  {yesterday(at[hover]) && "Yesterday "}
+                  {clock(at[hover], timezone, zoneTag, timeFormat)}
+                </p>
                 {series.map((s) => (
                   <p key={s.label} className="flex items-center gap-2 text-ink-60">
                     <span aria-hidden className="h-2 w-2 rounded-full forced-color-adjust-none" style={{ background: chartColor(s.color) }} />
@@ -303,10 +325,13 @@ export function LineChart({
           )}
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 pl-[4.25rem] text-[11px] text-ink-45">
-        <span>{clock(at[0], timezone, zoneTag, timeFormat)}</span>
+      <div className="grid grid-cols-[1fr_auto_1fr] gap-3 pl-[4.25rem] text-[11px] text-ink-45">
+        <span>
+          {yesterday(at[0]) && "Yesterday "}
+          <span className="whitespace-nowrap">{clock(at[0], timezone, zoneTag, timeFormat)}</span>
+        </span>
         <span>{clock(at[Math.floor(at.length / 2)], timezone, "", timeFormat)}</span>
-        <span>Now</span>
+        <span className="text-right">Now</span>
       </div>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 pl-[4.25rem] text-xs text-ink-60">
         {series.map((s) => (
@@ -314,6 +339,13 @@ export function LineChart({
             <span aria-hidden className="h-0.5 w-3 rounded-full forced-color-adjust-none" style={{ background: chartColor(s.color) }} />
             {s.label}
             {latest(s) !== null ? <span className="font-medium tabular-nums text-ink-85">{format(latest(s)!)}</span> : s.values.some((v) => v !== null) && <span>{" "}none now</span>}
+            {above(s) && (
+              <span className="text-ink-50">
+                peak {format(above(s)!.value)}
+                {yesterday(above(s)!.at) ? " yesterday " : " at "}
+                {clock(above(s)!.at, timezone, "", timeFormat)}
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -329,8 +361,8 @@ export type HistoryChart = {
   metrics: { key: string; label: string; color: ChartColor; now?: number | null; changed?: (values: number[]) => string | null }[];
   format: (v: number) => string;
   steps?: Steps;
-  // Drawn also when nothing on it moved, as how its lines stand to each other
-  // is what it's for.
+  // Drawn also when nothing on it moved, or it has one reading, as how its
+  // lines stand to each other is what it's for.
   always?: boolean;
   // A line under it.
   note?: string;
@@ -378,7 +410,7 @@ export function HistoryPanel({
   return (
     <Section
       title={title}
-      description={range === "hour" ? "The last hour, a reading a minute." : "The last 24 hours, in 15-minute steps."}
+      description={range === "hour" ? "The last hour, a reading a minute." : "The last 24 hours, each point the average of 15 minutes."}
       actions={
         <div role="group" aria-label="Time range" {...rangeRove.props} className="flex items-center gap-1 text-xs">
           {rangeRove.hint}
@@ -407,6 +439,7 @@ export function HistoryPanel({
 // Charts side by side where there's room for two, each under its title when
 // there's more than one. `titled`: under it even when it's alone.
 export function ChartGrid({ charts, history, titled = false }: { charts: HistoryChart[]; history: History | null; titled?: boolean }) {
+  const begun = Object.values(history?.series ?? {}).some((values) => values.filter((v) => v !== null).length > 1);
   return (
     <div className={`grid gap-x-8 gap-y-6 ${charts.length > 1 ? "lg:grid-cols-2" : ""}`}>
       {charts.map((c) => (
@@ -418,10 +451,13 @@ export function ChartGrid({ charts, history, titled = false }: { charts: History
               at={history.at}
               format={c.format}
               steps={c.steps}
+              averaged={history.range === "day"}
+              begun={begun && c.always}
               series={c.metrics.map((m) => ({
                 label: m.label,
                 color: m.color,
                 values: history.series[m.key] ?? history.at.map(() => null),
+                peak: history.peaks?.[m.key],
                 ...(m.now !== undefined ? { now: m.now } : {}),
               }))}
             />
@@ -450,7 +486,7 @@ export function MovingCharts({ charts }: { charts: (history: History | null) => 
       {(history, range) => {
         const all = charts(history);
         const values = ({ key }: Metric) => (history?.series[key] ?? []).filter((v): v is number => v !== null);
-        const recorded = all.filter((c) => c.metrics.some((m) => values(m).length > 1));
+        const recorded = all.filter((c) => c.metrics.some((m) => values(m).length > (c.always ? 0 : 1)));
         // None yet: one chart says they're being collected.
         if (!history || recorded.length === 0) return <ChartGrid charts={all.slice(0, 1)} history={history} />;
         const moving = recorded.filter((c) => c.always || c.metrics.some((m) => hasMoved(values(m))));

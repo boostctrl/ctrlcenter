@@ -29,6 +29,13 @@ describe("diskChart", () => {
     expect(same[0].note).toBe("The 5 hottest of 6 disks. The other stayed at 35°C.");
   });
 
+  it("knows the hottest by its readings, not by what they averaged", () => {
+    const names = [..."abcdef"];
+    const day = { ...history(Object.fromEntries(names.map((n) => [n, n === "f" ? [56, null, null] : [57, 57, 57]]))), peaks: { f: { at: 0, value: 68 } } };
+    expect(diskChart(names.map((n) => disk(n)), day)[0].metrics.map((m) => m.label)).toContain("F");
+    expect(diskChart(names.map((n) => disk(n)), { ...day, peaks: {} })[0].metrics.map((m) => m.label)).not.toContain("F");
+  });
+
   it("isn't there for a NAS that gives no temperatures, nor before what's recorded is", () => {
     expect(diskChart([disk("a"), disk("b")], history({ cpu: [1, 2, 3] }))).toEqual([]);
     expect(diskChart([disk("a", 40)], null)).toEqual([]);

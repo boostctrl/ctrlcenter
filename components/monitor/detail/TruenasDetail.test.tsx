@@ -41,15 +41,15 @@ describe("TruenasDetail", () => {
     it("are of its load, its memory and its disks, and say in words what hardly moved", async () => {
       const said = await charts({ used: [0.9, 0.906, 0.91], apps: [5, 5, 5], load: [1, 3, 2], services: [0.2, 0.22, 0.25], cache: [0.6, 0.55, 0.5], "disk-sda": [36, 37, 38], "disk-sdb": [39, 41, 40] }, { disks });
       expect(said).toEqual([
-        "Load average: Load average now 2.00, peak 3.00",
-        "Memory in use: Services now 25%, peak 25%; ZFS cache now 50%, peak 60%",
-        "Disk temperatures: sda now 39°C, peak 39°C; sdb now 40°C, peak 41°C",
+        "Load average, in 15-minute averages: Load average now 2.00, peak 3.00",
+        "Memory in use, in 15-minute averages: Services now 25%, peak 25%; ZFS cache now 50%, peak 60%",
+        "Disk temperatures, in 15-minute averages: sda now 39°C, peak 39°C; sdb now 40°C, peak 41°C",
       ]);
       expect(screen.getByRole("heading", { name: "Hardly moved in the last 24 hours" }).nextElementSibling?.textContent).toBe("Fullest pool90% to 91%");
     });
 
     it("leave out the disks of one that doesn't give their temperatures", async () => {
-      expect(await charts({ load: [1, 3, 2] }, { disks: disks.map((d) => ({ ...d, temperature: null })) })).toEqual(["Load average: Load average now 2.00, peak 3.00"]);
+      expect(await charts({ load: [1, 3, 2] }, { disks: disks.map((d) => ({ ...d, temperature: null })) })).toEqual(["Load average, in 15-minute averages: Load average now 2.00, peak 3.00"]);
     });
   });
 });

@@ -18,7 +18,8 @@ const degrees = (v: number) => `${Math.round(v)}°C`;
 export function diskChart(disks: Warm[], history: History | null): HistoryChart[] {
   const read = disks.flatMap((d) => {
     const values = (history?.series[d.metric] ?? []).filter((v): v is number => v !== null);
-    return values.length > 0 ? [{ ...d, low: Math.min(...values), peak: Math.max(...values, d.temperature ?? 0) }] : [];
+    const peak = Math.max(...values, d.temperature ?? 0, history?.peaks?.[d.metric]?.value ?? 0);
+    return values.length > 0 ? [{ ...d, low: Math.min(...values), peak }] : [];
   });
   if (read.length === 0) return [];
   const hottest = new Set([...read].sort((a, b) => b.peak - a.peak).slice(0, LINES));

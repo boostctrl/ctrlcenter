@@ -496,6 +496,8 @@ export function Integrations() {
           the like over the last hour or 24 hours, and the totals at the
           top show their trend. To read any moment, point at a chart, tap it
           or drag along it with a finger, or focus it and use the arrow keys.
+          Over 24 hours, each point is the average of 15 minutes, and where
+          that hides how high something went, its peak is under the chart.
         </P>
         <P>
           TrueNAS&apos;s and Unraid&apos;s pages chart how busy the NAS is, its

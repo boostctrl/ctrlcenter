@@ -193,13 +193,18 @@ export type History = {
   // there (null where nothing was recorded).
   at: number[];
   series: Record<string, (number | null)[]>;
+  // The day's highest reading of each metric, and when: averaged, two minutes
+  // at 100% were a peak of 31% (#1444).
+  peaks?: Record<string, Peak>;
 };
+export type Peak = { at: number; value: number };
 
 // An integration's readings over a range, as evenly spaced points: the last
 // hour minute by minute, the last day in 15-minute averages, but for the last
 // of them, which is the last reading: averaged, a line ended at 7 under a
 // figure of 45 (#1442). Gaps (the server was down, the service didn't answer)
-// stay null, so a chart breaks rather than drawing a line across them.
+// stay null, so a chart breaks rather than drawing a line across them. The day
+// has its readings' peaks beside them, which an average hides.
 export function historyOf(id: string, range: HistoryRange, now = Date.now()): History {
   const step = range === "hour" ? MINUTE : 15 * MINUTE;
   const count = range === "hour" ? 60 : 96;
@@ -209,11 +214,13 @@ export function historyOf(id: string, range: HistoryRange, now = Date.now()): Hi
   const readings = (state.series.get(id)?.readings ?? []).filter((r) => r.at >= start);
   const keys = [...new Set(readings.flatMap((r) => Object.keys(r.values)))];
   const series: History["series"] = {};
+  const peaks: Record<string, Peak> = {};
   for (const key of keys) {
     const buckets: number[][] = at.map(() => []);
     for (const r of readings) {
       const v = r.values[key];
       if (!finite(v)) continue;
+      if (!peaks[key] || v > peaks[key].value) peaks[key] = { at: r.at, value: v };
       const i = Math.floor((r.at - start) / step);
       if (i >= 0 && i < count) buckets[i].push(v);
     }
@@ -221,7 +228,7 @@ export function historyOf(id: string, range: HistoryRange, now = Date.now()): Hi
     // To six digits, as the spool has them: an average of fifteen took twenty.
     series[key] = buckets.map((b, i) => (b.length === 0 ? null : i === last ? b[b.length - 1] : Number((sum(b) / b.length).toPrecision(6))));
   }
-  return { range, at, series };
+  return range === "day" ? { range, at, series, peaks } : { range, at, series };
 }
 
 // One metric's last day as a card's small line (#1441): half an hour to a
