@@ -23,7 +23,9 @@ import type { GroupsState } from "../useGroups";
 import type { ItemsState } from "../useAdminData";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
+import { appForm } from "../editor/itemForm";
 import { useItemEditor } from "../editor/useItemEditor";
+import { useSharedItem } from "../editor/useSharedItem";
 import { useOnBoards } from "../editor/useOnBoards";
 import { useLiveAppStatuses } from "./useAppStatuses";
 import { BulkBar, useBulkSelect } from "../bulk";
@@ -34,6 +36,7 @@ import { AppDetails, AppMonitoring, AppWake } from "./AppPanes";
 import AppFiguresPane from "./AppFiguresPane";
 import { BLANK_APP, appPayload, appSummaries, draftOfApp, draftOfFound, isBare, stateWord, tagsOf, validateApp, whereabouts, type AppDraft } from "./appDraft";
 import FoundCard from "./FoundCard";
+import { APP_FIELDS } from "@/lib/item-merge";
 import { useRovingFocus } from "@/components/useRovingFocus";
 import { isAdded, type FoundService } from "@/lib/discovery";
 
@@ -43,6 +46,8 @@ import { isAdded, type FoundService } from "@/lib/discovery";
 // frame's (AdminContext), so they outlast this page.
 
 const NO_GROUP = "\u0000none";
+// What's sent of an app that's there already.
+const appSent = (d: AppDraft) => appPayload(d, true);
 const APP_NOUNS = { one: "app", many: "apps" };
 
 // Whether an app has per-check overrides, which is when its editor opens
@@ -95,7 +100,7 @@ export default function AppsManager({
   initialFilter?: string;
 }) {
   const { apps, setApps } = items;
-  const { groups, setGroups, refresh: refreshGroups } = groupsState;
+  const { groups, setGroups } = groupsState;
   const toast = useToast();
   const confirm = useConfirm();
   const placement = useOnBoards("apps", { boards, widgets, groups });
@@ -111,29 +116,19 @@ export default function AppsManager({
   // or another editor opens.
   const fromFound = useRef<{ f: FoundService; added: () => void } | null>(null);
 
-  async function send(url: string, method: "PUT" | "POST", d: AppDraft, keepalive?: boolean): Promise<AppItem> {
-    let res: Response;
-    try {
-      res = await fetchWithReauth(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(appPayload(d, method === "PUT")),
-        keepalive,
-      });
-    } catch {
-      throw new Error("the server couldn't be reached.");
-    }
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      throw new Error(apiErrorMessage(data, "the server turned it down."));
-    }
-    const saved = (await res.json()) as AppItem;
-    // Naming a group that didn't exist created it server-side.
-    if (saved.group && !groups.some((g) => g.id === saved.group)) void refreshGroups();
-    return saved;
-  }
+  const choices = useMemo(() => tileChoices(integrations), [integrations]);
+  const shared = useSharedItem<AppItem, AppDraft>({
+    url: "/api/apps",
+    list: apps,
+    setList: setApps,
+    fields: APP_FIELDS,
+    form: useMemo(() => appForm(choices), [choices]),
+    draftOf: draftOfApp,
+    sent: appSent,
+    groupsState,
+  });
 
-  const editor = useItemEditor<AppDraft>({
+  const editor = useItemEditor<AppDraft, AppItem>({
     basePath: "/admin/apps",
     initialEdit,
     initialSection,
@@ -143,20 +138,21 @@ export default function AppsManager({
       const app = apps.find((a) => a.id === target.id);
       return app ? draftOfApp(app, groups) : null;
     },
-    stored: (d) => appPayload(d, true),
+    stored: appSent,
+    shared,
     validate: validateApp,
     askedOn: (d) => (!d.name.trim() || (!d.url.trim() && d.checkType !== "push") ? "details" : null),
     save: async (id, d, opts) => {
-      const saved = await send(`/api/apps/${id}`, "PUT", d, opts?.keepalive);
       const before = apps.find((a) => a.id === id);
-      setApps((prev) => prev.map((a) => (a.id === id ? saved : a)));
+      const saved = await shared.save(id, d, opts);
       // A change to how it's checked: the state shown was the old check's
       // (#895), so it waits for, and fetches, the new one's.
       if (before && checkSignature(before) !== checkSignature(saved)) recheck(id);
+      return saved;
     },
     add: async (typed) => {
       const d = await withOwnIcon(typed);
-      const saved = await send("/api/apps", "POST", d);
+      const saved = await shared.add(appPayload(d, false));
       setApps((prev) => [...prev, saved]);
       setPinned(saved.id);
       // An ignored service, opened from the ignored list and saved as itself,
@@ -190,7 +186,7 @@ export default function AppsManager({
   async function addFound(f: FoundService) {
     try {
       const d = draftOfFound(f);
-      const saved = await send("/api/apps", "POST", d);
+      const saved = await shared.add(appPayload(d, false));
       setApps((prev) => [...prev, saved]);
       setPinned(saved.id);
       placement.added(`Added ${saved.name}`, saved, d.groupName.trim());
@@ -315,7 +311,6 @@ export default function AppsManager({
   // Rows can be dragged when the list is whole and nothing is being edited.
   const canDrag = !filtering && !editing && !selecting;
 
-  const choices = useMemo(() => tileChoices(integrations), [integrations]);
   const openApp = openId ? apps.find((a) => a.id === openId) : undefined;
   const set = editor.update;
 
@@ -348,6 +343,7 @@ export default function AppsManager({
         listName="Apps"
         noun="app"
         state={state}
+        elsewhere={editor.elsewhere}
         adding={editor.adding}
         section={editor.section || "details"}
         onSection={editor.setSection}

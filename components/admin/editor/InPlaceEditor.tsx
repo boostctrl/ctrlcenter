@@ -4,8 +4,10 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Reac
 import { buttonClasses } from "@/lib/buttons";
 import { useClearOfFocus } from "@/components/useClearOfFocus";
 import AsideStrip from "./AsideStrip";
+import ElsewhereBar from "./ElsewhereBar";
 import { useEscapeAround } from "@/components/useEscapeAround";
 import { NOT_ADDED, saveLine, type EditorState } from "./editorMachine";
+import type { Elsewhere } from "./useItemEditor";
 
 // The editor a row opens into, in place (#585): a header (what is open and
 // how it stands), its sections down the left with a line each on what they
@@ -40,6 +42,9 @@ const isLineField = (t: EventTarget | null): boolean =>
 // bottom bar, as the theme builder's strip of changes is.
 export const STUCK = "sticky bottom-0 z-10 max-md:bottom-[calc(3.625rem+max(0.375rem,env(safe-area-inset-bottom)))]";
 
+// A question in the footer's place.
+const QUESTION = "rounded-b-[inherit] border-t border-status-warning/40 bg-[color-mix(in_srgb,var(--status-warning)_10%,var(--background))] px-4 py-3 sm:px-5";
+
 // Save now, which a save turns off: with the keyboard on it, it says so and
 // stays where it is, as one that's disabled drops the focus to the page.
 function SaveNow({ off, onSave }: { off: boolean; onSave: () => void }) {
@@ -72,6 +77,7 @@ export default function InPlaceEditor({
   section,
   onSection,
   state,
+  elsewhere = null,
   adding,
   noun,
   addLabel,
@@ -100,6 +106,8 @@ export default function InPlaceEditor({
   section: string;
   onSection: (id: string) => void;
   state: EditorState;
+  // What was done to the item elsewhere meanwhile, to be answered (#1529).
+  elsewhere?: Elsewhere | null;
   adding: boolean;
   // "app", "bookmark": for the Add button, unless `addLabel` names it
   // ("Connect").
@@ -146,12 +154,15 @@ export default function InPlaceEditor({
   // next Tab started again from the top (#794). It goes to the question's
   // first button, and once that's answered by keeping on, back to the
   // button that asked to leave. Only when it fell: Escape in a field, or
-  // the header's Close, leaves it where it is.
-  const asking = state.asking !== null;
+  // the header's Close, leaves it where it is. The same for the question about
+  // what was changed elsewhere, which comes as somebody types.
+  const asking = state.asking ? "leave" : elsewhere ? "elsewhere" : null;
   const addable = isNew && state.asking?.reason === NOT_ADDED;
   const bar = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
-  useClearOfFocus(bar, asking);
+  const elsewhereBar = useRef<HTMLDivElement>(null);
+  useClearOfFocus(bar, asking === "leave");
+  useClearOfFocus(elsewhereBar, asking === "elsewhere");
   useClearOfFocus(footer, wrong && !asking);
   const wasAsking = useRef(asking);
   useLayoutEffect(() => {
@@ -160,7 +171,7 @@ export default function InPlaceEditor({
     const active = document.activeElement;
     if (active && active !== document.body) return;
     const to = asking
-      ? bar.current?.querySelector<HTMLElement>("button")
+      ? (asking === "leave" ? bar : elsewhereBar).current?.querySelector<HTMLElement>("button")
       : footer.current?.querySelector<HTMLElement>("[data-editor-leave]");
     to?.focus();
   }, [asking]);
@@ -319,7 +330,7 @@ export default function InPlaceEditor({
           ref={bar}
           role="group"
           aria-label={isNew ? "Not added yet" : "Changes that can't be saved"}
-          className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-[inherit] border-t border-status-warning/40 bg-[color-mix(in_srgb,var(--status-warning)_10%,var(--background))] px-4 py-3 sm:px-5 ${STUCK}`}
+          className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${QUESTION} ${STUCK}`}
         >
           {/* A new one has nothing saved to change: it isn't added yet, or
               can't be, and says why (#1116's try-out: "has changes that
@@ -346,6 +357,15 @@ export default function InPlaceEditor({
             </button>
           )}
         </div>
+      ) : elsewhere ? (
+        <ElsewhereBar
+          ref={elsewhereBar}
+          title={title}
+          elsewhere={elsewhere}
+          error={state.error}
+          saving={state.save === "saving"}
+          className={`${QUESTION} ${STUCK}`}
+        />
       ) : (
         <div ref={footer} className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3 sm:px-5 ${wrong ? `glass-card-solid rounded-b-[inherit] ${STUCK}` : ""}`}>
           {/* Away on a phone while the rest is stuck there, which leaves the

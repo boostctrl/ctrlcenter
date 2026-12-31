@@ -254,4 +254,30 @@ describe("the in-place editor's rules (#585)", () => {
     expect(out.effects).toEqual([]);
     expect(run([{ type: "rechecked", held: "x" }]).state.held).toBeNull();
   });
+
+  // #1529: the item was changed or deleted elsewhere while it was open.
+  it("stays on a save refused for a change made elsewhere, and asks before it's left unanswered", () => {
+    const asked = run([leave(open(item("a"))), edited(), leave(CLOSE), { type: "saveStarted" }, { type: "elsewhere", what: "changed" }]);
+    expect(asked.state).toMatchObject({ open: item("a"), dirty: true, save: "idle", pending: null, asking: null, elsewhere: "changed" });
+    const left = run([leave(CLOSE)], asked.state);
+    expect(left.effects).toEqual([]);
+    expect(left.state.asking).toEqual({ leave: CLOSE, reason: "It was changed elsewhere meanwhile." });
+    expect(run([{ type: "answered", dirty: false, invalid: null, held: null }], left.state).state).toMatchObject({ dirty: false, asking: null, elsewhere: null });
+    // Changed back by hand, there's nothing left to ask.
+    expect(run([{ type: "edited", dirty: false, invalid: null }], asked.state).state.elsewhere).toBeNull();
+  });
+
+  it("closes on an item deleted elsewhere as on one that's gone", () => {
+    const gone = run([leave(open(item("a"))), edited(), { type: "saveStarted" }, { type: "elsewhere", what: "gone" }]).state;
+    expect(run([{ type: "edited", dirty: false, invalid: null }], gone).state.elsewhere).toBe("gone");
+    const out = run([leave(CLOSE), { type: "discard" }], gone);
+    expect(out.state.open).toBeNull();
+    expect(performed(out.effects)).toEqual([{ type: "perform", leave: CLOSE, closed: item("a"), changed: false, gone: true }]);
+  });
+
+  it("says a save brought in what was changed elsewhere, till the next one", () => {
+    const saved: EditorEvent[] = [edited(), { type: "saveStarted" }, { type: "saveSucceeded", dirty: false, also: true }];
+    expect(saveLine(run([leave(open(item("a"))), ...saved]).state).text).toBe("Saved. This was changed elsewhere too, and that change is here now");
+    expect(saveLine(run([leave(open(item("a"))), ...saved, edited(), { type: "saveStarted" }, { type: "saveSucceeded", dirty: false }]).state).text).toBe("Saved");
+  });
 });

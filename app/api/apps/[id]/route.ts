@@ -4,6 +4,10 @@ import { updateApp, deleteApp } from "@/lib/config";
 import { itemMutationErrorResponse } from "@/lib/api-errors";
 import { appUpdateSchema } from "@/lib/schema";
 
+// Change some of its fields. With `was`, the item as the sender had it, only
+// those it changed are (#1529): one changed elsewhere since stays, and one
+// changed in both places is a 409, with what's stored. One that has been
+// deleted since is a 404, or with `restoreAt` is added again there.
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -18,7 +22,8 @@ export async function PUT(
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
   try {
-    const app = await updateApp(id, parsed.data);
+    const { was, restoreAt, ...change } = parsed.data;
+    const app = await updateApp(id, change, { was, restoreAt });
     return NextResponse.json(app);
   } catch (error) {
     return itemMutationErrorResponse(error);

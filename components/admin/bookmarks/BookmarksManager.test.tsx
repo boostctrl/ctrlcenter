@@ -45,6 +45,8 @@ const mount = (props: Props = {}) =>
   );
 
 let sent: { url: string; method: string; body: Record<string, unknown> }[];
+// What the server answers a change with, where it isn't the bookmark as saved.
+let refusal: Response | null;
 const groupOf = (name: unknown) => GROUPS.find((g) => g.name === name)?.id ?? "g_new";
 // Every row's name, top to bottom, with the group headings between them.
 const outline = () =>
@@ -54,6 +56,7 @@ const outline = () =>
 
 beforeEach(() => {
   sent = [];
+  refusal = null;
   // jsdom has no decode(): each icon loads.
   Object.defineProperty(HTMLImageElement.prototype, "decode", { value: () => Promise.resolve(), configurable: true });
   window.history.replaceState(null, "", "/admin/bookmarks");
@@ -68,8 +71,14 @@ beforeEach(() => {
       // rests, which a busy machine reaches before the test's next step.
       if (url === "/api/setup/icons") return Response.json({ icons: body.names.map((name: string) => (name === "GitHub" ? "github" : "")) });
       sent.push({ url, method, body });
+      if (refusal) {
+        const answer = refusal;
+        refusal = null;
+        return answer;
+      }
       const id = url === "/api/bookmarks" ? "new1" : url.split("/").pop()!;
-      return Response.json({ id, name: body.name, url: body.url, icon: "", private: false, group: groupOf(body.groupName) });
+      const { was, groupName, ...changed } = body;
+      return Response.json({ icon: "", private: false, ...was, ...changed, id, ...(groupName !== undefined && { group: groupOf(groupName) }) });
     })
   );
 });
@@ -170,6 +179,45 @@ describe("Bookmarks: editing in place (#585)", () => {
     // Among News in the list's own order, which a change of group leaves alone.
     expect(outline()).toEqual(["# Shopping", "Amazon", "# News", "eBay", "BBC"]);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit eBay" }));
+  });
+
+  // #1529
+  it("asks which address to keep when it was changed elsewhere too", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit eBay" }));
+    const editor = screen.getByRole("region", { name: "Edit eBay" });
+    refusal = Response.json({ error: "Changed elsewhere", changed: ["url"], now: { ...START[1], name: "Auctions", url: "https://ebay.example.net" } }, { status: 409 });
+    const address = within(editor).getByLabelText<HTMLInputElement>(/^URL/);
+    await user.clear(address);
+    await user.type(address, "https://ebay.example.org");
+    await user.tab();
+    const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
+    expect(alert.textContent).toContain("URLNewer:https://ebay.example.netYours:https://ebay.example.org");
+    await user.click(within(editor).getByRole("button", { name: "Keep mine" }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].body).toEqual({ url: "https://ebay.example.org", was: expect.objectContaining({ name: "Auctions", url: "https://ebay.example.net" }) });
+    await waitFor(() => expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("Auctions"));
+  });
+
+  it("offers to add one that was deleted elsewhere again, or takes it off the list", async () => {
+    const user = userEvent.setup();
+    mount();
+    for (const button of ["Add it again", "Leave it deleted"]) {
+      await user.click(screen.getByRole("button", { name: "Edit eBay" }));
+      const editor = screen.getByRole("region", { name: "Edit eBay" });
+      refusal = Response.json({ error: "Bookmark not found" }, { status: 404 });
+      await user.selectOptions(within(editor).getByLabelText("Group"), button === "Add it again" ? "News" : "Shopping");
+      const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
+      expect(alert.textContent).toBe("eBay was deleted elsewhere meanwhile, so your change isn't saved.");
+      await user.click(within(editor).getByRole("button", { name: button }));
+      if (button !== "Add it again") continue;
+      await within(editor).findByText("Saved");
+      expect(sent.at(-1)).toMatchObject({ method: "PUT", url: "/api/bookmarks/ebay", body: { name: "eBay", groupName: "News", was: { id: "ebay" }, restoreAt: 1 } });
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(outline()).toEqual(["# Shopping", "Amazon", "# News", "eBay", "BBC"]));
+    }
+    expect(outline()).toEqual(["# Shopping", "Amazon", "# News", "BBC"]);
   });
 
   it("moves a bookmark within its group from the row menu", async () => {

@@ -1,0 +1,106 @@
+// Two people editing one item (#1529): what an open editor does with what was
+// changed elsewhere since. The server says which fields both changed
+// (lib/item-merge.ts); these put what's stored into the draft around what was
+// changed here. Plain functions, tested without a browser.
+import { sameField, type Fields, type ItemField } from "@/lib/item-merge";
+import { valueText } from "@/lib/same-value";
+
+// A save refused as a field it changes was changed elsewhere too: which, and
+// the item as it's stored.
+export class ChangedElsewhere<T> extends Error {
+  constructor(
+    readonly fields: readonly string[],
+    readonly now: T
+  ) {
+    super("It was changed elsewhere meanwhile.");
+  }
+}
+
+// A save of an item that has been deleted.
+export class GoneElsewhere extends Error {
+  constructor() {
+    super("It was deleted elsewhere meanwhile.");
+  }
+}
+
+// A field as the form has it: what it's called there, what of the draft it is,
+// and its value in words.
+export type FormField<D> = {
+  label: string;
+  holds: readonly (keyof D)[];
+  says: (d: D) => string;
+  // The value is an icon's, to be drawn too.
+  icon?: true;
+};
+
+// What the editor needs to know of an item others can change meanwhile.
+export type Shared<T, D> = {
+  fields: Fields;
+  form: Record<string, FormField<D>>;
+  draftOf: (item: T) => D;
+  // What's sent of a draft, by the fields' own keys.
+  sent: (d: D) => Record<string, unknown>;
+};
+
+// The item a draft was made from, and the draft as it was then.
+export type Base<T, D> = { item: T; draft: D };
+
+// How a form sends an item's group: by its name.
+const asSent = (key: string) => (key === "group" ? "groupName" : key);
+
+const pick = (from: object, keys: readonly PropertyKey[]) => Object.fromEntries(keys.map((k) => [k, (from as Record<PropertyKey, unknown>)[k]]));
+const same = <T, D>(s: Shared<T, D>, f: ItemField, a: D, b: D): boolean => {
+  const of = (d: D) => valueText(pick(s.sent(d), f.keys.map(asSent)));
+  return of(a) === of(b);
+};
+const holds = <T, D>(s: Shared<T, D>, f: ItemField, from: D) => pick(from as object, s.form[f.id]?.holds ?? []);
+
+// Only what was changed here, to be sent.
+export function changesIn<T, D>(s: Shared<T, D>, draft: D, before: D): Record<string, unknown> {
+  const was = s.sent(before);
+  return Object.fromEntries(Object.entries(s.sent(draft)).filter(([k, v]) => valueText(v) !== valueText(was[k])));
+}
+
+// The fields to ask about: those a save was refused for, and any changed here
+// since that were changed there too.
+export function askedAbout<T, D>(s: Shared<T, D>, base: Base<T, D>, draft: D, refused: ChangedElsewhere<T>): string[] {
+  const now = s.draftOf(refused.now);
+  return s.fields
+    .filter((f) => refused.fields.includes(f.id) || (!sameField(f, base.item as object, refused.now as object) && !same(s, f, draft, base.draft) && !same(s, f, draft, now)))
+    .map((f) => f.id);
+}
+
+// Saved: `now` is the item as it's stored, and `sent` the draft that was saved,
+// which may have been changed since. A field that was changed elsewhere comes
+// into the draft, but for one that was changed here meanwhile: that's still
+// made from what it was, so the next save asks.
+export function afterSave<T, D>(s: Shared<T, D>, base: Base<T, D>, sent: D, draft: D, now: T): { base: Base<T, D>; draft: D; taken: boolean } {
+  const stored = s.draftOf(now);
+  let next = draft;
+  const made = { item: { ...(now as object) }, draft: { ...(sent as object) } };
+  let taken = false;
+  for (const f of s.fields) {
+    if (sameField(f, base.item as object, now as object) || !same(s, f, sent, base.draft)) continue;
+    if (same(s, f, draft, sent)) {
+      next = { ...next, ...holds(s, f, stored) };
+      Object.assign(made.draft, holds(s, f, stored));
+      taken = true;
+    } else {
+      Object.assign(made.item, pick(base.item as object, f.keys));
+      Object.assign(made.draft, holds(s, f, base.draft));
+    }
+  }
+  return { base: { item: made.item as T, draft: made.draft as D }, draft: next, taken };
+}
+
+// Answered: the draft with what's stored now around what was changed here, and
+// of the fields asked about, `keep`'s.
+export function answered<T, D>(s: Shared<T, D>, base: Base<T, D>, draft: D, now: T, asked: readonly string[], keep: "mine" | "newer"): { base: Base<T, D>; draft: D } {
+  const stored = s.draftOf(now);
+  let next = draft;
+  for (const f of s.fields) {
+    const mine = asked.includes(f.id) ? keep === "mine" : !same(s, f, draft, base.draft);
+    if (!mine) next = { ...next, ...holds(s, f, stored) };
+  }
+  return { base: { item: now, draft: stored }, draft: next };
+}

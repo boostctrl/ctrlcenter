@@ -125,6 +125,7 @@ here.
 - **A board you're editing while CtrlCenter updates stays open** (#1468): a card's settings, opened for the first time then, took the whole page to an error that *Try again* didn't clear.
 - **Closing a dialog keeps your place with the keyboard**: after *Confirm it's you*, a password's or a calendar entry's, the focus went to the top of the page.
 - **By keyboard on a phone, the row you're on stays in sight** (#1527), where a message at the foot of the page could cover it.
+- **Saving an app or a bookmark no longer undoes what somebody else changed in it** (#1529) since you opened it. Where you both changed the same field, the editor shows both and you choose, and one that was deleted meanwhile can be added again.
 
 ### Security
 

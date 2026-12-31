@@ -39,6 +39,12 @@ export type EditorState = {
   // that saves once it's left: half an address was checked, and read as down
   // (#1474).
   typing: boolean;
+  // The item isn't as this editor has it (#1529): a field changed here was
+  // changed elsewhere too, or the item was deleted there. Nothing's saved
+  // till that's answered.
+  elsewhere: "changed" | "gone" | null;
+  // What was changed elsewhere came in with the last save, and is said so.
+  also: boolean;
 };
 
 export type EditorEvent =
@@ -57,10 +63,14 @@ export type EditorEvent =
   // `dirty` is whether the draft moved on while the save was out, and
   // `held` whether that waits for an explicit save, measured against what
   // was just stored.
-  | { type: "saveSucceeded"; dirty: boolean; held?: string | null }
+  | { type: "saveSucceeded"; dirty: boolean; held?: string | null; also?: boolean }
   // `dirty` as for saveSucceeded: a failure of a draft since changed;
   // `held` as for saveSucceeded.
   | { type: "saveFailed"; message: string; dirty?: boolean; held?: string | null }
+  // A save refused, as the item was changed or deleted elsewhere.
+  | { type: "elsewhere"; what: "changed" | "gone" }
+  // One of the two was chosen.
+  | { type: "answered"; dirty: boolean; invalid: string | null; held: string | null }
   // A new item was added and its editor is done.
   | { type: "added" }
   | { type: "keepEditing" }
@@ -70,8 +80,9 @@ export type EditorEffect =
   // Save the draft now, without waiting out the debounce.
   | { type: "flush" }
   // The editor let go of `closed` (null when nothing was open): carry out the
-  // leave. `changed` is whether anything was stored while it was open.
-  | { type: "perform"; leave: Leave; closed: Target | null; changed: boolean };
+  // leave. `changed` is whether anything was stored while it was open, and
+  // `gone` that it has been deleted.
+  | { type: "perform"; leave: Leave; closed: Target | null; changed: boolean; gone?: true };
 
 export const CLOSED: EditorState = {
   open: null,
@@ -85,6 +96,8 @@ export const CLOSED: EditorState = {
   tried: false,
   held: null,
   typing: false,
+  elsewhere: null,
+  also: false,
 };
 
 const opened = (target: Target): EditorState => ({ ...CLOSED, open: target });
@@ -99,13 +112,16 @@ export const sameTarget = (a: Target | null, b: Target | null): boolean =>
 // What a new item's editor says when it is left with something in it.
 export const NOT_ADDED = "It hasn't been added yet.";
 
+// Why nothing is saved for now.
+const ELSEWHERE = { changed: "It was changed elsewhere meanwhile.", gone: "It was deleted elsewhere meanwhile." };
+
 // The state after a leave is carried out: closed, or open on the next item.
 function after(leave: Leave): EditorState {
   return leave.to === "open" ? opened(leave.target) : CLOSED;
 }
 
 function perform(state: EditorState, leave: Leave): [EditorState, EditorEffect[]] {
-  return [after(leave), [{ type: "perform", leave, closed: state.open, changed: state.changed }]];
+  return [after(leave), [{ type: "perform", leave, closed: state.open, changed: state.changed, ...(state.elsewhere === "gone" && { gone: true }) }]];
 }
 
 export function reduce(state: EditorState, event: EditorEvent): [EditorState, EditorEffect[]] {
@@ -121,6 +137,7 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
       // A new item is only ever added by hand; a draft that isn't valid, or
       // whose last save failed and hasn't changed since, can't be stored.
       if (state.open.kind === "new") return [{ ...state, asking: { leave, reason: state.invalid ?? NOT_ADDED } }, []];
+      if (state.elsewhere) return [{ ...state, asking: { leave, reason: ELSEWHERE[state.elsewhere] } }, []];
       if (state.invalid) return [{ ...state, asking: { leave, reason: state.invalid } }, []];
       // Rule 2: save what is pending, then go.
       return [{ ...state, pending: leave, asking: null }, [{ type: "flush" }]];
@@ -142,6 +159,7 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
           // nothing to ask about leaving (#975's Put back the key before).
           // A new one's says what it's short of now, as Add is offered there.
           asking: !event.dirty ? null : state.asking && state.open.kind === "new" ? { ...state.asking, reason: event.invalid ?? NOT_ADDED } : state.asking,
+          elsewhere: event.dirty || state.elsewhere === "gone" ? state.elsewhere : null,
         },
         [],
       ];
@@ -161,7 +179,7 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
     }
     case "saveSucceeded": {
       if (!state.open) return [state, []];
-      const next: EditorState = { ...state, save: "saved", error: null, dirty: event.dirty, held: event.held ?? null, changed: true };
+      const next: EditorState = { ...state, save: "saved", error: null, dirty: event.dirty, held: event.held ?? null, changed: true, elsewhere: null, also: event.also ?? false };
       // Saved while a question about leaving was up (#975's Save it
       // anyway): what it asked about is stored, so it goes. The editor
       // stays, as the admin answered by saving, not by leaving; its Discard
@@ -193,6 +211,10 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
       const next: EditorState = { ...state, save: "error", error: why, pending: null, held: event.held ?? null };
       return state.pending ? [{ ...next, asking: { leave: state.pending, reason: why } }, []] : [next, []];
     }
+    case "elsewhere":
+      return state.open ? [{ ...state, save: "idle", error: null, pending: null, held: null, elsewhere: event.what }, []] : [state, []];
+    case "answered":
+      return state.open ? [{ ...state, save: "idle", error: null, asking: null, elsewhere: null, dirty: event.dirty, invalid: event.invalid, held: event.held }, []] : [state, []];
     case "added":
       return state.open?.kind === "new" ? perform({ ...state, changed: true }, state.pending ?? { to: "close" }) : [state, []];
     case "keepEditing":
@@ -215,6 +237,6 @@ export function saveLine(state: EditorState): { text: string; tone: "quiet" | "o
   if (state.save === "error") return { text: `Couldn't save: ${state.error ?? "Try again in a moment."}`, tone: "down" };
   if (state.dirty && state.held) return { text: state.held, tone: "warn" };
   if (state.dirty) return { text: state.typing ? "Saves once you leave the field" : "Saving…", tone: "quiet" };
-  if (state.save === "saved") return { text: "Saved", tone: "ok" };
+  if (state.save === "saved") return { text: state.also ? "Saved. This was changed elsewhere too, and that change is here now" : "Saved", tone: "ok" };
   return { text: "Changes save as you make them", tone: "quiet" };
 }

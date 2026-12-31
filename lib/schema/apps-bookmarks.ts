@@ -262,6 +262,16 @@ export const bookmarkInputSchema = z
   })
   .transform(membersByDefault);
 
+// Two people changing one item (#1529): `was`, the item as whoever sends this
+// had it, as GET gives it, so that a field changed elsewhere since isn't put
+// back; and `restoreAt`, where in the list to add it again if it has been
+// deleted meanwhile. Neither is an item's own, nor checked as one: what it was
+// may be what's being put right.
+const sentFrom = {
+  was: z.record(z.string(), z.unknown()).optional(),
+  restoreAt: z.number().int().min(0).optional(),
+};
+
 export const appUpdateSchema = z.object({
   name: z.string().min(1).optional(),
   subtitle: z.string().optional(),
@@ -293,6 +303,7 @@ export const appUpdateSchema = z.object({
   integration: integrationRef.nullable().optional(),
   figures: figuresInput.nullable().optional(),
   figuresFor: z.enum(CARD_AUDIENCES).nullable().optional(),
+  ...sentFrom,
 });
 
 export const bookmarkUpdateSchema = z.object({
@@ -302,6 +313,7 @@ export const bookmarkUpdateSchema = z.object({
   icon: z.string().optional(),
   private: z.boolean().optional(),
   audience: audienceInputSchema.nullable().optional(),
+  ...sentFrom,
 });
 
 // Undo a delete (#307): put the deleted row back whole — same id, so status

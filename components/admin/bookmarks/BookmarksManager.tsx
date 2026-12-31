@@ -8,6 +8,7 @@ import Icon from "@/components/Icon";
 import { RenameButton, RenameField } from "@/components/InlineRename";
 import { focusWhereLost } from "@/components/focusWhereLost";
 import { buttonClasses } from "@/lib/buttons";
+import { BOOKMARK_FIELDS } from "@/lib/item-merge";
 import { withHttpScheme } from "@/lib/urls";
 import { DragGrip, MoveButtons, NoCardChip, TextField, controlClasses } from "../ui";
 import { useReorder, dropIndicatorClass, reorder } from "../useReorder";
@@ -22,7 +23,9 @@ import IconField from "../IconField";
 import { withOwnIcon } from "../ownIcon";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
+import { BOOKMARK_FORM } from "../editor/itemForm";
 import { useItemEditor } from "../editor/useItemEditor";
+import { useSharedItem } from "../editor/useSharedItem";
 import { useOnBoards } from "../editor/useOnBoards";
 import { AddressField, GroupField, VisibilityFields } from "../editor/fields";
 import { finds, visibilityOf, visibilitySummary } from "../editor/visibility";
@@ -66,34 +69,23 @@ export default function BookmarksManager({
   initialFilter?: string;
 }) {
   const { bookmarks, setBookmarks } = items;
-  const { groups, setGroups, refresh: refreshGroups, save: saveGroups } = groupsState;
+  const { groups, setGroups, save: saveGroups } = groupsState;
   // Which group heading is showing its inline rename field, by id.
   const [renamingGroup, setRenamingGroup] = useState<string | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
   const placement = useOnBoards("bookmarks", { boards, widgets, groups });
 
-  async function send(url: string, method: "PUT" | "POST", d: BookmarkDraft, keepalive?: boolean): Promise<BookmarkItem> {
-    let res: Response;
-    try {
-      res = await fetchWithReauth(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bookmarkPayload(d)),
-        keepalive,
-      });
-    } catch {
-      throw new Error("the server couldn't be reached.");
-    }
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      throw new Error(apiErrorMessage(data, "the server turned it down."));
-    }
-    const saved = (await res.json()) as BookmarkItem;
-    // Naming a group that didn't exist created it server-side.
-    if (!groups.some((g) => g.id === saved.group)) void refreshGroups();
-    return saved;
-  }
+  const shared = useSharedItem<BookmarkItem, BookmarkDraft>({
+    url: "/api/bookmarks",
+    list: bookmarks,
+    setList: setBookmarks,
+    fields: BOOKMARK_FIELDS,
+    form: BOOKMARK_FORM,
+    draftOf: draftOfBookmark,
+    sent: bookmarkPayload,
+    groupsState,
+  });
 
   // The group the open bookmark was under when its editor opened. The editor
   // stays there while the bookmark is edited, though a save may have moved
@@ -103,7 +95,7 @@ export default function BookmarksManager({
   // says (rule 5), until the filter is changed.
   const [pinned, setPinned] = useState<string | null>(null);
 
-  const editor = useItemEditor<BookmarkDraft>({
+  const editor = useItemEditor<BookmarkDraft, BookmarkItem>({
     basePath: "/admin/bookmarks",
     initialEdit,
     initialAdd: initialAdd ? {} : undefined,
@@ -117,13 +109,11 @@ export default function BookmarksManager({
       return b ? draftOfBookmark(b, groups) : null;
     },
     stored: bookmarkPayload,
+    shared,
     validate: validateBookmark,
-    save: async (id, d, opts) => {
-      const saved = await send(`/api/bookmarks/${id}`, "PUT", d, opts?.keepalive);
-      setBookmarks((prev) => prev.map((b) => (b.id === id ? saved : b)));
-    },
+    save: shared.save,
     add: async (d) => {
-      const saved = await send("/api/bookmarks", "POST", await withOwnIcon(d));
+      const saved = await shared.add(bookmarkPayload(await withOwnIcon(d)));
       setBookmarks((prev) => [...prev, saved]);
       setPinned(saved.id);
       placement.added("Bookmark added", saved, d.groupName.trim());
@@ -326,6 +316,7 @@ export default function BookmarksManager({
         listName="Bookmarks"
         noun="bookmark"
         state={state}
+        elsewhere={editor.elsewhere}
         adding={editor.adding}
         section={editor.section || "details"}
         onSection={editor.setSection}

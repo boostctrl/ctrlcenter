@@ -1,6 +1,7 @@
 // Who sees an app or bookmark, as its editor and a bulk change hold it
 // (#423), and the four levels it is chosen from (#720). Plain functions,
 // tested without a browser.
+import { andList } from "@/lib/format";
 import { MEMBERS, type Audience } from "@/lib/schema";
 
 // `audience` keeps the people ticked for "Admins and the people you choose"
@@ -78,4 +79,11 @@ export function visibilitySummary(v: Visibility): string {
   if (level === "members") return "Members";
   const n = level === "some" ? audienceSize(v.audience) : 0;
   return n === 0 ? "Admins only" : `Admins and ${n} more`;
+}
+
+// The same with the people chosen by name, where two choices are compared
+// (#1529).
+export function visibilityNames(v: Visibility): string {
+  if (visibilityLevel(v) !== "some") return visibilitySummary(v);
+  return andList(["Admins", ...(v.audience?.users ?? []), ...(v.audience?.groups ?? []).map((g) => `the group ${g}`)]);
 }

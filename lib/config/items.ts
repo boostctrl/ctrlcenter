@@ -1,10 +1,13 @@
 // Apps and bookmarks: create, update, delete, restore, reorder, and the bulk
 // group/tag assignment (#290 split). Forms name a group by name; the stored
 // item carries the group's id (#299), created on first use.
+import type { z } from "zod";
 import type { AppItem, BookmarkItem, Group, Audience } from "../schema";
-import { NEEDS_URL, cleanTags, needsUrl } from "../schema";
+import { NEEDS_URL, appItemSchema, bookmarkItemSchema, cleanTags, needsUrl } from "../schema";
 import { newPushToken } from "../push";
 import { isSealed } from "../config-crypto";
+import { findGroupByName } from "../groups";
+import { APP_FIELDS, BOOKMARK_FIELDS, whoChanged, type Fields } from "../item-merge";
 import { mutate, readConfigInternal, InvalidItemError, NotFoundError } from "./store";
 import { resolveGroupName } from "./groups";
 
@@ -21,6 +24,57 @@ function withoutUndefined<T extends object>(obj: T): Partial<T> {
 // #423); an update's null means "drop the stored value" (see updateApp).
 function withoutNulls<T extends object>(obj: T): Partial<T> {
   return Object.fromEntries(Object.entries(obj).filter(([, value]) => value !== null)) as Partial<T>;
+}
+
+// What a change was made from (#1529): the item as whoever sends it had it,
+// and where in the list to put it back, for one deleted since that's wanted
+// all the same.
+export type SentFrom = { was?: Record<string, unknown>; restoreAt?: number };
+
+// Fields changed both here and elsewhere since (lib/item-merge.ts names them),
+// and the item as it's stored, but for a push check's token. Nothing is
+// written.
+export class ItemChangedError extends Error {
+  readonly now: object;
+  constructor(readonly fields: string[], item: object) {
+    super("Changed elsewhere");
+    this.now = { ...item, pushToken: undefined };
+  }
+}
+
+// The item of `list` a change goes into, and what of the change does: with
+// `was`, only the fields it changed, so what was changed elsewhere since stays.
+// `mine` is the item as the change would have made it.
+function takenIn<T extends { id: string; group: string }, I extends { groupName?: string }>(
+  { schema, fields, missing }: { schema: z.ZodType; fields: Fields; missing: string },
+  list: T[],
+  groups: Group[],
+  id: string,
+  input: I,
+  { was, restoreAt }: SentFrom
+): { at: number; item: T; input: I; mine?: T } {
+  const at = list.findIndex((x) => x.id === id);
+  if (at === -1) {
+    if (!was || restoreAt === undefined) throw new NotFoundError(missing);
+    // Admins alone see it where nothing says who does.
+    const back = schema.safeParse({ private: true, ...was, id });
+    if (!back.success) throw new InvalidItemError("It can't be added again as it was");
+    const to = Math.min(restoreAt, list.length);
+    list.splice(to, 0, back.data as T);
+    return { at: to, item: list[to], input };
+  }
+  const item = list[at];
+  if (!was) return { at, item, input };
+  const { groupName, ...rest } = input;
+  const had = (schema.safeParse({ ...was, id }).data ?? was) as T;
+  // A group by its id, so one that was renamed is no other. One there's no
+  // group of yet is none of them.
+  const group = groupName === undefined ? had.group : (findGroupByName(groups, groupName)?.id ?? (groupName.trim() && `new ${groupName}`));
+  const mine: T = { ...had, ...withoutUndefined(rest), group };
+  const { here, both } = whoChanged(fields, had, mine, item);
+  if (both.length > 0) throw new ItemChangedError(both, item);
+  const keys = new Set(fields.filter((f) => here.includes(f.id)).flatMap((f) => f.keys));
+  return { at, item, mine, input: Object.fromEntries(Object.entries(input).filter(([k]) => keys.has(k === "groupName" ? "group" : k))) as I };
 }
 
 export async function listApps(): Promise<AppItem[]> {
@@ -57,19 +111,24 @@ export type AppUpdate = Partial<Omit<AppItem, "id" | "pushToken" | "group" | "au
   [K in Clearable]?: AppItem[K] | null;
 } & { groupName?: string; audience?: Audience | null };
 
-export async function updateApp(id: string, input: AppUpdate): Promise<AppItem> {
+const APPS = { schema: appItemSchema, fields: APP_FIELDS, missing: "App not found" };
+
+export async function updateApp(id: string, sent: AppUpdate, from: SentFrom = {}): Promise<AppItem> {
   return mutate((config) => {
-    const idx = config.apps.findIndex((a) => a.id === id);
-    if (idx === -1) throw new NotFoundError("App not found");
+    const { at, item, input, mine } = takenIn(APPS, config.apps, config.groups, id, sent, from);
     const { groupName, ...rest } = input;
-    const next: Record<string, unknown> = { ...config.apps[idx], ...withoutUndefined(rest) };
+    const next: Record<string, unknown> = { ...item, ...withoutUndefined(rest) };
     if (groupName !== undefined) next.group = resolveGroupName(config, groupName);
     // null means "back to the default": drop the key.
     for (const [k, v] of Object.entries(next)) if (v === null) delete next[k];
     // Its address taken away, or its push check, with the other gone (#775).
-    if (needsUrl(next as AppItem)) throw new InvalidItemError(NEEDS_URL);
-    config.apps[idx] = withPushToken(next as AppItem);
-    return config.apps[idx];
+    if (needsUrl(next as AppItem)) {
+      // One here and the other elsewhere.
+      if (mine && !needsUrl(mine)) throw new ItemChangedError(["url"], item);
+      throw new InvalidItemError(NEEDS_URL);
+    }
+    config.apps[at] = withPushToken(next as AppItem);
+    return config.apps[at];
   });
 }
 
@@ -243,23 +302,23 @@ export async function createBookmark(input: BookmarkInput): Promise<BookmarkItem
   });
 }
 
-export async function updateBookmark(
-  id: string,
-  input: Partial<Omit<BookmarkInput, "groupName">> & { groupName?: string }
-): Promise<BookmarkItem> {
+export type BookmarkUpdate = Partial<Omit<BookmarkInput, "groupName">> & { groupName?: string };
+
+const BOOKMARKS = { schema: bookmarkItemSchema, fields: BOOKMARK_FIELDS, missing: "Bookmark not found" };
+
+export async function updateBookmark(id: string, sent: BookmarkUpdate, from: SentFrom = {}): Promise<BookmarkItem> {
   return mutate((config) => {
-    const idx = config.bookmarks.findIndex((b) => b.id === id);
-    if (idx === -1) throw new NotFoundError("Bookmark not found");
+    const { at, item, input } = takenIn(BOOKMARKS, config.bookmarks, config.groups, id, sent, from);
     const { groupName, ...rest } = input;
     const next: Record<string, unknown> = {
-      ...config.bookmarks[idx],
+      ...item,
       ...withoutUndefined(rest),
       ...(groupName !== undefined ? { group: resolveGroupName(config, groupName) } : {}),
     };
     // null means "back to the default": drop the key (the audience, #423).
     for (const [k, v] of Object.entries(next)) if (v === null) delete next[k];
-    config.bookmarks[idx] = next as BookmarkItem;
-    return config.bookmarks[idx];
+    config.bookmarks[at] = next as BookmarkItem;
+    return config.bookmarks[at];
   });
 }
 

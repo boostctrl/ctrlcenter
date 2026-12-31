@@ -32,12 +32,16 @@ export function useGroups(initial: Group[], onSaved?: (moved: GroupsMoved) => vo
     onSavedRef.current = onSaved;
   });
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<Group[] | null> => {
     try {
       const res = await fetch("/api/groups");
-      if (res.ok) setGroups(await res.json());
+      if (!res.ok) return null;
+      const list = (await res.json()) as Group[];
+      setGroups(list);
+      return list;
     } catch {
       // The list catches up on the next save or reload.
+      return null;
     }
   }, []);
 

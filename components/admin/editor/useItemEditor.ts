@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { OPEN_AGAIN } from "@/lib/admin-search";
 import { replaceAddress } from "@/lib/replace-address";
 import { useLeaveGuard, type LeaveGuard } from "../AdminContext";
+import { ChangedElsewhere, GoneElsewhere, afterSave, answered, askedAbout, type Base, type Shared } from "./elsewhere";
 import {
   CLOSED,
   reduce,
@@ -40,7 +41,9 @@ export const SAVE_DELAY_MS = 600;
 // How long a closed row stays marked "Saved" (rule 4).
 const FLASH_MS = 2400;
 
-export type ItemEditorOptions<D> = {
+// `T`: the item as it's stored, for one that others can change while its editor
+// is open (`shared`).
+export type ItemEditorOptions<D, T = unknown> = {
   // The list's address, which carries the open item as ?edit=<id> (rule 9).
   basePath: string;
   // That address with this item open, or with none, where it says more than
@@ -75,8 +78,21 @@ export type ItemEditorOptions<D> = {
   // Store an existing item's draft. Rejects with a message to show.
   // `leaving`: the editor is gone (the page left), so nothing can be said
   // to the admin and what can be stored is; `keepalive`: and the request
-  // has to outlive the page.
-  save: (id: string, draft: D, opts?: { keepalive?: boolean; leaving?: boolean }) => Promise<void>;
+  // has to outlive the page. `from`: what the draft was made from, with
+  // `shared`; then it resolves with the item as it's stored now, and rejects
+  // with ChangedElsewhere or GoneElsewhere where it's that.
+  save: (id: string, draft: D, opts?: { keepalive?: boolean; leaving?: boolean; from?: Base<T, D> }) => Promise<T | void>;
+  // Two people can have the item open (#1529).
+  shared?: Shared<T, D> & {
+    // The item as this page has it.
+    itemOf: (id: string) => T | undefined;
+    // Add one that was deleted again, as the draft has it.
+    again: (id: string, draft: D, from: Base<T, D>) => Promise<T>;
+    // Its editor closed on one that was deleted: it goes from the list.
+    onGone: (id: string) => void;
+    // What else to say of adding it again.
+    againNote?: (draft: D) => string | null;
+  };
   // Add a new item; resolves with its id. `reopen` keeps its editor open on
   // the item as stored (a push check's address only exists once it is), from
   // `draft`, which is what was sent.
@@ -111,10 +127,16 @@ const reducedMotion = () =>
 export const editInAddress = () => new URLSearchParams(window.location.search).get("edit");
 
 // The list's address with this item open, or none.
-const listAddress = <D>({ basePath, addressOf }: ItemEditorOptions<D>, edit: string | null): string =>
+const listAddress = <D, T>({ basePath, addressOf }: ItemEditorOptions<D, T>, edit: string | null): string =>
   addressOf ? addressOf(edit) : edit === null ? basePath : `${basePath}?edit=${encodeURIComponent(edit)}`;
 
-export function useItemEditor<D>(options: ItemEditorOptions<D>) {
+// What an editor asks when its item isn't as it has it any more: one of the two
+// for each field, or whether to add it again.
+export type Elsewhere =
+  | { gone: false; fields: { id: string; label: string; newer: string; mine: string; icon: boolean }[]; choose: (keep: "mine" | "newer") => void }
+  | { gone: true; note: string | null; again: () => void; leave: () => void };
+
+export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) {
   const router = useRouter();
   const opts = useRef(options);
   useEffect(() => {
@@ -126,10 +148,26 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   const [draft, setDraft] = useState<D | null>(null);
   const draftRef = useRef<D | null>(null);
   const [section, setSection] = useState("");
+  const keyOf = (d: D) => JSON.stringify(opts.current.stored(d));
   // The stored form of the draft as last saved (or as opened), and that
   // draft, for what's held (#1164).
   const savedKey = useRef("");
   const savedDraft = useRef<D | null>(null);
+  // The item that draft was made from, with `shared`: null for one this page has
+  // only just added, till it's needed.
+  const savedItem = useRef<T | null>(null);
+  const fromOf = (id: string): Base<T, D> | undefined => {
+    savedItem.current ??= opts.current.shared?.itemOf(id) ?? null;
+    return savedItem.current === null || savedDraft.current === null ? undefined : { item: savedItem.current, draft: savedDraft.current };
+  };
+  const madeFrom = ({ item, draft: d }: Base<T, D>) => {
+    savedItem.current = item;
+    savedDraft.current = d;
+    savedKey.current = keyOf(d);
+  };
+  // What a save was refused for, while it's asked about, and what the draft was
+  // made from.
+  const [refusal, setRefusal] = useState<{ why: ChangedElsewhere<T>; from: Base<T, D> } | null>(null);
   const heldOf = (d: D): string | null => (savedDraft.current === null ? null : (opts.current.hold?.(d, savedDraft.current) ?? null));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The last change came from a field that saves once it's left (`typing`).
@@ -137,7 +175,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   const inFlight = useRef(false);
   // An existing item's save while it's out, for leaving the page to wait on
   // (#1093).
-  const flight = useRef<Promise<void> | null>(null);
+  const flight = useRef<Promise<unknown> | null>(null);
   // The row marked "Saved" for a moment after its editor closed.
   const [flashId, setFlashId] = useState<string | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -162,8 +200,6 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   // Whether this page pushed the ?edit= entry the address is on.
   const pushed = useRef(false);
   const mounted = useRef(true);
-
-  const keyOf = (d: D) => JSON.stringify(opts.current.stored(d));
 
   const syncUrl = useCallback((target: Target | null) => {
     if (typeof window === "undefined") return;
@@ -215,7 +251,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
           saveNowRef.current();
           return;
         }
-        const { leave, closed, changed } = fx;
+        const { leave, closed, changed, gone } = fx;
         if (timer.current) clearTimeout(timer.current);
         typing.current = false;
         if (closed?.kind === "item" && changed) flash(closed.id);
@@ -232,6 +268,8 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
           setDraft(d);
           savedKey.current = keyOf(d);
           savedDraft.current = d;
+          savedItem.current = (leave.target.kind === "item" && opts.current.shared?.itemOf(leave.target.id)) || null;
+          setRefusal(null);
           setSection(from?.section ?? "");
           opener.current = leave.target.kind === "new" && from?.anchor instanceof HTMLElement ? from.anchor : null;
           after.current = {
@@ -245,13 +283,14 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
           draftRef.current = null;
           setDraft(null);
           if (leave.to === "close") {
-            if (closed?.kind === "item") after.current = { focusRow: closed.id };
+            if (closed?.kind === "item") after.current = gone ? { focusOpener: true } : { focusRow: closed.id };
             else if (closed?.kind === "new") after.current = { focusOpener: true };
             syncUrl(null);
           } else {
             router.push(leave.href);
           }
         }
+        if (gone && closed?.kind === "item") opts.current.shared?.onGone(closed.id);
       }
     },
     // keyOf and the refs are stable in effect.
@@ -259,11 +298,40 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     [flash, router, syncUrl]
   );
 
+  // What was done elsewhere that a save was refused for, kept to be asked about.
+  const refusedFor = (e: unknown, from: Base<T, D> | undefined): "changed" | "gone" | null => {
+    if (e instanceof GoneElsewhere) return "gone";
+    if (!(e instanceof ChangedElsewhere) || !from) return null;
+    if (mounted.current) setRefusal({ why: e, from });
+    return "changed";
+  };
+
+  // `d` is saved: what's changed next is measured from it, and with `shared`,
+  // from the item as it's stored (`item`), what was changed elsewhere with it.
+  // Whether anything was.
+  const tookIn = (target: Target, d: D, from: Base<T, D> | undefined, item: T | void): boolean => {
+    const { shared } = opts.current;
+    const now = draftRef.current;
+    if (!sameTarget(stateRef.current.open, target)) return false;
+    if (!shared || !from || !item || now === null) {
+      savedKey.current = keyOf(d);
+      savedDraft.current = d;
+      return false;
+    }
+    const next = afterSave(shared, from, d, now, item);
+    madeFrom(next.base);
+    if (next.taken) {
+      draftRef.current = next.draft;
+      if (mounted.current) setDraft(next.draft);
+    }
+    return next.taken;
+  };
+
   const saveNow = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     const st = stateRef.current;
     const d = draftRef.current;
-    if (!st.open || st.open.kind !== "item" || d === null || inFlight.current) return;
+    if (!st.open || st.open.kind !== "item" || d === null || inFlight.current || st.elsewhere) return;
     const target = st.open;
     const key = keyOf(d);
     if (key === savedKey.current || opts.current.validate(d, target)) return;
@@ -275,19 +343,19 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       if (!mounted.current || !sameTarget(stateRef.current.open, target)) return;
       dispatch(event);
     };
-    const out = opts.current.save(target.id, d);
+    const from = fromOf(target.id);
+    const out = from ? opts.current.save(target.id, d, { from }) : opts.current.save(target.id, d);
     flight.current = out;
     out.then(
-      () => {
-        savedKey.current = key;
-        savedDraft.current = d;
+      (item) => {
+        const also = tookIn(target, d, from, item);
         const now = draftRef.current;
-        const dirty = now !== null && keyOf(now) !== key;
+        const dirty = now !== null && keyOf(now) !== savedKey.current;
         const waiting = stateRef.current.pending !== null;
         // Held or not as it differs from what was just stored: a rename
         // typed while a new address was saved goes on a pause (#1164).
         const held = dirty && now ? heldOf(now) : null;
-        settle({ type: "saveSucceeded", dirty, held });
+        settle({ type: "saveSucceeded", dirty, held, ...(also && { also }) });
         // Typed on while the save was out: that goes after its own pause,
         // unless a leave is waiting (the machine asks for it at once).
         if (dirty && !waiting && !held && !typing.current && mounted.current && sameTarget(stateRef.current.open, target)) {
@@ -295,6 +363,8 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
         }
       },
       (e: unknown) => {
+        const what = refusedFor(e, from);
+        if (what) return settle({ type: "elsewhere", what });
         if (e instanceof PartlySaved) {
           savedKey.current = keyOf(e.stored as D);
           savedDraft.current = e.stored as D;
@@ -346,7 +416,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       typing.current = how?.typing ?? false;
       dispatch({ type: "edited", dirty, invalid, held, typing: typing.current });
       if (timer.current) clearTimeout(timer.current);
-      if (st.open.kind === "item" && dirty && !invalid && !held && !typing.current) {
+      if (st.open.kind === "item" && dirty && !invalid && !held && !typing.current && !st.elsewhere) {
         timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
       }
     },
@@ -445,6 +515,56 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     // keyOf and the refs are stable in effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, flash]);
+
+  // One of the two chosen, for the fields that were changed here and elsewhere.
+  // The rest of what was changed here is saved with it.
+  const choose = (keep: "mine" | "newer") => {
+    const { open } = stateRef.current;
+    const { shared } = opts.current;
+    const d = draftRef.current;
+    if (!open || !shared || !refusal || d === null) return;
+    const { why, from } = refusal;
+    const next = answered(shared, from, d, why.now, askedAbout(shared, from, d, why), keep);
+    madeFrom(next.base);
+    draftRef.current = next.draft;
+    setDraft(next.draft);
+    setRefusal(null);
+    typing.current = false;
+    const dirty = keyOf(next.draft) !== savedKey.current;
+    const invalid = opts.current.validate(next.draft, open);
+    const held = dirty && !invalid ? heldOf(next.draft) : null;
+    dispatch({ type: "answered", dirty, invalid, held });
+    if (dirty && !invalid && (keep === "mine" || !held)) saveNowRef.current();
+  };
+
+  const again = async () => {
+    const { open } = stateRef.current;
+    const { shared } = opts.current;
+    const d = draftRef.current;
+    const from = open?.kind === "item" ? fromOf(open.id) : undefined;
+    if (open?.kind !== "item" || !shared || !from || d === null || inFlight.current) return;
+    const still = () => mounted.current && sameTarget(stateRef.current.open, open);
+    const invalid = opts.current.validate(d, open);
+    if (invalid) return dispatch({ type: "saveFailed", message: invalid });
+    inFlight.current = true;
+    dispatch({ type: "saveStarted" });
+    try {
+      const item = await shared.again(open.id, d, from);
+      inFlight.current = false;
+      if (!still()) return;
+      madeFrom({ item, draft: d });
+      const now = draftRef.current;
+      const dirty = now !== null && keyOf(now) !== savedKey.current;
+      dispatch({ type: "saveSucceeded", dirty, held: dirty && now ? heldOf(now) : null });
+      if (dirty) saveNowRef.current();
+    } catch (e) {
+      inFlight.current = false;
+      if (!still()) return;
+      const what = refusedFor(e, from);
+      if (what) dispatch({ type: "elsewhere", what });
+      else dispatch({ type: "saveFailed", message: e instanceof Error ? e.message : "" });
+    }
+  };
 
   const keepEditing = useCallback(() => {
     // What was to open next isn't now, and nor is the draft it came with: the
@@ -647,7 +767,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     const storable = (orHeld = false) => {
       const st = stateRef.current;
       const d = draftRef.current;
-      if (st.open?.kind !== "item" || d === null || !st.dirty) return null;
+      if (st.open?.kind !== "item" || d === null || !st.dirty || st.elsewhere) return null;
       if (opts.current.validate(d, st.open) || keyOf(d) === savedKey.current) return null;
       if (!orHeld && heldOf(d)) return null;
       return { id: st.open.id, draft: d };
@@ -657,7 +777,20 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       const s = storable();
       if (!s || sent === s.draft) return;
       sent = s.draft;
-      void opts.current.save(s.id, s.draft, { keepalive: true, leaving: true }).catch(() => (sent = null));
+      const from = fromOf(s.id);
+      // The page may stay after all, and what's typed on in it is no change
+      // made elsewhere.
+      void opts.current.save(s.id, s.draft, { keepalive: true, leaving: true, from }).then(
+        (item) => {
+          const target: Target = { kind: "item", id: s.id };
+          if (!from || inFlight.current || !mounted.current || !sameTarget(stateRef.current.open, target)) return;
+          const also = tookIn(target, s.draft, from, item);
+          const now = draftRef.current;
+          const dirty = now !== null && keyOf(now) !== savedKey.current;
+          dispatch({ type: "saveSucceeded", dirty, held: dirty && now ? heldOf(now) : null, also });
+        },
+        () => (sent = null)
+      );
     };
     // Stored before the next page is asked for (#937). As this one is taken
     // away the next is already drawn: a reload straight after an edit showed
@@ -687,8 +820,10 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       // the saved key.
       const leave = () => {
         const s = storable(true);
-        if (s) void opts.current.save(s.id, s.draft, { leaving: true }).catch(() => undefined);
+        if (s) void opts.current.save(s.id, s.draft, { leaving: true, from: fromOf(s.id) }).catch(() => undefined);
       };
+      const { open, elsewhere } = stateRef.current;
+      if (open?.kind === "item" && elsewhere === "gone") opts.current.shared?.onGone(open.id);
       const out = inFlight.current ? flight.current : null;
       if (out) void out.then(leave, leave);
       else if (!inFlight.current) leave();
@@ -768,8 +903,24 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     }
   });
 
+  // What's asked, in words, of the draft as it is now.
+  const { shared } = options;
+  let elsewhere: Elsewhere | null = null;
+  if (shared && draft !== null && state.elsewhere === "gone") {
+    const { open } = state;
+    elsewhere = { gone: true, note: shared.againNote?.(draft) ?? null, again: () => void again(), leave: () => open?.kind === "item" && dropIfOpen(open.id) };
+  } else if (shared && draft !== null && state.elsewhere === "changed" && refusal) {
+    const newer = shared.draftOf(refusal.why.now);
+    const fields = askedAbout(shared, refusal.from, draft, refusal.why).map((id) => {
+      const f = shared.form[id];
+      return { id, label: f?.label ?? id, newer: f?.says(newer) ?? "", mine: f?.says(draft) ?? "", icon: f?.icon === true };
+    });
+    elsewhere = { gone: false, fields, choose };
+  }
+
   return {
     state,
+    elsewhere,
     target: state.open,
     draft,
     update,
@@ -790,4 +941,4 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   };
 }
 
-export type ItemEditor<D> = ReturnType<typeof useItemEditor<D>>;
+export type ItemEditor<D, T = unknown> = ReturnType<typeof useItemEditor<D, T>>;

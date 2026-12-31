@@ -75,10 +75,10 @@ const mount = (apps: AppItem[] = [plex, nas, wiki], edit?: string, section?: str
 let sent: { url: string; method: string; body: Record<string, unknown> }[];
 let respond: (url: string, method: string, body: Record<string, unknown>) => Response | Promise<Response>;
 
-// The app the server would hand back for what was sent (a null clears a
-// field).
-const stored = (id: string, body: Record<string, unknown>) =>
-  appItemSchema.parse({ id, ...Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null)) });
+// The app the server would hand back for what was sent, over what it was sent
+// from (a null clears a field).
+const stored = (id: string, { was, ...body }: Record<string, unknown>) =>
+  appItemSchema.parse(Object.fromEntries(Object.entries({ ...(was as object), id, ...body }).filter(([, v]) => v !== null)));
 // The editor's footer Close (its header has the same, as an icon).
 const close = (editor: HTMLElement) => within(editor).getAllByRole("button", { name: "Close" }).at(-1)!;
 
@@ -217,7 +217,9 @@ describe("Apps: editing in place (#585)", () => {
     await user.type(within(editorOf("Edit NAS")).getByLabelText("Subtitle"), "TrueNAS");
     expect(puts()).toHaveLength(0);
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 2000 });
-    expect(puts()[0]).toMatchObject({ url: "/api/apps/nas", body: { name: "NAS", subtitle: "TrueNAS" } });
+    expect(puts()[0]).toMatchObject({ url: "/api/apps/nas", body: { subtitle: "TrueNAS", was: { name: "NAS", subtitle: "" } } });
+    // What was changed, and no more (#1529).
+    expect(Object.keys(puts()[0].body)).toEqual(["subtitle", "was"]);
     await within(editorOf("Edit NAS")).findByText("Saved");
 
     await user.click(close(editorOf("Edit NAS")));
@@ -1297,8 +1299,9 @@ describe("Apps: the figures on its card", () => {
     return screen.findByRole("region", { name: `Edit ${a.name}` });
   };
   const ticked = (editor: HTMLElement) => within(editor).getAllByRole<HTMLInputElement>("checkbox").filter((c) => c.checked).map((c) => c.closest("label")!.textContent);
+  // As they're stored with the last save.
   const last = () => {
-    const { integration, figures, figuresFor } = puts().at(-1)!.body;
+    const { integration, figures, figuresFor } = stored("tv", puts().at(-1)!.body);
     return { integration, figures, figuresFor };
   };
 
@@ -1314,7 +1317,7 @@ describe("Apps: the figures on its card", () => {
     expect(document.activeElement).toBe(within(editor).getByLabelText("Integration"));
     await waitFor(() => expect(puts()).toHaveLength(1));
     // The kind's own first few, which nothing is written for.
-    expect(last()).toEqual({ integration: "sonarr", figures: null, figuresFor: null });
+    expect(last()).toEqual({ integration: "sonarr" });
     expect(ticked(editor)).toEqual(["Imported this week", "Coming up in two weeks", "Grabbed this week"]);
     expect(within(editor).queryByRole("button", { name: "Show its figures" })).toBeNull();
   });
@@ -1353,9 +1356,9 @@ describe("Apps: the figures on its card", () => {
     await user.selectOptions(within(editor).getByLabelText("Who sees them"), "members");
     // None again: all three go.
     await user.selectOptions(within(editor).getByLabelText("Integration"), "");
-    await waitFor(() => expect(last()).toEqual({ integration: null, figures: ["response"], figuresFor: "members" }));
+    await waitFor(() => expect(last()).toEqual({ figures: ["response"], figuresFor: "members" }));
     await user.click(within(editor).getByLabelText("Response time of its check"));
-    await waitFor(() => expect(last()).toEqual({ integration: null, figures: null, figuresFor: null }));
+    await waitFor(() => expect(last()).toEqual({}));
     checksOn = false;
   });
 
@@ -1509,5 +1512,158 @@ describe("Apps: one no card shows", () => {
     mount([app({ id: "ping", name: "Router", onBoards: false })]);
     await user.click(screen.getByRole("button", { name: "Edit Router" }));
     expect(within(editorOf("Edit Router")).queryByText(/^On no board/)).toBeNull();
+  });
+});
+
+// #1529: the second of two saves put back what the first had changed.
+describe("Apps: an app changed elsewhere while its editor is open", () => {
+  // What the server has by now, for a save that changes the same field.
+  const refuse = (changed: string[], now: AppItem) => () => Response.json({ error: "Changed elsewhere", changed, now }, { status: 409 });
+  const type = async (user: ReturnType<typeof userEvent.setup>, editor: HTMLElement, label: string, value: string) => {
+    await user.clear(within(editor).getByLabelText(label));
+    await user.type(within(editor).getByLabelText(label), value);
+  };
+  const open = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    mount();
+    await user.click(screen.getByRole("button", { name: `Edit ${name}` }));
+    return editorOf(`Edit ${name}`);
+  };
+
+  it("takes in what was changed there with a save, and says so", async () => {
+    const user = userEvent.setup();
+    respond = (_url, _method, body) => Response.json(stored("nas", { ...body, name: "Storage" }));
+    const editor = await open(user, "NAS");
+    await user.type(within(editor).getByLabelText("Subtitle"), "TrueNAS");
+    await within(editor).findByText("Saved. This was changed elsewhere too, and that change is here now", {}, { timeout: 2000 });
+    expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("Storage");
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The next save is made from that.
+    await user.type(within(editor).getByLabelText("Subtitle"), "!");
+    await waitFor(() => expect(puts()).toHaveLength(2), { timeout: 2000 });
+    expect(puts()[1].body).toMatchObject({ subtitle: "TrueNAS!", was: { name: "Storage", subtitle: "TrueNAS" } });
+    expect(puts()[1].body).not.toHaveProperty("name");
+  });
+
+  it("shows both of one changed in both, waits for the answer, and shows the newer one", async () => {
+    const user = userEvent.setup();
+    const now = app({ ...nas, name: "Storage", subtitle: "Attic" });
+    const editor = await open(user, "NAS");
+    respond = refuse(["name"], now);
+    await type(user, editor, "Name", "Files");
+    const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
+    expect(alert.textContent).toContain("Files was changed elsewhere meanwhile, and both changes can't be kept. Yours isn't saved yet.");
+    expect(alert.textContent).toContain("NameNewer:StorageYours:Files");
+    // Somebody typing keeps the keyboard, and nothing goes out till it's answered.
+    expect(document.activeElement).toBe(within(editor).getByLabelText("Name"));
+    await user.keyboard("!");
+    expect(alert.textContent).toContain("Yours:Files!");
+    await new Promise((r) => setTimeout(r, SAVE_DELAY_MS + 200));
+    expect(puts()).toHaveLength(1);
+    const newer = within(editor).getByRole("button", { name: "Show the newer one" });
+    newer.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("Storage");
+    expect(within(editor).getByLabelText<HTMLInputElement>("Subtitle").value).toBe("Attic");
+    // The keyboard is on Close, where the question was, and nothing's left to save.
+    expect(document.activeElement).toBe(close(editor));
+    await user.keyboard("{Enter}");
+    expect(puts()).toHaveLength(1);
+    expect(rowNames()).toContain("Storage");
+  });
+
+  it("saves yours over it when that's chosen, with the other's other changes kept", async () => {
+    const user = userEvent.setup();
+    const now = app({ ...nas, name: "Storage", subtitle: "Attic" });
+    const editor = await open(user, "NAS");
+    respond = refuse(["name"], now);
+    await type(user, editor, "Name", "Files");
+    await within(editor).findByRole("alert", {}, { timeout: 2000 });
+    respond = (_url, _method, body) => Response.json(stored("nas", body));
+    await user.click(within(editor).getByRole("button", { name: "Keep mine" }));
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1].body).toMatchObject({ name: "Files", was: { name: "Storage", subtitle: "Attic" } });
+    expect(Object.keys(puts()[1].body).sort()).toEqual(["name", "was"]);
+    await within(editor).findByText("Saved");
+    expect(within(editor).getByLabelText<HTMLInputElement>("Subtitle").value).toBe("Attic");
+  });
+
+  it("asks, on Close, before the change is dropped", async () => {
+    const user = userEvent.setup();
+    const editor = await open(user, "NAS");
+    respond = refuse(["name"], app({ ...nas, name: "Storage" }));
+    await type(user, editor, "Name", "Files");
+    // Close saves it first, and the question is what comes of it.
+    await user.click(close(editor));
+    const newer = await within(editor).findByRole("button", { name: "Show the newer one" });
+    expect(document.activeElement).toBe(newer);
+    await user.keyboard("{Escape}");
+    expect(within(editor).getByRole("alert").textContent).toBe("Files has changes that can't be saved. It was changed elsewhere meanwhile.");
+    expect(document.activeElement).toBe(within(editor).getByRole("button", { name: "Keep editing" }));
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(within(editor).getByRole("button", { name: "Show the newer one" }));
+    await user.keyboard("{Escape}");
+    await user.click(within(editor).getByRole("button", { name: "Discard changes" }));
+    expect(screen.queryByRole("region", { name: "Edit Files" })).toBeNull();
+    expect(puts()).toHaveLength(1);
+    expect(rowNames()).toEqual(["Plex", "Storage", "Wiki"]);
+  });
+
+  it("says one was deleted, and adds it again as it is here", async () => {
+    const user = userEvent.setup();
+    const editor = await open(user, "NAS");
+    respond = () => Response.json({ error: "Not found" }, { status: 404 });
+    await type(user, editor, "Name", "Files");
+    const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
+    expect(alert.textContent).toBe("Files was deleted elsewhere meanwhile, so your change isn't saved.");
+    // One that can't be, it says why, and still offers it.
+    respond = () => Response.json({ error: "Failed to save" }, { status: 500 });
+    const again = within(editor).getByRole("button", { name: "Add it again" });
+    again.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(within(editor).getByRole("alert").textContent).toContain("Couldn't add it: Try again in a moment."));
+    respond = (_url, _method, body) => Response.json(stored("nas", body));
+    await user.keyboard("{Enter}");
+    await within(editor).findByText("Saved");
+    expect(puts().at(-1)).toMatchObject({ url: "/api/apps/nas", body: { name: "Files", url: "https://nas.example.com", restoreAt: 1, was: { id: "nas", name: "NAS" } } });
+    expect(document.activeElement).toBe(close(editor));
+    // And it's an app like any other again.
+    await type(user, editor, "Subtitle", "x");
+    await waitFor(() => expect(puts().at(-1)!.body).toMatchObject({ subtitle: "x", was: { name: "Files" } }), { timeout: 2000 });
+  });
+
+  it("takes one that's left deleted off the list", async () => {
+    const user = userEvent.setup();
+    const editor = await open(user, "NAS");
+    respond = () => Response.json({ error: "Not found" }, { status: 404 });
+    await type(user, editor, "Name", "Files");
+    await user.click(await within(editor).findByRole("button", { name: "Leave it deleted" }, { timeout: 2000 }));
+    expect(rowNames()).toEqual(["Plex", "Wiki"]);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New app" }));
+    expect(puts()).toHaveLength(1);
+  });
+
+  it("doesn't take its own save for somebody else's, when the page stays after all", async () => {
+    const user = userEvent.setup();
+    respond = (_url, _method, body) => Response.json(stored("nas", body));
+    const editor = await open(user, "NAS");
+    await user.type(within(editor).getByLabelText("Name"), "!");
+    // A download, say.
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    await within(editor).findByText("Saved");
+    await user.type(within(editor).getByLabelText("Name"), "?");
+    await waitFor(() => expect(puts()).toHaveLength(2), { timeout: 2000 });
+    expect(puts()[1].body).toMatchObject({ name: "NAS!?", was: { name: "NAS!" } });
+  });
+
+  it("says so once the page is left, when there's nowhere to ask", async () => {
+    const user = userEvent.setup();
+    // The page goes, and the admin's frame with its messages stays.
+    const { rerender } = mount();
+    await user.click(screen.getByRole("button", { name: "Edit NAS" }));
+    respond = refuse(["name"], app({ ...nas, name: "Storage" }));
+    await user.type(within(editorOf("Edit NAS")).getByLabelText("Name"), "!");
+    rerender(<ToastProvider><ConfirmProvider><p>Another page</p></ConfirmProvider></ToastProvider>);
+    await screen.findByText("Your last change to NAS isn't saved. It was changed elsewhere meanwhile.");
   });
 });
