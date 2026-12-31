@@ -398,16 +398,21 @@ function seerr(path, now, actions = actionState()) {
 
 // --- Tautulli (/api/v2?cmd=) ---
 
+// What Plex sets aside for each stream, in kilobits a second (#802), which
+// Tautulli passes on: none for the paused one.
+const direct = () => Math.round(22_780 * drift(2));
+const converted = () => Math.round(8_420 * drift(2));
+
 function tautulli(cmd, now) {
   const ok = (data) => ({ response: { result: "success", message: null, data } });
   if (cmd === "get_activity") {
     return ok({
       stream_count: "3",
-      total_bandwidth: Math.round(31200 * drift(2)),
+      total_bandwidth: direct() + converted(),
       sessions: [
-        { friendly_name: "Alex", full_title: "Severance - Cold Harbor", media_type: "episode", grandparent_title: "Severance", parent_media_index: "2", media_index: "10", title: "Cold Harbor", year: "2025", state: "playing", transcode_decision: "direct play", progress_percent: String(Math.floor(Date.now() / 6_000) % 100), quality_profile: "Original", player: "Living Room", platform: "Apple TV", location: "lan" },
-        { friendly_name: "Priya", full_title: "Dune: Part Two", media_type: "movie", title: "Dune: Part Two", year: "2024", state: "playing", transcode_decision: "transcode", video_decision: "transcode", audio_decision: "copy", subtitle_decision: "", progress_percent: "22", quality_profile: "8 Mbps 1080p", player: "Pixel 9", platform: "Android", location: "wan" },
-        { friendly_name: "Jordan Lee", full_title: "The Long and Winding Chronicles of the Northern Lighthouse Keepers - The Keeper's Daughter", state: "paused", transcode_decision: "copy", progress_percent: "91", quality_profile: "Original" },
+        { friendly_name: "Alex", full_title: "Severance - Cold Harbor", media_type: "episode", grandparent_title: "Severance", parent_media_index: "2", media_index: "10", title: "Cold Harbor", year: "2025", state: "playing", transcode_decision: "direct play", progress_percent: String(Math.floor(Date.now() / 6_000) % 100), quality_profile: "Original", player: "Living Room", platform: "Apple TV", location: "lan", bandwidth: String(direct()), video_decision: "direct play", video_codec: "hevc", video_resolution: "4k", video_full_resolution: "4K", stream_video_codec: "hevc", stream_video_full_resolution: "4K", transcode_hw_decoding: 0, transcode_hw_encoding: 0 },
+        { friendly_name: "Priya", full_title: "Dune: Part Two", media_type: "movie", title: "Dune: Part Two", year: "2024", state: "playing", transcode_decision: "transcode", video_decision: "transcode", audio_decision: "copy", subtitle_decision: "", progress_percent: "22", quality_profile: "8 Mbps 1080p", player: "Pixel 9", platform: "Android", location: "wan", bandwidth: String(converted()), video_codec: "hevc", video_resolution: "4k", video_full_resolution: "4K", stream_video_codec: "h264", stream_video_full_resolution: "1080p", transcode_hw_requested: 1, transcode_hw_decode: "vaapi", transcode_hw_decoding: 1, transcode_hw_encode: "vaapi", transcode_hw_encoding: 1 },
+        { friendly_name: "Jordan Lee", full_title: "The Long and Winding Chronicles of the Northern Lighthouse Keepers - The Keeper's Daughter", state: "paused", transcode_decision: "copy", progress_percent: "91", quality_profile: "Original", bandwidth: "", video_decision: "copy", video_codec: "h264", video_full_resolution: "1080p", stream_video_codec: "h264", stream_video_full_resolution: "1080p" },
       ],
     });
   }
@@ -551,6 +556,8 @@ function qbittorrentMaindata(actions = actionState()) {
 // Item ids as Jellyfin writes them: 32 hex digits, made from a name here.
 const jid = (name) => crypto.createHash("md5").update(name).digest("hex");
 const TICKS = 10_000_000;
+// The video of what a session plays, as Jellyfin and Emby list it.
+const videoStream = (Codec, Width, Height) => ({ Type: "Video", Index: 0, Codec, Width, Height, IsInterlaced: false });
 
 function jellyfin(bare, params, now) {
   if (bare === "/System/Info") return { ServerName: "media-box", Version: "10.10.3", OperatingSystem: "Linux", Id: jid("server") };
@@ -561,16 +568,17 @@ function jellyfin(bare, params, now) {
         Client: "Jellyfin Web",
         DeviceName: "Firefox",
         RemoteEndPoint: "192.168.1.42",
-        NowPlayingItem: { Id: jid("ep"), Name: "The Long Night", Type: "Episode", SeriesName: "A Series With A Rather Long Name", ParentIndexNumber: 2, IndexNumber: 7, RunTimeTicks: 52 * 60 * TICKS },
+        NowPlayingItem: { Id: jid("ep"), Name: "The Long Night", Type: "Episode", SeriesName: "A Series With A Rather Long Name", ParentIndexNumber: 2, IndexNumber: 7, RunTimeTicks: 52 * 60 * TICKS, MediaStreams: [videoStream("hevc", 3840, 2160)] },
         PlayState: { PositionTicks: 31 * 60 * TICKS, IsPaused: false, PlayMethod: "Transcode" },
-        TranscodingInfo: { TranscodeReasons: ["AudioCodecNotSupported", "ContainerBitrateExceedsLimit"] },
+        // Its hardware type is the server's setting (#802): none, so software.
+        TranscodingInfo: { AudioCodec: "aac", VideoCodec: "h264", Container: "ts", IsVideoDirect: false, IsAudioDirect: false, Bitrate: 12_192_000, Width: 1920, Height: 1080, AudioChannels: 2, HardwareAccelerationType: "none", TranscodeReasons: ["AudioCodecNotSupported", "ContainerBitrateExceedsLimit"] },
       },
       {
         UserName: "sam",
         Client: "Jellyfin Android TV",
         DeviceName: "Living room",
         RemoteEndPoint: "203.0.113.9",
-        NowPlayingItem: { Id: jid("film"), Name: "Arrival", Type: "Movie", ProductionYear: 2016, RunTimeTicks: 116 * 60 * TICKS },
+        NowPlayingItem: { Id: jid("film"), Name: "Arrival", Type: "Movie", ProductionYear: 2016, RunTimeTicks: 116 * 60 * TICKS, MediaStreams: [videoStream("h264", 1920, 800)] },
         PlayState: { PositionTicks: 12 * 60 * TICKS, IsPaused: true, PlayMethod: "DirectPlay" },
       },
       // Signed in, playing nothing.
@@ -678,6 +686,15 @@ function png(id, [w, h] = [52, 78], n = 0) {
 
 // The server Tautulli watches too, by the identifier both report.
 const PLEX_MACHINE = "5f0c1d2e3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d";
+const plexMedia = (id, videoResolution, videoCodec, width, height) => ({
+  id,
+  videoResolution,
+  videoCodec,
+  width,
+  height,
+  selected: true,
+  Part: [{ id, selected: true, Stream: [{ id: `${id}1`, streamType: 1, codec: videoCodec, width, height, scanType: "progressive" }] }],
+});
 const plexThumb = (key, at) => `/library/metadata/${key}/thumb/${Math.floor(at / 1000)}`;
 
 function plex(bare, params, now) {
@@ -691,6 +708,7 @@ function plex(bare, params, now) {
       Metadata: [
         {
           type: "episode",
+          ratingKey: "1190",
           title: "Cold Harbor",
           grandparentTitle: "Severance",
           parentIndex: 2,
@@ -699,18 +717,23 @@ function plex(bare, params, now) {
           viewOffset: (Math.floor(now / 6_000) % 60) * MIN_MS,
           User: { title: "Alex" },
           Player: { title: "Living Room", product: "Plex for Apple TV", state: "playing", local: true },
-          Session: { location: "lan" },
+          Session: { location: "lan", bandwidth: direct() },
+          Media: [plexMedia("4510", "4k", "hevc", 3840, 2160)],
         },
         {
           type: "movie",
+          ratingKey: "1144",
           title: "Dune: Part Two",
           year: 2024,
           duration: 166 * MIN_MS,
           viewOffset: 37 * MIN_MS,
           User: { title: "Priya" },
           Player: { title: "Pixel 9", product: "Plex for Android (Mobile)", state: "playing", local: false },
-          Session: { location: "wan" },
-          TranscodeSession: { videoDecision: "transcode", audioDecision: "copy", subtitleDecision: "burn", sourceVideoCodec: "hevc", videoCodec: "h264" },
+          Session: { location: "wan", bandwidth: converted() },
+          // While it's converted, the picture as it's sent (#802): the film's
+          // own page has the file's.
+          Media: [plexMedia("4402", "1080p", "h264", 1920, 804)],
+          TranscodeSession: { videoDecision: "transcode", audioDecision: "copy", subtitleDecision: "burn", sourceVideoCodec: "hevc", videoCodec: "h264", transcodeHwRequested: true, transcodeHwDecoding: "vaapi", transcodeHwEncoding: "vaapi", transcodeHwFullPipeline: false },
         },
         {
           type: "episode",
@@ -723,11 +746,18 @@ function plex(bare, params, now) {
           User: { title: "Jordan Lee" },
           Player: { title: "Chrome", product: "Plex Web", state: "paused", local: true },
           Session: { location: "lan" },
+          Media: [plexMedia("4297", "1080", "h264", 1920, 1080)],
           TranscodeSession: { videoDecision: "copy", audioDecision: "copy" },
         },
       ],
     });
   }
+  // The film that's converted, in the two versions its library has.
+  if (bare === "/library/metadata/1144")
+    return container({
+      size: 1,
+      Metadata: [{ ratingKey: "1144", type: "movie", title: "Dune: Part Two", year: 2024, Media: [plexMedia("4401", "1080", "h264", 1920, 804), plexMedia("4402", "4k", "hevc", 3840, 1608)] }],
+    });
   if (bare === "/library/sections") {
     return container({
       Directory: [
@@ -1616,8 +1646,8 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       if (bare === "/emby/System/Info") return { Version: "4.10.3.0", ServerName: "media-box", HasPendingRestart: false, HasUpdateAvailable: false, Id: "b0c1e5a7" };
       if (bare === "/emby/Sessions")
         return [
-          { Client: "Emby Theater", DeviceName: "Living Room TV", UserName: "sam", NowPlayingItem: { Name: "The Long Way Home", SeriesName: "Example Show", ParentIndexNumber: 1, IndexNumber: 4, Type: "Episode" }, PlayState: { PlayMethod: "DirectPlay", IsPaused: false } },
-          { Client: "Emby for Android", DeviceName: "Pixel 9", UserName: "alex", NowPlayingItem: { Name: "Night of the Living Dead", ProductionYear: 1968, Type: "Movie" }, PlayState: { PlayMethod: "Transcode", IsPaused: false } },
+          { Client: "Emby Theater", DeviceName: "Living Room TV", UserName: "sam", NowPlayingItem: { Name: "The Long Way Home", SeriesName: "Example Show", ParentIndexNumber: 1, IndexNumber: 4, Type: "Episode", MediaStreams: [videoStream("hevc", 1920, 1080)] }, PlayState: { PlayMethod: "DirectPlay", IsPaused: false } },
+          { Client: "Emby for Android", DeviceName: "Pixel 9", UserName: "alex", NowPlayingItem: { Name: "Night of the Living Dead", ProductionYear: 1968, Type: "Movie", MediaStreams: [videoStream("mpeg2video", 720, 576)] }, PlayState: { PlayMethod: "Transcode", IsPaused: false }, TranscodingInfo: { AudioCodec: "aac", VideoCodec: "h264", Container: "ts", IsVideoDirect: false, IsAudioDirect: true, Bitrate: 2_628_000, Width: 720, Height: 576, VideoDecoderIsHardware: false, VideoEncoderIsHardware: true, TranscodeReasons: ["VideoCodecNotSupported"] } },
           { Client: "Emby Web", DeviceName: "Firefox", UserName: "sam", PlayState: { IsPaused: false } },
         ];
       if (bare === "/emby/Items/Counts")

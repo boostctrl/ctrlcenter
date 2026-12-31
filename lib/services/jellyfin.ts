@@ -13,6 +13,7 @@ import { globalSingleton } from "../singleton";
 import { log, errorReason } from "../log";
 import { readCappedBytes } from "../fetch-body";
 import { jellyfinStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
+import { bandwidthOf, jellyfinDetails, type Bandwidth, type StreamDetails } from "../stream-details";
 import { namedApart, shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
 
 export type JellyfinConfig = { url: string; apiKey: string };
@@ -32,6 +33,8 @@ export type JellyfinSession = {
   // The app and device playing it, and whether it's outside the network.
   player: string;
   remote: boolean;
+  // Its bandwidth and quality, and what converts it (#802).
+  details?: StreamDetails;
 };
 
 export type JellyfinSnapshot = {
@@ -43,6 +46,8 @@ export type JellyfinSnapshot = {
   transcodeCount: number;
   // How many of them don't say how they play, when some don't.
   unsaid?: number;
+  // What they take together, listed or not, where Jellyfin says (#802).
+  bandwidth?: Bandwidth;
   sessions: JellyfinSession[];
 };
 
@@ -146,13 +151,14 @@ function isLocal(ip: string): boolean {
 }
 
 // Exported for the unit tests: the sessions playing something.
-export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "streamCount" | "transcodeCount" | "unsaid" | "sessions"> {
+export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "streamCount" | "transcodeCount" | "unsaid" | "bandwidth" | "sessions"> {
   const playing = (Array.isArray(raw) ? (raw as RawSession[]) : []).filter((s) => s && s.NowPlayingItem);
   const sessions = playing.map((s): JellyfinSession => {
     const item = s.NowPlayingItem as RawItem;
     const runtime = num(item.RunTimeTicks);
     const position = num(s.PlayState?.PositionTicks);
     const how = jellyfinStreamMethod(s.PlayState?.PlayMethod, s.TranscodingInfo);
+    const details = jellyfinDetails(s);
     return {
       user: str(s.UserName, 60) || "(unknown)",
       title: itemTitle(item),
@@ -161,13 +167,16 @@ export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "strea
       progress: runtime && position !== null ? Math.min(100, Math.max(0, (position / runtime) * 100)) : 0,
       player: [str(s.Client, 40), str(s.DeviceName, 40)].filter(Boolean).join(" · "),
       remote: !isLocal(str(s.RemoteEndPoint, 64)),
+      ...(details ? { details } : {}),
     };
   });
+  const bandwidth = bandwidthOf(sessions.map((s) => s.details));
   const unsaid = sessions.filter((s) => !s.playback).length;
   return {
     streamCount: sessions.length,
     transcodeCount: sessions.filter((s) => s.playback === "transcode").length,
     ...(unsaid > 0 ? { unsaid } : {}),
+    ...(bandwidth ? { bandwidth } : {}),
     sessions: sessions.slice(0, JELLYFIN_SESSION_CAP),
   };
 }

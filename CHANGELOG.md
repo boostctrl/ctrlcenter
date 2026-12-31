@@ -39,6 +39,7 @@ here.
 - **A NAS's last day** (#1444): Unraid's page charts its CPU, its memory and each disk's temperature, and TrueNAS's its load, its memory and its disks'. With many disks, the five hottest are drawn. On Unraid, and TrueNAS before 25.10, a sleeping disk isn't woken for it.
 - **What each container takes** (#1445): its CPU and memory, on Docker's page and in an open Portainer environment. *Sort by* lists the most of either first. The list doesn't wait for them, and stands without them where a socket proxy refuses to pass them on.
 - **Choose where a Seerr request goes** (#985): each one waiting says which Radarr or Sonarr it goes to, and *Change* picks another, or another quality profile, before it's approved. *Approve* is still one press, and the request then says where it went.
+- **What each stream takes** (#802): on *Streams*, and on Plex's, Tautulli's, Jellyfin's and Emby's own pages, a stream's quality, what it's converted to, whether in hardware or in software, and its bandwidth, as far as its server says. *Streams* adds the bandwidth up.
 
 ### Changed
 

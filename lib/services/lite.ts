@@ -31,6 +31,7 @@ import { asNumber, hasWildcard, parseLitePath, parseTest, passes, readPath, read
 import { parsePrometheus, parseSelector, selectSeries } from "./prometheus";
 import type { ResolvedIntegration } from "./resolve";
 import type { DayLine } from "../monitor-history";
+import { bandwidthOf, embyDetails, type Bandwidth, type StreamDetails } from "../stream-details";
 
 // A lite integration's snapshot: its fields, formatted, and what needs a
 // look. `value` is null when the service didn't say (an optional request
@@ -72,8 +73,11 @@ export type LiteSnapshot = {
   // container's update. Absent when there's none.
   news?: LiteFound[];
   // What a media server is playing (#1177), by title; absent when it didn't
-  // say. Only an admin and those with What's playing are told it.
-  playing?: { title: string; paused?: true; method?: "transcode" }[];
+  // say. Only an admin and those with What's playing are told it, and of its
+  // bandwidth and quality (#802) only an admin.
+  playing?: { title: string; paused?: true; method?: "transcode"; details?: StreamDetails }[];
+  // What its streams take together, listed or not, where it says.
+  bandwidth?: Bandwidth;
   // How many of its streams don't say how they play, when any don't.
   unsaid?: number;
   // The server's own id, where the definition reads one (#1357).
@@ -259,7 +263,7 @@ function playingNow(def: LiteDefinition, replies: Record<string, unknown>): unkn
   return readPath(replies[p.from], steps).filter((v) => where.every((t) => passes(t, v)));
 }
 
-function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Pick<LiteSnapshot, "playing" | "unsaid"> {
+function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Pick<LiteSnapshot, "playing" | "unsaid" | "bandwidth"> {
   const all = playingNow(def, replies);
   if (!def.playing || !all) return {};
   const { title, how } = def.playing;
@@ -269,15 +273,19 @@ function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Pic
   };
   const [paused, transcoding] = [says(def.playing.paused), says(def.playing.transcoding)];
   const unsaid = how ? all.filter((v) => !says(how)(v)).length : 0;
+  const details = all.map(def.playing.details === "emby" ? embyDetails : () => undefined);
+  const bandwidth = bandwidthOf(details);
   return {
     playing: all
       .slice(0, PLAYING_MAX)
-      .map((v) => ({
+      .map((v, i) => ({
         title: nameOf(title, partOf(v)) ?? "(untitled)",
         ...(paused(v) ? { paused: true as const } : {}),
         ...(transcoding(v) ? { method: "transcode" as const } : {}),
+        ...(details[i] ? { details: details[i] } : {}),
       })),
     ...(unsaid > 0 ? { unsaid } : {}),
+    ...(bandwidth ? { bandwidth } : {}),
   };
 }
 

@@ -13,6 +13,7 @@ import { useMonitorIntegration, useMonitorLabel } from "../actions";
 import { overADay, saysFigure } from "../glances";
 import { EmptyRow, GlyphBubble, List, MoreButton, Notices, Pill, Row, Section, Stat, StatGrid, UsageBar, type ChartColor, type Tone } from "../kit";
 import { MovingCharts, fromTo, type HistoryChart } from "../kit/timeline";
+import { StreamFacts } from "./StreamRow";
 
 // A lighter integration's page (#1442), the same for all of them and made from
 // the service's definition (lib/services/catalog/): every figure it reads,
@@ -103,7 +104,7 @@ function Playing({ titles, streams }: { titles: NonNullable<LiteSnapshot["playin
       ) : (
         <List>
           {titles.map((t, i) => (
-            <Row key={i} leading={<GlyphBubble name={t.paused ? "pause" : "play"} tone={t.paused ? "muted" : "up"} />} primary={t.title} title={t.title} secondary={t.paused ? "Paused" : "Playing"} trailing={t.method && <Pill tone="info">{METHOD_LABELS[t.method]}</Pill>} />
+            <Row key={i} leading={<GlyphBubble name={t.paused ? "pause" : "play"} tone={t.paused ? "muted" : "up"} />} primary={t.title} title={t.title} secondary={t.paused ? "Paused" : "Playing"} trailing={t.method && <Pill tone="info">{METHOD_LABELS[t.method]}</Pill>} below={t.details && <StreamFacts details={t.details} />} />
           ))}
         </List>
       )}

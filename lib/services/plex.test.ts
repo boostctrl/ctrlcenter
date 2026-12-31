@@ -171,6 +171,41 @@ describe("against the sample Plex", () => {
     }
   });
 
+  // #802: while Plex converts a video, the session has the picture as it's
+  // sent, and the film's own page the file's.
+  it("asks once what a converted film's file is, and doesn't wait long for it", async () => {
+    forgetPlexReadings();
+    const [direct, converted, copied] = (await getPlexSnapshot(cfg)).sessions;
+    expect(direct.details).toEqual({ kbps: expect.any(Number), video: { size: "4K", codec: "HEVC" } });
+    expect(converted.details).toEqual({ kbps: expect.any(Number), video: { size: "4K", codec: "HEVC" }, to: { size: "1080p", codec: "H.264" }, decoded: "hardware", encoded: "hardware" });
+    // Paused, it takes none.
+    expect(copied.details).toEqual({ video: { size: "1080p", codec: "H.264" } });
+
+    const outer = globalThis.fetch;
+    const asked: string[] = [];
+    let late: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => (late = resolve));
+    vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+      const { pathname } = new URL(String(url));
+      asked.push(pathname.replace(/^\/plex/, ""));
+      if (pathname.includes("/library/metadata/")) await slow;
+      return outer(url, init);
+    });
+    try {
+      await getPlexSnapshot(cfg);
+      expect(asked).toEqual(["/status/sessions"]);
+      forgetPlexReadings();
+      const first = await getPlexSnapshot(cfg);
+      expect(first.sessions[1].details?.video).toEqual({ codec: "HEVC" });
+      late();
+      await vi.waitFor(async () => expect((await getPlexSnapshot(cfg)).sessions[1].details?.video).toEqual({ size: "4K", codec: "HEVC" }));
+      expect(asked.filter((p) => p === "/library/metadata/1144")).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+      forgetPlexReadings();
+    }
+  });
+
   it("fetches an item's artwork as an image, and refuses a wrong token", async () => {
     const image = await plexImage(cfg, ART);
     expect(image.type).toBe("image/png");

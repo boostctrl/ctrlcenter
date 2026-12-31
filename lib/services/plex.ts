@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { readCappedBytes } from "../fetch-body";
 import { plexStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
+import { bandwidthOf, plexDetails, plexSourceOf, plexSourceQuality, plexVersions, type Bandwidth, type StreamDetails, type VideoQuality } from "../stream-details";
 import { namedApart, shelfTitle, type MediaShelfKind, type ShelfItem, type ShelfLibrary } from "./shelf";
 
 export type PlexConfig = { url: string; apiKey: string };
@@ -29,6 +30,8 @@ export type PlexSession = {
   // The app and device playing it, and whether it's outside the network.
   player: string;
   remote: boolean;
+  // Its bandwidth and quality, and what converts it (#802).
+  details?: StreamDetails;
 };
 
 export type PlexSnapshot = {
@@ -38,6 +41,8 @@ export type PlexSnapshot = {
   server: string;
   streamCount: number;
   transcodeCount: number;
+  // What they take together, listed or not, where Plex says (#802).
+  bandwidth?: Bandwidth;
   sessions: PlexSession[];
 };
 
@@ -134,13 +139,18 @@ export function itemTitle(i: RawItem): string {
   return name;
 }
 
-// Exported for the unit tests: the sessions playing something.
-export function mapPlexSessions(raw: unknown): Pick<PlexSnapshot, "streamCount" | "transcodeCount" | "sessions"> {
-  const playing = items<RawSession>((raw as Container<unknown>)?.MediaContainer, "Metadata").filter((s) => s && typeof s === "object");
+const playingIn = (raw: unknown) => items<RawSession>((raw as Container<unknown>)?.MediaContainer, "Metadata").filter((s) => s && typeof s === "object");
+
+// Exported for the unit tests: the sessions playing something. `sources`: the
+// quality of the file each converted one plays from, by the item's id.
+export function mapPlexSessions(raw: unknown, sources: ReadonlyMap<string, VideoQuality | undefined> = new Map()): Pick<PlexSnapshot, "streamCount" | "transcodeCount" | "bandwidth" | "sessions"> {
+  const playing = playingIn(raw);
   const sessions = playing.map((s): PlexSession => {
     const duration = num(s.duration);
     const offset = num(s.viewOffset);
     const how = plexStreamMethod(s.TranscodeSession);
+    const from = plexSourceOf(s);
+    const details = plexDetails(s, from ? sources.get(sourceKey(from)) : undefined);
     return {
       user: str(s.User?.title, 60) || "(unknown)",
       title: itemTitle(s),
@@ -150,11 +160,14 @@ export function mapPlexSessions(raw: unknown): Pick<PlexSnapshot, "streamCount" 
       progress: duration && offset !== null ? Math.min(100, Math.max(0, (offset / duration) * 100)) : 0,
       player: [str(s.Player?.product, 40), str(s.Player?.title, 40)].filter(Boolean).join(" · "),
       remote: str(s.Session?.location) === "wan" || s.Player?.local === false,
+      ...(details ? { details } : {}),
     };
   });
+  const bandwidth = bandwidthOf(sessions.map((s) => s.details));
   return {
     streamCount: sessions.length,
     transcodeCount: sessions.filter((s) => s.playback === "transcode").length,
+    ...(bandwidth ? { bandwidth } : {}),
     sessions: sessions.slice(0, PLEX_SESSION_CAP),
   };
 }
@@ -295,9 +308,35 @@ async function readRoot(cfg: PlexConfig): Promise<RawRoot> {
 }
 const root = (cfg: PlexConfig) => held(cfg, "root", () => readRoot(cfg));
 
+// The sessions, and for each listed one whose video Plex converts, what its
+// file is (#802): the session itself has only what's sent. One more request
+// for each such film or episode, held as the rest of what changes slowly is,
+// and one that fails isn't tried again till then. A slow answer isn't waited
+// for: it's there by the next reading.
+const SOURCE_WAIT_MS = 1_500;
+const sourceKey = (from: { item: string; media: string }) => `${from.item}/${from.media}`;
+async function readSessions(cfg: PlexConfig): Promise<ReturnType<typeof mapPlexSessions>> {
+  const raw = await plexJson<unknown>(cfg, "/status/sessions");
+  const from = playingIn(raw)
+    .slice(0, PLEX_SESSION_CAP)
+    .flatMap((s) => plexSourceOf(s) ?? []);
+  if (from.length === 0) return mapPlexSessions(raw);
+  const sources = new Map<string, VideoQuality | undefined>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, SOURCE_WAIT_MS)));
+  const read = Promise.all(
+    from.map(async (f) => {
+      const versions = await held(cfg, `item:${f.item}`, () => plexJson<unknown>(cfg, `/library/metadata/${f.item}`).then(plexVersions, () => []));
+      sources.set(sourceKey(f), plexSourceQuality(versions, f.media));
+    })
+  );
+  await Promise.race([read, late]).finally(() => clearTimeout(timer));
+  return mapPlexSessions(raw, sources);
+}
+
 export async function getPlexSnapshot(cfg: PlexConfig): Promise<PlexSnapshot> {
-  const [info, sessions] = await Promise.all([root(cfg), plexJson<unknown>(cfg, "/status/sessions")]);
-  return { version: version(info.version), server: str(info.machineIdentifier, 80), ...mapPlexSessions(sessions) };
+  const [info, sessions] = await Promise.all([root(cfg), readSessions(cfg)]);
+  return { version: version(info.version), server: str(info.machineIdentifier, 80), ...sessions };
 }
 
 // Only a server's owner may ask; a shared user's token is turned down.
@@ -316,7 +355,7 @@ export async function getPlexDetail(cfg: PlexConfig): Promise<PlexDetail> {
   const quiet = <T,>(p: Promise<T>) => p.catch(() => null);
   const [info, sessions, slow] = await Promise.all([
     root(cfg),
-    plexJson<unknown>(cfg, "/status/sessions"),
+    readSessions(cfg),
     held<Slow>(
       cfg,
       "detail",
@@ -336,7 +375,7 @@ export async function getPlexDetail(cfg: PlexConfig): Promise<PlexDetail> {
     serverName: str(info.friendlyName, 60),
     latest,
     updateAvailable: latest !== null,
-    ...mapPlexSessions(sessions),
+    ...sessions,
     libraries: slow.libs ?? [],
     recent: mapPlexRecent(slow.recent),
   };

@@ -7,10 +7,11 @@ import { INTEGRATIONS_PATH, integrationPath } from "@/lib/admin-nav";
 import { buttonClasses } from "@/lib/buttons";
 import { SERVICE_META } from "@/lib/services/ids";
 import { combinedStreams, COUNTED_STREAM_SERVICES, STREAM_SERVICES, type StreamsView, type UnreadTrouble } from "@/lib/streams";
+import { bitrateSaid } from "@/lib/stream-details";
 import { METHOD_LABELS } from "@/lib/stream-method";
 import { usePolling } from "@/components/usePolling";
 import { EmptyRow, Glyph, GlyphBubble, List, Pill, Row, Section, Stat, StatGrid } from "./kit";
-import StreamRow from "./detail/StreamRow";
+import StreamRow, { StreamFacts } from "./detail/StreamRow";
 
 // The Streams page (#721): every stream playing now across Plex, Tautulli
 // and Jellyfin in one list, each saying where it plays from and whether it
@@ -55,7 +56,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
   }, []);
   usePolling(load, LIVE_MS, { immediate: false });
 
-  const { streams, total, transcoding, unsaid, unread, counted, more, same, any } = view;
+  const { streams, total, transcoding, unsaid, bandwidth, unread, counted, more, same, any } = view;
   // Emby's paused among them, as its count says (#1116's try-out: "All
   // playing" with three of Emby's paused).
   const playing = counted.filter((c) => c.streams > 0);
@@ -117,7 +118,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
               <span>{unreadSaid(unread)}</span>
             </p>
           )}
-          <StatGrid>
+          <StatGrid across={bandwidth ? 5 : 4}>
             <Stat
               label="Streaming now"
               value={total}
@@ -140,6 +141,15 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
               value={servers}
               hint={total === 0 ? "None playing" : servers === 1 ? "Playing from one" : `Playing from ${servers}`}
             />
+            {/* Only what's said: a server may leave some out, or all (#802). */}
+            {bandwidth && (
+              <Stat
+                label="Bandwidth"
+                value={bitrateSaid(bandwidth.kbps).split(" ")[0]}
+                unit={bitrateSaid(bandwidth.kbps).split(" ")[1]}
+                hint={bandwidth.streams >= total ? "Across every stream" : `Of ${bandwidth.streams} ${bandwidth.streams === 1 ? "stream" : "streams"} · ${total - bandwidth.streams} unknown`}
+              />
+            )}
           </StatGrid>
 
           <Section
@@ -188,6 +198,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
                         title={t.title}
                         secondary={`${c.label} · ${t.paused ? "Paused" : "Playing"}`}
                         trailing={t.method && <Pill tone="info">{METHOD_LABELS[t.method]}</Pill>}
+                        below={t.details && <StreamFacts details={t.details} />}
                       />
                     )),
                     ...(lists(c.id) ? rest((id) => id === c.id) : []),

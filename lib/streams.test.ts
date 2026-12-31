@@ -73,6 +73,14 @@ describe("combinedStreams", () => {
     expect(view.streams[2]).toMatchObject({ paused: false, state: "Buffering", reasons: ["video", "bandwidth"] });
   });
 
+  // #802: of the streams that say, counting a server once.
+  it("adds up what the streams take, of those that say", () => {
+    const taking = (e: MonitorEntry, kbps: number, streams = 1) => ({ ...e, data: { ...e.data, bandwidth: { kbps, streams } } }) as MonitorEntry;
+    const snapshot = [taking(plex("p", "abc", [session("Ana"), session("Cy")]), 8000), taking(tautulli("t", "abc", "playing"), 9999), jellyfin("j", [session("Bo")]), taking(jellyfin("j2", [session("Di")]), 1436)];
+    expect(combinedStreams(snapshot)).toMatchObject({ total: 4, bandwidth: { kbps: 9436, streams: 2 } });
+    expect(combinedStreams([jellyfin("j", [session("Bo")])])).not.toHaveProperty("bandwidth");
+  });
+
   it("counts a server Plex and a Tautulli both watch once, by Plex", () => {
     const snapshot = [plex("p", "abc", [session("Ana")]), tautulli("t", "abc", "paused")];
     expect(streamSources(snapshot).map((e) => e.id)).toEqual(["p"]);

@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { History } from "@/lib/monitor-history";
 import type { LiteSnapshot } from "@/lib/services/registry";
@@ -58,6 +58,11 @@ describe("LiteDetail", () => {
     // A card says 48k.
     expect(screen.getByText("Movies").parentElement!.textContent).toBe("Movies48k48,302");
     expect(rows("Playing now")).toEqual(["DunePausedTranscode"]);
+    cleanup();
+    // What Emby says of one (#802).
+    const converting = { VideoCodec: "h264", IsVideoDirect: false, Bitrate: 1_500_000, Width: 1280, Height: 720, VideoDecoderIsHardware: false, VideoEncoderIsHardware: false };
+    show("emby", reading("emby", { sessions: [{ NowPlayingItem: { Name: "Dune", MediaStreams: [{ Type: "Video", Codec: "hevc", Width: 3840, Height: 1608 }] }, PlayState: { PlayMethod: "Transcode" }, TranscodingInfo: converting }] }));
+    expect(rows("Playing now")).toEqual(["DunePlayingTranscode4K HEVC →to 720p H.264 · in software · 1.5\u00a0Mbps"]);
     await screen.findByText(/Collecting readings/);
   });
 

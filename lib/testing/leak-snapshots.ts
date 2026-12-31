@@ -6,6 +6,9 @@ import { LITE_IDS, type ServiceId } from "../services/ids";
 export const NOW = Date.UTC(2026, 9, 10, 12);
 export const L = (what: string) => `LEAK-${what}`;
 
+// What an admin's pages say of a stream besides (#802), and no one else's.
+const DETAILS = { kbps: 8420, video: { size: L("file-size"), codec: L("file-codec") }, to: { size: L("sent-size"), codec: L("sent-codec") }, decoded: "hardware", encoded: "hardware" };
+
 // A snapshot per type with every free-text field holding a marker.
 export const SNAPSHOTS: Record<ServiceId, unknown> = {
   qbittorrent: {
@@ -39,7 +42,7 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
     streamCount: 2,
     transcodeCount: 1,
     totalBandwidthKbps: 8000,
-    sessions: [{ title: L("title"), user: L("user"), state: "playing", progress: 0.2 }],
+    sessions: [{ title: L("title"), user: L("user"), state: "playing", progress: 0.2, details: DETAILS }],
   },
   npm: {
     hosts: 12,
@@ -55,13 +58,13 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
     server: L("server"),
     streamCount: 2,
     transcodeCount: 1,
-    sessions: [{ title: L("title"), user: L("user"), playback: "transcode", paused: false, progress: 20, player: L("player"), remote: false }],
+    sessions: [{ title: L("title"), user: L("user"), playback: "transcode", paused: false, progress: 20, player: L("player"), remote: false, details: DETAILS }],
   },
   jellyfin: {
     version: L("version"),
     streamCount: 2,
     transcodeCount: 1,
-    sessions: [{ title: L("title"), user: L("user"), playback: "transcode", paused: false, progress: 20, player: L("player"), remote: false }],
+    sessions: [{ title: L("title"), user: L("user"), playback: "transcode", paused: false, progress: 20, player: L("player"), remote: false, details: DETAILS }],
   },
   seerr: {
     pending: 1,
@@ -198,7 +201,7 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
         // What its own page has room for (#1442), which no card has.
         page: { found: { 0: { names: [L("page-name")], more: 0 } }, noted: [{ rule: 0, text: L("routine"), names: [L("page-noted")], more: 0 }], listed: { rows: [{ name: L("page-row"), says: "Down", tone: "down" }], more: 0 } },
         // And what a media server plays (#1177), for those who may know.
-        playing: [{ title: L("title") }],
+        playing: [{ title: L("title"), details: DETAILS }],
       },
     ])
   ),

@@ -18,6 +18,7 @@ import {
 import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { tautulliStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
+import { bandwidthOf, tautulliDetails, type Bandwidth, type StreamDetails } from "../stream-details";
 
 export type TautulliConfig = { url: string; apiKey: string };
 
@@ -37,6 +38,8 @@ export type TautulliSession = {
   // The device and app playing it, and whether it's outside the network.
   player: string;
   remote: boolean;
+  // Its bandwidth and quality, and what converts it (#802).
+  details?: StreamDetails;
   // On the page only (#522): the item's page in Tautulli.
   href?: string;
 };
@@ -46,6 +49,8 @@ export type TautulliSnapshot = {
   transcodeCount: number;
   // Total streaming bandwidth in kbps; null when Tautulli doesn't report it.
   totalBandwidthKbps: number | null;
+  // The same from the streams themselves, with how many of them say (#802).
+  bandwidth?: Bandwidth;
   sessions: TautulliSession[];
   // The Plex server it watches, by its machine identifier (#664), so a Plex
   // integration for the same server is counted instead in the Streams
@@ -170,8 +175,10 @@ const infoLink = (base: string | undefined, key: unknown): { href?: string } => 
 export function mapTautulliActivity(raw: unknown, base?: string): TautulliSnapshot {
   const data = (raw ?? {}) as RawActivity;
   const rows = Array.isArray(data.sessions) ? data.sessions : [];
+  const details = rows.map(tautulliDetails);
+  const bandwidth = bandwidthOf(details);
   const sessions = rows.slice(0, TAUTULLI_SESSION_CAP).map(
-    (s): TautulliSession => ({
+    (s, i): TautulliSession => ({
       user: s.friendly_name?.trim() || s.user?.trim() || "(unknown)",
       title: sessionTitle(s),
       state:
@@ -186,6 +193,7 @@ export function mapTautulliActivity(raw: unknown, base?: string): TautulliSnapsh
       quality: s.quality_profile?.trim() || "",
       player: [s.player?.trim(), s.platform?.trim()].filter(Boolean).join(" · ").slice(0, 80),
       remote: s.location === "wan",
+      ...(details[i] ? { details: details[i] } : {}),
       ...infoLink(base, s.rating_key),
     })
   );
@@ -194,6 +202,7 @@ export function mapTautulliActivity(raw: unknown, base?: string): TautulliSnapsh
     transcodeCount: rows.filter((s) => s.transcode_decision === "transcode")
       .length,
     totalBandwidthKbps: num(data.total_bandwidth),
+    ...(bandwidth ? { bandwidth } : {}),
     sessions,
   };
 }

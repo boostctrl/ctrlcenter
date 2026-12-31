@@ -7,6 +7,7 @@ import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot } from "./services/lite";
 import { answeredWrong, serviceTrouble } from "./service-errors";
 import type { StreamMethod, StreamReason } from "./stream-method";
+import type { Bandwidth, StreamDetails } from "./stream-details";
 
 export const STREAM_SERVICES = ["plex", "tautulli", "jellyfin"] as const;
 type StreamService = (typeof STREAM_SERVICES)[number];
@@ -36,6 +37,8 @@ export type CombinedStream = {
   playback?: "direct" | "transcode";
   method?: StreamMethod;
   reasons?: StreamReason[];
+  // Its bandwidth and quality, and what converts it, where it says (#802).
+  details?: StreamDetails;
   href?: string;
 };
 
@@ -96,6 +99,9 @@ export type StreamsView = {
   // Those that don't say how they play (Emby's, Jellyfin's), so aren't
   // direct either.
   unsaid: number;
+  // What they take together, and how many of them say it (#802); absent when
+  // none does.
+  bandwidth?: Bandwidth;
   // The sources that couldn't be read, by label, and why: a refused key
   // won't come right by itself, as one out of reach may (#1159).
   unread: { label: string; trouble: UnreadTrouble }[];
@@ -119,6 +125,10 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   let total = 0;
   let transcoding = 0;
   let unsaid = 0;
+  let bandwidth: Bandwidth | undefined;
+  const takes = (b: Bandwidth | undefined) => {
+    if (b) bandwidth = { kbps: (bandwidth?.kbps ?? 0) + b.kbps, streams: (bandwidth?.streams ?? 0) + b.streams };
+  };
   const unread: StreamsView["unread"] = [];
   const counted: StreamsView["counted"] = [];
   const more: StreamsView["more"] = [];
@@ -136,6 +146,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
     total += n.streams;
     transcoding += n.transcoding;
     unsaid += n.unsaid;
+    takes((e.data as LiteSnapshot).bandwidth);
     const playing = (e.data as LiteSnapshot).playing ?? [];
     counted.push({ id: e.id, label: e.label, streams: n.streams, transcoding: n.transcoding, paused: n.paused, playing });
     listed(e, playing.length, n.streams);
@@ -148,6 +159,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
     const source = { id: e.id, label: e.label, type: e.type };
     total += e.data.streamCount;
     transcoding += e.data.transcodeCount;
+    takes(e.data.bandwidth);
     listed(e, e.data.sessions.length, e.data.streamCount);
     if (e.type === "tautulli") {
       for (const s of e.data.sessions)
@@ -159,5 +171,5 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   }
   const labels = new Map(snapshot.map((e) => [e.id, e.label]));
   const same = [...elsewhere].map(([id, as]) => ({ label: labels.get(id) ?? id, as: labels.get(as) ?? as }));
-  return { streams, total, transcoding, unsaid, unread, counted, more, same, any: sources.length + lighter.length > 0 };
+  return { streams, total, transcoding, unsaid, ...(bandwidth ? { bandwidth } : {}), unread, counted, more, same, any: sources.length + lighter.length > 0 };
 }

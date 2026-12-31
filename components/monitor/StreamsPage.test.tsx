@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import StreamsPage, { unreadSaid } from "./StreamsPage";
+import type { StreamDetails } from "@/lib/stream-details";
 import type { StreamsView } from "@/lib/streams";
 
 // #1116: Emby, a lighter integration, says what it plays and not to whom,
@@ -61,6 +62,40 @@ describe("the Streams page with Emby", () => {
     expect(screen.queryByRole("link", { name: /^Emby 2/ })).toBeNull();
     screen.getByRole("link", { name: "Emby" });
     expect(screen.queryByText(/more not listed/)).toBeNull();
+  });
+
+  // #802: as much as each says.
+  it("says what each takes, its quality, and what converts it", () => {
+    const hevc = { size: "4K", codec: "HEVC" };
+    const h264 = { size: "1080p", codec: "H.264" };
+    const seen = (details: StreamDetails | undefined, more = {}) => {
+      const { unmount, container } = render(<StreamsPage initial={view({ streams: [{ ...ana, method: "transcode", reasons: ["bandwidth"], quality: "8 Mbps 1080p", ...more, details }], total: 1 })} />);
+      const said = [container.querySelector("li")!.querySelector("p + p")!, ...container.querySelectorAll("li .pl-12 p")].map((p) => p.textContent);
+      unmount();
+      return said;
+    };
+    // The setting the player asked for goes, where what it gets is known.
+    expect(seen({ kbps: 8420, video: hevc, to: h264, decoded: "hardware", encoded: "hardware" })).toEqual([
+      "Jellyfin · Ana · Paused · TV",
+      "4K HEVC →to 1080p H.264 · in hardware · 8.4\u00a0Mbps",
+      "Why: bandwidth",
+    ]);
+    expect(seen(undefined)).toEqual(["Jellyfin · Ana · Paused · 8 Mbps 1080p · TV", "Why: bandwidth"]);
+    expect(seen({ to: h264, encoded: "hardware" })[1]).toBe("To 1080p H.264 · encoded in hardware");
+    expect(seen({ decoded: "software", encoded: "software" }).slice(0, 2)).toEqual(["Jellyfin · Ana · Paused · 8 Mbps 1080p · TV", "Converted in software"]);
+    expect(seen({ video: hevc, kbps: 320 }, { method: "direct-play", reasons: [] })).toEqual(["Jellyfin · Ana · Paused · TV", "4K HEVC · 320\u00a0kbps"]);
+  });
+
+  it("gives what they take together only where some say, and of how many", () => {
+    const { unmount } = render(<StreamsPage initial={view({ streams: [ana], total: 3, bandwidth: { kbps: 31_200, streams: 3 } })} />);
+    const stat = () => screen.getByText("Bandwidth").parentElement!.textContent;
+    expect(stat()).toBe("Bandwidth31MbpsAcross every stream");
+    unmount();
+    const some = render(<StreamsPage initial={view({ streams: [ana], total: 3, bandwidth: { kbps: 900, streams: 1 } })} />);
+    expect(stat()).toBe("Bandwidth900kbpsOf 1 stream · 2 unknown");
+    some.unmount();
+    render(<StreamsPage initial={view({ streams: [ana], total: 3 })} />);
+    expect(screen.queryByText("Bandwidth")).toBeNull();
   });
 
   it("says that two of them read the one server", () => {

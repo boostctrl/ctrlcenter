@@ -294,7 +294,9 @@ const listed = z.object({
 // What a media server is playing (#1177): each thing at `path` that passes
 // `where`, by its `title` alone, and whether it's paused or transcoded. Its tile says the
 // first two and how many more, as Plex's does: what's playing, never who.
-// Nothing else about a stream is read, so nothing else can be shown.
+// `details` names whose words its bandwidth and quality are in, for an admin's
+// pages (#802, lib/stream-details.ts). Nothing else about a stream is read, so
+// nothing else can be shown.
 const playing = z.object({
   from: z.string().min(1),
   path: jsonPath,
@@ -306,6 +308,7 @@ const playing = z.object({
   // What a stream passes that says how it plays: one that doesn't isn't
   // counted as played direct (#1482).
   how: whereTest.optional(),
+  details: z.enum(["emby"]).optional(),
 });
 
 // Where the credentials go. `key` and `user`/`password` name the

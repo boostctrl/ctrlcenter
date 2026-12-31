@@ -470,6 +470,23 @@ export function Integrations() {
           bandwidth, when it plays at a lower quality than the file for a
           slow connection or because the player asked for less.
         </P>
+        <P>
+          Under a stream is as much as its server says of the rest: the
+          quality of its video and, when it&apos;s converted, the one it&apos;s
+          sent in; whether that&apos;s done <strong>in hardware</strong> or{" "}
+          <strong>in software</strong>, which keeps the processor busy; and
+          its bandwidth. <strong>Bandwidth</strong>, at the top, adds up the
+          streams that say theirs.
+        </P>
+        <P>
+          The servers don&apos;t all say the same. Plex and Tautulli give the
+          bandwidth Plex sets aside for a stream, which can be more than it
+          takes. Emby gives it for what it converts or copies, and Jellyfin
+          only for what it converts. Jellyfin doesn&apos;t say whether a
+          stream uses its hardware, so <strong>in software</strong> is there
+          when hardware is turned off on that server, and nothing when
+          it&apos;s on.
+        </P>
       </Part>
       <Part title="Readings and history">
         <P>
