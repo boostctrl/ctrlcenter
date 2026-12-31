@@ -197,19 +197,20 @@ export default function AppsManager({
   }
 
   async function handleDelete(id: string) {
-    const index = apps.findIndex((a) => a.id === id);
-    const removed = index >= 0 ? apps[index] : undefined;
+    const listed = apps.find((a) => a.id === id);
     const ok = await confirm({
-      title: removed ? `Delete “${removed.name}”?` : "Delete this application?",
+      title: listed ? `Delete “${listed.name}”?` : "Delete this application?",
       message: "It's removed from the dashboard, search, and the status page.",
       confirmLabel: "Delete",
       danger: true,
     });
     if (!ok) return;
+    let removed: { item: AppItem; index: number } | null | undefined;
     try {
       const res = await fetch(`/api/apps/${id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+      removed = data?.removed;
       if (!res.ok) {
-        const data = await res.json().catch(() => null);
         toast(apiErrorMessage(data, "Failed to delete"), "error");
         return;
       }
@@ -224,10 +225,12 @@ export default function AppsManager({
       return;
     }
     // Undo restores the same row (same id, so history and favorites still
-    // match) at its old position (#307).
-    toast(`Deleted “${removed.name}”`, "success", {
+    // match) at its old position (#307), as it was stored: this page's may be
+    // from before somebody else changed it (#1529's try-out).
+    const { item, index } = removed;
+    toast(`Deleted “${item.name}”`, "success", {
       label: "Undo",
-      onClick: () => void undoDelete(removed, index),
+      onClick: () => void undoDelete(item, index),
     });
   }
 

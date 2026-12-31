@@ -129,18 +129,19 @@ export default function BookmarksManager({
   };
 
   async function handleDelete(id: string) {
-    const index = bookmarks.findIndex((b) => b.id === id);
-    const removed = index >= 0 ? bookmarks[index] : undefined;
+    const listed = bookmarks.find((b) => b.id === id);
     const ok = await confirm({
-      title: removed ? `Delete “${removed.name}”?` : "Delete this bookmark?",
+      title: listed ? `Delete “${listed.name}”?` : "Delete this bookmark?",
       confirmLabel: "Delete",
       danger: true,
     });
     if (!ok) return;
+    let removed: { item: BookmarkItem; index: number } | null | undefined;
     try {
       const res = await fetch(`/api/bookmarks/${id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+      removed = data?.removed;
       if (!res.ok) {
-        const data = await res.json().catch(() => null);
         toast(apiErrorMessage(data, "Failed to delete"), "error");
         return;
       }
@@ -155,10 +156,12 @@ export default function BookmarksManager({
       return;
     }
     // Undo restores the same row (same id, so history and favorites still
-    // match) at its old position (#307).
-    toast(`Deleted “${removed.name}”`, "success", {
+    // match) at its old position (#307), as it was stored: this page's may be
+    // from before somebody else changed it (#1529's try-out).
+    const { item, index } = removed;
+    toast(`Deleted “${item.name}”`, "success", {
       label: "Undo",
-      onClick: () => void undoDelete(removed, index),
+      onClick: () => void undoDelete(item, index),
     });
   }
 

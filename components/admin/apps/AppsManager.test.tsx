@@ -1656,6 +1656,22 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     expect(puts()[1].body).toMatchObject({ name: "NAS!?", was: { name: "NAS!" } });
   });
 
+  // The try-out's: Undo put back this page's own copy, from before.
+  it("puts back what was deleted as it was stored, not as this page had it", async () => {
+    const user = userEvent.setup();
+    const there = app({ ...nas, name: "Storage", subtitle: "Attic" });
+    respond = (url) => Response.json(url === "/api/apps/restore" ? [plex, wiki, there] : { ok: true, removed: { item: there, index: 2 } });
+    const editor = await open(user, "NAS");
+    await user.click(within(editor).getByRole("button", { name: "Delete" }));
+    await user.click(within(screen.getByRole("alertdialog", { name: "Delete “NAS”?" })).getByRole("button", { name: "Delete" }));
+    await screen.findByText("Deleted “Storage”");
+    expect(rowNames()).toEqual(["Plex", "Wiki"]);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText("Restored “Storage”");
+    expect(sent.at(-1)).toMatchObject({ url: "/api/apps/restore", body: { item: { name: "Storage", subtitle: "Attic" }, index: 2 } });
+    expect(rowNames()).toEqual(["Plex", "Wiki", "Storage"]);
+  });
+
   it("says so once the page is left, when there's nowhere to ask", async () => {
     const user = userEvent.setup();
     // The page goes, and the admin's frame with its messages stays.

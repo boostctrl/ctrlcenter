@@ -30,6 +30,7 @@ export async function PUT(
   }
 }
 
+// Answers with what was deleted, as it was stored, for an Undo.
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -38,6 +39,5 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await params;
-  await deleteApp(id);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, removed: await deleteApp(id) });
 }

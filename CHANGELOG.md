@@ -131,6 +131,7 @@ here.
 - **Closing a dialog keeps your place with the keyboard**: after *Confirm it's you*, a password's or a calendar entry's, the focus went to the top of the page.
 - **By keyboard on a phone, the row you're on stays in sight** (#1527), where a message at the foot of the page could cover it, or in Admin the bar at the top.
 - **Saving an app, a bookmark or an integration no longer undoes what somebody else changed in it** (#1529) since you opened it. Where you both changed the same field, the editor shows both and you choose, and one that was deleted meanwhile can be added again.
+- **Undo puts a deleted app or bookmark back as it was stored** (#1529), with what somebody else had changed in it. It brought back the copy your page had.
 - **The keyboard can scroll what a service answered** under *Test* in an API card's settings: only a mouse or a finger could.
 - **An API card's settings stay on a phone's screen after *Test***: a long line in what the service answered pushed the form off its side.
 - **An API card with no address yet says so**, not that its URL must start with http, and what *Test* came to is read out to a screen reader.

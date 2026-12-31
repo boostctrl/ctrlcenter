@@ -48,6 +48,19 @@ const put = async (body: object, id = "plex") => {
   return { status: res.status, body: (await res.json()) as AppItem & { error?: string; changed?: string[]; now?: AppItem } };
 };
 
+describe("DELETE /api/apps/[id], and a bookmark's", () => {
+  it("answers with what was stored, and where, for an Undo", async () => {
+    await fresh();
+    await put({ subtitle: "The TV's", was: await app() });
+    const drop = async (at: { DELETE: (...args: Parameters<typeof apps.DELETE>) => Promise<Response> }, id: string) =>
+      (await at.DELETE(request(`/api/apps/${id}`, { method: "DELETE", session }), { params: Promise.resolve({ id }) })).json();
+    expect(await drop(apps, "plex")).toMatchObject({ ok: true, removed: { index: 0, item: { id: "plex", subtitle: "The TV's" } } });
+    // Gone already, by somebody else.
+    expect(await drop(apps, "plex")).toEqual({ ok: true, removed: null });
+    expect(await drop(bookmarks, "news")).toMatchObject({ ok: true, removed: { index: 0, item: { id: "news" } } });
+  });
+});
+
 describe("PUT /api/apps/[id], from the app as it was", () => {
   it("changes that field alone, whatever else was changed since, and keeps what this version doesn't know", async () => {
     await fresh();

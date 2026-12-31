@@ -132,10 +132,10 @@ export async function updateApp(id: string, sent: AppUpdate, from: SentFrom = {}
   });
 }
 
-export async function deleteApp(id: string): Promise<void> {
-  await mutate((config) => {
-    config.apps = config.apps.filter((a) => a.id !== id);
-  });
+// Answers with it as it was stored, and the index it had, or null for one
+// that's gone already.
+export async function deleteApp(id: string): Promise<{ item: AppItem; index: number } | null> {
+  return (await deleteApps([id]))[0] ?? null;
 }
 
 // Re-inserts a deleted row at `index` (clamped), for undo (#307). Idempotent:
@@ -322,10 +322,8 @@ export async function updateBookmark(id: string, sent: BookmarkUpdate, from: Sen
   });
 }
 
-export async function deleteBookmark(id: string): Promise<void> {
-  await mutate((config) => {
-    config.bookmarks = config.bookmarks.filter((b) => b.id !== id);
-  });
+export async function deleteBookmark(id: string): Promise<{ item: BookmarkItem; index: number } | null> {
+  return (await deleteBookmarks([id]))[0] ?? null;
 }
 
 export async function reorderBookmarks(ids: string[]): Promise<BookmarkItem[]> {
