@@ -47,12 +47,16 @@ export function useRowDrag(shown: readonly { id: string; area?: string }[], onDr
   return {
     grip,
     from,
-    row: (index: number) => ({
-      draggable: armedIndex === index,
-      onDragStart: () => setFrom(index),
-      onDragEnd: reset,
-      ...target((e) => ({ row: index, half: halfOf(e) })),
-    }),
+    row: (index: number) => ({ draggable: armedIndex === index, onDragStart: () => setFrom(index), onDragEnd: reset }),
+    // For all of a row's width: a section's are in from the edge, just where
+    // the others' grips are.
+    over: (index: number) => target((e) => ({ row: index, half: halfOf(e) })),
+    // And for the whole list: over none of these, there's no line.
+    list: {
+      onDragOver: (e: DragEvent) => {
+        if (!e.defaultPrevented) setOver(null);
+      },
+    },
     title: (section: string) => target((e) => (halfOf(e) === "top" ? { title: section } : { row: shown.findIndex((w) => w.area === section), half: "top" })),
     end: target(() => "end"),
     line: (at: number | { title: string } | "end") => {

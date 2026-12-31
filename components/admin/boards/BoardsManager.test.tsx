@@ -185,6 +185,27 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     for (const id of rows()) expect(rowOf(id!).firstElementChild!.className.split(/\s+/)).toContain("max-sm:hidden");
   });
 
+  // A section's rows are in from the edge, where the grips of the others are:
+  // held straight down over one from there, the pointer was on nothing.
+  it("takes a row let go of beside one of a section's, and has no line where none would land", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 0, height: 40 } as DOMRect);
+    mount(undefined, undefined, inSection());
+    expect(hold("greeting", () => rowOf("apps").parentElement!, "bottom", false)).toEqual(["under apps"]);
+    const onNone = () => screen.getByRole("heading", { name: "On no board" });
+    const row = rowOf("greeting");
+    fireEvent.mouseDown(row.querySelector('[title="Drag to reorder"]')!);
+    fireEvent.dragStart(row);
+    fireEvent.dragOver(rowOf("notes"));
+    expect(rowOf("notes").className).toContain("violet");
+    fireEvent.dragOver(onNone());
+    expect(rowOf("notes").className).not.toContain("violet");
+    fireEvent.drop(onNone());
+    fireEvent.dragEnd(row);
+    expect(list()).toBe("greeting s favorites apps notes");
+    hold("greeting", () => rowOf("apps").parentElement!, "bottom");
+    expect(list()).toBe("s favorites apps greeting notes");
+  });
+
   it("has somewhere to let go of a row after a section that's last", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 0, height: 40 } as DOMRect);
     mount(undefined, undefined, inSection(["apps", "notes"]));

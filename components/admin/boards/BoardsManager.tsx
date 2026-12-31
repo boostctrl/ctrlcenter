@@ -1004,7 +1004,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
         )}
       </section>
 
-      <section aria-label="Widgets" data-editor-host className="glass-card @container flex flex-col p-2 [--surface-lift:0px]">
+      <section aria-label="Widgets" data-editor-host {...drag.list} className="glass-card @container flex flex-col p-2 [--surface-lift:0px]">
         {shown.map((w, index) => {
           const section = w.area !== shown[index - 1]?.area ? sectionOf(w) : undefined;
           const move = (label: string, to: Place | null) => ({ label, onSelect: () => to && place(w.id, to), disabled: editing || !to });
@@ -1027,27 +1027,29 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
               {w.id === openId ? (
                 <div>{editorNode}</div>
               ) : (
-                <WidgetRow
-                  w={w}
-                  label={widgetLabels[w.id]}
-                  line={lineOf(w, true)}
-                  boardName={name}
-                  flash={editor.flashId === w.id}
-                  dragProps={editing ? {} : drag.row(index)}
-                  gripProps={editing ? null : drag.grip(index)}
-                  // Those of a section in under its title.
-                  indicator={`${drag.line(index)} ${drag.from === index ? "opacity-50" : ""} ${w.area ? "ml-6" : ""}`}
-                  onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
-                  onShown={(on) => setShown(w, on)}
-                  actions={[
-                    { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
-                    move("Move up", placeBeside(shown, index, -1)),
-                    move("Move down", placeBeside(shown, index, 1)),
-                    move(w.area ? "Move to section top" : "Move to top", placeAtEnd(shown, index, "top")),
-                    move(w.area ? "Move to section end" : "Move to end", placeAtEnd(shown, index, "end")),
-                    { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
-                  ]}
-                />
+                <div {...drag.over(index)}>
+                  <WidgetRow
+                    w={w}
+                    label={widgetLabels[w.id]}
+                    line={lineOf(w, true)}
+                    boardName={name}
+                    flash={editor.flashId === w.id}
+                    dragProps={editing ? {} : drag.row(index)}
+                    gripProps={editing ? null : drag.grip(index)}
+                    // Those of a section in under its title.
+                    indicator={`${drag.line(index)} ${drag.from === index ? "opacity-50" : ""} ${w.area ? "ml-6" : ""}`}
+                    onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
+                    onShown={(on) => setShown(w, on)}
+                    actions={[
+                      { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
+                      move("Move up", placeBeside(shown, index, -1)),
+                      move("Move down", placeBeside(shown, index, 1)),
+                      move(w.area ? "Move to section top" : "Move to top", placeAtEnd(shown, index, "top")),
+                      move(w.area ? "Move to section end" : "Move to end", placeAtEnd(shown, index, "end")),
+                      { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
+                    ]}
+                  />
+                </div>
               )}
             </Fragment>
           );
