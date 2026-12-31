@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import ApiWidget from "./ApiWidget";
 
 // A number card that has nothing to show (#1335).
@@ -29,10 +29,15 @@ describe("a card of rows", () => {
     expect(screen.getByText("What it copied last").className).not.toContain("truncate");
   });
 
-  it("cuts a label short beside a figure, with the whole of it at hand", () => {
-    rows("1.2 TiB");
-    expect(screen.getByText("What it copied last").className).toContain("truncate");
-    expect(screen.getByTitle("What it copied last")).toBeTruthy();
+  // It was cut short, and whole only under a mouse's pointer: a list's items
+  // are labels, so a list of messages couldn't be read on a phone.
+  it("has its labels whole, beside a figure and on their own", () => {
+    for (const value of ["1.2 TiB", ""]) {
+      rows(value);
+      expect(screen.getByText("What it copied last").className).toContain("[overflow-wrap:anywhere]");
+      expect(screen.getByText("What it copied last").className).not.toMatch(/truncate|line-clamp/);
+      cleanup();
+    }
   });
 
   it("says how many more a list has than it shows", () => {
@@ -46,5 +51,20 @@ describe("a card of rows", () => {
   it("keeps a word with no space in it in a card of one number", () => {
     render(<ApiWidget title="Backup" result={{ view: { display: "stat", label: "Path", value: "x".repeat(79), unit: "", tone: "ok" }, error: null }} />);
     expect(screen.getByText("x".repeat(79)).parentElement!.className).toContain("[overflow-wrap:anywhere]");
+  });
+
+  it("writes a long text at a text's size, where a figure is large", () => {
+    const said = (display: "stat" | "gauge", value: string) => {
+      render(<ApiWidget title="Backup" result={{ view: { display, label: "Last", value, unit: "", tone: "warn", ratio: 0 }, error: null }} />);
+      const { className } = screen.getByText(value);
+      cleanup();
+      return className;
+    };
+    for (const display of ["stat", "gauge"] as const) {
+      expect(said(display, "412")).toMatch(/text-[23]xl font-bold/);
+      expect(said(display, long)).toMatch(/text-base font-medium/);
+      // Still in its color.
+      expect(said(display, long)).toContain("text-status-warning");
+    }
   });
 });

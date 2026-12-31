@@ -35,7 +35,7 @@ export default function ApiWidget({
             <p className={`text-sm ${error ? "text-ink-70" : "text-ink-55"}`}>{error ? sayError(error) : "No data"}</p>
           ) : view.display === "stat" ? (
             <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-              <span className={`text-3xl font-bold tabular-nums ${TONE[view.tone]}`}>
+              <span className={`${size(view.value, "text-3xl font-bold")} tabular-nums ${TONE[view.tone]}`}>
                 {view.value}
                 {view.unit && <span className="ml-1 text-base font-medium text-ink-55">{view.unit}</span>}
               </span>
@@ -45,7 +45,7 @@ export default function ApiWidget({
             <div className="flex items-center gap-4">
               <Ring ratio={view.ratio} tone={view.tone} />
               <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-                <span className={`text-2xl font-bold tabular-nums ${TONE[view.tone]}`}>
+                <span className={`${size(view.value, "text-2xl font-bold")} tabular-nums ${TONE[view.tone]}`}>
                   {view.value}
                   {view.unit && <span className="ml-1 text-sm font-medium text-ink-55">{view.unit}</span>}
                 </span>
@@ -73,22 +73,24 @@ export default function ApiWidget({
   );
 }
 
-// Longer than this, a value is text more than a figure.
+// Longer than this, a value is text more than a figure, and on a card of its
+// own it's written as one: as large as a figure, a job's last message was the
+// height of the page.
 const FIGURE = 40;
+const size = (value: string, figure: string) => (value.length > FIGURE ? "text-base font-medium" : figure);
 
-// A row of a card, in its editor's Test too. A figure keeps to one line, and
-// its label gives way to it, down to about a third of the row. A text past the
-// rest of it goes on over more lines, beside a label that's whole: it ran on
-// under the next card, over its own label, and a phone's page slid sideways.
+// A row of a card, in its editor's Test too. What doesn't fit goes on over more
+// lines, its label and its value, each beside the other: a long value ran on
+// under the next card, over its own label, and a phone's page slid sideways;
+// and a label was cut short, with the whole of it only under a pointer. The
+// label gives way to its value, down to about a third of the row.
 export function ApiRowLine({ label, value }: ApiRow) {
-  const text = value.length > FIGURE;
   return (
     <div className="flex items-baseline gap-4 text-sm">
       <span
-        className={`min-w-0 shrink-0 grow text-ink-70 ${text ? "[overflow-wrap:anywhere]" : "truncate"}`}
+        className="min-w-0 shrink-0 grow [overflow-wrap:anywhere] text-ink-70"
         // Its share is its own width when that's less, by its letters.
         style={{ flexBasis: value ? `min(${label.length + 1}ch, 35%)` : "100%" }}
-        title={text ? undefined : label}
       >
         {label}
       </span>

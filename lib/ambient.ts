@@ -8,6 +8,7 @@
 // full. Pure, for the server loader, the client view, the board's settings
 // and tests.
 
+import { SHORT_LETTERS, clipText } from "./api-format";
 import { DAY_MS, dayKeyAt, eventDayKey, eventOverAt, type CalendarEvent } from "./calendar";
 import { formatInZone, isCalendarDate, normalizeIntlSpaces, timeOpts, type TimeFormat } from "./datetime";
 import { formatBytes, formatSpeed } from "./format";
@@ -714,12 +715,13 @@ const UNREAD = { value: "!", detail: "Can't read it", tone: "warn" } as const;
 export function apiNumbers(title: string, result: ApiResult): AmbientNumber[] {
   const name = title.trim() || "API";
   const { view } = result;
+  const short = (text: string) => clipText(text, SHORT_LETTERS);
   if (!view) return [{ name, ...UNREAD }];
   if (view.display === "stat" || view.display === "gauge") {
     return [
       {
         name,
-        value: view.value,
+        value: short(view.value),
         ...(view.unit ? { unit: view.unit } : {}),
         ...(view.label ? { detail: view.label } : {}),
         ...(view.tone === "ok" ? {} : { tone: view.tone }),
@@ -728,10 +730,10 @@ export function apiNumbers(title: string, result: ApiResult): AmbientNumber[] {
   }
   if (view.rows.length === 0) return [{ name, value: "0", detail: "Nothing to list" }];
   if (view.display === "list" && view.rows.every((r) => !r.value)) {
-    const names = view.rows.slice(0, 3).map((r) => r.label);
+    const names = view.rows.slice(0, 3).map((r) => short(r.label));
     return [{ name, value: String(view.rows.length + (view.more ?? 0)), detail: names.join(", ") + (view.rows.length > names.length ? "…" : "") }];
   }
-  return view.rows.slice(0, API_ROWS).map((r) => ({ name, value: r.value || "—", detail: r.label }));
+  return view.rows.slice(0, API_ROWS).map((r) => ({ name, value: short(r.value) || "—", detail: short(r.label) }));
 }
 
 // A card of sensors' (#1233): each with what it says, and when that's from

@@ -35,7 +35,15 @@ describe("mapping", () => {
     expect(formatApiValue(true)).toBe("yes");
     expect(formatApiValue(undefined)).toBe("—");
     expect(formatApiValue({ a: 1 })).toBe('{"a":1}');
-    expect(formatApiValue("x".repeat(100))).toHaveLength(80);
+    expect(formatApiValue({ a: "x".repeat(100) })).toHaveLength(80);
+  });
+
+  // A job's last message was cut at 80 letters, with no way to the rest.
+  it("has a text whole, up to 300 letters", () => {
+    const message = `The nightly job finished with 3 warnings: ${"x".repeat(200)}`;
+    expect(formatApiValue(message)).toBe(message);
+    expect(sayApiValue(message, "bytes", CLOCK)).toBe(message);
+    expect(formatApiValue("x".repeat(301))).toBe(`${"x".repeat(299)}…`);
   });
 
   it("tints past the thresholds, counting up or down", () => {

@@ -597,6 +597,12 @@ describe("large numbers", () => {
     ]);
     // Those the card has no row for are counted too (#1416): 30 read 10.
     expect(apiNumbers("Downloads", { view: { display: "list", rows: names, more: 26 }, error: null })[0].value).toBe("30");
+    // A long text is short here (#1416): nobody can scroll a wall.
+    const long = "x".repeat(300);
+    const cut = `${"x".repeat(79)}…`;
+    expect(apiNumbers("Last", { view: { display: "stat", label: "", value: long, unit: "", tone: "ok" }, error: null })[0].value).toBe(cut);
+    expect(apiNumbers("Last", { view: { display: "list", rows: [{ label: long, value: long }] }, error: null })).toEqual([{ name: "Last", value: cut, detail: cut }]);
+    expect(apiNumbers("Last", { view: { display: "list", rows: [{ label: long, value: "" }, { label: "b", value: "" }] }, error: null })[0].detail).toBe(`${cut}, b`);
     expect(apiNumbers("Downloads", { view: { display: "list", rows: [] }, error: null })).toEqual([{ name: "Downloads", value: "0", detail: "Nothing to list" }]);
   });
 

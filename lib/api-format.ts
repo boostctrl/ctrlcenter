@@ -14,14 +14,22 @@ export const asNumber = (v: unknown): number | null => {
   return null;
 };
 
+// A text is whole on its card up to this many letters: a job's last message, a
+// path. What isn't a text to read, a whole object as compact JSON, stays
+// short, and so does everything on a wall screen (./ambient.ts), which nobody
+// can scroll.
+const TEXT_LETTERS = 300;
+export const SHORT_LETTERS = 80;
+
+export const clipText = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
+
 // A value as it comes: numbers trimmed to two decimals, text clipped, anything
 // structured as compact JSON, missing as an em dash.
 export function formatApiValue(v: unknown): string {
   if (v === undefined || v === null) return "—";
   if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
   if (typeof v === "boolean") return v ? "yes" : "no";
-  const text = typeof v === "string" ? v : JSON.stringify(v);
-  return text.length > 80 ? `${text.slice(0, 79)}…` : text;
+  return typeof v === "string" ? clipText(v, TEXT_LETTERS) : clipText(JSON.stringify(v), SHORT_LETTERS);
 }
 
 // A few seconds to the tenth, and less than one to the hundredth: an answer
