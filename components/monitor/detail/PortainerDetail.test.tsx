@@ -23,10 +23,10 @@ const data: PortainerDetailData = {
 
 // The page with actions on, as the drill-down needs. It opens the first
 // environment by itself (#234), so slow-env's list is already on its way.
-const mount = () =>
+const mount = (read = data) =>
   render(
     <ConfirmProvider>
-      <PortainerDetail data={data} actionsAllowed />
+      <PortainerDetail data={read} actionsAllowed />
     </ConfirmProvider>
   );
 const opened = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) }).getAttribute("aria-expanded");
@@ -55,6 +55,14 @@ function deferredFetch() {
 
 describe("PortainerDetail (#514)", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  // #1528.
+  it("says which environment has any that keep restarting", () => {
+    deferredFetch();
+    mount({ ...data, endpoints: [env(1, "slow-env"), { ...env(2, "fast-env"), total: 3, restarting: 1 }], totals: { running: 2, stopped: 0, unhealthy: 0, total: 4, restarting: 1 } });
+    expect(within(screen.getByRole("button", { name: /^fast-env/ })).getByText("1 keeps restarting")).toBeTruthy();
+    expect(screen.getByText("of 4 containers,", { exact: false }).textContent).toBe("of 4 containers, 1 keeps restarting, 1 paused or restarting");
+  });
 
   it("doesn't show a late list under the environment opened since", async () => {
     const user = userEvent.setup();

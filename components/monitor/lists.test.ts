@@ -273,6 +273,15 @@ describe("the containers that aren't running well", () => {
     expect(l.foot).toBe("2 running");
     expect(l.notice).toBeUndefined();
   });
+  // #1528: one that runs for a while before each restart is up at most looks.
+  it("have those that keep restarting among the first, running just then or not", () => {
+    const l = admin("docker", docker([box("crashed", "exited", "Exited (1) 4 minutes ago", "stopped"), box("db", "restarting", "Restarting (1) 12 seconds ago", "restarting"), box("api", "running", "Up 14 seconds", "restarting")]));
+    expect(l.rows.map((r) => [r.title, r.pill?.label, r.pill?.tone, r.facts[0]])).toEqual([
+      ["api", "Keeps restarting", "down", "Up 14 seconds"],
+      ["db", "Keeps restarting", "down", "Exit code 1, 12 seconds ago"],
+      ["crashed", "Stopped", "warn", "Exited (1) 4 minutes ago"],
+    ]);
+  });
   it("are a line when all are running, and eight at most", () => {
     expect(admin("docker", docker([box("a"), box("b")]))).toEqual({ of: "Containers", rows: [], empty: "All 2 containers are running" });
     expect(admin("docker", docker([box("a")])).empty).toBe("Its one container is running");

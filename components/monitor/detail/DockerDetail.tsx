@@ -6,13 +6,13 @@ import { useConfirm } from "@/components/admin/Confirm";
 import { fetchDockerLogs, useMonitorAction, useMonitorIntegration } from "../actions";
 import { Section, Stat, StatGrid, TurnOnActions, UsageBar } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
-import Containers, { type ContainerAction } from "./Containers";
+import Containers, { RunningHint, type ContainerAction } from "./Containers";
 import { LogModal } from "./PortainerDetail";
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
 // A Docker host's page (#650), on the page kit: its containers, counted and
-// listed, one failing its health check first. With actions on, each can be
+// listed, one failing its health check or that keeps restarting first. With actions on, each can be
 // started, stopped or restarted (stop and restart confirmed) and its logs
 // read. When the socket proxy refuses one, the error under the container
 // names the setting that allows it.
@@ -65,8 +65,10 @@ export default function DockerDetail({
   };
 
   const t = data.totals;
-  // Paused, or starting over and over: neither running nor stopped.
-  const between = t.total - t.running - t.stopped;
+  // Paused, or restarting this once: neither running nor stopped, and not one
+  // that keeps restarting, which its state doesn't tell.
+  const waiting = data.containers.filter((c) => c.health === "restarting" && c.state !== "running").length;
+  const between = t.total - t.running - t.stopped - waiting;
   const projects = new Set(data.containers.map((c) => c.project).filter(Boolean)).size;
   return (
     <div className="flex flex-col gap-6">
@@ -74,7 +76,7 @@ export default function DockerDetail({
         <Stat
           label="Running"
           value={t.running}
-          hint={`of ${t.total} container${t.total === 1 ? "" : "s"}${between > 0 ? `, ${between} paused or restarting` : ""}`}
+          hint={<RunningHint total={t.total} restarting={t.restarting} between={between} />}
           visual={<UsageBar ratio={t.total ? t.running / t.total : 0} tone="up" />}
         />
         <Stat label="Stopped" value={t.stopped} hint={t.stopped ? "Exited or never started" : "None stopped"} />

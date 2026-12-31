@@ -44,6 +44,7 @@ here.
 - **Whether qBittorrent gets the VPN's forwarded port** (#802): when it listens on another one, others can't connect to it and downloads can be slower. Gluetun's card turns amber for an admin, and its page and qBittorrent's say what to set.
 - **Going back a version won't lose newer settings from here on** (#1459): a save keeps whatever this version doesn't know in `config.yaml`, where it is. *Admin → Overview* names each one, and says what a misspelled one was probably meant to be.
 - **Go back to an earlier version of your setup** (#1413): *Admin → Backup* keeps the last ten, from before a change, an import or an upgrade, and says what going back would change. Accounts, passwords and permissions stay; who sees each board, app and card goes back too.
+- **A container that keeps restarting is pointed out** (#1528), as one failing its health check is: in red on Docker's page and in an open Portainer environment, on their cards and in Admin's Overview. The containers alert covers it. One restarted once isn't called that.
 - **A new version keeps your setup as the last one left it** (#1458), the first time it starts, under *Earlier versions*. If a newer version ran before the one you're on, *Admin → Overview* and the log say so, with [how to go back](https://boostctrl.github.io/ctrlcenter/start/upgrading/#going-back).
 
 ### Changed

@@ -31,11 +31,11 @@ const data: DockerDetailData = {
   version: "28.1.1",
 };
 
-const mount = (actionsAllowed: boolean) =>
+const mount = (actionsAllowed: boolean, read = data) =>
   render(
     <MonitorIntegrationContext.Provider value="box">
       <ConfirmProvider>
-        <DockerDetail data={data} actionsAllowed={actionsAllowed} />
+        <DockerDetail data={read} actionsAllowed={actionsAllowed} />
       </ConfirmProvider>
     </MonitorIntegrationContext.Provider>
   );
@@ -57,6 +57,20 @@ describe("DockerDetail (#650)", () => {
     expect(screen.getByRole("link", { name: "Allow actions from the dashboard" }).getAttribute("href")).toBe(
       "/admin/integrations?edit=box&section=dashboard"
     );
+  });
+
+  // #1528: the only sign was "1 paused or restarting", in small print.
+  it("says how many keep restarting, apart from those paused", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const containers = [
+      box("web"),
+      box("db", { state: "restarting", status: "Restarting (1) 12 seconds ago", health: "restarting", exitCode: 1 }),
+      box("api", { status: "Up 14 seconds", health: "restarting" }),
+      box("held", { state: "paused", status: "Up 2 hours (Paused)", health: "other" }),
+    ];
+    mount(false, { ...data, containers, totals: { running: 2, stopped: 0, unhealthy: 0, total: 4, restarting: 2 } });
+    expect(screen.getByText("2 keep restarting").parentElement?.textContent).toBe("of 4 containers, 2 keep restarting, 1 paused or restarting");
+    expect([...document.querySelectorAll("li p:first-child")].map((p) => p.textContent)).toEqual(["db", "api", "held", "web"]);
   });
 
   it("says under the container which setting a refused action needs", async () => {

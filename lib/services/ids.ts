@@ -442,8 +442,8 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     alertConditions: [
       {
         id: "container",
-        label: "A container stops or turns unhealthy",
-        hint: "One that was running stops with an error, or one fails its health check. Cleared when it's running and healthy again. One that finishes or is stopped cleanly says nothing. Portainer counts its containers every few minutes, so this can follow a little behind.",
+        label: "A container stops, turns unhealthy or keeps restarting",
+        hint: "One that was running stops with an error, one fails its health check, or Docker keeps starting one again. Cleared when it's running and healthy again. One that finishes, is stopped cleanly or is restarted once says nothing. Portainer counts its containers every few minutes, so this can follow a little behind, and one that runs for a while before each restart is found once its environment is opened.",
       },
     ],
   },
@@ -451,7 +451,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     label: "Docker",
     credentials: "none",
     intro:
-      "A Docker host's containers, through a socket proxy: what's running, stopped or unhealthy on its page, and discovery offers the services they run. Turn on actions to start, stop and restart containers and read their logs. For a host Portainer doesn't manage.",
+      "A Docker host's containers, through a socket proxy: what's running, stopped, unhealthy or restarting over and over on its page, and discovery offers the services they run. Turn on actions to start, stop and restart containers and read their logs. For a host Portainer doesn't manage.",
     urlLabel: "Socket proxy URL",
     placeholder: "http://192.168.1.10:2375",
     signInHint:
@@ -471,8 +471,8 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     alertConditions: [
       {
         id: "container",
-        label: "A container stops or turns unhealthy",
-        hint: "One that was running stops with an error, or one fails its health check. Cleared when it's running and healthy again. One that finishes or is stopped cleanly says nothing.",
+        label: "A container stops, turns unhealthy or keeps restarting",
+        hint: "One that was running stops with an error, one fails its health check, or Docker keeps starting one again. Cleared when it's running and healthy again. One that finishes, is stopped cleanly or is restarted once says nothing.",
       },
     ],
   },

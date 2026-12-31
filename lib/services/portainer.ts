@@ -24,7 +24,9 @@ import { streamCapped } from "../fetch-body";
 import { log, hostOf, errorReason } from "../log";
 import { COULDNT_CONNECT, TIMED_OUT } from "../service-errors";
 import { failureReason } from "../check-failure";
+import { globalSingleton } from "../singleton";
 import type { ContainerHost } from "./container-figures";
+import { keepRestarting, wereRestarting } from "./restarts";
 import type { DockerListing } from "../discovery";
 
 export type PortainerConfig = { url: string; apiKey: string };
@@ -38,6 +40,8 @@ export type PortainerEndpoint = {
   stopped: number;
   unhealthy: number;
   total: number;
+  // How many keep restarting (#1528), where any do.
+  restarting?: number;
   // False when Portainer holds no snapshot for the environment (agent down,
   // or a non-Docker environment) — the card greys it instead of showing 0/0.
   hasSnapshot: boolean;
@@ -45,7 +49,7 @@ export type PortainerEndpoint = {
 
 export type PortainerSnapshot = {
   endpoints: PortainerEndpoint[];
-  totals: { running: number; stopped: number; unhealthy: number; total: number };
+  totals: { running: number; stopped: number; unhealthy: number; total: number; restarting?: number };
 };
 
 export const PORTAINER_ENDPOINT_CAP = 8;
@@ -120,11 +124,9 @@ export function mapPortainerEndpoints(raw: unknown): PortainerSnapshot {
 // Portainer rejects a bad API key with 401 or 403; both mean the same thing.
 const KEY_ERRORS = { 401: "Invalid API key", 403: "Invalid API key" };
 
-async function portainerJson<T>(cfg: PortainerConfig, path: string): Promise<T> {
+async function portainerJson<T>(cfg: PortainerConfig, path: string, timeoutMs?: number): Promise<T> {
   const base = serviceBase(cfg.url);
-  const { res, text } = await serviceRequest(`${base}${path}`, {
-    headers: { "X-API-Key": cfg.apiKey },
-  });
+  const { res, text } = await serviceRequest(`${base}${path}`, { headers: { "X-API-Key": cfg.apiKey } }, undefined, timeoutMs);
   throwForStatus(res, KEY_ERRORS);
   return parseJson<T>(text);
 }
@@ -140,7 +142,49 @@ async function readEndpoints(cfg: PortainerConfig): Promise<RawEndpoint[]> {
 export async function getPortainerSnapshot(
   cfg: PortainerConfig
 ): Promise<PortainerSnapshot> {
-  return mapPortainerEndpoints(await readEndpoints(cfg));
+  return withRestarting(cfg, mapPortainerEndpoints(await readEndpoints(cfg)));
+}
+
+// An environment's containers as Docker lists them, and those of them that
+// keep restarting.
+const environmentKey = (cfg: PortainerConfig, endpointId: number) => `${serviceBase(cfg.url)}/${endpointId}`;
+async function listRaw(cfg: PortainerConfig, endpointId: number, timeoutMs?: number): Promise<{ list: unknown; restarting: ReadonlySet<string> }> {
+  const list = await portainerJson<unknown>(cfg, `/api/endpoints/${endpointId}/docker/containers/json?all=1`, timeoutMs);
+  return { list, restarting: keepRestarting(environmentKey(cfg, endpointId), list) };
+}
+
+// Portainer counts the running and the stopped, and says nothing of the rest:
+// paused, or restarting over and over (#1528). So an environment with any of
+// those is asked for its list, one request, which says which it is. Where none
+// of them restarts, or the list can't be read, not again until its counts
+// change, or for some minutes. One that runs for a while before each restart
+// counts as running whenever Portainer looks: it's found once its environment
+// is opened, and from then on here too.
+const RESTARTS_TIMEOUT_MS = 4_000;
+const RESTARTS_AGAIN_MS = 5 * 60_000;
+const quiet = globalSingleton<Map<string, { counts: string; at: number }>>("__ctrlcenterPortainerQuiet", () => new Map());
+async function withRestarting<T extends PortainerSnapshot>(cfg: PortainerConfig, snapshot: T): Promise<T> {
+  const found = new Map<number, number>();
+  await Promise.all(
+    snapshot.endpoints.map(async (e) => {
+      const key = environmentKey(cfg, e.id);
+      if (!e.hasSnapshot || e.id <= 0 || (e.total <= e.running + e.stopped && !wereRestarting(key))) return;
+      const counts = `${e.running}/${e.stopped}/${e.unhealthy}/${e.total}`;
+      const had = quiet.get(key);
+      if (!wereRestarting(key) && had?.counts === counts && Date.now() - had.at < RESTARTS_AGAIN_MS) return;
+      const read = await listRaw(cfg, e.id, RESTARTS_TIMEOUT_MS).catch(() => null);
+      if (read && (read.restarting.size > 0 || (Array.isArray(read.list) && read.list.some((c: RawContainer | null) => c?.State === "restarting")))) quiet.delete(key);
+      else quiet.set(key, { counts, at: Date.now() });
+      if (read && read.restarting.size > 0) found.set(e.id, read.restarting.size);
+    })
+  );
+  if (found.size === 0) return snapshot;
+  const restarting = [...found.values()].reduce((sum, n) => sum + n, 0);
+  return {
+    ...snapshot,
+    endpoints: snapshot.endpoints.map((e) => (found.has(e.id) ? { ...e, restarting: found.get(e.id) } : e)),
+    totals: { ...snapshot.totals, restarting },
+  };
 }
 
 // --- The detail page's extras (#529): each environment's images,
@@ -210,7 +254,7 @@ export async function getPortainerDetail(cfg: PortainerConfig): Promise<Portaine
     // Best effort: a key that can't list stacks still shows the rest.
     portainerJson<unknown>(cfg, "/api/stacks").catch(() => null),
   ]);
-  return mapPortainerDetail(endpoints, stacks);
+  return withRestarting(cfg, mapPortainerDetail(endpoints, stacks));
 }
 
 // Fresh reachability check for the admin's "Test connection" button. The
@@ -280,7 +324,7 @@ type RawContainer = {
 
 // Exported for the unit tests: fold Docker's container list into the card
 // rows, by name.
-export function mapContainers(raw: unknown): PortainerContainer[] {
+export function mapContainers(raw: unknown, restarting: ReadonlySet<string> = new Set()): PortainerContainer[] {
   const list = Array.isArray(raw) ? (raw as RawContainer[]) : [];
   return list
     .map((c) => {
@@ -292,7 +336,7 @@ export function mapContainers(raw: unknown): PortainerContainer[] {
         name: (c.Names?.[0] ?? "").replace(/^\//, "").trim() || "(unnamed)",
         state,
         status,
-        health: containerHealth(state, status).health,
+        health: containerHealth(state, status, restarting.has(c.Id ?? "")).health,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -304,12 +348,8 @@ export async function listContainers(
   cfg: PortainerConfig,
   endpointId: number
 ): Promise<PortainerContainer[]> {
-  return mapContainers(
-    await portainerJson<RawContainer[]>(
-      cfg,
-      `/api/endpoints/${endpointId}/docker/containers/json?all=1`
-    )
-  );
+  const { list, restarting } = await listRaw(cfg, endpointId);
+  return mapContainers(list, restarting);
 }
 
 // One environment as its containers' figures are read (#1445).
@@ -327,13 +367,16 @@ export const portainerFigures = (cfg: PortainerConfig, integration: string, endp
 });
 
 // A container as the health alert reads it (#540): running and well,
-// stopped by something going wrong, failing its health check, or anything
-// else, which is neither: paused, created, restarting, and one that left
-// with exit code 0. That last is a job that finished or a service stopped
-// cleanly, and a nightly backup container mustn't raise an alert a night.
-export type ContainerHealth = "ok" | "stopped" | "unhealthy" | "other";
+// stopped by something going wrong, failing its health check, restarting over
+// and over (#1528: lib/services/restarts.ts), or anything else, which is
+// neither: paused, created, restarting this once, and one that left with exit
+// code 0. That last is a job that finished or a service stopped cleanly, and a
+// nightly backup container mustn't raise an alert a night.
+export type ContainerHealth = "ok" | "stopped" | "unhealthy" | "restarting" | "other";
 export type ContainerState = {
   name: string;
+  // Docker's own line for it.
+  status: string;
   health: ContainerHealth;
   // What it left with, when it stopped and Docker said.
   exitCode?: number;
@@ -346,7 +389,11 @@ export const PORTAINER_STATE_CAP = 1000;
 // list, which carries a failing health check and an exit code only in the
 // status line: "Up 2 hours (unhealthy)", "Exited (137) 4 minutes ago".
 // Shared with the Docker integration (#650), which reads the same list.
-export function containerHealth(state: string, status: string): Omit<ContainerState, "name"> {
+export function containerHealth(state: string, status: string, restarting = false): Omit<ContainerState, "name" | "status"> {
+  if (restarting) {
+    const code = /^Restarting \((-?\d+)\)/.exec(status)?.[1];
+    return { health: "restarting", ...(code === undefined ? {} : { exitCode: Number(code) }) };
+  }
   if (state === "running") return { health: /\(unhealthy\)/i.test(status) ? "unhealthy" : "ok" };
   if (state === "dead") return { health: "stopped" };
   if (state === "exited") {
@@ -360,7 +407,7 @@ export function containerHealth(state: string, status: string): Omit<ContainerSt
 }
 
 // Exported for the unit tests.
-export function mapContainerStates(raw: unknown): ContainerState[] {
+export function mapContainerStates(raw: unknown, restarting: ReadonlySet<string> = new Set()): ContainerState[] {
   const list = Array.isArray(raw) ? (raw as RawContainer[]) : [];
   return list.slice(0, PORTAINER_STATE_CAP).flatMap((c): ContainerState[] => {
     if (!c || typeof c !== "object") return [];
@@ -368,16 +415,15 @@ export function mapContainerStates(raw: unknown): ContainerState[] {
     if (!name) return [];
     const state = typeof c.State === "string" ? c.State : "";
     const status = typeof c.Status === "string" ? c.Status : "";
-    return [{ name, ...containerHealth(state, status) }];
+    return [{ name, status, ...containerHealth(state, status, restarting.has(c.Id ?? "")) }];
   });
 }
 
 // One environment's containers with how each is doing: read by the health
 // alert when that environment's counts change, not on a schedule.
 export async function listContainerStates(cfg: PortainerConfig, endpointId: number): Promise<ContainerState[]> {
-  return mapContainerStates(
-    await portainerJson<RawContainer[]>(cfg, `/api/endpoints/${endpointId}/docker/containers/json?all=1`)
-  );
+  const { list, restarting } = await listRaw(cfg, endpointId);
+  return mapContainerStates(list, restarting);
 }
 
 // start / stop / restart, proxied to Docker. Docker answers 204 on success and

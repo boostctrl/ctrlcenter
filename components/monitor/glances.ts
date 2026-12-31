@@ -22,6 +22,7 @@ import { daysBetween, localZone, weekdayBefore } from "@/lib/datetime";
 import { METHOD_LABELS, streamMethodOf, type StreamMethod } from "@/lib/stream-method";
 import { OPERATION_NAMES, UNRAID_FULL, arraySetUp, arrayStateWords, crashedIssue, unraidPartsNotRead, unraidProblemList, unraidTrouble } from "@/lib/services/unraid-health";
 import { clusterUse, proxmoxBackupsUnsure, proxmoxNoBackup, proxmoxPartsNotRead, proxmoxProblemList, proxmoxTrouble } from "@/lib/services/proxmox-health";
+import { containersTrouble, containersWrong } from "./container-words";
 import { HELD_CARD, counted, grouped, haLead, haTrouble } from "@/lib/services/homeassistant-health";
 
 // A service's tile visual — chosen so it always means something:
@@ -468,20 +469,21 @@ export const GLANCES: {
   unraid: unraidGlance,
   proxmox: proxmoxGlance,
   portainer: (d) => {
-    const { running, stopped, unhealthy, total } = d.totals;
+    const { running, stopped, total } = d.totals;
+    const wrong = containersWrong(d.totals);
     return {
       center: String(running),
       caption: "running",
       ring: total > 0 ? running / total : undefined,
-      alert: unhealthy > 0,
+      alert: wrong !== "",
       // Its ring is the containers running, not the trouble (#1355), as
       // UniFi's is its clients on wifi.
-      calm: unhealthy > 0,
-      trouble: unhealthy > 0 ? some(unhealthy, "container", "containers", "is", "are") + " unhealthy" : undefined,
+      calm: wrong !== "",
+      trouble: containersTrouble(d.totals),
       lines: [
         stopped > 0 ? `${stopped} stopped` : `${total} total`,
-        ...(unhealthy > 0
-          ? [`${unhealthy} unhealthy`]
+        ...(wrong
+          ? [wrong]
           : d.endpoints.length > 1
             ? [`${plural(d.endpoints.length, "environment")}`]
             : []),
@@ -863,17 +865,18 @@ export const entitiesCenter = (n: number) => (n < 10_000 ? grouped(n) : formatCo
 // A Docker host's containers (#650): running against the total, the same
 // on the Monitor and on a public tile, as the counts are all it shows.
 function dockerGlance(d: ServiceSnapshotMap["docker"]): Glance {
-  const { running, stopped, unhealthy, total } = d.totals;
+  const { running, stopped, total } = d.totals;
+  const wrong = containersWrong(d.totals);
   return {
     center: String(running),
     caption: "running",
     ring: total > 0 ? running / total : undefined,
-    alert: unhealthy > 0,
+    alert: wrong !== "",
     // As Portainer's.
-    calm: unhealthy > 0,
-    trouble: unhealthy > 0 ? some(unhealthy, "container", "containers", "is", "are") + " unhealthy" : undefined,
-    ...(unhealthy > 0 ? { wrong: `${unhealthy} unhealthy` } : {}),
-    lines: [stopped > 0 ? `${stopped} stopped` : `${total} total`, ...(unhealthy > 0 ? [`${unhealthy} unhealthy`] : [])],
+    calm: wrong !== "",
+    trouble: containersTrouble(d.totals),
+    ...(wrong ? { wrong } : {}),
+    lines: [stopped > 0 ? `${stopped} stopped` : `${total} total`, ...(wrong ? [wrong] : [])],
   };
 }
 
@@ -1192,15 +1195,16 @@ export const PUBLIC_GLANCES: {
     };
   },
   portainer: (d) => {
-    const { running, stopped, unhealthy, total } = d.totals;
+    const { running, stopped, total } = d.totals;
+    const wrong = containersWrong(d.totals);
     return {
       center: String(running),
       caption: "running",
       ring: total > 0 ? running / total : undefined,
-      alert: unhealthy > 0,
-      calm: unhealthy > 0,
-      ...(unhealthy > 0 ? { wrong: `${unhealthy} unhealthy` } : {}),
-      lines: [stopped > 0 ? `${stopped} stopped` : `${total} total`, ...(unhealthy > 0 ? [`${unhealthy} unhealthy`] : [])],
+      alert: wrong !== "",
+      calm: wrong !== "",
+      ...(wrong ? { wrong } : {}),
+      lines: [stopped > 0 ? `${stopped} stopped` : `${total} total`, ...(wrong ? [wrong] : [])],
     };
   },
   docker: dockerGlance,

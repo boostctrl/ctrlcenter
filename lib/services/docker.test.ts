@@ -48,6 +48,21 @@ describe("mapDockerContainers", () => {
     expect(containers.map((c) => c.name)).toEqual(["db", "fresh", "job", "paused", "web", "worker"]);
   });
 
+  // #1528.
+  it("counts those that keep restarting, whatever their state is just then", async () => {
+    const waiting = row("db", "restarting", "Restarting (1) 12 seconds ago");
+    expect(mapDockerContainers([waiting]).totals).toEqual({ running: 0, stopped: 0, unhealthy: 0, total: 1 });
+    const { totals, containers } = mapDockerContainers([waiting, row("web", "running", "Up 2 hours", { Id: "b".repeat(64) })], new Set([ID]));
+    expect(totals).toEqual({ running: 1, stopped: 0, unhealthy: 0, total: 2, restarting: 1 });
+    expect(containers[0]).toMatchObject({ name: "db", health: "restarting", exitCode: 1 });
+    // From the list itself, with nothing asked of the container.
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json([waiting]));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await getDockerSnapshot({ url: "http://loops:2375" })).totals.restarting).toBe(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
   it("keeps none of the labels but the compose project", () => {
     const [c] = mapDockerContainers([row("x", "running", "Up", { Labels: { SECRET_TOKEN: "hunter2", "com.docker.compose.project": "p" } })]).containers;
     expect(JSON.stringify(c)).not.toContain("hunter2");

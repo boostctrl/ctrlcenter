@@ -7,9 +7,10 @@ import { PORTAINER_CONTAINER_CAP } from "@/lib/services/ids";
 import { Button } from "@/components/admin/ui";
 import { useConfirm } from "@/components/admin/Confirm";
 import { fetchContainerLogs, fetchContainers, useMonitorAction, useMonitorIntegration } from "../actions";
+import { containersWrong, keepRestarting } from "../container-words";
 import { Dialog, Donut, EmptyRow, Glyph, LINE_FIT, List, NAME_FIT, Row, GlyphBubble, Pill, Section, Stat, StatGrid, TurnOnActions, UsageBar } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
-import Containers, { type ContainerAction } from "./Containers";
+import Containers, { RunningHint, type ContainerAction } from "./Containers";
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
@@ -86,6 +87,7 @@ function Tallies({ endpoint }: { endpoint: PortainerEndpoint }) {
       <Pill tone="up">{endpoint.running} running</Pill>
       {endpoint.stopped > 0 && <Pill>{endpoint.stopped} stopped</Pill>}
       {endpoint.unhealthy > 0 && <Pill tone="down">{endpoint.unhealthy} unhealthy</Pill>}
+      {endpoint.restarting && <Pill tone="down">{keepRestarting(endpoint.restarting)}</Pill>}
     </span>
   );
 }
@@ -221,8 +223,10 @@ export default function PortainerDetail({
   };
 
   const t = data.totals;
-  // Paused, or starting over and over: neither running nor stopped.
-  const between = t.total - t.running - t.stopped;
+  // Neither running nor stopped: those that keep restarting (#1528), and the
+  // rest, paused or restarting this once.
+  const restarting = t.restarting ?? 0;
+  const between = Math.max(0, t.total - t.running - t.stopped - restarting);
   // Whether the container an action failed on has its row on screen, to say
   // it there. `containers` keeps the last list after its environment closes.
   const failedShown = expanded !== null && !listError && containers.some((c) => c.id === acting.failed);
@@ -237,7 +241,7 @@ export default function PortainerDetail({
         <Stat
           label="Running"
           value={t.running}
-          hint={`of ${t.total} container${t.total === 1 ? "" : "s"}${between > 0 ? `, ${between} paused or restarting` : ""}`}
+          hint={<RunningHint total={t.total} restarting={restarting} between={between} />}
           visual={<UsageBar ratio={t.total ? t.running / t.total : 0} tone="up" />}
         />
         <Stat label="Stopped" value={t.stopped} hint={t.stopped ? "Exited or created" : "None stopped"} />
@@ -281,8 +285,9 @@ export default function PortainerDetail({
               parts={[
                 { label: "Running", value: Math.max(0, t.running - t.unhealthy), color: 3 },
                 { label: "Unhealthy", value: t.unhealthy, color: "down" },
+                ...(restarting > 0 ? [{ label: "Keep restarting", value: restarting, color: "warn" as const }] : []),
                 { label: "Stopped", value: t.stopped, color: "muted" },
-                // Created, paused or restarting: the rest of the total.
+                // Created, paused or restarting this once: the rest of the total.
                 ...(between > 0 ? [{ label: "Other", value: between, color: 4 as const }] : []),
               ]}
             />
@@ -335,7 +340,7 @@ export default function PortainerDetail({
               const isOpen = expandable && expanded === e.id;
               const head = (
                 <>
-                  <GlyphBubble name="server" tone={e.unhealthy > 0 ? "down" : e.hasSnapshot ? "muted" : "muted"} />
+                  <GlyphBubble name="server" tone={containersWrong(e) ? "down" : "muted"} />
                   {/* Wide enough for its name and line on a phone: the tallies
                       wrap under it there, rather than squeezing the name to
                       "l…" (#751). */}

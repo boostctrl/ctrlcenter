@@ -25,6 +25,7 @@ import type { ContainerHealth } from "@/lib/services/portainer";
 import type { UnraidDisk } from "@/lib/services/unraid";
 import { OPERATION_NAMES, arrayIssue, arraySetUp, arrayStateWords, crashedIssue, diskIssue, diskState, parityTimeLeft } from "@/lib/services/unraid-health";
 import { METHOD_LABELS, streamMethodOf, type StreamMethod } from "@/lib/stream-method";
+import { containersWrong, sinceRestart } from "./container-words";
 import { arrComing, redWords, seesHealth, seesPlaying, tileContent, withRest, type TileView } from "./glances";
 import type { GlyphName } from "./kit/glyphs";
 import type { Tone } from "./kit/tone";
@@ -324,21 +325,24 @@ function storage(d: ServiceSnapshotMap["unraid"], now: number): ListContent {
 // --- Containers ---
 
 // What stands in the way of "all running", the worst first: failing its
-// health check, stopped by something going wrong, neither running nor
-// stopped, then stopped cleanly.
+// health check or restarting over and over (#1528), stopped by something going
+// wrong, neither running nor stopped, then stopped cleanly.
 const STOPPED = new Set(["exited", "dead", "created"]);
-const rankOf = (c: ListedContainer): number => (c.health === "unhealthy" ? 0 : c.health === "stopped" ? 1 : STOPPED.has(c.state) ? 3 : 2);
-const well = (c: ListedContainer) => c.state === "running" && c.health !== "unhealthy";
+const rankOf = (c: ListedContainer): number => (c.health === "unhealthy" || c.health === "restarting" ? 0 : c.health === "stopped" ? 1 : STOPPED.has(c.state) ? 3 : 2);
+const well = (c: ListedContainer) => c.state === "running" && c.health !== "unhealthy" && c.health !== "restarting";
 
 function containerRow(c: ListedContainer & { where?: string }, i: number): ListRow {
   const pill: ListRow["pill"] =
     c.health === "unhealthy"
       ? { tone: "down", label: "Unhealthy" }
-      : STOPPED.has(c.state)
-        ? { tone: c.health === "stopped" ? "warn" : "muted", label: "Stopped" }
-        : { tone: "warn", label: capital(c.state || "Unknown") };
+      : c.health === "restarting"
+        ? { tone: "down", label: "Keeps restarting" }
+        : STOPPED.has(c.state)
+          ? { tone: c.health === "stopped" ? "warn" : "muted", label: "Stopped" }
+          : { tone: "warn", label: capital(c.state || "Unknown") };
   // Docker ends its line with what the pill says: "Up 3 hours (unhealthy)".
-  const status = c.status.toLowerCase().endsWith(` (${pill.label.toLowerCase()})`) ? c.status.slice(0, -pill.label.length - 3) : c.status;
+  const said = c.status.toLowerCase().endsWith(` (${pill.label.toLowerCase()})`) ? c.status.slice(0, -pill.label.length - 3) : c.status;
+  const status = c.health === "restarting" ? sinceRestart(said) : said;
   return { key: `${i}-${c.name}`, title: c.name, lead: { glyph: "box", tone: pill.tone }, facts: words([c.where, c.project, status]), pill };
 }
 // `rest`: rows for what couldn't be listed.
@@ -379,8 +383,8 @@ function environments(d: ServiceSnapshotMap["portainer"], lists: NonNullable<Lis
     unread.map((e) => ({
       key: `environment-${e.id}`,
       title: e.name,
-      lead: { glyph: "server", tone: e.unhealthy > 0 ? "down" : "warn" },
-      facts: words([e.stopped > 0 && `${e.stopped} stopped`, e.unhealthy > 0 && `${e.unhealthy} unhealthy`, "its containers couldn't be listed"]),
+      lead: { glyph: "server", tone: containersWrong(e) ? "down" : "warn" },
+      facts: words([e.stopped > 0 && `${e.stopped} stopped`, containersWrong(e), "its containers couldn't be listed"]),
     }))
   );
   if (silent.length === 0) return body;

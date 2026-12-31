@@ -75,8 +75,8 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
     requests: [{ id: 1, title: L("request"), requester: L("requester"), status: "processing" }],
   },
   portainer: {
-    endpoints: [{ id: 1, name: L("endpoint"), running: 3, stopped: 1, unhealthy: 0, total: 4, hasSnapshot: true }],
-    totals: { running: 3, stopped: 1, unhealthy: 0, total: 4 },
+    endpoints: [{ id: 1, name: L("endpoint"), running: 3, stopped: 1, unhealthy: 0, total: 5, restarting: 1, hasSnapshot: true }],
+    totals: { running: 3, stopped: 1, unhealthy: 0, total: 5, restarting: 1 },
   },
   docker: {
     totals: { running: 2, stopped: 1, unhealthy: 1, total: 3 },

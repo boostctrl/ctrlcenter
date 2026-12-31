@@ -129,8 +129,8 @@ describe("an integration tile's editor", () => {
       radarr: "A list of what’s coming up",
       proxmox: "A list of nodes and guests",
       unraid: "The array, parity and disks",
-      docker: "Containers that are stopped or unhealthy",
-      portainer: "Containers that are stopped or unhealthy",
+      docker: "Containers that are stopped, unhealthy or keep restarting",
+      portainer: "Containers that are stopped, unhealthy or keep restarting",
     });
     expect(listWords("members", { type: "docker" })).toContain("only admins get the list; anyone else gets the tile.");
     expect(listWords("public", { type: "plex", plays: true })).toContain("Whoever may see what’s playing gets the titles");

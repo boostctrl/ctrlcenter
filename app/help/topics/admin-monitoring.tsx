@@ -419,8 +419,9 @@ export function Integrations() {
           those unavailable or unknown, the automations, updates waiting and
           low batteries for Home Assistant; clients and devices for UniFi;
           environments and their
-          containers for Portainer; the containers on a Docker host, one
-          failing its health check first, for Docker; the query trend and
+          containers for Portainer; the containers on a Docker host, any
+          that fail their health check or keep restarting first, for Docker;
+          the query trend and
           most-blocked domains for AdGuard Home; who&apos;s streaming,
           the libraries, what was added lately with its artwork, the
           version and any update waiting for Plex, which connects with the
@@ -914,8 +915,8 @@ export function Integrations() {
           reaches the proxy can do what it allows, so publish its port only
           where CtrlCenter can reach it, or put the two on one Docker
           network and use the proxy&apos;s name. Its page then lists the
-          containers, its alert can say when one stops or turns unhealthy,
-          and the Apps page offers the services they run.
+          containers, its alert can say when one stops, turns unhealthy or
+          keeps restarting, and the Apps page offers the services they run.
         </P>
         <P>
           Starting, stopping and restarting take{" "}
@@ -954,6 +955,21 @@ export function Integrations() {
           memory, filter the list or show all of it. A socket proxy that passes
           on the list but not these leaves the list without them, and it says
           so; with <Code>CONTAINERS=1</Code>, LinuxServer&apos;s passes on both.
+        </P>
+      </Part>
+      <Part title="A container that keeps restarting">
+        <P>
+          One that Docker starts again each time it stops, over and over, is
+          listed first and in red on Docker&apos;s page, and in an open
+          environment on Portainer&apos;s, as one failing its health check is.
+          Its card and Admin&apos;s Overview say so too. One you restart, or
+          that an update does, isn&apos;t called that. It takes a minute or two
+          to notice, up to ten for one that runs a few minutes each time.
+        </P>
+        <P>
+          Portainer doesn&apos;t count these. One that stops as soon as it
+          starts is found all the same; one that runs for a while each time is
+          found once you open its environment.
         </P>
       </Part>
       <Part title="Actions from the page">
@@ -1355,9 +1371,13 @@ export function Alerts() {
           </li>
           <li>
             <strong>Portainer:</strong> a container that was running stops
-            with an error, or one fails its health check. One that finishes
-            its job or is stopped cleanly (exit code 0) says nothing, so a
-            nightly backup container doesn&apos;t alert every night.
+            with an error, one fails its health check, or one{" "}
+            <A href="/help/integrations#a-container-that-keeps-restarting">
+              keeps restarting
+            </A>
+            . One that finishes its job or is stopped cleanly (exit code 0)
+            says nothing, so a nightly backup container doesn&apos;t alert
+            every night, nor does one that&apos;s restarted once.
             Portainer counts its containers every few minutes, so this can
             follow a little behind.
           </li>

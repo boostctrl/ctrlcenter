@@ -569,12 +569,13 @@ describe("the other types' conditions", () => {
       [
         1,
         [
-          { name: "web", health: "ok" },
-          { name: "api", health: "unhealthy" },
-          { name: "db", health: "stopped", exitCode: 137 },
-          { name: "old-job", health: "stopped" },
-          { name: "looping", health: "other" },
-          { name: "backup", health: "other", exitCode: 0 },
+          { name: "web", status: "Up 3 hours", health: "ok" },
+          { name: "api", status: "Up 3 hours (unhealthy)", health: "unhealthy" },
+          { name: "db", status: "Exited (137) 4 minutes ago", health: "stopped", exitCode: 137 },
+          { name: "old-job", status: "", health: "stopped" },
+          { name: "again", status: "Restarting (1) 1 second ago", health: "other" },
+          { name: "looping", status: "Restarting (1) 12 seconds ago", health: "restarting", exitCode: 1 },
+          { name: "backup", status: "Exited (0) 2 hours ago", health: "other", exitCode: 0 },
         ],
       ],
     ]);
@@ -589,7 +590,10 @@ describe("the other types' conditions", () => {
         fact: { label: "db", value: "Stopped (exit code 137)" },
       },
       // old-job was never seen running: how it was left, not news.
-      "1/looping": "hold",
+      // Restarted this once.
+      "1/again": "hold",
+      // And over and over (#1528), whether or not it was ever seen running.
+      "1/looping": { bad: true, text: "container looping keeps restarting (exit code 1)", fact: { label: "looping", value: "Keeps restarting (exit code 1)" } },
       // A job that finished is neither a problem nor a recovery.
       "1/backup": "hold",
     });
@@ -598,7 +602,7 @@ describe("the other types' conditions", () => {
     // With several environments each says where, and one that couldn't be
     // listed is unread: its containers aren't gone.
     const two: PortainerSnapshot = { endpoints: [endpoint(1, "local"), endpoint(2, "nas")], totals };
-    const partial = read(two, ctx({ detail: lists([[1, [{ name: "api", health: "unhealthy" }]], [2, null]]) }));
+    const partial = read(two, ctx({ detail: lists([[1, [{ name: "api", status: "Up 3 hours (unhealthy)", health: "unhealthy" }]], [2, null]]) }));
     expect(items(partial)).toEqual({
       "1/api": { bad: true, text: "container api on local is unhealthy", fact: { label: "api on local", value: "Unhealthy" } },
     });
@@ -1285,8 +1289,8 @@ describe("checkIntegrationAlerts, the other types", () => {
         if (list instanceof Error) throw list;
         return list ?? [];
       });
-    const ok = (name: string): ContainerState => ({ name, health: "ok" });
-    const stopped = (name: string): ContainerState => ({ name, health: "stopped" });
+    const ok = (name: string, status = "Up 3 hours"): ContainerState => ({ name, status, health: "ok" });
+    const stopped = (name: string): ContainerState => ({ name, status: "", health: "stopped" });
 
     it("lists an environment's containers once, and again only when its counts change", async () => {
       serve({ 1: [ok("web"), ok("db"), stopped("old-job")] });
@@ -1311,6 +1315,27 @@ describe("checkIntegrationAlerts, the other types", () => {
       serve({ 1: [ok("web"), ok("db"), stopped("old-job")] });
       await checkIntegrationAlerts(ptr, [snap(6, [endpoint(1, "local", 2, 1)])]);
       expect(await sent()).toEqual(["cleared: container db is running normally again"]);
+    });
+
+    // #1528.
+    it("reads the list each minute while one keeps restarting, until it's well", async () => {
+      const looping = (status: string): ContainerState => ({ name: "db", status, health: "restarting", exitCode: 1 });
+      const between = [{ ...endpoint(1, "local", 1, 0), total: 2, restarting: 1 }];
+      serve({ 1: [ok("web"), looping("Restarting (1) 40 seconds ago")] });
+      await checkIntegrationAlerts(ptr, [snap(1, between)]);
+      expect(await sent()).toEqual([]);
+      await checkIntegrationAlerts(ptr, [snap(2, between)]);
+      expect(listContainerStates).toHaveBeenCalledTimes(2);
+      expect(await sent()).toEqual(["warning: container db keeps restarting (exit code 1)"]);
+      // Up for a moment, which is how each restart begins, and then for good.
+      serve({ 1: [ok("web"), ok("db", "Up 4 seconds")] });
+      await checkIntegrationAlerts(ptr, [snap(3, between)]);
+      expect(await sent()).toEqual([]);
+      serve({ 1: [ok("web"), ok("db", "Up About a minute")] });
+      await checkIntegrationAlerts(ptr, [snap(4, between)]);
+      expect(await sent()).toEqual(["cleared: container db is running normally again"]);
+      await checkIntegrationAlerts(ptr, [snap(5, between)]);
+      expect(listContainerStates).toHaveBeenCalledTimes(4);
     });
 
     it("keeps what it knew of an environment whose list fails, and of one Portainer has no counts for", async () => {

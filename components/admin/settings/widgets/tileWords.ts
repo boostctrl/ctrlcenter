@@ -42,7 +42,7 @@ export function listOffer({ type, plays }: Lister): string {
   if (type === "sonarr" || type === "radarr") return "A list of what’s coming up";
   if (type === "proxmox") return "A list of nodes and guests";
   if (type === "unraid") return "The array, parity and disks";
-  return "Containers that are stopped or unhealthy";
+  return "Containers that are stopped, unhealthy or keep restarting";
 }
 
 // Under that choice: how wide the card has to be, and who gets the list,

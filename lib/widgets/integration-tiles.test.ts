@@ -414,7 +414,7 @@ describe("integrationTiles", () => {
       getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map((i) => ({ ...entry(i), ...over })));
       return (await integrationTiles([card], [portainer], { access: asWho("admin"), now: NOW, lists: NO_MEDIA })).p.list;
     };
-    expect((await read({ error: "Couldn't connect" }))!.rows[0]).toMatchObject({ title: L("endpoint"), facts: ["1 stopped", "its containers couldn't be listed"] });
+    expect((await read({ error: "Couldn't connect" }))!.rows[0]).toMatchObject({ title: L("endpoint"), facts: ["1 stopped", "1 keeps restarting", "its containers couldn't be listed"] });
     const env = { id: 1, name: "den", running: 4, stopped: 0, unhealthy: 0, total: 4, hasSnapshot: true };
     expect(await read({ data: { endpoints: [env], totals: env } })).toEqual({ of: "Containers", rows: [], empty: "All 4 containers are running" });
     expect(listedContainers).not.toHaveBeenCalled();

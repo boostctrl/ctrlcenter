@@ -56,6 +56,20 @@ describe("Containers", () => {
     expect(names()).toHaveLength(CONTAINERS_SHOWN);
   });
 
+  // #1528.
+  it("lists one that keeps restarting with those in trouble, and says so", () => {
+    const list = [
+      ...many(3),
+      box("db", { state: "exited", status: "Exited (137) 1 hour ago", health: "stopped" }),
+      box("api", { state: "running", status: "Up 14 seconds", health: "restarting" }),
+      box("queue", { state: "restarting", status: "Restarting (1) 12 seconds ago", health: "restarting", project: "shop" }),
+    ];
+    render(<Containers containers={list} total={list.length} acting={idle} />);
+    expect(names()).toEqual(["api", "queue", "db", "app-001", "app-002", "app-003"]);
+    expect(screen.getByText("api").nextElementSibling?.textContent).toBe("Keeps restarting · Up 14 seconds");
+    expect(screen.getByText("queue").nextElementSibling?.textContent).toBe("Keeps restarting · shop · Exit code 1, 12 seconds ago");
+  });
+
   it("shows every one in trouble, however many", () => {
     const list = [...many(5), ...Array.from({ length: 30 }, (_, i) => box(`bad-${i}`, { state: "exited", status: "Exited (1) 1 hour ago", health: "stopped" }))];
     render(<Containers containers={list} total={35} acting={idle} />);

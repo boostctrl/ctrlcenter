@@ -143,6 +143,8 @@ export type ReaderContext = {
   // asks, so what was never seen running isn't announced as having stopped:
   // turning the switch on says nothing about what was off all along.
   known: (item: string) => boolean;
+  // Whether a warning of it went out and it isn't over.
+  warned?: (item: string) => boolean;
   // What the condition's loader read for this snapshot, when it has one.
   detail?: unknown;
 };
@@ -241,17 +243,22 @@ const ERRORED = "download errored: ";
 export type PortainerContainers = Map<number, ContainerState[] | null>;
 
 // One container's reading, by `key`, named `what` in what the alert says:
-// running and well, failing its health check, stopped with an error, or
-// between the two. One that was never seen running is how it was left, not
-// news.
-function readContainer(items: Map<string, ItemReading>, key: string, what: string, c: ContainerState, known: (item: string) => boolean): void {
+// running and well, failing its health check, restarting over and over
+// (#1528), stopped with an error, or between the two. One that was never seen
+// running is how it was left, not news. One warned about that has only just
+// started isn't well again yet: it may be on its way to the next restart, which
+// a restart of ours would otherwise read as its end.
+const justStarted = (c: Pick<ContainerState, "status">) => /^Up (?:Less than a second|\d+ seconds?)\b/.test(c.status);
+function readContainer(items: Map<string, ItemReading>, key: string, what: string, c: ContainerState, ctx: ReaderContext | undefined): void {
   const where = `container ${what}`;
   const fact = (value: string) => ({ label: what, value });
-  if (c.health === "ok") items.set(key, { bad: false, text: `${where} is running normally again`, fact: fact("Running") });
+  const left = c.exitCode === undefined ? "" : ` (exit code ${c.exitCode})`;
+  if (c.health === "ok" && justStarted(c) && ctx?.warned?.(key)) items.set(key, "hold");
+  else if (c.health === "ok") items.set(key, { bad: false, text: `${where} is running normally again`, fact: fact("Running") });
   else if (c.health === "unhealthy") items.set(key, { bad: true, text: `${where} is unhealthy`, fact: fact("Unhealthy") });
+  else if (c.health === "restarting") items.set(key, { bad: true, text: `${where} keeps restarting${left}`, fact: fact(`Keeps restarting${left}`) });
   else if (c.health === "stopped") {
-    const how = c.exitCode === undefined ? "" : ` (exit code ${c.exitCode})`;
-    if (known(key)) items.set(key, { bad: true, text: `${where} stopped${how}`, fact: fact(`Stopped${how}`) });
+    if (ctx?.known(key) ?? true) items.set(key, { bad: true, text: `${where} stopped${left}`, fact: fact(`Stopped${left}`) });
   } else items.set(key, "hold");
 }
 
@@ -463,9 +470,8 @@ const UNRAID_READERS: Record<string, Reader<ServiceSnapshotMap["unraid"]>> = {
   // Its Docker containers, as a Docker host's are read (#650).
   container: (d, ctx) => {
     if (d.unread?.includes("containers")) return null;
-    const known = ctx?.known ?? (() => true);
     const items = new Map<string, ItemReading>();
-    for (const c of d.containers) readContainer(items, c.name, c.name, c, known);
+    for (const c of d.containers) readContainer(items, c.name, c.name, c, ctx);
     return { items, gone: null, ...(d.containerTotals.total > d.containers.length ? { unread: () => true } : {}) };
   },
   // The VMs that crashed (#1482), each by its name, which is one VM's alone.
@@ -828,7 +834,6 @@ export const CONDITION_READERS: Readers = {
     container: (d, ctx) => {
       const lists = ctx?.detail as PortainerContainers | undefined;
       if (!lists) return null;
-      const known = ctx?.known ?? (() => true);
       const several = d.endpoints.length > 1;
       const items = new Map<string, ItemReading>();
       const unread = new Set<string>();
@@ -838,7 +843,7 @@ export const CONDITION_READERS: Readers = {
           unread.add(`${e.id}/`);
           continue;
         }
-        for (const c of containers) readContainer(items, `${e.id}/${c.name}`, `${c.name}${several ? ` on ${e.name}` : ""}`, c, known);
+        for (const c of containers) readContainer(items, `${e.id}/${c.name}`, `${c.name}${several ? ` on ${e.name}` : ""}`, c, ctx);
       }
       return {
         items,
@@ -850,9 +855,8 @@ export const CONDITION_READERS: Readers = {
   // A Docker host (#650): its snapshot is the list itself, read each time.
   docker: {
     container: (d, ctx) => {
-      const known = ctx?.known ?? (() => true);
       const items = new Map<string, ItemReading>();
-      for (const c of d.containers) readContainer(items, c.name, c.name, c, known);
+      for (const c of d.containers) readContainer(items, c.name, c.name, c, ctx);
       // Past the list's cap, one not on it may only have been crowded out.
       const unread = d.totals.total > d.containers.length;
       return { items, gone: null, ...(unread ? { unread: () => true } : {}) };
@@ -1463,9 +1467,11 @@ export function resetCountedSnapshots(): void {
 
 // Portainer's snapshot has each environment's counts and no names, so the
 // alert reads an environment's containers itself: once to begin with, and
-// again whenever its counts change, not every minute. An environment
+// again whenever its counts change, not every minute, but while one restarts or
+// has only just started, which a minute may settle (#1528). An environment
 // Portainer holds no counts for (its agent is down), or whose list fails,
 // keeps the list it had; with none, it is unread this time.
+const unsettled = (c: ContainerState) => c.health === "restarting" || c.status.startsWith("Restarting ") || justStarted(c);
 async function loadContainers(integration: Integration, data: PortainerSnapshot): Promise<PortainerContainers> {
   const cache = listed.get(integration.id) ?? new Map<number, ListedContainers>();
   listed.set(integration.id, cache);
@@ -1475,8 +1481,9 @@ async function loadContainers(integration: Integration, data: PortainerSnapshot)
   await Promise.all(
     data.endpoints.map(async (e) => {
       if (!e.hasSnapshot) return;
-      const counts = `${e.running}/${e.stopped}/${e.unhealthy}/${e.total}`;
-      if (cache.get(e.id)?.counts === counts) return;
+      const counts = `${e.running}/${e.stopped}/${e.unhealthy}/${e.total}/${e.restarting ?? 0}`;
+      const had = cache.get(e.id);
+      if (had?.counts === counts && !had.containers.some(unsettled)) return;
       const tag = `${integration.id}/${e.id}`;
       try {
         cache.set(e.id, { counts, containers: await listContainerStates(cfg, e.id) });
@@ -1597,6 +1604,7 @@ export async function checkIntegrationAlerts(
         integration,
         now,
         known: (item) => seen.has(prefix + item) || prev.has(prefix + item),
+        warned: (item) => prev.get(prefix + item)?.warned === true,
         ...(load ? { detail: await load(integration, e.data) } : {}),
       });
       if (!reading) {

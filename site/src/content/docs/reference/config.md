@@ -339,7 +339,7 @@ widgets:
 | Sonarr, Radarr | The next 5 in the coming two weeks, without the films that are here already | Admins, and members who may see it on the calendar: those with [`mediaPage`](#what-they-see-on-it), while this one feeds [the Media page](#the-media-page) |
 | Proxmox VE | Its nodes, then the guests using the most CPU, up to 8 in all | Admins |
 | Unraid | The array, parity, and up to 8 disks, those with a problem, hot or nearly full first | Admins |
-| Docker, Portainer | Up to 8 containers that are stopped, paused or unhealthy, or a line saying all are running | Admins |
+| Docker, Portainer | Up to 8 containers that are stopped, paused or unhealthy, or that keep restarting, or a line saying all are running | Admins |
 
 Anyone else the card is for gets the tile.
 

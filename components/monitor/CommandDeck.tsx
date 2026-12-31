@@ -15,6 +15,7 @@ import { SERVICE_LABELS } from "@/lib/services/ids";
 import { arraySetUp } from "@/lib/services/unraid-health";
 import { serviceTrouble } from "@/lib/service-errors";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
+import { containersWrong } from "./container-words";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
 import { integrationTrouble, TROUBLE_ORDER, worstFirst, worthALook, type Trouble, type TroubleKind } from "./trouble";
@@ -433,15 +434,15 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   const pt = [...ofType("portainer"), ...ofType("docker")];
   const urc = ofType("unraid").filter((e) => !e.data!.unread?.includes("containers"));
   if (pt.length || urc.length) {
-    const totals = [...pt.map((e) => e.data!.totals), ...urc.map((e) => e.data!.containerTotals)];
+    const totals: { running: number; total: number; unhealthy: number; restarting?: number }[] = [...pt.map((e) => e.data!.totals), ...urc.map((e) => e.data!.containerTotals)];
     const running = sum(totals.map((t) => t.running));
     const total = sum(totals.map((t) => t.total));
-    const unhealthy = sum(totals.map((t) => t.unhealthy));
+    const wrong = containersWrong({ unhealthy: sum(totals.map((t) => t.unhealthy)), restarting: sum(totals.map((t) => t.restarting ?? 0)) });
     out.push({
       label: "Containers",
       value: `${running}/${total}`,
-      sub: unhealthy > 0 ? `${unhealthy} unhealthy` : "running",
-      tone: unhealthy > 0 ? "down" : undefined,
+      sub: wrong || "running",
+      tone: wrong ? "down" : undefined,
       ...opens([...pt, ...urc]),
       // The trend is Portainer's and Docker's history: with Unraid's in the
       // total, it would end somewhere else.

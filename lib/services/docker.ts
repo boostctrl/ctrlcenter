@@ -31,6 +31,7 @@ import {
   type ContainerHealth,
 } from "./portainer";
 import type { ContainerHost } from "./container-figures";
+import { keepRestarting } from "./restarts";
 import type { DockerListing } from "../discovery";
 
 export type DockerConfig = { url: string };
@@ -53,7 +54,8 @@ export type DockerContainer = {
   exitCode?: number;
 };
 
-export type DockerTotals = { running: number; stopped: number; unhealthy: number; total: number };
+// `restarting`: how many keep restarting (#1528), where any do.
+export type DockerTotals = { running: number; stopped: number; unhealthy: number; total: number; restarting?: number };
 
 export type DockerSnapshot = {
   // Every container, counted.
@@ -94,7 +96,7 @@ const clip = (v: unknown, n: number): string => (typeof v === "string" ? v.trim(
 // Exported for the unit tests: Docker's container list as the card's rows
 // and counts. Stopped is exited, dead or never started (created); paused
 // and restarting count in the total only.
-export function mapDockerContainers(raw: unknown): DockerSnapshot {
+export function mapDockerContainers(raw: unknown, restarting: ReadonlySet<string> = new Set()): DockerSnapshot {
   const list = (Array.isArray(raw) ? (raw as RawContainer[]) : []).filter((c) => c && typeof c === "object");
   const all = list.map((c): DockerContainer => {
     const state = clip(c.State, 40);
@@ -108,7 +110,7 @@ export function mapDockerContainers(raw: unknown): DockerSnapshot {
       project,
       state,
       status,
-      ...containerHealth(state, status),
+      ...containerHealth(state, status, restarting.has(typeof c.Id === "string" ? c.Id : "")),
     };
   });
   const totals = all.reduce(
@@ -120,8 +122,9 @@ export function mapDockerContainers(raw: unknown): DockerSnapshot {
     }),
     { running: 0, stopped: 0, unhealthy: 0, total: 0 }
   );
+  const looping = all.filter((c) => c.health === "restarting").length;
   const containers = all.sort((a, b) => a.name.localeCompare(b.name)).slice(0, DOCKER_CONTAINER_CAP);
-  return { totals, containers };
+  return { totals: { ...totals, ...(looping > 0 ? { restarting: looping } : {}) }, containers };
 }
 
 // Docker answers an error with {"message": "..."}: a port already taken, a
@@ -164,7 +167,8 @@ async function listRaw(cfg: DockerConfig): Promise<unknown[]> {
 }
 
 export async function getDockerSnapshot(cfg: DockerConfig): Promise<DockerSnapshot> {
-  return mapDockerContainers(await listRaw(cfg));
+  const list = await listRaw(cfg);
+  return mapDockerContainers(list, keepRestarting(serviceBase(cfg.url), list));
 }
 
 // The engine's version, best effort: a proxy with VERSION=0 still shows

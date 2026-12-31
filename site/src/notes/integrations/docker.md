@@ -34,3 +34,7 @@ Its page shows each running container's CPU and memory, a moment after the list,
 With more than 20 containers running, each refresh reads the ten busiest and those on your screen. The rest are read when you sort by CPU or memory, filter the list or show all of it.
 
 `CONTAINERS=1` is all the proxy needs for these. One that passes on the list but not a container's `stats` leaves the list without them, and it says so. A host that doesn't count memory, as a Raspberry Pi may not, shows CPU alone.
+
+## A container that keeps restarting
+
+One that Docker starts again each time it stops, over and over, is listed first and in red, as one failing its health check is, and its card, Admin's Overview and its alert say so. One that you restart, or that an update does, isn't called that. It takes a minute or two to notice, up to ten for one that runs a few minutes each time. It's read from the list of containers, so the proxy needs nothing more for it.

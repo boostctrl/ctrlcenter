@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   containerLogs,
   DockerLogTail,
+  getPortainerDetail,
   getPortainerSnapshot,
   listContainers,
   listContainerStates,
@@ -127,6 +128,54 @@ describe("getPortainerSnapshot", () => {
   });
 });
 
+// #1528: Portainer counts those neither running nor stopped, and doesn't say
+// that one keeps restarting.
+describe("containers that keep restarting", () => {
+  const environment = (Id: number, running: number, total: number) => ({ Id, Name: `env${Id}`, Snapshots: [{ RunningContainerCount: running, StoppedContainerCount: 0, TotalContainerCount: total }] });
+  const LOOPING = { Id: "a", Names: ["/db"], State: "restarting", Status: "Restarting (1) 30 seconds ago" };
+  const PAUSED = { Id: "b", Names: ["/held"], State: "paused", Status: "Up 2 hours (Paused)" };
+  function serve(environments: unknown[], lists: Record<number, unknown[] | number>) {
+    const asked: number[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input) => {
+        const id = Number(/endpoints\/(\d+)\/docker/.exec(String(input))?.[1] ?? 0);
+        if (!id) return Response.json(environments);
+        asked.push(id);
+        const list = lists[id];
+        return typeof list === "number" ? new Response("", { status: list }) : Response.json(list);
+      })
+    );
+    return asked;
+  }
+
+  it("are counted, asking only the environments that have any between running and stopped", async () => {
+    const asked = serve([environment(1, 3, 3), environment(2, 1, 3)], { 2: [LOOPING, PAUSED] });
+    const snap = await getPortainerSnapshot({ ...CFG, url: "http://looping:9000" });
+    expect(asked).toEqual([2]);
+    expect(snap.totals).toMatchObject({ running: 4, total: 6, restarting: 1 });
+    expect(snap.endpoints.map((e) => e.restarting)).toEqual([undefined, 1]);
+    // Read again each time, until it's over.
+    expect((await getPortainerDetail({ ...CFG, url: "http://looping:9000" })).totals.restarting).toBe(1);
+    expect(asked).toEqual([2, 2]);
+  });
+
+  it("aren't looked for again where they're only paused, or can't be read, until the counts change", async () => {
+    const cfg = { ...CFG, url: "http://paused:9000" };
+    const asked = serve([environment(1, 1, 2), environment(2, 1, 2)], { 1: [PAUSED], 2: 403 });
+    for (let i = 0; i < 3; i++) expect((await getPortainerSnapshot(cfg)).totals).toEqual({ running: 2, stopped: 0, unhealthy: 0, total: 4 });
+    expect(asked).toEqual([1, 2]);
+    serve([environment(1, 1, 3), environment(2, 1, 2)], { 1: [PAUSED, LOOPING] });
+    expect((await getPortainerSnapshot(cfg)).totals.restarting).toBe(1);
+  });
+
+  it("are said of each in the lists", async () => {
+    serve([], { 1: [LOOPING, PAUSED] });
+    expect((await listContainers(CFG, 1)).map((c) => [c.name, c.health])).toEqual([["db", "restarting"], ["held", "other"]]);
+    expect(await listContainerStates(CFG, 1)).toMatchObject([{ name: "db", health: "restarting", exitCode: 1 }, { name: "held", health: "other" }]);
+  });
+});
+
 describe("mapPortainerEndpoints", () => {
   it("caps the environment list and derives total when absent", () => {
     const many = Array.from({ length: 12 }, (_, i) => ({
@@ -211,7 +260,7 @@ describe("container states", () => {
         { Names: [], State: "running" },
         null,
       ])
-    ).toEqual([
+    ).toMatchObject([
       { name: "web", health: "ok" },
       { name: "db", health: "ok" },
       { name: "api", health: "unhealthy" },
@@ -233,7 +282,7 @@ describe("container states", () => {
       async () => new Response(JSON.stringify([{ Names: ["/app"], State: "exited", Status: "Exited (1) 2 minutes ago" }]))
     );
     vi.stubGlobal("fetch", fetchMock);
-    expect(await listContainerStates(CFG, 7)).toEqual([{ name: "app", health: "stopped", exitCode: 1 }]);
+    expect(await listContainerStates(CFG, 7)).toEqual([{ name: "app", status: "Exited (1) 2 minutes ago", health: "stopped", exitCode: 1 }]);
     const [url, init] = fetchMock.mock.calls[0] as [RequestInfo, RequestInit];
     expect(String(url)).toBe("http://portainer.local:9443/api/endpoints/7/docker/containers/json?all=1");
     expect((init.headers as Record<string, string>)["X-API-Key"]).toBe("ptr_key");

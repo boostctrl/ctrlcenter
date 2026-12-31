@@ -10,6 +10,7 @@ import { Button, controlClasses } from "@/components/admin/ui";
 import RowMenu from "@/components/admin/editor/RowMenu";
 import { BUSY, useKeptFocus, type useMonitorAction } from "../actions";
 import { Dot, EmptyRow, MoreButton, Pill, type Tone } from "../kit";
+import { keepRestarting, sinceRestart } from "../container-words";
 import { CONTAINER_SORTS, cpuLabel, useContainerFigures, useContainerSort, type ContainerSort, type FiguresFrom } from "./container-figures";
 
 // The containers a page lists, the same on a Docker host's (#650), an open
@@ -38,15 +39,17 @@ export function containerTone(state: string): Tone {
   if (state === "exited" || state === "dead" || state === "created") return "muted";
   return "warn"; // restarting, paused, removing, …
 }
-const toneOf = (c: ListedContainer): Tone => (c.health === "unhealthy" ? "down" : containerTone(c.state));
+const failing = (c: ListedContainer) => c.health === "unhealthy" || c.health === "restarting";
+const toneOf = (c: ListedContainer): Tone => (failing(c) ? "down" : containerTone(c.state));
 
-// What may need fixing: failing its health check, stopped by something
-// going wrong, or between the two. Shown however long the list.
-const needsALook = (c: ListedContainer) => c.health === "unhealthy" || c.health === "stopped" || toneOf(c) === "warn";
+// What may need fixing: failing its health check, restarting over and over
+// (#1528), stopped by something going wrong, or between the two. Shown however
+// long the list.
+const needsALook = (c: ListedContainer) => failing(c) || c.health === "stopped" || toneOf(c) === "warn";
 
-// Where it comes: failing its health check, then in trouble otherwise, then
-// the rest as listed.
-const rankOf = (c: ListedContainer) => (c.health === "unhealthy" ? 0 : needsALook(c) ? 1 : 2);
+// Where it comes: failing its health check or restarting over and over, then in
+// trouble otherwise, then the rest as listed.
+const rankOf = (c: ListedContainer) => (failing(c) ? 0 : needsALook(c) ? 1 : 2);
 
 // One to restart or stop, rather than start: going, or on the way there
 // (one that keeps restarting had only Start, which does nothing for it).
@@ -102,6 +105,22 @@ function Takes({ figures, busy }: { figures: ContainerFigures | null; busy: bool
   );
 }
 
+// Under how many run: of how many, how many keep restarting, and how many are
+// neither running, stopped nor that (`between`).
+export function RunningHint({ total, restarting = 0, between }: { total: number; restarting?: number; between: number }) {
+  return (
+    <>
+      of {total} container{total === 1 ? "" : "s"}
+      {restarting > 0 && (
+        <>
+          , <span className="font-medium text-status-down">{keepRestarting(restarting)}</span>
+        </>
+      )}
+      {between > 0 && `, ${between} paused or restarting`}
+    </>
+  );
+}
+
 type Acting = Pick<ReturnType<typeof useMonitorAction>, "busy" | "error" | "failed" | "done">;
 
 function ContainerRow<C extends ListedContainer>({
@@ -148,7 +167,8 @@ function ContainerRow<C extends ListedContainer>({
   // phone, two buttons or more are in a menu: under the name, they made
   // every row twice as tall (#1138).
   const menu = actions.length > 1;
-  const status = [c.project, c.status || c.state].filter(Boolean).join(" · ");
+  const looping = c.health === "restarting";
+  const status = [c.project, looping ? sinceRestart(c.status) : c.status || c.state].filter(Boolean).join(" · ");
   const did = acting.done?.key === c.id ? acting.done.did : null;
   return (
     <li ref={ref} className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${inset ? "py-2.5 pr-5 pl-8 sm:pl-[4.25rem]" : "px-5 py-3"} ${menu ? "@max-md:py-2 @max-md:pr-2.5" : ""}`}>
@@ -170,6 +190,7 @@ function ContainerRow<C extends ListedContainer>({
                   status after it (#1138). On its own until the status is
                   read again: "Started · Exited (0) 1 hour ago". */}
               {did && <span className="font-medium text-status-up">{did}</span>}
+              {!did && looping && <span className="font-medium text-status-down">Keeps restarting · </span>}
               {did && c.status === last?.status ? null : did ? ` · ${status}` : status}
             </>
           )}
