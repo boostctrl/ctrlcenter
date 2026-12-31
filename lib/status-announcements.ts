@@ -94,6 +94,14 @@ export function announcementState(
   return "active";
 }
 
+// The announcements as someone who isn't an admin has them: of the apps a
+// maintenance window holds, those they can see. One that's over because its
+// end can't be read stays over.
+export const announcementsFor = (list: readonly StatusAnnouncement[], apps: readonly { id: string }[]): StatusAnnouncement[] => {
+  const theirs = new Set(apps.map((app) => app.id));
+  return list.filter((a) => !(holdsApps(a) && windowProblem(a) !== null)).map((a) => (a.apps.length === 0 ? a : { ...a, apps: a.apps.filter((id) => theirs.has(id)) }));
+};
+
 // Filter out expired entries and order the rest for display: active first, then
 // scheduled. Within active, soonest-ending first with windowless (no end) last;
 // within scheduled, soonest-starting first. Array.sort is stable, so entries

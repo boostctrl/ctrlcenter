@@ -82,6 +82,22 @@ describe("View as (#786)", () => {
     expect((await readConfigAs("jordan"))?.emptied).toEqual([]);
   });
 
+  it("names in an announcement only the apps its reader sees", async () => {
+    const { readPublicConfig } = await import("./api-auth");
+    const { mutate } = await import("./config/store");
+    const { statusAnnouncementSchema } = await import("./schema");
+    const window = { kind: "maintenance", apps: ["plex", "proxmox", "photos"] };
+    await mutate((c) => {
+      c.settings.statusAnnouncements = [statusAnnouncementSchema.parse({ id: "w", ...window }), statusAnnouncementSchema.parse({ id: "over", ...window, apps: ["proxmox"], endsAt: "soon" })];
+    });
+    const told = (c: { settings: { statusAnnouncements: { id: string; apps: string[] }[] } } | undefined) => c?.settings.statusAnnouncements.map((a) => [a.id, a.apps]);
+    jar.session = admin;
+    expect(told((await readPublicConfig()).config)).toEqual([["w", window.apps], ["over", ["proxmox"]]]);
+    // One whose end can't be read is over, for them as it is for the admin.
+    expect(told((await readPublicConfig(undefined, { visitor: true })).config)).toEqual([["w", ["plex"]]]);
+    expect(told((await readConfigAs("jordan"))?.config)).toEqual([["w", ["plex", "photos"]]]);
+  });
+
   it("is nothing for anyone but an admin", async () => {
     jar.session = member;
     expect(await readConfigAs("jordan")).toBeNull();

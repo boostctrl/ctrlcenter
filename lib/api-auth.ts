@@ -11,6 +11,7 @@ import { notifySecurityEvent } from "./security-alerts";
 import type { SessionRecord } from "./sessions";
 import { allowedBeforeTwoFactor } from "./two-factor-gate";
 import { adminsOnly } from "./visibility";
+import { announcementsFor } from "./status-announcements";
 import { theirsOf } from "./theirs";
 import { VISITOR_ID, readPlace } from "./what-they-see";
 import { accessOf, signedInAccess, type Access } from "./permissions";
@@ -311,7 +312,7 @@ function publicConfigFor(config: Config, viewer: Viewer | null, access: Access, 
   return {
     config: {
       ...safe,
-      settings: { ...safe.settings, media },
+      settings: { ...safe.settings, media, statusAnnouncements: isAdmin ? safe.settings.statusAnnouncements : announcementsFor(safe.settings.statusAnnouncements, apps) },
       mediaCards,
       boards,
       widgets,
