@@ -26,8 +26,8 @@ import ArrDetail from "./detail/ArrDetail";
 import SeerrDetail from "./detail/SeerrDetail";
 import PortainerDetail from "./detail/PortainerDetail";
 import DockerDetail from "./detail/DockerDetail";
-import TruenasDetail from "./detail/TruenasDetail";
-import UnraidDetail from "./detail/UnraidDetail";
+import TruenasDetail, { TruenasCharts } from "./detail/TruenasDetail";
+import UnraidDetail, { UnraidCharts } from "./detail/UnraidDetail";
 import ProxmoxDetail from "./detail/ProxmoxDetail";
 import HomeAssistantDetail from "./detail/HomeAssistantDetail";
 import GluetunDetail from "./detail/GluetunDetail";
@@ -96,6 +96,10 @@ function renderBody(result: DetailResult, refresh: () => void, torrentSort: Torr
       return result.data && <LiteDetail service={result.service} data={result.data} alerts={result.alerts} overTime={result.overTime} stale={result.error !== null} />;
   }
 }
+
+// What a NAS that isn't answering, and whose last data went with its old
+// address, has all the same: its recorded day (#1530).
+const RECORDED: Partial<Record<DetailResult["service"], ReactNode>> = { truenas: <TruenasCharts data={null} />, unraid: <UnraidCharts data={null} /> };
 
 // What the service is, and a lighter one's version (#1442): a full one's page
 // has its own among its figures.
@@ -210,7 +214,14 @@ export default function MonitorDetail({ initial, torrentSort }: { initial: Detai
         </div>
       </div>
       {result.data === null ? (
-        <OfflineState label={result.label} error={result.error} settingsHref={settingsHref} service={result.service} />
+        <>
+          <OfflineState label={result.label} error={result.error} settingsHref={settingsHref} service={result.service} />
+          {RECORDED[result.service] && (
+            <MonitorIntegrationContext.Provider value={id}>
+              <MonitorStaleContext.Provider value>{RECORDED[result.service]}</MonitorStaleContext.Provider>
+            </MonitorIntegrationContext.Provider>
+          )}
+        </>
       ) : (
         <>
           {result.error && (

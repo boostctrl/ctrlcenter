@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { History } from "@/lib/monitor-history";
-import { diskChart, gaveNone } from "./disk-chart";
+import { diskChart, gaveNone, unnamedDisks } from "./disk-chart";
 
 // A NAS's disks on one chart (#1444).
 const history = (series: Record<string, (number | null)[]>): History => ({ range: "day", at: [0, 1, 2], series });
@@ -57,8 +57,27 @@ describe("diskChart", () => {
     expect(diskChart(names.map((n) => disk(n)), { ...day, peaks: {} })[0].metrics.map((m) => m.label)).not.toContain("F");
   });
 
-  it("isn't there for a NAS that gives no temperatures, nor before what's recorded is", () => {
-    expect(diskChart([disk("a"), disk("b")], history({ cpu: [1, 2, 3] }))).toEqual([]);
+  // #1530: all asleep, the chart just wasn't there.
+  it("says why no disk is on it, as far as the NAS says", () => {
+    const said = (disks: Parameters<typeof diskChart>[0], range: "hour" | "day" = "day") => diskChart(disks, { ...history({ cpu: [1, 2, 3] }), range }).map((c) => [c.title, c.none, c.metrics.length]);
+    const asleep = (name: string, is = true) => ({ ...disk(name), asleep: is });
+    expect(said([asleep("a"), asleep("b")], "hour")).toEqual([["Disk temperatures", "All the disks are spun down, and gave no temperature in the last hour.", 0]]);
+    // One that isn't there is neither asleep nor awake.
+    expect(said([asleep("a"), disk("b")])[0][1]).toBe("The disk is spun down, and gave no temperature in the last 24 hours.");
+    expect(said([asleep("a"), asleep("b", false)])[0][1]).toBe("No disk gave a temperature in the last 24 hours.");
+    // TrueNAS doesn't say which are asleep.
+    expect(said([disk("a"), disk("b")])[0][1]).toBe("No disk gave a temperature in the last 24 hours.");
+  });
+
+  it("isn't there without disks, nor before what's recorded of them is", () => {
+    expect(diskChart([], history({ cpu: [1, 2, 3] }))).toEqual([]);
     expect(diskChart([disk("a", 40)], null)).toEqual([]);
+    expect(diskChart([disk("a", 40)], history({ cpu: [1, 2, 3] }))).toEqual([]);
+  });
+
+  it("says the disks' names are to come, for a NAS that isn't there to give them", () => {
+    expect(unnamedDisks("TrueNAS", history({ "disk-1a": [40, 41, 42] })).map((c) => c.none)).toEqual(["They’re back once TrueNAS answers and says which disk is which."]);
+    expect(unnamedDisks("TrueNAS", history({ load: [1, 2, 3] }))).toEqual([]);
+    expect(unnamedDisks("TrueNAS", null)).toEqual([]);
   });
 });

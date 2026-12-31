@@ -27,7 +27,7 @@ import {
 } from "../kit";
 import { MovingCharts } from "../kit/timeline";
 import { diskHeat } from "../unraid-words";
-import { diskChart, gaveNone } from "./disk-chart";
+import { diskChart, gaveNone, unnamedDisks } from "./disk-chart";
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 const pct = (r: number) => `${Math.round(r * 100)}%`;
@@ -145,13 +145,67 @@ function AppRow({ app }: { app: TruenasApp }) {
   );
 }
 
+// The disks come hottest first.
+const hottestOf = (data: TruenasDetailData | null) => data?.disks.find((d) => d.temperature !== null);
+const fullestOf = (data: TruenasDetailData) => data.pools.reduce<TruenasPool | null>((top, p) => (p.usedRatio !== null && (top === null || p.usedRatio > (top.usedRatio ?? 0)) ? p : top), null);
+const runningOf = (data: TruenasDetailData) => data.apps.filter((a) => a.running).length;
+
+// Null for one that hasn't answered since its address was changed: what was
+// recorded of it is still here (#1530).
+export function TruenasCharts({ data }: { data: TruenasDetailData | null }) {
+  const sys = data?.system;
+  return (
+    <MovingCharts
+      kept={data === null}
+      none={(history) => (gaveNone(history, ["load", "services", "cache"], [sys?.load?.[0], sys?.inUse?.services, hottestOf(data)?.temperature]) ? "TrueNAS gave no load, memory or disk temperatures" : null)}
+      charts={(history) => [
+        {
+          title: "Load average",
+          metrics: [{ key: "load", label: "Load average", color: 1, now: sys?.load?.[0] }],
+          format: (v) => v.toFixed(2),
+          note: sys?.cores ? `A load of ${sys.cores} keeps ${sys.cores === 1 ? "its one core" : `all ${sys.cores} cores`} busy.` : undefined,
+        },
+        {
+          // As TrueNAS's own dashboard splits it: the cache gives way.
+          title: "Memory in use",
+          metrics: [
+            { key: "services", label: "Services", color: 1, now: sys?.inUse?.services },
+            { key: "cache", label: "ZFS cache", color: 2, now: sys?.inUse?.cache },
+          ],
+          format: pct,
+        },
+        ...(data
+          ? diskChart(
+              [...data.disks]
+                .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }))
+                // Its pool, or its model where it's in none: "sdg" alone said
+                // little of which it is (#1530).
+                .map((d) => ({ metric: d.metric, label: d.pool || d.model ? `${d.name} (${d.pool || d.model})` : d.name, temperature: d.temperature, ssd: d.kind === "SSD" })),
+              history
+            )
+          : unnamedDisks("TrueNAS", history)),
+        {
+          title: "Fullest pool",
+          metrics: [{ key: "used", label: "Fullest pool", color: 1, now: data ? (fullestOf(data)?.usedRatio ?? undefined) : undefined }],
+          format: pct,
+        },
+        {
+          title: "Apps running",
+          metrics: [{ key: "apps", label: "Apps running", color: 3, now: !data || data.unread?.includes("apps") ? undefined : runningOf(data) }],
+          format: count,
+        },
+      ]}
+    />
+  );
+}
+
 export default function TruenasDetail({ data }: { data: TruenasDetailData }) {
   const mounted = useMounted();
   const clockNow = useNow(60_000);
   const now = mounted ? clockNow : null;
   const sys = data.system;
   const load = sys?.load && sys.cores ? sys.load[0] / sys.cores : null;
-  const hottest = data.disks.find((d) => d.temperature !== null);
+  const hottest = hottestOf(data);
   // Capacity: what each pool uses, then what's free across them all.
   const capacity = data.poolDetail.filter((p) => p.size !== null && p.used !== null);
   const totalSize = capacity.reduce((sum, p) => sum + (p.size ?? 0), 0);
@@ -159,11 +213,8 @@ export default function TruenasDetail({ data }: { data: TruenasDetailData }) {
   const scanOf = (name: string) => data.poolDetail.find((p) => p.name === name)?.scan;
   const unhealthy = data.pools.filter((p) => !p.healthy).length;
   const free = data.pools.reduce((sum, p) => sum + (p.free ?? 0), 0);
-  const fullest = data.pools.reduce<TruenasPool | null>(
-    (top, p) => (p.usedRatio !== null && (top === null || p.usedRatio > (top.usedRatio ?? 0)) ? p : top),
-    null
-  );
-  const running = data.apps.filter((a) => a.running).length;
+  const fullest = fullestOf(data);
+  const running = runningOf(data);
   const crashed = data.apps.filter((a) => a.state === "CRASHED").length;
   const updates = data.apps.filter((a) => a.upgradeAvailable).length;
   const critical = data.alerts.filter((a) => a.level === "critical").length;
@@ -223,40 +274,7 @@ export default function TruenasDetail({ data }: { data: TruenasDetailData }) {
         />
       </StatGrid>
 
-      <MovingCharts
-        none={(history) => (gaveNone(history, ["load", "services", "cache"], [sys?.load?.[0], sys?.inUse?.services, hottest?.temperature]) ? "TrueNAS gave no load, memory or disk temperatures" : null)}
-        charts={(history) => [
-          {
-            title: "Load average",
-            metrics: [{ key: "load", label: "Load average", color: 1, now: sys?.load?.[0] }],
-            format: (v) => v.toFixed(2),
-            note: sys?.cores ? `A load of ${sys.cores} keeps ${sys.cores === 1 ? "its one core" : `all ${sys.cores} cores`} busy.` : undefined,
-          },
-          {
-            // As TrueNAS's own dashboard splits it: the cache gives way.
-            title: "Memory in use",
-            metrics: [
-              { key: "services", label: "Services", color: 1, now: sys?.inUse?.services },
-              { key: "cache", label: "ZFS cache", color: 2, now: sys?.inUse?.cache },
-            ],
-            format: pct,
-          },
-          ...diskChart(
-            [...data.disks].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })).map((d) => ({ metric: d.metric, label: d.name, temperature: d.temperature, ssd: d.kind === "SSD" })),
-            history
-          ),
-          {
-            title: "Fullest pool",
-            metrics: [{ key: "used", label: "Fullest pool", color: 1, now: fullest?.usedRatio ?? undefined }],
-            format: pct,
-          },
-          {
-            title: "Apps running",
-            metrics: [{ key: "apps", label: "Apps running", color: 3, now: unread("apps") ? undefined : running }],
-            format: count,
-          },
-        ]}
-      />
+      <TruenasCharts data={data} />
 
       {alerts.length > 0 && (
         <Section title="Alerts" count={alerts.length} flush>

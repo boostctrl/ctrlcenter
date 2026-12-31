@@ -82,6 +82,26 @@ describe("MonitorDetail", () => {
     expect(screen.getByRole("link", { name: /^Open Sonarr 4K\s*in a new tab$/ }).getAttribute("href")).toBe("http://sonarr.lan:8989");
   });
 
+  // #1530: with its address changed its last data was gone, and the page had
+  // nothing of the day that's recorded.
+  it("has a NAS's recorded day all the same while there's nothing else of it to show", async () => {
+    const nas = (id: string) => sonarr({ id, service: "truenas", label: "NAS", data: null, error: "Couldn't connect" } as Partial<DetailResult>);
+    const day = (series: Record<string, number[]>) => vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json({ range: url.endsWith("hour") ? "hour" : "day", at: [0, 900_000, 1_800_000], series })));
+    day({ load: [1, 3, 2], "disk-0a": [40, 41, 42] });
+    const { unmount } = render(<MonitorDetail initial={nas("nas")} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Can’t reach NAS" })).toBeDefined();
+    // None of it is how it is now.
+    expect((await screen.findByRole("img")).getAttribute("aria-label")).toBe("Load average, in 15-minute averages: Load average: none now, peak 3.00");
+    expect(screen.getByText("They’re back once TrueNAS answers and says which disk is which.")).toBeDefined();
+    unmount();
+    // One that was never reached has none, and nothing on its way.
+    day({});
+    render(<MonitorDetail initial={nas("new")} />);
+    await act(async () => new Promise((done) => setTimeout(done, 20)));
+    expect(screen.queryByRole("region", { name: "Over time" })).toBeNull();
+    expect(screen.queryByText(/Loading|Collecting/)).toBeNull();
+  });
+
   // #704: a refused key read "Can't reach", though the service answered.
   it("says the service refused the sign-in, when it did", () => {
     render(<MonitorDetail initial={sonarr({ data: null, error: "Invalid API key" })} />);

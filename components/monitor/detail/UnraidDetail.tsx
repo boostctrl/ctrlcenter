@@ -40,7 +40,7 @@ import {
 import { diskMetric } from "@/lib/disk-metric";
 import { MovingCharts } from "../kit/timeline";
 import Containers, { type ContainerAction } from "./Containers";
-import { diskChart, gaveNone } from "./disk-chart";
+import { diskChart, gaveNone, unnamedDisks } from "./disk-chart";
 
 // Unraid's page (#1133), on the page kit: the array and its space, the
 // parity check, each disk with its status, temperature and errors, the
@@ -126,6 +126,61 @@ function DiskRow({ disk: d, parity }: { disk: UnraidDisk; parity: UnraidParity }
   );
 }
 
+const hottestOf = (data: UnraidDetailData | null) => (data?.disks ?? []).reduce<UnraidDisk | null>((top, d) => (d.temperature !== null && (top === null || d.temperature > (top.temperature ?? 0)) ? d : top), null);
+
+// Space by data disk: the five fullest, each with the colour its temperature
+// has on the chart too, and the rest.
+function spaceOf(data: UnraidDetailData | null) {
+  const filled = (data?.disks ?? []).filter((d) => d.kind === "data" && d.fsUsed !== null && d.fsSize);
+  const shown = [...filled].sort((x, y) => (y.fsUsed ?? 0) - (x.fsUsed ?? 0)).slice(0, 5);
+  const colorOf = (d: UnraidDisk) => (shown.includes(d) ? ((shown.indexOf(d) + 1) as ChartColor) : undefined);
+  return { filled, shown, colorOf };
+}
+
+// The containers running, as the chart's legend says it: none while the array
+// is stopped, unknown while Docker doesn't answer.
+const runningNow = (data: UnraidDetailData | null) => (!data ? undefined : !data.array.started ? 0 : data.unread?.includes("containers") ? undefined : data.containerTotals.running);
+
+// Null for one that hasn't answered since its address was changed: what was
+// recorded of it is still here (#1530).
+export function UnraidCharts({ data }: { data: UnraidDetailData | null }) {
+  const sys = data?.system;
+  const { colorOf } = spaceOf(data);
+  return (
+    <MovingCharts
+      kept={data === null}
+      none={(history) => (gaveNone(history, ["cpu", "mem"], [sys?.cpuLoad, sys?.memoryLoad, hottestOf(data)?.temperature]) ? "Unraid gave no CPU, memory or disk temperatures" : null)}
+      charts={(history) => [
+        {
+          title: "CPU and memory",
+          metrics: [
+            { key: "cpu", label: "CPU", color: 1, now: ofHundred(sys?.cpuLoad) },
+            { key: "mem", label: "Memory", color: 2, now: ofHundred(sys?.memoryLoad) },
+          ],
+          format: pct,
+          note: sys?.memory ? `Of ${sys.cores ? `${plural(sys.cores, "core")} and ` : ""}${formatBytes(sys.memory).replace(" ", NBSP)} of memory.` : undefined,
+        },
+        ...(data
+          ? diskChart(
+              data.disks.map((d) => ({ metric: diskMetric(d.id), label: d.label, temperature: d.temperature, ssd: d.ssd, asleep: d.device === "" ? undefined : d.spunDown, color: colorOf(d) })),
+              history
+            )
+          : unnamedDisks("Unraid", history)),
+        {
+          title: "Array used",
+          metrics: [{ key: "used", label: "Array used", color: 1, now: data?.array.usedRatio ?? undefined }],
+          format: pct,
+        },
+        {
+          title: "Containers running",
+          metrics: [{ key: "containers", label: "Containers running", color: 3, now: runningNow(data) }],
+          format: count,
+        },
+      ]}
+    />
+  );
+}
+
 export default function UnraidDetail({
   data,
   actionsAllowed = false,
@@ -175,7 +230,7 @@ export default function UnraidDetail({
   // A pool's space, which its first device reports for all of them.
   const poolsWithSpace = pools.filter((d) => d.fsSize && d.fsUsed !== null);
   const troubled = data.disks.filter((d) => diskIssue(d, p) !== null).length;
-  const hottest = data.disks.reduce<UnraidDisk | null>((top, d) => (d.temperature !== null && (top === null || d.temperature > (top.temperature ?? 0)) ? d : top), null);
+  const hottest = hottestOf(data);
   const updates = data.containers.filter((c) => c.updateAvailable).length;
   const pill = noParity ? { tone: "muted" as Tone, label: "None" } : parityPill(p);
   const issue = parityIssue(p);
@@ -186,10 +241,7 @@ export default function UnraidDetail({
   const vms = [...(data.vms ?? [])].sort((x, y) => Number(crashed.includes(y)) - Number(crashed.includes(x)));
   // Space by data disk: the five fullest by name, the rest together, and
   // what's free across them all.
-  const filled = dataDisks.filter((d) => d.fsUsed !== null && d.fsSize);
-  const shown = [...filled].sort((x, y) => (y.fsUsed ?? 0) - (x.fsUsed ?? 0)).slice(0, 5);
-  // The same on the chart of their temperatures.
-  const colorOf = (d: UnraidDisk) => (shown.includes(d) ? ((shown.indexOf(d) + 1) as ChartColor) : undefined);
+  const { filled, shown, colorOf } = spaceOf(data);
   const others = filled.filter((d) => !shown.includes(d)).reduce((sum, d) => sum + (d.fsUsed ?? 0), 0);
   const notices = data.notifications.notices;
   const listed = notices.slice(0, NOTICES_SHOWN);
@@ -199,9 +251,6 @@ export default function UnraidDetail({
     listUnread("data") ? null : plural(dataDisks.length, "data disk"),
     listUnread("cache") ? null : pools.length ? `${pools.length} in pools` : null,
   ].filter(Boolean);
-  // The containers running, as the chart's legend says it: none while the
-  // array is stopped, unknown while Docker doesn't answer.
-  const runningNow = !a.started ? 0 : unread("containers") ? undefined : t.running;
 
   return (
     <div className="flex flex-col gap-6">
@@ -306,34 +355,7 @@ export default function UnraidDetail({
         </Section>
       )}
 
-      <MovingCharts
-        none={(history) => (gaveNone(history, ["cpu", "mem"], [sys?.cpuLoad, sys?.memoryLoad, hottest?.temperature]) ? "Unraid gave no CPU, memory or disk temperatures" : null)}
-        charts={(history) => [
-          {
-            title: "CPU and memory",
-            metrics: [
-              { key: "cpu", label: "CPU", color: 1, now: ofHundred(sys?.cpuLoad) },
-              { key: "mem", label: "Memory", color: 2, now: ofHundred(sys?.memoryLoad) },
-            ],
-            format: pct,
-            note: sys?.memory ? `Of ${sys.cores ? `${plural(sys.cores, "core")} and ` : ""}${formatBytes(sys.memory).replace(" ", NBSP)} of memory.` : undefined,
-          },
-          ...diskChart(
-            data.disks.map((d) => ({ metric: diskMetric(d.id), label: d.label, temperature: d.temperature, ssd: d.ssd, asleep: d.spunDown && d.device !== "", color: colorOf(d) })),
-            history
-          ),
-          {
-            title: "Array used",
-            metrics: [{ key: "used", label: "Array used", color: 1, now: a.usedRatio ?? undefined }],
-            format: pct,
-          },
-          {
-            title: "Containers running",
-            metrics: [{ key: "containers", label: "Containers running", color: 3, now: runningNow }],
-            format: count,
-          },
-        ]}
-      />
+      <UnraidCharts data={data} />
 
       {alerting > 0 && (
         <Section

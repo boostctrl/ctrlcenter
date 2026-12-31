@@ -54,8 +54,15 @@ describe("TruenasDetail", () => {
       expect(said[1]).toBe("Disk temperatures, in 15-minute averages: sda: none now, peak 56°C");
     });
 
-    it("leave out the disks of one that doesn't give their temperatures", async () => {
+    it("say so in words where no disk gives its temperature", async () => {
       expect(await charts({ load: [1, 3, 2] }, { disks: disks.map((d) => ({ ...d, temperature: null })) })).toEqual(["Load average, in 15-minute averages: Load average now 2.00, peak 3.00"]);
+      expect(screen.getByRole("heading", { name: "Disk temperatures" }).nextElementSibling?.textContent).toBe("No disk gave a temperature in the last 24 hours.");
+    });
+
+    // #1530: "sdg" alone said little of which it is.
+    it("say which pool a disk is in, or its model where it's in none", async () => {
+      const said = await charts({ "disk-sda": [36, 37, 38], "disk-sdb": [39, 41, 40] }, { disks: [{ ...disks[0], pool: "tank", model: "WDC WD80" }, { ...disks[1], model: "Samsung SSD 870" }] });
+      expect(said).toEqual(["Disk temperatures, in 15-minute averages: sdb (tank) now 46°C, warm, peak 46°C; sda (Samsung SSD 870) now 39°C, peak 39°C"]);
     });
   });
 });

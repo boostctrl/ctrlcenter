@@ -392,20 +392,29 @@ export type HistoryChart = {
   always?: boolean;
   // A line under it.
   note?: string;
+  // Why it has no readings, in place of the chart (MovingCharts): it has no
+  // metrics then.
+  none?: string;
 };
+
+// The time a range is of, in a sentence.
+export const OVER: Record<HistoryRange, string> = { hour: "the last hour", day: "the last 24 hours" };
 
 // The panel an integration's recorded history is shown in, for the last hour
 // or the last day, refreshed each minute while the page is open: `children`
 // draws what came back, null until it has. `opens`: the range it starts on.
 // The day of one added moments ago holds a reading or none, so until there are
-// two the hour is shown, which fills first.
+// two the hour is shown, which fills first. `kept`: it's of one that isn't
+// there now, so without readings to draw there's nothing to say.
 export function HistoryPanel({
   title = "Over time",
   opens = "hour",
+  kept = false,
   children,
 }: {
   title?: string;
   opens?: HistoryRange;
+  kept?: boolean;
   children: (history: History | null, range: HistoryRange) => ReactNode;
 }) {
   const integration = useMonitorIntegration();
@@ -413,6 +422,7 @@ export function HistoryPanel({
   const [early, setEarly] = useState(false);
   const range = picked ?? (early ? "hour" : opens);
   const [history, setHistory] = useState<History | null>(null);
+  const [drawable, setDrawable] = useState(false);
   const load = useCallback(
     async (signal: AbortSignal) => {
       try {
@@ -420,7 +430,9 @@ export function HistoryPanel({
         if (!res.ok) return;
         const next = (await res.json()) as History;
         if (signal.aborted) return;
-        if (range === "day" && picked === null && !Object.values(next.series).some((v) => v.filter((n) => n !== null).length > 1)) setEarly(true);
+        const some = Object.values(next.series).some((v) => v.filter((n) => n !== null).length > 1);
+        if (some) setDrawable(true);
+        if (range === "day" && picked === null && !some) setEarly(true);
         else setHistory(next);
       } catch {
         // The next poll tries again.
@@ -432,6 +444,7 @@ export function HistoryPanel({
   // One Tab stop for Hour and 24 hours, on the one shown, and the arrows
   // between them (#1087), as ChipGroup's.
   const rangeRove = useRovingFocus();
+  if (kept && !drawable) return null;
 
   return (
     <Section
@@ -473,7 +486,9 @@ export function ChartGrid({ charts, history, titled = false }: { charts: History
         // An odd one out has the row: beside it was half a card of nothing.
         <div key={c.title} className={`flex min-w-0 flex-col gap-3 ${charts.length > 1 ? "lg:last:odd:col-span-2" : ""}`}>
           {(titled || charts.length > 1) && <h3 className="text-sm font-medium text-ink-70">{c.title}</h3>}
-          {history ? (
+          {c.none ? (
+            <p className="text-sm text-ink-60">{c.none}</p>
+          ) : history ? (
             <LineChart
               label={c.title}
               at={history.at}
@@ -509,9 +524,9 @@ export function HistoryCharts({ charts, title }: { charts: HistoryChart[]; title
 // there could be, by what was recorded, which is null until it's here. `none`:
 // what to say, to end in "in the last 24 hours", where it gave none of what
 // they're for: that nothing moved is said of what was read.
-export function MovingCharts({ charts, none }: { charts: (history: History | null) => HistoryChart[]; none?: (history: History) => string | null }) {
+export function MovingCharts({ charts, none, kept }: { charts: (history: History | null) => HistoryChart[]; none?: (history: History) => string | null; kept?: boolean }) {
   return (
-    <HistoryPanel opens="day">
+    <HistoryPanel opens="day" kept={kept}>
       {(history, range) => {
         const all = charts(history);
         const values = ({ key }: Metric) => (history?.series[key] ?? []).filter((v): v is number => v !== null);
@@ -519,11 +534,9 @@ export function MovingCharts({ charts, none }: { charts: (history: History | nul
         const unsaid = history && none?.(history);
         // None yet: one chart says they're being collected.
         if (!history || (recorded.length === 0 && !unsaid)) return <ChartGrid charts={all.slice(0, 1)} history={history} />;
-        const moving = recorded.filter((c) => c.always || c.metrics.some((m) => hasMoved(values(m))));
-        const still = recorded
-          .filter((c) => !moving.includes(c))
-          .flatMap((c) => c.metrics.filter((m) => values(m).length > 1).map((m) => ({ label: m.label, by: (m.changed ?? fromTo(c.format))(values(m)) })));
-        const over = range === "hour" ? "the last hour" : "the last 24 hours";
+        const moving = all.filter((c) => (c.none ? !unsaid : recorded.includes(c) && (c.always || c.metrics.some((m) => hasMoved(values(m))))));
+        const still = recorded.filter((c) => !moving.includes(c)).flatMap((c) => stillOf(c, values));
+        const over = OVER[range];
         const first = all.some((c) => c.metrics.some((m) => values(m).length === 1));
         return (
           <div className="flex flex-col gap-6">
@@ -550,6 +563,15 @@ export const fromTo =
     const [low, high] = [format(Math.min(...values)), format(Math.max(...values))];
     return low === high ? null : `between ${low} and ${high}`;
   };
+
+// What the figures of a chart that isn't drawn did. One that held all along is
+// said beside one that didn't, as they'd be on the chart: with its CPU named, a
+// quiet Unraid's memory seemed to be missing (#1530).
+function stillOf(c: HistoryChart, values: (m: Metric) => number[]): { label: string; by: string | null }[] {
+  const figures = c.metrics.filter((m) => values(m).length > 1).map((m) => ({ m, label: m.label, by: (m.changed ?? fromTo(c.format))(values(m)) }));
+  const changed = figures.some((f) => f.by !== null);
+  return figures.map(({ m, label, by }) => ({ label, by: by ?? (changed && !m.changed ? `at ${c.format(values(m)[0])}` : null) }));
+}
 
 // The figures that hardly moved, each with what little it changed by: those
 // that didn't at all are on the page above, as they are. `first`: there's one

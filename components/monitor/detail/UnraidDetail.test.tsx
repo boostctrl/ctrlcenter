@@ -342,6 +342,14 @@ describe("UnraidDetail (#1133)", () => {
       expect(new Set(["Parity", "Disk 1", "Disk 2", "Cache"].map((name) => swatch("Over time", name))).size).toBe(4);
     });
 
+    // #1530: a quiet one's memory held at one figure, and wasn't mentioned.
+    it("name the memory that held beside the CPU that hardly moved, and disks that are all asleep", async () => {
+      over({ cpu: [0.5, 0.51, 0.5], mem: [0.31, 0.31, 0.31], containers: [1, 1, 1] }, data({ disks: data().disks.map((d) => ({ ...d, temperature: null, spunDown: true })) }));
+      const still = (await screen.findByRole("heading", { name: "Hardly moved in the last 24 hours" })).nextElementSibling!;
+      expect([...still.children].map((el) => el.textContent)).toEqual(["CPUbetween 50% and 51%", "Memoryat 31%"]);
+      expect(screen.getByText("All the disks are spun down, and gave no temperature in the last 24 hours.")).toBeTruthy();
+    });
+
     // It said "Nothing moved" of a NAS that had said nothing.
     it("say so where Unraid gives nothing to draw", async () => {
       const { system, disks } = data();
