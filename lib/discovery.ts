@@ -1,3 +1,4 @@
+import { dashedSet } from "./icon-sets";
 import { OWN_ICON } from "./icons";
 import { SERVICE_META, serviceOfImage, type ServiceId } from "./services/ids";
 
@@ -238,8 +239,8 @@ export function guessIcon(names: string[], index: IconIndex | null): string {
 
 // An icon a label names, as CtrlCenter stores one: an address as it is, or a
 // set's name for it: "sonarr.png" is sonarr, and Material's and selfh.st's
-// ("mdi-nas", "sh-sonarr") are named the same way here (#1418), when the set
-// has one, without the color Homepage can end one with ("mdi-nas-#f0d453").
+// ("mdi-nas", or "mdi:nas", and "sh-sonarr") are named the same way here
+// (#1418), when the set has one, without the color Homepage can end one with ("mdi-nas-#f0d453").
 // Simple Icons' ("si-sonarr") aren't here (lib/icon-sets.ts), so one is the
 // same thing's icon in another set. An image in Homepage's own folder has no
 // equivalent, and is left to the guess. Without the sets at hand (offline), a
@@ -247,7 +248,7 @@ export function guessIcon(names: string[], index: IconIndex | null): string {
 export function labelIcon(raw: string | undefined, icons: IconIndex | null): string {
   const v = raw?.trim() ?? "";
   if (/^https?:\/\//i.test(v)) return v;
-  const slug = v.toLowerCase().replace(/\.(png|svg|webp)$/, "").replace(/-#[0-9a-f]{3,8}$/, "");
+  const slug = dashedSet(v).toLowerCase().replace(/\.(png|svg|webp)$/, "").replace(/-#[0-9a-f]{3,8}$/, "");
   if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(slug)) return "";
   const [, set, name] = /^(mdi|sh|si)-(.+)$/.exec(slug) ?? [];
   if (!set) return slug;

@@ -61,6 +61,10 @@ export const ICON_SETS: readonly IconSet[] = [
 // The version whose icons are served, the one names.json was made from.
 export const MATERIAL_VERSION = "7.4.47";
 
+// A name with its set's letters as they're written here: Home Assistant has a
+// colon after them ("mdi:printer").
+export const dashedSet = (name: string): string => name.replace(/^(mdi|sh|si):/i, "$1-");
+
 // An icon's name as it's stored, taken apart: its set, and its name there.
 export function inSet(slug: string): { set: IconSetId; name: string } {
   const set = ICON_SETS.find((s) => s.prefix && slug.startsWith(s.prefix)) ?? ICON_SETS[0];

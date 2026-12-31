@@ -195,9 +195,11 @@ export function Apps() {
             Icons (<Code>plex</Code>), selfh.st/icons, whose names start with{" "}
             <Code>sh-</Code>, and Material Design Icons, which start with{" "}
             <Code>mdi-</Code> and are for things with no logo, such as a
-            printer or a router (<Code>mdi-printer</Code>).{" "}
+            printer or a router (<Code>mdi-printer</Code>, or{" "}
+            <Code>mdi:printer</Code> as Home Assistant writes it).{" "}
             <strong>Browse icons</strong> shows the first set, and a search
-            there finds icons in all three. The server fetches each icon once
+            there finds icons in all three, by its words in any order. The
+            server fetches each icon once
             and keeps a copy in its data folder, so every icon in use keeps
             rendering with no internet at all — only one it hasn&apos;t
             shown before, and the icon picker&apos;s list the first time,

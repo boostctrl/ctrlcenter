@@ -1,4 +1,5 @@
-import { drawnForCard, type IconSetId } from "./icon-sets";
+import type { AlsoKnown } from "./icon-search";
+import { dashedSet, drawnForCard, type IconSetId } from "./icon-sets";
 
 // Resolves an icon value from config into a renderable image URL.
 //
@@ -33,8 +34,9 @@ const ICON_NAMES_URL = "/api/icons/names";
 // that has it from before what's in it changed.
 const ICON_METADATA_URL = "/api/icons/metadata?v=2";
 
-// A set's icons, by their names in it: without the prefix.
-export type IconList = { id: IconSetId; names: string[] };
+// A set's icons, by their names in it: without the prefix. `also`: what else
+// they go by, where the set says (Material's).
+export type IconList = { id: IconSetId; names: string[]; also?: AlsoKnown };
 
 let cachedLists: IconList[] | null = null;
 
@@ -110,8 +112,7 @@ export function isFaintIcon(url: string, metadata: IconMetadata, surfaceIsLight:
 }
 
 function slugify(value: string): string {
-  return value
-    .trim()
+  return dashedSet(value.trim())
     .toLowerCase()
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "");

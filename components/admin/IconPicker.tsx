@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Loading } from "@/components/kit/states";
 import Icon from "@/components/Icon";
 import { fetchIconLists, OWN_ICON, type IconList } from "@/lib/icons";
+import { findsName, iconMatches } from "@/lib/icon-search";
 import { ICON_SETS, type IconSet } from "@/lib/icon-sets";
 import { useConfirm } from "./Confirm";
 import { useFocusTrap } from "./useFocusTrap";
@@ -17,26 +18,6 @@ import { useRovingFocus } from "@/components/useRovingFocus";
 const MAX_RESULTS = 120;
 // Of each set but the first, which a search finds icons in as well (#1418).
 const MAX_OTHERS = 48;
-
-// How well a name answers a search: 0 for the name itself, then one that
-// starts so, one with a word that does, and one with it anywhere; 4 for none.
-function rank(name: string, q: string): number {
-  if (name === q) return 0;
-  if (name.startsWith(q)) return 1;
-  return name.includes(`-${q}`) ? 2 : name.includes(q) ? 3 : 4;
-}
-
-// A set's icons a search finds, the likeliest first. Its words are joined as
-// the names are ("home assistant"), and it can start with the set's own
-// letters, as the icon field has them ("mdi-printer").
-export function iconMatches(names: string[], prefix: string, query: string): string[] {
-  const typed = query.trim().toLowerCase().replace(/\s+/g, "-");
-  const q = prefix && typed.startsWith(prefix) ? typed.slice(prefix.length) : typed;
-  if (!q) return names;
-  const found: string[][] = [[], [], [], [], []];
-  for (const name of names) found[rank(name, q)].push(name);
-  return found.slice(0, 4).flat();
-}
 
 type UploadedIcon = { name: string; url: string };
 
@@ -203,14 +184,12 @@ export default function IconPicker({
   const results = useMemo(
     () =>
       ICON_SETS.flatMap((set) => {
-        const names = lists?.find((l) => l.id === set.id)?.names;
-        return names && (q || set.prefix === "") ? [{ set, names: iconMatches(names, set.prefix, q) }] : [];
+        const list = lists?.find((l) => l.id === set.id);
+        return list && (q || set.prefix === "") ? [{ set, names: iconMatches(list.names, set.prefix, q, list.also) }] : [];
       }),
     [lists, q]
   );
-  const shownUploaded = q
-    ? uploaded.filter((u) => u.name.toLowerCase().includes(q))
-    : uploaded;
+  const shownUploaded = q ? uploaded.filter((u) => findsName(u.name, q)) : uploaded;
   // Numbered over the whole list, so a search doesn't renumber them.
   const labels = uploadedIconLabels(uploaded.map((u) => u.name));
 
@@ -448,7 +427,9 @@ export default function IconPicker({
                           className="flex flex-col items-center gap-1 rounded-lg border border-fg/10 bg-fg/[0.03] p-2 transition-colors hover:border-fg/30 hover:bg-fg/[0.06]"
                         >
                           <Icon icon={slug} name={name} size={28} className="size-7 shrink-0" />
-                          <span className="w-full truncate text-center text-[10px] text-ink-50">{name}</span>
+                          {/* The whole of it: cut short, a dozen were
+                              all "printer-3d-noz…" (#1418). */}
+                          <span className="w-full text-center text-[10px] text-ink-50 [overflow-wrap:anywhere]">{name}</span>
                         </button>
                       );
                     })}

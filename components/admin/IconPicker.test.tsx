@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import IconPicker, { iconMatches, uploadedIconLabel, uploadedIconLabels } from "./IconPicker";
+import IconPicker, { uploadedIconLabel, uploadedIconLabels } from "./IconPicker";
 import type { IconList } from "@/lib/icons";
 
 vi.mock("@/components/PrefsProvider", () => ({ useLookPrefs: () => ({ surfaceIsLight: false }) }));
@@ -214,11 +214,16 @@ describe("the other icon sets", () => {
     expect(onPick).toHaveBeenCalledWith("mdi-printer");
   });
 
-  it("are searched with spaces as with dashes, or by the name an app keeps", () => {
-    const names = ["home", "home-assistant", "my-home-assistant-x"];
-    expect(iconMatches(names, "", "Home Assistant")).toEqual(["home-assistant", "my-home-assistant-x"]);
-    expect(iconMatches(["printer", "router"], "mdi-", "mdi-pr")).toEqual(["printer"]);
-    expect(iconMatches(["printer", "router"], "mdi-", "mdi-")).toEqual(["printer", "router"]);
+  // A dozen printers were all "printer-3d-noz…", and a phone has no pointer to
+  // read the rest by.
+  it("have their whole name under them", async () => {
+    iconList.load = async () => [...first(["plex"]), { id: "mdi", names: ["printer-3d-nozzle", "printer-3d-nozzle-alert-outline"] }];
+    const user = userEvent.setup();
+    render(<IconPicker onPick={() => {}} onClose={() => {}} />);
+    await screen.findByTitle("plex");
+    await user.type(screen.getByRole("textbox"), "3d printer");
+    const label = within(screen.getByTitle("mdi-printer-3d-nozzle-alert-outline")).getByText("printer-3d-nozzle-alert-outline");
+    expect(label.className).not.toMatch(/truncate|line-clamp|overflow-hidden/);
   });
 });
 

@@ -13,7 +13,9 @@
 //             a dark file for it (#1418): that one is served there.
 //
 // And the names of Material Design Icons, whose list doesn't change
-// (lib/material-icons/names.json), without those its licence isn't for.
+// (lib/material-icons/names.json), without those its licence isn't for, and
+// the words its list has them go by as well, for the icon picker's search
+// (also.json).
 //
 //   node scripts/icon-facts.mjs [--cache DIR]
 //
@@ -35,6 +37,7 @@ const SET = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main";
 const SELFHST = "https://cdn.jsdelivr.net/gh/selfhst/icons@main";
 const OUT = path.resolve(import.meta.dirname, "..", "lib", "icon-facts.json");
 const MATERIAL_OUT = path.resolve(import.meta.dirname, "..", "lib", "material-icons", "names.json");
+const ALSO_OUT = path.join(path.dirname(MATERIAL_OUT), "also.json");
 // Larger than this, the app doesn't serve it (lib/icon-cache.ts).
 const MAX_BYTES = 512 * 1024;
 // Each is measured this many pixels square.
@@ -296,6 +299,29 @@ async function materialNames() {
   const kept = icons.filter((icon) => !icon.deprecated && !icon.tags.some((tag) => tag.startsWith("Brand")));
   fs.writeFileSync(MATERIAL_OUT, `${JSON.stringify(lines(kept.map((icon) => icon.name)), null, 2)}\n`);
   console.log(`${path.relative(process.cwd(), MATERIAL_OUT)}: ${kept.length} of Material Design Icons' ${icons.length} names`);
+  const also = alsoKnown(kept);
+  fs.writeFileSync(ALSO_OUT, `${JSON.stringify(also, null, 2)}\n`);
+  console.log(`${path.relative(process.cwd(), ALSO_OUT)}: other words for ${Object.keys(also).length} of them`);
+}
+
+// What each icon goes by beside its own name, from its aliases ("washer" for
+// washing-machine): the words that don't start one of its own, and that no
+// icon it's made from has (lib/icon-search.ts looks there too).
+export function alsoKnown(icons) {
+  const words = new Map();
+  for (const { name, aliases } of icons) {
+    const own = name.split("-");
+    const other = aliases.flatMap((alias) => alias.toLowerCase().split(/[^a-z0-9]+/)).filter((w) => w.length > 1 && !own.some((o) => o.startsWith(w)));
+    if (other.length) words.set(name, [...new Set(other)].sort());
+  }
+  const out = {};
+  for (const [name, own] of [...words].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const parts = name.split("-");
+    const had = new Set(parts.slice(1).flatMap((_, i) => words.get(parts.slice(0, i + 1).join("-")) ?? []));
+    const left = own.filter((w) => !had.has(w));
+    if (left.length) out[name] = left.join(" ");
+  }
+  return out;
 }
 
 // Names by their first letter, a line for each, so a diff stays small. One of

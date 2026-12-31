@@ -63,6 +63,13 @@ describe("which of an icon's files is drawn, and whether it shows (#1304, #1328)
     expect(isFaintIcon("/api/icons/cdn/sh-odd?on=dark", { "sh-odd": { faint: "dark" } }, false)).toBe(true);
   });
 
+  it("is Material's when it's named with a colon, as Home Assistant does", async () => {
+    const { resolveIconUrl, resolveThemedIconUrl } = await import("./icons");
+    expect(resolveIconUrl("mdi:printer")).toBe("/api/icons/cdn/mdi-printer");
+    expect(resolveThemedIconUrl(" MDI:Printer ", {}, false)).toBe("/api/icons/cdn/mdi-printer?on=dark");
+    expect(resolveIconUrl("sh:plex")).toBe("/api/icons/cdn/sh-plex");
+  });
+
   it("isn't known of an uploaded icon or one from an address", async () => {
     const { isFaintIcon } = await import("./icons");
     for (const url of ["/api/icons/radarr", "https://example.com/api/icons/cdn/radarr", "https://example.com/radarr"]) expect(isFaintIcon(url, index, false)).toBe(false);

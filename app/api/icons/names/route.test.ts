@@ -41,11 +41,13 @@ describe("/api/icons/names", () => {
   it("names each set's icons, drawings and those that are only a PNG, but not the files that are for a card", async () => {
     const index = answers["selfhst/icons@main/index.json"];
     delete answers["selfhst/icons@main/index.json"];
-    const read = async () => ((await (await call(admin)).json()) as { sets: { id: string; names: string[] }[] }).sets;
+    const read = async () => ((await (await call(admin)).json()) as { sets: { id: string; names: string[]; also?: Record<string, string> }[] }).sets;
     const without = await read();
     expect(without.map((s) => s.id)).toEqual(["dashboard-icons", "mdi"]);
     expect(without[0].names).toEqual(["ghost", "plex"]);
     expect(without[1].names).toContain("printer");
+    // With the other words Material's go by, for the search.
+    expect(without.map((s) => s.also?.["washing-machine"]?.split(" ").includes("washer"))).toEqual([undefined, true]);
     answers["selfhst/icons@main/index.json"] = index;
     expect((await read())[1]).toEqual({ id: "selfhst", names: ["apprise", "zigbee2mqtt"] });
   });

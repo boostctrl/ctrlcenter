@@ -125,6 +125,8 @@ describe("icons", () => {
     const all = iconIndexOf({ sonarr: {}, nodejs: {} }, new Set(), { selfhst: ["sonarr", "sonarr-light", "apprise"], mdi: ["nas", "flask-outline"] });
     expect(["mdi-nas", "MDI-NAS.svg", "mdi-flask-outline-#f0d453", "sh-sonarr.webp", "sh-sonarr-light"].map((n) => labelIcon(n, all))).toEqual(["mdi-nas", "mdi-nas", "mdi-flask-outline", "sh-sonarr", "sh-sonarr-light"]);
     expect(["si-sonarr", "si-nodedotjs", "si-apprise"].map((n) => labelIcon(n, all))).toEqual(["sonarr", "nodejs", "sh-apprise"]);
+    // Home Assistant's way of writing them.
+    expect(["mdi:nas", "sh:sonarr", "si:nodedotjs"].map((n) => labelIcon(n, all))).toEqual(["mdi-nas", "sh-sonarr", "nodejs"]);
     // Not in the set: left to the guess, but for one another set has.
     expect(["mdi-github", "si-nothing", "sh-nothing", "sh-nodejs"].map((n) => labelIcon(n, all))).toEqual(["", "", "", "nodejs"]);
     // Offline, what the sets may have is kept.

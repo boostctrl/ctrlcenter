@@ -65,6 +65,7 @@ here.
 - **More problems say what they're about** (#1442): Prowlarr's failing indexers, SABnzbd's warnings, Syncthing's errors, the disks Glances finds nearly full and why Speedtest Tracker's last test failed, on their cards and in their alerts. Only an admin is told which.
 - **An integration's name in the search leads to its page** (#1442), with its settings next in the list. *Sonarr API key* still opens those at the key.
 - **An app that's down says so in words** (#1486): *Down*, or *Maintenance*, on its card, in place of what the app is. Your favorites on a phone have the same words, and their dots.
+- **The icon picker finds an icon by its words in any order** (#1418), together or apart: "light bulb" as well as "lightbulb". It shows each icon's whole name, and the likeliest first.
 
 ### Fixed
 
