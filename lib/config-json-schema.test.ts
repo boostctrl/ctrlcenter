@@ -58,9 +58,10 @@ function mistakes(s: JsonSchema | boolean, v: unknown, at = ""): string[] {
   return out;
 }
 
-const schema = configJsonSchema("9.9.9");
-const read = (file: unknown) => mistakes(schema, file);
 const ROOT = path.resolve(__dirname, "..");
+const REFERENCE = fs.readFileSync(path.join(ROOT, "site", "src", "content", "docs", "reference", "config.md"), "utf8");
+const schema = configJsonSchema("9.9.9", REFERENCE);
+const read = (file: unknown) => mistakes(schema, file);
 const at = (...keys: (string | number)[]): JsonSchema => keys.reduce<unknown>((s, k) => (s as Record<string, unknown>)[k], schema) as JsonSchema;
 const card = (type: string) => (at("properties", "widgets", "items", "anyOf") as unknown as { properties: Record<string, JsonSchema>; required: string[] }[]).find((o) => o.properties.type.const === type)!;
 
@@ -185,7 +186,28 @@ describe("config.yaml's JSON schema (#1422)", () => {
     expect(card("todo").properties).toHaveProperty("title");
     for (const o of widgetInstanceSchema.options) expect(card(o.shape.type.value).properties.visibility.enum).toEqual(["admin", "members", "public"]);
     expect(card("systemStats").properties.parts).toMatchObject({ default: ["cpu", "memory", "disks"], items: { enum: expect.arrayContaining(["temperature", "network"]) } });
-    expect(at("properties", "settings", "properties", "hideFromSearchEngines")).toEqual({ type: "boolean", default: false });
+    expect(at("properties", "settings", "properties", "hideFromSearchEngines")).toMatchObject({ type: "boolean", default: false });
+  });
+
+  it("says what a key does, in the reference's words (#1525)", () => {
+    const app = at("properties", "apps", "items", "properties") as Record<string, JsonSchema>;
+    expect(app.onBoards.description).toBe("`false` checks it without showing a tile");
+    // Its link leads down the page, which an editor hasn't got.
+    expect(app.audience.description).toBe("Who sees it when it's private.");
+    expect(at("properties", "integrations").description).toBe("Connections to your services");
+    expect((at("properties", "integrations", "items", "properties") as Record<string, JsonSchema>).password.description).toBe("How to sign in");
+    expect((at("properties", "boards", "items", "properties", "layout", "properties", "sections", "items", "properties") as Record<string, JsonSchema>).span.description).toBe("Its width in columns, 1 to 24");
+    expect(card("greeting").properties.type.description).toBe("It has no settings of its own");
+    expect(card("notes").properties.type.description).toBe("Its own settings: `title`, `content`");
+    const theme = at("properties", "settings", "properties", "theme", "properties") as Record<string, JsonSchema>;
+    expect(theme.headingFont.description).toMatch(/one of the fonts$/);
+    expect(theme.accentFromLight.description).toBe(`In light mode. ${theme.accentFrom.description}`);
+    expect(JSON.stringify(schema)).not.toMatch(/"description":"[^"]*(?:\]\(|\*\*|\bbelow\b)/);
+  });
+
+  it("isn't made when the reference has a setting it doesn't, or a table nobody placed", () => {
+    const wrong = REFERENCE.replace("| `onBoards` |", "| `onBoard` |").replace("### Alerts\n", "### Alerts\n\n| Setting | What it does |\n| --- | --- |\n| `enabled` | Sends them |\n");
+    expect(() => configJsonSchema("9.9.9", wrong)).toThrow(/table "Setting" under "Alerts"[^]*what apps\[\]\.onBoard does, and there's none/);
   });
 
   // What it falls back to when it can't be read isn't what it is left out.

@@ -16,6 +16,7 @@
 // itself (writtenAs, lib/schema/shared.ts). One that doesn't is a problem
 // here, by its path, and configJsonSchema throws.
 import { z } from "zod";
+import { describe } from "./config-words";
 import { configReadSchema } from "./schema";
 import { secretFields } from "./schema/meta";
 import { lenientItems, writtenAs, type JsonSchema } from "./schema/shared";
@@ -139,10 +140,13 @@ export function writtenSchema(schema: z.ZodType): { json: JsonSchema; problems: 
   return { json: JSON.parse(JSON.stringify(json)) as JsonSchema, problems };
 }
 
-export function configJsonSchema(version: string): JsonSchema {
+// `reference`: the reference page's own text, for what each key does.
+export function configJsonSchema(version: string, reference: string): JsonSchema {
   const { json, problems } = writtenSchema(configReadSchema);
   if (problems.length > 0)
     throw new Error(`config.yaml's JSON schema can't say:\n${problems.map((p) => `  ${p.at}: ${p.why}`).join("\n")}\nSay how each is written with writtenAs (lib/schema/shared.ts).`);
+  const unsaid = describe(json, reference);
+  if (unsaid.length > 0) throw new Error(`config.yaml's JSON schema can't take the reference's words:\n${unsaid.map((p) => `  ${p}`).join("\n")}`);
   return {
     $schema: "http://json-schema.org/draft-07/schema#",
     $id: CONFIG_SCHEMA_URL,

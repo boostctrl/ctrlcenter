@@ -16,7 +16,7 @@ You never have to open this file. It's here if you'd rather keep your setup as t
 
 ## Help from your editor
 
-Put this line at the top of the file, and an editor that reads YAML schemas suggests each key as you type and marks what CtrlCenter wouldn't read. In VS Code, that takes the YAML extension by Red Hat.
+Put this line at the top of the file, and an editor that reads YAML schemas suggests each key as you type, says what it does in this page's words, and marks what CtrlCenter wouldn't read. In VS Code, that takes the YAML extension by Red Hat.
 
 ```yaml title="config.yaml"
 # yaml-language-server: $schema=https://boostctrl.github.io/ctrlcenter/config.schema.json
