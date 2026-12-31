@@ -1,10 +1,12 @@
 // Paperless-ngx: its REST API with a user's token. Its documents, how many are
 // still in the inbox (none said without an inbox tag), when the newest came,
-// and its tasks that failed and haven't been dismissed: a scan it couldn't
+// and the imports that failed and haven't been dismissed: a scan it couldn't
 // read says so nowhere but on its own page. Each counts what that user can see.
-// Asked for failures alone, as a page of the newest 100 can be all successes;
-// a version before 3 spells that otherwise and refuses it, which reads as not
-// checked. Its version is in its page's own settings, which a user made for
+// Of its tasks those that take a document in, and not the ones it does for
+// itself, such as training its classifier: nothing's lost when one of those
+// fails, and it does it again. Asked for failures alone, as a page of the
+// newest 100 can be all successes; a version before 3 spells that otherwise and
+// refuses it, which reads as not checked. Its version is in its page's own settings, which a user made for
 // the API alone may not see.
 import { defineLite } from "./schema";
 
@@ -26,25 +28,26 @@ export const paperless = defineLite({
   requests: {
     statistics: { path: "/api/statistics/" },
     newest: { path: "/api/documents/?page_size=1&ordering=-added&fields=id,added", optional: true },
-    failed: { path: "/api/tasks/?acknowledged=false&status=failure&page_size=100", optional: true },
+    failed: { path: "/api/tasks/?acknowledged=false&status=failure&task_type=consume_file&page_size=100", optional: true },
     settings: { path: "/api/ui_settings/", optional: true },
   },
   probe: { from: "statistics", expect: "$.documents_total", version: "$.settings.version", versionFrom: "settings" },
   fields: [
     { label: "Documents", one: "Document", from: "statistics", path: "$.documents_total", none: "No documents yet" },
     { label: "In the inbox", from: "statistics", path: "$.documents_inbox", missing: "No tag marks its inbox" },
-    { label: "Last added", from: "newest", path: "$.results[0].added", format: "since" },
+    { label: "Last added", from: "newest", path: "$.results[0].added", format: "since", missing: "Nothing added yet" },
   ],
   health: [
     {
       from: "failed",
       path: "$.results[*]",
       reduce: "count",
-      names: ["{input_data.filename}", "{task_type_display}"],
+      where: '.task_type == "consume_file"',
+      names: "{input_data.filename}",
       known: "{task_id}",
       own: true,
       test: "> 0",
-      says: "{n} {task has|tasks have} failed",
+      says: "{n} {import has|imports have} failed",
       warn: true,
     },
   ],

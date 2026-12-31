@@ -15,7 +15,7 @@ export const gotify = defineLite({
   placeholder: "http://192.168.1.10:8070",
   credentials: "apiKey",
   keyLabel: "Client token",
-  keyHint: "Gotify → Clients → Create client. An application's token can only send, so it won't do. It reads that user's own messages and applications.",
+  keyHint: "Gotify → Clients → Create client. An application's token can only send, so it won't do. It reads when that user's last message came, never what it says, and counts their applications and clients.",
   images: ["gotify/server", "gotify"],
   webPorts: [80],
   liveMs: 60_000,

@@ -200,8 +200,9 @@ const PAGE_NAME_MAX = 300;
 // How many things its page is given by name, of each kind.
 const PAGE_MAX = 200;
 // How many of what a rule found are told apart. With more, an alert goes by
-// how many there are.
-const FOUND_MAX = 50;
+// how many there are, and names the first few whether it has told of them or
+// not: 123 updates, where there were 4, named three of the 4 (#1415).
+const FOUND_MAX = 200;
 // How many titles a snapshot keeps, past the two a tile has room for.
 const PLAYING_MAX = 10;
 
@@ -345,14 +346,17 @@ function readNames(rule: Measure & { test?: string }, names: string | string[] |
 // read as a rate reads nothing without a book of earlier readings.
 export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unknown>, rates?: RateBook, now = Date.now()): LiteSnapshot {
   const replies = withNames(def, answers);
+  // Said of a service that has none, not of one that didn't answer.
+  const missing = (f: LiteDefinition["fields"][number]) => (answered(f, replies) ? f.missing : undefined);
   const fields = def.fields.map((f): LiteSnapshot["fields"][number] => {
     const value = readMeasure(f, replies, rates);
     if (f.format === "since") {
       const said = formatLiteValue(value, "since", undefined, undefined, now);
-      return { label: f.label, value: said, number: null, since: true, ...(said === null && f.missing ? { note: f.missing } : {}) };
+      const note = said === null ? missing(f) : undefined;
+      return { label: f.label, value: said, number: null, since: true, ...(note ? { note } : {}) };
     }
     const number = asNumber(value);
-    const note = number === 0 ? f.none : number === null ? f.missing : undefined;
+    const note = number === 0 ? f.none : number === null ? missing(f) : undefined;
     return {
       label: f.label,
       ...(f.one ? { one: f.one } : {}),

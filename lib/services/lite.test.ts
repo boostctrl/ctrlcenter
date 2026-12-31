@@ -565,8 +565,8 @@ describe("naming what a rule found", () => {
     const found = (list: unknown[]) => mapLiteSnapshot(rule(), { main: down(...list) }).trouble[0].found;
     expect(found(["web", null, "web"])).toEqual(["web", "", "web"]);
     expect(found([null, undefined])).toBeUndefined();
-    expect(found(Array.from({ length: 50 }, (_, i) => `n${i}`))).toHaveLength(50);
-    expect(found(Array.from({ length: 51 }, (_, i) => `n${i}`))).toBeUndefined();
+    expect(found(Array.from({ length: 200 }, (_, i) => `n${i}`))).toHaveLength(200);
+    expect(found(Array.from({ length: 201 }, (_, i) => `n${i}`))).toBeUndefined();
     expect(names(rule(), [])).toBeUndefined();
   });
 

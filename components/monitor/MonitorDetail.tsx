@@ -230,9 +230,8 @@ export default function MonitorDetail({ initial, torrentSort }: { initial: Detai
               <IconTile icon={meta.icon} name={meta.label} className="icon-tile-plated [--glyph:30px] [--tile:calc(var(--spacing)*14)]" />
             </span>
             <div className="on-page min-w-0">
-              <h1 className="flow-root text-3xl font-bold tracking-tight">
-                <span className="halo-room block truncate">{result.label}</span>
-              </h1>
+              {/* Whole: a phone showed "Nginx Proxy Mana…" (#1442). */}
+              <h1 className="text-3xl font-bold tracking-tight [overflow-wrap:anywhere]">{result.label}</h1>
               <p className="text-sm text-ink-50">
                 {subtitle(result)}
               </p>

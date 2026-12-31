@@ -49,7 +49,9 @@ afterEach(() => {
 describe("MonitorDetail", () => {
   it("heads the page with the name, what the service is, and the way back", () => {
     render(<MonitorDetail initial={sonarr()} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Sonarr 4K" })).toBeDefined();
+    // Its name whole: a phone cut "Nginx Proxy Manager" short.
+    const title = screen.getByRole("heading", { level: 1, name: "Sonarr 4K" });
+    expect(title.outerHTML).not.toMatch(/\btruncate\b|line-clamp/);
     expect(screen.getByText("Sonarr · TV series")).toBeDefined();
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(crumbs.querySelector('a[href="/admin/integrations"]')?.textContent).toBe("Integrations");

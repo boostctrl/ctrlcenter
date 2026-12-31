@@ -1520,12 +1520,12 @@ describe("checkIntegrationAlerts, the other types", () => {
         expect(await targets(5, "a", "a")).toEqual(["warning: 2 targets are down: a (new), a"]);
       });
 
-      it("goes by how many past fifty, where which aren't kept", async () => {
-        const many = Array.from({ length: 60 }, (_, i) => `n${i}`);
+      it("goes by how many past two hundred, where which aren't kept", async () => {
+        const many = Array.from({ length: 210 }, (_, i) => `n${i}`);
         await quiet(0, 1, "n0");
         expect(await targets(2, "n0")).toEqual(["warning: 1 target is down: n0"]);
         await quiet(3, 4, ...many);
-        expect(await targets(5, ...many)).toEqual(["warning: 60 targets are down: n0, n1, n2 and 57 more"]);
+        expect(await targets(5, ...many)).toEqual(["warning: 210 targets are down: n0, n1, n2 and 207 more"]);
         await quiet(6, 10, ...many.slice(0, 20));
       });
 
@@ -1604,8 +1604,16 @@ describe("checkIntegrationAlerts, the other types", () => {
     expect(await sent()).toEqual([]);
     for (const n of [12, 13]) await at(n, { jellyfin: null, mealie: null });
     expect(await sent()).toEqual(["cleared: every container is up to date"]);
+    // Its try-out: from 4 to 123 at once, it named three of the 4.
+    const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`app-${i}`, `1.${i}`]));
+    for (const n of [20, 21]) await at(n, many(4));
+    expect(await sent()).toEqual(["warning: 4 containers have an update: app-0 1.0, app-1 1.1, app-2 1.2 and 1 more"]);
+    for (const n of [22, 23]) await at(n, many(123));
+    expect(await sent()).toEqual(["warning: 123 containers have an update: app-4 1.4 (new), app-5 1.5 (new), app-6 1.6 (new) and 120 more"]);
+    for (const n of [24, 25]) await at(n, {});
+    expect(await sent()).toEqual(["cleared: every container is up to date"]);
     // The switch about its problems says nothing of an update.
-    for (const n of [14, 15, 16]) await at(n, { jellyfin: "10.11.4" }, wud("health"));
+    for (const n of [34, 35, 36]) await at(n, { jellyfin: "10.11.4" }, wud("health"));
     expect(await sent()).toEqual([]);
   });
 
@@ -1615,15 +1623,15 @@ describe("checkIntegrationAlerts, the other types", () => {
     const at = (n: number, ...failed: string[]) =>
       checkIntegrationAlerts(
         site,
-        [entry("papers", "paperless", n, mapLiteSnapshot(LITE_CATALOG.paperless, { statistics: { documents_total: 9 }, failed: { results: failed.map((name) => ({ task_id: `id-${name}`, input_data: { filename: `${name}.pdf` } })) } }))],
+        [entry("papers", "paperless", n, mapLiteSnapshot(LITE_CATALOG.paperless, { statistics: { documents_total: 9 }, failed: { results: failed.map((name) => ({ task_id: `id-${name}`, task_type: "consume_file", input_data: { filename: `${name}.pdf` } })) } }))],
         n
       );
     for (const n of [1, 2, 3]) await at(n, "results");
-    expect(await sent()).toEqual(["warning: 1 task has failed"]);
+    expect(await sent()).toEqual(["warning: 1 import has failed"]);
     for (const n of [4, 5, 6]) await at(n, "results", "letter");
-    expect(await sent()).toEqual(["warning: 2 tasks have failed"]);
+    expect(await sent()).toEqual(["warning: 2 imports have failed"]);
     for (const n of [7, 8, 9]) await at(n);
-    expect(await sent()).toEqual(["cleared: resolved: 2 tasks had failed"]);
+    expect(await sent()).toEqual(["cleared: resolved: 2 imports had failed"]);
   });
 
   // #1398: Sonarr's and Radarr's pages showed a failed download and a stuck

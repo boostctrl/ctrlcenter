@@ -1144,8 +1144,9 @@ function resumed(s: HealthState, now: number): HealthState {
 }
 
 // How many an item remembers having told of, those that are over included:
-// one that's back is no news while the rest never cleared.
-const TOLD_MAX = 100;
+// one that's back is no news while the rest never cleared. Twice what a reading
+// tells apart (FOUND_MAX).
+const TOLD_MAX = 400;
 
 // Which of an item's are due a warning, and what to remember of the rest.
 // It went by how many there were, so one that took another's place was never

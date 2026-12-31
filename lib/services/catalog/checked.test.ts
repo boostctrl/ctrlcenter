@@ -94,12 +94,27 @@ describe("the catalogue, checked against the real services", () => {
   // #1419: a scan that isn't what it says it is, by its file's name.
   it("names the import a real Paperless-ngx couldn't do", () => {
     const { replies } = recordings.find((r) => r.service === "paperless");
-    expect(mapLiteSnapshot(LITE_CATALOG.paperless, replies)).toMatchObject({ version: "3.6.3", trouble: [{ text: "1 task has failed", names: "scan-0003.pdf", warn: true }] });
+    expect(mapLiteSnapshot(LITE_CATALOG.paperless, replies)).toMatchObject({ version: "3.6.3", trouble: [{ text: "1 import has failed", names: "scan-0003.pdf", warn: true }] });
     // A user who may not see them, or a server before 3, isn't one without any.
     const without = mapLiteSnapshot(LITE_CATALOG.paperless, { ...replies, failed: undefined, settings: undefined });
     expect(without.trouble).toEqual([]);
     expect(without.unread).toEqual([0]);
     expect(without).not.toHaveProperty("version");
+  });
+
+  // Its try-out: a classifier it couldn't train was a failed import, and one
+  // with no documents hadn't "reported" when the last was added.
+  it("counts Paperless-ngx's imports and not its other tasks, and says when it has no documents", () => {
+    const { replies } = recordings.find((r) => r.service === "paperless");
+    const [scan] = replies.failed.results;
+    const training = { ...scan, task_id: "t", task_type: "train_classifier", task_type_display: "Train Classifier", input_data: {} };
+    const read = (over: object) => mapLiteSnapshot(LITE_CATALOG.paperless, { ...replies, ...over });
+    expect(read({ failed: { results: [training, scan] } }).trouble).toMatchObject([{ text: "1 import has failed", names: "scan-0003.pdf" }]);
+    expect(read({ failed: { results: [training] } }).trouble).toEqual([]);
+    const added = (over: object) => read(over).fields.find((f) => f.label === "Last added");
+    expect(added({ newest: { count: 0, results: [] } })).toMatchObject({ value: null, note: "Nothing added yet" });
+    // One that didn't answer isn't one without any.
+    expect(added({ newest: undefined })).not.toHaveProperty("note");
   });
 
   // #1419: its reply says who's listening and on what: neither is read.

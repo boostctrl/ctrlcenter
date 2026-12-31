@@ -81,6 +81,7 @@ here.
 - **A change to a board is on an ambient wall screen within a minute** (#1235), a card you've just kept to members among them. It took up to ten.
 - **qBittorrent's page counts every torrent in its rings** (#1475), where past 200 they added up only those it lists. One that failed is always among those.
 - **The deck's *DNS queries* says when a server isn't answering** (#1441), and counts those that do, as *Downloads* does.
+- **An integration's name is whole at the top of its page** (#1442), where a phone cut *Nginx Proxy Manager* short.
 - **A chart's scale** says 1 TiB, not 1000 GiB, and leaves out a middle it would round, such as 0.3% for 0.25% (#1442).
 - **Leaving a wall screen that has nothing for visitors** (#1235) leads to the home page, not to "Page not found".
 - **A very short card keeps to its own height** (#1500). With a link beside its title, it ran over the card under it on a phone.
