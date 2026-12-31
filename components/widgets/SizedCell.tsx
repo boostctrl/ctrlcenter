@@ -33,70 +33,75 @@ export function useSizedBox(ref: RefObject<HTMLElement | null>): number {
   const [past, setPast] = useState(0);
   const watched = useRef<{ box: HTMLElement; measure: () => void; stop: () => void } | null>(null);
   useEffect(() => {
-    const cell = ref.current;
-    const own = (cell?.matches(".widget-sized") && cell.querySelector<HTMLElement>(":scope > section > .glass-card, :scope > section > .widget-tiles")) || null;
-    // With neither fill nor border, the card is a box in the open and scrolls
-    // itself, and this is no box at all.
-    const within = own?.querySelector<HTMLElement>(":scope > .card-scroll");
-    const box = within && getComputedStyle(within).display !== "contents" ? within : own;
-    if (watched.current?.box === box) {
-      watched.current.measure();
-      return;
-    }
-    watched.current?.stop();
-    watched.current = null;
-    if (!cell || !own || !box) {
-      cell?.removeAttribute("data-more-top");
-      cell?.removeAttribute("data-more-foot");
-      return;
-    }
-    // The card's edges: a box in the open reaches past them by its padding,
-    // the room its shadows take.
-    let bleed = { top: 0, foot: 0 };
-    const mark = () => {
-      const { top, bottom } = box.getBoundingClientRect();
-      const foot = bottom - bleed.foot;
-      // Not one that isn't shown, as a group folded on a phone is.
-      const rows = bottom > top ? (within ?? own).firstElementChild?.getBoundingClientRect() : undefined;
-      const more = !!rows && rows.bottom > foot + SLACK;
-      cell.toggleAttribute("data-more-top", !!rows && rows.top < top + bleed.top - SLACK);
-      cell.toggleAttribute("data-more-foot", more);
-      if (wall) setPast(more ? rowsUnder(box, foot) : 0);
-    };
-    const measure = () => {
-      const heading = cell.querySelector("section h2, section h3")?.textContent?.trim();
-      const overflows = box.scrollHeight > box.clientHeight + 1;
-      // A tile grid's box says so itself (TilesBox).
-      if (own.matches(".glass-card")) own.toggleAttribute("data-overflow", overflows);
-      const scrolls = overflows && !box.querySelector(FOCUSABLE);
-      if (scrolls) {
-        box.setAttribute("tabindex", "0");
-        box.setAttribute("role", "region");
-        box.setAttribute("aria-label", heading || "Scrollable content");
-      } else {
-        box.removeAttribute("tabindex");
-        box.removeAttribute("role");
-        box.removeAttribute("aria-label");
+    // Again as what's in it changes, too: a card can swap its rows for a word on
+    // why there are none, and with them what scrolls (#1439's try-out).
+    const check = () => {
+      const cell = ref.current;
+      const own = (cell?.matches(".widget-sized") && cell.querySelector<HTMLElement>(":scope > section > .glass-card, :scope > section > .widget-tiles")) || null;
+      // With neither fill nor border, the card is a box in the open and scrolls
+      // itself, and this is no box at all.
+      const within = own?.querySelector<HTMLElement>(":scope > .card-scroll");
+      const box = within && getComputedStyle(within).display !== "contents" ? within : own;
+      if (watched.current?.box === box) {
+        watched.current.measure();
+        return;
       }
-      if (box === own) {
-        const { paddingTop, paddingBottom } = getComputedStyle(box);
-        bleed = { top: parseFloat(paddingTop) || 0, foot: parseFloat(paddingBottom) || 0 };
+      watched.current?.stop();
+      watched.current = null;
+      if (!cell || !own || !box) {
+        cell?.removeAttribute("data-more-top");
+        cell?.removeAttribute("data-more-foot");
+        return;
       }
-      // Where the card starts, under its heading, for the mark on that edge.
-      cell.style.setProperty("--card-top", `${Math.round(own.getBoundingClientRect().top - cell.getBoundingClientRect().top + bleed.top)}px`);
-      mark();
+      // The card's edges: a box in the open reaches past them by its padding,
+      // the room its shadows take.
+      let bleed = { top: 0, foot: 0 };
+      const mark = () => {
+        const { top, bottom } = box.getBoundingClientRect();
+        const foot = bottom - bleed.foot;
+        // Not one that isn't shown, as a group folded on a phone is.
+        const rows = bottom > top ? (within ?? own).firstElementChild?.getBoundingClientRect() : undefined;
+        const more = !!rows && rows.bottom > foot + SLACK;
+        cell.toggleAttribute("data-more-top", !!rows && rows.top < top + bleed.top - SLACK);
+        cell.toggleAttribute("data-more-foot", more);
+        if (wall) setPast(more ? rowsUnder(box, foot) : 0);
+      };
+      const measure = () => {
+        const heading = cell.querySelector("section h2, section h3")?.textContent?.trim();
+        const overflows = box.scrollHeight > box.clientHeight + 1;
+        // A tile grid's box says so itself (TilesBox).
+        if (own.matches(".glass-card")) own.toggleAttribute("data-overflow", overflows);
+        const scrolls = overflows && !box.querySelector(FOCUSABLE);
+        if (scrolls) {
+          box.setAttribute("tabindex", "0");
+          box.setAttribute("role", "region");
+          box.setAttribute("aria-label", heading || "Scrollable content");
+        } else {
+          box.removeAttribute("tabindex");
+          box.removeAttribute("role");
+          box.removeAttribute("aria-label");
+        }
+        if (box === own) {
+          const { paddingTop, paddingBottom } = getComputedStyle(box);
+          bleed = { top: parseFloat(paddingTop) || 0, foot: parseFloat(paddingBottom) || 0 };
+        }
+        // Where the card starts, under its heading, for the mark on that edge.
+        cell.style.setProperty("--card-top", `${Math.round(own.getBoundingClientRect().top - cell.getBoundingClientRect().top + bleed.top)}px`);
+        mark();
+      };
+      measure();
+      box.addEventListener("scroll", mark, { passive: true });
+      const unwatch = watchContent(box, check);
+      watched.current = {
+        box,
+        measure,
+        stop: () => {
+          unwatch();
+          box.removeEventListener("scroll", mark);
+        },
+      };
     };
-    measure();
-    box.addEventListener("scroll", mark, { passive: true });
-    const unwatch = watchContent(box, measure);
-    watched.current = {
-      box,
-      measure,
-      stop: () => {
-        unwatch();
-        box.removeEventListener("scroll", mark);
-      },
-    };
+    check();
   });
   useEffect(
     () => () => {

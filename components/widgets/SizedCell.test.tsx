@@ -147,6 +147,27 @@ describe("SizedCell", () => {
       expect(card.hasAttribute("data-overflow")).toBe(true);
     });
 
+    // An embed card swaps its frame for a word on why there's none (#1439).
+    it("finds that box when it comes in place of something else, with no render of its own", async () => {
+      const { container } = render(
+        <SizedCell className="widget-sized" style={{ height: 200 }}>
+          <style>{".card-scroll { display: flex }"}</style>
+          <section>
+            <h2>Solar panels</h2>
+            <div className="glass-card">
+              <p>Another page</p>
+            </div>
+          </section>
+        </SizedCell>
+      );
+      const card = container.querySelector(".glass-card")!;
+      const box = Object.assign(document.createElement("div"), { className: "card-scroll", innerHTML: "<div>It doesn't answer.</div>" });
+      sized(box, 480, 200);
+      await act(async () => card.replaceChildren(box));
+      expect(box.getAttribute("tabindex")).toBe("0");
+      expect(card.hasAttribute("tabindex")).toBe(false);
+    });
+
     it("leaves the scrolling to a card with neither fill nor border, where the box is none", () => {
       const { container } = render(rules("contents"));
       const card = container.querySelector(".glass-card")!;
