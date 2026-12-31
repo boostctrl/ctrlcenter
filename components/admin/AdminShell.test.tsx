@@ -176,6 +176,23 @@ describe("AdminShell", () => {
 
   // On a narrow screen the menu gives the keyboard back to its button as it
   // closes, which took it from the page already open.
+  // #1536: found with something after the address, "Groups" left it in the search.
+  it("takes the keyboard to the heading of a page found by the search, and not of one opened on something", async () => {
+    const user = userEvent.setup();
+    render(frame());
+    const find = async (words: string) => {
+      const box = sidebar().getByRole("combobox");
+      sidebar().getByRole("navigation", { name: "Admin" }).addEventListener("click", (e) => e.preventDefault());
+      await user.clear(box);
+      await user.type(box, `${words}{Enter}`);
+      await act(async () => void (await new Promise((r) => requestAnimationFrame(r))));
+      return document.activeElement?.tagName;
+    };
+    pathname = "/admin/apps";
+    expect(await find("manage groups")).toBe("H1");
+    expect(await find("add an app")).not.toBe("H1");
+  });
+
   it("takes the keyboard to the heading of the page already open from the narrow screen's menu", async () => {
     const user = userEvent.setup();
     render(frame());

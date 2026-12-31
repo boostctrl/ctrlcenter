@@ -9,6 +9,7 @@ import {
   settingsForAdmin,
   widgetForAdmin,
 } from "@/lib/config";
+import { accountGroups } from "@/lib/account-groups";
 import { setsOf } from "@/lib/permissions";
 import { needsSetup } from "@/lib/setup";
 import { mayRunActions } from "@/lib/accounts";
@@ -66,6 +67,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         overview,
         // What each permission set gives (#1183).
         permissions: setsOf(edited),
+        // By name, for the search (#1536).
+        accountGroups: accountGroups(edited),
       }}
       account={{ id: viewer.account.id, name: viewer.account.name }}
       upgradeNotice={upgradeNotice}

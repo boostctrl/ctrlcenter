@@ -166,6 +166,28 @@ describe("the admin's own integrations and channels", () => {
   });
 
   // #1347: "palette" found only where to add a theme.
+  // #1536: "Kids" found nothing, though a group has the name.
+  it("are found by a group's name, of apps and of accounts", () => {
+    const groups = [
+      { id: "g 1", name: "Downloads" },
+      { id: "g2", name: "Tools" },
+      { id: "g3", name: "Garage" },
+    ];
+    const own = [
+      ...JUMP_TARGETS,
+      ...ownTargets({ integrations: [], channels: [], groups, apps: [{ group: "g 1" }], bookmarks: [{ group: "g 1" }, { group: "g2" }], accountGroups: ["kids"] }),
+    ];
+    // Where its things are: one with bookmarks alone opened Apps, on nothing.
+    expect(searchJump("downloads", 2, own)).toMatchObject([
+      { label: "Downloads", where: "Group of apps", href: "/admin/apps?group=g%201" },
+      { label: "Downloads", where: "Group of bookmarks", href: "/admin/bookmarks?at=g%201" },
+    ]);
+    expect(searchJump("tools", 1, own)).toMatchObject([{ where: "Group of bookmarks", href: "/admin/bookmarks?at=g2" }]);
+    expect(searchJump("garage", 1, own)).toMatchObject([{ where: "Group with nothing in it", href: "/admin/apps?groups=1" }]);
+    expect(searchJump("kids", 1, own)).toMatchObject([{ label: "kids", where: "Account group", href: "/admin/people?view=groups&at=kids" }]);
+    expect(searchJump("groups", 1, own)).toMatchObject([{ label: "Groups", href: "/admin/apps?groups=1" }]);
+  });
+
   it("have the palette of the site's theme among them, in its editor", () => {
     const themed = [...targets, ...ownTargets({ integrations: [], channels: [], theme: "Deep water" })];
     expect(searchJump("palette", 8, themed)[0]).toMatchObject({ label: "Palette of a theme", where: "Themes", href: "/admin/themes?edit=Deep%20water&field=palette" });

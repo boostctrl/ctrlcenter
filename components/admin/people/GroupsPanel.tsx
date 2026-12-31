@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
+import { accountGroupId } from "@/lib/nav";
 import { EmptyState } from "@/components/kit/states";
 import { apiErrorMessage } from "../apiError";
 import { useConfirm } from "../Confirm";
@@ -134,7 +135,7 @@ export default function GroupsPanel({ listing, add: newOne, adding, onAdded, rel
         const shared = sharedText(g);
         const sees = alsoSees(listing.permissions, g.id);
         return (
-          <div key={g.id} data-group={g.id} className="flex flex-col gap-2 rounded-xl px-3 py-2.5 hover:bg-fg/[0.04]">
+          <div key={g.id} id={accountGroupId(g.id)} data-group={g.id} className="outline-none flex flex-col gap-2 rounded-xl px-3 py-2.5 hover:bg-fg/[0.04]">
             <div className="flex flex-wrap items-center gap-3">
               <span className="min-w-0 flex-1 basis-56">
                 <span className="block font-mono font-medium [overflow-wrap:anywhere]">{g.id}</span>

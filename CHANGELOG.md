@@ -53,6 +53,7 @@ here.
 - **The Status page says what's wrong inside an app that answers**, such as "1 download stuck", as its card on a board does and for the same people. It had the app as working, with no more than that.
 - **What's down says what it's for.** The Status page and the wall screen say *Old NAS (Backups) is down*, with the app's subtitle, where one app is down and there's room.
 - **Turn the wall screen's pages yourself.** Swipe across the ambient view, or tap its dots: a list turns to more of itself, anywhere else to the next panels, and it's held for two minutes. The shopping list could be over a minute away.
+- **Find a group by its name in the admin search.** One of apps opens *Apps* showing that group, one of bookmarks opens *Bookmarks* at it, and one of accounts opens *Accounts & groups* (#1536).
 
 ### Changed
 

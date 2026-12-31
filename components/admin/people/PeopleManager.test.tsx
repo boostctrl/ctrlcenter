@@ -801,6 +801,11 @@ describe("Permissions", () => {
     go("/admin/people");
     expect(tab(/^Accounts/)).toBe("true");
     go("/admin/people?view=groups");
+    // Found by its name in Jump to a setting, it's that one (#1536).
+    const [group] = listing.groupUsage;
+    go(`/admin/people?view=groups&at=${group.id}`);
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector(`[data-group="${group.id}"]`)));
+    expect(window.location.search).toBe("?view=groups");
     go("/admin/people?edit=sam");
     await waitFor(() => expect(editorOf("Edit Sam")).toBeTruthy());
   });

@@ -504,6 +504,36 @@ describe("Apps: adding (#585)", () => {
     expect(editorOf("New app")).toBeTruthy();
   });
 
+  // #1536: what the search opens for a group's name, and for "Groups".
+  it("shows the group the address names, and what's done to the groups", () => {
+    groupsThere = [
+      { id: "g1", name: "Media" },
+      { id: "g2", name: "Lab" },
+    ];
+    try {
+      const apps = [{ ...plex, group: "g1" }, { ...nas, group: "g2" }, wiki];
+      window.history.replaceState(null, "", "/admin/apps?group=g1");
+      const view = mount(apps);
+      expect(screen.getByRole("button", { name: /^Media/ }).getAttribute("aria-pressed")).toBe("true");
+      expect(list().textContent).toContain("Plex");
+      expect(list().textContent).not.toContain("NAS");
+      expect(screen.getByRole("button", { name: "Manage groups" }).getAttribute("aria-expanded")).toBe("false");
+      // Off the address, so the same one can be asked for again.
+      expect(window.location.search).toBe("");
+      view.unmount();
+      // One that's gone since: the whole list.
+      window.history.replaceState(null, "", "/admin/apps?group=gone");
+      const other = mount(apps);
+      expect(list().textContent).toContain("NAS");
+      other.unmount();
+      window.history.replaceState(null, "", "/admin/apps?groups=1");
+      mount(apps);
+      expect(screen.getByRole("button", { name: "Manage groups" }).getAttribute("aria-expanded")).toBe("true");
+    } finally {
+      groupsThere = [];
+    }
+  });
+
   it("opens the app the address names, when it names one as well", () => {
     window.history.replaceState(null, "", "/admin/apps?edit=nas&add=1");
     mount([plex, nas, wiki], "nas", undefined, "1");

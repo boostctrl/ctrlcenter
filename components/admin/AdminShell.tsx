@@ -97,6 +97,9 @@ function Glyph({ d, className = "h-[18px] w-[18px]" }: { d: string; className?: 
 }
 
 // Roomy, on a phone's menu: 44px rows, a finger's width (#940).
+// An address opened on something, which takes the keyboard: an item's editor, a
+// new one's, or a part of the page.
+const TAKES_KEYBOARD = /[?&](edit|add|at)=/;
 const itemClasses = (active: boolean, roomy: boolean) =>
   `marks-chosen flex items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors ${roomy ? "min-h-11 py-2.5" : "py-1.5"} ${
     active ? "bg-fg/10 font-medium text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
@@ -206,12 +209,14 @@ function NavList({
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(0);
   // The admin's own integrations and channels too, by name (#784).
-  const { draft, themePacks } = useAdmin();
+  const { draft, themePacks, groupsState, accountGroups, items } = useAdmin();
+  const { groups } = groupsState;
+  const { apps, bookmarks } = items;
   const channels = draft.settings.alerts.channels;
   const theme = paletteTheme(draft.settings.theme, themePacks);
   const targets = useMemo(
-    () => [...JUMP_TARGETS, ...ownTargets({ integrations: draft.integrations, channels, theme })],
-    [draft.integrations, channels, theme]
+    () => [...JUMP_TARGETS, ...ownTargets({ integrations: draft.integrations, channels, groups, apps, bookmarks, accountGroups, theme })],
+    [draft.integrations, channels, groups, apps, bookmarks, accountGroups, theme]
   );
   // The first eight, and how many more there are (#875).
   const matches = useMemo(() => jumpMatches(query, targets), [query, targets]);
@@ -482,9 +487,9 @@ function Frame({
     (href: string, card?: string) => {
       // A page found by the search, or gone to from the site's menu, as one
       // followed from the list (#1400): the first Tab went to the search.
-      // Not one opened on something (?edit=), which takes the keyboard.
+      // Not one opened on something, which takes the keyboard itself.
       if (!card) {
-        if (!href.includes("?")) onFollow(href);
+        if (!TAKES_KEYBOARD.test(href)) onFollow(href.replace(/\?.*/, ""));
         return;
       }
       if (href === window.location.pathname && !rereading) landOn(card);

@@ -8,6 +8,8 @@
 import { ADMIN_PAGES, adminPage, integrationPath, STREAMS_PATH, type AdminPageId } from "./admin-nav";
 import { CARD_TARGETS } from "./card-search";
 import { settingsCardId } from "./nav";
+import { groupUsage } from "./groups";
+import type { AppItem, BookmarkItem } from "./schema";
 import { SERVICE_NAMES, serviceNamed } from "./services/find";
 import { integrationLabels, SERVICE_META, type ServiceId } from "./services/ids";
 import { CHANNEL_LABELS } from "./alert-channels";
@@ -62,7 +64,7 @@ const SETTINGS: Row[] = [
   ["Add an app", "apps", null, "new service tile", ADD],
   ["Who sees an app", "apps", null, "visibility hide hidden private show members everyone audience groups who sees them who sees it hide apps from someone share"],
   ["Who sees a card", "boards", null, "who sees it widget visibility hide hidden private members everyone audience admins only"],
-  ["Groups", "apps", null, "sections categories"],
+  ["Groups", "apps", null, "sections categories manage rename color icon order", "groups=1"],
   // In each app's own editor (#1406): "address to check" found nothing.
   ["How an app is checked", "apps", null, "check method http keyword json tcp port dns ping tls certificate push heartbeat expected status interval timeout retries monitoring"],
   ["Address to check", "apps", null, "app check behind a proxy container url monitoring"],
@@ -278,10 +280,16 @@ const STREAMS: readonly string[] = [...STREAM_SERVICES, ...COUNTED_STREAM_SERVIC
 
 // The admin's own integrations and alert channels, by the names they gave
 // them (#784): "Sonarr" opens Sonarr's page, and under it, or for "sonarr api
-// key", its settings; "Phone" the channel called that.
+// key", its settings; "Phone" the channel called that. The groups too (#1536),
+// of apps and of accounts, which may share a name.
 export function ownTargets(own: {
   integrations: { id: string; type: ServiceId; name: string }[];
   channels: { id: string; type: ChannelType; name: string }[];
+  groups?: readonly { id: string; name: string }[];
+  // What's in those, for where each is.
+  apps?: readonly Pick<AppItem, "group">[];
+  bookmarks?: readonly Pick<BookmarkItem, "group">[];
+  accountGroups?: readonly string[];
   // The key of the theme whose palette "palette" opens: the one the site
   // gives everyone (paletteTheme).
   theme?: string;
@@ -290,6 +298,7 @@ export function ownTargets(own: {
   // Named as their cards are, so two SABnzbds read "SABnzbd" and "SABnzbd
   // 2" here too (#1136: both read "SABnzbd · Integration").
   const labels = integrationLabels(own.integrations.filter((i) => SERVICE_META[i.type]));
+  const inThem = groupUsage(own.apps ?? [], own.bookmarks ?? []);
   return [
     ...(own.integrations.some((i) => STREAMS.includes(i.type))
       ? [{ id: "streams", label: "Streams", where: "Integrations", kind: "setting" as const, href: STREAMS_PATH, words: `${PLAYING} now who plex jellyfin emby tautulli` }]
@@ -336,6 +345,26 @@ export function ownTargets(own: {
         words: "do not disturb night mute hold back summary schedule alert channel",
         kind: "setting",
         channel: true,
+      })
+    ),
+    // The Apps page, showing that group's alone; the Bookmarks page, at its
+    // own; and one with nothing in it, what's done to the groups.
+    ...(own.groups ?? []).flatMap((g): JumpTarget[] => {
+      const its = { label: g.name, words: "", kind: "setting" as const };
+      const has = inThem.get(g.id);
+      const apps = { ...its, id: `group:${g.id}`, where: "Group of apps", href: `${adminPage("apps").href}?group=${encodeURIComponent(g.id)}` };
+      const bookmarks = { ...its, id: `group:${g.id}:bookmarks`, where: "Group of bookmarks", href: `${adminPage("bookmarks").href}?at=${encodeURIComponent(g.id)}` };
+      if (!has) return [{ ...apps, where: "Group with nothing in it", href: `${adminPage("apps").href}?groups=1` }];
+      return [...(has.apps > 0 ? [apps] : []), ...(has.bookmarks > 0 ? [bookmarks] : [])];
+    }),
+    ...(own.accountGroups ?? []).map(
+      (g): JumpTarget => ({
+        id: `account-group:${g}`,
+        label: g,
+        where: "Account group",
+        href: `${adminPage("people").href}?view=groups&at=${encodeURIComponent(g)}`,
+        words: "",
+        kind: "setting",
       })
     ),
     // In a theme's editor, not on a page of its own, so "palette" found only

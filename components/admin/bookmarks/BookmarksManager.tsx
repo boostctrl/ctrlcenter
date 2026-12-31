@@ -9,10 +9,13 @@ import { RenameButton, RenameField } from "@/components/InlineRename";
 import { focusWhereLost } from "@/components/focusWhereLost";
 import { buttonClasses } from "@/lib/buttons";
 import { BOOKMARK_FIELDS } from "@/lib/item-merge";
+import { bookmarkGroupId } from "@/lib/nav";
+import { landOn } from "@/components/landOn";
 import { withHttpScheme } from "@/lib/urls";
 import { DragGrip, MoveButtons, NoCardChip, TextField, controlClasses } from "../ui";
 import { useReorder, dropIndicatorClass, reorder } from "../useReorder";
 import { useToast } from "../Toast";
+import { useAsked } from "../useAsked";
 import { fetchWithReauth } from "../reauth";
 import { useConfirm } from "../Confirm";
 import { apiErrorMessage } from "../apiError";
@@ -39,6 +42,8 @@ import { blankBookmark, bookmarkPayload, draftOfBookmark, validateBookmark, type
 // end of the group it was started from (each group ends with its own Add),
 // or at the end of the list.
 
+// ?at= names a group to land on (useAsked).
+const ASKED = ["at"];
 const BOOKMARK_NOUNS = { one: "bookmark", many: "bookmarks" };
 // The pencil of a group heading.
 const renameId = (group: string) => `rename-group-${group}`;
@@ -274,6 +279,12 @@ export default function BookmarksManager({
 
   const [query, setQuery] = useState(initialFilter);
   const filtering = query.trim() !== "";
+  // A group found by its name in the search (#1536), which a filter here may
+  // have been keeping out.
+  useAsked(ASKED, (asked) => {
+    setQuery("");
+    landOn(bookmarkGroupId(asked.get("at")!));
+  });
   const [managingGroups, setManagingGroups] = useState(false);
 
   // Bookmarks under their groups, in the group list's order. A bookmark whose
@@ -465,7 +476,7 @@ export default function BookmarksManager({
           const catIndex = orderedGroupIds.indexOf(id);
           const movable = catIndex !== -1;
           return (
-            <div key={id || "ungrouped"} className="flex flex-col">
+            <div key={id || "ungrouped"} id={bookmarkGroupId(id)} className="flex flex-col rounded-lg outline-none">
               <div
                 data-steps-aside
                 {...(movable && !editing && !filtering && !selecting ? catHandlers(catIndex) : {})}

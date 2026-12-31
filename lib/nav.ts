@@ -270,6 +270,11 @@ export function checklistRowId(rowId: string): string {
   );
 }
 
+// A group's bookmarks on the Bookmarks page, and a group of accounts on
+// Accounts & groups, which each lands on by its ?at= (#1536).
+export const bookmarkGroupId = (id: string): string => `bookmark-group-${id}`;
+export const accountGroupId = (id: string): string => `account-group-${id}`;
+
 // An address's #part the admin's frame lands on once the page is up: a
 // settings card, a checklist row, which the page reads in after it, or
 // Apps' own list, under the services found, which it reads in too (#1101).

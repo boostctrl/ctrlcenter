@@ -53,6 +53,8 @@ export type AdminInitial = {
   overview?: Overview;
   // What each permission set gives (#1183), for the Media page's card.
   permissions?: ResolvedSets;
+  // The accounts' groups, by name, for the search.
+  accountGroups?: string[];
 };
 
 export type AdminState = {
@@ -84,6 +86,9 @@ export type AdminState = {
   permissions: ResolvedSets | null;
   adoptPermissions: (sets: ResolvedSets) => void;
   readPermissions: (sets: ResolvedSets) => void;
+  // The accounts' groups, as Accounts & groups last read them.
+  accountGroups: string[];
+  readAccountGroups: (groups: string[]) => void;
   // What the open in-place editor has to say about leaving the page (#585):
   // set by the page that holds one, asked by the frame before a link is
   // followed. See useLeaveGuard.
@@ -226,6 +231,7 @@ function AdminData({ initial, rereading, children }: { initial: AdminInitial; re
   const refreshOverview = useCallback(() => void readOverview(), [readOverview]);
 
   const [stored, setPermissions] = useState(initial.permissions ?? null);
+  const [accountGroups, readAccountGroups] = useState(initial.accountGroups ?? []);
   const { adoptMediaWho } = draft;
   // The Media page's setting, chosen on General, changes the sets too, on
   // the server as here.
@@ -264,6 +270,8 @@ function AdminData({ initial, rereading, children }: { initial: AdminInitial; re
         permissions,
         adoptPermissions,
         readPermissions: setPermissions,
+        accountGroups,
+        readAccountGroups,
         leaveGuardRef,
         rereading,
       }}

@@ -15,6 +15,7 @@ import { CopyUrlField, useOrigin } from "../CopyUrlField";
 import { fetchWithReauth } from "../reauth";
 import { describeUserAgent } from "../Sessions";
 import { useToast } from "../Toast";
+import { useAsked } from "../useAsked";
 import { Hint, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
@@ -26,6 +27,8 @@ import { changeOf, comesTo, rebased, withChange, type SetsDraft, type SetsEdit }
 import { useAdmin, useFollow } from "../AdminContext";
 import WhatTheySeeSection, { seesSummary, useSeenSource } from "./WhatTheySee";
 import { replaceAddress } from "@/lib/replace-address";
+import { accountGroupId } from "@/lib/nav";
+import { landOn } from "@/components/landOn";
 import {
   LOOKED_AS_PARAM,
   UNSAVED_PARAM,
@@ -76,6 +79,8 @@ type TokenRow = { id: string; account: string; name: string; scope: "read" | "ac
 type FreshLink = { account: string; label: string; token: string; purpose: "invite" | "reset"; expiresAt: number };
 
 const json = (body: unknown) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+// ?at= names a group to land on (useAsked).
+const ASKED = ["at"];
 export const VIEWS = ["accounts", "groups", "permissions"] as const;
 export type View = (typeof VIEWS)[number];
 const BASE = "/admin/people";
@@ -99,7 +104,7 @@ export default function PeopleManager({
   const confirm = useConfirm();
   const router = useRouter();
   const seenSource = useSeenSource();
-  const { adoptPermissions, readPermissions, draft: site } = useAdmin();
+  const { adoptPermissions, readPermissions, readAccountGroups, draft: site } = useAdmin();
   // View as from a row's menu (#786): away from the page as a link would
   // go, past the open editor's leave guard (#585).
   const follow = useFollow();
@@ -123,6 +128,8 @@ export default function PeopleManager({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the address changed under the page
     setView(VIEWS.find((v) => v === linked) ?? "accounts");
   }, [linked]);
+  // One of the groups, found by its name in the search (#1536).
+  useAsked(ASKED, (asked) => landOn(accountGroupId(asked.get("at")!)));
   // The permission sets as they're being changed (#1183), and what they were
   // changed from, kept while the page is: a look at the accounts or the
   // groups leaves them be.
@@ -153,11 +160,12 @@ export default function PeopleManager({
     const read = (await res.json()) as Listing;
     setListing(read);
     readPermissions(read.permissions);
+    readAccountGroups(read.groups);
     setNow(Date.now());
     // The audience pickers elsewhere read the same list.
     forgetAccounts();
     return read;
-  }, [toast, readPermissions]);
+  }, [toast, readPermissions, readAccountGroups]);
   const loadDetail = useCallback(async () => {
     const [s, t] = await Promise.all([fetch("/api/sessions").catch(() => null), fetch("/api/tokens?all=1").catch(() => null)]);
     const sessions = s?.ok ? (((await s.json().catch(() => null)) as { sessions?: SessionRow[] } | null)?.sessions ?? []) : [];

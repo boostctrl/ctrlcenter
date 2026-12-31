@@ -14,6 +14,7 @@ import { allTags, groupName } from "@/lib/groups";
 import { DragGrip, NoCardChip, OffBoardsChip, RowChip, ToggleRow, UnmonitoredChip, controlClasses } from "../ui";
 import { useReorder, dropIndicatorClass, reorder } from "../useReorder";
 import { useToast } from "../Toast";
+import { useAsked } from "../useAsked";
 import { fetchWithReauth } from "../reauth";
 import { useConfirm } from "../Confirm";
 import { apiErrorMessage } from "../apiError";
@@ -48,6 +49,8 @@ import { isAdded, type FoundService } from "@/lib/discovery";
 const NO_GROUP = "\u0000none";
 // What's sent of an app that's there already.
 const appSent = (d: AppDraft) => appPayload(d, true);
+// ?group= and ?groups= (useAsked).
+const ASKED = ["group", "groups"];
 const APP_NOUNS = { one: "app", many: "apps" };
 
 // Whether an app has per-check overrides, which is when its editor opens
@@ -311,6 +314,14 @@ export default function AppsManager({
   const groupRove = useRovingFocus();
 
   const [managingGroups, setManagingGroups] = useState(false);
+  // One group's apps, or what's done to the groups, for the search (#1536).
+  useAsked(ASKED, (asked) => {
+    const group = asked.get("group");
+    if (group === null) return setManagingGroups(true);
+    setQuery("");
+    setPinned(null);
+    setGroupFilter(groups.some((g) => g.id === group) ? group : null);
+  });
   // Rows can be dragged when the list is whole and nothing is being edited.
   const canDrag = !filtering && !editing && !selecting;
 

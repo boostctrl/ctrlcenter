@@ -62,8 +62,8 @@ export function AdminPortal() {
           in the admin itself: press <Kbd>/</Kbd>, type a few letters
           (<em>time zone</em>, <em>passkey</em>, <em>restore</em>), and Enter
           takes you there. Something to add (<em>add an app</em>,{" "}
-          <em>maintenance windows</em>) opens its form. Your own integrations
-          and alert channels are there by the names you gave them: type{" "}
+          <em>maintenance windows</em>) opens its form. Your own integrations,
+          alert channels and groups are there by the names you gave them: type{" "}
           <em>sonarr</em> for Sonarr&apos;s page, with its settings next in the
           list, <em>sonarr api key</em> to change that, or{" "}
           <em>phone quiet hours</em> to open the channel called Phone there.

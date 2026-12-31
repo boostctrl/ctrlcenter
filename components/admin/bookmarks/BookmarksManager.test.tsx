@@ -86,6 +86,21 @@ afterEach(() => vi.unstubAllGlobals());
 
 // #1101: the security checklist's "6 bookmarks" opens the list on them.
 describe("Bookmarks: the address's filter", () => {
+  // #1536: a group found by its name, which a filter here was keeping out.
+  it("lands on the group the address asks for, whatever the filter", async () => {
+    window.history.replaceState(null, "", "/admin/bookmarks?at=g_news");
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+    try {
+      mount({ filter: "ebay" });
+      await waitFor(() => expect(document.activeElement?.id).toBe("bookmark-group-g_news"));
+      expect(document.activeElement!.textContent).toContain("BBC");
+      expect(window.location.search).toBe("");
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it("lists only those the address asks for, by who sees them", () => {
     mount({ start: START.map((b) => (b.id === "ebay" ? { ...b, private: true } : b)), filter: "everyone" });
     expect(outline().filter((l) => !l.startsWith("#"))).toEqual(["Amazon", "BBC"]);
