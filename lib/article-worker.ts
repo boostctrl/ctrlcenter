@@ -128,6 +128,22 @@ function around(el: Element, most: number, over = false): Element {
 
 const sentences = (el: Element): string[] => pieces(el).filter((p) => isProse(p) || (isSentence(p.text) && p.links < p.text.length / 2)).map((p) => p.text);
 
+// What readers wrote under an article, or are asked to. A box that's only named
+// "comments" may be a part of an article about them: that goes on after it, or
+// has that for its heading and nothing to write one with.
+function dropComments(document: Document): void {
+  const prose = document.body ? proseIn(document.body) : [];
+  const order = new Map(all(document, "*").map((el, n) => [el, n]));
+  const isLast = (el: Element): boolean => {
+    if (same(words(el.querySelector(HEADINGS))) === "comments" && !el.querySelector("form,button,time")) return false;
+    const holder = el.closest("article,main") ?? document.body;
+    return total(prose.filter((p) => holder.contains(p.el) && !el.contains(p.el) && (order.get(p.el) ?? 0) > (order.get(el) ?? 0))) < MIN_WORDS / 2;
+  };
+  const names = (el: Element): string => `${el.getAttribute("class") ?? ""} ${el.id}`;
+  const theirs = all(document, "[class],[id]").filter((el) => COMMENTS.test(names(el)) || (JUST_COMMENTS.test(names(el)) && isBlock(el) && !el.matches(HEADINGS) && isLast(el)));
+  if (theirs.length > 0 && total(prose.filter((p) => !theirs.some((one) => one.contains(p.el)))) >= MIN_WORDS) for (const el of theirs) el.remove();
+}
+
 // Whether a box has one of these names and little to say. A post that's
 // quoted from elsewhere is the article's, whatever it's in. A heading's id is
 // its own words, as a rule ("related-work").
@@ -151,9 +167,12 @@ function lineOf(el: Element, most: number): Element | null {
 
 // Whether something stands between the first and the last paragraph in `from`,
 // where a line is more likely the article's own than not. A long byline isn't
-// a paragraph.
-function middleOf(from: Element | null | undefined): (el: Element) => boolean {
-  const list = from ? proseIn(from).filter((p) => isSentence(p.text) || !(p.el.querySelector(`time,${AUTHOR}`) || p.el.closest(BYLINE))) : [];
+// a paragraph, nor is one in a box beside the article or under a heading for
+// what else to read, unless `besideToo`: the last word may be a note.
+function middleOf(from: Element | null | undefined, besideToo = false): (el: Element) => boolean {
+  const every = from ? proseIn(from).filter((p) => isSentence(p.text) || !(p.el.querySelector(`time,${AUTHOR}`) || p.el.closest(BYLINE))) : [];
+  const own = from && !besideToo ? every.filter((p) => !hasAbove(p.el, from, (box) => box.matches("aside,footer,form") || PLAINLY_BESIDE.test(named(box))) && !saysMore(headingOver(p.el))) : [];
+  const list = own.length > 0 ? own : every;
   const [first, last] = [list[0]?.el, list.at(-1)?.el];
   if (!from || !first || !last) return () => false;
   const order = new Map(all(from, "*").map((el, n) => [el, n]));
@@ -178,6 +197,7 @@ const PLAINLY_BESIDE = /(?:^|[\s_-])(?:disqus|newsletter|cookie|consent|breadcru
 const BESIDE = new RegExp(`${PLAINLY_BESIDE.source}|(?:^|[\\s_-])(?:comments?|respond|social|related|recirc)(?:$|[\\s_-])`, "i");
 // What readers wrote under it.
 const COMMENTS = /(?:^|[\s_-])comments?[-_]?(?:box|list|section|area|thread)(?:$|[\s_-])/i;
+const JUST_COMMENTS = /(?:^|\s)comments(?:$|\s)/i;
 const PLAYER = /(?:video|media|audio|movie)[-_ ]?(?:js[-_ ]?)?player|(?:video|audio)[-_ ]?(?:embed|block)|player[-_ ]?(?:container|wrapper|embed)|jw-?player|brightcove|video-js/i;
 const VIDEO_IDS = ["data-video", "data-video-id", "data-videoid"];
 // A frame with nothing in it but a button to like or to follow.
@@ -264,7 +284,7 @@ function markPlayers(document: Document, url: string): string[] {
   // A chart that's drawn in the page, and no picture to fetch: it has words in
   // it, where an icon has none. Outside a figure it's between the paragraphs.
   const drawn = all(document, "svg,canvas").filter((el) => el.tagName === "CANVAS" || (all(el, "text").length > 2 && runsOn(el) === 0));
-  const inMiddle = drawn.length > 0 ? middleOf(containerOf(document)?.el ?? document.body) : () => false;
+  const inMiddle = drawn.length > 0 ? middleOf(containerOf(document)?.el ?? document.body, true) : () => false;
   const charts = drawn.filter((el) => (el.closest("figure") ? !el.closest("figure")?.querySelector("img,picture,table,video,iframe,pre") : inMiddle(el)));
   for (const el of charts) if (el.isConnected) put(el, frame(url));
   // Only for a browser without scripts: a picture that's drawn by one.
@@ -329,8 +349,6 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
     const isFormula = el.tagName === "IMG" ? el.getAttribute("alt") : /\bkatex-html\b/.test(el.getAttribute("class") ?? "") && !el.parentElement?.querySelector("math");
     if (!isFormula && (!el.querySelector("img,picture") || proseIn(el).length > 0)) el.remove();
   }
-  const theirs = all(document, "[class],[id]").filter((el) => COMMENTS.test(`${el.getAttribute("class") ?? ""} ${el.id}`));
-  if (theirs.length > 0 && document.body && total(proseIn(document.body).filter((p) => !theirs.some((one) => one.contains(p.el)))) >= MIN_WORDS) for (const el of theirs) el.remove();
   // The page's own ends, and not an article's or a quote's.
   for (const el of all(document, "header,footer")) if (!el.closest("article,main,blockquote,figure")) el.remove();
   const inMiddle = middleOf(article ?? document.body);
@@ -462,7 +480,7 @@ function onItsDay(el: Element): void {
 const MORE_TO_READ = new RegExp(
   "^(?:" +
     [
-      "related|recommended|popular|trending|most (?:read|popular|viewed)|top stories|up next|see also|(?:read|see|also) (?:also|more|next|on|read)|keep reading|what to read next",
+      "related|recommended|popular|trending|most (?:read|popular|viewed)|top stories|up next|next (?:article|story|post)$|see also|(?:read|see|also) (?:also|more|next|on|read)|keep reading|what to read next",
       "more (?:on|from|in|about|like|to read|to explore|stories|news|coverage|articles|posts)|you (?:may|might)(?: also)?|(?:the )?(?:latest|recent|previous|other|older|newer)(?: (?:news|posts?|stories|articles|entries|episodes|headlines|videos))?$",
       "(?:in this|part of (?:a|the)) (?:series|collection)|(?:filed|posted) (?:under|in)|(?:tags?|topics?|categories|categor(?:y|ies)|share|follow(?: us)?|explore|elsewhere|contents|table of contents)$",
       "lesen sie|mehr (?:zum|von|aus|\u00fcber|auf)|auch interessant|weitere |verwandte|themen$|passend(?:e|zum)? |das k\u00f6nnte|empfohlen|meistgelesen",
@@ -611,9 +629,10 @@ function ownWords(container: Element, url: string): { el: Element; taken: string
   const el = container.cloneNode(true) as Element;
   const taken: string[] = [];
   for (const one of all(el, "article")) one.remove();
-  const inMiddle = middleOf(el);
+  const inMiddle = middleOf(el, true);
+  const isBetween = middleOf(el);
   const take = (one: Element): void => {
-    if (inMiddle(one)) taken.push(...sentences(one));
+    if (isBetween(one)) taken.push(...sentences(one));
     one.remove();
   };
   for (const one of all(el, 'footer,aside,[role="complementary"]')) {
@@ -719,12 +738,21 @@ function lostPart(before: Element | null, took: Element): boolean {
   };
   const isOwn = (p: Piece): boolean => nearest(p.el, before) && !isBeside(p.el);
   const sections = sectionsOf(before);
-  const more = new Set(sections.filter((s) => MORE_TO_READ.test(words(s.heading))).flatMap((s) => s.parts));
+  // What else there is to read, with the headings under that one where they're
+  // links, and up to the next paragraph: the article may go on from there.
+  const more = new Set<Element>();
+  let over = 0;
+  for (const { heading, level, parts } of sections) {
+    const isMore = saysMore(heading) || (level > over && over > 0 && (heading.closest("a") !== null || linked(heading) >= words(heading).length));
+    const end = parts.findIndex(isProse);
+    if (isMore) for (const el of [heading, ...parts.slice(0, end === -1 ? undefined : end).map((p) => p.el)]) more.add(el);
+    over = !isMore || end !== -1 ? 0 : saysMore(heading) ? level : over;
+  }
   for (const { heading, parts } of sections) {
-    const own = parts.filter((p) => !more.has(p) && isOwn(p));
+    const own = parts.filter((p) => !more.has(p.el) && isOwn(p));
     if (inMiddle(heading) && total(own) >= PROSE && total(own.filter(isGone)) > total(own) * 0.9) return true;
   }
-  const lines = pieces(before).filter((p) => inMiddle(p.el) && !more.has(p) && isOwn(p));
+  const lines = pieces(before).filter((p) => inMiddle(p.el) && !more.has(p.el) && isOwn(p));
   if (total(lines.filter(isGone)) > total(lines) * LINES_MISSED) return true;
   // A table's rows are counted folded away, too.
   return all(before, "table").some((table) => {
@@ -796,6 +824,7 @@ export function find({ html, url }: PageGiven): PageFound {
   plainDrawings(document);
   plainPictures(document);
   for (const el of all(document, "script,style,template,svg title,svg desc")) el.remove();
+  dropComments(document);
   // Why there's none, if there is none.
   const shown = words(document.body);
   const none = shown.length < FEW && WANTS_SCRIPTS.test(shown) ? "scripts" : "unreadable";

@@ -89,9 +89,15 @@ describe("an article that isn't all there", () => {
   it.each([
     ["buttons in a bar, again and again", bar + nine + bar + p(said(10)) + bar],
     ["a box to sign up in", `${nine}<div class="newsletter-box"><p>Never miss a ferry again.</p><p>Get the week's news each Friday.</p><p>We never pass your address on.</p><form><input type="email"><button>Sign up</button></form></div>${p(said(10))}`],
+    ["what else there is to read, after its first paragraph", `${p(said(1))}<div><h3>READ MORE</h3><ul>${["Lamps for the old pier", "The board's new chair", "Who owns the harbor wall", "A longer ramp by summer", "Two boats and one crew", "The lights go out at ten"].map((t, n) => `<li><a href="/${n}"><h4>${t}, and what came of all of it in the end</h4><time>${n + 2} days ago</time></a></li>`).join("")}</ul></div>${story(2, 10).map(p).join("")}`],
     ["the pages of its comments", `${nine}${p(said(10))}<div class="comments"><a href="?page=2">Older</a></div>`],
   ])("doesn't say so for %s", async (_, body) => {
     expect(await read(page(`<main><article>${body}</article></main>`))).toEqual({ none: undefined, lines: story(1, 10), partial: undefined });
+  });
+
+  it("doesn't say so for what went from under it, where a note on who wrote it is last", async () => {
+    const under = `<aside>${["Follow the harbor on the radio.", "It meets the rules of the press board.", "Ask us before you print this story."].map((t) => `<div>${t}</div>`).join("")}<form><button>Ask</button></form></aside><aside><p>Ada Marsh has written of the harbor and its ferries since 2011.</p></aside>`;
+    expect(await read(page(`<main><article>${nine}${under}</article></main>`))).toEqual({ none: undefined, lines: [...story(1, 9), "Ada Marsh has written of the harbor and its ferries since 2011."], partial: undefined });
   });
 
   it("doesn't say so where only a line over its first sentence went", async () => {
@@ -230,6 +236,17 @@ describe("what isn't an article's words", () => {
     const comments = '<details class="CommentBox" open><summary><h3>Which pier?</h3></summary><div>It would help to know which of the two piers this is about, as mine is the other one.</div></details>';
     expect((await read(page(`<main><article>${story(1, 6).map(p).join("")}${comments}</article></main>`))).lines).toEqual(story(1, 6));
     expect((await read(page(`<main><article class="comments-area">${story(1, 6).map(p).join("")}</article></main>`))).lines).toEqual(story(1, 6));
+  });
+
+  it("is a box of comments under it, before the next story, and not a part of it that's about them", async () => {
+    const box = '<section id="comments"><h2>Comment on this article</h2><p>We read what comes in before it is shown, and leave out what is rude or beside the point.</p><button>Show comments</button></section>';
+    const next = '<section><h2>Next article</h2><div>Who is to pay for the lamps on the old pier?</div></section>';
+    const cards = `<section><h2>Also in Ferries</h2>${["Lamps", "Ramps", "Ropes"].map((t) => `<div><a href="/${t}"><img src="/${t}.jpg" width="900" height="600"></a><h3>${t} for the old pier at last</h3><div>March 2, 2026</div><button>Read later</button></div>`).join("")}</section>`;
+    const got = await read(page(`<main>${story(1, 8).map(p).join("")}${cards}${box}${next}</main>`));
+    expect(got.lines.filter((l) => /comment|rude/i.test(l))).toEqual([]);
+    expect(got).toMatchObject({ lines: expect.arrayContaining(story(1, 8)), partial: undefined });
+    const about = '<section id="comments"><h2>Comments</h2><p>A line that begins with two strokes is a comment, and the program leaves it out.</p></section>';
+    expect((await read(page(`<main><article>${story(1, 8).map(p).join("")}${about}</article></main>`))).lines).toEqual([...story(1, 8), "Comments", "A line that begins with two strokes is a comment, and the program leaves it out."]);
   });
 
   it("isn't a heading or a quote that says something of its own", async () => {
