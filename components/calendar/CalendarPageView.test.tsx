@@ -694,6 +694,26 @@ describe("the sources' chips (#839)", () => {
     expect(screen.getByRole("status").textContent).toBe("Couldn't read Family just now, so what's on it isn't here.");
   });
 
+  // Redrawn while CtrlCenter restarted, a tablet's went to the browser's own
+  // error page and stayed there, as a board's did (#1488).
+  it("is drawn again each minute while CtrlCenter answers, and stays as it is while it doesn't", async () => {
+    vi.useFakeTimers();
+    let up = false;
+    vi.stubGlobal("fetch", async () => (up ? Response.json({ started: 1 }) : Promise.reject(new TypeError("Failed to fetch"))));
+    try {
+      router.refresh.mockClear();
+      render(<CalendarPageView data={page()} admin={false} />);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(router.refresh).not.toHaveBeenCalled();
+      up = true;
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("says one that's still loading, and draws the page again to show it, a few times at most", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", async () => Response.json({ started: 1 }));

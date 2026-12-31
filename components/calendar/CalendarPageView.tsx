@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { dayKeyAt } from "@/lib/calendar";
 import {
   CALENDAR_VIEWS,
@@ -26,6 +26,7 @@ import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
 import { useLocalePrefs } from "@/components/PrefsProvider";
 import { useLiveForecast } from "@/components/useLiveWeather";
 import { LIVE_CARD_MS, useLiveTiles } from "@/components/useLiveTiles";
+import { useRedraw } from "@/components/useRedraw";
 import AddCalendar from "./AddCalendar";
 import AgendaView from "./AgendaView";
 import EntryDetails from "./EntryDetails";
@@ -80,7 +81,6 @@ export default function CalendarPageView({ data: sent, admin }: { data: Calendar
     [sent, own, location.isDefault, units]
   );
   const weatherFor = data === sent ? undefined : location.label || "Your location";
-  const router = useRouter();
   const [memory, remember] = useCalendarMemory();
   const phone = usePhone();
   // The page's clock: the server's to start with, so the first draw matches
@@ -98,7 +98,7 @@ export default function CalendarPageView({ data: sent, admin }: { data: Calendar
   useLateRedraw(late, data.now);
   // Left open, it's drawn again as a board with a calendar on it is: it kept
   // the events, and the site's settings, it was opened with (#1244).
-  useLiveTiles(LIVE_CARD_MS, useCallback(() => router.refresh(), [router]));
+  useLiveTiles(LIVE_CARD_MS, useRedraw());
 
   // The day the views are turned to (today until they're paged), the day
   // picked in the month, and the entry whose details are open.

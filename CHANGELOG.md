@@ -169,6 +169,7 @@ here.
 - **A passkey signs you back in when your session ends under what you're editing**: *Your session ended* asked for the password alone, which an account without one doesn't have.
 - A theme put on in *My account* while the page follows the device's mode says on its tile that it's on in light or dark mode only, with a button for the other: it was gone in the evening.
 - The app editor and *Who sees them* say that a service's card stays on a board when its app is hidden: "hidden everywhere" had left that out.
+- The Calendar page left open on a tablet stays as it is while CtrlCenter restarts, as boards do: it went to the browser's own error page.
 
 ### Security
 
