@@ -4,6 +4,8 @@ An alert that the power went can only leave while everything it passes through h
 
 A power cut counts as an outage, not a warning: a channel in its quiet hours still gets it at night, and word that it's over, unless you have that channel hold outages back too. ntfy, Gotify and Pushover are told it's as urgent as an app going down. It says how full the battery is and how long it would last, where your UPS reports them. A UPS testing itself reads the same as a power cut, so it says that the UPS is on battery and no more.
 
+One switch turns on all of it, a battery that needs replacing too: with a worn one, the next cut can take CtrlCenter down before word of it leaves. You're told of that once, when it has lasted the time you set, and a channel in its quiet hours keeps it until they end.
+
 It only reads. Shutting your computers down as the battery runs out is Network UPS Tools' own work.
 
 ## With more than one UPS

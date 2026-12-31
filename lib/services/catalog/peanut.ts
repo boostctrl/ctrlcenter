@@ -67,6 +67,9 @@ export const peanut = defineLite({
     { ...FIGURE, label: "Battery time", path: '$[*]["battery.runtime"]', reduce: "min", format: "duration", missing: "Your UPS doesn't say how long", whose: { names: NAMES, most: "Shortest" } },
   ],
   alertAfter: 2,
+  // One switch for them all (#1527): with a battery that needs replacing, the
+  // next cut can take CtrlCenter down before word of it leaves, so whoever asks
+  // to hear of a cut hears of that too.
   health: [
     {
       ...UPS,
