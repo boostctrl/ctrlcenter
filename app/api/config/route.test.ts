@@ -618,6 +618,19 @@ describe("a restore of a backup without secrets", () => {
   });
 });
 
+describe("a restore of a service that's somewhere else in the file", () => {
+  it("leaves its password out, and says so", async () => {
+    const qb = { id: "qb", type: "qbittorrent", url: "http://qb.lan", username: "me", password: "hunter2" };
+    await fs.writeFile(configPath, YAML.dump({ settings: { title: "Before" }, integrations: [qb, { ...qb, id: "two", name: "Seedbox", url: "http://two.lan" }] }), "utf8");
+    const backup = await (await route.GET(request("/api/config", { session }))).json();
+    backup.integrations[0].url = "http://elsewhere.lan";
+    const back = await (await importConfig(backup)).json();
+    const { integrations } = await (await import("@/lib/config")).readConfigInternal();
+    expect(integrations.map((i) => [i.url, i.password])).toEqual([["http://elsewhere.lan", ""], ["http://two.lan", "hunter2"]]);
+    expect(back.leftOut).toBe("The file has qBittorrent at another address than here, so its stored password wasn't put in. Enter it again where it's set up.");
+  });
+});
+
 describe("a restore that changes the alert channels", () => {
   it("is logged with what changed, and nothing is when they stay", async () => {
     const chat = { id: "chat", type: "webhook", name: "Chat", url: "https://chat.example/a" };

@@ -608,8 +608,9 @@ export async function rotateConfigKey(): Promise<void> {
 // Validate and write a whole config, replacing what's on disk (used by import).
 // Goes through the same serialized write queue as mutate() so it can't race
 // with concurrent edits. The shape migration runs on the input first, so a
-// backup exported before 2.0.0 imports cleanly.
-export async function replaceConfig(input: unknown): Promise<Config> {
+// backup exported before 2.0.0 imports cleanly. `moved` gets the names of what
+// has no password here for the address the file has it at.
+export async function replaceConfig(input: unknown, moved: string[] = []): Promise<Config> {
   const validated = configSchema.parse(migrateConfig(input).value);
   keepIntegrationRefs(validated);
   const sets = validated.auth.permissions;
@@ -652,7 +653,7 @@ export async function replaceConfig(input: unknown): Promise<Config> {
     // A backup exported without secrets (#366) carries blanks where the
     // credentials were; fill them from what this instance holds, by id, so
     // restoring it doesn't wipe them. A file with its own secrets keeps them.
-    const restored = restoreImportSecrets(validated, current);
+    const restored = restoreImportSecrets(validated, current, moved);
     // Written into the file as it was, as a save is: only what differs, so
     // importing the config's own export leaves it as it was, comments and
     // all, rather than every default spelled out (#1085). What the file held

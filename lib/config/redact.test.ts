@@ -61,9 +61,10 @@ describe("restoreImportSecrets", () => {
   it("fills blanks from the stored config by id, and keeps secrets a file carries", () => {
     const stored = config();
     const incoming = stripExportSecrets(stripAuth(config())) as unknown as Config;
-    incoming.integrations[0].url = "http://qb-moved";
-    const out = restoreImportSecrets({ ...incoming, auth: stored.auth }, stored);
-    expect(out.integrations[0]).toMatchObject({ url: "http://qb-moved", password: "hunter2" });
+    const moved: string[] = [];
+    const out = restoreImportSecrets({ ...incoming, auth: stored.auth }, stored, moved);
+    expect(moved).toEqual([]);
+    expect(out.integrations[0]).toMatchObject({ url: "http://qb", password: "hunter2" });
     expect(out.integrations[1].apiKey).toBe("${SONARR_KEY}");
     expect(out.apps[0].pushToken).toBe("tok-push");
     expect(out.settings.alerts.channels[0].url).toBe("https://hooks.example/abc");
@@ -79,6 +80,65 @@ describe("restoreImportSecrets", () => {
       stored
     );
     expect(fresh.integrations[0].apiKey).toBe("");
+  });
+});
+
+describe("a password that would go somewhere else than it does now", () => {
+  const smtp = { host: "mail.example", port: 465, user: "me", pass: "mail-pw", from: "a@example.com", to: "b@example.com" };
+  const here = () =>
+    config({
+      settings: {
+        alerts: { channels: [{ id: "hook", type: "webhook", url: "https://hooks.example/abc" }, { id: "go", type: "gotify", url: "https://gotify.example", token: "tok-go" }, { id: "mail", type: "email", smtp }] },
+        webhooks: { enabled: true, sonarr: { enabled: true, token: "tok-sonarr" }, buttons: [{ id: "lights", name: "Lights", url: "https://ha.example/api/webhook/abc", body: "on" }] },
+        signIn: { oidc: { enabled: true, label: "Authentik", issuer: "https://auth.example", clientId: "cc", clientSecret: "oidc-secret" } },
+      },
+      integrations: [{ id: "qb", type: "qbittorrent", url: "http://qb", username: "admin", password: "hunter2", webhook: { enabled: true, token: "tok-hook" } }],
+      widgets: [
+        { id: "cal", type: "calendar", url: CAL_URL, username: "me", password: "cal-pw" },
+        { id: "api", type: "api", title: "Power", url: "http://meter.lan/now", headers: [{ name: "X-Key", value: "api-key" }] },
+      ],
+    });
+  // A backup without secrets, with `change` made to it.
+  const restored = (change: (c: Config) => void) => {
+    const stored = here();
+    const file = structuredClone(stripExportSecrets(stripAuth(stored))) as unknown as Config;
+    change(file);
+    const moved: string[] = [];
+    return { out: restoreImportSecrets({ ...file, auth: stored.auth }, stored, moved), moved };
+  };
+
+  it("is filled in where nothing about the address changed", () => {
+    const { out, moved } = restored(() => {});
+    expect(moved).toEqual([]);
+    expect({ settings: out.settings, integrations: out.integrations, widgets: out.widgets }).toEqual({ settings: here().settings, integrations: here().integrations, widgets: here().widgets });
+  });
+
+  it("is left blank, and its owner named", () => {
+    const { out, moved } = restored((c) => {
+      c.integrations[0].url = "http://qb-moved";
+      c.settings.alerts.channels[1].url = "https://elsewhere.example";
+      c.settings.alerts.channels[2].smtp!.host = "mail.elsewhere.example";
+      c.settings.webhooks.buttons[0].url = "https://elsewhere.example/hook";
+      c.settings.signIn.oidc.issuer = "https://auth.elsewhere.example";
+      Object.assign(c.widgets.find((w) => w.id === "cal")!, { url: "https://elsewhere.example/me.ics" });
+      Object.assign(c.widgets.find((w) => w.id === "api")!, { url: "http://elsewhere.lan/now" });
+    });
+    expect(JSON.stringify(out)).not.toMatch(/hunter2|tok-go|mail-pw|oidc-secret|cal-pw|api-key/);
+    expect(moved).toEqual(["The sign-in provider", "Gotify", "Email (SMTP)", "Lights", "Calendar", "Power", "qBittorrent"]);
+    // What stays where it was still has its own, and what a service sends here
+    // is known by goes nowhere.
+    expect(out.settings.alerts.channels[0].url).toBe("https://hooks.example/abc");
+    expect(out.settings.webhooks.sonarr.token).toBe("tok-sonarr");
+    expect(out.integrations[0].webhook?.token).toBe("tok-hook");
+  });
+
+  it("is left blank for another kind of service, another port and another header", () => {
+    const { out } = restored((c) => {
+      (c.integrations[0] as { type: string }).type = "sonarr";
+      c.settings.alerts.channels[2].smtp!.port = 25;
+      (c.widgets.find((w) => w.id === "api") as { headers: { name: string }[] }).headers[0].name = "X-Other";
+    });
+    expect(JSON.stringify(out)).not.toMatch(/hunter2|mail-pw|api-key/);
   });
 });
 

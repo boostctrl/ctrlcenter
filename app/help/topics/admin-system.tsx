@@ -433,7 +433,8 @@ export function Backup() {
           leaves your credentials out: integration passwords and keys,
           calendar addresses and their credentials, feed addresses, email
           credentials and webhook tokens are blanked, and restoring that file
-          onto this instance keeps the ones stored here. A calendar or feed
+          onto this instance keeps the ones stored here, but for a service
+          the file has at another address: enter its password again. A calendar or feed
           card that&apos;s gone from it comes back without its addresses. Tick <em>Include secrets</em>{" "}
           for a complete copy, each account&apos;s password hash and
           two-factor secret included, which may ask you to confirm it&apos;s

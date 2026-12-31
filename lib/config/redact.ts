@@ -1,9 +1,12 @@
 // What may leave the server (#290 split): the config minus the admin
 // credential, and minus every field the schemas mark secret.
+import { isDeepStrictEqual } from "node:util";
 import { accountsOf } from "../accounts";
+import { uniqueChannelLabels } from "../alert-channels";
 import { keyMark } from "./key-marks";
 import { FOUNDING_ACCOUNT_ID, userSchema, type User } from "../schema/auth";
 import {
+  alertChannelSchema,
   appItemSchema,
   settingsSchema,
   widgetInstanceSchema,
@@ -23,6 +26,11 @@ import {
   type SettingsInput,
   type WidgetInstance,
 } from "../schema";
+import { oidcSchema } from "../schema/sign-in";
+import { webhookButtonSchema } from "../schema/webhooks";
+import { integrationLabels } from "../services/ids";
+import { instanceLabels } from "../widgets/labels";
+import { samePlace } from "./same-place";
 
 // The config without the admin credential — what's safe to send over the API
 // (export) and the surface an import is allowed to replace. The password lives
@@ -125,24 +133,46 @@ export function mergeImportedAccounts(stored: Config["auth"], incoming: User[]):
 
 // A backup being restored with every blank secret filled from what the
 // instance holds (#366), matched by id, so a secret-less export restores
-// without wiping credentials. A file carrying its own secrets keeps them.
-export function restoreImportSecrets(incoming: Config, stored: Config): Config {
+// without wiping credentials. A file carrying its own secrets keeps them. One
+// that has a service at another address than here gets none for it: `moved`
+// gets the names of those, whose passwords are to be entered again.
+export function restoreImportSecrets(incoming: Config, stored: Config, moved: string[] = []): Config {
+  const blank = (v: string) => v === "";
+  const there = <T extends { id: string }>(list: readonly T[], id: string): T | undefined => list.find((o) => o.id === id);
+  // What `fill` makes of `then`, where that's sent where it is now.
+  const fill = <T>(then: T, now: T | undefined, name: string, restore: (then: T, now: T) => T): T => {
+    if (now === undefined) return then;
+    const filled = restore(then, now);
+    if (samePlace(then, now, blank)) return filled;
+    if (!isDeepStrictEqual(filled, then)) moved.push(name);
+    return then;
+  };
+  const labels = integrationLabels(incoming.integrations);
+  const cards = instanceLabels(incoming.widgets, labels);
+  const channels = uniqueChannelLabels(incoming.settings.alerts.channels);
+  const { settings } = incoming;
+  // What's in no list has its own place: the sign-in provider's is its issuer.
+  // The inbound webhooks' tokens are sent nowhere.
+  const filled: Settings = {
+    ...restoreSecrets(settingsSchema, { ...settings, signIn: stored.settings.signIn, alerts: stored.settings.alerts }, stored.settings),
+    signIn: { ...settings.signIn, oidc: fill(settings.signIn.oidc, stored.settings.signIn.oidc, "The sign-in provider", (o, was) => restoreSecrets(oidcSchema, o, was)) },
+    alerts: { ...settings.alerts, channels: settings.alerts.channels.map((c) => fill(c, there(stored.settings.alerts.channels, c.id), channels.get(c.id)!, (o, was) => restoreSecrets(alertChannelSchema, o, was))) },
+  };
+  filled.webhooks = { ...filled.webhooks, buttons: settings.webhooks.buttons.map((b) => fill(b, there(stored.settings.webhooks.buttons, b.id), b.name || b.id, (o, was) => restoreSecrets(webhookButtonSchema, o, was))) };
   return {
     ...incoming,
-    settings: restoreSecrets(settingsSchema, incoming.settings, stored.settings),
+    settings: filled,
     apps: incoming.apps.map((a) =>
       restoreSecrets(appItemSchema, a, stored.apps.find((o) => o.id === a.id))
     ),
-    widgets: incoming.widgets.map((w) =>
-      restoreSecrets(widgetInstanceSchema, w, stored.widgets.find((o) => o.id === w.id))
-    ),
+    widgets: incoming.widgets.map((w) => fill(w, there(stored.widgets, w.id), cards[w.id], (o, was) => restoreSecrets(widgetInstanceSchema, o, was))),
     integrations: incoming.integrations.map((i) => {
-      const was = stored.integrations.find((o) => o.id === i.id);
+      const was = there(stored.integrations, i.id);
       if (!was) return i;
-      // A backup from before each had its own webhook (#801) has none: the
-      // one this instance has stays.
-      const whole = !i.webhook && was.webhook ? { ...i, webhook: was.webhook } : i;
-      return mapIntegrationSecrets(whole, (v, old) => (v === "" && old !== undefined ? old : v), was);
+      // Its inbound webhook's token is sent nowhere. A backup from before each
+      // had its own (#801) has none: the one this instance has stays.
+      const webhook = i.webhook ? { ...i.webhook, token: i.webhook.token || (was.webhook?.token ?? "") } : was.webhook;
+      return fill({ ...i, ...(webhook ? { webhook } : {}) }, was, labels[i.id], (o, w) => mapIntegrationSecrets(o, (v, old) => (v === "" && old !== undefined ? old : v), w));
     }),
   };
 }

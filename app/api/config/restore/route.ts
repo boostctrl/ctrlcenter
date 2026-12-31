@@ -14,6 +14,7 @@ import { importAccountPrefs, parseBundledPrefs, pruneAccountPrefs } from "@/lib/
 import { importMemberNotifications, parseBundledNotifications, pruneMemberNotifications } from "@/lib/member-notifications";
 import { parseBundledIgnored, replaceIgnored } from "@/lib/discovery-server";
 import { importTodoLists, keepTodoLists, parseBundledTodoLists, pruneTodoLists } from "@/lib/todo-lists";
+import { andList } from "@/lib/format";
 import { errorReason, log } from "@/lib/log";
 import { noteUnreadable } from "@/lib/unreadable-config";
 
@@ -37,6 +38,11 @@ function feedsLeftBlank(widgets: WidgetInstance[]): string {
   if (blank.length === 0) return "";
   return `${blank.length === 1 ? "A feed card" : `${blank.length} feed cards`} came back without addresses, as the backup leaves them out: ${blank.join(", ")}. Enter them again under Boards & widgets.`;
 }
+
+// What the backup has at another address than here, whose passwords weren't
+// put in for it. "" when there's none.
+const movedWords = (moved: string[]): string =>
+  moved.length === 0 ? "" : `The file has ${andList(moved)} at another address than here, so ${moved.length === 1 ? "its stored password wasn't" : "their stored passwords weren't"} put in. Enter ${moved.length === 1 ? "it" : "them"} again where ${moved.length === 1 ? "it's" : "each is"} set up.`;
 
 // A disk, or an account's share of one, with no room left.
 const FULL = new Set(["ENOSPC", "EDQUOT"]);
@@ -166,13 +172,14 @@ export async function POST(request: NextRequest) {
   // after them, nothing is replaced and nothing stays behind.
   let config: Awaited<ReturnType<typeof replaceConfig>>;
   let keptLists: boolean;
+  const moved: string[] = [];
   try {
     const undo = await writeBundledFiles(fontFiles.fonts, icons);
     try {
       // As they are, before the ones it brings: replaceConfig keeps the
       // config's own copy.
       keptLists = await keepTodoLists();
-      config = await replaceConfig(parsed.data);
+      config = await replaceConfig(parsed.data, moved);
     } catch (e) {
       await undo();
       throw e;
@@ -199,6 +206,6 @@ export async function POST(request: NextRequest) {
     importOutageNotes(notes.data);
     await flush();
   }
-  const leftOut = [leftOutWords(left), feedsLeftBlank(config.widgets)].filter(Boolean).join(" ");
+  const leftOut = [leftOutWords(left), feedsLeftBlank(config.widgets), movedWords(moved)].filter(Boolean).join(" ");
   return NextResponse.json({ ok: true, ...(leftOut ? { leftOut } : {}), ...(keptLists ? { keptLists } : {}) });
 }

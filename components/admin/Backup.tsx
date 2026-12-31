@@ -194,7 +194,7 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
         <form onSubmit={handleExport} className="flex flex-col gap-4">
           <Hint>
             Passwords and keys are left out unless you include them; a file without them restores onto this instance
-            with its stored credentials kept. An API widget&apos;s address and request body go in as written either
+            with its stored credentials kept, for whatever is still at the same address. An API widget&apos;s address and request body go in as written either
             way, so keep a token there in a header or a {"${NAME}"} reference.
           </Hint>
           <label className="flex cursor-pointer items-start gap-3 text-sm">

@@ -37,6 +37,7 @@ import {
 import { integrationLabels } from "../services/ids";
 import { instanceLabels } from "../widgets/labels";
 import { moreSeen, type MoreSeen } from "./more-seen";
+import { isRecord, samePlace } from "./same-place";
 import type { UnknownKey } from "./unknown";
 import { LISTS, type UnreadEntry } from "./unread";
 
@@ -78,22 +79,6 @@ function withoutGone(item: { audience?: Audience }, users: ReadonlySet<string>, 
     ...(audience.groups ? { groups: audience.groups.filter((g) => groups.has(g)) } : {}),
   };
   return gone;
-}
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
-// Whether a stored password or key would go where today's goes: the same kind
-// of service at the same address. An address no key here opens is no other: it
-// comes from today's, with the password.
-const PLACE = ["type", "url", "host", "port"];
-function samePlace(then: unknown, now: unknown): boolean {
-  if (!isRecord(then) || !isRecord(now)) return false;
-  const headers = (v: Record<string, unknown>) => (Array.isArray(v.headers) ? v.headers.map((h) => (h as { name?: unknown }).name) : []);
-  return (
-    PLACE.every((k) => then[k] === now[k] || (typeof then[k] === "string" && isSealed(then[k]))) &&
-    (then.smtp === undefined || samePlace(then.smtp, now.smtp)) &&
-    isDeepStrictEqual(headers(then), headers(now))
-  );
 }
 
 // The config `then`, a copy's, as it would be here, and what wants saying of
@@ -145,7 +130,7 @@ export function goingBackTo(then: Config, now: Config): { config: Config; notes:
   // what they're sent to now.
   const fill = <T extends { id: string }>(was: readonly { id: string }[], restore: (x: T, o: unknown) => T) => {
     const here = byId(was);
-    return (x: T): T => (samePlace(x, here.get(x.id)) ? restore(x, here.get(x.id)) : x);
+    return (x: T): T => (samePlace(x, here.get(x.id), isSealed) ? restore(x, here.get(x.id)) : x);
   };
   const { alerts, webhooks } = next.settings;
   alerts.channels = alerts.channels.map(fill(now.settings.alerts.channels, (c, was) => restoreSecrets(alertChannelSchema, c, was, isSealed)));
