@@ -729,7 +729,7 @@ export function apiNumbers(title: string, result: ApiResult): AmbientNumber[] {
   if (view.rows.length === 0) return [{ name, value: "0", detail: "Nothing to list" }];
   if (view.display === "list" && view.rows.every((r) => !r.value)) {
     const names = view.rows.slice(0, 3).map((r) => r.label);
-    return [{ name, value: String(view.rows.length), detail: names.join(", ") + (view.rows.length > names.length ? "…" : "") }];
+    return [{ name, value: String(view.rows.length + (view.more ?? 0)), detail: names.join(", ") + (view.rows.length > names.length ? "…" : "") }];
   }
   return view.rows.slice(0, API_ROWS).map((r) => ({ name, value: r.value || "—", detail: r.label }));
 }

@@ -1,6 +1,6 @@
 import CardScroll from "./CardScroll";
 import SectionTitle from "../SectionTitle";
-import type { ApiResult, ApiRow, ApiTone } from "@/lib/api-widget";
+import type { ApiResult, ApiRow, ApiTone, ApiView } from "@/lib/api-widget";
 import { sayError } from "@/lib/service-errors";
 
 // The generic API widget (#302): the view the server mapped out of a JSON
@@ -55,13 +55,16 @@ export default function ApiWidget({
           ) : view.rows.length === 0 ? (
             <p className="text-sm text-ink-55">Nothing to list.</p>
           ) : (
-            <ul data-rows className="flex flex-col divide-y divide-fg/10">
-              {view.rows.map((row, i) => (
-                <li key={i} className="py-1.5">
-                  <ApiRowLine {...row} />
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul data-rows className="flex flex-col divide-y divide-fg/10">
+                {view.rows.map((row, i) => (
+                  <li key={i} className="py-1.5">
+                    <ApiRowLine {...row} />
+                  </li>
+                ))}
+              </ul>
+              <ApiMore view={view} />
+            </>
           )}
           {view && error && <p className="text-xs text-ink-45">Showing the last good data — {error}</p>}
         </CardScroll>
@@ -92,6 +95,11 @@ export function ApiRowLine({ label, value }: ApiRow) {
       {value && <span className="min-w-0 font-medium [overflow-wrap:anywhere] text-ink-90 tabular-nums">{value}</span>}
     </div>
   );
+}
+
+// How many more a list has than it shows, in its editor's Test too.
+export function ApiMore({ view }: { view: ApiView }) {
+  return view.display === "list" && view.more ? <p className="text-sm text-ink-60">And {view.more.toLocaleString("en-US")} more.</p> : null;
 }
 
 // A ring gauge, as on the Monitor tiles: r = 15.9155 makes the circumference

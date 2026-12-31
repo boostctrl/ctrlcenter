@@ -20,7 +20,8 @@ export type ApiView =
   | { display: "stat"; label: string; value: string; unit: string; tone: ApiTone }
   | { display: "gauge"; label: string; value: string; unit: string; ratio: number; tone: ApiTone }
   | { display: "kv"; rows: ApiRow[] }
-  | { display: "list"; rows: ApiRow[] };
+  // The first of a list, and how many more it has.
+  | { display: "list"; rows: ApiRow[]; more?: number };
 
 // A response is capped well under the services' default: these are small
 // status endpoints, and the parsed body sits in the cache between fetches.
@@ -71,6 +72,7 @@ export function buildApiView(w: ApiWidget, data: unknown, clock: ApiClock): ApiV
         label: formatApiValue(pick(item, w.list.label, "Item label")),
         value: w.list.value.trim() ? sayApiValue(pick(item, w.list.value, "Item value"), w.list.format, clock) : "",
       })),
+      ...(items.length > LIST_CAP ? { more: items.length - LIST_CAP } : {}),
     };
   }
   const field = w.fields[0] ?? WHOLE;

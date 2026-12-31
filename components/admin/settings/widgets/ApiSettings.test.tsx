@@ -181,6 +181,17 @@ describe("API widget formats", () => {
     expect(stored().list.format).toBe("duration");
   });
 
+  it("says in its Test how many more a list has", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, raw: "[]", view: { display: "list", rows: [{ label: "Monday's", value: "" }], more: 20 } })));
+    try {
+      const { user } = setup({ display: "list", url: "http://nas.lan/api" });
+      await user.click(screen.getByRole("button", { name: "Test" }));
+      expect(await screen.findByText("And 20 more.")).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("says when what it shows is from before a change", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, raw: "{}", view: { display: "stat", label: "Kept", value: "1288490188800", unit: "", tone: "ok" } })));
     try {

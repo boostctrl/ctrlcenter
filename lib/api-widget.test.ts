@@ -88,6 +88,13 @@ describe("mapping", () => {
     });
   });
 
+  it("shows the first ten of a list, and says how many more it has", () => {
+    const list = (n: number) => buildApiView(api({ display: "list", list: { path: "$", label: "$.name", value: "" } }), Array.from({ length: n }, (_, i) => ({ name: `Backup ${i + 1}` })), CLOCK);
+    expect(list(30)).toMatchObject({ display: "list", more: 20 });
+    expect((list(30) as { rows: unknown[] }).rows).toHaveLength(10);
+    expect(list(10)).not.toHaveProperty("more");
+  });
+
   it("says what's wrong with a bad path or a list that isn't one", () => {
     expect(() => buildApiView(api({ fields: [{ label: "", path: "pool", unit: "" }] }), DATA, CLOCK)).toThrow(/Start the query with \$/);
     expect(() => buildApiView(api({ fields: [{ label: "", path: "$.ok == true", unit: "" }] }), DATA, CLOCK)).toThrow(/without a comparison/);

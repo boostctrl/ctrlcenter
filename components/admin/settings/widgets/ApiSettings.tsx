@@ -28,7 +28,7 @@ import {
   ToggleRow,
   controlClasses,
 } from "../../ui";
-import { ApiRowLine } from "@/components/widgets/ApiWidget";
+import { ApiMore, ApiRowLine } from "@/components/widgets/ApiWidget";
 import { onEachBoard, type InstanceEditorProps } from "./index";
 import { fetchConfirming } from "@/components/admin/reauth";
 
@@ -431,6 +431,7 @@ function ApiTest({ widget }: { widget: Api }) {
             ) : (
               <span className="text-xs text-status-down">✗ {result.error}</span>
             )}
+            {result.view && <ApiMore view={result.view} />}
           </div>
         </div>
       )}

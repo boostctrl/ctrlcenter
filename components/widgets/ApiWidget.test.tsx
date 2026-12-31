@@ -35,6 +35,14 @@ describe("a card of rows", () => {
     expect(screen.getByTitle("What it copied last")).toBeTruthy();
   });
 
+  it("says how many more a list has than it shows", () => {
+    const list = (more?: number) => <ApiWidget title="Backups" result={{ view: { display: "list", rows: [{ label: "Monday's", value: "" }], more }, error: null }} />;
+    const { rerender } = render(list(1290));
+    expect(screen.getByText("And 1,290 more.")).toBeTruthy();
+    rerender(list());
+    expect(screen.queryByText(/ more\./)).toBeNull();
+  });
+
   it("keeps a word with no space in it in a card of one number", () => {
     render(<ApiWidget title="Backup" result={{ view: { display: "stat", label: "Path", value: "x".repeat(79), unit: "", tone: "ok" }, error: null }} />);
     expect(screen.getByText("x".repeat(79)).parentElement!.className).toContain("[overflow-wrap:anywhere]");

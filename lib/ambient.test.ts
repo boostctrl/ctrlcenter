@@ -595,6 +595,8 @@ describe("large numbers", () => {
     expect(apiNumbers("Downloads", { view: { display: "list", rows: names }, error: null })).toEqual([
       { name: "Downloads", value: "4", detail: "Ubuntu, Debian, Fedora…" },
     ]);
+    // Those the card has no row for are counted too (#1416): 30 read 10.
+    expect(apiNumbers("Downloads", { view: { display: "list", rows: names, more: 26 }, error: null })[0].value).toBe("30");
     expect(apiNumbers("Downloads", { view: { display: "list", rows: [] }, error: null })).toEqual([{ name: "Downloads", value: "0", detail: "Nothing to list" }]);
   });
 
