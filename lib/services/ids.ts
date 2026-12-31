@@ -774,10 +774,11 @@ function liteMeta(id: LiteServiceId): ServiceMeta {
   if (rules.length > 0) {
     // "Health warnings", where it only names them: "some health warnings" of
     // a rule that says no more read oddly.
-    // One that doesn't wait, beside ones that do, says so (#1162).
+    // One that doesn't wait, beside ones that do, says so (#1162): only an
+    // outage goes out at its first reading.
     const waits = d.alertAfter !== undefined;
     const watched = rules
-      .map((h) => sayAny(h).replace(/^some ((?:[a-z]+ )?(?:warnings|alerts))$/, "$1") + (waits && (h.pressing || h.outage) ? " (at once)" : ""))
+      .map((h) => sayAny(h).replace(/^some ((?:[a-z]+ )?(?:warnings|alerts))$/, "$1") + (!waits ? "" : h.outage ? " (at once)" : h.pressing ? " (as soon as it's confirmed)" : ""))
       .join("; ");
     const one = rules.length === 1;
     // Without a wait, it's as soon as a second reading has it, which nothing

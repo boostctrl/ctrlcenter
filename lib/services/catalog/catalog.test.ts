@@ -69,7 +69,7 @@ describe("the catalogue of lite integrations", () => {
     );
     expect(hint("uptimekuma")).toBe("It watches for this, and alerts once it has lasted the time you set: some monitors are down. Cleared when it's well again.");
     expect(hint("prometheus")).toBe(
-      "It watches for any of these, and alerts once one has lasted the time you set: some targets are down; some critical alerts are firing (at once); some warnings are firing. Cleared when it's well again."
+      "It watches for any of these, and alerts once one has lasted the time you set: some targets are down; some critical alerts are firing (as soon as it's confirmed); some warnings are firing. Cleared when it's well again."
     );
   });
 
