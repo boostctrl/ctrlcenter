@@ -36,6 +36,7 @@ describe("waiting for CI", () => {
 
   it("tells a step that sets up the runner from one that tests the code", () => {
     expect(isSetupStep("Run npx playwright-core install --with-deps chromium")).toBe(true);
+    expect(isSetupStep("Run scripts/install-browser.sh webkit")).toBe(true);
     expect(isSetupStep("Run npm ci")).toBe(true);
     expect(isSetupStep("Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1")).toBe(true);
     expect(isSetupStep("Run npm run smoke -- --shard 2/4")).toBe(false);

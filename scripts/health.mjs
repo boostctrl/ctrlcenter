@@ -3,7 +3,8 @@
 //   node scripts/health.mjs [--since <ISO time>]
 //
 // One line for each thing the daily-run skill's step 2 asks about: CI on
-// develop, the last nightly that built an image, pull requests open to
+// develop, the CI runs that failed by chance since --since (flakes.mjs), the
+// last nightly that built an image, pull requests open to
 // everyone, Dependabot's that wait for a person, the Release and Docs runs
 // since --since (36 hours ago, by default), whether the scheduled workflows
 // ran, and the wip/ and gate/ branches left. LOOK is one that needs looking
@@ -11,6 +12,7 @@
 // does.
 import { issueOf } from "./branches.mjs";
 import { gh, REPO } from "./claims.mjs";
+import { flakes } from "./flakes.mjs";
 import { pickRun } from "./wait-ci.mjs";
 
 const HOUR = 3_600_000;
@@ -98,6 +100,11 @@ function main(args) {
     CI: () => {
       const sha = gh(`${REPO}/commits/develop`).sha;
       return [ciLine(pickRun(gh(`${REPO}/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=20`).workflow_runs, "develop"), sha)];
+    },
+    // Said when there's none, for the report's CI line to say so.
+    "by chance": () => {
+      const lines = flakes(since);
+      return lines.length ? lines.map((l) => line(!l.filed, "by chance", l.text)) : [line(false, "by chance", "no CI run failed that passed again on the same code")];
     },
     nightly: () => [lastBuilt(now), ...nightlyFailures(since, now)],
     "open to": () => {

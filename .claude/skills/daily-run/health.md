@@ -9,6 +9,14 @@ For the lines of `node scripts/health.mjs` marked LOOK (daily-run skill, step
   up the runner failed (installing a browser, `npm ci`), it says so and gives
   the command to re-run the failed jobs: re-run them once, and look at the
   code only if they fail again.
+- **By chance**: a CI run failed on code that passed too, on `develop`, a
+  `gate/` branch or a pull request, and no issue names what failed
+  (`node scripts/flakes.mjs`, #1464). `wait-ci.mjs <commit>` or the job's log
+  says why. Mend it if that's quick. File it either way, under the title the
+  line gives, with `ci`, `bug`, the log's lines and each run's link: a fix's
+  commit closes it, and the next report then says it's mended. Never a skip, a
+  retry or a longer wait that hides one: a test that's wrong now and then is
+  wrong, and can hide a real fault.
 - **The nightly** builds only the day's first green `develop`, so most of its
   runs pass having skipped their image; the line names the last that built. A
   failure gets a fix if it's quick, an issue otherwise.

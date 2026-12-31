@@ -313,13 +313,14 @@ words:
   has, as the tracker lists it. Leave this out when there's none.
 - **Rules changed**: each commit the run pushed that changes the runs'
   own rules, with a line on why (#1123). These are the paths
-  `git log --format='%h %s' <develop as the run found it>..origin/develop -- CLAUDE.md 'docs/*.md' .claude .github .githooks scripts/commit-rules.mjs 'scripts/release*' 'scripts/claims.*' 'scripts/branches.*' scripts/wait-ci.mjs`
+  `git log --format='%h %s' <develop as the run found it>..origin/develop -- CLAUDE.md 'docs/*.md' .claude .github .githooks scripts/commit-rules.mjs 'scripts/release*' 'scripts/claims.*' 'scripts/branches.*' scripts/wait-ci.mjs scripts/flakes.mjs`
   lists. None, say so.
 - **Security**: the commit the day's review reached, or that it didn't get
   to it, and the issues it filed. Nothing of a finding in released code.
-- **Health**: CI, the nightly, Dependabot, any `wip/` or `gate/` branch left
-  behind, any outside pull request a push would conflict with, and any setup
-  step that failed.
+- **Health**: CI, with what failed by chance and its issue, or that nothing
+  did; the nightly, Dependabot, any `wip/` or `gate/` branch left behind,
+  any outside pull request a push would conflict with, and any setup step
+  that failed.
 - **Next**: what the next run picks up.
 
 **Then post it on the week's tracker issue**, as a comment headed

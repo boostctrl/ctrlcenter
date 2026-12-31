@@ -44,17 +44,21 @@ export function codeScanning(checkRuns) {
 // Steps that set up the runner rather than test the code: when one of these
 // fails, the code wasn't reached.
 export function isSetupStep(name) {
-  return /^(Set up job|Run actions\/checkout|Run actions\/setup-node|Run npm ci|Run npx playwright-core install|Post |Complete job)/.test(name ?? "");
+  return /^(Set up job|Run actions\/checkout|Run actions\/setup-node|Run npm ci|Run npx playwright-core install|Run scripts\/install-browser\.sh|Post |Complete job)/.test(name ?? "");
 }
+
+// A job's log, line by line, without its timestamps and colours.
+export const plainLines = (log) =>
+  String(log)
+    .split("\n")
+    .map((l) => l.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z ?/, "").replace(/\x1b\[[0-9;]*m/g, "").trimEnd());
 
 // The lines of a job's log that say why it failed, without timestamps and
 // colours: test and check failures, TypeScript and build errors, and the
 // runner's own errors, at most `max` of them; the log's last lines if none
 // match.
 export function whyFailed(log, max = 25) {
-  const lines = String(log)
-    .split("\n")
-    .map((l) => l.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z ?/, "").replace(/\x1b\[[0-9;]*m/g, "").trimEnd());
+  const lines = plainLines(log);
   const telling = /(^|\s)(FAIL|✗|×)\s|error TS\d+|\bError:|^E: |Type error|Failed to compile|##\[error\]|AssertionError|expected .+ to /;
   const hits = lines.filter((l) => telling.test(l) && !/^##\[error\]Process completed with exit code/.test(l));
   const picked = hits.length ? hits : lines.filter((l) => l && !l.startsWith("##[")).slice(-max);
