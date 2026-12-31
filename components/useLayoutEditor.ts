@@ -33,6 +33,7 @@ import { sameValue } from "@/lib/same-value";
 import { isLargeNow, isPhoneNow, useIsLarge, useIsPhone } from "./useIsLarge";
 import { useAutosave, type SaveOptions } from "./admin/useAutosave";
 import { useHeldPage } from "./useHeldPage";
+import { inTextField } from "./inTextField";
 import { useFailing } from "./Unsaved";
 import { saveBoardLayout } from "./admin/settingsApi";
 import { dropEditorSession, dropSent, keepEditorSession, keepSent, takeEditorSession, takeSent } from "./editorSession";
@@ -123,15 +124,6 @@ export function shownAgain(was: readonly LayoutWidget[], now: readonly LayoutWid
   const { area } = back[0];
   const whole = area !== undefined && now.filter((w) => w.area === area).length === back.length && back.every((w) => w.area === area);
   return { ids: back.map((w) => w.id), ...(whole ? { area } : {}) };
-}
-
-// Whether a key event comes from somewhere that types text.
-function inTextField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target.tagName === "TEXTAREA") return true;
-  if (target.tagName !== "INPUT") return false;
-  const type = (target as HTMLInputElement).type;
-  return !["checkbox", "radio", "range", "button", "submit", "reset"].includes(type);
 }
 
 const NO_SETTINGS = (go: () => boolean) => go();
