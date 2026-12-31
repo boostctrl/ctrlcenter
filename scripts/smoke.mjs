@@ -2941,7 +2941,8 @@ async function storyTaps(say) {
 // with a heading at the line being read, it's back there when the story is
 // opened again, by its address and by the browser's Back, with pictures over it
 // that come late; the focus is on the title; and there's a way to the top. Its
-// picture and its table say what they are to a screen reader.
+// picture and its table say what they are to a screen reader. And a picture
+// that can't be had is told from one that isn't asked for yet.
 async function storyPlace(say) {
   const park = storyAt("hall-news", "https://example.com/news/0");
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -2978,6 +2979,25 @@ async function storyPlace(say) {
   if ((await p.evaluate(() => window.scrollY)) !== 0) say("Start from the top doesn't go there");
   await p.reload({ waitUntil: "networkidle" });
   if ((await p.evaluate(() => window.scrollY)) !== 0) say("a story read from its top again opens further down");
+  await p.close();
+
+  // A long story opened at its top: the picture that can't be had is said in
+  // words, and those further down, not asked for yet, aren't taken for lost.
+  const long = await phone.newPage();
+  let refused;
+  await long.route(/\/api\/feed\/picture/, (route) => ((refused ??= route.request().url()) === route.request().url() ? route.fulfill({ status: 404 }) : route.continue()));
+  await long.goto(`${base}${storyAt("hall-news", "https://example.com/news/2")}`, { waitUntil: "networkidle" });
+  const pictures = () => long.evaluate(() => ({ lost: document.querySelectorAll("article [data-lost]").length, here: [...document.querySelectorAll("article img")].map((i) => i.naturalWidth > 0) }));
+  const atTop = await pictures();
+  if (atTop.here.at(-1) !== false) say("a long story's last picture is here at its top, so nothing's tested");
+  if (atTop.lost !== 1) say(`a long story at its top says ${atTop.lost} pictures couldn't be had, and one couldn't`);
+  for (let n = 0; n < atTop.here.length; n++) {
+    await long.locator("article img").nth(n).scrollIntoViewIfNeeded();
+    await long.waitForTimeout(100);
+  }
+  await long.waitForLoadState("networkidle");
+  const atEnd = await pictures();
+  if (atEnd.lost !== 1 || atEnd.here.length !== atTop.here.length || atEnd.here.includes(false)) say(`a long story's pictures, once scrolled past, are ${JSON.stringify(atEnd)}`);
   await phone.close();
 }
 

@@ -106,7 +106,7 @@ export default function StoryText({
     const { cut, partial } = text.article;
     const missing = cut
       ? { above: "This isn't the whole story. The original has the rest.", title: "There's more of this story", line: "It's longer than what's kept here.", label: `Read the rest on ${host}` }
-      : partial && { above: "This may not be the whole article. The original has all of it.", title: "This may not be the whole article", line: "Some of its page couldn't be told from the rest of it.", label: `Read it on ${host}` };
+      : partial && { above: "This may not be the whole article. The original has all of it.", title: "This may not be the whole article", line: "There may be more of it on its site.", label: `Read it on ${host}` };
     return (
       <>
         {/* Under the button for the original (StoryHeader). */}

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import ArticleBody from "./ArticleBody";
 import { MAX_CHARS, MAX_DEPTH, MAX_ELEMENTS, MAX_PICTURES, readArticle, readPlainText, type ArticleNode } from "@/lib/article";
@@ -160,6 +160,28 @@ it("says in words that a picture couldn't be had, by its own when it has some", 
   const { container } = render(<ArticleBody nodes={ours([{ tag: "figure", children: [{ tag: "img", src: "a", alt: "A heron" }] }, { tag: "figure", children: [{ tag: "img", src: "b" }] }, { tag: "p", children: ["Well ", { tag: "img", src: "c", alt: "done" }] }])} />);
   for (const img of container.querySelectorAll("img")) fireEvent.error(img);
   expect(container.innerHTML).toBe('<figure><span data-lost="">A picture that couldn\u2019t be had: A heron</span></figure><figure><span data-lost="">A picture that couldn\u2019t be had</span></figure><p>Well done</p>');
+});
+
+// One that was done before the page listened, as the server's own HTML has it.
+it("takes a picture with no width for lost only when it can't be drawn", async () => {
+  vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+  vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(0);
+  const drawn = async (decode: () => Promise<void>) => {
+    HTMLImageElement.prototype.decode = decode;
+    const { container } = render(<ArticleBody nodes={ours([{ tag: "figure", children: [{ tag: "img", src: "a", alt: "A heron" }] }])} />);
+    await act(async () => {});
+    return container.querySelector("img")?.hasAttribute("data-guess") ?? container.textContent;
+  };
+  try {
+    expect(await drawn(() => Promise.reject(new Error("broken")))).toBe("A picture that couldn\u2019t be had: A heron");
+    // Not asked for yet: it still has its room.
+    expect(await drawn(() => new Promise(() => {}))).toBe(true);
+    // A drawing without a size of its own.
+    expect(await drawn(() => Promise.resolve())).toBe(false);
+  } finally {
+    Reflect.deleteProperty(HTMLImageElement.prototype, "decode");
+    vi.restoreAllMocks();
+  }
 });
 
 describe("the room a story's parts take", () => {

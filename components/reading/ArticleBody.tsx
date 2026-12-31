@@ -36,11 +36,17 @@ function StoryPicture({ node, alone }: { node: ArticleElement; alone: boolean })
     // eslint-disable-next-line @next/next/no-img-element -- a story's picture through this server, not known at build time
     <img
       // One that came before the page did fired its event with nobody
-      // listening: it's found here.
+      // listening: it's found here. No width isn't enough to call it lost: a
+      // drawing may have none, and so has one further down that isn't asked for
+      // yet, which decode() waits for.
       ref={(img) => {
         if (!img?.complete) return;
-        setHere(true);
-        if (img.naturalWidth === 0) setLost(true);
+        if (img.naturalWidth > 0) setHere(true);
+        else
+          img.decode().then(
+            () => setHere(true),
+            () => setLost(true)
+          );
       }}
       src={node.src}
       alt={node.alt ?? ""}

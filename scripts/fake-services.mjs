@@ -2794,10 +2794,13 @@ const PARK = (pictures) => `
 <p>The times are at the gate too, and as a calendar for a phone:</p>
 <pre><code>https://example.com/parks/riverside/opening-hours-and-the-boathouse.ics?year=2027</code></pre>
 <p>The fair on the lawn goes on until dusk.</p>`;
-const LIBRARY = `<p>From next month the library opens until six on Saturdays and from noon on Sundays, after a trial in the spring that filled its reading room both days.</p>
+// A long one, whose pictures are asked for as they're scrolled to.
+const LIBRARY = (pictures) => `<p>From next month the library opens until six on Saturdays and from noon on Sundays, after a trial in the spring that filled its reading room both days.</p>
 <p>The children's floor keeps its Saturday story hour, at ten. The study rooms can be booked for the new hours from Monday, at the desk or by phone, and the café downstairs stays open as long as the library does.</p>
-<p>It's paid for until next autumn, when the council looks at it again.</p>`;
-const WHOLE = { 0: PARK, 2: () => LIBRARY };
+<p>It's paid for until next autumn, when the council looks at it again.</p>
+<h2>Its rooms</h2>
+${Array.from({ length: 14 }, (_, i) => `<figure><img src="${pictures}/${1 + (i % 3)}.png?room=${i}" alt="Room ${i + 1}"><figcaption>Room ${i + 1}, by its door</figcaption></figure>`).join("\n")}`;
+const WHOLE = { 0: PARK, 2: LIBRARY };
 // Every other story has a picture, as a local paper's feed has.
 function householdNews(state, now, base) {
   const titles = state === "empty" ? [] : state === "overfull" ? Array.from({ length: 60 }, (_, i) => `${HEADLINES[i % HEADLINES.length]} (${i + 1})`) : HEADLINES;
