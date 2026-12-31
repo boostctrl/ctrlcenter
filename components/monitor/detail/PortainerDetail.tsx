@@ -118,6 +118,8 @@ export default function PortainerDetail({
   // act on the wrong environment), nor a slow log another container's
   // modal (#463).
   const shown = useRef<number | null>(null);
+  // The environment `containers` was read from, once it was.
+  const listed = useRef<number | null>(null);
   const listSeq = useRef(0);
   const logSeq = useRef(0);
 
@@ -133,24 +135,28 @@ export default function PortainerDetail({
       const res = await fetchContainers(integration, endpointId);
       if (seq !== listSeq.current || shown.current !== endpointId) return;
       setLoadingList(false);
-      setListError(res.error ?? null);
-      if (!res.error) setContainers(res.containers ?? []);
+      if (!res.error) {
+        listed.current = endpointId;
+        setListError(null);
+        setContainers(res.containers ?? []);
+      } else if (!again || listed.current !== endpointId) setListError(res.error);
     },
     [integration]
   );
 
-  // A list that couldn't be read is asked for again each time the page's
-  // numbers are: opened in an outage (#1138), the page went back to Live with
-  // "Couldn't connect" still in the open environment. What it says stays
-  // until there's an answer.
+  // The open environment's list is read again each time the page's numbers
+  // are: a container stopped elsewhere stayed "Up 2 hours" beside them. One
+  // that couldn't be read is too (#1138): opened in an outage, the page went
+  // back to Live with "Couldn't connect" still in the open environment. What's
+  // there stays until there's an answer.
   const readFor = useRef(data);
   useEffect(() => {
     if (readFor.current === data) return;
     readFor.current = data;
-    if (listError === null || expanded === null) return;
+    if (expanded === null) return;
     const raf = requestAnimationFrame(() => void loadContainers(expanded, true));
     return () => cancelAnimationFrame(raf);
-  }, [data, listError, expanded, loadContainers]);
+  }, [data, expanded, loadContainers]);
 
   // Open the first environment that can open, so the page starts on real
   // containers rather than a column of closed rows (#234). Once only: a later
@@ -178,6 +184,7 @@ export default function PortainerDetail({
       return;
     }
     shown.current = endpointId;
+    listed.current = null;
     setExpanded(endpointId);
     setContainers([]);
     loadContainers(endpointId);

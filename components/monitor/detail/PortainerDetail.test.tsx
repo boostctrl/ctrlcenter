@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PortainerContainer, PortainerDetail as PortainerDetailData } from "@/lib/services/portainer";
 import { ConfirmProvider } from "@/components/admin/Confirm";
@@ -154,6 +154,32 @@ describe("PortainerDetail back from an outage", () => {
     up = true;
     rerender(page({ ...data }));
     expect(await screen.findByText("plex")).toBeTruthy();
+    expect(screen.queryByText(/Couldn't connect/)).toBeNull();
+  });
+
+  // Beside figures that were read again, a container stopped elsewhere was
+  // still "Up 2 hours", with its Stop button.
+  it("reads the open list again at each refresh, and keeps the last one when it can't", async () => {
+    const lists = [
+      Response.json({ containers: [box("plex")] }),
+      Response.json({ containers: [{ ...box("plex"), state: "exited", status: "Exited (0)", health: "other" }] }),
+      Response.json({ error: "Couldn't connect" }, { status: 502 }),
+    ];
+    const asked = vi.fn(async (url: string) => (url.includes("/containers?") ? lists.shift()! : Response.json({ figures: {} })));
+    vi.stubGlobal("fetch", asked);
+    const page = (d: PortainerDetailData) => (
+      <ConfirmProvider>
+        <PortainerDetail data={d} actionsAllowed />
+      </ConfirmProvider>
+    );
+    const { rerender } = render(page(data));
+    expect(await screen.findByRole("button", { name: "Stop plex" })).toBeTruthy();
+    rerender(page({ ...data }));
+    expect(await screen.findByRole("button", { name: "Start plex" })).toBeTruthy();
+    rerender(page({ ...data }));
+    await waitFor(() => expect(lists).toHaveLength(0));
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: "Start plex" })).toBeTruthy();
     expect(screen.queryByText(/Couldn't connect/)).toBeNull();
   });
 
