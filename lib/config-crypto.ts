@@ -281,6 +281,19 @@ export async function decryptConfig(config: Config): Promise<Config> {
   });
 }
 
+// Encrypts a stored value under the current key again, when it's one an older
+// key wrote: for what the app can't tell is a credential, at a new key's save.
+// It would lose the one key that opens it: a newer version's password, or one
+// in a row that couldn't be read (#1459).
+export async function resealer(): Promise<(v: string) => string> {
+  const { current, candidates } = await keysFor(false);
+  return (v) => {
+    if (!current || !isSealed(v)) return v;
+    const opened = decryptValue(v, candidates);
+    return !opened || opened.key.equals(current) ? v : encryptValue(opened.plain, current);
+  };
+}
+
 // What config.yaml holds, for Settings → Security: where the key comes
 // from, and how many credentials are encrypted, still plaintext (encrypted
 // on the next save), or encrypted under a key that isn't here.
@@ -307,10 +320,12 @@ export async function beginKeyRotation(): Promise<void> {
   if (process.env.CONFIG_KEY?.trim()) throw new Error("The key comes from CONFIG_KEY");
   const file = keyFilePath();
   const next = pendingKeyPath(file);
-  const fresh = randomBytes(32);
+  const { candidates } = await keysFor(false);
+  // One that stopped half-way left its key, which some of the file may be
+  // under: that rotation is finished, as a third key would lose it.
+  const fresh = (await readKey(next)) ?? randomBytes(32);
   await fs.writeFile(next, fresh.toString("base64url") + "\n", { mode: 0o600 });
-  const old = await readKey(file);
-  state.loaded.set(file, Promise.resolve({ current: fresh, candidates: [fresh, ...(old ? [old] : [])], source: "file" }));
+  state.loaded.set(file, Promise.resolve({ current: fresh, candidates: [fresh, ...candidates.filter((k) => !k.equals(fresh))], source: "file" }));
 }
 export async function finishKeyRotation(): Promise<void> {
   const file = keyFilePath();

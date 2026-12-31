@@ -340,6 +340,27 @@ describe("config.yaml at rest", () => {
     expect((await config.readConfigInternal()).integrations[0].password).toBe("hunter2");
   });
 
+  it("loses nothing when it's started again after that, nor what the app can't read", async () => {
+    await save();
+    await beginKeyRotation();
+    await save();
+    // One this version doesn't know (#1459), under that same new key.
+    const sealed = (await onDisk()).integrations[0].password;
+    await fs.appendFile(configPath, `later: { password: "${sealed}" }\n`);
+    forgetConfigKeys();
+    // Stopped again, before it saved anything, and then not.
+    await beginKeyRotation();
+    forgetConfigKeys();
+    expect((await config.readConfigInternal()).integrations[0].password).toBe("hunter2");
+    await config.rotateConfigKey();
+    forgetConfigKeys();
+    await expect(fs.access(`${keyFilePath()}.new`)).rejects.toThrow();
+    const key = Buffer.from((await fs.readFile(keyFilePath(), "utf8")).trim(), "base64url");
+    const { later } = YAML.load(await fs.readFile(configPath, "utf8")) as { later: { password: string } };
+    expect(decryptValue(later.password, [key])?.plain).toBe("hunter2");
+    expect((await config.readConfigInternal()).integrations[0].password).toBe("hunter2");
+  });
+
   it("won't rotate a key that comes from the environment", async () => {
     vi.stubEnv("CONFIG_KEY", "from the environment");
     forgetConfigKeys();

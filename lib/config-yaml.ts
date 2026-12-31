@@ -499,3 +499,20 @@ function pruned(value: unknown): unknown {
   if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([k, x]) => [k, pruned(x)]));
   return value;
 }
+
+// `raw` with each piece of text in it through `fn`, and nothing else changed.
+export function mapYamlStrings(raw: string, fn: (v: string) => string): string {
+  const doc = parsed(raw);
+  if (doc.errors.length > 0) return raw;
+  let changed = false;
+  visit(doc, {
+    Scalar(key, node) {
+      if (key === "key" || typeof node.value !== "string") return;
+      const next = fn(node.value);
+      if (next === node.value) return;
+      node.value = next;
+      changed = true;
+    },
+  });
+  return changed ? doc.toString({ lineWidth: 0 }) : raw;
+}

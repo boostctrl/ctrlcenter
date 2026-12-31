@@ -147,6 +147,7 @@ describe("a config a newer release wrote", () => {
 });
 
 describe("an unknown key", () => {
+  const SEALED = "enc:v1:";
   const start = async (lines: string[]) => {
     home = openHome(newest);
     fs.writeFileSync(file(), lines.join("\n") + "\n");
@@ -336,6 +337,28 @@ describe("an unknown key", () => {
       ['card "none"', "type is missing", undefined],
       ['integration "tank"', "this version doesn't know this kind of integration", true],
     ]);
+    close();
+  });
+
+  it("is still readable after the key that encrypts credentials is replaced", async () => {
+    const close = await start([...SITE, "integrations:", '  - { id: nas, type: truenas, url: "https://nas.example.com", apiKey: known }', '  - { id: odd, type: none, apiKey: "SWAP" }']);
+    const crypto = await import("../config-crypto");
+    await store.resaveConfig();
+    // As a newer version would leave a password of its own: under this key.
+    const sealed = /apiKey: "?(enc:v1:[\w-]+)/.exec(onDisk())![1];
+    fs.writeFileSync(file(), onDisk().replace("SWAP", sealed) + `later: { password: ${sealed}, other: enc:v1:nothing-opens-this-one-at-all-0000000000000000, id: 123456789012345678 }\n`);
+    await store.readConfigInternal();
+    await store.rotateConfigKey();
+    const now = YAML.load(onDisk()) as { later: { password: string; other: string }; integrations: { apiKey: string }[] };
+    const { decryptValue } = crypto;
+    const key = Buffer.from(fs.readFileSync(home.at("config.key"), "utf8").trim(), "base64url");
+    for (const v of [now.later.password, now.integrations[0].apiKey, now.integrations[1].apiKey]) {
+      expect(v).not.toBe(sealed);
+      expect(v.startsWith(SEALED)).toBe(true);
+      expect(decryptValue(v, [key])?.plain).toBe("known");
+    }
+    expect(now.later.other).toBe("enc:v1:nothing-opens-this-one-at-all-0000000000000000");
+    expect(onDisk()).toContain("id: 123456789012345678");
     close();
   });
 

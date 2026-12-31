@@ -7,7 +7,7 @@ import fs from "fs/promises";
 import path from "path";
 import * as YAML from "js-yaml";
 import { migrateConfig } from "../config-migrate";
-import { sharing, updateYamlText } from "../config-yaml";
+import { mapYamlStrings, sharing, updateYamlText } from "../config-yaml";
 import { log, errorReason } from "../log";
 import { keepIntegrationRefs } from "./media-feeds";
 import { keepMediaWho, setMediaWho } from "../permissions";
@@ -17,7 +17,7 @@ import { noteKeptBefore, type KeptBefore } from "./kept-before";
 import { restoreImportSecrets, mergeImportedAccounts } from "./redact";
 import { withGroups } from "../account-groups";
 import { freeFontName } from "../font-use";
-import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation, plaintextIn } from "../config-crypto";
+import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation, plaintextIn, resealer } from "../config-crypto";
 import { globalSingleton } from "../singleton";
 import { settleSettings, unreadLine, unreadRows, type UnreadEntry } from "./unread";
 import { unknownLine } from "./near";
@@ -422,8 +422,9 @@ function inThisShape(raw: string): string {
 // this write is also the file's shape migration (`changed`); and so do the
 // keys this version doesn't know (#1459), at both. Not at an import
 // (`replaced`), which replaces it all: only the accounts stay as they are,
-// with whatever a newer version keeps beside each.
-async function writeConfig(config: Config, previous?: { raw: string; changed?: boolean; replaced?: boolean }): Promise<void> {
+// with whatever a newer version keeps beside each. `reseal` is a new
+// encryption key's save, which the credentials among those need too.
+async function writeConfig(config: Config, previous?: { raw: string; changed?: boolean; replaced?: boolean; reseal?: boolean }): Promise<void> {
   // Whatever version the file was read at, it's written in this build's shape.
   const validated = configSchema.parse({
     ...config,
@@ -464,7 +465,8 @@ async function writeConfig(config: Config, previous?: { raw: string; changed?: b
       }
     }
   }
-  await writeFileAtomic(CONFIG_PATH, text ?? dump(onDisk));
+  text ??= dump(onDisk);
+  await writeFileAtomic(CONFIG_PATH, previous?.reseal ? mapYamlStrings(text, await resealer()) : text);
 }
 
 // Thrown by an item mutator when the target id/category isn't in the config, so
@@ -523,7 +525,7 @@ export async function rotateConfigKey(): Promise<void> {
   const result = writes.queue.then(async () => {
     const { config, raw, changed } = await loadMigrated();
     await beginKeyRotation();
-    await writeConfig(config, { raw, changed });
+    await writeConfig(config, { raw, changed, reseal: true });
     await finishKeyRotation();
     writes.readCache = null;
   });
