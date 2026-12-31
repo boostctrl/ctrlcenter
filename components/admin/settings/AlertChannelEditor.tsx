@@ -18,7 +18,7 @@ export const EVENTS: { value: ChannelEvent; label: string }[] = [
   { value: "onWarning", label: "Warnings" },
   { value: "onWebhooks", label: "Inbound webhooks" },
   // Sign-ins from a new address, lockouts, the second factor or password
-  // changing, actions turned on (#368).
+  // changing, a passkey added, an export with secrets, actions turned on (#368).
   { value: "onSecurity", label: "Security" },
 ];
 

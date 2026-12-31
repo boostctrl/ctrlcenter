@@ -87,6 +87,8 @@ here.
 - **Find a service to connect by typing** (#1505) its name, or what it does, such as "dns" or "backup". For one that isn't listed, it offers a card that reads its API, or a form to ask for it. The search takes a service's name too.
 - **The Help leaves an admin's passages out of *Your account*** for everyone else: API tokens, an assistant over MCP, and what an admin confirms with a password. A member's page is about their own sign-in.
 - **Undo after *Forget the wall screen***: one tap by mistake, beside the way back, and only the address that set it up brought the wall screen back.
+- **Confirm it's you asks for one thing, and says what for** (#915, #960): with two-factor on, a code from your authenticator, not the password and then a code. Turning two-factor off takes one code, where the second was refused. Ten wrong codes in a day sign you out.
+- **Security channels are told of a new passkey, and of an export with secrets**: either is a way back in for whoever did it.
 
 ### Fixed
 

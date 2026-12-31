@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   const { merge } = picked;
   const sensitive = merge.integrations.length > 0 || merge.channels.length > 0;
   if (sensitive) {
-    const recent = await requireRecentAuth(request, auth);
+    const recent = await requireRecentAuth(request, "Adding integrations or alert channels", auth);
     if (!recent.ok) return recent.response;
   }
   // Icons that came with the files (#756), stored before the merge so the

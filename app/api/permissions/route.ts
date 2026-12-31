@@ -17,7 +17,7 @@ export async function PATCH(request: NextRequest) {
   if (!viewer?.isAdmin) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Changing what people may see and do", config.auth);
   if (!recent.ok) return recent.response;
   const parsed = permissionsUpdateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

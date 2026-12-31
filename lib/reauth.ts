@@ -14,8 +14,8 @@ import type { AuthConfig } from "./schema/auth";
 // exporting secrets, restoring a backup, the destructive dashboard actions —
 // also need the credentials to have been
 // re-proved recently: at sign-in, or through POST /api/reauth since. The
-// admin UI answers the 403 below with a "Confirm it's you" dialog and
-// retries.
+// admin UI answers the 403 below with a "Confirm it's you" dialog, which says
+// what it's for (`what`, #960), and retries.
 export const REAUTH_WINDOW_MS = 10 * 60 * 1000;
 // For what gives a way past the second factor (#915), a confirmation made for
 // it: long enough for the retry the dialog sends, and no more.
@@ -33,6 +33,9 @@ export type RecentAuth =
 // fast path callers that already read the config take (see isAdminRequest).
 export async function requireRecentAuth(
   request: NextRequest,
+  // What's being confirmed, as the start of the dialog's sentence: "Restoring
+  // a backup" (needs a code from your authenticator).
+  what: string,
   auth?: AuthConfig,
   now = Date.now(),
   within = REAUTH_WINDOW_MS
@@ -66,6 +69,9 @@ export async function requireRecentAuth(
         {
           error: "Confirm it's you to continue",
           reauthRequired: true,
+          what,
+          // With an authenticator, its code is all that's asked for (#915).
+          ...(viewer.account.totp.enabled ? { totpRequired: true } : {}),
           ...(provider ? { provider } : {}),
           ...(passkey ? { passkey: true } : {}),
           ...(provider || passkey ? { password: passwordConfigured(viewer.account) } : {}),

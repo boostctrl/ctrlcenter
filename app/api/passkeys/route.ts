@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
   const config = await readConfigInternal();
   const viewer = await viewerOf(request, config.auth);
   if (!viewer || viewer.token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Adding a passkey", config.auth);
   if (!recent.ok) return recent.response;
   const flow = await verifyFlow<{ challenge: string; account: string }>(request.cookies.get(REGISTER_COOKIE)?.value, "passkey-add");
   if (!flow || flow.account !== viewer.account.id) {

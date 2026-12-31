@@ -24,7 +24,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   const account = findAccount(config.auth, id);
   if (!account) return NextResponse.json({ error: "No such account" }, { status: 404 });
   if (!account.totp.enabled) return NextResponse.json({ ok: true });
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Turning someone's authenticator off", config.auth);
   if (!recent.ok) return recent.response;
   try {
     await disableTotp(id);

@@ -34,7 +34,7 @@ export async function PATCH(request: NextRequest) {
   // Lengthening the timeout extends how long a stolen session would live:
   // that takes a recent confirmation (#382). Shortening it never does.
   if (parsed.data.idleHours > (await getIdleHours())) {
-    const recent = await requireRecentAuth(request);
+    const recent = await requireRecentAuth(request, "Keeping people signed in for longer");
     if (!recent.ok) return recent.response;
   }
   const idleHours = await setIdleHours(parsed.data.idleHours);

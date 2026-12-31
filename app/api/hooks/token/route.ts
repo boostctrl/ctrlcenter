@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
   } else {
     return NextResponse.json({ error: "Unknown service" }, { status: 400 });
   }
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Seeing a webhook's address", config.auth);
   if (!recent.ok) return recent.response;
   await recordSecurityEvent("secret.revealed", eventMeta(request, viewer.account.id), `${what} webhook token`);
   return NextResponse.json({ token });

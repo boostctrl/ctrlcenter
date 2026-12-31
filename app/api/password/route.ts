@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
   // of it, so a recent confirmation is still wanted; a token has no password
   // to prove, and is refused there.
   if (viewer.token || viewer.account.totp.enabled) {
-    const recent = await requireRecentAuth(request);
+    const recent = await requireRecentAuth(request, "Changing your password");
     if (!recent.ok) return recent.response;
   }
   const body = await request.json().catch(() => null);

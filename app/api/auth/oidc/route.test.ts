@@ -335,7 +335,7 @@ describe("a confirmation for a provider's session", () => {
     const asked = async (sub: string) => {
       const token = setCookies(await signInAs({ sub })).homepage_admin_session;
       await staleSession(token);
-      const r = await requireRecentAuth(request("/api/x", { headers: { cookie: `homepage_admin_session=${token}` } }));
+      const r = await requireRecentAuth(request("/api/x", { headers: { cookie: `homepage_admin_session=${token}` } }), "This");
       if (r.ok) throw new Error("expected a confirmation");
       return r.response.json();
     };

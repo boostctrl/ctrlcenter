@@ -35,6 +35,8 @@ export const ACCOUNT_LOCKED = "account";
 // And when it ran out where only someone signed in as it can type one: the
 // password change or the confirmation that it's them (#423).
 export const SESSION_GUESSING = "signed-in session";
+// Or of authentication codes, there (lib/confirm-code.ts).
+export const CONFIRM_GUESSING = "authentication codes in a signed-in session";
 
 // At most one notification of each kind every ten minutes (#392). The lockout
 // notice can be provoked from any address without knowing the password, so a
@@ -42,20 +44,23 @@ export const SESSION_GUESSING = "signed-in session";
 // log still has every entry. A sign-in from a new address is exempt: each is
 // a distinct fact worth hearing about, and it takes the password to cause one.
 const NOTIFY_COOLDOWN_MS = 10 * 60 * 1000;
+// What only somebody signed in as an account can do, and to that account
+// alone: each account's is its own fact, however soon after another's.
+const OWN_KINDS: SecurityEvent["kind"][] = ["invite.used", "password.changed", "totp.disabled", "totp.codes", "passkey.added", "export.secrets"];
 const lastNotified = globalSingleton(
   "__ctrlcenterSecurityNotified",
   () => new Map<string, number>()
 );
 export function notificationDue(e: SecurityEvent, now = Date.now()): boolean {
   if (e.kind === "signin.ok") return true;
-  // A used link counts per account (#616): it takes a live link to cause
-  // one, and a second account's coming soon after is worth hearing of.
-  // So does a signed-in session's running out of password guesses: only a
-  // session of that account can cause one. Elsewhere the account can be
-  // whatever a stranger typed, so it stays out.
-  const perAccount = e.kind === "invite.used" || (e.kind === "signin.locked" && e.detail === SESSION_GUESSING);
+  // A used link counts per account (#616), as what's done to one's own does,
+  // and a signed-in session's running out of guesses: only a session of that
+  // account can cause one. Elsewhere the account can be whatever a stranger
+  // typed, so it stays out.
+  const perAccount = OWN_KINDS.includes(e.kind) || (e.kind === "signin.locked" && (e.detail === SESSION_GUESSING || e.detail === CONFIRM_GUESSING));
   const who = perAccount ? `:${e.account ?? ""}` : "";
-  const key = `${e.kind}${who}:${e.detail ?? ""}`;
+  // A passkey's name is whatever was typed: one after another is one notice.
+  const key = `${e.kind}${who}:${e.kind === "passkey.added" ? "" : (e.detail ?? "")}`;
   const last = lastNotified.get(key);
   if (last !== undefined && now - last < NOTIFY_COOLDOWN_MS) return false;
   lastNotified.set(key, now);
@@ -83,7 +88,13 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       if (e.detail === CODES_LOCKED) {
         return {
           title: "Two-factor codes paused after repeated failures",
-          body: `Too many wrong authentication codes were tried for ${whose}, most recently ${where(e)}. Whoever is trying has the password: code sign-in is paused for a while, and nothing got in. Change the password under My account → Sign-in.`,
+          body: `Too many wrong authentication codes were tried for ${whose}, most recently ${where(e)}. Whoever is trying has the password: codes are paused for a while, and none got through. If that wasn't you, sign out everywhere else and change the password, under My account.`,
+        };
+      }
+      if (e.detail === CONFIRM_GUESSING) {
+        return {
+          title: "A session was ended after repeated wrong codes",
+          body: `Too many wrong authentication codes were tried for ${whose}, the last of them ${where(e)} by someone signed in as it, confirming it's them. That session was ended. If that wasn't you, sign out everywhere else and change the password, under My account.`,
         };
       }
       if (e.detail === SESSION_GUESSING) {
@@ -111,6 +122,20 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       return {
         title: "New recovery codes made",
         body: `New two-factor recovery codes for ${whose} were made ${where(e)}. The old ones no longer work. If nobody expected that, change that account's password and sign it out everywhere.`,
+      };
+    // Either is a way back in for whoever did it, and takes one code or a
+    // password (#915): heard of the moment it happens.
+    case "export.secrets":
+      return {
+        title: "Setup exported with its secrets",
+        body: `${who} exported the whole setup with its secrets ${where(e)}: the integrations' credentials, and each account's password hash and two-factor secret. If nobody expected that, change those, and the password under My account, and sign out everywhere else.`,
+      };
+    case "passkey.added":
+      return {
+        title: "Passkey added",
+        // Not its name, which is whoever added it's own words. Admin →
+        // Security has that.
+        body: `A passkey was added to ${e.account ? `the account "${e.account}"` : "the admin's account"} ${where(e)}. It signs in without the password. If nobody expected that, remove it, change that account's password and sign it out everywhere.`,
       };
     case "password.changed":
       return {

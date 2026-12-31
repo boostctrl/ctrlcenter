@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CODES_LOCKED, notificationDue, securityNotification, ACCOUNT_LOCKED, SESSION_GUESSING } from "./security-alerts";
+import { CODES_LOCKED, CONFIRM_GUESSING, notificationDue, securityNotification, ACCOUNT_LOCKED, SESSION_GUESSING } from "./security-alerts";
 import type { SecurityEvent } from "./security-events";
 
 const at = Date.UTC(2026, 9, 11, 12, 0);
@@ -28,8 +28,20 @@ describe("securityNotification (#368)", () => {
     expect(securityNotification(ev({ kind: "channel.changed", detail: "Phone" }))?.body).toContain("Phone");
   });
 
+  // Each takes one confirmation, and leaves whoever did it a way back in.
+  it("tells of an export with secrets, and of a new passkey", () => {
+    const out = securityNotification(ev({ kind: "export.secrets", account: "ada" }));
+    expect(out?.title).toBe("Setup exported with its secrets");
+    expect(out?.body).toMatch(/^The account "ada" exported .* from 203\.0\.113\.9/);
+    const key = securityNotification(ev({ kind: "passkey.added", account: "ada", detail: "Phone" }));
+    expect(key?.title).toBe("Passkey added");
+    expect(key?.body).toMatch(/^A passkey was added to the account "ada" from 203\.0\.113\.9/);
+    // Its name is anybody's words, a web address among them.
+    expect(key?.body).not.toContain("Phone");
+  });
+
   it("stays quiet for routine entries", () => {
-    for (const kind of ["signin.fail", "signout", "session.ended", "reauth.ok", "action", "export.secrets"] as const) {
+    for (const kind of ["signin.fail", "signout", "session.ended", "reauth.ok", "action"] as const) {
       expect(securityNotification(ev({ kind })), kind).toBeNull();
     }
   });
@@ -59,6 +71,17 @@ describe("notification pacing (#392)", () => {
     expect(notificationDue(ev({ newAddress: true, ip: "198.51.100.4" }), t + 4000)).toBe(true);
   });
 
+  // One person's own can't stand in for another's.
+  it("paces what's done to one's own account per account, whatever a passkey is called", () => {
+    const t = Date.now() + 4 * 60 * 60_000;
+    for (const kind of ["passkey.added", "export.secrets", "totp.codes", "totp.disabled", "password.changed"] as const) {
+      expect(notificationDue(ev({ kind, account: "sam", detail: "Phone" }), t), kind).toBe(true);
+      expect(notificationDue(ev({ kind, account: "ada", detail: "Phone" }), t + 1000), kind).toBe(true);
+      expect(notificationDue(ev({ kind, account: "sam", detail: "Phone" }), t + 2000), kind).toBe(false);
+    }
+    expect(notificationDue(ev({ kind: "passkey.added", account: "sam", detail: "Laptop" }), t + 3000)).toBe(false);
+  });
+
   // Only a session of the account can run one out where it's signed in.
   it("paces a signed-in session's running out of guesses per account", () => {
     const t = Date.now() + 2 * 60 * 60_000;
@@ -85,6 +108,15 @@ describe("notification pacing (#392)", () => {
     expect(n?.body).toMatch(/by someone signed in as it/);
     expect(n?.body).toMatch(/sign out everywhere else and change the password/);
     expect(n?.body).not.toMatch(/nothing got in/);
+  });
+
+  it("says when wrong codes ended a session, for each account", () => {
+    const ended = (account: string) => ev({ kind: "signin.locked", account, detail: CONFIRM_GUESSING });
+    const n = securityNotification(ended("sam"));
+    expect(n?.title).toBe("A session was ended after repeated wrong codes");
+    expect(n?.body).toMatch(/for "sam".*by someone signed in as it.*That session was ended/);
+    const t = Date.now() + 86_400_000;
+    expect([notificationDue(ended("sam"), t), notificationDue(ended("sam"), t + 1000), notificationDue(ended("ada"), t + 1000)]).toEqual([true, false, true]);
   });
 
   it("says when it was the codes that ran out, not one address's passwords", () => {

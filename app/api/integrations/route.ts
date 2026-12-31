@@ -45,7 +45,7 @@ export async function PUT(request: NextRequest) {
   if (patch && !patch.success) {
     return NextResponse.json({ error: patch.error.issues[0]?.message ?? "Invalid integrations" }, { status: 400 });
   }
-  const recent = await requireRecentAuth(request);
+  const recent = await requireRecentAuth(request, "Changing what an integration signs in to, or what it may do,");
   const mayTurnOn = mayRunActions(viewer.account, viewer.session);
   const compared = (id: string) => patch?.data.was?.find((w) => w.id === id);
 

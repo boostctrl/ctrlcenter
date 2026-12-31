@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
   }
   // Step-up (#366): a stolen session enrolling its own device would lock
   // the owner out.
-  const recent = await requireRecentAuth(request);
+  const recent = await requireRecentAuth(request, "Turning two-factor on");
   if (!recent.ok) return recent.response;
   const secret = generateTotpSecret();
   await setTotpPendingSecret(account.id, secret);

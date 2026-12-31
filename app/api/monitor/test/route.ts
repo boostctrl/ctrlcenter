@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
   // check. A key typed in the form, or the saved target, needs none.
   const storedSent = saved !== undefined && (fields.password === SECRET_PLACEHOLDER || fields.apiKey === SECRET_PLACEHOLDER);
   if (saved !== undefined && !sameTarget && (storedSent || atSaved)) {
-    const recent = await requireRecentAuth(request);
+    const recent = await requireRecentAuth(request, "Sending a saved key or password to another address");
     if (!recent.ok) return recent.response;
   }
   const creds = {

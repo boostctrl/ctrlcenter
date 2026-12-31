@@ -16,7 +16,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   const { id } = await params;
   const passkey = viewer.account.passkeys.find((p) => p.id === id);
   if (!passkey) return NextResponse.json({ error: "No such passkey" }, { status: 404 });
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Removing a passkey", config.auth);
   if (!recent.ok) return recent.response;
   await removePasskey(viewer.account.id, id);
   notifySecurityEvent(await recordSecurityEvent("passkey.removed", eventMeta(request, viewer.account.id), passkey.name));

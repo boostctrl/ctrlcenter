@@ -3,7 +3,7 @@
 // Step-up re-authentication on the client (#366). A sensitive route answers
 // 403 with `reauthRequired` when the session's credentials haven't been
 // proved recently; fetchWithReauth catches that, asks the mounted
-// <ReauthDialog> to collect the password (and code), posts /api/reauth, and
+// <ReauthDialog> to collect the password or the code, posts /api/reauth, and
 // retries the request once. Call sites keep plain fetch semantics.
 //
 // The dialog registers itself here rather than through a context, so the
@@ -15,9 +15,10 @@
 // keeps the admin's draft and retries the save once they're back in.
 export type ReauthMode = "confirm" | "signin";
 // A session from a provider (#504): its name, to confirm there; whether the
-// account has a passkey for this address to confirm with (#676); and, with
-// either on offer, whether it has a password to confirm with instead.
-export type ReauthOptions = { provider?: string; passkey?: boolean; password?: boolean };
+// account has a passkey for this address to confirm with (#676); with
+// either on offer, whether it has a password to confirm with instead; and
+// what's being confirmed, "Restoring a backup" (#960).
+export type ReauthOptions = { provider?: string; passkey?: boolean; password?: boolean; what?: string };
 type Prompt = (totpRequired: boolean, mode: ReauthMode, options: ReauthOptions) => Promise<boolean>;
 
 // The dialogs on the page, the latest on top: a page can hold two (the site
@@ -65,7 +66,7 @@ export function requestReauth(
   return pending;
 }
 
-type ReauthBody = { reauthRequired?: boolean; totpRequired?: boolean; provider?: string; passkey?: boolean; password?: boolean };
+type ReauthBody = { reauthRequired?: boolean; totpRequired?: boolean; provider?: string; passkey?: boolean; password?: boolean; what?: string };
 
 export async function fetchWithReauth(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const res = await fetch(input, init);
@@ -95,6 +96,7 @@ export async function confirmIfAsked(res: Response, input: RequestInfo | URL, in
     ...(typeof body.provider === "string" ? { provider: body.provider } : {}),
     ...(body.passkey === true ? { passkey: true } : {}),
     ...(body.password === false ? { password: false } : {}),
+    ...(typeof body.what === "string" ? { what: body.what } : {}),
   });
   if (!ok) return res;
   return fetch(input, init);

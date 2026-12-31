@@ -17,7 +17,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (!viewer?.isAdmin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
   if (!findAccount(config.auth, id)) return NextResponse.json({ error: "No such account" }, { status: 404 });
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Disconnecting an account from its sign-in provider", config.auth);
   if (!recent.ok) return recent.response;
   try {
     await setProviderLink(id, null);

@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(await credentialStatus(await readConfigOnDisk()));
   }
 
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Replacing the encryption key", config.auth);
   if (!recent.ok) return recent.response;
   const status = await credentialStatus(await readConfigOnDisk());
   if (status.source === "env") {

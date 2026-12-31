@@ -36,7 +36,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "You can't disable or demote your own account" }, { status: 400 });
   }
   if (patch.role === "admin") {
-    const recent = await requireRecentAuth(request, config.auth);
+    const recent = await requireRecentAuth(request, "Making someone an admin", config.auth);
     if (!recent.ok) return recent.response;
   }
   const before = { ...found };
@@ -71,7 +71,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (id === FOUNDING_ACCOUNT_ID) return NextResponse.json({ error: "The founding admin account can't be removed" }, { status: 400 });
   if (id === viewer.account.id) return NextResponse.json({ error: "You can't remove your own account" }, { status: 400 });
   if (!findAccount(config.auth, id)) return NextResponse.json({ error: "No such account" }, { status: 404 });
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Removing an account", config.auth);
   if (!recent.ok) return recent.response;
   await deleteAccount(id);
   await revokeSessions(undefined, id);

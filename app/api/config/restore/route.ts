@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   // Step-up (#366): a restore replaces everything, credentials included.
-  const recent = await requireRecentAuth(request, auth);
+  const recent = await requireRecentAuth(request, "Restoring a backup", auth);
   if (!recent.ok) {
     await letFinish(request);
     return recent.response;

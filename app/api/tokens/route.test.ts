@@ -130,7 +130,7 @@ describe("using a token", () => {
     const reading = (await (await make({ name: "read" }, admin)).json()).token;
     const action = (token: string) =>
       request("/api/monitor/action", { method: "POST", body: {}, headers: { authorization: `Bearer ${token}` } });
-    expect((await reauth.requireRecentAuth(action(acting))).ok).toBe(true);
-    expect((await reauth.requireRecentAuth(action(reading))).ok).toBe(false);
+    expect((await reauth.requireRecentAuth(action(acting), "This")).ok).toBe(true);
+    expect((await reauth.requireRecentAuth(action(reading), "This")).ok).toBe(false);
   });
 });

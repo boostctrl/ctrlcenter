@@ -52,7 +52,7 @@ describe("POST /api/2fa/recovery-codes", () => {
     const kim = await memberSession("kim");
     await activateTotp("kim", SECRET, OLD);
     await confirmedAgo(kim, 2 * 60 * 1000);
-    expect((await requireRecentAuth(request("/api/password", { method: "POST", session: kim }))).ok).toBe(true);
+    expect((await requireRecentAuth(request("/api/password", { method: "POST", session: kim }), "Changing your password")).ok).toBe(true);
     const res = await renew(kim);
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ reauthRequired: true });

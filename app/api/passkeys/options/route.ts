@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
   // Said before the password is asked for: confirming it wouldn't help.
   const obstacle = passkeyRequestObstacle(request, "add");
   if (obstacle) return NextResponse.json({ error: obstacle }, { status: 409 });
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Adding a passkey", config.auth);
   if (!recent.ok) return recent.response;
   const options = await registrationOptions(request, viewer.account, config.settings.title);
   const res = NextResponse.json(options);

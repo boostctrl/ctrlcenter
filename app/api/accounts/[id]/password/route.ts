@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Change your own password under My account → Sign-in" }, { status: 400 });
   }
   if (!findAccount(config.auth, id)) return NextResponse.json({ error: "No such account" }, { status: 404 });
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Setting someone's password", config.auth);
   if (!recent.ok) return recent.response;
   const parsed = accountPasswordResetSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

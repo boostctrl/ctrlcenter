@@ -27,7 +27,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (!account) return NextResponse.json({ error: "No such account" }, { status: 404 });
   const passkey = account.passkeys.find((p) => p.id === passkeyId);
   if (!passkey) return NextResponse.json({ error: "No such passkey" }, { status: 404 });
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Removing someone's passkey", config.auth);
   if (!recent.ok) return recent.response;
   try {
     await removePasskey(id, passkeyId);

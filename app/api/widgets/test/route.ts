@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
   // value sent in any other is re-pointed, and asks first.
   const storedSent = saved?.type === "api" && JSON.stringify(parsed.data.widget).includes(SECRET_PLACEHOLDER);
   if (storedSent && !own) {
-    const recent = await requireRecentAuth(request);
+    const recent = await requireRecentAuth(request, "Sending what's saved here to another address");
     if (!recent.ok) return recent.response;
   }
   try {

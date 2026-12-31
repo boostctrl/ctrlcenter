@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   const button = config.settings.webhooks.buttons.find((b) => b.id === parsed.data.id);
   if (!button) return NextResponse.json({ error: "No such button" }, { status: 404 });
   if (button.confirm) {
-    const recent = await requireRecentAuth(request);
+    const recent = await requireRecentAuth(request, `Running ${button.name || "this button"}`);
     if (!recent.ok) return recent.response;
   }
   const result = await runWebhookButton(button);

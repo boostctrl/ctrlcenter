@@ -14,10 +14,10 @@ const NO_CODES = "Two-factor authentication is off, so there are no recovery cod
 // again gave new ones, and with it a new key for the authenticator. The old
 // ones stop working. Returned once, stored only as hashes, as /activate's.
 //
-// The codes get past the second factor, so making them takes having just
-// proved both: a confirmation made for this, by password and code or by
-// passkey, not the ten minutes' grace a sign-in gives other changes. A
-// session alone, stolen, can't make itself a way back in.
+// The codes get past the second factor, so making them takes having it just
+// now: a confirmation of the last minute, by a code or a passkey, not the ten
+// minutes' grace a sign-in gives other changes. A session alone, stolen, can't
+// make itself a way back in.
 export async function POST(request: NextRequest) {
   const viewer = await viewerOf(request);
   // Any signed-in account, for its own (#423).
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (!account.totp.enabled) {
     return NextResponse.json({ error: NO_CODES }, { status: 409 });
   }
-  const recent = await requireRecentAuth(request, undefined, Date.now(), FRESH_AUTH_MS);
+  const recent = await requireRecentAuth(request, "Making new recovery codes", undefined, Date.now(), FRESH_AUTH_MS);
   if (!recent.ok) return recent.response;
   const recoveryCodes = generateRecoveryCodes(10);
   try {

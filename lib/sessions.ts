@@ -32,8 +32,8 @@ export type SessionRecord = {
   // the app couldn't tell, as outside the Docker image's entry (#383).
   https: boolean;
   forwarded: boolean | null;
-  // When the session last proved the password (and the second factor when
-  // on): at sign-in, then each step-up confirmation (#366).
+  // When the session last proved who it is: at sign-in, then each step-up
+  // confirmation (#366).
   reauthAt: number;
   // Addresses other than the sign-in's that the session was used from
   // (#382), each announced once when first seen. Bounded; absent when none.

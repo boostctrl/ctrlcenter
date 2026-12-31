@@ -23,6 +23,94 @@ describe("ReauthDialog asked for by another dialog", () => {
   });
 });
 
+// #915, #960: the password and then the code were asked for, and nothing said
+// what for.
+describe("ReauthDialog with an authenticator", () => {
+  const answers = (...all: [number, unknown][]) => {
+    const sent = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => {
+      const [status, body] = all.length > 1 ? all.shift()! : all[0];
+      return Response.json(body, { status });
+    });
+    vi.stubGlobal("fetch", sent);
+    return sent;
+  };
+
+  it("asks for its code alone, says what for, and sends no password", async () => {
+    const sent = answers([401, { error: "That code didn't match", totpRequired: true }], [200, { ok: true }]);
+    render(<ReauthDialog />);
+    let settled: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      settled = requestReauth(true, "confirm", { what: "Making new recovery codes" });
+    });
+    const field = await screen.findByLabelText<HTMLInputElement>("Authentication code");
+    expect(screen.getByText(/^Making new recovery codes needs a code from your authenticator, or a recovery code, so/)).toBeDefined();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    fireEvent.change(field, { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await screen.findByText("That code didn't match");
+    // Gone, as it works no second time.
+    expect(field.value).toBe("");
+    fireEvent.change(field, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await settled).toBe(true);
+    expect(sent.mock.calls.map(([url, init]) => [url, init?.body])).toEqual([
+      ["/api/reauth", '{"totp":"000000"}'],
+      ["/api/reauth", '{"totp":"123456"}'],
+    ]);
+  });
+
+  it("asks for the password once the authenticator is off elsewhere", async () => {
+    const sent = answers([401, { error: "Enter your password", totpRequired: false }], [200, { ok: true }]);
+    render(<ReauthDialog />);
+    let settled: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      settled = requestReauth(true, "confirm", {});
+    });
+    fireEvent.change(await screen.findByLabelText("Authentication code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    fireEvent.change(await screen.findByLabelText("Password"), { target: { value: "pw" } });
+    expect(screen.queryByLabelText("Authentication code")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await settled).toBe(true);
+    expect(sent.mock.lastCall?.[1]?.body).toBe('{"password":"pw"}');
+  });
+
+  it("turns into a sign-in when the wrong codes have ended the session", async () => {
+    const sent = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) =>
+      url === "/api/reauth"
+        ? Response.json({ error: "Too many wrong codes, so you've been signed out. Sign in again to carry on.", totpRequired: true, signedOut: true }, { status: 401 })
+        : url === "/api/auth/providers"
+          ? Response.json({ oidc: null })
+          : Response.json({ ok: true })
+    );
+    vi.stubGlobal("fetch", sent);
+    render(<ReauthDialog />);
+    let settled: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      settled = requestReauth(true, "confirm", { what: "Making new recovery codes", passkey: true });
+    });
+    fireEvent.change(await screen.findByLabelText("Authentication code"), { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await screen.findByRole("dialog", { name: "Your session ended" });
+    screen.getByText(/you've been signed out/);
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } });
+    fireEvent.change(screen.getByLabelText("Authentication code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await settled).toBe(true);
+    expect(sent.mock.calls.at(-1)?.[0]).toBe("/api/login");
+    expect(sent.mock.calls.at(-1)?.[1]?.body).toBe('{"password":"correct horse","totp":"123456"}');
+  });
+
+  it("offers it beside a passkey or a provider, to an account with no password too", async () => {
+    render(<ReauthDialog />);
+    act(() => void requestReauth(true, "confirm", { provider: "Nextcloud", passkey: true, password: false, what: "Adding a passkey" }));
+    await screen.findByLabelText("Authentication code");
+    expect(screen.getByText(/^Adding a passkey needs you to confirm it's you, with a passkey, through Nextcloud or with a code from your authenticator, so/)).toBeDefined();
+    expect(screen.getByText("or with a code")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  });
+});
+
 describe("ReauthDialog with a provider", () => {
   it("offers the provider and the password, and settles when the popup reports success", async () => {
     render(<ReauthDialog />);

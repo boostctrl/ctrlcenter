@@ -52,7 +52,7 @@ export async function PUT(request: NextRequest) {
   // A placeholder the form sent back stands for the stored credential (#382).
   const incoming = restoreWidgets(parsed.data, stored);
   if (widgetsChangeTarget(incoming, stored)) {
-    const recent = await requireRecentAuth(request, auth);
+    const recent = await requireRecentAuth(request, "Changing where a card reads from", auth);
     if (!recent.ok) return recent.response;
   }
   return NextResponse.json((await replaceWidgets(incoming, removed)).map(widgetForAdmin));

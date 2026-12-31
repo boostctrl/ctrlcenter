@@ -29,7 +29,12 @@ import { log, hostOf, errorReason } from "@/lib/log";
 import { requireRecentAuth } from "@/lib/reauth";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 
-const DESTRUCTIVE = new Set(["delete", "decline", "stop", "restart"]);
+const DESTRUCTIVE: Partial<Record<string, string>> = {
+  delete: "Deleting a download",
+  decline: "Declining a request",
+  stop: "Stopping a container",
+  restart: "Restarting a container",
+};
 
 // The write-action data plane for the Monitor page (#201/#202/#203, #650): one POST
 // dispatcher for every state-changing integration action. Admin-only twice over
@@ -156,8 +161,9 @@ export async function POST(request: NextRequest) {
   }
   // The destructive verbs also take a recent step-up confirmation (#366);
   // pause/resume, approve and start are reversible and pass on the session.
-  if (DESTRUCTIVE.has(body.action)) {
-    const recent = await requireRecentAuth(request);
+  const asks = DESTRUCTIVE[body.action];
+  if (asks) {
+    const recent = await requireRecentAuth(request, asks);
     if (!recent.ok) return recent.response;
   }
 

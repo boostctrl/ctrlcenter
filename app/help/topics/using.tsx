@@ -810,8 +810,11 @@ export function YourAccount() {
       </Part>
       <Part title="Confirming it's you">
         <P>
-          Some changes ask for your password again, and the authenticator
-          code when the second factor is on, such as turning two-factor authentication on or off.
+          Some changes ask you to confirm it&apos;s you, such as adding a
+          passkey or making new recovery codes: with your password or, with
+          two-factor authentication on, with a code from your authenticator
+          instead. The question says what it&apos;s for, and ten wrong codes in
+          a day sign you out.
           <ForAdmins>
             {" "}For an admin they&apos;re also editing an integration&apos;s
             address, credentials or self-signed certificate setting or
@@ -824,8 +827,8 @@ export function YourAccount() {
           Signing in counts for ten minutes; after that a{" "}
           <strong>Confirm it&apos;s you</strong> dialog asks once. If your
           account has a passkey for the address you&apos;re at,{" "}
-          <strong>Confirm with a passkey</strong> does it in one step, in
-          place of the password and the code.
+          <strong>Confirm with a passkey</strong> does it in place of the
+          password or the code.
         </P>
         <P>
           Changing your password asks for the one you have now, which counts

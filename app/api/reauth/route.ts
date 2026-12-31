@@ -1,25 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { readConfigInternal } from "@/lib/config";
-import { verifyCredentials, wrongCodeMessage } from "@/lib/credentials";
+import { checkOwnCode } from "@/lib/confirm-code";
+import { verifyCredentials } from "@/lib/credentials";
 import { clientKey, pruneRateLimit, rateLimit, refundRateLimit } from "@/lib/rate-limit";
-import {
-  PER_CLIENT_MAX_ATTEMPTS,
-  WINDOW_MS,
-  chargeWrongCode,
-  codeChecksPausedFor,
-} from "@/lib/login-throttle";
+import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS } from "@/lib/login-throttle";
 import { markReauth } from "@/lib/sessions";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { refuseWrongPassword } from "@/lib/wrong-password";
-import { CODES_LOCKED, notifySecurityEvent } from "@/lib/security-alerts";
 
-// Step-up confirmation (#366): a signed-in admin re-proves the password (and
-// the second factor when on) so the sensitive routes behind
-// requireRecentAuth let them through for the next while. Admin-only (proxy
-// prefix + session re-check), throttled per client like sign-in and counted
-// on the same shared budgets (#392), so it isn't a second place to guess the
-// password or the code.
+// Step-up confirmation (#366): someone signed in re-proves the password, or
+// with an authenticator on, its code (#915), so the sensitive routes behind
+// requireRecentAuth let them through for the next while. Throttled per client
+// like sign-in. A wrong password counts on the same shared budgets as there
+// (#392), and wrong codes end the session, so it isn't a second place to guess
+// either.
 
 export async function POST(request: NextRequest) {
   const config = await readConfigInternal();
@@ -40,44 +35,25 @@ export async function POST(request: NextRequest) {
     );
   }
   const body = await request.json().catch(() => null);
-  // No code is checked while the shared wrong-code budget is spent (#392);
-  // see the sign-in route.
-  const sentCode = typeof body?.totp === "string" && body.totp.trim() !== "";
-  if (sentCode && account.totp.enabled) {
-    const paused = codeChecksPausedFor();
-    if (paused > 0) {
-      return NextResponse.json(
-        { error: "Too many wrong codes. Try again later.", totpRequired: true },
-        { status: 429, headers: { "Retry-After": String(paused) } }
-      );
+  if (account.totp.enabled) {
+    // One step, not two (#915): the code alone. The session has the password
+    // behind it, and what a stolen one lacks is the device.
+    const checked = await checkOwnCode(request, viewer, body?.totp);
+    if (!checked.ok) {
+      if (checked.missing) refundRateLimit(throttleKey, { keepStrikes: true });
+      return checked.response;
     }
-  }
-  const result = await verifyCredentials(account, body?.password, body?.totp);
-  if (!result.ok) {
-    if (result.reason === "totp-required") {
-      // The form's second step, not a failure: its charge goes back (#392).
-      refundRateLimit(throttleKey, { keepStrikes: true });
-      return NextResponse.json(
-        { error: "Enter your authentication code", totpRequired: true },
-        { status: 401 }
-      );
-    }
+  } else if (typeof body?.password !== "string") {
+    // A code, for an authenticator turned off since on another device.
+    refundRateLimit(throttleKey, { keepStrikes: true });
+    return NextResponse.json({ error: "Enter your password", totpRequired: false }, { status: 401 });
+  } else if (!(await verifyCredentials(account, body?.password, undefined)).ok) {
     await recordSecurityEvent("reauth.fail", eventMeta(request, account.id));
-    if (result.reason === "password") {
-      // A wrong password here is a guess at the same password as sign-in, and
-      // counts on the same budgets (#392, #423).
-      const refused = await refuseWrongPassword(request, account.id);
-      if (refused) return refused;
-    } else if (chargeWrongCode()) {
-      notifySecurityEvent(await recordSecurityEvent("signin.locked", eventMeta(request, account.id), CODES_LOCKED));
-    }
-    return NextResponse.json(
-      {
-        error: result.reason === "code" ? wrongCodeMessage(account) : "Invalid password",
-        totpRequired: account.totp.enabled,
-      },
-      { status: 401 }
-    );
+    // A wrong password here is a guess at the same password as sign-in, and
+    // counts on the same budgets (#392, #423).
+    const refused = await refuseWrongPassword(request, account.id);
+    if (refused) return refused;
+    return NextResponse.json({ error: "Invalid password", totpRequired: false }, { status: 401 });
   }
   refundRateLimit(throttleKey);
   await markReauth(viewer.session.id);

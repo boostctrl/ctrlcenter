@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!account.enabled) {
     return NextResponse.json({ error: "Enable the account first: a disabled one can't sign in" }, { status: 400 });
   }
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Making a link to sign in with", config.auth);
   if (!recent.ok) return recent.response;
   const purpose = passwordConfigured(account) ? "reset" : "invite";
   const link = await createInvite(id, purpose, viewer.account.id);

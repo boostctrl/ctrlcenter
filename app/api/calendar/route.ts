@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
   }
   const there = widgets.find((w) => w.type === "calendar" && isSavedUrl(url, w.url));
   if (there) return NextResponse.json({ error: alreadyThere(there.id, boards) }, { status: 409 });
-  const recent = await requireRecentAuth(request, auth);
+  const recent = await requireRecentAuth(request, "Adding a calendar", auth);
   if (!recent.ok) return recent.response;
 
   const probe = await withoutEnvSecrets(() => probeCalendar(url));

@@ -30,7 +30,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (!viewer?.isAdmin) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Renaming a group", config.auth);
   if (!recent.ok) return recent.response;
   const { id } = await params;
   const parsed = renameSchema.safeParse(await request.json().catch(() => null));
@@ -61,7 +61,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (!viewer?.isAdmin) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Removing a group", config.auth);
   if (!recent.ok) return recent.response;
   const { id } = await params;
   try {

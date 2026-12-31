@@ -60,7 +60,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!viewer?.isAdmin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-  const recent = await requireRecentAuth(request, auth);
+  const recent = await requireRecentAuth(request, "Going back to an earlier version", auth);
   if (!recent.ok) return recent.response;
 
   const { name } = await params;

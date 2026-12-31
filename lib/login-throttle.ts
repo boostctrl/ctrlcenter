@@ -1,4 +1,4 @@
-import { peekRateLimit, rateLimit, type RateLimitResult } from "./rate-limit";
+import { peekRateLimit, rateLimit, refundRateLimit, type RateLimitResult } from "./rate-limit";
 
 // The budgets sign-in, the step-up confirmation and the password change share
 // (#158, #392). Each route also throttles per client (clientKey), which stops
@@ -14,9 +14,9 @@ export const PER_CLIENT_MAX_ATTEMPTS = 5;
 const GLOBAL_PASSWORD_KEY = "login:global";
 export const GLOBAL_MAX_ATTEMPTS = 50;
 
-// Wrong authentication codes from every address together. Only a caller who
-// has the password reaches the code check, so only such a caller can spend
-// this. Once it's spent, code checks pause for the window (longer each time,
+// Wrong authentication codes at sign-in, from every address together. Only a
+// caller who has the password reaches the code check there, so only such a
+// caller can spend this. Once it's spent, code checks pause for the window (longer each time,
 // like a client lockout) rather than letting the six digits be worked through
 // from many addresses at the password-hashing rate.
 const GLOBAL_CODE_KEY = "login:global-totp";
@@ -44,6 +44,17 @@ export function chargeWrongCode(): boolean {
   const r = rateLimit(GLOBAL_CODE_KEY, GLOBAL_CODE_MAX_ATTEMPTS, WINDOW_MS, { escalate: true });
   return r.allowed && r.remaining === 0;
 }
+
+// Wrong codes typed by somebody signed in, per session (lib/confirm-code.ts),
+// which ends at the last of them. Not sign-in's budget: a session needs no
+// password to type one, and any member's would have paused everybody's
+// sign-in. Charged before the code is looked at and given back for a right
+// one, so many sent at once get no more tries than one after another.
+export const PER_SESSION_CODE_ATTEMPTS = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const sessionCodesKey = (session: string) => `confirm:codes:${session}`;
+export const chargeSessionCode = (session: string): RateLimitResult => rateLimit(sessionCodesKey(session), PER_SESSION_CODE_ATTEMPTS, DAY_MS);
+export const refundSessionCode = (session: string): void => refundRateLimit(sessionCodesKey(session));
 
 // Seconds until code checks resume; 0 while they're running.
 export function codeChecksPausedFor(): number {

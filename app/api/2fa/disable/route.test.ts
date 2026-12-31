@@ -57,4 +57,56 @@ describe("POST /api/2fa/disable", () => {
     expect((await readConfigInternal()).auth.totp.enabled).toBe(false);
     expect(await actionsOn()).toEqual([true]);
   });
+
+  // #915: a confirmation was asked for first, by the same code, which was then
+  // refused here as used.
+  it("takes the code as the confirmation, however long ago the last one was", async () => {
+    const { activateTotp, readConfigInternal } = await import("@/lib/config");
+    const { verifySessionId } = await import("@/lib/auth");
+    const { markReauth } = await import("@/lib/sessions");
+    const { listSecurityEvents } = await import("@/lib/security-events");
+    const admin = await adminSession();
+    await activateTotp(FOUNDING_ACCOUNT_ID, "NBSWY3DPO5XXE3DE", []);
+    await markReauth((await verifySessionId(admin, (await readConfigInternal()).auth))!, 0);
+    const wrong = await route.POST(request("/api/2fa/disable", { method: "POST", session: admin, body: { code: "000000" } }));
+    expect(wrong.status).toBe(401);
+    expect(await wrong.json()).not.toHaveProperty("reauthRequired");
+    expect((await listSecurityEvents()).map((e) => e.kind)).toContain("reauth.fail");
+    expect((await disable(admin, "NBSWY3DPO5XXE3DE")).status).toBe(200);
+    expect((await readConfigInternal()).auth.totp.enabled).toBe(false);
+  });
+
+  it("stops after five wrong codes from one client", async () => {
+    const { activateTotp } = await import("@/lib/config");
+    const admin = await adminSession();
+    await activateTotp(FOUNDING_ACCOUNT_ID, "ORSXG5BAORUGKIDD", []);
+    const send = (code: string) =>
+      route.POST(request("/api/2fa/disable", { method: "POST", session: admin, body: { code }, headers: { "x-forwarded-for": "10.7.7.7" } }));
+    for (let i = 0; i < 5; i++) expect((await send("000000")).status).toBe(401);
+    expect((await send(await totpCode("ORSXG5BAORUGKIDD"))).status).toBe(429);
+  });
+
+  it("charges nothing for what's refused with no code looked at", async () => {
+    const { activateTotp, updateAccount } = await import("@/lib/config");
+    const member = await memberSession("required");
+    await activateTotp("required", "ORSXG5BAORUGKIDD", []);
+    const send = (code: string) =>
+      route.POST(request("/api/2fa/disable", { method: "POST", session: member, body: { code }, headers: { "x-forwarded-for": "10.7.7.8" } }));
+    for (let i = 0; i < 6; i++) expect((await send(" ")).status).toBeLessThan(429);
+    await updateAccount("required", { requireTwoFactor: true });
+    for (let i = 0; i < 6; i++) expect((await send("000000")).status).toBe(403);
+    await updateAccount("required", { requireTwoFactor: false });
+    expect((await send(await totpCode("ORSXG5BAORUGKIDD"))).status).toBe(200);
+  });
+
+  it("takes a recovery code", async () => {
+    const { activateTotp, readConfigInternal } = await import("@/lib/config");
+    const { hashRecoveryCodes } = await import("@/lib/recovery-codes");
+    const { findAccount } = await import("@/lib/accounts");
+    const member = await memberSession("lost-phone");
+    await activateTotp("lost-phone", "ORSXG5BAORUGKIDD", await hashRecoveryCodes(["ABCDE-FGHJK"]));
+    const res = await route.POST(request("/api/2fa/disable", { method: "POST", session: member, body: { code: "ABCDE-FGHJK" }, headers: { "x-forwarded-for": "10.7.7.9" } }));
+    expect(res.status).toBe(200);
+    expect(findAccount((await readConfigInternal()).auth, "lost-phone")?.totp.enabled).toBe(false);
+  });
 });

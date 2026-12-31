@@ -4,6 +4,7 @@ import { accountsForExport, readConfigInternal, stripAuth, stripExportSecrets } 
 import { requireRecentAuth } from "@/lib/reauth";
 import { exportOutageNotes, loadHistory } from "@/lib/status-history";
 import { exportFontFiles, exportIcons, leftOutWords } from "@/lib/uploads";
+import { notifySecurityEvent } from "@/lib/security-alerts";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { accountsOf } from "@/lib/accounts";
 import { exportAccountPrefs } from "@/lib/account-prefs";
@@ -51,9 +52,9 @@ export async function GET(request: NextRequest) {
   // takes a recent step-up confirmation.
   const withSecrets = request.nextUrl.searchParams.get("secrets") === "1";
   if (withSecrets) {
-    const recent = await requireRecentAuth(request, config.auth);
+    const recent = await requireRecentAuth(request, "Exporting with secrets", config.auth);
     if (!recent.ok) return recent.response;
-    await recordSecurityEvent("export.secrets", eventMeta(request, viewer.account.id));
+    notifySecurityEvent(await recordSecurityEvent("export.secrets", eventMeta(request, viewer.account.id)));
   }
   const left: string[] = [];
   const uploads = await exportIcons(left);

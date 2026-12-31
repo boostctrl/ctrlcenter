@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-  const recent = await requireRecentAuth(request, config.auth);
+  const recent = await requireRecentAuth(request, "Deleting an old copy of your setup", config.auth);
   if (!recent.ok) return recent.response;
 
   const { file } = parsed.data;

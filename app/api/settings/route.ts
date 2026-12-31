@@ -45,16 +45,20 @@ export async function PUT(request: NextRequest) {
   const channels = patch.alerts?.channels;
   const buttons = patch.webhooks?.buttons;
   const zone = patch.timezone !== undefined && patch.timezone !== stored.timezone;
-  if (
-    (zone && alertChannelsHoldSecurity(stored.alerts.channels).length > 0) ||
-    (channels &&
-      (alertChannelsChangeTarget(channels, stored.alerts.channels) ||
-        alertChannelsDropSecurity(channels, stored.alerts.channels) ||
-        alertChannelsDivertSecurity(channels, stored.alerts.channels) ||
-        alertChannelsRedirect(channels, stored.alerts.channels))) ||
-    (buttons && webhookButtonsChangeTarget(buttons, stored.webhooks.buttons))
-  ) {
-    const recent = await requireRecentAuth(request, auth);
+  const asks =
+    zone && alertChannelsHoldSecurity(stored.alerts.channels).length > 0
+      ? "Changing the time zone, which says when security alerts are held back,"
+      : channels &&
+          (alertChannelsChangeTarget(channels, stored.alerts.channels) ||
+            alertChannelsDropSecurity(channels, stored.alerts.channels) ||
+            alertChannelsDivertSecurity(channels, stored.alerts.channels) ||
+            alertChannelsRedirect(channels, stored.alerts.channels))
+        ? "Changing where alerts go, or whether security ones do,"
+        : buttons && webhookButtonsChangeTarget(buttons, stored.webhooks.buttons)
+          ? "Changing what a button sends, or whether it asks first,"
+          : null;
+  if (asks) {
+    const recent = await requireRecentAuth(request, asks, auth);
     if (!recent.ok) return recent.response;
   }
   const settings = await updateSettings(patch);

@@ -65,9 +65,9 @@ is the public entry point. A couple of settings matter for a safe deployment:
   especially if the portal is reachable beyond a network you fully trust.
 - Point an alert channel at somewhere you'll see it and leave its
   **Security** events on: a sign-in from a new address, a lockout, the second
-  factor or password changing, a one-time sign-in link made or used, and
-  dashboard actions turned on are sent there, and Admin → Security keeps the
-  recent activity.
+  factor or password changing, new recovery codes, a new passkey, an export
+  with secrets, a one-time sign-in link made or used, and dashboard actions
+  turned on are sent there, and Admin → Security keeps the recent activity.
 - An **invite or reset link** (Admin → Accounts & groups) lets whoever opens
   it choose that account's password, once, within 72 hours. Send it over a
   channel you trust. Its token is part of the address, so it can appear in
@@ -110,8 +110,8 @@ keep the surrounding deployment safe.
   An env-held credential is only ever sent to the URL saved for that service:
   **Test connection** against a different URL uses just what's typed in the
   form, and changing the saved one — or an API widget's request, a
-  calendar's address or an email channel's mail server — asks for your
-  password again. `${ADMIN_PASSWORD}` and `${SESSION_SECRET}` never expand.
+  calendar's address or an email channel's mail server — asks you to
+  confirm it's you. `${ADMIN_PASSWORD}` and `${SESSION_SECRET}` never expand.
   A service that redirects to another host gets an error, not the
   credential: only a redirect on the same host (or an upgrade to https)
   is followed.
@@ -185,22 +185,27 @@ keep the surrounding deployment safe.
   ends when you sign it out (or on its own after the idle timeout), and
   can't change the password, turn the second factor off, reach the stored
   credentials (the admin's forms show placeholders; reading one back, like
-  exporting them, takes the password again), change where an integration's
+  exporting them, takes a confirmation), change where an integration's
   credentials are sent, silence or redirect the Security notifications, lengthen the
   idle timeout, restore a backup, go back to an earlier version of the
-  configuration or run a destructive action without the password again. A
-  sign-in from an address not seen in a month, and a session used from an
-  address other than the one it signed in from, are announced on your
-  Security channels. The remaining exposure is what a
-  session can read in its window: the Integrations page and the integrations'
+  configuration or run a destructive action without confirming it's you: with
+  a passkey, through the provider you signed in with, or with a code from the
+  authenticator; the password does on an account with no authenticator. Ten
+  wrong codes in a day end the session. One code is enough for any of these,
+  an export with secrets included (only a new password takes the current one
+  too), so never give one to anybody who asks for it. An export with secrets
+  and a new passkey are announced on your Security channels, and so are a
+  sign-in from an address not seen in a month and a session used from an
+  address other than the one it signed in from. The remaining exposure is what
+  a session can read in its window: the Integrations page and the integrations'
   addresses. Keep secrets in environment variables where you can, and give
   each integration the least privilege its service allows (both above).
 - **Exports leave secrets out unless you ask.** `Export` writes a backup
   without integration credentials, calendar and email credentials, feed
   addresses or webhook tokens; restoring it onto the same instance keeps the
   ones stored there.
-  Ticking **Include secrets** writes them in plaintext (after confirming your
-  password), and with them each account's password hash and two-factor secret,
+  Ticking **Include secrets** writes them in plaintext (after confirming it's
+  you), and with them each account's password hash and two-factor secret,
   so a full backup can be restored elsewhere — store that file, and
   `config.yaml` itself, as you would any secret.
 - **Keep `config.yaml` private, and `config.key` more so.** The passwords,

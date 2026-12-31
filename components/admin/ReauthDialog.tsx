@@ -12,9 +12,9 @@ import { oidcFailureMessage, providerPopup } from "@/lib/oidc-messages";
 import { BACKDROP, onBackdrop } from "@/components/backdrop";
 
 // The "Confirm it's you" dialog (#366): mounted once per admin surface, it
-// collects the password (and the authenticator code when the second factor
-// is on), posts /api/reauth, and resolves the request that opened it so the
-// original call retries. An account with a passkey for this address can
+// says what it's for (#960), collects the password, or with an authenticator
+// on its code alone (#915), posts /api/reauth, and resolves the request that
+// opened it so the original call retries. An account with a passkey for this address can
 // confirm with it instead (#676), and a session from a provider there
 // (#504). Escape or Cancel resolves false.
 // Asked to sign in again, it first sees who's signed in (#1403): an admin
@@ -85,11 +85,7 @@ export default function ReauthDialog() {
             // wrong code, say), which its own answer says.
             if (same && !demoted) return resolve(false);
             open(demoted ? "demoted" : "signin");
-            if (demoted) return;
-            void fetch("/api/auth/providers")
-              .then((r) => (r.ok ? r.json() : null))
-              .then((d: { oidc?: { label?: string } | null } | null) => setProviderButton(d?.oidc?.label ?? null))
-              .catch(() => {});
+            if (!demoted) offerProvider();
           });
         })
     );
@@ -98,6 +94,14 @@ export default function ReauthDialog() {
       for (const resolve of [...waiting]) resolve(false);
     };
   }, []);
+
+  // The sign-in page's own provider, for signing in again.
+  function offerProvider() {
+    void fetch("/api/auth/providers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { oidc?: { label?: string } | null } | null) => setProviderButton(d?.oidc?.label ?? null))
+      .catch(() => {});
+  }
 
   function settle(ok: boolean) {
     pendingRef.current?.resolve(ok);
@@ -189,16 +193,27 @@ export default function ReauthDialog() {
         headers: { "Content-Type": "application/json" },
         // As whoever the page is for: without a name, it's the founding
         // admin's password that's checked.
-        body: JSON.stringify({ ...(signin && signedIn ? { username: signedIn.id } : {}), password, ...(code ? { totp: code } : {}) }),
+        body: JSON.stringify(signin ? { ...(signedIn ? { username: signedIn.id } : {}), password, ...(code ? { totp: code } : {}) } : needsCode ? { totp: code } : { password }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { error?: string; totpRequired?: boolean }
+        | { error?: string; totpRequired?: boolean; signedOut?: boolean }
         | null;
       if (res.ok) {
         settle(true);
         return;
       }
+      // So many wrong codes ended the session: from here it's a sign-in.
+      if (data?.signedOut && pendingRef.current) {
+        pendingRef.current = { ...pendingRef.current, mode: "signin", options: {} };
+        setPending(pendingRef.current);
+        setProviderButton(null);
+        offerProvider();
+      }
       if (data?.totpRequired) setNeedsCode(true);
+      // Turned off on another device since: the password is what's asked for.
+      else if (!signin && needsCode && data?.totpRequired === false) setNeedsCode(false);
+      // It works no second time, right or wrong.
+      if (data?.totpRequired) setCode("");
       setError(apiErrorMessage(data, signin ? "Couldn't sign in" : "Couldn't confirm"));
     } catch {
       setError(signin ? "Couldn't sign in" : "Couldn't confirm");
@@ -210,17 +225,23 @@ export default function ReauthDialog() {
   if (!pending) return null;
   const demoted = pending.mode === "demoted";
   const signin = pending.mode === "signin";
+  // With an authenticator, its code is what confirms, whether there's a
+  // password or not (#915); a sign-in takes both.
+  const withCode = !demoted && needsCode;
   // An account a provider made has no password to confirm with (#504).
-  const withPassword = !demoted && pending.options.password !== false;
+  const withPassword = !demoted && (signin || !needsCode) && pending.options.password !== false;
+  const typed = withPassword || withCode;
   const withPasskey = !signin && pending.options.passkey === true && webAuthn;
-  // The other ways in, named for the line under the heading: "with a
-  // passkey, through Nextcloud or with your password".
+  // The ways in, named for the line under the heading: "with a passkey,
+  // through Nextcloud or with your password".
   const ways = [
     withPasskey && "with a passkey",
     pending.options.provider && `through ${pending.options.provider}`,
-    withPassword && "with your password",
+    withCode ? "with a code from your authenticator" : withPassword && "with your password",
   ].filter((w): w is string => Boolean(w));
   const either = ways.length > 1 ? `${ways.slice(0, -1).join(", ")} or ${ways.at(-1)}` : ways[0];
+  const what = pending.options.what ?? "This change";
+  const guard = "so a session someone else got hold of can't do it.";
   // At the end of the page and in front of everything on it: what asks for it
   // can be a dialog of its own (#857).
   return createPortal(
@@ -249,11 +270,11 @@ export default function ReauthDialog() {
             ? "Your account is a member's now, so this can't be saved. What you were editing is still on the page: copy what you want to keep before you leave it."
             : signin
             ? `Sign in again to keep working. What you were editing is still here and saves once you're back in${needsCode ? "; you'll need your authenticator code too" : ""}.`
-            : withPasskey
-              ? `This change needs you to confirm it's you, ${either}, so a session someone else got hold of can't make it.`
-              : pending.options.provider
-                ? `This change needs you to sign in again${withPassword ? `, through ${pending.options.provider} or with your password` : ` through ${pending.options.provider}`}, so a session someone else got hold of can't make it.`
-                : `This change needs your password${needsCode ? " and an authenticator code" : ""} again, so a session someone else got hold of can't make it.`}
+            : withPasskey || pending.options.provider
+              ? `${what} needs you to confirm it's you, ${either}, ${guard}${withCode ? " A recovery code works too." : ""}`
+              : withCode
+                ? `${what} needs a code from your authenticator, or a recovery code, ${guard}`
+                : `${what} needs your password again, ${guard}`}
         </p>
         {withPasskey && (
           <Button type="button" autoFocus onClick={() => void viaPasskey()} disabled={busy}>
@@ -265,7 +286,7 @@ export default function ReauthDialog() {
             {providerButton}
           </Button>
         )}
-        {(providerButton || withPasskey) && withPassword && <p className="text-center text-xs text-ink-45">or with your password</p>}
+        {(providerButton || withPasskey) && typed && <p className="text-center text-xs text-ink-45">{withPassword ? "or with your password" : "or with a code"}</p>}
         {withPassword && (
         <TextField
           label="Password"
@@ -277,11 +298,12 @@ export default function ReauthDialog() {
           onChange={(e) => setPassword(e.target.value)}
         />
         )}
-        {withPassword && needsCode && (
+        {withCode && (
           <TextField
             label="Authentication code"
+            autoFocus={!withPassword && !providerButton && !withPasskey}
             required
-            inputMode="numeric"
+            // No number pad: a recovery code has letters, as at sign-in.
             autoComplete="one-time-code"
             value={code}
             onChange={(e) => setCode(e.target.value)}
@@ -289,7 +311,7 @@ export default function ReauthDialog() {
         )}
         {error && <p className="text-sm text-status-down">{error}</p>}
         <div className="flex gap-2">
-          {withPassword && (
+          {typed && (
             <Button type="submit" variant={providerButton || withPasskey ? "ghost" : undefined} disabled={busy}>
               {busy ? (signin ? "Signing in…" : "Confirming…") : signin ? "Sign in" : "Confirm"}
             </Button>
