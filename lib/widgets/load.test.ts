@@ -297,7 +297,8 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
     // past days, unless they're this month's.
     expect(await draw({ url: "" }, swap(-0.1))).toBeNull();
     expect(await draw({ url: "", homeView: "month" }, swap(-32))).toBeNull();
-    expect(await draw({ url: "", homeView: "month" }, swap(0.01))).not.toBeNull();
+    // Under way now: a moment from now can be next month's.
+    expect(await draw({ url: "", homeView: "month" }, swap(-0.01))).not.toBeNull();
   });
 
   it("leads an admin to give one an address, where it's as it was made", async () => {
