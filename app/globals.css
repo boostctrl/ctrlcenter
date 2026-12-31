@@ -2356,6 +2356,15 @@ body {
   :root:has([data-bottom-bar]) {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
+  /* And of the admin's bar along the top, going back up: a fifth of the Apps
+     page's stops were wholly under it. What's scrolled to by its own margin
+     keeps the room it had. */
+  :root:has([data-admin-bar]) {
+    scroll-padding-top: 4.25rem;
+  }
+  :root:has([data-admin-bar]) #main-content :is(.scroll-mt-20, .scroll-mt-24, [id^="settings-card-"], [id^="checklist-row-"]) {
+    scroll-margin-top: 0.75rem;
+  }
 }
 
 /* Folded groups of apps on a phone (#642) read as a list (#900): between
@@ -3947,11 +3956,11 @@ h3,
 .row-open:focus-visible {
   outline: none;
 }
-/* And on a phone the whole cell is what's scrolled clear of the bottom bar and
-   a message over it, its second line too. */
+/* And on a phone the whole cell is what's scrolled clear of the bars and a
+   message over the bottom one, its second line too. */
 @media (width < 48rem) {
   .row-open {
-    scroll-margin-bottom: 2.75rem;
+    scroll-margin-block: 1rem 2.75rem;
   }
 }
 .row-open:focus-visible::after {
