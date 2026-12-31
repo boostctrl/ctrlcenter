@@ -2486,7 +2486,8 @@ async function addBoards() {
     data: [
       ...config.widgets,
       { id: "sonarr-tile", type: "integration", integration: "sonarr-4k", view: "glance", visibility: "public" },
-      // A public API widget (#302) reading the app's own health endpoint.
+      // A public API widget (#302) reading the app's own health endpoint: a
+      // word, and the whole answer, a text longer than the card is wide.
       {
         id: "health-api",
         type: "api",
@@ -2496,7 +2497,10 @@ async function addBoards() {
         headers: [],
         body: "",
         display: "kv",
-        fields: [{ label: "Status", path: "$.status", unit: "" }],
+        fields: [
+          { label: "Status", path: "$.status", unit: "" },
+          { label: "Answer", path: "$", unit: "" },
+        ],
         max: 100,
         list: { path: "", label: "", value: "" },
         refresh: 60,

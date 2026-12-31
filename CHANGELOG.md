@@ -86,6 +86,7 @@ here.
 - **An ambient wall screen's line about the moon** no longer ends in a dot with nothing after it (#1261).
 - **Three warnings are amber, as the rest are** (#1521): a change that hasn't reached your account, in *My account*, and an Applications card whose filter finds no app. They were as gray as the words beside them.
 - **An app or a bookmark that no card shows says so** (#1521), and what to do about it: as you add it, by its *Group* in the editor, and on its row. One added with no group could be on no board, without a word.
+- **A long text on an API card stays in its card** (#1416), beside its label, at every width. It ran out under the next card, and a phone's page slid sideways.
 
 ### Security
 

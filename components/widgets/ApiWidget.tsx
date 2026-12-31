@@ -1,5 +1,5 @@
 import SectionTitle from "../SectionTitle";
-import type { ApiResult, ApiTone } from "@/lib/api-widget";
+import type { ApiResult, ApiRow, ApiTone } from "@/lib/api-widget";
 import { sayError } from "@/lib/service-errors";
 
 // The generic API widget (#302): the view the server mapped out of a JSON
@@ -30,7 +30,7 @@ export default function ApiWidget({
           // was no help (#1335). An admin's; a visitor is told less.
           <p className={`text-sm ${error ? "text-ink-70" : "text-ink-55"}`}>{error ? sayError(error) : "No data"}</p>
         ) : view.display === "stat" ? (
-          <div className="flex flex-col">
+          <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
             <span className={`text-3xl font-bold tabular-nums ${TONE[view.tone]}`}>
               {view.value}
               {view.unit && <span className="ml-1 text-base font-medium text-ink-55">{view.unit}</span>}
@@ -40,7 +40,7 @@ export default function ApiWidget({
         ) : view.display === "gauge" ? (
           <div className="flex items-center gap-4">
             <Ring ratio={view.ratio} tone={view.tone} />
-            <div className="flex flex-col">
+            <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
               <span className={`text-2xl font-bold tabular-nums ${TONE[view.tone]}`}>
                 {view.value}
                 {view.unit && <span className="ml-1 text-sm font-medium text-ink-55">{view.unit}</span>}
@@ -53,11 +53,8 @@ export default function ApiWidget({
         ) : (
           <ul className="flex flex-col divide-y divide-fg/10">
             {view.rows.map((row, i) => (
-              <li key={i} className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
-                <span className="min-w-0 truncate text-ink-70" title={row.label}>
-                  {row.label}
-                </span>
-                {row.value && <span className="shrink-0 font-medium text-ink-90 tabular-nums">{row.value}</span>}
+              <li key={i} className="py-1.5">
+                <ApiRowLine {...row} />
               </li>
             ))}
           </ul>
@@ -65,6 +62,30 @@ export default function ApiWidget({
         {view && error && <p className="text-xs text-ink-45">Showing the last good data — {error}</p>}
       </div>
     </section>
+  );
+}
+
+// Longer than this, a value is text more than a figure.
+const FIGURE = 40;
+
+// A row of a card, in its editor's Test too. A figure keeps to one line, and
+// its label gives way to it, down to about a third of the row. A text past the
+// rest of it goes on over more lines, beside a label that's whole: it ran on
+// under the next card, over its own label, and a phone's page slid sideways.
+export function ApiRowLine({ label, value }: ApiRow) {
+  const text = value.length > FIGURE;
+  return (
+    <div className="flex items-baseline gap-4 text-sm">
+      <span
+        className={`min-w-0 shrink-0 grow text-ink-70 ${text ? "[overflow-wrap:anywhere]" : "truncate"}`}
+        // Its share is its own width when that's less, by its letters.
+        style={{ flexBasis: value ? `min(${label.length + 1}ch, 35%)` : "100%" }}
+        title={text ? undefined : label}
+      >
+        {label}
+      </span>
+      {value && <span className="min-w-0 font-medium [overflow-wrap:anywhere] text-ink-90 tabular-nums">{value}</span>}
+    </div>
   );
 }
 

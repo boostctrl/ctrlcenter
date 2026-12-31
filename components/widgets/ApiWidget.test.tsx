@@ -14,3 +14,29 @@ describe("a number card that can't be read", () => {
     expect(screen.getByText("Unavailable")).toBeTruthy();
   });
 });
+
+// A text in a row ran on under the next card, over its own label, and a
+// phone's page slid sideways. What a page does with these is the smoke test's.
+describe("a card of rows", () => {
+  const long = "A backup of the whole house's photographs and documents to the drive in the gar…";
+  const rows = (value: string) => render(<ApiWidget title="Backup" result={{ view: { display: "kv", rows: [{ label: "What it copied last", value }] }, error: null }} />);
+
+  it("keeps a long text beside its label, over as many lines as it needs", () => {
+    rows(long);
+    expect(screen.getByText(long).className).toContain("min-w-0");
+    expect(screen.getByText(long).className).toContain("[overflow-wrap:anywhere]");
+    expect(screen.getByText(long).className).not.toContain("shrink-0");
+    expect(screen.getByText("What it copied last").className).not.toContain("truncate");
+  });
+
+  it("cuts a label short beside a figure, with the whole of it at hand", () => {
+    rows("1.2 TiB");
+    expect(screen.getByText("What it copied last").className).toContain("truncate");
+    expect(screen.getByTitle("What it copied last")).toBeTruthy();
+  });
+
+  it("keeps a word with no space in it in a card of one number", () => {
+    render(<ApiWidget title="Backup" result={{ view: { display: "stat", label: "Path", value: "x".repeat(79), unit: "", tone: "ok" }, error: null }} />);
+    expect(screen.getByText("x".repeat(79)).parentElement!.className).toContain("[overflow-wrap:anywhere]");
+  });
+});

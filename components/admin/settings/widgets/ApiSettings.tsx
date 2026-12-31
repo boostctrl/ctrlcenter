@@ -28,6 +28,7 @@ import {
   ToggleRow,
   controlClasses,
 } from "../../ui";
+import { ApiRowLine } from "@/components/widgets/ApiWidget";
 import { onEachBoard, type InstanceEditorProps } from "./index";
 import { fetchConfirming } from "@/components/admin/reauth";
 
@@ -410,19 +411,16 @@ function ApiTest({ widget }: { widget: Api }) {
               <ul className="flex flex-col gap-1 text-sm">
                 {"rows" in result.view ? (
                   result.view.rows.map((r, i) => (
-                    <li key={i} className="flex justify-between gap-3">
-                      <span className="truncate text-ink-70">{r.label}</span>
-                      <span className="font-medium text-ink-90">{r.value}</span>
+                    <li key={i}>
+                      <ApiRowLine {...r} />
                     </li>
                   ))
                 ) : (
-                  <li className="flex justify-between gap-3">
-                    <span className="text-ink-70">{result.view.label || "Value"}</span>
-                    <span className="font-medium text-ink-90">
-                      {result.view.value}
-                      {result.view.unit ? ` ${result.view.unit}` : ""}
-                      {result.view.tone !== "ok" ? ` (${result.view.tone})` : ""}
-                    </span>
+                  <li>
+                    <ApiRowLine
+                      label={result.view.label || "Value"}
+                      value={`${result.view.value}${result.view.unit ? ` ${result.view.unit}` : ""}${result.view.tone !== "ok" ? ` (${result.view.tone})` : ""}`}
+                    />
                   </li>
                 )}
               </ul>
