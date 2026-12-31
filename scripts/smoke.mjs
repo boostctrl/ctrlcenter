@@ -2351,14 +2351,20 @@ async function monitoringPages(ctx) {
   try {
     await page.goto(`${base}/admin/checks`);
     const apps = await (await ctx.request.get(`${base}/api/apps`)).json();
-    const rows = await page.locator("[data-check]").evaluateAll((els) => els.map((e) => e.getAttribute("data-check")));
-    if (rows.join("|") !== apps.map((a) => a.id).join("|")) say("the Monitors table doesn't list every app, in order");
     // Each state as the status phase set it up: an up app's time follows its
     // word, and a check on a closed port says why it got no answer (#666).
     const now = (id, word) => page.locator(`[data-check="${id}"] td`).last().filter({ hasText: word }).waitFor({ timeout: 15_000 });
     await now("smoke-down", /^Down\s*Connection refused$/);
     await now("smoke-up", /^Up/);
     await now("smoke-maint", /^Maintenance\s*Connection refused$/);
+    // Every app, what's wrong first and the rest in the site's order (#1479):
+    // so once the states are there, as they come after the rows.
+    const wrong = ["smoke-down", "smoke-maint", "smoke-warn"];
+    const ids = apps.map((a) => a.id);
+    const wanted = [...wrong.filter((id) => ids.includes(id)), ...ids.filter((id) => !wrong.includes(id))];
+    const listed = () => page.locator("[data-check]").evaluateAll((els) => els.map((e) => e.getAttribute("data-check")).join(", "));
+    const rows = await eventually(page, listed, (v) => v === wanted.join(", "), 15_000);
+    if (!rows.ok) say(`the Monitors table lists ${rows.state}, not ${wanted.join(", ")}`);
     // The state's detail wraps under its word instead of running past the
     // table (#748).
     const overflow = await page.locator("table:has([data-check])").evaluate((t) => t.scrollWidth - t.parentElement.clientWidth);
