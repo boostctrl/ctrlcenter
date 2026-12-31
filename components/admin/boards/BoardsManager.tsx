@@ -241,7 +241,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const [newName, setNewName] = useState<string | null>(null);
   const [template, setTemplate] = useState<BoardTemplateId>("empty");
   // What each would make here (#1294), while a board is being started.
-  const looks = newName === null ? null : templateLooks({ apps: items.apps, boards, groups: groupsState.groups, integrations: d.integrations, settings: d.settings, widgets });
+  const looks = newName === null ? null : templateLooks({ apps: items.apps, boards, bookmarks: items.bookmarks, groups: groupsState.groups, integrations: d.integrations, settings: d.settings, widgets });
   const [newTiles, setNewTiles] = useState<CardAudience>("admin");
   const [making, setMaking] = useState(false);
   // Why the last try was refused, in the form until the next.

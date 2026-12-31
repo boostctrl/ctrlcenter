@@ -79,6 +79,15 @@ describe("BoardsMenu: a new board", () => {
     expect(document.getElementById("editor-new-board-blurb")!.textContent).toContain("Its calendar has the events of the one on Home, which everyone can see already.");
   });
 
+  it("says why a new one's calendar has no events, and which cards wait to be filled in", async () => {
+    await start("Family", { ...looks, family: { cards: [{ name: "Calendar", span: 16 }, { name: "Family notes", span: 24, waits: true }, { name: "Favorites", span: 24 }], noCalendar: { why: "notForAll", on: "Home" } } });
+    const blurb = document.getElementById("editor-new-board-blurb")!;
+    expect(blurb.textContent).toContain("The calendar on Home isn't shown to everyone, as this board is");
+    expect(blurb.parentElement!.textContent).toContain("Dashed, and not on the page until there's something on it: Family notes.");
+    expect(within(blurb.parentElement!).getAllByRole("listitem").map((li) => li.className.includes("border-dashed"))).toEqual([false, true, false]);
+    expect(blurb.parentElement!.textContent).toContain("Favorites is there for whoever has pinned an app.");
+  });
+
   it("says why when the server refuses it, and stays open", async () => {
     answer = () => Response.json({ error: "This template adds 5 widgets, and there's room for 2." }, { status: 400 });
     const user = await start();

@@ -491,7 +491,8 @@ export function Boards() {
           <strong>Not on the live page</strong>, which says what it needs.
           The cards are the new board&apos;s own, so changing one changes no
           other board. A calendar that everyone can see already, and that
-          needs no sign-in, is used on Family and Office too.
+          needs no sign-in, is used on Family and Office too; without one,
+          the form says why, and theirs starts with no events.
           Integrations&apos; tiles are for admins until you choose who sees
           each one, in its settings, or for Media&apos;s all at once, under{" "}
           <strong>Who sees its tiles</strong> in the form.

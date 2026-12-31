@@ -3,7 +3,8 @@
 // Each card is a widget of its own, since a widget is shared by every board
 // it's on. Nothing here is filled in with an example: a card with nothing to
 // show yet waits in the editor, which says what it needs. Pure.
-import { BOARD_TEMPLATE_IDS, type BoardTemplateId, type TemplateLook, type TemplateLooks } from "./board-templates";
+import { BOARD_TEMPLATE_IDS, type BoardTemplateId, type NoCalendar, type TemplateLook, type TemplateLooks } from "./board-templates";
+import { isBlank } from "./board-rows";
 import { isValidTimeZone } from "./datetime";
 import type { LayoutSectionRow, PhoneRow } from "./layout";
 import { MEDIA_CARD_TYPES, mediaCardAudiences } from "./media-access";
@@ -13,7 +14,7 @@ import { STATUS_LISTED } from "./status";
 import { cardShownTo } from "./visibility";
 import { instanceLabels } from "./widgets/labels";
 
-type Site = Pick<Config, "apps" | "boards" | "groups" | "integrations" | "settings" | "widgets">;
+type Site = Pick<Config, "apps" | "boards" | "bookmarks" | "groups" | "integrations" | "settings" | "widgets">;
 type Cluster = (typeof MONITOR_GROUPS)[number];
 // `phone`: the cards a phone has first (#828), where the board's own order
 // isn't one for a phone. The rest follow the board.
@@ -130,6 +131,17 @@ function sharedCalendar(site: Site): InstanceOf<"calendar"> | undefined {
   return shownToEveryone(site, "calendar").find((c) => c.url.trim() !== "" && c.username.trim() === "" && c.password === "");
 }
 
+// Why there's none, for the form to say: a template drew a calendar and said
+// nothing, and the board then had one without an event (#1294).
+function noCalendar(site: Site): NoCalendar {
+  const addressed = (w: WidgetInstance): w is InstanceOf<"calendar"> => w.type === "calendar" && w.url.trim() !== "";
+  const open = shownToEveryone(site, "calendar").find(addressed);
+  const has = open ?? site.widgets.find(addressed);
+  if (!has) return { why: "none" };
+  const on = site.boards.find((b) => (!open || b.visibility === "public") && b.layout.sections.some((r) => r.widget === has.id && !r.hidden));
+  return { why: open ? "signsIn" : "notForAll", ...(on ? { on: boardName(on) } : {}) };
+}
+
 // The clocks everyone sees already, else three to change, the site's own
 // zone first.
 const OFFICES = [
@@ -230,9 +242,10 @@ export function templateLooks(site: Site): TemplateLooks {
     const { visibility, widgets, sections } = planBoard(template, site, (type) => `${type}-${n++}`);
     const names = instanceLabels(widgets, services);
     const tiles = widgets.filter((w) => w.type === "integration" && w.integration !== "").length;
+    const waiting = new Set(widgets.filter((w) => isBlank(w, site.apps, site.bookmarks)).map((w) => w.id));
     return {
-      cards: sections.map((r) => ({ name: names[r.widget], span: r.span })),
-      ...(from && widgets.some((w) => w.type === "calendar") ? { calendarOn: boardName(from) } : {}),
+      cards: sections.map((r) => ({ name: names[r.widget], span: r.span, ...(waiting.has(r.widget) ? { waits: true as const } : {}) })),
+      ...(widgets.some((w) => w.type === "calendar") ? (from ? { calendarOn: boardName(from) } : { noCalendar: noCalendar(site) }) : {}),
       ...(visibility === "public" && tiles > 0 ? { tiles } : {}),
     };
   };

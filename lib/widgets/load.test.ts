@@ -275,6 +275,24 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
     expect(await draw({ url: "", homeView: "month" }, swap(0.01))).not.toBeNull();
   });
 
+  it("leads an admin to give one an address, where it's as it was made", async () => {
+    const { replaceWidgets, updateSettings, stripSecrets, readConfigInternal } = await import("@/lib/config");
+    await updateSettings({ statusAnnouncements: [swap(2)] });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(["BEGIN:VCALENDAR", "END:VCALENDAR"].join("\r\n"))));
+    const setUp = async (over: Partial<InstanceOf<"calendar">>, who: "admin" | "member" = "admin") => {
+      await replaceWidgets([{ ...newInstance("calendar", "calendar-2"), ...over }]);
+      const config = stripSecrets(await readConfigInternal());
+      const widgets = [{ id: "calendar-2", type: "calendar" as const, span: 24, hidden: false }];
+      return props((await loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: who === "admin", access: asWho(who), now: new Date() })).nodes["calendar-2"])?.setUp;
+    };
+    expect(await setUp({})).toBe("/admin/boards?edit=calendar-2");
+    expect(await setUp({}, "member")).toBeUndefined();
+    // Not one that has one, nor one set up for the announcements alone.
+    expect(await setUp({ url: NOTHING_CAL })).toBeUndefined();
+    expect(await setUp({ name: "Notices" })).toBeUndefined();
+    expect(await setUp({ sources: ["notices"] })).toBeUndefined();
+  });
+
   // The stock card, never set up, was a second "Upcoming" over the calendar
   // added since, and had its holidays.
   it("leaves them to a calendar with an address on the same board", async () => {

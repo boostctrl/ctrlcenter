@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SiteLink } from "./SiteHref";
 import CardScroll from "./widgets/CardScroll";
 import AgendaList from "./AgendaList";
@@ -38,6 +39,7 @@ export default function CalendarWidget({
   hideWhenEmpty = false,
   showTitle = true,
   unreadable = false,
+  setUp,
 }: {
   // What the calendar is called, "" when it hasn't been.
   title?: string;
@@ -51,6 +53,9 @@ export default function CalendarWidget({
   // Its feed couldn't be read (#954): said in place of "No upcoming
   // events", which a quiet week keeps.
   unreadable?: boolean;
+  // Where an admin gives it an address, while it has none and is as it was made
+  // (#1294: a board made from a template had a calendar without one event).
+  setUp?: string;
   now: number;
   enabled: boolean;
   // Whether the calendar page is theirs to open (#1183).
@@ -79,6 +84,16 @@ export default function CalendarWidget({
     </SiteLink>
   );
 
+  const unset = setUp && (
+    <p className="mt-4 text-xs text-ink-60">
+      Seen by admins only: it has no events of its own until you{" "}
+      <Link href={setUp} className="accent-focus rounded-sm underline decoration-fg/25 underline-offset-4 outline-none hover:text-ink-90 hover:decoration-current">
+        give it an address
+      </Link>
+      .
+    </p>
+  );
+
   if (view === "month") {
     return (
       <section>
@@ -96,6 +111,7 @@ export default function CalendarWidget({
               </div>
             </div>
             {!quiet && <p className="mt-3 text-xs text-ink-60">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}
+            {unset}
             {late && <LateRedraw late={late} drawnAt={now} />}
           </CardScroll>
         </div>
@@ -121,6 +137,7 @@ export default function CalendarWidget({
             <CalendarWeek entries={entries} sources={sources} now={now} quiet={quiet} own={own} pageOpen={pageOpen} />
           </div>
           {missing && <p className={`text-sm text-ink-60 ${entries.length > 0 ? "mt-4" : unreadable ? "mt-2" : ""}`}>{missing}</p>}
+          {unset}
           {late && <LateRedraw late={late} drawnAt={now} />}
         </CardScroll>
       </div>

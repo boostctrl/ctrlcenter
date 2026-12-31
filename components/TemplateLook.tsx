@@ -21,6 +21,7 @@ export default function TemplateLook({
   className?: string;
 }) {
   const cards = look?.cards ?? [];
+  const waiting = [...new Set(cards.filter((c) => c.waits).map((c) => c.name))];
   return (
     <div className={`flex min-w-0 flex-col gap-2 ${className}`}>
       <p id={id} className="text-xs text-ink-55">
@@ -30,7 +31,7 @@ export default function TemplateLook({
       {cards.length > 0 && (
         <ul aria-label="The cards it makes" className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1">
           {cards.map((c, i) => (
-            <li key={i} style={{ gridColumn: `span ${c.span}` }} className="flex h-7 min-w-0 items-center rounded-md border border-fg/10 bg-fg/[0.04] px-1.5 text-xs text-ink-70">
+            <li key={i} style={{ gridColumn: `span ${c.span}` }} className={`flex h-7 min-w-0 items-center rounded-md border px-1.5 text-xs text-ink-70 ${c.waits ? "border-dashed border-fg/25" : "border-fg/10 bg-fg/[0.04]"}`}>
               <span className="truncate" title={c.name}>
                 {c.name}
               </span>
@@ -38,6 +39,8 @@ export default function TemplateLook({
           ))}
         </ul>
       )}
+      {waiting.length > 0 && <p className="text-xs text-ink-55">Dashed, and not on the page until there&apos;s something on it: {waiting.join(", ")}.</p>}
+      {template === "family" && look && <p className="text-xs text-ink-55">Favorites is there for whoever has pinned an app.</p>}
     </div>
   );
 }

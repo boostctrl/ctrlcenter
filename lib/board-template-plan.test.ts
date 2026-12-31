@@ -158,12 +158,47 @@ describe("templateLooks (#1294)", () => {
     );
     expect(looks.empty).toEqual({ cards: [] });
     expect(looks.media).toEqual({ cards: [{ name: "Plex", span: 24 }], tiles: 1 });
-    expect(looks.lab).toEqual({ cards: [{ name: "Status", span: 16 }, { name: "System stats", span: 8 }, { name: "Pi-hole", span: 24 }] });
+    expect(looks.lab).toEqual({ cards: [{ name: "Status", span: 16, waits: true }, { name: "System stats", span: 8 }, { name: "Pi-hole", span: 24 }] });
     expect([looks.family.calendarOn, looks.office.calendarOn]).toEqual(["Hall", "Hall"]);
     expect(looks.office.cards.map((c) => c.name)).toEqual(["Announcements", "Our offices", "Calendar", "Status", "Links"]);
     // Its address is the server's.
     expect(JSON.stringify(looks)).not.toContain("secret");
+    expect(looks.family.noCalendar).toBeUndefined();
     expect(templateLooks(site()).family.calendarOn).toBeUndefined();
+  });
+
+  // A household's calendar was for members: the form drew "Calendar" and said
+  // nothing, and the board had one without an event.
+  it("says why a calendar starts without the site's events, and never its address", () => {
+    const CAL = { id: "cal", type: "calendar", url: "https://cal.lan/secret.ics" };
+    const board = (id: string, over: Record<string, unknown> = {}) => ({ id, name: id === "home" ? "Hall" : "Kitchen", layout: { sections: [{ widget: "cal" }] }, ...over });
+    const why = (over: Record<string, unknown>) => {
+      const looks = templateLooks(site(over));
+      expect(JSON.stringify(looks)).not.toContain("secret");
+      expect(looks.office.noCalendar).toEqual(looks.family.noCalendar);
+      expect(looks.family.calendarOn).toBeUndefined();
+      return [looks.family.noCalendar, templateBlurb("family", true, looks.family).split("until you change that. ")[1]];
+    };
+    expect(why({ boards: [board("home")] })).toEqual([{ why: "none" }, "Its calendar has no events until you give it an address, in its settings."]);
+    const notForAll = "The calendar on Hall isn't shown to everyone, as this board is, so this board's starts without its events: give it an address in its settings.";
+    expect(why({ widgets: [{ ...CAL, visibility: "members" }], boards: [board("home")] })).toEqual([{ why: "notForAll", on: "Hall" }, notForAll]);
+    expect(why({ widgets: [CAL], boards: [board("home", { visibility: "private" })] })).toEqual([{ why: "notForAll", on: "Hall" }, notForAll]);
+    expect(why({ widgets: [{ ...CAL, username: "me", password: "p" }], boards: [board("den", { visibility: "private" }), board("home")] })).toEqual([
+      { why: "signsIn", on: "Hall" },
+      "The calendar on Hall signs in, and its password isn't copied, so this board's starts without its events: give it an address in its settings.",
+    ]);
+    expect(why({ widgets: [CAL], boards: [{ id: "home", name: "Hall", layout: { sections: [] } }] })[1]).toMatch(/^Your calendar isn't shown to everyone/);
+    // None is made on the others.
+    expect(templateLooks(site()).lab.noCalendar).toBeUndefined();
+  });
+
+  // It drew a note nobody had written, which isn't on the page.
+  it("marks the cards that wait for something to show", () => {
+    const waits = (over: Record<string, unknown>, template: BoardTemplateId) => templateLooks(site(over))[template].cards.flatMap((c) => (c.waits ? [c.name] : []));
+    expect(waits({}, "family")).toEqual(["Family notes", "Applications"]);
+    expect(waits({ apps: [app("a", "Photos")] }, "family")).toEqual(["Family notes"]);
+    expect(waits({ apps: [app("a", "Photos")] }, "office")).toEqual(["Announcements", "Links"]);
+    expect(waits({ apps: [app("a", "Photos")], bookmarks: [{ id: "b", name: "Bank", url: "https://bank.example" }] }, "office")).toEqual(["Announcements"]);
   });
 });
 

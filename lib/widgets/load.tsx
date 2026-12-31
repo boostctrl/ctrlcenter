@@ -47,6 +47,7 @@ import { appMatches, statusMatches } from "../groups";
 import {
   feedUrls,
   monitoredApps,
+  newInstance,
   type AppItem,
   type BookmarkItem,
   type InstanceOf,
@@ -142,6 +143,11 @@ function shownOf<T extends WidgetInstance["type"]>(
   );
   return ctx.instances.filter((i): i is InstanceOf<T> => i.type === type && visible.has(i.id) && cardShownTo(i, ctx.access.who));
 }
+
+// What a calendar shows beside its own as it's made: one with no address, no
+// name and these alone hasn't been set up (#1294), where one for the holidays
+// has been.
+const UNSET_SOURCES = newInstance("calendar", "calendar").sources.join();
 
 // The most of a calendar's coming events its card is made from.
 const CARD_EVENTS = 150;
@@ -243,6 +249,7 @@ const LOADERS: Loader[] = [
           {...value}
           title={title}
           named={title !== "" && addressed(cal)}
+          setUp={ctx.isAdmin && !addressed(cal) && title === "" && cal.sources.join() === UNSET_SOURCES ? `/admin/boards?edit=${encodeURIComponent(cal.id)}` : undefined}
           now={t}
           enabled
           pageOpen={ctx.access.can.has("calendarPage")}
