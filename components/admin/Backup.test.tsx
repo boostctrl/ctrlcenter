@@ -62,6 +62,8 @@ describe("Backup", () => {
     const at = new Date("2026-12-07T03:00:00Z");
     expect(backupName(at, "UTC")).toBe("ctrlcenter-config-2026-12-07.json");
     expect(backupName(at, "America/Chicago")).toBe("ctrlcenter-config-2026-12-06.json");
+    // The one to lock away says so.
+    expect(backupName(at, "UTC", true)).toBe("ctrlcenter-config-2026-12-07-with-secrets.json");
   });
 
   // #1338: what a proxy says is a page of its own, and only "Import failed"
@@ -126,7 +128,7 @@ describe("Backup", () => {
     );
     await user.click(screen.getByRole("button", { name: "Replace configuration" }));
     await waitFor(() =>
-      expect(window.sessionStorage.getItem("ctrlcenter:config-imported")).toMatch(/What was here before is at the top of Earlier versions, and in config\.yaml\.bak, with its to-do lists in todo\.bak\.$/)
+      expect(window.sessionStorage.getItem("ctrlcenter:config-imported")).toMatch(/What was here before, where the file changed it, is at the top of Earlier versions, and in config\.yaml\.bak, with its to-do lists in todo\.bak\.$/)
     );
     window.sessionStorage.clear();
   });

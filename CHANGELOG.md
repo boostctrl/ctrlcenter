@@ -141,6 +141,7 @@ here.
 - **The setup, opened again after its apps step**, says how many apps are there, and an address that's there isn't added a second time. A name in brackets after an address loses them, and alerts offer Discord, Slack and ntfy before a plain webhook.
 - **A sign-in that's refused says *Wrong username or password***, aloud to a screen reader too, with the password selected for the next try, as a wrong two-factor code is. A member's welcome no longer comes back at each sign-in once they've left it on a phone.
 - **A new announcement that ends before it starts isn't added**, with a word on its times. A maintenance window like it was, and held no alerts. *Post an incident*, under an outage, starts with the app's name and when it went down.
+- **A backup with secrets in it says so** in its file's name, and importing one says which kind it is: with its passwords and keys, or without. The two looked the same.
 
 ### Security
 

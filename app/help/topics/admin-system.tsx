@@ -291,13 +291,14 @@ export function Security() {
           the stored credentials, dashboard actions, the idle timeout, a
           sign-in provider, TrueNAS or Unraid reached over plain http, whether
           an admin could still sign in with the provider or the proxy down,
-          and what signed-out visitors can see (the apps, bookmarks, boards
-          and Media page that are for everyone), with how to keep them for
+          and what signed-out visitors can see (the apps, bookmarks, boards,
+          calendars and Media page that are for everyone), with how to keep them for
           members, and whether search engines may list a site that&apos;s
           reached from outside your network —
-          each green, amber or red with the fix. Clear the red rows before
-          putting the portal on a public port; they are also logged when the
-          server starts.
+          each green, amber or red with the fix. Before putting the portal
+          on a public port, clear the red rows and have it served over HTTPS:
+          that row is amber while everyone signs in from your own network. The
+          red ones are also logged when the server starts.
         </P>
         <P>
           An old copy of the config beside it that still holds credentials
@@ -435,7 +436,8 @@ export function Backup() {
           card that&apos;s gone from it comes back without its addresses. Tick <em>Include secrets</em>{" "}
           for a complete copy, each account&apos;s password hash and
           two-factor secret included, which may ask you to confirm it&apos;s
-          you first. Either
+          you first. Its name ends in <em>with-secrets</em>, and importing
+          either says which kind it is. Either
           way, an API widget&apos;s address and request body are included as
           written, so keep a token there in a header or a{" "}
           <Code>{"${NAME}"}</Code> reference.

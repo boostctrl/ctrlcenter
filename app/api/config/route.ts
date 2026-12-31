@@ -84,10 +84,13 @@ export async function GET(request: NextRequest) {
     ...(Object.keys(memberNotifications).length > 0 ? { memberNotifications } : {}),
     ...(discoveryIgnored.length > 0 ? { discoveryIgnored } : {}),
     ...(Object.keys(todoLists).length > 0 ? { todoLists } : {}),
+    // Which of the two kinds of file it is, for whoever imports it: they were
+    // alike until one was needed.
+    withSecrets,
   };
   return NextResponse.json(body, {
     headers: {
-      "Content-Disposition": `attachment; filename="ctrlcenter-config-${new Date().toISOString().slice(0, 10)}.json"`,
+      "Content-Disposition": `attachment; filename="ctrlcenter-config-${new Date().toISOString().slice(0, 10)}${withSecrets ? "-with-secrets" : ""}.json"`,
       // Beside the file, not in it: what it hasn't got, for the page to say.
       ...(left.length > 0 ? { "X-Left-Out": encodeURIComponent(leftOutWords(left)) } : {}),
     },

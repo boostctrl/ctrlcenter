@@ -11,15 +11,16 @@ import EarlierVersions from "./EarlierVersions";
 import ImportFrom from "./ImportFrom";
 
 // A backup's file name, dated in the given zone (the browser's by default):
-// ctrlcenter-config-2026-12-06.json.
-export function backupName(at: Date, timeZone?: string): string {
+// ctrlcenter-config-2026-12-06.json. One with secrets says so, as it's the one
+// to lock away.
+export function backupName(at: Date, timeZone?: string, secrets = false): string {
   let day: string;
   try {
     day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
   } catch {
     day = at.toISOString().slice(0, 10);
   }
-  return `ctrlcenter-config-${day}.json`;
+  return `ctrlcenter-config-${day}${secrets ? "-with-secrets" : ""}.json`;
 }
 
 // What an import brought, for the page that comes back after it (#1400): the
@@ -81,7 +82,7 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
       }
       // Dated, on the browser's clock, so one week's backup doesn't
       // overwrite the last (#787).
-      const name = backupName(new Date());
+      const name = backupName(new Date(), undefined, exportSecrets);
       downloadJson(name, await res.json());
       setExportLeft(decodeURIComponent(res.headers.get("X-Left-Out") ?? ""));
       // Said, since a download can land with no sign of it (#736).
@@ -123,11 +124,18 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
       ...(listCount > 0 ? [`what was on ${plural(listCount, "to-do list")}, in place of what's on ${listCount === 1 ? "it" : "them"} now`] : []),
     ];
     const backClause = back.length > 0 ? ` It also brings back ${back.join(" and ")}.` : "";
+    // A file from before 3.10 doesn't say.
+    const secretsClause =
+      c.withSecrets === true
+        ? " It has its passwords and keys in it."
+        : c.withSecrets === false
+          ? " It was exported without its passwords and keys: the ones stored here are kept, and what it has that isn't here will need its own entered again."
+          : "";
     const ok = await confirm({
       title: "Replace the entire configuration?",
       message:
         `This file has ${plural(appCount, "app")} and ` +
-        `${plural(bookmarkCount, "bookmark")}${titleClause}. Importing it ` +
+        `${plural(bookmarkCount, "bookmark")}${titleClause}.${secretsClause} Importing it ` +
         "replaces your entire configuration: apps, bookmarks, boards, " +
         "settings, announcements and themes. The accounts here stay as they are, and any it has that " +
         "aren't here are added. The configuration as it is now is kept first: under Earlier versions on this page, and beside " +
@@ -160,7 +168,7 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
         if (leftOut) window.sessionStorage.setItem(LEFT_KEY, leftOut);
         window.sessionStorage.setItem(
           IMPORTED_KEY,
-          `Imported ${file.name}: ${plural(appCount, "app")}, ${plural(bookmarkCount, "bookmark")} and the rest of its configuration. What was here before is at the top of Earlier versions, and in config.yaml.bak${keptLists ? ", with its to-do lists in todo.bak" : ""}.`
+          `Imported ${file.name}: ${plural(appCount, "app")}, ${plural(bookmarkCount, "bookmark")} and the rest of its configuration. What was here before, where the file changed it, is at the top of Earlier versions, and in config.yaml.bak${keptLists ? ", with its to-do lists in todo.bak" : ""}.`
         );
       } catch {
         // As above.

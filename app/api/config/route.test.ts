@@ -125,6 +125,14 @@ describe("/api/config", () => {
     expect(onDisk.settings.title).toBe("After");
   });
 
+  // The two kinds of file were alike until one was needed.
+  it("says in the file whether its secrets are in it, and keeps that out of the config", async () => {
+    const files = await Promise.all(["", "?secrets=1"].map(async (q) => (await route.GET(request(`/api/config${q}`, { session }))).json()));
+    expect(files.map((f: { withSecrets?: boolean }) => f.withSecrets)).toEqual([false, true]);
+    expect((await importConfig(files[1])).status).toBe(200);
+    expect(await fs.readFile(configPath, "utf8")).not.toContain("withSecrets");
+  });
+
   it("rejects garbage with a clear 400 and leaves the file alone", async () => {
     const res = await importConfig({ apps: "not a list" });
     expect(res.status).toBe(400);
