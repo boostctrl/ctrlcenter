@@ -249,8 +249,9 @@ export type AmbientTitle = Pick<MediaCard, "key" | "name" | "year" | "detail" | 
 // A large number with its name: an integration's headline, an API card's
 // value, a figure from the system stats. `unit` follows the value, small;
 // `detail` sits under the name. `missing`: a word that there's none, not as
-// bold as a figure.
-export type AmbientNumber = { name: string; value: string; unit?: string; detail?: string; tone?: "warn" | "critical"; detailTone?: "critical"; missing?: true };
+// bold as a figure. `outages`: what of it can't keep until its panel's turn
+// comes, which the view says under the clock (AmbientData's).
+export type AmbientNumber = { name: string; value: string; unit?: string; detail?: string; tone?: "warn" | "critical"; detailTone?: "critical"; missing?: true; outages?: string[] };
 
 // A panel read from a source that may not have answered yet: a feed's, or a
 // card of the Media page's.
@@ -332,6 +333,10 @@ export type AmbientData = {
   // the calendars" where the others have answered.
   eventsPending?: boolean;
   eventsReading?: string;
+  // What can't keep until morning, in the words of the board's own cards (a
+  // power cut, #1419): said in red under the clock, as an app that's down is
+  // by the ring, where its card's number waits for its turn.
+  outages?: string[];
   // What couldn't be read, each in a few words ("Can't read the calendar"),
   // said under the clock in place of an empty box.
   troubles: string[];
@@ -686,6 +691,8 @@ export function tileNumber(tile: {
   arc?: string;
   counts?: string;
   wrong?: string;
+  outages?: string[];
+  low?: boolean;
 }): AmbientNumber {
   // The headline in a line, plural or singular ("1 stream active" under
   // "1 streams").
@@ -700,9 +707,11 @@ export function tileNumber(tile: {
     value: tile.center,
     ...(tile.caption ? { unit: tile.caption } : {}),
     ...(detail ? { detail } : {}),
-    // A calm alert's headline is the good number (#755): not red on the wall.
-    ...(tile.alert && !tile.calm ? { tone: "critical" as const } : {}),
+    // A calm alert's headline is the good number (#755): not red on the wall,
+    // but for a battery's that's low (#1419).
+    ...(tile.alert && (tile.low || !tile.calm) ? { tone: "critical" as const } : tile.low ? { tone: "warn" as const } : {}),
     ...(good ? { detailTone: "critical" as const } : {}),
+    ...(tile.outages ? { outages: tile.outages } : {}),
   };
 }
 

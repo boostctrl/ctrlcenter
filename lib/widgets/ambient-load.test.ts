@@ -5,6 +5,8 @@ import { useScratchConfig } from "@/lib/testing/routes";
 import { integrationSchema, newInstance, type AppItem, type Settings, type WidgetInstance } from "@/lib/schema";
 import type { LayoutWidget } from "@/lib/layout";
 import { accessOf, type Permission } from "../permissions";
+import { LITE_CATALOG } from "../services/catalog";
+import { mapLiteSnapshot } from "../services/lite";
 
 // The server's half of a kiosk's ambient view (#649, #847): only the parts
 // the board shows are read, as a visitor reads them, and what they're
@@ -463,6 +465,35 @@ describe("loadAmbient", () => {
     ]);
     // The public view of the tile: counts, never a title from the service.
     expect(JSON.stringify(data)).not.toContain("private title");
+  });
+
+  // #1419: only where the board has the UPS's card, and in that card's words
+  // for whoever is looking.
+  it("says a power cut its own card has, with no UPS's name for a visitor", async () => {
+    stubSources();
+    const ups = (id: string, status: string, charge: number, left: number) => ({ "peanut.device_id": id, "ups.status": status, "battery.charge": charge, "ups.load": 20, "battery.runtime": left });
+    const answers = (...devices: object[]) =>
+      getMonitorSnapshot.mockImplementation(async (list: { id: string }[]) =>
+        list.map((i) => ({ id: i.id, type: "peanut", label: "PeaNUT", configured: true, enabled: true, urlSet: true, actionsAllowed: false, data: mapLiteSnapshot(LITE_CATALOG.peanut, { devices }), error: null, at: NOW.getTime() }))
+      );
+    const card = (visibility: "public" | "admin", id = "power-card") => ({ ...newInstance("integration", id), integration: "sonarr", visibility });
+    const read = (widgets: ReturnType<typeof card>[], over = {}) => load(widgets.map((w) => row(w.id, "integration")), { instances: widgets, ...over });
+
+    answers(ups("ups-cellar", "OB DISCHRG", 62, 860));
+    const seen = await read([card("public"), card("public", "again")]);
+    expect(seen.outages).toEqual(["1 UPS is on battery: 62% full, about 14 minutes left"]);
+    expect(JSON.stringify(seen)).not.toContain("cellar");
+    // Its number is as it was, and carries nothing of it besides.
+    expect(seen.panels).toEqual([{ kind: "numbers", id: "ambient.numbers", items: [expect.not.objectContaining({ outages: expect.anything() }), expect.anything()] }]);
+    // An admin's wall says which, as an admin's card does.
+    const admin = { access: { who: "admin" as const, can: new Set<Permission>() } };
+    expect((await read([card("public", "named")], admin)).outages).toEqual(["ups-cellar is on battery: 62% full, about 14 minutes left"]);
+    // Nor for a card that isn't theirs, nor where the board has none.
+    expect((await read([card("admin", "own")])).outages).toBeUndefined();
+    expect((await load([row("notes", "notes")])).outages).toBeUndefined();
+    // What's only worth a look isn't one, nor is a UPS that's well.
+    answers(ups("ups-cellar", "OL RB", 100, 2_400));
+    expect((await read([card("public", "well")])).outages).toBeUndefined();
   });
 
   // #1490: of the integrations a visitor has a tile of on a board, and none

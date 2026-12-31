@@ -562,6 +562,19 @@ describe("large numbers", () => {
     expect(npm.detailTone).toBeUndefined();
   });
 
+  // #1419: a battery at 12% stood in white over what was wrong, and the wall
+  // said the power was out where that panel's turn came.
+  it("draws a low battery in its color, and passes on what can't wait for its turn", () => {
+    const ups = { label: "PeaNUT", center: "12%", caption: "battery", lines: ["Load 8%"], low: true };
+    expect(tileNumber(ups)).toMatchObject({ value: "12%", tone: "warn" });
+    expect(tileNumber({ ...ups, alert: true, calm: true, wrong: "1 UPS is on battery", outages: ["1 UPS is on battery: 12% full"] })).toMatchObject({
+      tone: "critical",
+      detail: "1 UPS is on battery",
+      outages: ["1 UPS is on battery: 12% full"],
+    });
+    expect(tileNumber({ ...ups, low: undefined, alert: true, calm: true }).tone).toBeUndefined();
+  });
+
   // #883: Sonarr's read "20 this week" beside "20 grabbed or imported".
   it("doesn't say a tile's headline twice", () => {
     // What the headline counts, where the tile says, without the figure.

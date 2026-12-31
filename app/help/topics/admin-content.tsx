@@ -653,7 +653,7 @@ export function Boards() {
           itself after two minutes, and says so under the panels while it
           lasts. The Hold button keeps clear of the corners, so holding it
           never leaves the kiosk. While it&apos;s held the screen stays
-          as it is, but for the clocks and the status ring: what a calendar
+          as it is, but for the clocks, the status ring and a power cut: what a calendar
           or a feed brings meanwhile joins it when the hold is let go. With
           reduced motion, or a theme set to Still, they swap without
           sliding. On a phone nothing takes turns: everything is listed,
@@ -666,6 +666,11 @@ export function Boards() {
           and a <em>!</em> for an integration, an API card or the system
           stats. A feed with nothing in it yet isn&apos;t one that
           can&apos;t be read: it has no panel until it has a headline.
+        </P>
+        <P>
+          A power cut is said in red under the clock too, on a board with a
+          card of the PeaNUT that reads the UPS, and says no more than that
+          card does. It waits for neither a turn nor a hold.
         </P>
         <P>
           The clock is on the screen at once, and on a tablet on its side

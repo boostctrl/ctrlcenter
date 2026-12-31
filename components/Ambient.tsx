@@ -204,6 +204,9 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
   // same way. They used to wrap as they came, and huddle at the left of a
   // row of their own. On a board with little on it the clock has the first
   // row to itself upright, as wide as the screen, and they all go under it.
+  // What can't keep until morning (a power cut, #1419) waits for neither a
+  // turn nor a hold, as the status ring doesn't: it's what came last.
+  const outages = latest.outages ?? [];
   const parts = [
     data.status ? <StatusRing key="ring" apps={apps} only={data.statusApps} now={minute} timezone={timezone} timeFormat={timeFormat} /> : null,
     data.weather ? <Weather key="weather" current={forecast?.current ?? null} place={placeName(location)} units={units} /> : null,
@@ -234,8 +237,8 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
   // share its row on a tablet on its side, and where it's the page, how
   // much of the screen's height the rest takes, in hundredths of its
   // shorter side: the row under it, the favorites where there are apps to
-  // pin (with none the foot draws nothing), a line for each thing that
-  // can't be read (which is set by the clock's size there, #905: it was
+  // pin (with none the foot draws nothing), a line for each thing that's
+  // out or can't be read (which is set by the clock's size there, #905: it was
   // small print under a clock a third of the screen tall).
   // The favorites' share (--amb-pins-rest) is the stylesheet's to give
   // back where the view is marked as having none of this board's pinned:
@@ -252,7 +255,7 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
   const sizing = bare
     ? ({
         "--amb-beside": parts.length,
-        "--amb-rest": (parts.length > 0 ? 22 : 0) + (offers ? 19 : 0) + 8 * data.troubles.length,
+        "--amb-rest": (parts.length > 0 ? 22 : 0) + (offers ? 19 : 0) + 8 * (outages.length + data.troubles.length),
         "--amb-pins-rest": offers ? 19 : 0,
       } as CSSProperties)
     : undefined;
@@ -319,13 +322,27 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
           </div>
           {under.length > 0 && <div className={rows.under}>{under}</div>}
         </div>
-        {data.troubles.length > 0 && (
+        {outages.length + data.troubles.length > 0 && (
           // Said, not left as an empty box or as "nothing on": in a line of
           // their own under the clock's row, so they move nothing in it
           // (#883: under the date, they pushed the world clocks out of line).
           // As large as the world clocks, in the row's own unit (#947: on a
           // 4:3 tablet it was 20px under a 16px "Overcast").
           <ul className={`flex w-full flex-wrap gap-x-[4vmin] gap-y-[0.8vmin] ${stage ? "" : "justify-center"}`}>
+            {/* A power cut first, on a line of its own, in the words and the
+                red of an app that's down, and larger: it's what to act on. */}
+            {outages.map((outage) => (
+              <li
+                key={`out ${outage}`}
+                data-ambient-outage
+                className={`flex w-full items-baseline gap-[1vmin] text-[length:clamp(1.125rem,max(calc(3.2*var(--amb-u)),calc(2.2*var(--amb-cu))),calc(1.875rem*var(--amb-most)))] leading-tight font-semibold text-status-down ${stage ? "" : "justify-center"}`}
+              >
+                <span aria-hidden className="font-bold">
+                  !
+                </span>
+                {outage}
+              </li>
+            ))}
             {data.troubles.map((trouble) => (
               <li
                 key={trouble}

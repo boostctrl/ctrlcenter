@@ -299,6 +299,26 @@ describe("Ambient", () => {
     expect(screen.getByText("Saturday, December 5").parentElement!.contains(list)).toBe(false);
     expect(list.contains(screen.getByRole("list", { name: "World clocks" }))).toBe(false);
   });
+
+  // #1419: with the power out, the top of the screen named an app that was
+  // down, and the UPS's number waited for its panel's turn.
+  it("says a power cut in red under the clock, first, and at once", () => {
+    const cut = "1 UPS is on battery: 62% full, about 14 minutes left";
+    const said = () => [...document.querySelectorAll("[data-ambient-outage]")].map((li) => li.textContent);
+    const { rerender } = render(<Ambient data={bare({ troubles: ["Can't read the calendar"] })} apps={APPS} />);
+    expect(said()).toEqual([]);
+    const rest = () => Number(document.querySelector<HTMLElement>(".ambient")!.style.getPropertyValue("--amb-rest"));
+    const before = rest();
+    rerender(<Ambient data={bare({ troubles: ["Can't read the calendar"], outages: [cut] })} apps={APPS} />);
+    expect(said()).toEqual([`!${cut}`]);
+    const line = document.querySelector("[data-ambient-outage]")!;
+    expect(line.className).toContain("text-status-down");
+    expect(line.nextElementSibling?.textContent).toBe("!Can't read the calendar");
+    // It has room of its own where the clock is the page.
+    expect(rest()).toBeGreaterThan(before);
+    rerender(<Ambient data={bare({ troubles: ["Can't read the calendar"] })} apps={APPS} />);
+    expect(said()).toEqual([]);
+  });
 });
 
 // #905: before the view's script has measured it, the stage and the foot
@@ -1518,6 +1538,16 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     } finally {
       tall.mockRestore();
     }
+  });
+
+  it("says a power cut under a hold, as the status ring goes on", () => {
+    const five = { panels: [news, comingUp, note, numbers, { ...note, id: "more", title: "More rules" }] };
+    const { rerender } = render(<Ambient data={data(five)} apps={APPS} />);
+    fireEvent.click(screen.getByRole("button", { name: "Hold what's on show" }));
+    const shown = panels();
+    rerender(<Ambient data={data({ ...five, outages: ["1 UPS is on battery: 62% full"] })} apps={APPS} />);
+    expect(document.querySelector("[data-ambient-outage]")!.textContent).toBe("!1 UPS is on battery: 62% full");
+    expect(panels()).toEqual(shown);
   });
 
   it("doesn't let go under a hold of what waits for a turn, nor close the foot's room", async () => {

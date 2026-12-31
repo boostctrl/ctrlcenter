@@ -308,6 +308,8 @@ export async function loadAmbient({
   const lists = calendarReads.map(said);
   const news = feedReads.map(said);
   const numbersOf = new Map(numbered.map(({ w }, i) => [w.id, said(numberReads[i])?.value ?? []]));
+  // Two cards of one say it once.
+  const outages = [...new Set([...numbersOf.values()].flat().flatMap((n) => n.outages ?? []))];
 
   // The board's calendars as one, an event two of them share listed once.
   // One that hasn't answered yet is neither read nor unreadable.
@@ -433,7 +435,7 @@ export async function loadAmbient({
         numbers = { kind: "numbers", id: NUMBERS_ID, ...(title ? { title } : {}), items: [] };
         panels.push(numbers);
       } else delete numbers.title;
-      numbers.items.push(...items);
+      numbers.items.push(...items.map(({ outages: _said, ...n }) => (void _said, n)));
     }
   }
 
@@ -466,6 +468,7 @@ export async function loadAmbient({
     ...((read.length > 0 || events.length > 0) && (read.length < lists.length || extras.sources.some((s) => s.unread || s.late)) ? { eventsUnsure: true } : {}),
     // One that has never answered is still being read.
     ...(reading ? { eventsPending: true, eventsReading: reading } : {}),
+    ...(outages.length > 0 ? { outages } : {}),
     // Once each: two untitled feeds that fail both say "Can't read the news".
     troubles: [...new Set(troubles)],
     ...(late ? { late: true } : {}),
