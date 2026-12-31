@@ -467,8 +467,9 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           your wiki. Give it the page&apos;s address in the card&apos;s
           settings, on <strong>Admin → Boards &amp; widgets</strong>, and
           drag the card&apos;s lower edge while you edit the board to set how
-          tall it is. <strong>Open</strong>, over the card, opens the page by
-          itself.
+          tall it is, up to 800 pixels. On a phone it leaves some of the
+          board in sight. <strong>Open</strong>, beside its heading, opens
+          the page by itself.
         </P>
         <P>
           The page may do nothing but show itself until you tick more:{" "}
@@ -480,12 +481,20 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         <P>
           Some pages don&apos;t let themselves be shown inside another, and
           the card says so. That&apos;s set in the app itself: Grafana, for
-          one, has <code>allow_embedding</code>. Your browser opens the page,
-          not CtrlCenter, so it has to be reachable from where you are, and
-          on https if your dashboard is. A page that needs you signed in
-          stays signed in only where your browser lets it, which is mostly
-          when it shares your dashboard&apos;s domain. A kiosk&apos;s{" "}
-          <strong>Ambient view</strong> leaves the card out.
+          one, has <code>allow_embedding</code>. Your browser opens the
+          page, so it has to be reachable from where you are, and on https if
+          your dashboard is. CtrlCenter only asks it whether it can be shown.
+          A page that needs you signed in stays signed in only where your
+          browser lets it, which is mostly when it shares your
+          dashboard&apos;s domain.
+        </P>
+        <P>
+          The card shows only the address you gave it: a link to another one
+          is for <strong>Open new tabs</strong>. A page that comes light and
+          dark goes by your device, not by your dashboard&apos;s look; many
+          take one in their address, as Grafana does with{" "}
+          <code>?theme=dark</code>. A kiosk&apos;s <strong>Ambient view</strong>{" "}
+          leaves the card out.
         </P>
       </>
     ),

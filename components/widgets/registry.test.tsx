@@ -89,7 +89,7 @@ const data = {
     sensors: <SensorsWidget title="" view={{ rows: [{ name: "Front door", says: { value: "Locked" } }] }} />,
     calendar: <CalendarWidget entries={[]} now={Date.UTC(2026, 9, 11)} enabled />,
     feed: <FeedWidget feed={{ title: "News", items: [] }} titleOverride="" readingCard="news" />,
-    embed: <EmbedWidget src="/api/embed/embed?v=1" url="https://graphs.home.lan/solar" title="Solar panels" refuses={false} sentTo={null} admin={false} />,
+    embed: <EmbedWidget src="/api/embed/embed?v=1" url="https://graphs.home.lan/solar" title="Solar panels" said={{ silent: false, refuses: null, sentTo: null, blank: null }} admin={false} drawnAt={0} />,
     mediaAdded: <MediaWidget type="mediaAdded" title="Added lately" cards={[]} />,
     mediaEpisodes: <MediaWidget type="mediaEpisodes" title="This week’s episodes" cards={[]} />,
     mediaFilms: <MediaWidget type="mediaFilms" title="Films coming" cards={[]} />,

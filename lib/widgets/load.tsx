@@ -16,7 +16,7 @@ import CalendarWidget from "@/components/CalendarWidget";
 import AttentionWidget from "@/components/widgets/AttentionWidget";
 import SensorsWidget from "@/components/widgets/SensorsWidget";
 import FeedWidget from "@/components/widgets/FeedWidget";
-import EmbedWidget from "@/components/widgets/EmbedWidget";
+import EmbedWidget from "@/components/widgets/EmbedLater";
 import IntegrationCard, { IntegrationPending } from "@/components/widgets/IntegrationCard";
 import { Loading } from "@/components/kit/states";
 import MediaWidget, { MediaWidgetOff } from "@/components/widgets/MediaWidget";
@@ -389,7 +389,7 @@ const LOADERS: Loader[] = [
 
   // Another page in a frame (#1439), with a word from the server first: only
   // it can tell that a page won't be framed. One that's slow to answer is
-  // framed meanwhile, as the browser may have it sooner.
+  // framed meanwhile (null), as the browser may have it sooner.
   async (ctx) => {
     const nodes: Record<string, ReactNode> = {};
     await Promise.all(
@@ -397,15 +397,14 @@ const LOADERS: Loader[] = [
         if (!embedOrigin(w.url)) return;
         const url = w.url.trim();
         const answer = await within(askEmbed(url, ctx.origin ?? ""), BOARD_WAIT_MS);
-        const { refuses, sentTo } = answer.late ? { refuses: false, sentTo: null } : answer.value;
         nodes[w.id] = (
           <EmbedWidget
             src={`/api/embed/${encodeURIComponent(w.id)}?v=${embedVersion(w)}`}
             url={url}
             title={w.title.trim() || new URL(url).host}
-            refuses={refuses}
-            sentTo={sentTo}
+            said={answer.late ? null : answer.value}
             admin={ctx.isAdmin}
+            drawnAt={ctx.now.getTime()}
           />
         );
       })

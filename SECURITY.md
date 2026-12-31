@@ -182,8 +182,9 @@ keep the surrounding deployment safe.
   CtrlCenter's own (`/api/embed/…`), served to whoever can see the card, whose
   policy names that one address and nothing else, never a wildcard; no other
   page's policy names it. The frame is sandboxed: the page
-  can't run scripts, keep cookies or storage, send forms or open tabs until
-  the admin ticks each, and it can never move the dashboard elsewhere, open
+  can't run scripts, read or keep cookies or storage, send forms or open tabs
+  until the admin ticks each, though the browser may still send that address
+  the cookies it has for it. It can never move the dashboard elsewhere, open
   dialogs over it or save files. It gets no camera, microphone or location,
   and isn't told which board it's on. A page at the dashboard's own address
   never gets its storage, as with scripts it could act as whoever is looking.
@@ -191,7 +192,8 @@ keep the surrounding deployment safe.
   tells it their address: embed only pages you trust, and tick only what they
   need. Everyone who sees the card can read the page's address, so leave
   secrets out of it. The server asks the page once a minute at most, while
-  someone has the board open, for whether it lets itself be framed.
+  someone has the board open, for whether it lets itself be framed; where it
+  gets no answer, the browser asks that address too.
 - **Exposing the portal to the internet.** A VPN or tunnel (Tailscale,
   WireGuard, Cloudflare Tunnel) is still the smallest attack surface, but a
   public port is a supported deployment: open **Admin → Security** and

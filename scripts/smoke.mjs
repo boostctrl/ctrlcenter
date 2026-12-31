@@ -2695,11 +2695,12 @@ async function addBoards() {
       // What needs a look (#1230), for everyone.
       { id: "looks", type: "attention", title: "What needs a look", visibility: "public" },
       { id: "errands", type: "todo", title: "Errands" },
-      // Other pages in a frame (#1439): one shown, one that refuses to be,
-      // and one that sends its reader elsewhere.
+      // Other pages in a frame (#1439): one shown, one that refuses to be, one
+      // that sends its reader elsewhere, and one that doesn't answer.
       { id: "graph", type: "embed", title: "Solar panels", url: sources.page, allow: ["scripts"] },
       { id: "graph-refuses", type: "embed", title: "Refusing page", url: sources.pageRefuses, allow: ["scripts"] },
       { id: "graph-moves", type: "embed", title: "Moving page", url: sources.pageMoves, allow: ["scripts"] },
+      { id: "graph-down", type: "embed", title: "Page that's down", url: "http://127.0.0.1:9/", allow: ["scripts"] },
       // A few of Home Assistant's sensors (#1233), for everyone.
       {
         id: "house",
@@ -2757,7 +2758,7 @@ async function addBoards() {
   if (!looks.ok()) throw new Error(`placing the cards with a look failed: HTTP ${looks.status()}`);
   const frames = await ctx.request.put(`${base}/api/boards/frames/layout`, {
     headers: { Origin: base },
-    data: { sections: [{ widget: "graph", span: 12, height: 360 }, { widget: "graph-refuses", span: 6 }, { widget: "graph-moves", span: 6 }] },
+    data: { sections: [{ widget: "graph", span: 12, height: 360 }, { widget: "graph-refuses", span: 6 }, { widget: "graph-moves", span: 6 }, { widget: "graph-down", span: 6 }] },
   });
   if (!frames.ok()) throw new Error(`placing the embed cards failed: HTTP ${frames.status()}`);
   // Widgets at explicit heights on the private board (#353): a centered one,
@@ -4375,6 +4376,8 @@ async function embeddedPages() {
     await card("Refusing page").getByText("doesn't let itself be shown inside another page").waitFor({ timeout: 5_000 });
     await card("Moving page").scrollIntoViewIfNeeded();
     await card("Moving page").getByText("sends you on to").waitFor({ timeout: 15_000 });
+    await card("Page that's down").scrollIntoViewIfNeeded();
+    await card("Page that's down").getByText("doesn't answer.").waitFor({ timeout: 15_000 });
     console.log("ok    an embed card shows its page, and says when it can't");
   } catch (e) {
     await page.screenshot({ path: path.join(OUT, "embed-failed.png"), fullPage: true }).catch(() => {});

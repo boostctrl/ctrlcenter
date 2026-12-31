@@ -9,7 +9,7 @@ import type { InstanceEditorProps } from "./index";
 
 const ALLOWS: Record<EmbedAllow, { label: string; hint: string }> = {
   scripts: { label: "Run its scripts", hint: "Nearly every app needs this one to show anything." },
-  storage: { label: "Keep its cookies and settings", hint: "Most apps need it as well, and a page you sign in to can’t know you without it." },
+  storage: { label: "Keep its cookies and settings", hint: "Most apps need it as well, to remember who signed in." },
   forms: { label: "Send forms", hint: "To sign in, or search, inside the card." },
   popups: { label: "Open new tabs", hint: "For links in it that open elsewhere." },
 };
@@ -23,6 +23,9 @@ export default function EmbedSettings({ w, onChange }: InstanceEditorProps<"embe
   const typed = w.url.trim() !== "";
   const wrong = !typed ? null : isWebAddress(w.url) ? embedProblem(w.url) : addressProblem("The address", w.url);
   const own = here !== "" && embedOrigin(w.url) === here;
+  // Typed without its http(s), it's the one this dashboard can show.
+  const secure = here.startsWith("https:");
+  const full = (url: string) => (secure && !/^https?\b/i.test(url.trim()) ? withHttpScheme(url).replace(/^http:/, "https:") : withHttpScheme(url));
   return (
     <>
       <TextField label="Card title" placeholder="Solar panels" maxLength={60} value={w.title} onChange={(e) => onChange({ title: e.target.value })} />
@@ -33,10 +36,15 @@ export default function EmbedSettings({ w, onChange }: InstanceEditorProps<"embe
         maxLength={2000}
         value={w.url}
         onChange={(e) => onChange({ url: e.target.value })}
-        onBlur={() => withHttpScheme(w.url) !== w.url && onChange({ url: withHttpScheme(w.url) })}
+        onBlur={() => full(w.url) !== w.url && onChange({ url: full(w.url) })}
       />
       <p role="status" className="text-sm text-ink-70 empty:hidden">
-        {wrong ?? (typed && here.startsWith("https:") && /^http:/i.test(w.url.trim()) ? "This dashboard is on https, and a browser doesn’t show a page on http inside it. Use the page’s https address." : "")}
+        {wrong ??
+          (own
+            ? "That’s this dashboard’s own address, and its own pages aren’t shown in a card."
+            : typed && secure && /^http:/i.test(w.url.trim())
+              ? "This dashboard is on https, and a browser doesn’t show a page on http inside it. Use the page’s https address."
+              : "")}
       </p>
       <Hint>
         Each person&apos;s own browser opens it, so it has to be reachable from there. Everyone who sees the card can read this address, with any key or token in it.

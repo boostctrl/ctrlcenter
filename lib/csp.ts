@@ -46,7 +46,7 @@ export const ICON_POLICY = `${SVG_POLICY}; img-src 'self' data:`;
 export const FETCHED_POLICY = `${CLOSED}; sandbox`;
 
 // The page an embed card frames (#1439): one frame, of the one address the
-// card has, by its name. Nothing else loads in it, and only this site shows
+// card has, by its name. It reaches nothing else, and only this site shows
 // it. `origin` is embedOrigin's (lib/embed.ts), which lets through nothing a
 // policy would read as more than one address.
 export function embedPolicy(origin: string, nonce: string): string {
@@ -56,6 +56,8 @@ export function embedPolicy(origin: string, nonce: string): string {
     "form-action 'none'",
     "frame-ancestors 'self'",
     `frame-src ${origin}`,
+    // Its script asks whether the page answers, where the server got nothing.
+    `connect-src ${origin}`,
     `style-src 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
   ].join("; ");

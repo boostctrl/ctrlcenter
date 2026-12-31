@@ -3266,6 +3266,12 @@ h3,
       max-height: var(--set-height);
       flex-direction: column;
     }
+    /* And another page in a frame no taller than leaves some of the board to
+       take hold of: over the whole screen, a swipe moved that page and never
+       the board (#1439's try-out). */
+    .widget-sized[style*="--set-height"]:has(> section > [data-framed]) {
+      height: min(var(--set-height), 60svh) !important;
+    }
     /* Its favorites there are icons, which don't scroll. */
     .widget-sized[style*="--set-height"]:has(> section > .phone-favorites) {
       max-height: none;

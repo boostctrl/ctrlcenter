@@ -73,6 +73,30 @@ export function embedFollows(from: URL, to: URL): boolean {
   return to.origin === from.origin || (to.hostname === from.hostname && upgraded(from, to));
 }
 
+// What asking the page told the server (lib/embed-ask.ts), for the card.
+export type EmbedAnswer = {
+  // Nothing answered. A browser may still be answered.
+  silent: boolean;
+  // It doesn't let itself be framed; `signedOut`: its sign-in page doesn't,
+  // which someone signed in there never sees.
+  refuses: "always" | "signedOut" | null;
+  // Where it sends the server on to, when that's another address.
+  sentTo: string | null;
+  // What it sends that a frame has nothing to show for: a file to save, or an
+  // error with no page to it.
+  blank: { file: true } | { error: number } | null;
+};
+
+// What a frame shows: a page, words, pictures, a camera's too, sound and films.
+// A browser saves anything else, and a card's frame saves nothing.
+const SHOWN = /^(text\/(?!calendar|csv|vcard)|multipart\/x-mixed-replace|image\/|audio\/|video\/|application\/(json|xml|xhtml\+xml|[^;]+\+(json|xml)))/i;
+
+export function blankAnswer({ status, type, disposition, length }: { status: number; type: string | null; disposition: string | null; length: string | null }): EmbedAnswer["blank"] {
+  // One that's refused may be somebody else's to see.
+  if (status >= 400) return length === "0" && ![401, 403, 407].includes(status) ? { error: status } : null;
+  return /^\s*attachment/i.test(disposition ?? "") || (type?.trim() && !SHOWN.test(type.trim())) ? { file: true } : null;
+}
+
 // What a page's answer says about being framed.
 export type FramingHeaders = { policy: string | null; frameOptions: string | null };
 

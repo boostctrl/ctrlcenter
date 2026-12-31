@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import * as YAML from "js-yaml";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { TEST_ORIGIN, adminSession, memberSession, request, useScratchConfig } from "@/lib/testing/routes";
@@ -63,6 +64,43 @@ describe("GET /api/embed/[id]", () => {
     expect(frame.title).toBe('The "solar" <page>');
     expect(frame.sandbox).toBe("allow-scripts allow-same-origin");
     expect(frame.referrerpolicy).toBe("no-referrer");
+  });
+
+  // What it tells the card, run as the page runs it.
+  it("says what happened to its frame, and doesn't unsay it", async () => {
+    const [, script] = /<script nonce="[^"]+">([^]*?)<\/script>/.exec(await (await get("solar")).text())!;
+    const on: Record<string, (e: object) => void> = {};
+    const said: object[] = [];
+    const [parent, location, clock] = [{ postMessage: (m: { embed: object }) => said.push({ ...m.embed }) }, { origin: TEST_ORIGIN }, { now: 1 }];
+    const marks: string[] = [];
+    const asked = vi.fn(async (): Promise<void> => Promise.reject(new TypeError("no")));
+    const listen = (name: string, then: (e: object) => void) => (on[name] = then);
+    runInNewContext(script, {
+      document: { documentElement: { setAttribute: (_: string, v: string) => marks.push(v) }, addEventListener: listen },
+      parent,
+      location,
+      performance: { now: () => clock.now },
+      addEventListener: listen,
+      fetch: asked,
+      setTimeout: (then: () => void) => then(),
+      AbortController,
+    });
+    const nothing = { shown: false, up: false, over: null, to: null };
+    expect(said).toEqual([nothing]);
+    // Sent on before anything was in it. What's in it after is the browser's.
+    on.securitypolicyviolation({ effectiveDirective: "frame-src", blockedURI: "https://auth.lan" });
+    on.load({ target: { localName: "iframe" } });
+    expect(said.slice(1)).toEqual([{ ...nothing, over: "moved", to: "https://auth.lan" }]);
+    expect(marks.map((m) => JSON.parse(m))).toEqual(said);
+    // Asked to look by the card, not by the page in it, it finds nothing new.
+    on.message({ source: {}, origin: TEST_ORIGIN, data: "embed:look" });
+    expect(asked).not.toHaveBeenCalled();
+    on.message({ source: parent, origin: TEST_ORIGIN, data: "embed:look" });
+    expect(asked).toHaveBeenCalledTimes(1);
+    on.message({ source: parent, origin: TEST_ORIGIN, data: "embed:look" });
+    expect(asked).toHaveBeenCalledTimes(1);
+    await new Promise((done) => setImmediate(done));
+    expect(said).toHaveLength(2);
   });
 
   it("allows nothing that isn't ticked, and never storage at this site's own address", async () => {
