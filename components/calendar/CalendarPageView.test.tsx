@@ -628,13 +628,52 @@ describe("the sources' chips (#839)", () => {
     expect(views().getAllByRole("heading", { level: 3 })[0].closest("li")!.textContent).toContain("Nothing on.");
   });
 
+  // #1476: today has the most of what's switched off, and said nothing of it.
+  it("says what they leave out of today, in the page's header and in today's own card, in every view", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(CALENDAR_MEMORY_KEY, JSON.stringify({ hidden: ["episodes"] }));
+    render(<CalendarPageView data={page()} admin={false} />);
+    const off = "1 more from Episodes, which is switched off here.";
+    const header = screen.getByRole("heading", { level: 2, name: /Thursday, December 17, 2026/ });
+    expect(within(header.closest("section")!).getByText(off)).toBeTruthy();
+    expect(within(views().getByRole("heading", { level: 3 }).closest("section")!).getByText(off)).toBeTruthy();
+    for (const name of ["Week", "Agenda"]) {
+      await user.click(within(view()).getByRole("button", { name }));
+      expect(within(document.querySelector<HTMLElement>(`[data-day-card="${TODAY}"]`)!).getByText(off)).toBeTruthy();
+    }
+    // Where the button was, the keyboard is on the day it's under.
+    await user.click(within(document.querySelector<HTMLElement>(`[data-day-card="${TODAY}"]`)!).getByRole("button", { name: "Show it" }));
+    expect(document.activeElement).toBe(document.querySelector(`[data-day-card="${TODAY}"] [data-day-heading]`));
+    expect(screen.queryByText(/switched off here/)).toBeNull();
+  });
+
+  it("gives the header's date the keyboard, after its Show it", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(CALENDAR_MEMORY_KEY, JSON.stringify({ hidden: ["episodes"] }));
+    render(<CalendarPageView data={page()} admin={false} />);
+    const header = screen.getByRole("heading", { level: 2, name: /Thursday, December 17, 2026/ });
+    await user.click(within(header.closest("section")!).getByRole("button", { name: "Show it" }));
+    expect(document.activeElement).toBe(header);
+    expect(within(header.closest("section")!).getByText("Severance")).toBeTruthy();
+  });
+
+  it("says it of a day in the agenda with nothing else on", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(CALENDAR_MEMORY_KEY, JSON.stringify({ hidden: ["feed:family", "episodes"] }));
+    render(<CalendarPageView data={page()} admin={false} />);
+    await user.click(within(view()).getByRole("button", { name: "Agenda" }));
+    const friday = document.querySelector<HTMLElement>('[data-day-card="2026-12-18"]')!;
+    expect(friday.textContent).toContain("Nothing on among the calendars shown.1 thing from Family, which is switched off here.");
+    expect(document.querySelector(`[data-day-card="${TODAY}"]`)!.textContent).toContain("2 things from Family and Episodes, which are switched off here.");
+  });
+
   // #1476: a card has everything, and the page it opened left some out.
   it("says what they leave out of a day opened from a card, and shows it", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(CALENDAR_MEMORY_KEY, JSON.stringify({ hidden: ["episodes", "holidays", "movies"] }));
     window.history.replaceState(null, "", `/calendar?day=${TODAY}`);
     render(<CalendarPageView data={page()} admin={false} />);
-    expect(views().getByText("1 more on Thursday, December 17 from Episodes, which is switched off here.")).toBeTruthy();
+    expect(views().getByText("1 more from Episodes, which is switched off here.")).toBeTruthy();
     await user.click(views().getByRole("button", { name: "Show it" }));
     expect(views().getAllByText("Severance").length).toBeGreaterThan(0);
     expect(views().queryByText(/switched off here/)).toBeNull();

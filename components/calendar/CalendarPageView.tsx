@@ -10,7 +10,6 @@ import {
   canPage,
   clampDay,
   entriesByDay,
-  formatDay,
   isDay,
   monthStart,
   pageDay,
@@ -19,7 +18,6 @@ import {
   weekOf,
   type CalendarEntry,
   type CalendarPageData,
-  type CalendarSource,
   type CalendarViewId,
 } from "@/lib/calendar-page";
 import { buttonClasses } from "@/lib/buttons";
@@ -145,18 +143,17 @@ export default function CalendarPageView({ data: sent, admin }: { data: Calendar
     setOpened(null);
   }, []);
   const hiding = data.sources.some((s) => hidden.has(s.id));
-  const shared: CalendarShared = useMemo(
-    () => ({ data, sources, byDay, timezone, timeFormat, today, now, units, open, hiding, weatherFor }),
-    [data, sources, byDay, timezone, timeFormat, today, now, units, open, hiding, weatherFor]
+  // What the chips leave out, by its days (#1476): each says so in its own
+  // card, today's in the page's header too.
+  const leftOut = useMemo(
+    () => entriesByDay(data.entries.filter((e) => hidden.has(e.source) && sources.has(e.source)), data.sources, timezone, data.from, data.to, now),
+    [data.entries, data.sources, data.from, data.to, hidden, sources, timezone, now]
   );
-  // What the chips leave out of the day someone asked for (#1476): opened from
-  // a card on a board, which has everything, it said nothing of the rest.
-  const left = useMemo(() => {
-    if (!picked) return null;
-    const off = data.entries.filter((e) => hidden.has(e.source) && sources.has(e.source));
-    const there = entriesByDay(off, data.sources, timezone, picked, picked, now).get(picked) ?? [];
-    return there.length > 0 ? { count: there.length, from: data.sources.filter((s) => there.some((e) => e.source === s.id)) } : null;
-  }, [picked, data.entries, data.sources, hidden, sources, timezone, now]);
+  const show = useCallback((ids: readonly string[]) => remember({ ...memory, hidden: memory.hidden.filter((id) => !ids.includes(id)) }), [memory, remember]);
+  const shared: CalendarShared = useMemo(
+    () => ({ data, sources, byDay, timezone, timeFormat, today, now, units, open, hiding, leftOut, show, weatherFor }),
+    [data, sources, byDay, timezone, timeFormat, today, now, units, open, hiding, leftOut, show, weatherFor]
+  );
 
   const chosen: CalendarViewId | null = memory.view ?? (phone === null ? null : phone ? "agenda" : "month");
   // Opened on a day, from a card on a board or from the address, it has that
@@ -329,8 +326,6 @@ export default function CalendarPageView({ data: sent, admin }: { data: Calendar
         {view !== "agenda" && !canPage(view, day, 1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further than this {view}.</p>}
         {view !== "agenda" && !canPage(view, day, -1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further back than this {view}.</p>}
 
-        {picked && left && <LeftOut day={picked} count={left.count} from={left.from} onShow={() => remember({ ...memory, hidden: memory.hidden.filter((id) => !left.from.some((s) => s.id === id)) })} />}
-
         {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={pick} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day, weekStart)[0]} day={day} picked={picked} /> : <AgendaView key={day} from={day} picked={picked} />}
       </div>
     );
@@ -386,21 +381,5 @@ export default function CalendarPageView({ data: sent, admin }: { data: Calendar
       </div>
       {opened && <EntryDetails entry={opened} onClose={close} />}
     </CalendarProvider>
-  );
-}
-
-// "2 more on Thursday, December 31, from Bins, which is switched off."
-function LeftOut({ day, count, from, onShow }: { day: string; count: number; from: CalendarSource[]; onShow: () => void }) {
-  const names = from.map((s) => s.label);
-  const listed = names.length < 2 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return (
-    <p className="on-page flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-70" suppressHydrationWarning>
-      <span>
-        {count} more on {formatDay(day)} from {listed}, which {names.length === 1 ? "is" : "are"} switched off here.
-      </span>
-      <button type="button" onClick={onShow} className="font-medium text-ink-90 underline underline-offset-2 hover:text-ink-70 on-phone:min-h-11 pointer-coarse:min-h-11">
-        Show {names.length === 1 ? "it" : "them"}
-      </button>
-    </p>
   );
 }

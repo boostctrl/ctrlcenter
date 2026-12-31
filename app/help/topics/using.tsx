@@ -684,7 +684,7 @@ export function Pages() {
             <Kbd>Enter</Kbd> picks a day. Each calendar and each kind of date
             has a color and a chip: press a chip to hide it or show it
             again (on a phone, the chips fold under a <strong>Showing</strong> button).
-            A day you open says what the hidden ones have on it. Press an event for its details: its time in your own time
+            A day, today among them, says what the hidden ones have on it, and shows them again. Press an event for its details: its time in your own time
             zone, its place, its notes, with any links in them, and which calendar it&apos;s from. The
             view and what you hid are remembered in this browser, and the day
             you turned to is in the page&apos;s address, so Back comes back to

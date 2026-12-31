@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { clock, entryOver, headerEntries, entryTimeOn, sunClock, type CalendarEntry, type CalendarPageData, type CalendarSource } from "@/lib/calendar-page";
 import { type TimeFormat } from "@/lib/datetime";
 import { MOON_PHASES } from "@/lib/moon";
@@ -31,6 +32,10 @@ export type CalendarShared = {
   // Whether any source's chip is off: a day with nothing on says it's
   // nothing among those shown (`shownOnly`).
   hiding: boolean;
+  // What's on those that are off, by its days (`LeftOut`), and how to put
+  // some of them back.
+  leftOut: ReadonlyMap<string, CalendarEntry[]>;
+  show: (sources: readonly string[]) => void;
 };
 
 const Shared = createContext<CalendarShared | null>(null);
@@ -43,6 +48,42 @@ export function useCalendar(): CalendarShared {
 
 // " among the calendars shown", where a chip hides some.
 export const shownOnly = (hiding: boolean) => (hiding ? " among the calendars shown" : "");
+
+// "2 more from Family and Work, which are switched off here.": what the chips
+// leave out of a day, said in its own card (#1476), as the reader may have
+// switched them off weeks ago. `listed`: whether the card has something on
+// that day to be more than.
+export function LeftOut({ day, listed, className = "" }: { day: string; listed: boolean; className?: string }) {
+  const { data, leftOut, show } = useCalendar();
+  const out = leftOut.get(day) ?? [];
+  if (out.length === 0) return null;
+  const from = data.sources.filter((s) => out.some((e) => e.source === s.id));
+  const names = from.map((s) => s.label);
+  // The button goes with what it shows: the keyboard goes on from the day it's
+  // under, which stays where it was while the page's header grows above it. A
+  // day longer than the screen shows its name again, for whoever pressed a key.
+  const press = (e: MouseEvent<HTMLElement>) => {
+    const card = e.currentTarget.closest<HTMLElement>("[data-day-card], [data-today-card]");
+    const was = card?.getBoundingClientRect().top ?? 0;
+    flushSync(() => show(from.map((s) => s.id)));
+    if (!card) return;
+    window.scrollBy(0, card.getBoundingClientRect().top - was);
+    const heading = card.querySelector<HTMLElement>("[data-day-heading], [data-today-heading]");
+    focusStill(heading);
+    if (e.detail === 0) heading?.scrollIntoView({ block: "nearest" });
+  };
+  return (
+    <p className={`flex flex-wrap items-center gap-x-3 text-sm text-ink-60 ${className}`}>
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        {listed ? `${out.length} more` : out.length === 1 ? "1 thing" : `${out.length} things`} from {names.length < 2 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}, which{" "}
+        {names.length === 1 ? "is" : "are"} switched off here.
+      </span>
+      <button type="button" onClick={press} className="font-medium text-ink-90 underline underline-offset-2 hover:text-ink-70 on-phone:min-h-11 pointer-coarse:min-h-11">
+        Show {names.length === 1 ? "it" : "them"}
+      </button>
+    </p>
+  );
+}
 
 // Give the focus to the first element matching `selector` that's on screen
 // (until the page knows its screen it lays out a phone's views and a wider

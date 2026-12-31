@@ -7,7 +7,7 @@ import { unitSymbol, weatherCodeLabel, weatherCodeToIcon } from "@/lib/weather";
 import { SiteLink } from "@/components/SiteHref";
 import MoonGlyph from "./MoonGlyph";
 import SunGlyph from "./SunGlyph";
-import { EntryRow, PartHeading, shownOnly, useCalendar, useDegrees, useHeaderEntries, useSunTimes } from "./parts";
+import { EntryRow, LeftOut, PartHeading, shownOnly, useCalendar, useDegrees, useHeaderEntries, useSunTimes } from "./parts";
 
 // The page's header for today (#839): the date set large, what's on, and
 // the sky over the site's place: the weather, the sun's rising and setting,
@@ -41,7 +41,7 @@ export default function TodayHeader({ onSeeToday }: { onSeeToday: () => void }) 
     // longest line, the place's name, and took both cards past a phone's
     // edge instead of cutting the name short.
     <section aria-labelledby={headingId} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <div className="glass-card relative overflow-hidden p-6 lg:col-span-2">
+      <div data-today-card className="glass-card relative overflow-hidden p-6 lg:col-span-2">
         {/* A wash of the theme's accent behind the date, as the weather
             page's hero has behind the temperature. */}
         <div
@@ -53,7 +53,7 @@ export default function TodayHeader({ onSeeToday }: { onSeeToday: () => void }) 
           {/* Said as a date; drawn as a weekday over its month and a large
               numeral, "December 17" as the rest of the page writes a date,
               and the year under them. */}
-          <h2 id={headingId} className="shrink-0" aria-label={formatDay(today, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} suppressHydrationWarning>
+          <h2 id={headingId} data-today-heading tabIndex={-1} className="shrink-0" aria-label={formatDay(today, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} suppressHydrationWarning>
             <time dateTime={today} className="flex flex-col" suppressHydrationWarning>
               <span className="type-heading text-lg font-medium text-ink-70" suppressHydrationWarning>
                 {formatDay(today, { weekday: "long" })}
@@ -107,6 +107,7 @@ export default function TodayHeader({ onSeeToday }: { onSeeToday: () => void }) 
                 )}
               </div>
             )}
+            <LeftOut day={today} listed={entries.length > 0} className="mt-3" />
           </div>
         </div>
       </div>

@@ -5,7 +5,7 @@ import { useLocalePrefs } from "@/components/PrefsProvider";
 import { formatDay, weekOf } from "@/lib/calendar-page";
 import { buttonClasses } from "@/lib/buttons";
 import RainChance from "@/components/RainChance";
-import { DayForecast, EntryRow, MoonMark, TodayAbove, shownOnly, useCalendar, useHeaderEntries, useSunTimes } from "./parts";
+import { DayForecast, EntryRow, LeftOut, MoonMark, TodayAbove, shownOnly, useCalendar, useHeaderEntries, useSunTimes } from "./parts";
 
 // The week (#839): its seven days side by side on a wide screen and a
 // tablet on its side, one under another on a narrower one. Each has all
@@ -95,6 +95,7 @@ export default function WeekView({ day, picked }: { day: string; picked: string 
                 ) : (
                   <p className="px-2 py-1 text-sm text-ink-55 lg:max-xl:px-1">Nothing on{shownOnly(hiding)}.</p>
                 )}
+                <LeftOut day={d} listed={entries.length > 0} className="px-2 pt-1 lg:text-xs lg:max-xl:px-1" />
               </div>
               {/* No room for it beside the high in a column. */}
               {rain != null && <RainChance chance={rain} className="px-2 text-xs max-lg:hidden lg:max-xl:px-1" />}

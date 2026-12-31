@@ -3,7 +3,7 @@
 import { dayLength, formatDay, relativeDay } from "@/lib/calendar-page";
 import { MOON_PHASES } from "@/lib/moon";
 import MoonGlyph from "./MoonGlyph";
-import { DayForecast, EntryRow, TodayAbove, shownOnly, useCalendar, useHeaderEntries, useSunTimes } from "./parts";
+import { DayForecast, EntryRow, LeftOut, TodayAbove, shownOnly, useCalendar, useHeaderEntries, useSunTimes } from "./parts";
 
 // One day in full (#839), beside the month on a wide screen and under it on
 // a phone: everything on it, with no cut, and that date's weather, sun and
@@ -50,6 +50,7 @@ export default function DayPanel({ day, brief = false }: { day: string; brief?: 
       ) : short && above.length > 0 ? null : (
         <p className="text-sm text-ink-60">Nothing on this day{shownOnly(hiding)}.</p>
       )}
+      <LeftOut day={day} listed={all.length > 0} />
 
       <dl className="flex flex-col gap-1.5 border-t border-fg/10 pt-3 text-xs text-ink-60">
         {rain != null && (

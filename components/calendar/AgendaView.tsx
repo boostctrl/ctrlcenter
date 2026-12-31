@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { formatDay, relativeDay } from "@/lib/calendar-page";
 import { buttonClasses } from "@/lib/buttons";
-import { DayForecast, EntryRow, MoonMark, TodayAbove, shownOnly, useCalendar, useHeaderEntries } from "./parts";
+import { DayForecast, EntryRow, LeftOut, MoonMark, TodayAbove, shownOnly, useCalendar, useHeaderEntries } from "./parts";
 
 // How many days with something on the agenda lists, and how many more each
 // press of Show more adds.
@@ -89,6 +89,7 @@ export default function AgendaView({ from, picked }: { from: string; picked: str
                   <p className="px-2 pt-1 text-sm text-ink-60 md:pt-2">{d === today ? "Nothing on today" : "Nothing on"}
                     {shownOnly(hiding)}.</p>
                 )}
+                <LeftOut day={d} listed={entries.length > 0} className="px-2 pt-1" />
               </div>
             </li>
           );
