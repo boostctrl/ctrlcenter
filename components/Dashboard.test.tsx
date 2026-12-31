@@ -2101,6 +2101,21 @@ describe("a phone's own arrangement (#828)", () => {
     expect(tray.textContent).toContain("Card a");
   });
 
+  // By finger it stayed at the top of the page, where the next arrow key went.
+  it("gives a card dragged by finger the keyboard, where it is", async () => {
+    render(ui(undefined, { editing: true }));
+    const arrow = screen.getByRole("button", { name: "Phone" });
+    const card = screen.getByRole("group", { name: "Card c" });
+    const focused = vi.spyOn(card, "focus");
+    act(() => arrow.focus());
+    fireEvent.pointerDown(card, { button: 0, clientX: 0, clientY: 0, pointerType: "touch" });
+    await waitFor(() => expect(document.body.style.userSelect).toBe("none"));
+    fireEvent.pointerMove(window, { clientX: 40, clientY: 40, pointerType: "touch" });
+    fireEvent.pointerUp(window, { clientX: 40, clientY: 40, pointerType: "touch" });
+    await waitFor(() => expect(document.activeElement).toBe(card));
+    expect(focused.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
   it("leaves a board that all but fits at its top after Done, and a longer one where it was", () => {
     const scrolled = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const page = vi.spyOn(document.documentElement, "scrollHeight", "get");

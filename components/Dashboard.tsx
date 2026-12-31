@@ -347,7 +347,14 @@ export default function Dashboard({
   const EditorHeading = greets(phoneWidgets(widgets, phone)) || (isLarge && greets(widgets)) ? "h1" : "h2";
   // The editor's picture of a phone, a phone's width wide on a larger screen.
   const phoneView = editing && device === "phone";
-  // Moving cards by dragging them (#312): nothing changes until the drop.
+  // Moving cards by dragging them (#312): nothing changes until the drop. What
+  // was dragged has the keyboard then, where a finger's drag gave it none
+  // (#1313): the next arrow key took the page back to where that was.
+  const focusDropped = (its: string) =>
+    requestAnimationFrame(() => {
+      const el = gridRef.current?.querySelector<HTMLElement>(its);
+      if (!el?.contains(document.activeElement)) el?.focus({ preventScroll: true });
+    });
   const pointer = usePointerReorder({
     enabled: editing,
     gridRef,
@@ -359,8 +366,12 @@ export default function Dashboard({
     onMove: (id, from, to, area) => {
       dropAt(from, to, area);
       if (!selection.includes(id)) select(id);
+      focusDropped(`[data-widget-id="${CSS.escape(id)}"]`);
     },
-    onMoveArea: (id, _from, to) => dropAreaAt(id, to),
+    onMoveArea: (id, _from, to) => {
+      dropAreaAt(id, to);
+      focusDropped(`[data-area-id="${CSS.escape(id)}"]`);
+    },
     onHide: (id, kind) => (kind === "area" ? showOrHideArea(id, true) : showOrHide(id)),
     onPlace: (id, to, area) => placeFromTray(id, to, area),
     dragging,

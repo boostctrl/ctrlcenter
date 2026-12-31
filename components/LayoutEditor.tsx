@@ -889,18 +889,12 @@ export function WidgetFrame({
               ? `Hide the ${together} cards from the page (they move to the tray below)`
               : `Hide ${label} from the page (it moves to the tray below)`
         }
-        // In a phone's bar it takes what the row has left, and at least its first
-        // word's room, the rest of it going out of sight below that: on a narrow
-        // phone, or at large text, it put the button on a row of its own (#1313).
-        className={`${toolBtn} ${onPhone && !isLarge ? "max-w-max min-w-0 flex-[1_1_calc(2.2em+1.125rem)]" : ""}`}
+        // In a phone's bar it takes what the row has left, on two lines where that
+        // isn't room for one: on a narrow phone, or at large text, it had a row
+        // of its own (#1313).
+        className={`${toolBtn} ${onPhone && !isLarge ? "max-w-max min-w-min flex-[1_1_0%] leading-tight" : ""}`}
       >
-        {onPhone ? (
-          <span className="flex h-[1lh] flex-wrap justify-center gap-x-[0.25em] overflow-hidden">
-            <span>Hide</span> <span className="whitespace-nowrap">on phones</span>
-          </span>
-        ) : (
-          "Hide"
-        )}
+        {onPhone ? "Hide on phones" : "Hide"}
       </button>
     </FrameToolbar>
   );
