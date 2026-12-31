@@ -25,9 +25,11 @@ import {
   type ChartColor,
   type Tone,
 } from "../kit";
-import { HistoryCharts } from "../kit/timeline";
+import { MovingCharts } from "../kit/timeline";
+import { diskChart } from "./disk-chart";
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+const pct = (r: number) => `${Math.round(r * 100)}%`;
 
 // TrueNAS's page (#515), on the page kit (#508): its alerts, each pool's
 // health and how full it is, and the apps on its Docker engine (SCALE
@@ -226,16 +228,34 @@ export default function TruenasDetail({ data }: { data: TruenasDetailData }) {
         />
       </StatGrid>
 
-      <HistoryCharts
-        charts={[
+      <MovingCharts
+        charts={(history) => [
+          {
+            title: "Load average",
+            metrics: [{ key: "load", label: "Load average", color: 1, now: sys?.load?.[0] }],
+            format: (v) => v.toFixed(2),
+          },
+          {
+            // As TrueNAS's own dashboard splits it: the cache gives way.
+            title: "Memory in use",
+            metrics: [
+              { key: "services", label: "Services", color: 1, now: sys?.inUse?.services },
+              { key: "cache", label: "ZFS cache", color: 2, now: sys?.inUse?.cache },
+            ],
+            format: pct,
+          },
+          ...diskChart(
+            [...data.disks].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })).map((d) => ({ metric: d.metric, label: d.name, temperature: d.temperature })),
+            history
+          ),
           {
             title: "Fullest pool",
-            metrics: [{ key: "used", label: "Used", color: 1 }],
-            format: (r) => `${Math.round(r * 100)}%`,
+            metrics: [{ key: "used", label: "Fullest pool", color: 1, now: fullest?.usedRatio ?? undefined }],
+            format: pct,
           },
           {
             title: "Apps running",
-            metrics: [{ key: "apps", label: "Running", color: 3 }],
+            metrics: [{ key: "apps", label: "Apps running", color: 3, now: unread("apps") ? undefined : running }],
             format: count,
           },
         ]}

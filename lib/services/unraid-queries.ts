@@ -55,7 +55,15 @@ export const UNRAID_DOCUMENTS = {
   }
   metrics {
     cpu { percentTotal }
-    memory { total used percentTotal }
+    memory { total percentTotal }
+  }
+}`,
+  // How busy it is, for the lines recorded each minute (#1444): the system's
+  // own reading above has them too, with more than they need.
+  metrics: `query UnraidMetrics {
+  metrics {
+    cpu { percentTotal }
+    memory { percentTotal }
   }
 }`,
   startContainer: `mutation UnraidStartContainer($id: PrefixedID!) {

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { LITE_CATALOG, LITE_IDS } from "./services/catalog";
 import { fieldKey } from "./services/catalog/schema";
+import { diskMetric } from "./disk-metric";
 import { dayLine, historyOf, loadHistory, metricsOf, recordSnapshot, resetHistory, forgetHistory, writeSpool } from "./monitor-history";
 
 // The Monitor's recorded history (#530): readings from the snapshots, a
@@ -43,7 +44,7 @@ describe("metricsOf", () => {
     // space to chart.
     const unraid = (started: boolean) => ({ array: { started, usedRatio: started ? 0.72 : null }, containerTotals: { running: 8 } });
     expect(metricsOf("unraid", unraid(true))).toEqual({ used: 0.72, containers: 8 });
-    // Stopped, there's no reading of either: nothing is recorded.
+    // Stopped, there's no reading of either.
     expect(metricsOf("unraid", unraid(false))).toBeNull();
     // Docker not answering isn't every container down.
     expect(metricsOf("unraid", { ...unraid(true), unread: ["containers"] })).toEqual({ used: 0.72 });
@@ -144,6 +145,50 @@ describe("recording and reading back", () => {
 });
 
 // A card's small line (#1441).
+// #1444: how busy a NAS is, and how warm its disks are.
+describe("a NAS's own figures", () => {
+  const disk = (id: string, temperature: number | null) => ({ id, name: id, temperature });
+  const tower = (disks: unknown[], started = true) => ({ array: { started, usedRatio: started ? 0.72 : null }, containerTotals: { running: 8 }, disks, load: { cpu: 17.4321, memory: 33.3 } });
+
+  it("are recorded beside the array's, each disk under a name that isn't its own", () => {
+    const [warm, cool] = ["tower:WD_1", "tower:WD_2"].map(diskMetric);
+    expect(metricsOf("unraid", tower([disk("tower:WD_1", 41), disk("tower:WD_2", 34)]))).toEqual({ used: 0.72, containers: 8, cpu: 0.174, mem: 0.333, [warm]: 41, [cool]: 34 });
+    // One that's spun down gives none, and a stopped array has them all the same.
+    expect(metricsOf("unraid", tower([disk("tower:WD_1", null), disk("tower:WD_2", 34)], false))).toEqual({ cpu: 0.174, mem: 0.333, [cool]: 34 });
+    expect(warm).toMatch(/^disk-[0-9a-f]{8}$/);
+    const nas = { pools: [], apps: [], figures: { load: 2.41, memory: { services: 0.2501, cache: 0.55 }, temperatures: { [warm]: 52 } } };
+    expect(metricsOf("truenas", nas)).toEqual({ apps: 0, load: 2.41, services: 0.25, cache: 0.55, [warm]: 52 });
+    expect(metricsOf("truenas", { ...nas, figures: { load: null, memory: null, temperatures: {} } })).toEqual({ apps: 0 });
+  });
+
+  it("are of the first 48 disks as it lists them, whichever of them are awake", () => {
+    const many = (awake: (i: number) => boolean) => tower(Array.from({ length: 60 }, (_, i) => disk(`d${i}`, awake(i) ? 30 + (i % 9) : null)));
+    const recorded = (data: unknown) => {
+      recordSnapshot("tower", "unraid", data, T0);
+      return Object.keys(historyOf("tower", "hour", T0).series).filter((k) => k.startsWith("disk-"));
+    };
+    expect(recorded(many(() => true))).toEqual(Array.from({ length: 48 }, (_, i) => diskMetric(`d${i}`)));
+    expect(recorded(many((i) => i > 39))).toEqual(Array.from({ length: 8 }, (_, i) => diskMetric(`d${i + 40}`)));
+  });
+
+  // The file is written whole every five minutes.
+  it("take a few KB of the file a disk, a third of a MB at the most", async () => {
+    const day = (disks: number) => {
+      resetHistory();
+      for (let m = 24 * 60 - 1; m >= 0; m--) recordSnapshot("tower", "unraid", tower(Array.from({ length: disks }, (_, i) => disk(`d${i}`, 30 + ((i + m) % 25)))), Date.now() - m * MIN);
+      return writeSpool().then(() => fs.statSync(path.join(dir, "monitor-history.json")).size);
+    };
+    const [none, eight, most] = [await day(0), await day(8), await day(64)];
+    expect((eight - none) / 8).toBeLessThan(5 * 1024);
+    expect(most).toBeLessThan(330 * 1024);
+    // And come back from it, each to its own disk.
+    const { series } = historyOf("tower", "hour");
+    resetHistory();
+    await loadHistory();
+    expect(historyOf("tower", "hour").series).toEqual(series);
+  });
+});
+
 describe("dayLine", () => {
   const cpu = (n: number | null) => ({ fields: [{ label: "CPU", value: n === null ? null : `${n}%`, number: n }] });
   const line = () => dayLine("g", "glances", "cpu", T0);

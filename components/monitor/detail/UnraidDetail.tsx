@@ -37,8 +37,10 @@ import {
   type ChartColor,
   type Tone,
 } from "../kit";
-import { HistoryCharts } from "../kit/timeline";
+import { diskMetric } from "@/lib/disk-metric";
+import { MovingCharts } from "../kit/timeline";
 import Containers, { type ContainerAction } from "./Containers";
+import { diskChart } from "./disk-chart";
 
 // Unraid's page (#1133), on the page kit: the array and its space, the
 // parity check, each disk with its status, temperature and errors, the
@@ -48,6 +50,7 @@ import Containers, { type ContainerAction } from "./Containers";
 // Nothing is done to the VMs or the array from here.
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+const pct = (r: number) => `${Math.round(r * 100)}%`;
 const plural = (n: number, w: string) => `${grouped(n)} ${w}${n === 1 ? "" : "s"}`;
 // Kept on one line: "26h 0m" wrapped between its parts on a phone, and
 // "4.4 TB" between its figure and its unit.
@@ -57,6 +60,9 @@ const bytes = (n: number) => formatUnraidUse(n).replace(" ", NBSP);
 // "9h ago", kept together the same way.
 const since = (at: number, now: number) => ago(at, now).replace(" ", NBSP);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Unraid's percentages, as the shares they're recorded as.
+const ofHundred = (v: number | null | undefined) => (v == null ? undefined : v / 100);
 
 const VM_STATES: Record<string, { tone: Tone; label: string }> = {
   RUNNING: { tone: "up", label: "Running" },
@@ -298,16 +304,25 @@ export default function UnraidDetail({
         </Section>
       )}
 
-      <HistoryCharts
-        charts={[
+      <MovingCharts
+        charts={(history) => [
+          {
+            title: "CPU and memory",
+            metrics: [
+              { key: "cpu", label: "CPU", color: 1, now: ofHundred(sys?.cpuLoad) },
+              { key: "mem", label: "Memory", color: 2, now: ofHundred(sys?.memoryLoad) },
+            ],
+            format: pct,
+          },
+          ...diskChart(data.disks.map((d) => ({ metric: diskMetric(d.id), label: d.label, temperature: d.temperature })), history),
           {
             title: "Array used",
-            metrics: [{ key: "used", label: "Used", color: 1 }],
-            format: (r) => `${Math.round(r * 100)}%`,
+            metrics: [{ key: "used", label: "Array used", color: 1, now: a.usedRatio ?? undefined }],
+            format: pct,
           },
           {
             title: "Containers running",
-            metrics: [{ key: "containers", label: "Running", color: 3, now: runningNow }],
+            metrics: [{ key: "containers", label: "Containers running", color: 3, now: runningNow }],
             format: count,
           },
         ]}

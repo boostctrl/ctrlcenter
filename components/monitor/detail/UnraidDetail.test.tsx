@@ -65,7 +65,7 @@ const data = (over: Partial<UnraidDetailData> = {}): UnraidDetailData => ({
     { id: "v1", name: "Windows 11", state: "RUNNING", running: true },
     { id: "v2", name: "Ubuntu", state: "SHUTOFF", running: false },
   ],
-  system: { hostname: "Tower", version: "7.2.2", bootedAt: null, cpu: "", cores: 10, threads: 16, cpuLoad: 12, memory: null, memoryUsed: null },
+  system: { hostname: "Tower", version: "7.2.2", bootedAt: null, cpu: "", cores: 10, threads: 16, cpuLoad: 12, memory: null, memoryLoad: 33.3 },
   ...over,
 });
 

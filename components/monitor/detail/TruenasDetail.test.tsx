@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { MonitorIntegrationContext } from "../actions";
 import type { TruenasDetail as TruenasDetailData } from "@/lib/services/truenas";
 import TruenasDetail from "./TruenasDetail";
 
@@ -21,5 +22,34 @@ describe("TruenasDetail", () => {
     render(<TruenasDetail data={data} />);
     expect(stat("Alerts")).toBe("Alerts0None active");
     expect(screen.getByText("No apps installed.")).toBeTruthy();
+  });
+
+  // #1444. Most of its figures were read and then dropped.
+  describe("its charts", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const charts = async (series: Record<string, number[]>, over: Partial<TruenasDetailData> = {}) => {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ range: "day", at: [0, 900_000, 1_800_000], series })));
+      render(
+        <MonitorIntegrationContext.Provider value="nas">
+          <TruenasDetail data={{ ...data, ...over }} />
+        </MonitorIntegrationContext.Provider>
+      );
+      return (await screen.findAllByRole("img")).map((el) => el.getAttribute("aria-label"));
+    };
+    const disks = ["sdb", "sda"].map((name, i) => ({ name, metric: `disk-${name}`, model: "", size: null, kind: "HDD" as const, pool: null, temperature: 40 - i }));
+
+    it("are of its load, its memory and its disks, and say in words what hardly moved", async () => {
+      const said = await charts({ used: [0.9, 0.906, 0.91], apps: [5, 5, 5], load: [1, 3, 2], services: [0.2, 0.22, 0.25], cache: [0.6, 0.55, 0.5], "disk-sda": [36, 37, 38], "disk-sdb": [39, 41, 40] }, { disks });
+      expect(said).toEqual([
+        "Load average: Load average now 2.00, peak 3.00",
+        "Memory in use: Services now 25%, peak 25%; ZFS cache now 50%, peak 60%",
+        "Disk temperatures: sda now 39°C, peak 39°C; sdb now 40°C, peak 41°C",
+      ]);
+      expect(screen.getByRole("heading", { name: "Hardly moved in the last 24 hours" }).nextElementSibling?.textContent).toBe("Fullest pool90% to 91%");
+    });
+
+    it("leave out the disks of one that doesn't give their temperatures", async () => {
+      expect(await charts({ load: [1, 3, 2] }, { disks: disks.map((d) => ({ ...d, temperature: null })) })).toEqual(["Load average: Load average now 2.00, peak 3.00"]);
+    });
   });
 });

@@ -28,8 +28,9 @@ import {
   runProbe,
   type ProbeResult,
 } from "./http";
-import { METHOD_NOT_FOUND, RpcError, RpcUnavailable, openRpc, type RpcSession } from "./jsonrpc-ws";
+import { INVALID_PARAMS, METHOD_NOT_FOUND, RpcError, RpcUnavailable, openRpc, type RpcSession } from "./jsonrpc-ws";
 import { isIP } from "node:net";
+import { diskMetric } from "../disk-metric";
 import { isPlainHttp } from "../urls";
 import { log, hostOf } from "../log";
 import type { TruenasListing } from "../discovery";
@@ -85,6 +86,21 @@ export type TruenasSnapshot = {
   // The lists that couldn't be read this time and came back empty, so an
   // empty list there isn't news: the alerts hold until they're read (#540).
   unread?: ("apps" | "alerts")[];
+  // The NAS's own figures, for its page's charts (#1444): recorded, and on no
+  // card or tile. Left out where none of them could be read.
+  figures?: TruenasFigures;
+};
+
+// How busy the NAS is and how warm its disks are. Memory as shares of what it
+// has, split as TrueNAS's own dashboard splits it: what its services take, and
+// what ZFS keeps as a cache, which it gives up when something needs it.
+export type TruenasMemory = { services: number; cache: number };
+export type TruenasFigures = {
+  // The load average over a minute.
+  load: number | null;
+  memory: TruenasMemory | null;
+  // Degrees Celsius by disk (lib/disk-metric.ts), of those that gave one.
+  temperatures: Record<string, number>;
 };
 
 export const TRUENAS_POOL_CAP = 8;
@@ -394,7 +410,7 @@ async function withTruenas<T>(
 }
 
 // The snapshot's three lists, through either API.
-async function readSnapshot(src: Source): Promise<TruenasSnapshot> {
+async function readLists(src: Source): Promise<TruenasSnapshot> {
   const [poolsR, appsR, alertsR] = await Promise.allSettled([
     src.get<RawPool[]>({ method: "pool.query", rest: "/api/v2.0/pool" }),
     // Only the fields shown, and no config (it comes only when asked for);
@@ -427,8 +443,20 @@ async function readSnapshot(src: Source): Promise<TruenasSnapshot> {
   };
 }
 
+// How long the lists wait for the figures beside them: a TrueNAS slow to ask
+// its disks costs a minute of their lines, not the card.
+const FIGURES_MS = 3_000;
+
 export function getTruenasSnapshot(cfg: TruenasConfig): Promise<TruenasSnapshot> {
-  return withTruenas(cfg, readSnapshot);
+  return withTruenas(cfg, async (src) => {
+    const listing = readLists(src);
+    const reading = readFigures(src).catch(() => null);
+    const lists = await listing;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), FIGURES_MS)));
+    const figures = await Promise.race([reading, late]).finally(() => clearTimeout(timer));
+    return figures ? { ...lists, figures } : lists;
+  });
 }
 
 // --- The detail page's extras (#528): the system, each disk with its
@@ -444,9 +472,13 @@ export type TruenasSystem = {
   memory: number | null;
   // The 1, 5 and 15 minute load averages.
   load: [number, number, number] | null;
+  // Left out where TrueNAS didn't say.
+  inUse?: TruenasMemory;
 };
 export type TruenasDisk = {
   name: string;
+  // Its line in the recorded history.
+  metric: string;
   model: string;
   size: number | null;
   kind: "HDD" | "SSD" | "";
@@ -470,6 +502,8 @@ export type TruenasDetail = TruenasSnapshot & {
 export const TRUENAS_DISK_CAP = 48;
 
 type RawSystem = {
+  // The NAS's own time.
+  datetime?: { $date?: number } | null;
   version?: string;
   hostname?: string;
   model?: string;
@@ -478,7 +512,7 @@ type RawSystem = {
   physmem?: number;
   loadavg?: unknown;
 };
-type RawDisk = { name?: string; model?: string; size?: number | string; type?: string; pool?: string | null };
+type RawDisk = { name?: string; identifier?: string; model?: string; size?: number | string; type?: string; pool?: string | null };
 
 const text = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const positive = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
@@ -558,14 +592,92 @@ export function mapTruenasDisks(raw: unknown, pools: unknown, temperatures: unkn
       const kind = text(d.type).toUpperCase();
       return {
         name,
+        metric: metricOf(d),
         model: text(d.model),
         size: bytes(d.size),
         kind: kind === "HDD" || kind === "SSD" ? kind : "",
         pool: owner.get(name) ?? (text(d.pool) || null),
-        temperature: typeof t === "number" && Number.isFinite(t) && t > 0 && t < 120 ? Math.round(t) : null,
+        temperature: degrees(t),
       };
     })
     .sort((a, b) => (b.temperature ?? -1) - (a.temperature ?? -1) || a.name.localeCompare(b.name));
+}
+
+// A disk by what TrueNAS knows it by over a restart (its serial number), or by
+// its device where it says no more.
+const metricOf = (d: RawDisk) => diskMetric(text(d.identifier, 200) || (d.name as string));
+const degrees = (t: unknown): number | null => (typeof t === "number" && Number.isFinite(t) && t > 0 && t < 120 ? Math.round(t) : null);
+
+// --- The figures recorded for the page's charts (#1444) ---
+
+// Each disk's temperature, without waking one that's asleep: this is asked
+// every minute, and TrueNAS before 25.10 reads a disk to answer, asleep or
+// not, unless it's told to leave a sleeping one be. 25.10 and later keep each
+// for five minutes and have no such choice. Where the version isn't known the
+// choice is tried first, which a later one refuses as something it doesn't
+// know.
+const TEMPERATURES = { method: "disk.temperatures", rest: "/api/v2.0/disk/temperatures" };
+const posted = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function readTemperatures(src: Source, system: unknown): Promise<unknown> {
+  const plain: Call = { ...TEMPERATURES, params: [[]], init: posted({ names: [] }) };
+  const [, year, month] = /\b(\d\d)\.(\d{1,2})\b/.exec(text((system as RawSystem | null)?.version)) ?? [];
+  const version = year ? Number(year) * 100 + Number(month) : null;
+  if (version !== null && version >= 2510) return src.get(plain);
+  // TrueNAS CORE and SCALE 22.02 take the choice by itself, those since among
+  // others.
+  const powermode = "STANDBY";
+  const [choice, body] = version !== null && version < 2212 ? [powermode, { powermode }] : [{ powermode }, { options: { powermode } }];
+  return src.get({ ...TEMPERATURES, params: [[], choice], init: posted({ names: [], ...body }) }).catch((e: unknown) => {
+    if (version === null && e instanceof RpcError && e.code === INVALID_PARAMS) return src.get(plain);
+    throw e;
+  });
+}
+
+// Its memory over the last minute, from the readings TrueNAS keeps for its own
+// reports: system.info has only how much there is. As of the NAS's own clock,
+// which needn't agree with this one. TrueNAS before 25.04 counts it otherwise,
+// and has no such reading here.
+function readMemory(src: Source, system: unknown): Promise<unknown> {
+  const now = (system as RawSystem | null)?.datetime?.$date;
+  if (typeof now !== "number") return Promise.resolve(null);
+  const graphs = [{ name: "memory" }, { name: "arcsize" }];
+  const query = { start: Math.floor(now / 1000) - 60 };
+  return src.get({ method: "reporting.netdata_get_data", params: [graphs, query], rest: "/api/v2.0/reporting/netdata_get_data", init: posted({ graphs, query }) });
+}
+
+type RawGraph = { name?: unknown; legend?: unknown; data?: unknown };
+
+// Exported for the unit tests: the two reports' last readings as shares of the
+// memory there is, `total`. Null without all three.
+export function mapTruenasMemory(raw: unknown, total: number | null): TruenasMemory | null {
+  const last = (name: string, column: string): number | null => {
+    const graph = (Array.isArray(raw) ? (raw as (RawGraph | null)[]) : []).find((g) => g?.name === name);
+    const at = Array.isArray(graph?.legend) ? graph.legend.indexOf(column) : -1;
+    if (at < 0 || !Array.isArray(graph?.data)) return null;
+    // Oldest first, and a reading not taken yet is 0.
+    return graph.data.map((row: unknown) => (Array.isArray(row) ? bytes(row[at]) : null)).findLast((v) => v !== null && v > 0) ?? null;
+  };
+  const available = last("memory", "available");
+  const cache = last("arcsize", "size");
+  if (total === null || available === null || cache === null) return null;
+  const share = (n: number) => Math.min(1, Math.max(0, n / total));
+  return { services: share(total - available - cache), cache: share(cache) };
+}
+
+// What the card's reading takes along, each best effort.
+async function readFigures(src: Source): Promise<TruenasFigures | null> {
+  const quiet = (p: Promise<unknown>) => p.catch(() => null);
+  const listing = quiet(src.get({ method: "disk.query", params: [[], { select: ["name", "identifier"], limit: TRUENAS_DISK_CAP }], rest: `/api/v2.0/disk?limit=${TRUENAS_DISK_CAP}` }));
+  const raw = await quiet(src.get({ method: "system.info", rest: "/api/v2.0/system/info" }));
+  const [disks, temperatures, reports] = await Promise.all([listing, quiet(readTemperatures(src, raw)), quiet(readMemory(src, raw))]);
+  const system = mapTruenasSystem(raw);
+  const warm = mapTruenasDisks(disks, null, temperatures).filter((d) => d.temperature !== null);
+  const figures: TruenasFigures = {
+    load: system?.load?.[0] ?? null,
+    memory: mapTruenasMemory(reports, system?.memory ?? null),
+    temperatures: Object.fromEntries(warm.map((d) => [d.metric, d.temperature as number])),
+  };
+  return figures.load === null && figures.memory === null && warm.length === 0 ? null : figures;
 }
 
 // The detail read: the snapshot, plus the system, disks and each pool's
@@ -573,22 +685,21 @@ export function mapTruenasDisks(raw: unknown, pools: unknown, temperatures: unkn
 // One session for all of it.
 export function getTruenasDetail(cfg: TruenasConfig): Promise<TruenasDetail> {
   return withTruenas(cfg, async (src) => {
-    const quiet = <T,>(c: Call) => src.get<T>(c).catch(() => null);
-    const [snapshot, system, pools, disks, temperatures] = await Promise.all([
-      readSnapshot(src),
-      quiet<unknown>({ method: "system.info", rest: "/api/v2.0/system/info" }),
-      quiet<unknown>({ method: "pool.query", rest: "/api/v2.0/pool" }),
-      quiet<unknown>({ method: "disk.query", params: [[], { limit: TRUENAS_DISK_CAP }], rest: `/api/v2.0/disk?limit=${TRUENAS_DISK_CAP}` }),
-      quiet<unknown>({
-        method: "disk.temperatures",
-        params: [[]],
-        rest: "/api/v2.0/disk/temperatures",
-        init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names: [] }) },
-      }),
+    const quiet = (p: Promise<unknown>) => p.catch(() => null);
+    const asking = quiet(src.get({ method: "system.info", rest: "/api/v2.0/system/info" }));
+    const [snapshot, raw, pools, disks, temperatures, reports] = await Promise.all([
+      readLists(src),
+      asking,
+      quiet(src.get({ method: "pool.query", rest: "/api/v2.0/pool" })),
+      quiet(src.get({ method: "disk.query", params: [[], { limit: TRUENAS_DISK_CAP }], rest: `/api/v2.0/disk?limit=${TRUENAS_DISK_CAP}` })),
+      quiet(asking.then((system) => readTemperatures(src, system))),
+      quiet(asking.then((system) => readMemory(src, system))),
     ]);
+    const system = mapTruenasSystem(raw);
+    const inUse = mapTruenasMemory(reports, system?.memory ?? null);
     return {
       ...snapshot,
-      system: mapTruenasSystem(system),
+      system: system && inUse ? { ...system, inUse } : system,
       disks: mapTruenasDisks(disks, pools, temperatures),
       poolDetail: mapTruenasPoolDetail(pools),
     };

@@ -480,6 +480,14 @@ export function Integrations() {
           top show their trend. Point at a chart, or focus it and use the
           arrow keys, to read any moment.
         </P>
+        <P>
+          TrueNAS&apos;s and Unraid&apos;s pages chart how busy the NAS is, its
+          memory in use and its disks&apos; temperatures, the five that ran
+          hottest where there are more. A disk that&apos;s asleep is left
+          asleep, so its line stops until something else wakes it. A NAS
+          that doesn&apos;t say one of these has no chart of it, as TrueNAS
+          before 25.04 doesn&apos;t its memory in use.
+        </P>
       </Part>
       <Part title="TrueNAS">
         <ol className={STEPS_CLASS}>

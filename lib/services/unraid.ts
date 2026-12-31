@@ -152,7 +152,14 @@ export type UnraidSnapshot = {
   // The names of the VMs that crashed (#1482); left out where the VMs couldn't
   // be read, as with the VM Manager off.
   crashed?: string[];
+  // How busy it is, for its page's charts (#1444): recorded, and on no card or
+  // tile. Left out where it couldn't be read.
+  load?: UnraidLoad;
 };
+
+// Percent, 0..100: of the processor, and of the memory something is using,
+// what's kept only as a cache aside.
+export type UnraidLoad = { cpu: number | null; memory: number | null };
 
 // The parts read apart from the array, each of which a key may be refused.
 export type UnraidPart = "containers" | "notifications" | "parity" | "vms" | "system";
@@ -168,7 +175,8 @@ export type UnraidSystem = {
   // Percent, 0..100.
   cpuLoad: number | null;
   memory: number | null;
-  memoryUsed: number | null;
+  // As cpuLoad.
+  memoryLoad: number | null;
 };
 export type UnraidDetail = UnraidSnapshot & {
   // Null when they couldn't be read: the VM Manager off, or the key.
@@ -215,6 +223,7 @@ const PART: Record<UnraidDocument, string> = {
   notifications: "read the notifications",
   vms: "read the VMs",
   system: "read the system's details",
+  metrics: "read the system's details",
   startContainer: "start containers",
   stopContainer: "stop containers",
   restartContainer: "restart containers",
@@ -613,13 +622,12 @@ export function mapUnraidSystem(raw: unknown): UnraidSystem | null {
   const os = (r.info?.os ?? {}) as Record<string, unknown>;
   const core = ((r.info?.versions as Record<string, unknown> | undefined)?.core ?? {}) as Record<string, unknown>;
   const cpu = (r.info?.cpu ?? {}) as Record<string, unknown>;
-  const load = ((r.metrics?.cpu ?? {}) as Record<string, unknown>).percentTotal;
+  const load = mapUnraidLoad(raw);
   const memory = (r.metrics?.memory ?? {}) as Record<string, unknown>;
   const positive = (v: unknown) => {
     const n = num(v);
     return n !== null && n > 0 ? n : null;
   };
-  const percent = num(load);
   return {
     hostname: text(os.hostname, 80),
     version: text(core.unraid, 40),
@@ -627,10 +635,20 @@ export function mapUnraidSystem(raw: unknown): UnraidSystem | null {
     cpu: text(cpu.brand, 80),
     cores: positive(cpu.cores),
     threads: positive(cpu.threads),
-    cpuLoad: percent !== null && percent >= 0 ? Math.min(100, percent) : null,
+    cpuLoad: load.cpu,
     memory: positive(memory.total),
-    memoryUsed: positive(memory.used),
+    memoryLoad: load.memory,
   };
+}
+
+// Exported for the unit tests.
+export function mapUnraidLoad(raw: unknown): UnraidLoad {
+  const metrics = (raw && typeof raw === "object" ? (raw as { metrics?: unknown }).metrics : null) as Record<string, unknown> | null;
+  const percent = (part: string) => {
+    const n = num((metrics?.[part] as Record<string, unknown> | null | undefined)?.percentTotal);
+    return n !== null && n >= 0 ? Math.min(100, n) : null;
+  };
+  return { cpu: percent("cpu"), memory: percent("memory") };
 }
 
 // --- The reads ---
@@ -678,7 +696,8 @@ function refusals(parts: Partial<Record<UnraidPart, PromiseSettledResult<unknown
 }
 
 export async function getUnraidSnapshot(cfg: UnraidConfig): Promise<UnraidSnapshot> {
-  return (await readParts(cfg)).snapshot;
+  const [{ snapshot }, load] = await Promise.all([readParts(cfg), graphql(cfg, "metrics").then(mapUnraidLoad, () => null)]);
+  return load && (load.cpu !== null || load.memory !== null) ? { ...snapshot, load } : snapshot;
 }
 
 // The containers alone: what the command palette offers to start, stop
@@ -715,7 +734,7 @@ export function unraidDetailFrom(snapshot: UnraidSnapshot, last: UnraidDetail | 
   return {
     ...snapshot,
     vms: last?.vms ?? null,
-    system: last?.system ? { ...last.system, cpuLoad: null, memoryUsed: null } : null,
+    system: last?.system ? { ...last.system, cpuLoad: null, memoryLoad: null } : null,
     ...(!last || last.vms || last.vmsEarlier ? { vmsEarlier: true as const } : {}),
     ...(Object.keys(refused).length > 0 ? { refused } : {}),
   };

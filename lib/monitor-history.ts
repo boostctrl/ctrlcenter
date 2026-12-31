@@ -15,6 +15,9 @@ import type { LiteSnapshot } from "./services/lite";
 import { isLiteId } from "./services/catalog";
 import { fieldKey } from "./services/catalog/schema";
 import { clusterUse } from "./services/proxmox-health";
+import type { TruenasFigures } from "./services/truenas";
+import type { UnraidDisk, UnraidLoad } from "./services/unraid";
+import { diskMetric } from "./disk-metric";
 import { globalSingleton } from "./singleton";
 import { MAX_INTEGRATIONS } from "./schema/integrations";
 import { log, errorReason } from "./log";
@@ -25,8 +28,12 @@ const FILE_NAME = "monitor-history.json";
 // How often the spool is rewritten while readings come in.
 const SPOOL_EVERY_MS = 5 * MINUTE;
 // The metrics a reading may hold, and the integrations kept: a config of
-// hundreds can't grow the spool without bound.
+// hundreds can't grow the spool without bound. A NAS's disks come on top, each
+// a metric (#1444): the first 48 as it lists them, so the same ones from one
+// reading to the next, and an array before the pools beside it. A day of one is
+// some 4 KB of the spool and 12 KB of memory: 200 KB and 560 KB at the most.
 const MAX_METRICS = 8;
+export const MAX_DISKS = 48;
 
 export type Reading = { at: number; values: Record<string, number> };
 type Series = { type: ServiceId; readings: Reading[] };
@@ -46,6 +53,9 @@ const state = globalSingleton<State>("__ctrlcenterMonitorHistory", () => ({
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+// A share, 0..1, to a tenth of a percent: a chart draws no finer, and in full it
+// took more of the spool than two disks.
+const share = (v: number | null | undefined): number | undefined => (finite(v) ? Number(v.toFixed(3)) : undefined);
 
 // The numbers worth charting for each type, from its tile snapshot. A type
 // whose numbers barely move within a day (Sonarr, Radarr) records nothing. A
@@ -92,22 +102,38 @@ export function metricsOf(type: ServiceId, data: unknown): Record<string, number
       const pools = Array.isArray(d.pools) ? (d.pools as Record<string, unknown>[]) : [];
       const ratios = pools.map((p) => p.usedRatio).filter(finite);
       const apps = Array.isArray(d.apps) ? (d.apps as Record<string, unknown>[]) : [];
+      // How busy it is, its memory by what it's for, and each disk's
+      // temperature (#1444).
+      const { load, memory, temperatures } = (d.figures ?? {}) as Partial<TruenasFigures>;
       return pick({
         used: ratios.length ? Math.max(...ratios) : undefined,
         // An app list that didn't come back isn't every app stopped.
         apps: Array.isArray(d.unread) && d.unread.includes("apps") ? undefined : apps.filter((a) => a.running === true).length,
+        load,
+        services: share(memory?.services),
+        cache: share(memory?.cache),
+        ...Object.fromEntries(Object.entries(temperatures ?? {}).slice(0, MAX_DISKS)),
       });
     }
     case "unraid": {
       // How full the array is and the containers running, while it's
       // started: stopped, there's no reading of either (Docker runs only
-      // with it), and nothing is recorded. Nor the containers while Docker
-      // doesn't answer.
+      // with it). Nor of the containers while Docker doesn't answer. How busy
+      // it is, and each disk's temperature, but for one that's spun down, it
+      // has either way (#1444).
       const array = d.array as Record<string, unknown> | undefined;
-      if (array?.started !== true) return null;
       const totals = d.containerTotals as Record<string, unknown> | undefined;
       const docker = !(Array.isArray(d.unread) && d.unread.includes("containers"));
-      return pick({ used: array.usedRatio, containers: docker ? totals?.running : undefined });
+      const started = array?.started === true;
+      const { cpu, memory } = (d.load ?? {}) as Partial<UnraidLoad>;
+      const disks = (Array.isArray(d.disks) ? (d.disks as UnraidDisk[]) : []).slice(0, MAX_DISKS);
+      return pick({
+        used: started ? array.usedRatio : undefined,
+        containers: started && docker ? totals?.running : undefined,
+        cpu: share(finite(cpu) ? cpu / 100 : null),
+        mem: share(finite(memory) ? memory / 100 : null),
+        ...Object.fromEntries(disks.map((x) => [diskMetric(x.id), x.temperature])),
+      });
     }
     case "proxmox": {
       // The cluster's CPU and memory in use, as shares across the nodes
@@ -138,7 +164,7 @@ export function metricsOf(type: ServiceId, data: unknown): Record<string, number
 export function recordSnapshot(id: string, type: ServiceId, data: unknown, at = Date.now()): void {
   const values = metricsOf(type, data);
   if (!values) return;
-  const kept = Object.fromEntries(Object.entries(values).slice(0, MAX_METRICS));
+  const kept = Object.fromEntries(Object.entries(values).slice(0, MAX_METRICS + MAX_DISKS));
   let series = state.series.get(id);
   if (!series || series.type !== type) {
     if (!series && state.series.size >= MAX_INTEGRATIONS) return;
@@ -192,7 +218,8 @@ export function historyOf(id: string, range: HistoryRange, now = Date.now()): Hi
       if (i >= 0 && i < count) buckets[i].push(v);
     }
     const last = buckets.findLastIndex((b) => b.length > 0);
-    series[key] = buckets.map((b, i) => (b.length === 0 ? null : i === last ? b[b.length - 1] : sum(b) / b.length));
+    // To six digits, as the spool has them: an average of fifteen took twenty.
+    series[key] = buckets.map((b, i) => (b.length === 0 ? null : i === last ? b[b.length - 1] : Number((sum(b) / b.length).toPrecision(6))));
   }
   return { range, at, series };
 }

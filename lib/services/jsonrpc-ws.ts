@@ -13,9 +13,10 @@
 import { SERVICE_MAX_BYTES, SERVICE_TIMEOUT_MS, ServiceError } from "./http";
 import { CONNECTION_CLOSED, CONNECTION_LOST, NOT_JSON, SESSION_CLOSED, TIMED_OUT } from "../service-errors";
 
-// JSON-RPC's own error codes, and the one a server uses for a method it
-// doesn't have.
+// JSON-RPC's own error codes: for a method the server doesn't have, and for
+// one asked with something it doesn't take.
 export const METHOD_NOT_FOUND = -32601;
+export const INVALID_PARAMS = -32602;
 
 // An error the server answered with: its code and message, and the method
 // that was called.

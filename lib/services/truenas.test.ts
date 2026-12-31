@@ -3,6 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { FAKE_KEY, acceptWebSocket, truenasRpc } from "../../scripts/fake-services.mjs";
+import { diskMetric } from "../disk-metric";
 import { log } from "../log";
 import { SERVICE_MAX_BYTES } from "./http";
 import {
@@ -15,6 +16,7 @@ import {
   TRUENAS_ALERT_CAP,
   TRUENAS_APP_CAP,
   mapTruenasSystem,
+  mapTruenasMemory,
   mapTruenasPoolDetail,
   mapTruenasDisks,
   REVOKED_OVER_HTTP,
@@ -347,6 +349,17 @@ describe("the TrueNAS detail's extras (#528)", () => {
     ]);
   });
 
+  it("splits the memory in use as TrueNAS does, and says nothing of one it can't", () => {
+    const report = (name: string, column: string, ...values: (number | null)[]) => ({ name, legend: ["time", column], data: values.map((v, i) => [i, v]) });
+    // The last reading that's been taken: one still to come is 0.
+    expect(mapTruenasMemory([report("memory", "available", 50, 40, 0), report("arcsize", "size", 30, 35)], 100)).toEqual({ services: 0.25, cache: 0.35 });
+    // Without the cache, memory in use would be nearly all there is.
+    expect(mapTruenasMemory([report("memory", "available", 40), report("arcsize", "size")], 100)).toBeNull();
+    expect(mapTruenasMemory([report("memory", "free", 40), report("arcsize", "size", 35)], 100)).toBeNull();
+    expect(mapTruenasMemory([report("memory", "available", 40), report("arcsize", "size", 35)], null)).toBeNull();
+    for (const odd of [null, {}, [null], [{ name: "memory" }]]) expect(mapTruenasMemory(odd, 100)).toBeNull();
+  });
+
   it("puts each disk in its pool with its temperature, hottest first", () => {
     const disks = mapTruenasDisks(
       [
@@ -410,8 +423,11 @@ describe("over the WebSocket API (#230)", () => {
     expect(snap.apps.find((a) => a.name === "immich")).toMatchObject({ containers: 4, upgradeAvailable: true });
     expect(snap.alerts.map((a) => a.level)).toEqual(["critical", "warning"]);
     expect(snap.unread).toBeUndefined();
-    // Signed in by the key alone (no user set), then the three calls.
-    expect(calls.map((c) => c.method)).toEqual(["auth.login_with_api_key", "pool.query", "app.query", "alert.list"]);
+    // Signed in by the key alone (no user set), then the three calls, and the
+    // figures its page charts (#1444).
+    const [first, ...asked] = calls.map((c) => c.method);
+    expect(first).toBe("auth.login_with_api_key");
+    expect(asked.sort()).toEqual(["alert.list", "app.query", "disk.query", "disk.temperatures", "pool.query", "reporting.netdata_get_data", "system.info"]);
     // No config, no catalog metadata: only what the card and page read.
     expect(calls.find((c) => c.method === "app.query")?.params).toEqual([
       [],
@@ -438,7 +454,76 @@ describe("over the WebSocket API (#230)", () => {
     expect(detail.disks[0]).toMatchObject({ name: "sdg", pool: "backup", temperature: 52 });
     expect(detail.poolDetail.find((p) => p.name === "backup")?.scan).toMatchObject({ kind: "resilver", errors: 3 });
     expect(calls.filter((c) => c.method.startsWith("auth."))).toHaveLength(1);
-    expect(calls.find((c) => c.method === "disk.temperatures")?.params).toEqual([[]]);
+    // Without waking a disk that's asleep, on a TrueNAS that would.
+    expect(calls.find((c) => c.method === "disk.temperatures")?.params).toEqual([[], { powermode: "STANDBY" }]);
+    expect(detail.system?.inUse?.cache).toBeCloseTo(0.55);
+  });
+
+  // #1444. A TrueNAS that says `version`, and answers what's in `by` its own way.
+  const nasSaying = (info: object, by: Record<string, (params: unknown[]) => { result: unknown } | { error: { code: number; message: string } } | null> = {}) =>
+    truenasAt((req, socket, calls) => {
+      acceptWebSocket(req, socket, (text: string, ws: { send: (t: string) => void }) => {
+        const msg = JSON.parse(text) as { id: number; method: string; params: unknown[] };
+        calls.push({ method: msg.method, params: msg.params });
+        const own = by[msg.method]?.(msg.params);
+        const answers: Record<string, unknown> = { "auth.login_with_api_key": true, "pool.query": POOLS, "app.query": APPS, "alert.list": ALERTS, "disk.query": [{ name: "sda", identifier: "{serial}WD-1" }, { name: "sdb" }], "disk.temperatures": { sda: 41, sdb: 37 }, "system.info": info };
+        if (own === null) return;
+        ws.send(JSON.stringify({ jsonrpc: "2.0", id: msg.id, ...(own ?? { result: answers[msg.method] ?? [] }) }));
+      });
+    });
+  const askedTemperatures = (calls: Call[]) => calls.filter((c) => c.method === "disk.temperatures").map((c) => c.params);
+
+  it("records how busy it is and its disks' temperatures, by their serial numbers' digest", async () => {
+    noRest();
+    const { url } = await truenasAt();
+    const { figures } = await getTruenasSnapshot({ url, apiKey: FAKE_KEY });
+    expect(figures).toMatchObject({ load: 2.41, memory: { cache: 0.55 } });
+    expect(figures?.memory?.services).toBeCloseTo(0.25);
+    // Ten of its eleven say how warm they are.
+    expect(Object.keys(figures!.temperatures)).toHaveLength(10);
+    expect(Object.keys(figures!.temperatures).every((k) => /^disk-[0-9a-f]{8}$/.test(k))).toBe(true);
+  });
+
+  it("asks 25.10 and later for the temperatures as they take it, which keep each for five minutes", async () => {
+    noRest();
+    const { url, calls } = await nasSaying({ version: "25.10.1", loadavg: [1, 1, 1] });
+    expect((await getTruenasSnapshot({ url, apiKey: FAKE_KEY })).figures).toEqual({ load: 1, memory: null, temperatures: { [diskMetric("{serial}WD-1")]: 41, [diskMetric("sdb")]: 37 } });
+    expect(askedTemperatures(calls)).toEqual([[[]]]);
+  });
+
+  it("tries both where it doesn't say which it is, and never the one that wakes a disk after a failure", async () => {
+    noRest();
+    const refusing = (code: number) => ({ "disk.temperatures": (p: unknown[]) => (p.length > 1 ? { error: { code, message: "no" } } : { result: { sda: 41 } }) });
+    const newer = await nasSaying({}, refusing(-32602));
+    expect((await getTruenasSnapshot({ url: newer.url, apiKey: FAKE_KEY })).figures?.temperatures).toEqual({ [diskMetric("{serial}WD-1")]: 41 });
+    expect(askedTemperatures(newer.calls)).toEqual([[[], { powermode: "STANDBY" }], [[]]]);
+    server?.closeAllConnections();
+    const failing = await nasSaying({ version: "25.04.2" }, refusing(-32001));
+    expect((await getTruenasSnapshot({ url: failing.url, apiKey: FAKE_KEY })).figures).toBeUndefined();
+    expect(askedTemperatures(failing.calls)).toEqual([[[], { powermode: "STANDBY" }]]);
+  });
+
+  // Each refuses a body with a name it doesn't have.
+  it("asks for them over REST in words each version takes", async () => {
+    const asked = async (version: string) => {
+      const fetchMock = vi.fn<typeof fetch>(async (input) => Response.json(String(input).endsWith("/system/info") ? { version } : []));
+      vi.stubGlobal("fetch", fetchMock);
+      await getTruenasSnapshot({ url: "http://nas.lan", apiKey: "k" });
+      const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/disk/temperatures"));
+      return JSON.parse(String(call?.[1]?.body));
+    };
+    for (const version of ["TrueNAS-13.0-U6.1", "TrueNAS-SCALE-22.02.4"]) expect(await asked(version)).toEqual({ names: [], powermode: "STANDBY" });
+    for (const version of ["TrueNAS-SCALE-22.12.4.2", "TrueNAS-SCALE-24.10.2"]) expect(await asked(version)).toEqual({ names: [], options: { powermode: "STANDBY" } });
+  });
+
+  it("doesn't hold its lists up for figures that don't come", async () => {
+    noRest();
+    const { url } = await nasSaying({ version: "25.04.2" }, { "disk.temperatures": () => null });
+    const started = Date.now();
+    const snap = await getTruenasSnapshot({ url, apiKey: FAKE_KEY });
+    expect(snap.pools).toHaveLength(2);
+    expect(snap.figures).toBeUndefined();
+    expect(Date.now() - started).toBeLessThan(4_500);
   });
 
   it("names the version in the probe, and whose key it is when no user is set", async () => {
@@ -525,7 +610,7 @@ describe("over the WebSocket API (#230)", () => {
       })
     );
     const detail = await getTruenasDetail({ url, apiKey: "k" });
-    expect(detail.disks).toEqual([{ name: "sda", model: "M", size: 1, kind: "HDD", pool: null, temperature: 41 }]);
+    expect(detail.disks).toEqual([{ name: "sda", metric: diskMetric("sda"), model: "M", size: 1, kind: "HDD", pool: null, temperature: 41 }]);
     expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual([`${url}/api/v2.0/disk/temperatures`]);
     expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toMatchObject({ Authorization: "Bearer k" });
   });

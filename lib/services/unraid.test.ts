@@ -372,7 +372,7 @@ describe("reading the VMs and the system", () => {
     expect(
       mapUnraidSystem({
         info: { os: { hostname: "Tower", uptime: "2026-11-23T08:00:00Z" }, versions: { core: { unraid: "7.2.2" } }, cpu: { brand: "Intel Core i5", cores: 10, threads: 16 } },
-        metrics: { cpu: { percentTotal: 17.4 }, memory: { total: "68719476736", used: 22870700000, percentTotal: 33.3 } },
+        metrics: { cpu: { percentTotal: 17.4 }, memory: { total: "68719476736", percentTotal: 33.3 } },
       })
     ).toEqual({
       hostname: "Tower",
@@ -383,7 +383,7 @@ describe("reading the VMs and the system", () => {
       threads: 16,
       cpuLoad: 17.4,
       memory: 68719476736,
-      memoryUsed: 22870700000,
+      memoryLoad: 33.3,
     });
   });
 });
@@ -410,6 +410,12 @@ describe("the sample Unraid", () => {
     expect(d.vms?.map((v) => v.state)).toEqual(["RUNNING", "RUNNING", "SHUTOFF"]);
     expect(d.system).toMatchObject({ hostname: "Tower", version: "7.2.2" });
     expect(unraidTrouble(d)).toBe("Disk 4 has 12 errors");
+  });
+
+  it("reads how busy it is for its card too, for the lines recorded (#1444)", async () => {
+    const { load } = await getUnraidSnapshot(cfg());
+    expect(load?.memory).toBe(33.3);
+    expect(load?.cpu).toBeGreaterThan(0);
   });
 
   it("names what answered on Test connection", async () => {
@@ -455,6 +461,7 @@ describe("an Unraid that answers otherwise", () => {
     expect(s.array.started).toBe(true);
     // What else didn't answer is unread, not empty.
     expect(s.unread).toEqual(["containers", "notifications", "parity"]);
+    expect(s.load).toBeUndefined();
   });
 
   // #1482: its card was green while its page said one had crashed.

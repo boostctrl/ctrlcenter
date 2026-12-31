@@ -3,10 +3,20 @@
 // instance had none to look at. Written as its own spool
 // (lib/monitor-history.ts), each figure ending at what the sample service
 // answers now (scripts/fake-services.mjs).
-//
-// By kind: each figure's value now, and how far it goes from there over the
-// day, as a share of it. A kind that isn't here has no day yet, as one added a
-// moment ago does: Netdata, Tautulli and Komga among them.
+import { diskMetric } from "../../../lib/disk-metric.ts";
+import { truenas, unraidRoot } from "../../../scripts/fake-services.mjs";
+
+// A NAS's disks (#1444), by what their lines are called. One that's asleep now
+// was read until an hour and a half ago.
+const { parities, disks, caches } = unraidRoot().array;
+const unraidDisks = Object.fromEntries([...parities, ...disks, ...caches].map((d) => [diskMetric(d.id), d.temp === null ? [33, 0.1, 90] : [d.temp, 0.12]]));
+const temperatures = truenas("/api/v2.0/disk/temperatures");
+const truenasDisks = Object.fromEntries(truenas("/api/v2.0/disk").flatMap((d) => (temperatures[d.name] ? [[diskMetric(d.identifier), [temperatures[d.name], 0.12]]] : [])));
+
+// By kind: each figure's value now, how far it goes from there over the day,
+// as a share of it, and how many minutes ago it was last read, if not now. A
+// kind that isn't here has no day yet, as one added a moment ago does: Netdata,
+// Tautulli and Komga among them.
 const KINDS = {
   adguard: { queries: [34_992, 0.12] },
   audiobookshelf: { listening: [1, 1], libraries: [2, 0], online: [2, 0.6] },
@@ -47,9 +57,9 @@ const KINDS = {
   technitium: { "queries-in-24-hours": [80_400, 0.12], blocked: [12_900, 0.2], clients: [18, 0.4], "on-the-blocklists": [412_887, 0] },
   traefik: { requests: [14.2, 0.8], "server-errors": [0.0049, 1], "open-connections": [38, 0.7], "servers-down": [1, 0] },
   transmission: { down: [9_099_500, 1], up: [712_399, 0.9], active: [4, 0.8], torrents: [11, 0.1] },
-  truenas: { used: [0.9128, 0.003], apps: [5, 0] },
+  truenas: { used: [0.9128, 0.003], apps: [5, 0], load: [2.41, 0.7], services: [0.25, 0.12], cache: [0.55, 0.1], ...truenasDisks },
   unifi: { clients: [20, 0.5], wifi: [13, 0.6], wired: [7, 0], latency: [11, 0.5], down: [8_400_000, 1], up: [1_100_000, 0.9] },
-  unraid: { used: [0.66, 0.004], containers: [8, 0] },
+  unraid: { used: [0.66, 0.004], containers: [8, 0], cpu: [0.17, 0.8], mem: [0.333, 0.1], ...unraidDisks },
   uptimekuma: { up: [7, 0], monitors: [8, 0], down: [1, 0] },
   wud: { updates: [3, 0.7], containers: [11, 0] },
   paperless: { documents: [1248, 0.002], "in-the-inbox": [3, 1] },
@@ -75,14 +85,15 @@ export function sampleHistory(integrations, now = Date.now()) {
   // Every five minutes, and each minute of the last hour.
   const times = [];
   for (let ago = DAY - 5 * MINUTE; ago > 0; ago -= ago > 60 * MINUTE ? 5 * MINUTE : MINUTE) times.push(ago);
-  /** @type {Record<string, { type: string; metrics: string[]; readings: number[][] } | undefined>} */
+  /** @type {Record<string, { type: string; metrics: string[]; readings: (number | null)[][] } | undefined>} */
   const series = {};
   for (const i of integrations) {
     const kind = KINDS[i.type];
     if (!kind || i.enabled === false) continue;
     const metrics = Object.keys(kind);
     const valueAt = (key, ago) => {
-      const [value, swing] = kind[key];
+      const [value, swing, until = 0] = kind[key];
+      if (ago < until * MINUTE) return null;
       // No more transcoding than there are streams.
       if (key.startsWith("transcod") && kind.streams) return Math.min(value, valueAt("streams", ago));
       const v = Math.max(0, value * (1 + swing * wave(ago, key.length + value % 7)));

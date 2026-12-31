@@ -939,7 +939,8 @@ function dockerProxy(method, path, actions) {
 
 // --- TrueNAS (/api/v2.0) ---
 
-function truenas(path) {
+// Exported for the sample history, whose lines are its disks'.
+export function truenas(path) {
   if (path === "/api/v2.0/pool") {
     return [
       {
@@ -1006,7 +1007,14 @@ function truenas(path) {
       { name: "nvme0n1", model: "Samsung SSD 990 PRO 2TB", size: 2e12, type: "SSD" },
       { name: "nvme1n1", model: "Samsung SSD 990 PRO 2TB", size: 2e12, type: "SSD" },
       { name: "sdi", model: "Kingston DataTraveler (boot)", size: 64e9, type: "SSD" },
-    ];
+    ].map((disk, i) => ({ identifier: `{serial_lunid}SAMPLE${1000 + i}_5000c500a1b2${1000 + i}`, serial: `SAMPLE${1000 + i}`, ...disk }));
+  }
+  // Its own reports of the last minute, a reading a second (#1444): the memory
+  // still free for something, and what ZFS keeps as a cache.
+  if (path === "/api/v2.0/reporting/netdata_get_data") {
+    const now = Math.floor(Date.now() / 1000);
+    const report = (name, column, value) => ({ name, identifier: name, legend: ["time", column], data: Array.from({ length: 60 }, (_, i) => [now - 59 + i, value]), start: now - 60, end: now, aggregations: { min: { [column]: value }, mean: { [column]: value }, max: { [column]: value } } });
+    return [report("memory", "available", 12.8 * GB), report("arcsize", "size", 35.2 * GB)];
   }
   // The NAS's network (#665): it answers at 192.168.1.10 and on a storage
   // network, set by DHCP on the first (so only its current addresses say
@@ -1040,7 +1048,7 @@ function truenas(path) {
     ];
   }
   if (path === "/api/v2.0/system/info") {
-    return { version: "TrueNAS-SCALE-25.04.1", hostname: "nas", model: "AMD Ryzen 7 5700G", uptime_seconds: 12 * 86400 + 4 * 3600, cores: 16, physmem: 64 * GB, loadavg: [2.41, 1.98, 1.76] };
+    return { version: "TrueNAS-SCALE-25.04.1", hostname: "nas", model: "AMD Ryzen 7 5700G", uptime_seconds: 12 * 86400 + 4 * 3600, cores: 16, physmem: 64 * GB, loadavg: [2.41, 1.98, 1.76], datetime: { $date: Date.now() } };
   }
   return undefined;
 }
@@ -1119,6 +1127,7 @@ const TRUENAS_METHODS = {
   "interface.query": "/api/v2.0/interface",
   "disk.query": "/api/v2.0/disk",
   "disk.temperatures": "/api/v2.0/disk/temperatures",
+  "reporting.netdata_get_data": "/api/v2.0/reporting/netdata_get_data",
 };
 
 // A query's options, as TrueNAS reads them: `select` keeps only the fields
@@ -2424,7 +2433,7 @@ export function unraidRoot(actions = actionState(), now = Date.now()) {
     metrics: {
       // drift(), at `now`: the same reading for the same moment.
       cpu: { percentTotal: Math.round(17 * (1 + 0.4 * Math.sin(now / 9_000 + 1)) * 10) / 10 },
-      memory: { total: 64 * GB, used: Math.round(21.3 * GB), percentTotal: 33.3 },
+      memory: { total: 64 * GB, percentTotal: 33.3 },
     },
   };
 }

@@ -85,8 +85,10 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
     pools: [{ name: L("pool"), status: "ONLINE", healthy: true, usedRatio: 0.5, free: 1e12 }],
     apps: [{ name: L("app"), running: true, upgradeAvailable: false, containers: 2 }],
     alerts: [{ id: "a1", level: "critical", message: L("alert") }],
+    figures: { load: 2.4, memory: { services: 0.25, cache: 0.55 }, temperatures: { [L("disk-line")]: 40 } },
   },
   unraid: {
+    load: { cpu: 17.4, memory: 33.3 },
     array: { state: "STARTED", started: true, size: 1e13, used: 6e12, free: 4e12, usedRatio: 0.6 },
     disks: [
       {
