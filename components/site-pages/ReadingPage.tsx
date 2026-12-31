@@ -53,7 +53,7 @@ export default async function ReadingPage({ pub, bar }: { pub: PublicConfig; bar
     sources,
     (widget, image) => (plain.has(widget) ? null : pictureSrc(widget, image)),
     now,
-    (widget, item) => storyPage(cards.get(widget)!, item, pub.access)
+    (widget, item) => storyPage(cards.get(widget)!, item)
   );
 
   return (

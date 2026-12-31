@@ -47,10 +47,6 @@ export const feedSchema = z.object({
   // The card on its board is the same either way.
   // Optional, so a feed saved without it (by 3.8 or a script) still saves.
   reading: z.enum(FEED_READING).optional().default("shown"),
-  // Fetch a story's page from its site when someone opens a story its feed has
-  // only a summary or the start of, and show the article (#1437). Off, the
-  // server never asks for one. Optional, as `reading` is.
-  fullArticles: z.boolean().optional().default(false),
 });
 export type FeedConfig = z.infer<typeof feedSchema>;
 

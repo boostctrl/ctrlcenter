@@ -333,7 +333,7 @@ const LOADERS: Loader[] = [
             titleOverride={feed.title}
             showSummaries={feed.summaries}
             pictureOf={feed.pictures ? (image) => pictureSrc(feed.id, image) : undefined}
-            pageOf={inReading ? (item) => storyPage(feed, item, ctx.access) : undefined}
+            pageOf={inReading ? (item) => storyPage(feed, item) : undefined}
             {...(showTitle === undefined ? {} : { showTitle })}
           />
         );

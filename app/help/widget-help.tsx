@@ -279,20 +279,7 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           Many feeds carry only a summary of each story, or its first
           paragraphs. Where a feed doesn&apos;t say whether that&apos;s all
           of one, the story says that this is all its feed has, over the way
-          to its site. With{" "}
-          <strong>Fetch full articles</strong> on, opening one on Reading
-          has CtrlCenter fetch the story&apos;s page from its site and show
-          the article, for people who have <strong>Full articles</strong>{" "}
-          under <A href="/admin/people?view=permissions">Permissions</A>:
-          members, unless you change it. The site sees CtrlCenter&apos;s
-          address, not the reader&apos;s. An article is kept for a day, and
-          says so when it may not be the whole of it. Some sites don&apos;t
-          give their pages to a server at all, or only to subscribers: after
-          a story or three that couldn&apos;t be had, theirs open there for
-          some hours, as they do with this off, and the card&apos;s settings
-          name those sites. A page that isn&apos;t free to read is left to be
-          read there too, and only pages at public addresses are fetched, so none
-          in your own network.
+          to its site.
         </P>
       </>
     ),

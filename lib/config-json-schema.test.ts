@@ -185,8 +185,6 @@ describe("config.yaml's JSON schema (#1422)", () => {
     expect(card("todo").properties).toHaveProperty("title");
     for (const o of widgetInstanceSchema.options) expect(card(o.shape.type.value).properties.visibility.enum).toEqual(["admin", "members", "public"]);
     expect(card("systemStats").properties.parts).toMatchObject({ default: ["cpu", "memory", "disks"], items: { enum: expect.arrayContaining(["temperature", "network"]) } });
-    expect(card("feed").properties.fullArticles).toEqual({ type: "boolean", default: false });
-    expect(at("properties", "auth", "properties", "permissions", "properties", "members", "items").enum).toContain("fullArticles");
     expect(at("properties", "settings", "properties", "hideFromSearchEngines")).toEqual({ type: "boolean", default: false });
   });
 

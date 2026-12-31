@@ -18,9 +18,6 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   counts: "Counts and states",
   calendarPage: "Calendar page",
   readingPage: "Reading page",
-  // Whether opening a story can send the server to its site for the article
-  // (#1437), on a feed card set to do that.
-  fullArticles: "Full articles",
   mediaPage: "Media page",
   playing: "What’s playing",
   // Not "Problems": some tiles, such as Proxmox's, count theirs among their
@@ -35,12 +32,10 @@ export type Access = { who: Who; can: ReadonlySet<Permission> };
 type Source = { auth: Pick<Config["auth"], "permissions">; settings: { media: Pick<Config["settings"]["media"], "who"> } };
 
 // What each saw before there were sets, and sees until an admin changes
-// theirs. The Media page had a setting of its own for who opens it. Full
-// articles came later, for members: nothing is fetched until a feed card is
-// set to.
+// theirs. The Media page had a setting of its own for who opens it.
 export const defaultEveryone = (media: "members" | "everyone"): Permission[] =>
   inOrder(["counts", "calendarPage", "readingPage", ...(media === "everyone" ? ["mediaPage"] : [])]);
-export const DEFAULT_MEMBERS: readonly Permission[] = ["fullArticles", "mediaPage", "playing", "health"];
+export const DEFAULT_MEMBERS: readonly Permission[] = ["mediaPage", "playing", "health"];
 
 // The sets as they stand: Everyone's, and all that Members have.
 export type ResolvedSets = Required<PermissionSets>;

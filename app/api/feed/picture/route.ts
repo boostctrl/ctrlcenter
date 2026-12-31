@@ -5,7 +5,7 @@ import { feedUrls } from "@/lib/schema";
 import { fetchFeeds } from "@/lib/feed";
 import { feedPicture, pictureId } from "@/lib/feed-picture";
 import { READING_PER_FEED } from "@/lib/reading";
-import { mayFetch, storyCard, storyPicture } from "@/lib/story";
+import { storyCard, storyPicture } from "@/lib/story";
 
 // A story's picture on the reading page (#841), or on a feed card that
 // shows them (#1228), through CtrlCenter: the
@@ -30,8 +30,8 @@ export async function GET(request: NextRequest) {
   const story = params.get("story");
   if (story !== null) {
     const card = storyCard(pub, params.get("feed") ?? "");
-    const found = card && (await storyPicture(card, story, params.get("p") ?? "", mayFetch(card, access)));
-    return found ? answer(found.address, found.feeds, card.id) : missing();
+    const address = card && (await storyPicture(card, story, params.get("p") ?? ""));
+    return address ? answer(address, feedUrls(card), card.id) : missing();
   }
   const widget = activeFeeds(config, viewer).find((w) => w.id === params.get("feed") && ((w.reading === "shown" && access.can.has("readingPage")) || w.pictures));
   const id = params.get("p") ?? "";

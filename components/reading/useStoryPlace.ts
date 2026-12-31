@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 import { placeAt, type StoryPlace } from "@/lib/story-place";
 import { keepPlace, keptPlace } from "./store";
 
@@ -16,11 +16,8 @@ const SETTLE_MS = 3_000;
 // top when they had barely begun it, or had read it to its end.
 // `key` is the story's, and `on` false while there's no text, and under View as.
 export function useStoryPlace(article: RefObject<HTMLElement | null>, key: string, on: boolean, onBack: () => void): void {
-  // The page was open before its text came, so its reader may have moved it.
-  const late = useRef(false);
   useEffect(() => {
     const el = article.current;
-    if (!on) late.current = true;
     if (!on || !el) return;
     const line = (): StoryPlace | null => {
       const { bottom } = el.getBoundingClientRect();
@@ -28,7 +25,7 @@ export function useStoryPlace(article: RefObject<HTMLElement | null>, key: strin
       return placeAt([...el.children].map((block) => block.getBoundingClientRect()), LINE);
     };
 
-    const kept = late.current && begun() ? null : keptPlace(key);
+    const kept = keptPlace(key);
     const block = kept && el.children[kept.block];
     let settling: ResizeObserver | null = null;
     const settled = () => settling?.disconnect();

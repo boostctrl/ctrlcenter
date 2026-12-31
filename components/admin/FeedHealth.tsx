@@ -39,19 +39,6 @@ function agoLabel(at: number): string {
   return `${Math.round(hours / 24)} d ago`;
 }
 
-// The sites that give this server no story after story, for a card that has its
-// stories' articles fetched (#1437).
-export function SitesAway({ health }: { health?: FeedHealth }) {
-  const [first, ...rest] = health?.away ?? [];
-  if (!first) return null;
-  const who = rest.length === 0 ? `${first} doesn't` : `${rest.length === 1 ? `${first} and ${rest[0]}` : `${first} and ${rest.length} other sites`} don't`;
-  return (
-    <span className="text-xs text-ink-60 [overflow-wrap:anywhere]">
-      {who} give CtrlCenter {rest.length === 0 ? "its" : "their"} articles, so {rest.length === 0 ? "its" : "their"} stories open there.
-    </span>
-  );
-}
-
 export function FeedHealthBadge({ health }: { health?: FeedHealth }) {
   if (!health) return null;
   return health.ok ? (

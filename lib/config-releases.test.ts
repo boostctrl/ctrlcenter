@@ -99,6 +99,33 @@ describe.each(RELEASES)("a config saved by %s", (release) => {
   });
 });
 
+// #1437: the builds of 3.10.0's last week could fetch a story's article, on a
+// card set to and for those a set gave it to, and wrote both in the file.
+it("reads a file from a build that fetched articles as if it never had, and restores its backup", async () => {
+  const home = openHome("3.10");
+  try {
+    const store = await import("./config");
+    const { importListError } = await import("./schema");
+    const as = await store.readConfigInternal();
+    const text = fs.readFileSync(home.at("config.yaml"), "utf8");
+    const theirs = text
+      .replace("    reading: noPictures\n", "$&    fullArticles: true\n")
+      .replace("      - readingPage\n      - mediaPage\n", "      - readingPage\n      - fullArticles\n      - mediaPage\n")
+      .replace("      kids:\n        - readingPage\n", "$&        - fullArticles\n");
+    expect(theirs.match(/fullArticles/g)).toHaveLength(3);
+    fs.writeFileSync(home.at("config.yaml"), theirs);
+    expect(await store.readConfigInternal()).toEqual(as);
+    expect(await store.unreadConfigEntries()).toEqual([]);
+    await store.updateSettings({ title: "Renamed" });
+    expect(await store.readConfigInternal()).toEqual({ ...as, settings: { ...as.settings, title: "Renamed" } });
+    const backup = { ...as, auth: { ...as.auth, ...((YAML.load(theirs) as Raw).auth as Raw) }, widgets: as.widgets.map((w) => (w.id === "news" ? { ...w, fullArticles: true } : w)) };
+    expect(importListError(backup)).toBeNull();
+    expect((await store.replaceConfig(backup)).widgets).toEqual(as.widgets);
+  } finally {
+    home.close();
+  }
+});
+
 it("has a fixture of each release the checks are about", () => {
   expect(RELEASES).toEqual(expect.arrayContaining(["3.0", "3.4", "3.6", "3.8", "3.9"]));
   for (const release of RELEASES) expect(fs.existsSync(path.join(__dirname, "__fixtures__", `config-${release}.yaml`)), release).toBe(true);

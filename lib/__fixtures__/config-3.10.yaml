@@ -702,7 +702,6 @@ widgets:
     summaries: true
     pictures: true
     reading: noPictures
-    fullArticles: true
   - id: dates
     type: countdown
     title: Dates

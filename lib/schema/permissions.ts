@@ -12,7 +12,7 @@ import { z } from "zod";
 import { USER_ID_PATTERN } from "./auth-names";
 import { writtenAs } from "./shared";
 
-export const PERMISSIONS = ["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage", "playing", "health"] as const;
+export const PERMISSIONS = ["counts", "calendarPage", "readingPage", "mediaPage", "playing", "health"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 // A group's set by name: no more than Members have, whatever that is.
@@ -55,6 +55,10 @@ export const permissionsSchema = z
   })
   .optional();
 
+// One that 3.10.0 was written with and came out without (#1437). A file has it
+// only from a build of that week, and nothing in it is a mistake.
+const NOT_YET = "fullArticles";
+
 // What the read above leaves out, for the Overview to name (#885). `at`: a
 // set by a name it doesn't know, which a save keeps in the file by its path.
 type Unread = { what: string; why: string; at?: string[] };
@@ -66,7 +70,7 @@ export function unreadPermissions(v: unknown): Unread[] {
   const list = (what: string, set: unknown) => {
     if (!Array.isArray(set)) return void out.push({ what, why: "it isn't a list" });
     set.forEach((p, i) => {
-      if (!PERMISSIONS.some((known) => known === p)) out.push({ what: `${what}, item ${i + 1}`, why: "there's no permission by that name" });
+      if (p !== NOT_YET && !PERMISSIONS.some((known) => known === p)) out.push({ what: `${what}, item ${i + 1}`, why: "there's no permission by that name" });
     });
   };
   for (const [key, set] of Object.entries(v)) {

@@ -210,7 +210,6 @@ export const SHAPES = {
     integration(c, "sonarr").openUrl = "https://sonarr.example.com";
     Object.assign(integration(c, "seerr"), { alertOn: ["waiting"], alertOver: { waiting: 20 } });
     widget(c, "server").parts = ["cpu", "memory"];
-    widget(c, "news").fullArticles = true;
     widget(c, "chores").visibility = "members";
     widget(c, "server").visibility = "admin";
     widget(c, "sonarr-tile").view = "list";

@@ -29,5 +29,5 @@ export default async function Story({ params }: Props) {
   requirePage(pub, "readingPage", here);
   const card = storyCard(pub, id);
   if (!card) notFound();
-  return <StoryRoutePage card={card} story={story} access={pub.access} here={here} bar={<SiteBar site={pub} current="reading" here={here} />} />;
+  return <StoryRoutePage card={card} story={story} here={here} bar={<SiteBar site={pub} current="reading" here={here} />} />;
 }

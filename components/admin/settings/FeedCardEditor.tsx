@@ -5,15 +5,14 @@ import type { InstancePatch } from "./instancePatch";
 import { MAX_FEED_URLS, type FeedReading } from "@/lib/schema";
 import { AddButton, ListPanel, ListRow, MoveButtons, NumberRow, RemoveButton, SelectField, TextField, ToggleRow, controlClasses } from "../ui";
 import FeedTest from "../FeedTest";
-import { FeedHealthBadge, SitesAway } from "../FeedHealth";
+import { FeedHealthBadge } from "../FeedHealth";
 import type { FeedHealth } from "@/lib/feed";
 import { useKeyedRows } from "./useKeyedRows";
 
 // One feed widget's fields in its editor on Admin → Boards & widgets (#167,
 // #297): its URL list (each row with a Test/autodiscover button and passive
-// fetch-health badge), title, entry count, summaries and pictures toggles, how it's
-// shown on the Reading page (#1147), and whether a story's article is fetched
-// for it (#1437). The editor
+// fetch-health badge), title, entry count, summaries and pictures toggles, and how it's
+// shown on the Reading page (#1147). The editor
 // around it carries the name, the Shown switch and Remove. Owns its
 // URL-rows keying, so it must be its own component (hooks can't be called
 // inside the parent's map).
@@ -71,7 +70,6 @@ export function FeedCardEditor({
               <div className="flex flex-col gap-1.5">
                 <FeedTest url={url} onPick={(picked) => updateUrl(i, picked)} />
                 <FeedHealthBadge health={health?.[url.trim()]} />
-                {feed.fullArticles && feed.reading !== "hidden" && <SitesAway health={health?.[url.trim()]} />}
               </div>
             )}
           </div>
@@ -116,14 +114,6 @@ export function FeedCardEditor({
         <option value="noPictures">Its stories, without pictures</option>
         <option value="hidden">Not shown</option>
       </SelectField>
-      {feed.reading !== "hidden" && (
-        <ToggleRow
-          label="Fetch full articles"
-          hint="When a feed has only a summary or the start of a story, opening it on Reading fetches its page from its site, once a day at most, and shows the article. Some sites don't allow it: their stories open there. Permissions, in Accounts & groups, says for whom."
-          checked={feed.fullArticles}
-          onChange={(fullArticles) => onChange({ fullArticles })}
-        />
-      )}
     </>
   );
 }

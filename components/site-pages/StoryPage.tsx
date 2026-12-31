@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
-import type { PublicConfig } from "@/lib/api-auth";
 import { buttonClasses } from "@/lib/buttons";
 import { hostOf } from "@/lib/log";
 import { READING_WAIT_MS } from "@/lib/reading";
-import { mayFetch, readStory, type Story, type storyCard } from "@/lib/story";
+import { readStory, type Story, type storyCard } from "@/lib/story";
 import { storyHref } from "@/lib/story-href";
 import { within } from "@/lib/within";
 import SitePage, { PrevNext } from "@/components/kit/SitePage";
@@ -23,19 +22,17 @@ import StoryView from "@/components/reading/StoryView";
 export async function StoryRoutePage({
   card,
   story,
-  access,
   here,
   bar,
 }: {
   card: NonNullable<ReturnType<typeof storyCard>>;
   // Its id, as the address has it.
   story: string;
-  access: PublicConfig["access"];
   // This page's own address on the site.
   here: string;
   bar: ReactNode;
 }) {
-  const answer = await within(readStory(card, story, mayFetch(card, access)), READING_WAIT_MS);
+  const answer = await within(readStory(card, story), READING_WAIT_MS);
   if (answer.late) return <NoStory missing="feed" here={here} bar={bar} />;
   if ("missing" in answer.value) return <NoStory missing={answer.value.missing} here={here} bar={bar} />;
   return <StoryPage card={card.id} story={answer.value.story} now={new Date().getTime()} bar={bar} />;
@@ -46,13 +43,12 @@ export default function StoryPage({ card, story, now, bar }: { card: string; sto
   const link = (beside: Story["newer"]) => beside && { href: storyHref(card, beside.id), title: beside.title };
   return (
     <SitePage bar={bar}>
-      {/* By the story's key, so the next one starts afresh: read, marked so,
-          and with a text of its own. */}
+      {/* By the story's key, so the next one starts afresh: read, and marked so. */}
       <div key={own.key} className="grid xl:grid-cols-[40rem_minmax(0,1fr)] xl:gap-x-16">
         {/* A column of some seventy letters, all of it: the pictures and the
             way to the next story too. */}
         <div className="flex max-w-[40rem] min-w-0 flex-col gap-6 sm:gap-8">
-          <StoryView card={card} story={own} host={own.url && hostOf(own.url)} now={now} />
+          <StoryView story={own} host={own.url && hostOf(own.url)} now={now} />
           <PrevNext label="Next and previous stories" previous={link(newer)} next={link(older)} as={StoryHop} />
         </div>
         <OtherStories others={others} now={now} />

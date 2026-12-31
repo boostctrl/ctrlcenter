@@ -824,9 +824,6 @@ export type FeedHealth = {
   error?: string;
   // When the outcome was recorded (epoch ms).
   at: number;
-  // The sites of its stories that give this server none when it asks for an
-  // article (lib/article-sites.ts). Said by GET /api/feed/health.
-  away?: string[];
 };
 
 const feeds = swrCache<FeedCacheValue>("feed", FEED_CACHE_TTL_MS);
@@ -1079,10 +1076,6 @@ export function knownFeedTitle(urls: readonly string[]): string {
   }
   return "";
 }
-
-// The addresses of a feed's stories, from what was last read of it. Fetches
-// nothing.
-export const storyAddresses = (url: string): string[] => feeds.peek(url.trim())?.value.feed.items.map((i) => i.url) ?? [];
 
 // Which of a card's feeds a story came from, by the story as fetchFeeds hands
 // it out. It's kept here and never on the story, which goes to browsers as it

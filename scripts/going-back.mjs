@@ -25,7 +25,6 @@ export const SAID = [
   [/^settings\.statusDefaultRange:/, "opens on the last day"],
   [/^widgets\[[\w-]+\]\.parts:/, "a *System stats* card shows"],
   [/^widgets\[[\w-]+\]\.(fields\[\d+\]|list)\.format:/, "bare numbers on an API card"],
-  [/^widgets\[[\w-]+\]\.fullArticles:/, "doesn't fetch full articles"],
   [/^integrations\[[\w-]+\]\.(alertOn\[\d+\]|alertOver):/, "alerts that are new in 3.10 stop"],
   [/^widgets\[[\w-]+\]\.visibility:/, "3.9 doesn't know who a card is for"],
   [/^widgets\[.*"type":"todo"/, "*To-do list*"],

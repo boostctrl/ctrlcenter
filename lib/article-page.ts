@@ -9,8 +9,9 @@ import { globalSingleton } from "./singleton";
 import { Busy, turns } from "./turns";
 
 // The readable part of a story's own page (#1435), for one whose feed carries
-// only a summary: fetched when someone who may opens the story, from a card
-// whose admin turned it on (lib/story.ts holds both). The address is the
+// only a summary. Nothing calls it yet: finding an article came out of 3.10.0,
+// as too many lost a part of theirs without a word (#1437). It's for whoever
+// calls it to ask who may, and whether the card is set to. The address is the
 // feed's, so it's outside text, and the page is too:
 //
 // - the page is asked for once, as CtrlCenter, by lib/outside-fetch.ts's

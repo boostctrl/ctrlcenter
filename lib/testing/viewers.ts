@@ -67,7 +67,7 @@ export const HOOK_TOKEN = mark("credential", "hook-token");
 
 // Everyone gets less than the sets do as they come, and the group's own set
 // adds to it, so that whoever has a page is told apart.
-export const PERMISSIONS = { everyone: ["counts", "calendarPage", "readingPage"], members: ["mediaPage", "fullArticles"], groups: { ops: ["health", "playing"] } };
+export const PERMISSIONS = { everyone: ["counts", "calendarPage", "readingPage"], members: ["mediaPage"], groups: { ops: ["health", "playing"] } };
 
 // A card of every kind for each of the people one can be for (#1235), all on
 // one board everyone can open: whatever's in it, and its id, says whose it is.
@@ -91,7 +91,7 @@ function cardsFor(whose: CardsFor) {
     attention: { title: has("attention") },
     calendar: { name: has("calendar"), url: `${host(`card-calendar-${whose}`)}/a.ics`, sources: ["countdowns"] },
     notes: { title: has("notes"), content: has("note") },
-    feed: { title: has("feed"), urls: [`${host(`card-feed-${whose}`)}/feed.xml`], pictures: true, fullArticles: true },
+    feed: { title: has("feed"), urls: [`${host(`card-feed-${whose}`)}/feed.xml`], pictures: true },
     countdown: { title: has("countdown"), items: [{ label: has("date"), date: soon(3) }] },
     worldClocks: { title: has("clocks"), items: [{ label: has("clock"), timeZone: "UTC" }] },
     todo: { title: has("todo") },

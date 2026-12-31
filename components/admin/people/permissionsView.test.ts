@@ -4,7 +4,7 @@ import { changeOf, comesTo, groupAdds, isDefault, membersHave, rebased, toGive, 
 
 const stock: SetsDraft = {
   everyone: ["counts", "calendarPage", "readingPage"],
-  members: ["counts", "calendarPage", "readingPage", "fullArticles", "mediaPage", "playing", "health"],
+  members: ["counts", "calendarPage", "readingPage", "mediaPage", "playing", "health"],
   groups: {},
 };
 
@@ -88,9 +88,5 @@ describe("changing what people see (#1183)", () => {
     expect(withoutCounts({ ...none, members: [] })).toEqual(["ops"]);
     expect(withoutCounts({ ...none, everyone: ["health"] })).toEqual(["everyone"]);
     expect([comesTo(["playing", "mediaPage"]), comesTo(["counts", "playing"])]).toEqual([["mediaPage"], ["counts", "playing"]]);
-  });
-
-  it("knows an article is read on the Reading page (#1437)", () => {
-    expect([comesTo(["fullArticles", "mediaPage"]), comesTo(["readingPage", "fullArticles"])]).toEqual([["mediaPage"], ["readingPage", "fullArticles"]]);
   });
 });

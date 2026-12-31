@@ -1,10 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ViewAsAccount } from "@/components/SiteHref";
 import { READ_KEY, keepPlace, keptPlace } from "@/components/reading/store";
 import type { ArticleElement } from "@/lib/article";
-import type { NoText, Story, StoryText } from "@/lib/story";
+import type { Story, StoryText } from "@/lib/story";
 import StoryPage, { NoStory } from "./StoryPage";
 
 // A story read in the app (#1430): what the page says of it, what opening it
@@ -27,7 +27,7 @@ const story: Story = {
   others: { list: "Local news", newer: [], older: [] },
 };
 const page = (over: Partial<Story> = {}) => <StoryPage card="news" story={{ ...story, ...over }} now={NOW} bar={null} />;
-const none = (why: NoText, over: Partial<Story> = {}) => page({ text: { none: why }, ...over });
+const none = (over: Partial<Story> = {}) => page({ text: { none: "summaryOnly" }, ...over });
 const readHere = () => JSON.parse(window.localStorage.getItem(READ_KEY) ?? "[]") as string[];
 
 const asked = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -83,7 +83,7 @@ describe("a story's page", () => {
   });
 
   it("offers no original where its feed gives no address", () => {
-    render(none("summaryOnly", { url: "" }));
+    render(none({ url: "" }));
     expect(screen.queryByRole("link", { name: /original|Read it on/ })).toBeNull();
   });
 
@@ -92,14 +92,10 @@ describe("a story's page", () => {
     expect(screen.getByRole("link", { name: "Read the rest on news.example" }).getAttribute("href")).toBe(story.url);
   });
 
-  it("says at both ends when it may not be all of an article, or that it isn't, and never both", () => {
-    const { rerender } = render(page({ text: { article: { nodes: [words("A")], partial: true } } }));
-    expect(screen.getAllByText(/This may not be the whole article/)).toHaveLength(2);
+  it("says at both ends when it isn't the whole story", () => {
+    render(page({ text: { article: { nodes: [words("A")], cut: true } } }));
+    expect(screen.getByText("This isn't the whole story. The original has the rest.")).toBe(document.querySelector("[data-missing]"));
     expect(document.querySelector("[data-missing]")!.compareDocumentPosition(screen.getByRole("article")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Read it on news.example" }).getAttribute("href")).toBe(story.url);
-    rerender(page({ text: { article: { nodes: [words("A")], partial: true, cut: true } } }));
-    expect(screen.queryByText(/may not be/)).toBeNull();
-    expect(screen.getByText("This isn't the whole story. The original has the rest.")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "There's more of this story" })).toBeTruthy();
   });
 
@@ -113,10 +109,8 @@ describe("a story's page", () => {
     rerender(page({ text: { article: { nodes: [words("A")] }, start: "surely" } }));
     expect(screen.getByText("This isn't the whole story. The original has the rest.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Read the rest on news.example" })).toBeTruthy();
-    for (const part of [{ cut: true }, { partial: true }] as const) {
-      rerender(page({ text: { article: { nodes: [words("A")], ...part } } }));
-      expect(screen.queryByText(/min read/)).toBeNull();
-    }
+    rerender(page({ text: { article: { nodes: [words("A")], cut: true } } }));
+    expect(screen.queryByText(/min read/)).toBeNull();
     rerender(page());
     expect(screen.getByText("1 min read")).toBeTruthy();
   });
@@ -194,17 +188,8 @@ describe("the place in a story, and the title as it opens", () => {
     expect(screen.queryByText("Back where you left off")).toBeNull();
   });
 
-  it("isn't gone back to by someone who read on while the text came, or under View as", async () => {
+  it("isn't gone back to under View as, nor kept", () => {
     keepPlace(story.key, { block: 3, into: 0 });
-    let answer: (response: Response) => void = () => {};
-    asked.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    const { unmount } = render(none("canFetch"));
-    moveTo(500);
-    answer(Response.json(long));
-    await screen.findByRole("article");
-    expect(window.scrollY).toBe(500);
-    unmount();
-    Object.assign(window, { scrollY: 0 });
     render(<ViewAsAccount account="sam">{page({ text: long })}</ViewAsAccount>);
     expect(window.scrollY).toBe(0);
     moveTo(2_000);
@@ -227,75 +212,21 @@ describe("the place in a story, and the title as it opens", () => {
 });
 
 describe("a story with no text in its feed", () => {
-  it("has its summary, why, and the way to the original, and asks for nothing", () => {
-    for (const why of ["summaryOnly", "paywalled", "refused", "scripts", "slowDown", "tooLarge", "notPublic", "gone", "unreadable", "unreachable"] as const) {
-      const { unmount } = render(none(why));
-      expect(screen.queryByRole("article")).toBeNull();
-      expect(screen.getByText("The park is open again.")).toBeTruthy();
-      expect(screen.getByRole("heading", { level: 2 }).textContent, why).toBeTruthy();
-      // One way to it, and at the top only where it leads to a page that's gone.
-      expect(screen.getAllByRole("link", { name: /original|Read it on/ }).map((a) => [a.textContent, a.getAttribute("href")]), why).toEqual([[why === "gone" ? "Open the original" : "Read it on news.example", story.url]]);
-      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-      unmount();
-    }
-    expect(asked).not.toHaveBeenCalled();
-  });
-
-  const picture = "/api/feed/picture?feed=news&p=lead";
-  const fetched: StoryText = { article: { nodes: [{ tag: "figure", children: [{ tag: "img", src: "/api/feed/picture?feed=news&story=park&p=own", alt: "" }] }, words("The whole of it.")] }, lang: "nl", dir: "ltr" };
-
-  // #1437: opening it is what sends the server out, by the card and its id.
-  it("asks for its article once it's opened, where that may be had", async () => {
-    let answer: (response: Response) => void = () => {};
-    asked.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    render(none("canFetch", { picture }));
-    expect(asked).toHaveBeenCalledOnce();
-    expect(asked.mock.calls[0][0]).toBe("/api/feed/article");
-    expect(asked.mock.calls[0][1]).toMatchObject({ method: "POST", body: JSON.stringify({ feed: "news", story: "park" }) });
-    expect(screen.getByRole("status").textContent).toContain("Loading the story");
-    expect(screen.getByText("The park is open again.")).toBeTruthy();
-    expect(document.querySelector("img")!.getAttribute("src")).toBe(picture);
-    answer(Response.json(fetched));
-    const text = await screen.findByRole("article");
-    expect([text.textContent, text.lang]).toEqual(["The whole of it.", "nl"]);
-    // Its own pictures in place of the feed's, and its text of its summary.
-    expect([...document.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/api/feed/picture?feed=news&story=park&p=own"]);
-    expect(screen.queryByText("The park is open again.")).toBeNull();
-  });
-
-  it("can be asked again when too many were being fetched, or nothing answered", async () => {
-    const user = userEvent.setup();
-    asked.mockResolvedValueOnce(Response.json({ none: "busy" }));
-    asked.mockResolvedValueOnce(new Response(null, { status: 429 }));
-    asked.mockRejectedValueOnce(new TypeError("offline"));
-    asked.mockResolvedValueOnce(Response.json(fetched));
-    render(none("canFetch"));
-    for (const [n, why] of ["Too many are being fetched at once.", "A lot of stories were fetched from here in the last few minutes.", "This server didn't answer."].entries()) {
-      await screen.findByText(why);
-      await user.click(screen.getByRole("button", { name: "Try again" }));
-      await waitFor(() => expect(asked).toHaveBeenCalledTimes(n + 2));
-    }
-    expect((await screen.findByRole("article")).textContent).toBe("The whole of it.");
-  });
-
-  it("has what its feed says when the article can't be fetched just now, and can ask again", async () => {
-    const user = userEvent.setup();
-    asked.mockResolvedValueOnce(new Response(null, { status: 429 }));
-    asked.mockResolvedValueOnce(Response.json(fetched));
-    render(page({ text: { none: "canFetch", own: { article: { nodes: [words("The start of it.")] }, start: "maybe" } } }));
+  it("has its summary, that it's all its feed has, and one way to the original", () => {
+    render(none({ picture: "/api/feed/picture?feed=news&p=lead" }));
     expect(screen.queryByRole("article")).toBeNull();
-    expect((await screen.findByRole("article")).textContent).toBe("The start of it.");
+    expect(screen.getByText("The park is open again.")).toBeTruthy();
+    expect(document.querySelector("img")!.getAttribute("src")).toBe("/api/feed/picture?feed=news&p=lead");
     expect(screen.getByRole("heading", { level: 2, name: "This is all its feed has" })).toBeTruthy();
-    expect(screen.getByText(/couldn't be fetched just now\. A lot of stories/)).toBeTruthy();
-    expect(screen.queryByText(/min read/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(screen.getByRole("article").textContent).toBe("The whole of it."));
+    expect(screen.getAllByRole("link", { name: /original|Read it on/ }).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Read it on news.example", story.url]]);
   });
 
-  it("says why once the answer is that it can't be had", async () => {
-    asked.mockResolvedValue(Response.json({ none: "paywalled" }));
-    render(none("canFetch"));
-    expect(await screen.findByRole("heading", { level: 2, name: "This one isn't free to read" })).toBeTruthy();
+  it("shows its text's own pictures in place of the feed's, and its text in place of its summary", () => {
+    const own = "/api/feed/picture?feed=news&story=park&p=own";
+    render(page({ picture: "/api/feed/picture?feed=news&p=lead", text: { article: { nodes: [{ tag: "figure", children: [{ tag: "img", src: own, alt: "" }] }, words("The whole of it.")] }, lang: "nl", dir: "ltr" } }));
+    expect([screen.getByRole("article").textContent, screen.getByRole("article").lang]).toEqual(["The whole of it.", "nl"]);
+    expect([...document.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual([own]);
+    expect(screen.queryByText("The park is open again.")).toBeNull();
   });
 });
 
@@ -308,16 +239,6 @@ describe("a story under View as", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("link", { name: "Reading" }).getAttribute("href")).toBe("/admin/view-as/sam/reading");
     expect(screen.getByRole("link", { name: /Snow on Thursday/ }).getAttribute("href")).toBe("/admin/view-as/sam/reading/news/older");
-  });
-
-  it("fetches nothing", () => {
-    theirs(none("canFetch"));
-    expect(asked).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { level: 2, name: "Its text is fetched when they open it" })).toBeTruthy();
-    cleanup();
-    theirs(page({ text: { none: "canFetch", own: { article: { nodes: [words("The start of it.")] }, start: "maybe" } } }));
-    expect(asked).not.toHaveBeenCalled();
-    expect(screen.getByRole("article").textContent).toBe("The start of it.");
   });
 });
 

@@ -57,7 +57,7 @@ export default async function ViewAs({ params }: Props) {
   // the page whole, so it's there already.
   if (page === "reading" && id && rest.length === 1) {
     const card = storyCard(pub, id);
-    if (card) return frame(<StoryRoutePage card={card} story={rest[0]} access={pub.access} here={storyHref(id, rest[0])} bar={null} />);
+    if (card) return frame(<StoryRoutePage card={card} story={rest[0]} here={storyHref(id, rest[0])} bar={null} />);
   }
   if (rest.length > 0) return <NotTheirs pub={pub} current={sitePath} />;
   if (id === undefined) {
