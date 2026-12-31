@@ -58,6 +58,28 @@ const site = () => screen.getByRole("group", { name: "The site's themes" });
 const named = (tile: Element) => [...tile.children].filter((c) => !c.hasAttribute("aria-hidden")).map((c) => c.textContent).join("");
 
 describe("ThemeBuilder (#639)", () => {
+  // Pressed on a phone in the daytime, it was gone in the evening: which look
+  // it goes on is said a screen above the tiles.
+  it("says on its tile that a theme is on one look alone, and puts it on the other", async () => {
+    const user = userEvent.setup();
+    const { unmount } = mount("all", { ...DEFAULT_THEME, mode: "system" });
+    const tile = () => within(site()).getByRole("button", { name: /^Bloom/ });
+    await user.click(tile());
+    within(tile()).getByText("In dark mode only");
+    await user.click(screen.getByRole("button", { name: "Use Bloom in light mode too" }));
+    screen.getByText(/^Dark and light: Bloom\./);
+    expect(within(tile()).queryByText(/mode only/)).toBeNull();
+    expect(tile().getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(tile()));
+    expect(screen.queryByRole("button", { name: /mode too$/ })).toBeNull();
+    // Nor where the page never goes to the other one.
+    unmount();
+    window.localStorage.clear();
+    mount();
+    await user.click(tile());
+    expect(within(tile()).queryByText(/mode only/)).toBeNull();
+  });
+
   // #980: picked in the welcome with its switch on Light, a theme was gone
   // once Dark came on.
   it.each(["all", "packs"] as const)("puts a theme on both looks where it's told to, with no switch (visitors may change: %s)", async (policy) => {
@@ -2223,7 +2245,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     const top = screen.getByRole("button", { name: /^Edit / }).parentElement!;
     expect([...top.querySelectorAll(":scope > button")].map((b) => b.textContent)).toEqual(["Edit the site's look", "New theme"]);
     expect(newTheme().compareDocumentPosition(site()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    screen.getByText(/Press a theme to use it, Edit to change it, or New theme to start one from blank\.$/);
+    screen.getByText(/Press a theme to use it for your dark look, Edit to change it, or New theme to start one from blank\.$/);
     expect(newTheme().className).toBe(buttonClasses("primary", "sm"));
     expect(newTheme().getAttribute("aria-expanded")).toBe("false");
     screen.getByText("None yet. Start one with New theme, change one above and save it as yours, paste a code, or import a file.");
