@@ -238,7 +238,7 @@ describe("the dashboard on a phone (#642)", () => {
       // of (#1486): once it's in, where that was slow to answer.
       answer([{ ...plex, up: false }, { ...nas, up: true }]);
       const mark = { word: "Worth a look", title: "Unraid: 1 alert" };
-      let arrive = (_: AppFigures) => {};
+      let arrive: (figures: AppFigures) => void = () => {};
       const late = new Promise<AppFigures>((r) => (arrive = r));
       const three = render(
         <StatusProvider>
