@@ -428,6 +428,19 @@ describe("Unraid's conditions (#1133)", () => {
     });
     expect(read("container", snap({ unread: ["containers"] }))).toBeNull();
   });
+
+  // #1482: it turned the card red, and none of its alerts was about one.
+  it("reads the VMs that crashed, and nothing while they can't be read", () => {
+    const r = read("vm", snap({ crashed: ["Ubuntu", "Home"] }));
+    expect(items(r)).toEqual({
+      Ubuntu: { bad: true, text: "the VM Ubuntu crashed", fact: { label: "Ubuntu", value: "Crashed" } },
+      Home: { bad: true, text: "the VM Home crashed", fact: { label: "Home", value: "Crashed" } },
+    });
+    expect(r?.gone?.("the VM Ubuntu crashed", "Ubuntu")).toBe("the VM Ubuntu is no longer crashed");
+    expect(read("vm", snap({ crashed: [] }))?.items.size).toBe(0);
+    // As with the VM Manager off: a warning on one stands.
+    expect(read("vm", snap())).toBeNull();
+  });
 });
 
 describe("the other types' conditions", () => {
@@ -1749,6 +1762,24 @@ describe("checkIntegrationAlerts, the other types", () => {
       // Archived in Unraid: over.
       await checkIntegrationAlerts(tower, [snap(5, old)]);
       expect(await sent()).toEqual(["cleared: archived in Unraid: Parity check found 3 errors"]);
+    });
+
+    it("tells of a VM that crashed, once turned on, and that it's over (#1482)", async () => {
+      const at = (n: number, crashed: string[] | undefined): MonitorEntry =>
+        entry<UnraidSnapshot>("tower", "unraid", n, { ...(snap(n, []).data as UnraidSnapshot), ...(crashed ? { crashed } : {}) });
+      await checkIntegrationAlerts(tower, [at(1, ["Ubuntu"])]);
+      await checkIntegrationAlerts(tower, [at(2, ["Ubuntu"])]);
+      expect(await sent()).toEqual([]);
+      const on = config([{ id: "tower", type: "unraid", url: "http://tower.lan", apiKey: "k", alertOn: ["vm"] }]);
+      await checkIntegrationAlerts(on, [at(3, ["Ubuntu"])]);
+      await checkIntegrationAlerts(on, [at(4, ["Ubuntu"])]);
+      expect(await sent()).toEqual(["warning: the VM Ubuntu crashed"]);
+      // The VMs not read isn't the end of it.
+      await checkIntegrationAlerts(on, [at(5, undefined)]);
+      await checkIntegrationAlerts(on, [at(6, undefined)]);
+      expect(await sent()).toEqual([]);
+      await checkIntegrationAlerts(on, [at(7, [])]);
+      expect(await sent()).toEqual(["cleared: the VM Ubuntu is no longer crashed"]);
     });
 
     // #1133's review: a pulled disk isn't in Unraid's API's lists. Its

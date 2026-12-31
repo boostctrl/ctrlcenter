@@ -467,6 +467,9 @@ describe("an Unraid that answers otherwise", () => {
     answer({ UnraidArray: { body: { data: arrayOf() } } });
     const off = await getUnraidSnapshot(cfg);
     expect(off.crashed).toBeUndefined();
+    // None crashed is something else, for the alert to clear by.
+    answer({ UnraidArray: { body: { data: arrayOf() } }, UnraidVms: { body: { data: { vms: { domains: [vm("Ubuntu", "RUNNING")] } } } } });
+    expect((await getUnraidSnapshot(cfg)).crashed).toEqual([]);
     expect(off.unread).toEqual(["containers", "notifications", "parity"]);
   });
 

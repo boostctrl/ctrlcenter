@@ -438,6 +438,15 @@ const UNRAID_READERS: Record<string, Reader<ServiceSnapshotMap["unraid"]>> = {
     for (const c of d.containers) readContainer(items, c.name, c.name, c, known);
     return { items, gone: null, ...(d.containerTotals.total > d.containers.length ? { unread: () => true } : {}) };
   },
+  // The VMs that crashed (#1482), each by its name, which is one VM's alone.
+  // With the VMs not read, as when the VM Manager stops, there's no reading.
+  vm: (d) =>
+    d.crashed
+      ? {
+          items: new Map(d.crashed.map((name): [string, ItemReading] => [name, { bad: true, text: `the VM ${name} crashed`, fact: { label: name, value: "Crashed" } }])),
+          gone: (_, name) => `the VM ${name} is no longer crashed`,
+        }
+      : null,
 };
 
 // How long past the day read a backup on a node that isn't read is held:

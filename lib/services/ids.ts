@@ -551,6 +551,11 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
         label: "A container stops or turns unhealthy",
         hint: "One that was running stops with an error, or one fails its health check. Cleared when it's running and healthy again. One that finishes or is stopped cleanly says nothing.",
       },
+      {
+        id: "vm",
+        label: "A VM crashes",
+        hint: "Unraid reports one of its VMs as crashed. One that's shut down says nothing. Cleared when it's no longer crashed, as once you start it.",
+      },
     ],
   },
   proxmox: {

@@ -149,8 +149,8 @@ export type UnraidSnapshot = {
   // (FORBIDDEN), with what it needs: said as that, not as Docker or the VM
   // Manager not answering.
   refused?: Partial<Record<UnraidPart, string>>;
-  // The names of the VMs that crashed (#1482); left out for none, and where
-  // the VMs couldn't be read, as with the VM Manager off.
+  // The names of the VMs that crashed (#1482); left out where the VMs couldn't
+  // be read, as with the VM Manager off.
   crashed?: string[];
 };
 
@@ -654,7 +654,7 @@ async function readParts(cfg: UnraidConfig): Promise<{ snapshot: UnraidSnapshot;
   ];
   const docker = dockerR.status === "fulfilled" ? mapUnraidContainers(dockerR.value) : mapUnraidContainers(null);
   const refused = refusals({ containers: dockerR, notifications: noticesR, parity: parityR });
-  const crashed = vmsR.status === "fulfilled" ? crashedVms({ vms: vmsR.value }).map((v) => v.name) : [];
+  const crashed = vmsR.status === "fulfilled" ? crashedVms({ vms: vmsR.value }).map((v) => v.name) : undefined;
   const snapshot: UnraidSnapshot = {
     array,
     disks,
@@ -663,7 +663,7 @@ async function readParts(cfg: UnraidConfig): Promise<{ snapshot: UnraidSnapshot;
     notifications: noticesR.status === "fulfilled" ? mapUnraidNotifications(noticesR.value) : mapUnraidNotifications(null),
     ...(unread.length > 0 ? { unread } : {}),
     ...(refused ? { refused } : {}),
-    ...(crashed.length > 0 ? { crashed } : {}),
+    ...(crashed ? { crashed } : {}),
   };
   return { snapshot, vmsR };
 }

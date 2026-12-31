@@ -1208,8 +1208,8 @@ export function Alerts() {
             <strong>Unraid:</strong> the array isn&apos;t started, a disk is
             disabled, the wrong one or reports errors, a parity check finds
             errors or fails, Unraid raises a notification at warning or
-            alert, or a container stops with an error or fails its health
-            check. Each notification is sent while it&apos;s unread, those
+            alert, a container stops with an error or fails its health
+            check, or a VM crashes. Each notification is sent while it&apos;s unread, those
             already unread when you turn the switch on included, and is over
             once it&apos;s archived in Unraid. A pulled disk isn&apos;t in
             Unraid&apos;s API&apos;s lists, so the disk alert says nothing
@@ -1342,8 +1342,8 @@ export function Alerts() {
           that stops (a container, a device) says nothing about what was
           already stopped or offline when you turned it on: it tells you
           when something that was fine stops being fine. One about a
-          problem the service reports (a pool, its own alerts, a repair, a
-          notification, an entity unavailable) sends what&apos;s already
+          problem the service reports (a pool, its own alerts, a crashed VM,
+          a repair, a notification, an entity unavailable) sends what&apos;s already
           there when you turn it on. All of it is read from the
           Integrations page&apos;s data once a minute, so it adds next to
           nothing to what is asked of the service, and it takes as many
