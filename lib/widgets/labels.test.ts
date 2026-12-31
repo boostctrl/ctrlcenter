@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cardNames, instanceLabels } from "./labels";
+import { cardNames, instanceLabels, shownFirst } from "./labels";
 import { newInstance, type WidgetInstance } from "../schema";
 
 describe("instanceLabels (#297)", () => {
@@ -72,6 +72,28 @@ describe("instanceLabels (#297)", () => {
       t4: "Integration 2",
     });
     expect(instanceLabels(tiles).t1).toBe("Integration");
+  });
+
+  // "Weather" and "Weather 2" here, where the board said which.
+  it("tells two of a type apart by what they show, and leaves a typed name as it is", () => {
+    const of = <T extends WidgetInstance["type"]>(type: T, id: string, over: object = {}) => ({ ...newInstance(type, id), ...over }) as WidgetInstance;
+    expect(instanceLabels([of("weather", "a"), of("weather", "b", { show: "days", days: 5 }), of("calendar", "c"), of("calendar", "d", { homeView: "month" })])).toEqual({
+      a: "Weather, now",
+      b: "Weather, 5 days",
+      c: "Calendar",
+      d: "Calendar, as a month",
+    });
+    expect(instanceLabels([of("weather", "a", { title: "Weather" }), of("weather", "b", { show: "days", days: 5 })])).toEqual({ a: "Weather", b: "Weather, 5 days" });
+    expect(instanceLabels([of("status", "a", { title: "Uptime" }), of("status", "b", { title: "Uptime", view: "list" })])).toEqual({ a: "Uptime", b: "Uptime 2" });
+  });
+
+  // The cards a template made were "Plex 2" on the one board they're on.
+  it("numbers the one that's on another board", () => {
+    const plex = (id: string) => ({ ...newInstance("integration", id), integration: "plex" }) as WidgetInstance;
+    const row = (id: string, hidden: boolean) => ({ id, type: "integration" as const, span: 8, hidden });
+    const cards = [plex("home"), plex("media"), plex("spare")];
+    expect(instanceLabels(shownFirst(cards, [row("home", true), row("media", false)]), { plex: "Plex" })).toEqual({ media: "Plex", home: "Plex 2", spare: "Plex 3" });
+    expect(shownFirst(cards, []).map((w) => w.id)).toEqual(["home", "media", "spare"]);
   });
 });
 

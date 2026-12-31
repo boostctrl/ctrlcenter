@@ -227,7 +227,8 @@ export const listShows = (w: WidgetInstance | undefined, row: LayoutWidget): str
 // says where it is shown instead, or what it is. `blank`: with nothing in it
 // yet the board leaves it out, whatever Shown says (#1491).
 export function rowLine(w: LayoutWidget, label: string, elsewhere: readonly string[] = [], visibility?: For, has: string | null = null, offPhones = false, section?: string, blank = false): string {
-  const kind = label === typeLabel(w.type) ? null : typeLabel(w.type);
+  const type = typeLabel(w.type);
+  const kind = label === type || label.startsWith(`${type}, `) ? null : type;
   const who = visibility ? FOR[visibility] : null;
   const parts = w.hidden
     ? [kind, has, who, elsewhere.length > 0 ? `on ${elsewhere.join(", ")}` : (defOf(w.type)?.blurb ?? "not on this board")]

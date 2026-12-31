@@ -117,6 +117,25 @@ describe("loadHomeData: what each card is called (#1220)", () => {
     const { data } = await load(false);
     expect(data.names).toMatchObject({ nas: "NAS", cal: "Upcoming", news: "News", stats: "Server" });
   });
+
+  // A card a template had just made was "Weather, 5 days 2" on its own board (#1294).
+  it("gives a number to the one on another board, not this one's", async () => {
+    const { stripSecrets, readConfigInternal } = await import("@/lib/config");
+    const config = stripSecrets(await readConfigInternal());
+    const row = (id: string, hidden: boolean) => ({ id, type: "notes" as const, span: 8, hidden });
+    const data = await loadHomeData({
+      settings: config.settings,
+      instances: [newInstance("notes", "home"), newInstance("notes", "here")],
+      apps: [],
+      bookmarks: [],
+      groups: [],
+      widgets: [row("home", true), row("here", false)],
+      isAdmin: true,
+      access: asWho("admin"),
+      now: new Date(),
+    });
+    expect(data.names).toEqual({ here: "Notes", home: "Notes 2" });
+  });
 });
 
 describe("loadHomeData: what a visitor's page carries (#380)", () => {

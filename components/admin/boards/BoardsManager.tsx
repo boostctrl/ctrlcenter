@@ -16,7 +16,7 @@ import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { isMediaCard, mediaCardAudiences, mediaKinds } from "@/lib/media-access";
 import { othersOf } from "@/lib/permissions";
 import { boardOpeners } from "@/lib/visibility";
-import { instanceLabels } from "@/lib/widgets/labels";
+import { instanceLabels, shownFirst } from "@/lib/widgets/labels";
 import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
 import { EmptyState } from "@/components/kit/states";
 import Icon from "@/components/Icon";
@@ -136,7 +136,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   // The open widget's name follows its title as it is typed.
   // The widgets as edited: an open editor's draft in its place.
   const editedWidgets = draft && openId ? widgets.map((w) => (w.id === openId ? draft : w)) : widgets;
-  const widgetLabels = instanceLabels(editedWidgets, labels);
+  const widgetLabels = instanceLabels(shownFirst(editedWidgets, shown), labels);
 
   // Another board, once the open editor has let go (rule 2 of #585: leaving
   // saves first, and asks when it can't).

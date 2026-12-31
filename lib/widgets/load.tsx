@@ -59,7 +59,7 @@ import { WIDGET_LABELS, type LayoutWidget } from "../layout";
 import { readMediaCard, type MediaRow } from "../media";
 import { MEDIA_CARD_TYPES, mediaCardAudiences, mediaCardShownTo, type MediaCardType } from "../media-access";
 import type { HomeData } from "./data";
-import { cardNames } from "./labels";
+import { cardNames, shownFirst } from "./labels";
 import { publicApp, publicBookmark, publicInstance, withoutNames } from "./public";
 import { within } from "../within";
 import { isValidTimeZone } from "../datetime";
@@ -733,7 +733,7 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
   // Another of the same integration too, hidden in the editor's tray.
   const byIntegration = Object.fromEntries(instances.flatMap((w) => (w.type === "integration" && tiles[w.id] ? [[w.integration, tiles[w.id]]] : [])));
   // Once the feeds are read, whose own titles head a card without one.
-  base.names = cardNames(named, {
+  base.names = cardNames(shownFirst(named, ctx.widgets), {
     weather: settings.weather.enabled,
     holidays: settings.calendarPage.holidays !== "",
     tile: (w) => byIntegration[w.integration],

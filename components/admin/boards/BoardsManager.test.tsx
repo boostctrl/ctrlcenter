@@ -684,6 +684,23 @@ describe("Boards & widgets: the boards (#588)", () => {
     expect(to("/api/boards")).toEqual([]);
   });
 
+  // "Weather" and "Weather 2", and a board of its own that began at 2 (#1294).
+  it("tells two of a type apart by what they show, and numbers the one on another board", async () => {
+    const user = userEvent.setup();
+    const { boards, widgets } = configSchema.parse({
+      boards: [
+        { id: "home", name: "Home", layout: { sections: [{ widget: "sky", span: 8 }, { widget: "memo", span: 8 }] } },
+        { id: "family", name: "Family", layout: { sections: [{ widget: "week", span: 8 }, { widget: "note", span: 8 }] } },
+      ],
+      widgets: [newInstance("weather", "sky"), newInstance("notes", "memo"), { ...newInstance("weather", "week"), show: "days", days: 5 }, newInstance("notes", "note")],
+    });
+    mount(undefined, undefined, boards, undefined, undefined, widgets);
+    const named = () => Object.fromEntries([...document.querySelectorAll("[data-row]")].map((r) => [r.getAttribute("data-row"), r.querySelector("[data-row-open]")?.textContent]));
+    expect(named()).toMatchObject({ sky: "Weather, now", memo: "Notes", week: "Weather, 5 days", note: "Notes 2" });
+    await user.click(screen.getByRole("tab", { name: "Family" }));
+    expect(named()).toMatchObject({ week: "Weather, 5 days", note: "Notes", sky: "Weather, now", memo: "Notes 2" });
+  });
+
   // Opened for one on Home, then moved to another on Media: Back is there.
   it("comes Back to the board of the widget last open", async () => {
     const boards = configSchema.parse({

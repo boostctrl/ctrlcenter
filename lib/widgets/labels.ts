@@ -4,7 +4,7 @@
 // skipped when its label is already another instance's own or an earlier
 // numbered one, so "Notes", "Notes", "Notes 2" are told apart as "Notes",
 // "Notes 3", "Notes 2" (#484). Pure.
-import { WIDGET_LABELS } from "../layout";
+import { WIDGET_LABELS, type LayoutWidget } from "../layout";
 import { andList } from "../format";
 import type { CalendarExtra, WidgetInstance } from "../schema";
 import { skyTitle } from "../sky";
@@ -18,14 +18,24 @@ function ownTitle(w: WidgetInstance): string {
 
 // `integrations`, given, names an integration's tile for the integration it
 // shows (integrationLabels): a dozen read "Integration 4" to "Integration 12"
-// in Boards & widgets (#916).
+// in Boards & widgets (#916). Two of a type are told apart as on the board
+// (cardNames), but for a name that was typed, which stays as it is.
 export function instanceLabels(instances: readonly WidgetInstance[], integrations?: Readonly<Record<string, string>>): Record<string, string> {
-  return numbered(instances, (w) => {
-    const shows = w.type === "integration" && w.integration ? integrations?.[w.integration] : undefined;
+  const name = (w: WidgetInstance) => {
+    const service = w.type === "integration" && w.integration ? integrations?.[w.integration] : undefined;
     // A card for the sky by what's on it (#1229).
     const has = w.type === "sky" ? skyTitle(w.parts) : "";
-    return ownTitle(w) || shows || has || WIDGET_LABELS[w.type];
-  });
+    return ownTitle(w) || service || has || WIDGET_LABELS[w.type];
+  };
+  return toldApart(instances, name, (w) => ownTitle(w) !== "");
+}
+
+// The instances with those a board shows first, to be named on it: a number
+// then goes to one that's elsewhere. A template's own cards read "Plex 2" and
+// "Weather, 5 days 2" on the one board they're on (#1294).
+export function shownFirst(instances: readonly WidgetInstance[], rows: readonly LayoutWidget[]): WidgetInstance[] {
+  const on = new Set(rows.filter((r) => !r.hidden).map((r) => r.id));
+  return [...instances].sort((a, b) => Number(on.has(b.id)) - Number(on.has(a.id)));
 }
 
 // What each card is called on the board itself (#1220), in Customize, for one
@@ -60,14 +70,18 @@ export function cardNames(
         return skyTitle(shown.holidays || w.parts.every((p) => p === "holidays") ? w.parts : w.parts.filter((p) => p !== "holidays"));
     }
   };
-  const name = (w: WidgetInstance) => ownTitle(w) || heading(w) || WIDGET_LABELS[w.type];
-  // Several with one name and not one thing on them (#1479): "Weather" and
-  // "Weather 2" were the weather now and a week of it, and nothing said which.
+  return toldApart(instances, (w) => ownTitle(w) || heading(w) || WIDGET_LABELS[w.type]);
+}
+
+// Several with one name and not one thing on them (#1479): "Weather" and
+// "Weather 2" were the weather now and a week of it, and nothing said which.
+// One that `stays` as it's named has a number at most.
+function toldApart(instances: readonly WidgetInstance[], name: (w: WidgetInstance) => string, stays: (w: WidgetInstance) => boolean = () => false): Record<string, string> {
   const alike = new Map<string, WidgetInstance[]>();
   for (const w of instances) alike.set(name(w), [...(alike.get(name(w)) ?? []), w]);
   return numbered(instances, (w) => {
     const others = alike.get(name(w))!;
-    const has = shows(w, others);
+    const has = stays(w) ? "" : shows(w, others);
     return has && others.some((o) => shows(o, others) !== has) ? `${name(w)}, ${has}` : name(w);
   });
 }
@@ -81,10 +95,12 @@ function shows(w: WidgetInstance, others: readonly WidgetInstance[]): string {
     // A list, where another is the tile of figures.
     case "integration":
       return w.view === "list" ? "as a list" : "";
-    // What not every one of them has.
+    // A month, where another is the days ahead, and what not every one of
+    // them has.
     case "calendar": {
+      const month = w.homeView === "month" && others.some((o) => o.type === "calendar" && o.homeView !== "month");
       const only = w.sources.filter((s) => others.some((o) => o.type === "calendar" && !o.sources.includes(s)));
-      return only.length > 0 ? `with ${andList(only.map((s) => BESIDE[s]))}` : "";
+      return [month && "as a month", only.length > 0 && `with ${andList(only.map((s) => BESIDE[s]))}`].filter(Boolean).join(", ");
     }
     case "weather":
       return w.show === "now" ? "now" : w.show === "hours" ? "by the hour" : `${w.days} days`;

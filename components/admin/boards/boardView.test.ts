@@ -269,6 +269,8 @@ describe("a weather card's line", () => {
     expect(weatherAhead(newInstance("notes", "n"))).toBeNull();
     const row = { id: "sky", type: "weather" as const, span: 8, hidden: false };
     expect(rowLine(row, "Weather 2", [], undefined, "next 12 hours")).toBe("Weather · next 12 hours · a third width");
+    // One told apart by name says what it is there.
+    expect(rowLine(row, "Weather, by the hour", [], undefined, "next 12 hours")).toBe("Next 12 hours · a third width");
     expect(rowLine(row, "Weather", [], undefined, null)).toBe("A third width");
   });
 });
