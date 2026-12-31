@@ -79,7 +79,7 @@ apps:
 | `icon` | A name from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (`plex`), one from [selfh.st/icons](https://selfh.st/icons/) after `sh-` (`sh-plex`), one from [Material Design Icons](https://pictogrammers.com/library/mdi/) after `mdi-` (`mdi-printer`), or an image's address |
 | `group` | A group's `id` |
 | `tags` | Words an Applications card can filter by |
-| `private` | `true` hides it from people who aren't signed in |
+| `private` | `true` hides it from people who aren't signed in, and so does anything but `true` or `false` |
 | `audience` | Who sees it when it's private. [See below](#who-sees-what). |
 | `onBoards` | `false` checks it without showing a tile |
 | `integration`, `figures`, `figuresFor` | The figures its card shows. [See below](#figures-on-its-card). |

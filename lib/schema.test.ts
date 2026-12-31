@@ -450,14 +450,15 @@ describe("appInputSchema", () => {
     expect(stored("yes")).toEqual({});
   });
 
-  it("catches a malformed private flag to false when reading config", () => {
-    const parsed = configReadSchema.parse({
-      apps: [
-        { id: "a", name: "X", url: "https://x.com", private: "yes" },
-        { id: "b", name: "Y", url: "https://y.com", private: true },
-      ],
-    });
-    expect(parsed.apps.map((a) => a.private)).toEqual([false, true]);
+  it("reads a private flag as a yes or a no, and as private when it's neither", () => {
+    const url = "https://x.com";
+    const read = (row: object) => {
+      const { apps, bookmarks } = configReadSchema.parse({ apps: [{ id: "a", name: "X", url, ...row }], bookmarks: [{ id: "b", name: "Y", url, ...row }] });
+      return [apps[0].private, bookmarks[0].private];
+    };
+    for (const yes of [true, "true", "yes", "Yes", " on ", "ture", "constructor", "", 1, null, {}]) expect([yes, ...read({ private: yes })]).toEqual([yes, true, true]);
+    for (const no of [false, "false", "no", "OFF"]) expect([no, ...read({ private: no })]).toEqual([no, false, false]);
+    expect(read({})).toEqual([false, false]);
   });
 
   it("rejects a missing name", () => {

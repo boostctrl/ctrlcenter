@@ -12,6 +12,15 @@ import { cleanTags, groupNameInput, tagsInput, MAX_TAGS, MAX_TAG_LENGTH } from "
 import { isIpv4, isMac, normalizeMac } from "../mac";
 import { isWebAddress } from "../urls";
 
+// Whether an app or a bookmark is private, as the file has it: a yes or a no
+// however it's put (YAML takes `yes`, `on` and anything in quotes as a word),
+// and private when it's neither, as a board is (lib/schema/boards.ts). Only
+// one that says nothing is for everyone.
+const YES_NO: Record<string, boolean> = { true: true, yes: true, on: true, false: false, no: false, off: false };
+const storedPrivate = z
+  .preprocess((v) => (typeof v === "string" ? (YES_NO[v.trim().toLowerCase()] ?? v) : v), z.boolean().catch(true))
+  .register(writtenAs, { as: z.boolean() });
+
 // An app's address (#775): one it opens, or "" for a push check, which waits
 // for its job to call and may have no page to open. needsUrl is that rule.
 const appUrl = z.string().superRefine((v, ctx) => {
@@ -105,7 +114,7 @@ export const appItemSchema = z.object({
   // Render only for the admin session; readPublicConfig() (lib/api-auth.ts)
   // filters flagged items out of every public surface. Monitoring and alerts
   // ignore the flag.
-  private: z.boolean().catch(false).default(false),
+  private: storedPrivate.default(false),
   // Who else sees it while private (#423); absent means admins only.
   audience: audienceSchema.optional().catch(undefined),
   // The group it belongs to (#299), by id; "" for none.
@@ -144,7 +153,7 @@ export const bookmarkItemSchema = z.object({
   url: httpUrl,
   icon: z.string().default(""),
   // Render only for the admin session, same contract as the app flag above.
-  private: z.boolean().catch(false).default(false),
+  private: storedPrivate.default(false),
   audience: audienceSchema.optional().catch(undefined),
 });
 
