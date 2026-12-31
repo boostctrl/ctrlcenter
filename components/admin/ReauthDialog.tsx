@@ -9,6 +9,7 @@ import { apiErrorMessage } from "./apiError";
 import { noteNotAdmin, registerReauthPrompt, type ReauthMode, type ReauthOptions } from "./reauth";
 import { useSignedInAs } from "@/components/PrefsProvider";
 import { oidcFailureMessage, providerPopup } from "@/lib/oidc-messages";
+import { BACKDROP, onBackdrop } from "@/components/backdrop";
 
 // The "Confirm it's you" dialog (#366): mounted once per admin surface, it
 // collects the password (and the authenticator code when the second factor
@@ -224,8 +225,8 @@ export default function ReauthDialog() {
   // can be a dialog of its own (#857).
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/60 p-4 pt-[10vh] backdrop-blur-sm"
-      onMouseDown={() => settle(false)}
+      className={`${BACKDROP} z-[70] bg-black/60 p-4 pt-[10vh]`}
+      onMouseDown={(e) => onBackdrop(e) && settle(false)}
       role="dialog"
       aria-modal="true"
       aria-labelledby="reauth-title"

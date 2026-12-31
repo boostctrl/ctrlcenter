@@ -7,6 +7,7 @@ import { useToast } from "./Toast";
 import { useFocusTrap } from "./useFocusTrap";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
+import { BACKDROP, onBackdrop } from "@/components/backdrop";
 
 // The signed-in account changing the password it signs in with (#423), on
 // its account page, which is the one place for it, admins included (#578).
@@ -117,8 +118,8 @@ export default function ChangePassword({ envPassword = false, onChanged }: { env
           card and the next card covered its buttons. */}
       {open && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-[12vh] backdrop-blur-sm"
-          onMouseDown={close}
+          className={`${BACKDROP} z-50 bg-black/60 p-4 pt-[12vh]`}
+          onMouseDown={(e) => onBackdrop(e) && close()}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}

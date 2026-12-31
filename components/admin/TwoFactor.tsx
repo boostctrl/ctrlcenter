@@ -9,6 +9,7 @@ import { useToast } from "./Toast";
 import { useFocusTrap } from "./useFocusTrap";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
+import { BACKDROP, onBackdrop } from "@/components/backdrop";
 
 // The admin Security section's two-factor card (#198). Opt-in TOTP: enroll by
 // scanning a QR (or entering the secret) and confirming a code, which then
@@ -240,8 +241,8 @@ export default function TwoFactor({
           buttons. */}
       {open && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-[10vh] backdrop-blur-sm"
-          onMouseDown={() => step !== "recovery" && close()}
+          className={`${BACKDROP} z-50 bg-black/60 p-4 sm:pt-[10vh]`}
+          onMouseDown={(e) => step !== "recovery" && onBackdrop(e) && close()}
           role="dialog"
           aria-modal="true"
           aria-label="Two-factor authentication"

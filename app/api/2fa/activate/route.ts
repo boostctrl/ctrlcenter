@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
   }
   if (!(await verifyTotp(account.totp.pendingSecret, parsed.data.code))) {
     return NextResponse.json(
-      { error: "That code didn't match. Check your authenticator and try again." },
+      { error: "That code didn't match. Try the one your app shows now. If you started again since adding CtrlCenter to it, add it again: the key is new each time." },
       { status: 401 }
     );
   }

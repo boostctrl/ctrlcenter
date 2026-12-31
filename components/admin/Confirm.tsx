@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Button } from "./ui";
 import { useFocusTrap } from "./useFocusTrap";
+import { BACKDROP, onBackdrop } from "@/components/backdrop";
 
 type ConfirmOptions = {
   title: string;
@@ -120,13 +121,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {pending && (
         <div
           // Over the menu it can be asked from, which stayed bright (#1294).
-          className="fixed inset-0 z-[55] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-          onMouseDown={() => settle(false)}
+          className={`${BACKDROP} z-[55] bg-black/50 p-4`}
+          onMouseDown={(e) => onBackdrop(e) && settle(false)}
         >
           {/* Opaque base under the translucent card: the glass surface alone
               takes its color from whatever is behind it, which over the dark
               scrim made light-mode text unreadable (#269). */}
-          <div className="w-full max-w-sm rounded-[var(--surface-radius)] bg-background">
+          <div className="my-auto w-full max-w-sm rounded-[var(--surface-radius)] bg-background">
             <div
               ref={trapRef}
               role="alertdialog"

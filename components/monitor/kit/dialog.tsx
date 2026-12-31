@@ -8,6 +8,7 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/components/admin/useFocusTrap";
+import { BACKDROP, onBackdrop } from "@/components/backdrop";
 
 export function Dialog({
   title,
@@ -58,10 +59,10 @@ export function Dialog({
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onMouseDown={() => close.current()}
+      className={`${BACKDROP} z-50 bg-black/60 p-4`}
+      onMouseDown={(e) => onBackdrop(e) && close.current()}
     >
-      <div className={`w-full rounded-[var(--surface-radius)] bg-background ${wide ? "max-w-3xl" : "max-w-sm"}`}>
+      <div className={`my-auto w-full rounded-[var(--surface-radius)] bg-background ${wide ? "max-w-3xl" : "max-w-sm"}`}>
         <div
           ref={trapRef}
           role={alert ? "alertdialog" : "dialog"}
