@@ -2,10 +2,10 @@
 
 // Charts over time (#530): a line chart of the readings CtrlCenter recorded,
 // and the panel that fetches them for an integration's page with a choice of
-// the last hour or the last day. The chart answers a hover or the arrow keys
-// with every series' value at that moment, and says what it shows to a
-// screen reader.
-import { useCallback, useId, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+// the last hour or the last day. The chart answers a hover, a finger or the
+// arrow keys with every series' value at that moment, and says what it shows
+// to a screen reader.
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { History, HistoryRange } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
 import { useMonitorIntegration } from "../actions";
@@ -105,6 +105,76 @@ function areaPath(values: (number | null)[], max: number): string {
     .join("");
 }
 
+// How far a finger goes sideways before it's reading the chart and not
+// scrolling the page, and how long it rests on it to.
+const DRAG_PX = 8;
+const HOLD_MS = 150;
+
+// Which reading is being pointed at, of `count`: by a mouse while it's over the
+// chart, and by a finger that taps it, rests on it or goes along it (the tablet
+// and the phone had no way to). A finger going up or down scrolls the page as
+// anywhere else, which the browser takes over (`touch-action`), and what a
+// finger found stays, for it to be out of the way, until it taps elsewhere.
+function usePointed(count: number) {
+  const [pointed, setPointed] = useState<{ i: number; touch: boolean } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const finger = useRef<{ x: number; y: number; reads: boolean; held?: ReturnType<typeof setTimeout> } | null>(null);
+  const pick = (x: number, touch: boolean) => {
+    const { left, width } = box.current!.getBoundingClientRect();
+    setPointed({ i: Math.min(count - 1, Math.max(0, Math.round(((x - left) / width) * (count - 1)))), touch });
+  };
+  const lift = () => {
+    clearTimeout(finger.current?.held);
+    finger.current = null;
+  };
+  useEffect(() => lift, []);
+  const touched = pointed?.touch === true;
+  useEffect(() => {
+    if (!touched) return;
+    // Lifted, and not pressed: a scroll ends with neither.
+    const elsewhere = (e: globalThis.PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setPointed(null);
+    };
+    document.addEventListener("pointerup", elsewhere);
+    return () => document.removeEventListener("pointerup", elsewhere);
+  }, [touched]);
+  type E = PointerEvent<HTMLDivElement>;
+  const props = {
+    ref: box,
+    onPointerDown: (e: E) => {
+      if (e.pointerType !== "touch" || !e.isPrimary) return;
+      const { clientX: x, clientY: y } = e;
+      lift();
+      const held = setTimeout(() => {
+        if (finger.current) finger.current.reads = true;
+        pick(x, true);
+      }, HOLD_MS);
+      finger.current = { x, y, reads: false, held };
+    },
+    onPointerMove: (e: E) => {
+      if (e.pointerType !== "touch") return pick(e.clientX, false);
+      const f = finger.current;
+      if (!f || !e.isPrimary) return;
+      const [across, along] = [Math.abs(e.clientX - f.x), Math.abs(e.clientY - f.y)];
+      if (!f.reads && (across < DRAG_PX || across < along)) return;
+      clearTimeout(f.held);
+      f.reads = true;
+      pick(e.clientX, true);
+    },
+    onPointerUp: (e: E) => {
+      if (finger.current && e.isPrimary) pick(e.clientX, true);
+      lift();
+    },
+    // The browser is scrolling the page with it.
+    onPointerCancel: lift,
+    onPointerLeave: (e: E) => {
+      if (e.pointerType !== "touch") setPointed(null);
+    },
+    onBlur: () => setPointed(null),
+  };
+  return { pointed, setPointed, props };
+}
+
 export function LineChart({
   at,
   series: given,
@@ -121,7 +191,8 @@ export function LineChart({
   // What the chart shows, for a screen reader.
   label: string;
 }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const { pointed, setPointed, props: pointing } = usePointed(at.length);
+  const hover = pointed?.i ?? null;
   const id = useId();
   // The viewer's zone, named where it isn't the site's (#752): on the
   // readout, and once on the axis.
@@ -139,24 +210,12 @@ export function LineChart({
     .map((s) => (latest(s) === null ? `${s.label}: ${s.values.some((v) => v !== null) ? `none now, peak ${format(peak(s))}` : "no readings"}` : `${s.label} now ${format(latest(s)!)}, peak ${format(peak(s))}`))
     .join("; ");
 
-  const pick = useCallback(
-    (e: PointerEvent<HTMLDivElement>) => {
-      const box = e.currentTarget.getBoundingClientRect();
-      const i = Math.round(((e.clientX - box.left) / box.width) * (at.length - 1));
-      setHover(Math.min(at.length - 1, Math.max(0, i)));
-    },
-    [at.length]
-  );
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
     const last = at.length - 1;
-    setHover((h) => {
-      const cur = h ?? last;
-      if (e.key === "Home") return 0;
-      if (e.key === "End") return last;
-      return Math.min(last, Math.max(0, cur + (e.key === "ArrowRight" ? 1 : -1)));
-    });
+    const to = e.key === "Home" ? 0 : e.key === "End" ? last : (hover ?? last) + (e.key === "ArrowRight" ? 1 : -1);
+    setPointed({ i: Math.min(last, Math.max(0, to)), touch: false });
   };
 
   if (points < 2) {
@@ -167,6 +226,8 @@ export function LineChart({
     );
   }
   const left = hover === null ? 0 : (hover / Math.max(1, at.length - 1)) * 100;
+  // Clear of the finger, and of the edge of a phone.
+  const side = pointed?.touch ? (left > 45 ? "-translate-x-[calc(100%+26px)]" : "translate-x-[26px]") : left > 60 ? "-translate-x-[calc(100%+10px)]" : "translate-x-2.5";
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-3">
@@ -183,16 +244,9 @@ export function LineChart({
             aria-label={`${label}: ${summary}`}
             aria-describedby={hover !== null ? `${id}-tip` : undefined}
             tabIndex={0}
-            onPointerDown={pick}
-            onPointerMove={pick}
-            // A finger's moment stays until the next tap, here or elsewhere.
-            onPointerLeave={(e) => {
-              if (e.pointerType !== "touch") setHover(null);
-            }}
-            onPointerCancel={() => setHover(null)}
+            {...pointing}
             onKeyDown={onKey}
-            onBlur={() => setHover(null)}
-            className="absolute inset-0 cursor-crosshair touch-pan-y rounded-sm"
+            className="absolute inset-0 cursor-crosshair touch-pan-y touch-pinch-zoom rounded-sm select-none"
           >
             <svg aria-hidden viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
               {[0, 0.5, 1].map((f) => (
@@ -233,9 +287,7 @@ export function LineChart({
               <div
                 id={`${id}-tip`}
                 role="status"
-                className={`pointer-events-none absolute top-0 z-10 min-w-36 rounded-lg border border-fg/10 bg-[var(--background)] px-3 py-2 text-xs shadow-lg ${
-                  left > 60 ? "-translate-x-[calc(100%+10px)]" : "translate-x-2.5"
-                }`}
+                className={`pointer-events-none absolute top-0 z-10 min-w-36 rounded-lg border border-fg/10 bg-[var(--background)] px-3 py-2 text-xs shadow-lg ${side}`}
                 style={{ left: `${left}%` }}
               >
                 <p className="mb-1 font-medium text-ink-70">{clock(at[hover], timezone, zoneTag, timeFormat)}</p>

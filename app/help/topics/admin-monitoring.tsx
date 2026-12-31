@@ -494,8 +494,8 @@ export function Integrations() {
           minute, whether or not the page is open, and keeps the last
           day of them, so the pages can chart speeds, streams, clients and
           the like over the last hour or 24 hours, and the totals at the
-          top show their trend. Point at a chart, tap it, or focus it and use
-          the arrow keys, to read any moment.
+          top show their trend. To read any moment, point at a chart, tap it
+          or drag along it with a finger, or focus it and use the arrow keys.
         </P>
         <P>
           TrueNAS&apos;s and Unraid&apos;s pages chart how busy the NAS is, its

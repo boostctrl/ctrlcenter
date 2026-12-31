@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { formatBytes, formatDuration } from "@/lib/format";
 import { MonitorIntegrationContext } from "../actions";
@@ -42,6 +42,77 @@ describe("LineChart", () => {
     expect(screen.getByRole("status").textContent).toMatch(/Download2 MB\/sUpload1 MB\/s$/);
     // The legend names each series with its latest reading.
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Download4 MB/s", "Upload2 MB/s"]);
+  });
+});
+
+// On a phone or a tablet, no reading could be had from it at all (#1444).
+describe("LineChart under a finger", () => {
+  afterEach(() => vi.useRealTimers());
+  // A plot 300 wide: a reading to every hundred.
+  const draw = () => {
+    render(
+      <>
+        <LineChart label="Speed" at={at} format={fmt} series={[{ label: "Download", color: 1, values: [2, 8, 5, 4] }]} />
+        <p>Elsewhere</p>
+      </>
+    );
+    const chart = screen.getByRole("img");
+    chart.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect;
+    return chart;
+  };
+  const touch = (x: number, y = 50) => ({ pointerType: "touch", isPrimary: true, clientX: x, clientY: y });
+  const said = () => screen.queryByRole("status")?.textContent?.match(/Download(.*)/)?.[1] ?? null;
+
+  it("reads where it's tapped, and keeps that until something else is", () => {
+    const chart = draw();
+    fireEvent.pointerDown(chart, touch(110));
+    expect(said()).toBeNull();
+    fireEvent.pointerUp(chart, touch(110));
+    fireEvent.pointerLeave(chart, touch(110));
+    expect(said()).toBe("8 MB/s");
+    // The page scrolled by it, or beside it, isn't a tap.
+    fireEvent.pointerDown(chart, touch(200));
+    fireEvent.pointerMove(chart, touch(202, 90));
+    fireEvent.pointerCancel(chart, touch(202, 90));
+    fireEvent.pointerDown(screen.getByText("Elsewhere"), touch(0));
+    expect(said()).toBe("8 MB/s");
+    fireEvent.pointerUp(screen.getByText("Elsewhere"), touch(0));
+    expect(said()).toBeNull();
+  });
+
+  it("reads along the way it's drawn, and leaves up and down to the page", () => {
+    const chart = draw();
+    expect(chart.className).toContain("touch-pan-y");
+    fireEvent.pointerDown(chart, touch(10));
+    fireEvent.pointerMove(chart, touch(14, 80));
+    expect(said()).toBeNull();
+    fireEvent.pointerMove(chart, touch(95, 60));
+    expect(said()).toBe("8 MB/s");
+    fireEvent.pointerMove(chart, touch(290, 60));
+    expect(said()).toBe("4 MB/s");
+  });
+
+  it("reads where it rests", () => {
+    vi.useFakeTimers();
+    const chart = draw();
+    fireEvent.pointerDown(chart, touch(0));
+    act(() => void vi.advanceTimersByTime(200));
+    expect(said()).toBe("2 MB/s");
+    // One that went on to scroll before that wasn't resting.
+    cleanup();
+    const next = draw();
+    fireEvent.pointerDown(next, touch(0));
+    fireEvent.pointerCancel(next, touch(0));
+    act(() => void vi.advanceTimersByTime(200));
+    expect(said()).toBeNull();
+  });
+
+  it("changes nothing for a mouse, which reads while it's over it", () => {
+    const chart = draw();
+    fireEvent.pointerMove(chart, { pointerType: "mouse", clientX: 205, clientY: 5 });
+    expect(said()).toBe("5 MB/s");
+    fireEvent.pointerLeave(chart, { pointerType: "mouse" });
+    expect(said()).toBeNull();
   });
 });
 
@@ -98,7 +169,8 @@ describe("LineChart, tried on a NAS", () => {
     disk();
     const chart = screen.getByRole("img");
     chart.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect;
-    fireEvent.pointerDown(chart, { pointerType: "touch", clientX: 100 });
+    fireEvent.pointerDown(chart, { pointerType: "touch", isPrimary: true, clientX: 100 });
+    fireEvent.pointerUp(chart, { pointerType: "touch", isPrimary: true, clientX: 100 });
     fireEvent.pointerLeave(chart, { pointerType: "touch" });
     expect(screen.getByRole("status").textContent).toMatch(/Disk 250°C$/);
     fireEvent.blur(chart);
