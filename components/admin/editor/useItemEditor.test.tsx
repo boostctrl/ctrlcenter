@@ -470,6 +470,20 @@ describe("useItemEditor, a link followed on its own page", () => {
     back.mockRestore();
   });
 
+  // #1529's try-out: opened by a link, and another from its row, which left the
+  // link's entry behind it: Close went Back to that, every time.
+  it("closes one that a row opened after the one a link had", () => {
+    const { hook } = setup("/admin/apps?edit=plex");
+    const back = vi.spyOn(window.history, "back");
+    act(() => hook.result.current.requestOpen({ kind: "item", id: "sonarr" }));
+    expect(window.location.search).toBe("?edit=sonarr");
+    act(() => hook.result.current.requestClose());
+    expect(hook.result.current.state.open).toBeNull();
+    expect(back).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("");
+    back.mockRestore();
+  });
+
   // The try-out's: chosen in the search while it's open, its address is the
   // page's own, so the page went to its top and stayed there.
   it("comes back into view when it's chosen again", async () => {
@@ -562,5 +576,53 @@ describe("useItemEditor, a link followed on its own page", () => {
     act(() => hook.result.current.update({ name: "Plex 2" }));
     await follow("/admin/apps?edit=plex");
     expect(hook.result.current.draft).toEqual({ name: "Plex 2" });
+  });
+});
+
+// #1529's try-out: what a save had taken in was there, but not drawn yet, and a
+// key pressed on the form as it was put the old name back, and saved it.
+describe("useItemEditor, a save that takes in what was changed elsewhere", () => {
+  type Item = { id: string; name: string; subtitle: string };
+  type Form = Omit<Item, "id">;
+  const says = (k: keyof Form) => ({ label: k, holds: [k], says: (d: Form) => d[k] });
+
+  it("has it in the form before another key can be pressed", async () => {
+    window.history.replaceState(null, "", "/admin/apps?edit=plex");
+    const item: Item = { id: "plex", name: "Plex", subtitle: "" };
+    let answer: (item: Item) => void = () => {};
+    const sent = ({ name, subtitle }: Form) => ({ name, subtitle });
+    const hook = renderHook(() =>
+      useItemEditor<Form, Item>({
+        basePath: "/admin/apps",
+        initialEdit: "plex",
+        draftOf: () => sent(item),
+        stored: sent,
+        validate: () => null,
+        save: () => new Promise<Item>((r) => (answer = r)),
+        shared: {
+          fields: [
+            { id: "name", keys: ["name"] },
+            { id: "subtitle", keys: ["subtitle"] },
+          ],
+          form: { name: says("name"), subtitle: says("subtitle") },
+          draftOf: sent,
+          sent,
+          itemOf: () => item,
+          again: async () => item,
+          onGone: () => {},
+        },
+        add: async () => ({ id: "x" }),
+      })
+    );
+    act(() => hook.result.current.update({ ...hook.result.current.draft!, subtitle: "TV" }));
+    act(() => hook.result.current.saveNow());
+    await act(async () => {
+      answer({ ...item, name: "Films", subtitle: "TV" });
+      await new Promise((r) => setTimeout(r));
+      // From the form as it's drawn, as a field's own change is.
+      hook.result.current.update({ ...hook.result.current.draft!, subtitle: "TV and" });
+    });
+    expect(hook.result.current.draft).toEqual({ name: "Films", subtitle: "TV and" });
+    window.history.replaceState(null, "", "/");
   });
 });

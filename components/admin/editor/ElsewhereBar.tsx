@@ -24,23 +24,25 @@ const iconSays = (icon: string) => (icon === "" ? "A letter" : icon.startsWith("
 // any more (#1529): both values of each field that was changed here and
 // elsewhere, in the layout editor's words (#1314), or that the item was
 // deleted.
+// Neither answer is the coloured one: each lets go of what somebody typed.
 export default function ElsewhereBar({ ref, title, elsewhere, error, saving, className }: { ref: Ref<HTMLDivElement>; title: string; elsewhere: Elsewhere; error: string | null; saving: boolean; className: string }) {
+  const name = elsewhere.name ?? title;
   return (
     <div ref={ref} role="group" aria-label={elsewhere.gone ? "Deleted elsewhere" : "Changed elsewhere"} data-changed-elsewhere className={`flex flex-col gap-3 ${className}`}>
       <div role="alert" className="flex min-w-0 flex-col gap-2 text-sm text-ink-90">
         <p>
-          <strong className="font-semibold">{title}</strong>{" "}
+          <strong className="font-semibold">{name}</strong>{" "}
           {elsewhere.gone
             ? `was deleted elsewhere meanwhile, so your change isn't saved.${elsewhere.note ? ` ${elsewhere.note}` : ""}${error ? ` Couldn't add it: ${error}` : ""}`
-            : "was changed elsewhere meanwhile, and both changes can't be kept. Yours isn't saved yet."}
+            : `was changed elsewhere meanwhile, and both changes can't be kept. Yours isn't saved yet.${elsewhere.rest ? " Whichever you choose, the rest of what you changed is kept." : ""}`}
         </p>
         {!elsewhere.gone && (
           <dl className="flex flex-col gap-2">
             {elsewhere.fields.map((f) => (
               <div key={f.id} className="grid gap-x-4 gap-y-0.5 @[520px]:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)]">
                 <dt className="font-medium">{f.label}</dt>
-                <Value of="Newer:" says={f.newer} icon={f.icon} name={title} />
-                <Value of="Yours:" says={f.mine} icon={f.icon} name={title} />
+                <Value of="Newer:" says={f.newer} icon={f.icon} name={name} />
+                <Value of="Yours:" says={f.mine} icon={f.icon} name={name} />
               </div>
             ))}
           </dl>
@@ -58,7 +60,7 @@ export default function ElsewhereBar({ ref, title, elsewhere, error, saving, cla
           </>
         ) : (
           <>
-            <button type="button" onClick={() => elsewhere.choose("newer")} className={buttonClasses("primary", "sm")}>
+            <button type="button" onClick={() => elsewhere.choose("newer")} className={buttonClasses("ghost", "sm")}>
               Show the newer one
             </button>
             <button type="button" onClick={() => elsewhere.choose("mine")} title="Save it as you have it here, over the other change" className={buttonClasses("ghost", "sm")}>

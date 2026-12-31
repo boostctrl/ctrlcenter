@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ConfirmProvider } from "./Confirm";
 import IconField from "./IconField";
 
 vi.mock("@/components/PrefsProvider", () => ({ useLookPrefs: () => ({ surfaceIsLight: false }) }));
@@ -53,6 +54,28 @@ describe("IconField", () => {
     expect(picked).toEqual(["nextcloud"]);
     rerender(field("plex", "Nextcloud"));
     expect(screen.queryByRole("button", { name: "Use Nextcloud's icon" })).toBeNull();
+  });
+
+  // The form can have more in it by the time the upload is there (#1529).
+  it("gives an uploaded one to the form as it is by then", async () => {
+    let uploaded: () => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") await new Promise<void>((r) => (uploaded = r));
+        return Response.json(init?.method === "POST" ? { url: "/api/icons/own.svg" } : []);
+      })
+    );
+    const [before, now] = [vi.fn(), vi.fn()];
+    const { rerender, container } = render(<ConfirmProvider><IconField value="" onChange={before} name="Plex" /></ConfirmProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Browse icons" }));
+    const file = container.ownerDocument.querySelector<HTMLInputElement>("input[type=file]")!;
+    fireEvent.change(file, { target: { files: [new File(["<svg/>"], "own.svg", { type: "image/svg+xml" })] } });
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/icons", expect.objectContaining({ method: "POST" })));
+    rerender(<ConfirmProvider><IconField value="" onChange={now} name="Plex" /></ConfirmProvider>);
+    uploaded();
+    await waitFor(() => expect(now).toHaveBeenCalledWith("/api/icons/own.svg"));
+    expect(before).not.toHaveBeenCalled();
   });
 
   // The tab's own icon isn't a letter without one, so none is offered there.

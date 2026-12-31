@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { OPEN_AGAIN } from "@/lib/admin-search";
 import { replaceAddress } from "@/lib/replace-address";
 import { useLeaveGuard, type LeaveGuard } from "../AdminContext";
 import { ChangedElsewhere, GoneElsewhere } from "./changedElsewhere";
-import { afterSave, answered, askedAbout, type Base, type Shared } from "./elsewhere";
+import { afterSave, answered, askedAbout, changedHere, ownSince, type Base, type Shared } from "./elsewhere";
 import {
   CLOSED,
   reduce,
@@ -135,9 +136,15 @@ const listAddress = <D, T>({ basePath, addressOf }: ItemEditorOptions<D, T>, edi
 
 // What an editor asks when its item isn't as it has it any more: one of the two
 // for each field, or whether to add it again.
-export type Elsewhere =
-  | { gone: false; fields: { id: string; label: string; newer: string; mine: string; icon: boolean }[]; choose: (keep: "mine" | "newer") => void }
-  | { gone: true; note: string | null; again: () => void; leave: () => void };
+// `name` is what the item is called, or was before both renamed it, and `rest`
+// whether more was changed here than what's asked about.
+export type Elsewhere = { name?: string } & (
+  | { gone: false; fields: { id: string; label: string; newer: string; mine: string; icon: boolean }[]; rest: boolean; choose: (keep: "mine" | "newer") => void }
+  | { gone: true; note: string | null; again: () => void; leave: () => void }
+);
+
+// What an item is called, one with no name of its own not being.
+const nameOf = (item: unknown): string | undefined => (item as { name?: string } | undefined)?.name || undefined;
 
 export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) {
   const router = useRouter();
@@ -163,6 +170,9 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
     savedItem.current ??= opts.current.shared?.itemOf(id) ?? null;
     return savedItem.current === null || savedDraft.current === null ? undefined : { item: savedItem.current, draft: savedDraft.current };
   };
+  // The drafts sent since the last save that was answered, any of which may
+  // have been stored: its answer can be what didn't come.
+  const unheard = useRef<D[]>([]);
   const madeFrom = ({ item, draft: d }: Base<T, D>) => {
     savedItem.current = item;
     savedDraft.current = d;
@@ -214,7 +224,9 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
       // An entry already naming this item is the one it opened on (a link
       // with ?section=, #613): tidied in place, not pushed over. Pushing
       // over it would make Close go Back to it, and that opens it again.
-      const named = editInAddress() === target.id;
+      // One that names another, which the page was opened on, too: Close went
+      // Back to that one, and opened it again (#1529's try-out).
+      const named = editInAddress() !== null;
       if (pushed.current || named) replaceAddress(want);
       else {
         window.history.pushState(null, "", want);
@@ -272,6 +284,7 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
           savedKey.current = keyOf(d);
           savedDraft.current = d;
           savedItem.current = (leave.target.kind === "item" && opts.current.shared?.itemOf(leave.target.id)) || null;
+          unheard.current = [];
           setRefusal(null);
           setSection(from?.section ?? "");
           opener.current = leave.target.kind === "new" && from?.anchor instanceof HTMLElement ? from.anchor : null;
@@ -302,11 +315,32 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
   );
 
   // What was done elsewhere that a save was refused for, kept to be asked about.
-  const refusedFor = (e: unknown, from: Base<T, D> | undefined): "changed" | "gone" | null => {
+  // A change that's only this editor's own, from a save whose answer never came,
+  // is no question: "own", and the draft is made from it now.
+  const refusedFor = (e: unknown, from: Base<T, D> | undefined, target: Target): "changed" | "gone" | "own" | null => {
     if (e instanceof GoneElsewhere) return "gone";
     if (!(e instanceof ChangedElsewhere) || !from) return null;
-    if (mounted.current) setRefusal({ why: e, from });
-    return "changed";
+    const { shared } = opts.current;
+    const d = draftRef.current;
+    if (!mounted.current || !shared || d === null || !sameTarget(stateRef.current.open, target)) return "changed";
+    const since = ownSince<T, D>(shared, from, unheard.current, e);
+    const asked = askedAbout(shared, since.base, d, since.refused);
+    if (asked.length > 0) {
+      setRefusal({ why: since.refused, from: since.base });
+      return "changed";
+    }
+    const next = answered(shared, since.base, d, e.now as T, [], "mine");
+    madeFrom(next.base);
+    drawNow(next.draft);
+    return "own";
+  };
+
+  // Draw a draft that has more in it than was typed, before anything else is: a
+  // key pressed on the form as it was put back what had been changed elsewhere,
+  // and saved that (#1529's try-out).
+  const drawNow = (d: D) => {
+    draftRef.current = d;
+    if (mounted.current) flushSync(() => setDraft(d));
   };
 
   // `d` is saved: what's changed next is measured from it, and with `shared`,
@@ -316,6 +350,7 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
     const { shared } = opts.current;
     const now = draftRef.current;
     if (!sameTarget(stateRef.current.open, target)) return false;
+    unheard.current = [];
     if (!shared || !from || !item || now === null) {
       savedKey.current = keyOf(d);
       savedDraft.current = d;
@@ -323,10 +358,7 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
     }
     const next = afterSave(shared, from, d, now, item);
     madeFrom(next.base);
-    if (next.taken) {
-      draftRef.current = next.draft;
-      if (mounted.current) setDraft(next.draft);
-    }
+    if (next.taken) drawNow(next.draft);
     return next.taken;
   };
 
@@ -349,26 +381,28 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
     const from = fromOf(target.id);
     const out = from ? opts.current.save(target.id, d, { from }) : opts.current.save(target.id, d);
     flight.current = out;
+    const stored = (also: boolean) => {
+      const now = draftRef.current;
+      const dirty = now !== null && keyOf(now) !== savedKey.current;
+      const waiting = stateRef.current.pending !== null;
+      // Held or not as it differs from what was just stored: a rename
+      // typed while a new address was saved goes on a pause (#1164).
+      const held = dirty && now ? heldOf(now) : null;
+      settle({ type: "saveSucceeded", dirty, held, ...(also && { also }) });
+      // Typed on while the save was out: that goes after its own pause,
+      // unless a leave is waiting (the machine asks for it at once).
+      if (dirty && !waiting && !held && !typing.current && mounted.current && sameTarget(stateRef.current.open, target)) {
+        timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
+      }
+    };
     out.then(
-      (item) => {
-        const also = tookIn(target, d, from, item);
-        const now = draftRef.current;
-        const dirty = now !== null && keyOf(now) !== savedKey.current;
-        const waiting = stateRef.current.pending !== null;
-        // Held or not as it differs from what was just stored: a rename
-        // typed while a new address was saved goes on a pause (#1164).
-        const held = dirty && now ? heldOf(now) : null;
-        settle({ type: "saveSucceeded", dirty, held, ...(also && { also }) });
-        // Typed on while the save was out: that goes after its own pause,
-        // unless a leave is waiting (the machine asks for it at once).
-        if (dirty && !waiting && !held && !typing.current && mounted.current && sameTarget(stateRef.current.open, target)) {
-          timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
-        }
-      },
+      (item) => stored(tookIn(target, d, from, item)),
       (e: unknown) => {
-        const what = refusedFor(e, from);
+        const what = refusedFor(e, from, target);
+        if (what === "own") return stored(false);
         if (what) return settle({ type: "elsewhere", what });
         if (e instanceof PartlySaved) tookIn(target, e.stored as D, from, e.item as T | undefined);
+        else if (sameTarget(stateRef.current.open, target)) unheard.current.push(d);
         // Typed on while the save was out: that's saved after its own
         // pause, as after a success, unless a leave is waiting (the
         // machine asks for it at once). The failure was the draft before's.
@@ -546,6 +580,12 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
     const still = () => mounted.current && sameTarget(stateRef.current.open, open);
     const invalid = opts.current.validate(d, open);
     if (invalid) return dispatch({ type: "saveFailed", message: invalid });
+    const added = () => {
+      const now = draftRef.current;
+      const dirty = now !== null && keyOf(now) !== savedKey.current;
+      dispatch({ type: "saveSucceeded", dirty, held: dirty && now ? heldOf(now) : null });
+      if (dirty) saveNowRef.current();
+    };
     inFlight.current = true;
     dispatch({ type: "saveStarted" });
     try {
@@ -553,15 +593,13 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
       inFlight.current = false;
       if (!still()) return;
       tookIn(open, d, from, item);
-      const now = draftRef.current;
-      const dirty = now !== null && keyOf(now) !== savedKey.current;
-      dispatch({ type: "saveSucceeded", dirty, held: dirty && now ? heldOf(now) : null });
-      if (dirty) saveNowRef.current();
+      added();
     } catch (e) {
       inFlight.current = false;
       if (!still()) return;
-      const what = refusedFor(e, from);
-      if (what) dispatch({ type: "elsewhere", what });
+      const what = refusedFor(e, from, open);
+      if (what === "own") added();
+      else if (what) dispatch({ type: "elsewhere", what });
       else dispatch({ type: "saveFailed", message: e instanceof Error ? e.message : "" });
     }
   };
@@ -801,7 +839,10 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
           const dirty = now !== null && keyOf(now) !== savedKey.current;
           dispatch({ type: "saveSucceeded", dirty, held: dirty && now ? heldOf(now) : null, also });
         },
-        () => (sent = null)
+        () => {
+          sent = null;
+          if (sameTarget(stateRef.current.open, { kind: "item", id: s.id })) unheard.current.push(s.draft);
+        }
       );
     };
     // Stored before the next page is asked for (#937). As this one is taken
@@ -920,16 +961,17 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
   let elsewhere: Elsewhere | null = null;
   if (shared && draft !== null && state.elsewhere === "gone") {
     const { open } = state;
-    elsewhere = { gone: true, note: shared.againNote?.(draft) ?? null, again: () => void again(), leave: () => open?.kind === "item" && dropIfOpen(open.id) };
+    elsewhere = { name: open?.kind === "item" ? nameOf(shared.itemOf(open.id)) : undefined, gone: true, note: shared.againNote?.(draft) ?? null, again: () => void again(), leave: () => open?.kind === "item" && dropIfOpen(open.id) };
   } else if (shared && draft !== null && state.elsewhere === "changed" && refusal) {
     const newer = shared.draftOf(refusal.why.now);
     const was = shared.draftOf(refusal.from.item);
-    const fields = askedAbout(shared, refusal.from, draft, refusal.why).map((id) => {
+    const asked = askedAbout(shared, refusal.from, draft, refusal.why);
+    const fields = asked.map((id) => {
       const f = shared.form[id];
       const label = typeof f?.label === "function" ? f.label(draft) : f?.label;
       return { id, label: label ?? id, newer: f?.says(newer, was) ?? "", mine: f?.says(draft, was) ?? "", icon: f?.icon === true };
     });
-    elsewhere = { gone: false, fields, choose };
+    elsewhere = { name: nameOf(asked.includes("name") ? refusal.from.item : refusal.why.now), gone: false, fields, rest: changedHere(shared, refusal.from, draft).some((id) => !asked.includes(id)), choose };
   }
 
   return {

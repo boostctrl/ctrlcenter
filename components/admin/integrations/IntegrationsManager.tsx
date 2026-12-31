@@ -471,6 +471,7 @@ export default function IntegrationsManager({
         [
           SECRET_KEYS.some((k) => d[k] === SECRET_PLACEHOLDER) && `Its ${credentialWord(d.type)} went with it: once it's added again, type that in.`,
           tilesOf(d.id, settings.widgets).length > 0 && "Its tiles are gone from your boards.",
+          items.apps.some((a) => a.integration === d.id) && "Its figures are gone from your apps' cards.",
         ]
           .filter(Boolean)
           .join(" ") || null,

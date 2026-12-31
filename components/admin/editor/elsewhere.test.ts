@@ -3,7 +3,7 @@ import { APP_FIELDS, BOOKMARK_FIELDS } from "@/lib/item-merge";
 import { appItemSchema, type AppItem } from "@/lib/schema";
 import { appPayload, draftOfApp, type AppDraft } from "../apps/appDraft";
 import { ChangedElsewhere } from "./changedElsewhere";
-import { afterSave, answered, askedAbout, changesIn, type Shared } from "./elsewhere";
+import { afterSave, answered, askedAbout, changedHere, changesIn, ownSince, type Shared } from "./elsewhere";
 import { BOOKMARK_FORM, appForm } from "./itemForm";
 
 const GROUPS = [{ id: "media", name: "Media" }, { id: "tools", name: "Tools" }];
@@ -60,6 +60,22 @@ describe("an open editor and what was changed elsewhere", () => {
     const kept = answered(shared, base, mine, now, ["name"], "mine");
     expect(kept.draft).toMatchObject({ name: "Telly", subtitle: "Every one", tags: "tv", icon: "tv" });
     expect(changesIn(shared, kept.draft, kept.base.draft)).toEqual({ name: "Telly", icon: "tv" });
+  });
+
+  it("knows its own change, from a save nobody heard back from, and asks about the rest", () => {
+    const base = from(app());
+    const lost = { ...base.draft, name: "Telly", icon: "tv" };
+    const draft = { ...lost, name: "Telly 2", icon: "movie", tags: "films" };
+    // Its name was stored, and somebody else has changed the icon since.
+    const now = app({ name: "Telly", icon: "reel" });
+    const refused = new ChangedElsewhere(["name", "icon"], now);
+    const since = ownSince(shared, base, [lost, { ...lost, name: "Tel" }], refused);
+    expect(since.refused.fields).toEqual(["icon"]);
+    expect(askedAbout(shared, since.base, draft, since.refused)).toEqual(["icon"]);
+    expect(changedHere(shared, since.base, draft)).toEqual(["name", "icon", "tags"]);
+    expect(changesIn(shared, draft, since.base.draft)).toEqual({ name: "Telly 2", icon: "movie", tags: ["films"] });
+    // Neither's when what's there is nothing it sent.
+    expect(ownSince(shared, base, [{ ...lost, name: "Tel", icon: "" }], refused)).toEqual({ base, refused });
   });
 
   it("asks about one changed while the question is up, too", () => {

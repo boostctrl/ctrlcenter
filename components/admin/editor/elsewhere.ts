@@ -4,7 +4,7 @@
 // changed here. Plain functions, tested without a browser.
 import { sameField, type Fields, type ItemField } from "@/lib/item-merge";
 import { valueText } from "@/lib/same-value";
-import type { ChangedElsewhere } from "./changedElsewhere";
+import { ChangedElsewhere } from "./changedElsewhere";
 
 // A field as the form has it: what it's called there, what of the draft it is,
 // and its value in words, `was` being the item as the editor opened on it.
@@ -42,6 +42,25 @@ const holds = <T, D>(s: Shared<T, D>, f: ItemField, from: D) => pick(from as obj
 export function changesIn<T, D>(s: Shared<T, D>, draft: D, before: D): Record<string, unknown> {
   const was = s.sent(before);
   return Object.fromEntries(Object.entries(s.sent(draft)).filter(([k, v]) => valueText(v) !== valueText(was[k])));
+}
+
+// The fields that were changed here.
+export const changedHere = <T, D>(s: Shared<T, D>, base: Base<T, D>, draft: D): string[] => s.fields.filter((f) => !same(s, f, draft, base.draft)).map((f) => f.id);
+
+// Refused, after saves nobody heard back from (`sent`): one of them may have been
+// stored all the same, and what's there now of it is no change made elsewhere.
+// It's what the draft was made from instead.
+export function ownSince<T, D>(s: Shared<T, D>, base: Base<T, D>, sent: readonly D[], refused: ChangedElsewhere<T>): { base: Base<T, D>; refused: ChangedElsewhere<T> } {
+  const stored = s.draftOf(refused.now);
+  const own = s.fields.filter((f) => sent.some((d) => !same(s, f, d, base.draft) && same(s, f, d, stored)));
+  if (own.length === 0) return { base, refused };
+  const made = { item: { ...(base.item as object) }, draft: { ...(base.draft as object) } };
+  for (const f of own) {
+    Object.assign(made.item, pick(refused.now as object, f.keys));
+    Object.assign(made.draft, holds(s, f, stored));
+  }
+  const left = refused.fields.filter((id) => !own.some((f) => f.id === id));
+  return { base: { item: made.item as T, draft: made.draft as D }, refused: new ChangedElsewhere(left, refused.now) };
 }
 
 // The fields to ask about: those a save was refused for, and any changed here

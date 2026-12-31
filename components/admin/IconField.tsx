@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import { isCustomIconUrl } from "@/lib/icons";
 import { TextField } from "./ui";
@@ -52,6 +52,12 @@ export default function IconField({
   own?: { follows: boolean; onFound: (icon: string) => void };
 }) {
   const [open, setOpen] = useState(false);
+  // An upload is picked once it's there, by when the form may have more in it
+  // than it had (#1529).
+  const latest = useRef(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+  });
   // The value whose icon couldn't be loaded (#732): a name that isn't one
   // showed its letter with no word why, and saved that way.
   const [missing, setMissing] = useState<string | null>(null);
@@ -111,7 +117,7 @@ export default function IconField({
         Browse icons
       </button>
       {open && (
-        <IconPicker onPick={onChange} onClose={() => setOpen(false)} />
+        <IconPicker onPick={(icon) => latest.current(icon)} onClose={() => setOpen(false)} />
       )}
     </div>
   );

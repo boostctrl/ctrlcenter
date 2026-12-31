@@ -155,7 +155,9 @@ export default function InPlaceEditor({
   // first button, and once that's answered by keeping on, back to the
   // button that asked to leave. Only when it fell: Escape in a field, or
   // the header's Close, leaves it where it is. The same for the question about
-  // what was changed elsewhere, which comes as somebody types.
+  // what was changed elsewhere, which comes as somebody types: answered, it's
+  // back in the field it was in, where the next Enter doesn't close the editor
+  // (#1529's try-out).
   const asking = state.asking ? "leave" : elsewhere ? "elsewhere" : null;
   const addable = isNew && state.asking?.reason === NOT_ADDED;
   const bar = useRef<HTMLDivElement>(null);
@@ -165,11 +167,14 @@ export default function InPlaceEditor({
   useClearOfFocus(elsewhereBar, asking === "elsewhere");
   useClearOfFocus(footer, wrong && !asking);
   const wasAsking = useRef(asking);
+  const lastField = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (wasAsking.current === asking) return;
+    const was = wasAsking.current;
+    if (was === asking) return;
     wasAsking.current = asking;
     const active = document.activeElement;
     if (active && active !== document.body) return;
+    if (!asking && was === "elsewhere" && lastField.current?.isConnected) return lastField.current.focus();
     const to = asking
       ? (asking === "leave" ? bar : elsewhereBar).current?.querySelector<HTMLElement>("button")
       : footer.current?.querySelector<HTMLElement>("[data-editor-leave]");
@@ -318,6 +323,7 @@ export default function InPlaceEditor({
           role="tabpanel"
           aria-labelledby={`${uid}-tab-${current.id}`}
           data-editor-pane
+          onFocus={(e) => (lastField.current = e.target)}
           className="flex min-w-0 flex-1 flex-col gap-4"
         >
           {current.content}

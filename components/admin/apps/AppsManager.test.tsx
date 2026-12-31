@@ -1551,7 +1551,8 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     respond = refuse(["name"], now);
     await type(user, editor, "Name", "Files");
     const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
-    expect(alert.textContent).toContain("Files was changed elsewhere meanwhile, and both changes can't be kept. Yours isn't saved yet.");
+    expect(alert.textContent).toContain("NAS was changed elsewhere meanwhile, and both changes can't be kept. Yours isn't saved yet.");
+    expect(alert.textContent).not.toContain("the rest of what you changed");
     expect(alert.textContent).toContain("NameNewer:StorageYours:Files");
     // Somebody typing keeps the keyboard, and nothing goes out till it's answered.
     expect(document.activeElement).toBe(within(editor).getByLabelText("Name"));
@@ -1565,9 +1566,11 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("Storage");
     expect(within(editor).getByLabelText<HTMLInputElement>("Subtitle").value).toBe("Attic");
-    // The keyboard is on Close, where the question was, and nothing's left to save.
-    expect(document.activeElement).toBe(close(editor));
+    // The keyboard is back in the field, and nothing's left to save.
+    expect(document.activeElement).toBe(within(editor).getByLabelText("Name"));
     await user.keyboard("{Enter}");
+    expect(editor.isConnected).toBe(true);
+    await user.click(close(editor));
     expect(puts()).toHaveLength(1);
     expect(rowNames()).toContain("Storage");
   });
@@ -1578,12 +1581,15 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     const editor = await open(user, "NAS");
     respond = refuse(["name"], now);
     await type(user, editor, "Name", "Files");
-    await within(editor).findByRole("alert", {}, { timeout: 2000 });
+    const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
+    // Whichever is chosen, so is the rest of what's changed here.
+    await user.type(within(editor).getByLabelText("Tags"), "disks");
+    expect(alert.textContent).toContain("Yours isn't saved yet. Whichever you choose, the rest of what you changed is kept.");
     respond = (_url, _method, body) => Response.json(stored("nas", body));
     await user.click(within(editor).getByRole("button", { name: "Keep mine" }));
     await waitFor(() => expect(puts()).toHaveLength(2));
-    expect(puts()[1].body).toMatchObject({ name: "Files", was: { name: "Storage", subtitle: "Attic" } });
-    expect(Object.keys(puts()[1].body).sort()).toEqual(["name", "was"]);
+    expect(puts()[1].body).toMatchObject({ name: "Files", tags: ["disks"], was: { name: "Storage", subtitle: "Attic" } });
+    expect(Object.keys(puts()[1].body).sort()).toEqual(["name", "tags", "was"]);
     await within(editor).findByText("Saved");
     expect(within(editor).getByLabelText<HTMLInputElement>("Subtitle").value).toBe("Attic");
   });
@@ -1615,7 +1621,7 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     respond = () => Response.json({ error: "Not found" }, { status: 404 });
     await type(user, editor, "Name", "Files");
     const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
-    expect(alert.textContent).toBe("Files was deleted elsewhere meanwhile, so your change isn't saved.");
+    expect(alert.textContent).toBe("NAS was deleted elsewhere meanwhile, so your change isn't saved.");
     // One that can't be, it says why, and still offers it.
     respond = () => Response.json({ error: "Failed to save" }, { status: 500 });
     const again = within(editor).getByRole("button", { name: "Add it again" });
@@ -1626,7 +1632,7 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     await user.keyboard("{Enter}");
     await within(editor).findByText("Saved");
     expect(puts().at(-1)).toMatchObject({ url: "/api/apps/nas", body: { name: "Files", url: "https://nas.example.com", restoreAt: 1, was: { id: "nas", name: "NAS" } } });
-    expect(document.activeElement).toBe(close(editor));
+    expect(document.activeElement).toBe(within(editor).getByLabelText("Name"));
     // And it's an app like any other again.
     await type(user, editor, "Subtitle", "x");
     await waitFor(() => expect(puts().at(-1)!.body).toMatchObject({ subtitle: "x", was: { name: "Files" } }), { timeout: 2000 });
@@ -1654,6 +1660,26 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     await user.type(within(editor).getByLabelText("Name"), "?");
     await waitFor(() => expect(puts()).toHaveLength(2), { timeout: 2000 });
     expect(puts()[1].body).toMatchObject({ name: "NAS!?", was: { name: "NAS!" } });
+  });
+
+  // The try-out's: stored, with its answer lost on the way.
+  it("doesn't ask about a change of its own that it never heard back about", async () => {
+    const user = userEvent.setup();
+    const editor = await open(user, "NAS");
+    respond = () => Promise.reject(new TypeError("Failed to fetch"));
+    await type(user, editor, "Name", "Files");
+    await within(editor).findByText("Couldn't save: the server couldn't be reached.", {}, { timeout: 2000 });
+    const there = app({ ...nas, name: "Files", subtitle: "Attic" });
+    respond = (_url, _method, body) =>
+      (body.was as AppItem).name === "NAS" ? refuse(["name"], there)() : Response.json(stored("nas", { ...body, was: there }));
+    await user.type(within(editor).getByLabelText("Name"), "!");
+    await waitFor(() => expect(puts()).toHaveLength(3), { timeout: 4000 });
+    expect(puts()[2].body).toMatchObject({ name: "Files!", was: { name: "Files" } });
+    expect(Object.keys(puts()[2].body).sort()).toEqual(["name", "was"]);
+    await within(editor).findByText("Saved");
+    expect(within(editor).queryByRole("alert")).toBeNull();
+    // What somebody else changed meanwhile is here too.
+    expect(within(editor).getByLabelText<HTMLInputElement>("Subtitle").value).toBe("Attic");
   });
 
   // The try-out's: Undo put back this page's own copy, from before.
