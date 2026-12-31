@@ -6,6 +6,7 @@ import { LEFT_WALL_KEY, RETURN_MS, WALL_KEY, forgetWall, keepWall, wallBoardId }
 import { useCustomize } from "./Customize";
 import { useEditMode } from "./EditMode";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
+import { useClearOfFocus } from "./useClearOfFocus";
 import { serverAnswers } from "./useRedraw";
 
 // A board a browser may have shown as its wall screen: its id and name,
@@ -133,56 +134,86 @@ export default function WallScreen({ boards, signedOut }: { boards: readonly Wal
     requestAnimationFrame(() => box.current?.focus());
   };
 
+  // Down the page the way back goes with the notice (#1534): a tap on a
+  // calendar's entry opens its day, with the notice off the top, and whoever
+  // tapped didn't know to scroll up for it. A signed-out tablet keeps it at
+  // the foot of the screen then, where Customize has its Done.
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!id || !signedOut || !box.current || typeof IntersectionObserver === "undefined") return;
+    const seen = new IntersectionObserver((entries) => setAway(!entries.at(-1)!.isIntersecting), { rootMargin: "-56px 0px 0px" });
+    seen.observe(box.current);
+    return () => {
+      seen.disconnect();
+      setAway(false);
+    };
+  }, [id, signedOut]);
+  const pill = useRef<HTMLAnchorElement>(null);
+  const shown = away && !editing && !customizing;
+  useClearOfFocus(pill, shown);
+
   if (!wall && !forgotten) return null;
   const minutes = Math.round(RETURN_MS / 60_000);
   return (
-    <div
-      ref={box}
-      role="region"
-      aria-label="Wall screen"
-      tabIndex={-1}
-      data-wall-screen
-      className={forgotten ? "" : "glass-card flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 outline-none"}
-    >
-      {wall && (
-        <>
-          <div className="min-w-0 flex-[1_1_18rem]">
-            <p className="text-sm font-semibold text-ink-90">This tablet&apos;s wall screen is {wall.name}.</p>
-            <p className="mt-0.5 text-sm text-ink-60">
-              {signedOut && <>It goes back there after {minutes} minutes untouched.</>}
-              {offers.length > 0 && loaded && !pinned && (
-                <>
-                  {" "}
-                  To open apps from there, pin them on this screen: on a board with apps, Menu, then Customize, then each app&apos;s star.
-                </>
-              )}
-            </p>
-          </div>
-          {/* A finger's 44px on a phone or a small tablet (`tall`), and on
-              a phone one over the other, as wide as each other. */}
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-            <button type="button" className={`${buttonClasses("ghost")} text-center`} onClick={forget}>
-              Forget the wall screen
-            </button>
-            {/* A page load, as typing the address was: the kiosk sets itself
-                up from the start. */}
-            <a href={href!} className={`${buttonClasses("primary")} text-center`}>
-              Back to the wall screen
-            </a>
-          </div>
-        </>
-      )}
-      {/* Said once it's forgotten, in the place the notice stood. */}
-      <div className={forgotten ? "flex flex-wrap items-center gap-x-3 gap-y-2" : "contents"}>
-        <p role="status" className={forgotten ? "text-sm text-ink-60" : "sr-only"}>
-          {forgotten ? "This tablet no longer goes back to a wall screen." : ""}
-        </p>
-        {forgotten && was !== null && (
-          <button type="button" className={buttonClasses("ghost", "sm")} onClick={undo}>
-            Undo
-          </button>
+    <>
+      <div
+        ref={box}
+        role="region"
+        aria-label="Wall screen"
+        tabIndex={-1}
+        data-wall-screen
+        className={forgotten ? "" : "glass-card flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 outline-none"}
+      >
+        {wall && (
+          <>
+            <div className="min-w-0 flex-[1_1_18rem]">
+              <p className="text-sm font-semibold text-ink-90">This tablet&apos;s wall screen is {wall.name}.</p>
+              <p className="mt-0.5 text-sm text-ink-60">
+                {signedOut && <>It goes back there after {minutes} minutes untouched.</>}
+                {offers.length > 0 && loaded && !pinned && (
+                  <>
+                    {" "}
+                    To open apps from there, pin them on this screen: on a board with apps, Menu, then Customize, then each app&apos;s star.
+                  </>
+                )}
+              </p>
+            </div>
+            {/* A finger's 44px on a phone or a small tablet (`tall`), and on
+                a phone one over the other, as wide as each other. */}
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+              <button type="button" className={`${buttonClasses("ghost")} text-center`} onClick={forget}>
+                Forget the wall screen
+              </button>
+              {/* A page load, as typing the address was: the kiosk sets itself
+                  up from the start. */}
+              <a href={href!} className={`${buttonClasses("primary")} text-center`}>
+                Back to the wall screen
+              </a>
+            </div>
+          </>
         )}
+        {/* Said once it's forgotten, in the place the notice stood. */}
+        <div className={forgotten ? "flex flex-wrap items-center gap-x-3 gap-y-2" : "contents"}>
+          <p role="status" className={forgotten ? "text-sm text-ink-60" : "sr-only"}>
+            {forgotten ? "This tablet no longer goes back to a wall screen." : ""}
+          </p>
+          {forgotten && was !== null && (
+            <button type="button" className={buttonClasses("ghost", "sm")} onClick={undo}>
+              Undo
+            </button>
+          )}
+        </div>
       </div>
-    </div>
+      {/* Beside the notice, not in it: its frosted card would hold it. */}
+      {wall && shown && (
+        <a
+          ref={pill}
+          href={href!}
+          className={`${buttonClasses("primary")} fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 shadow-lg md:right-6 md:bottom-6`}
+        >
+          Back to the wall screen
+        </a>
+      )}
+    </>
   );
 }

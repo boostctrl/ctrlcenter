@@ -100,6 +100,7 @@ here.
 - **An alert channel says what *Security* tells of**, under *What it hears*: sign-ins from a new address, wrong passwords, changes to how somebody signs in, exports with secrets and actions turned on (#960).
 - **What's red says *Needs an admin*** to anyone who isn't one (#1535), on a board, the wall screen and the Status page, where it said *Needs fixing*. The app may work for them all the same.
 - **Integrations' *Problems* lists the red ones first** (#1539), the ones the status line counts, and says how many are only worth a look.
+- **A wall tablet keeps *Back to the wall screen* in sight** down a page (#1534), such as the day a calendar entry opened, where it went off the top.
 
 ### Fixed
 

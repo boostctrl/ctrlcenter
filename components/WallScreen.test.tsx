@@ -53,6 +53,41 @@ describe("the way back to the wall screen (#819)", () => {
     expect(assigned).toEqual(["/b/kitchen?kiosk"]);
   });
 
+  // #1534: a tap on a calendar's entry opened its day, further down the
+  // calendar, with the way back off the top of the screen.
+  it("keeps the way back at the foot of a signed-out tablet's screen once the notice is scrolled away", () => {
+    let seen: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(tell: typeof seen) {
+          seen = tell;
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    localStorage.setItem(WALL_KEY, "kitchen");
+    const links = () => screen.getAllByRole("link", { name: "Back to the wall screen" });
+    const tablet = render(<WallScreen boards={BOARDS} signedOut />);
+    expect(links()).toHaveLength(1);
+    act(() => seen([{ isIntersecting: false }]));
+    expect(links().map((a) => a.getAttribute("href"))).toEqual(["/b/kitchen?kiosk", "/b/kitchen?kiosk"]);
+    act(() => seen([{ isIntersecting: true }]));
+    expect(links()).toHaveLength(1);
+    // Gone with the notice.
+    act(() => seen([{ isIntersecting: false }]));
+    fireEvent.click(screen.getByRole("button", { name: "Forget the wall screen" }));
+    expect(screen.queryByRole("link", { name: "Back to the wall screen" })).toBeNull();
+    tablet.unmount();
+    // Whoever's signed in tried a kiosk out, and isn't followed down the page.
+    localStorage.setItem(WALL_KEY, "kitchen");
+    seen = () => {};
+    render(<WallScreen boards={BOARDS} signedOut={false} />);
+    act(() => seen([{ isIntersecting: false }]));
+    expect(links()).toHaveLength(1);
+  });
+
   it("says nothing of a wall screen whose board is gone", () => {
     localStorage.setItem(WALL_KEY, "garage");
     const gone = render(<WallScreen boards={BOARDS} signedOut />);

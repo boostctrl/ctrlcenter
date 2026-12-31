@@ -542,7 +542,8 @@ export function Boards() {
             opens a page, such as the weather or the calendar, leaves too.
             Every board and page on that tablet, but the one to sign in, then says which is its wall screen, and offers{" "}
             <strong>Back to the wall screen</strong>; with nobody signed in
-            there, it goes back by itself after ten minutes untouched.{" "}
+            there, that stays in sight down the page, and it goes back by
+            itself after ten minutes untouched.{" "}
             <strong>Forget the wall screen</strong> stops it, with{" "}
             <strong>Undo</strong> beside what it then says. A kiosk opened
             while someone is signed in, to try it out, keeps their theme and
