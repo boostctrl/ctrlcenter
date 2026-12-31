@@ -304,8 +304,9 @@ export function Security() {
           in plain text gets a row, and several share one with a line each:{" "}
           <Code>config.yaml.bak</Code>,
           kept from before the last import, an upgrade that rewrote it, or a
-          save that left out what CtrlCenter couldn&apos;t read in it, or{" "}
-          <Code>config.v2.bak.yaml</Code>, kept from the upgrade to 3.0.
+          save that left out what CtrlCenter couldn&apos;t read in it;{" "}
+          <Code>config.v2.bak.yaml</Code>, kept from the upgrade to 3.0; or
+          one of the dated copies in <Code>config-copies</Code>.
           Encrypting the stored credentials covers <Code>config.yaml</Code>{" "}
           alone, and a copy of the config folder carries the others. The row
           says when the copy was kept and before what, and whether it holds a

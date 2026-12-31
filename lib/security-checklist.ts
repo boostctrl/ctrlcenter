@@ -18,7 +18,7 @@ import { TRUSTED_PROXIES, TRUSTED_PROXY_HOPS, isCloudflareAddress, productionEnt
 import { NO_PASSWORD_MESSAGE } from "./auth";
 import { credentialStatus, type CredentialStatus } from "./config-crypto";
 import { oldConfigCopies, type OldCopy } from "./old-config-copies";
-import type { KeptBefore } from "./config/kept-before";
+import { formatInZone } from "./datetime";
 import { readConfigOnDisk } from "./config";
 import { expandEnvRefs } from "./secrets";
 import { isPlainHttp } from "./urls";
@@ -43,7 +43,7 @@ export type ChecklistRow = {
   // An old copy of the config the row offers to delete (#888), by name, and
   // for config.yaml.bak what it was kept before (#960).
   file?: string;
-  fileFrom?: KeptBefore;
+  fileFrom?: OldCopy["from"];
   // Several, in one row (#960), each with a line of its own: a row each
   // took a paragraph, three of them a screen and a half of a phone's page,
   // and an item each on the Overview.
@@ -56,7 +56,7 @@ export type ChecklistRow = {
 // `links` where it's several things with a page each, such as the boards.
 export type ChecklistPlace = { title: string; href?: string; links?: { title: string; href: string }[]; detail: string };
 
-export type OldCopyLine = { name: string; from?: KeptBefore; detail: string };
+export type OldCopyLine = { name: string; from?: OldCopy["from"]; detail: string };
 
 // `forwarded` is null when the app couldn't tell how the sign-in arrived (#383).
 export type SessionFact = { ip: string | null; https: boolean; forwarded: boolean | null };
@@ -96,6 +96,8 @@ export type SecurityFacts = {
   // The old copies beside it that still hold credentials in plaintext
   // (#888). Left out where not read.
   oldCopies?: OldCopy[];
+  // The zone their dates are said in, the site's.
+  timeZone?: string;
   // Signing in from the reverse proxy's headers (#504), and the addresses
   // they're believed from.
   forwardAuth: { enabled: boolean; proxies: string[] };
@@ -436,7 +438,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
   // be read to tell (#888): said, with when it was written, which tells two
   // 2.x copies apart, and deleted only when the admin presses its button.
   // Several are one row, a line each (#960).
-  const copyRow = oldCopyRow(f.oldCopies ?? [], n);
+  const copyRow = oldCopyRow(f.oldCopies ?? [], n, f.timeZone ?? "UTC");
   if (copyRow) rows.push(copyRow);
 
   rows.push(
@@ -589,29 +591,29 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
 
 // The row for the old copies of the config (#888), or none: one copy's whole
 // story in a row of its own, several in one row with a line each (#960).
-function oldCopyRow(copies: OldCopy[], n: (k: number) => string): ChecklistRow | null {
+function oldCopyRow(copies: OldCopy[], n: (k: number) => string, timeZone: string): ChecklistRow | null {
   if (copies.length === 0) return null;
   const v2 = (c: OldCopy) => c.name.startsWith("config.v2.bak");
-  const on = (c: OldCopy) => new Date(c.modified).toISOString().slice(0, 10);
+  // One of those under Backup (#1413).
+  const dated = (c: OldCopy) => c.name.startsWith("config-copies/");
+  const on = (c: OldCopy) => formatInZone(new Date(c.modified), timeZone, { month: "short", day: "numeric", year: "numeric" });
   // What config.yaml.bak was kept before, where it was noted (#960): "an
   // import or a format change" left the admin to guess.
-  const kept = (c: OldCopy) =>
-    v2(c)
-      ? `kept on ${on(c)} from the upgrade to 3.0 to go back to`
-      : c.from === "import"
-        ? `kept on ${on(c)} from before an import`
-        : c.from === "upgrade"
-          ? `kept on ${on(c)} from before an upgrade rewrote it in a newer format`
-          : c.from === "save"
-            ? `kept on ${on(c)} from before a save that left out what CtrlCenter couldn't read in it`
-            : `kept on ${on(c)} from before an import, an upgrade or a save`;
+  const before = (c: OldCopy): string => {
+    if (dated(c)) return { import: "an import", upgrade: "an upgrade", save: "a save", restore: "going back to an earlier version" }[c.from ?? "save"];
+    if (c.from === "import") return "an import";
+    if (c.from === "upgrade") return "an upgrade rewrote it in a newer format";
+    if (c.from === "save") return "a save that left out what CtrlCenter couldn't read in it";
+    return "an import, an upgrade or a save";
+  };
+  const kept = (c: OldCopy) => `kept on ${on(c)} from ${v2(c) ? "the upgrade to 3.0 to go back to" : `before ${before(c)}`}`;
   const from = (c: OldCopy) => (c.from ? { fileFrom: c.from } : {});
   const accounts = (k: number) => (k === 1 ? "that account's" : "those accounts'");
 
   if (copies.length === 1) {
     const [copy] = copies;
-    const what = v2(copy) ? `The 2.x config, ${kept(copy)},` : `The copy of config.yaml ${kept(copy)},`;
-    const keep = v2(copy) ? "Delete it if you won't go back to 2.x." : "Delete it if you won't go back to that copy; the next import makes a new one.";
+    const what = `${v2(copy) ? "The 2.x config" : "The copy of config.yaml"}, ${kept(copy)},`;
+    const keep = v2(copy) ? "Delete it if you won't go back to 2.x." : `Delete it if you won't go back to that copy${dated(copy) ? "" : "; the next import makes a new one"}.`;
     if (copy.plaintext === null) {
       return {
         id: `copy:${copy.name}`,
@@ -722,6 +724,7 @@ export async function collectSecurityFacts(
     idleHours: await getIdleHours(),
     credentials: await credentialStatus(await readConfigOnDisk()),
     oldCopies: await oldConfigCopies(),
+    timeZone: config.settings.timezone,
     forwardAuth: {
       enabled: config.settings.signIn.forwardAuth.enabled,
       proxies: config.settings.signIn.forwardAuth.proxies,

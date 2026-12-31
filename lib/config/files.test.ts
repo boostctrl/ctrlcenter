@@ -106,8 +106,14 @@ describe("tightenPrivateFiles (#408)", () => {
         await fs.writeFile(path.join(dir, name), "x", { mode });
       }
       await fs.mkdir(path.join(dir, "uploads"), { mode: 0o755 });
+      // The dated copies (#1413), in a folder of their own.
+      const copy = path.join("config-copies", "2026-12-31T18-05-12-345Z.before-save.yaml");
+      await fs.mkdir(path.join(dir, "config-copies"), { mode: 0o755 });
+      await fs.writeFile(path.join(dir, copy), "x", { mode: 0o644 });
       const tightened = await tightenPrivateFiles(configPath);
       expect(tightened.sort()).toEqual([
+        "config-copies",
+        copy,
         "config.v2.bak.2026-10-11.2.yaml",
         "config.v2.bak.yaml",
         "config.yaml",
@@ -120,6 +126,8 @@ describe("tightenPrivateFiles (#408)", () => {
       expect(await modeOf("sessions.json")).toBe(0o600);
       expect(await modeOf("notes.txt")).toBe(0o644);
       expect(await modeOf("uploads")).toBe(0o755);
+      expect(await modeOf("config-copies")).toBe(0o700);
+      expect(await modeOf(copy)).toBe(0o600);
       // A second run has nothing to do; a missing directory is not an error.
       expect(await tightenPrivateFiles(configPath)).toEqual([]);
       expect(await tightenPrivateFiles(path.join(dir, "gone", "config.yaml"))).toEqual([]);

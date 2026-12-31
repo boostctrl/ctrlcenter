@@ -67,7 +67,7 @@ describe("old copies of the config (#888)", () => {
     // One credential, said as one, and what to do about a two-factor secret.
     expect(bak.detail).toMatch(/holds 1 stored credential in plain text, from before it was encrypted, and a copy of the config folder carries it\. One is a two-factor secret: .*turn that account's two-factor off and on again/);
     // When each was written, which tells two copies apart.
-    expect(one("config.v2.bak.yaml").detail).toMatch(/kept on \d{4}-\d{2}-\d{2} from the upgrade to 3\.0/);
+    expect(one("config.v2.bak.yaml").detail).toMatch(/kept on \w{3} \d{1,2}, \d{4} from the upgrade to 3\.0/);
 
     // #960: several, one row with a line and a Delete each, where each took
     // a paragraph and an item on the Overview of its own.
@@ -76,11 +76,11 @@ describe("old copies of the config (#888)", () => {
     const [all] = rows;
     expect(all.title).toBe("3 old copies of the config need a look");
     expect(all.files!.map((c) => c.name)).toEqual(["config.v2.bak.2026-02-03.yaml", "config.v2.bak.yaml", "config.yaml.bak"]);
-    expect(all.files![0].detail).toMatch(/^The 2\.x config, kept on \d{4}-\d{2}-\d{2} from the upgrade to 3\.0 to go back to: it can't be read as a config, so there's no telling what it holds\.$/);
+    expect(all.files![0].detail).toMatch(/^The 2\.x config, kept on \w{3} \d{1,2}, \d{4} from the upgrade to 3\.0 to go back to: it can't be read as a config, so there's no telling what it holds\.$/);
     // Put there by hand, as an older version kept one: what it was kept
     // before isn't known.
     expect(all.files![2].from).toBeUndefined();
-    expect(all.files![2].detail).toMatch(/^Kept on \d{4}-\d{2}-\d{2} from before an import, an upgrade or a save: 1 stored credential in plain text, a two-factor secret\.$/);
+    expect(all.files![2].detail).toMatch(/^Kept on \w{3} \d{1,2}, \d{4} from before an import, an upgrade or a save: 1 stored credential in plain text, a two-factor secret\.$/);
     expect(all.detail).toMatch(/turn that account's two-factor off and on again/);
     expect(all.detail).toMatch(/The one that can't be read may hold passwords or keys: open it to see\./);
   });
@@ -135,6 +135,27 @@ describe("old copies of the config (#888)", () => {
     // The 2.x copies are what they are.
     expect((await copies.oldConfigCopies()).find((c) => c.name === "config.v2.bak.yaml")?.from).toBeUndefined();
     await put("config.yaml", live);
+  });
+
+  // #1413: the copies listed under Backup are byte for byte too, so one from
+  // before the first save after a hand edit has what was typed in.
+  it("names a dated copy by its folder, says what it's from before, and deletes it", async () => {
+    const dated = (await copies.oldConfigCopies()).filter((c) => c.name.startsWith("config-copies/"));
+    // The upgrade's and the import's above.
+    expect(dated.map((c) => [c.name.split(".before-")[1], c.plaintext, c.from])).toEqual([
+      ["import.yaml", 1, "import"],
+      ["upgrade.yaml", 1, "upgrade"],
+    ]);
+    const { readConfigInternal } = await import("@/lib/config");
+    const facts = await checklist.collectSecurityFacts(await readConfigInternal(), { sessions: false });
+    const row = checklist.securityChecklist({ ...facts, oldCopies: [dated[0]] }).find((r) => r.file)!;
+    expect(row).toMatchObject({ title: `${dated[0].name} holds credentials in plain text`, fileFrom: "import" });
+    expect(row.detail).toMatch(/^The copy of config\.yaml, kept on \w{3} \d{1,2}, \d{4} from before an import, holds 1 stored credential in plain text, .*Delete it if you won't go back to that copy\.$/);
+    // Never by a name that leads elsewhere.
+    for (const name of ["config-copies/../config.yaml", dated[0].name.replace("config-copies/", ""), `config-copies/x/${dated[0].name.slice(14)}`]) expect((await remove(name)).status).toBe(404);
+    for (const c of dated) expect((await remove(c.name)).status).toBe(200);
+    expect(await there(dated[0].name)).toBe(false);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "copy.deleted", detail: dated[1].name });
   });
 
   it("is for an admin who has just confirmed it's them", async () => {

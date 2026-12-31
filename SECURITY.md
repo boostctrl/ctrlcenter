@@ -206,7 +206,11 @@ keep the surrounding deployment safe.
   keys and tokens in `config.yaml`, calendar addresses and each account's
   two-factor secret are encrypted with `config.key` beside it, or with
   `CONFIG_KEY`. The file still holds password hashes and the addresses of
-  feeds and API cards, and a copy of the whole folder has the key too.
+  feeds and API cards, and a copy of the whole folder has the key too. The
+  last ten versions of the file, in `config-copies/` beside it, hold what it
+  held (the password hash of an account removed since included), encrypted the
+  same way and readable by CtrlCenter's own user alone; replacing the
+  encryption key encrypts them again too.
 - **Keep credential managers out of the dashboard.** Don't point CtrlCenter at a
   secrets or password manager (e.g. Vaultwarden/Bitwarden); aggregating that
   behind one admin session is exactly the concentration of risk to avoid, and

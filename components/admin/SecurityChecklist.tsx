@@ -58,8 +58,12 @@ const LINK = "font-medium text-ink-90 underline decoration-fg/30 underline-offse
 
 const PLACE_LINK = `${LINK} min-w-0 [overflow-wrap:anywhere] max-md:inline-flex max-md:min-h-11 max-md:items-center`;
 
+// Which of the old copies one is, by its name.
+const isV2 = (file: string) => file.startsWith("config.v2.bak");
+const isDated = (file: string) => file.startsWith("config-copies/");
+
 // What config.yaml.bak was kept before, where that was noted (#960).
-const KEPT_BEFORE: Record<NonNullable<ChecklistRow["fileFrom"]> | "either", string> = {
+const KEPT_BEFORE: Record<Exclude<ChecklistRow["fileFrom"], "restore" | undefined> | "either", string> = {
   import: "import",
   upgrade: "upgrade that rewrote it",
   save: "save that left out what CtrlCenter couldn't read in it",
@@ -68,15 +72,18 @@ const KEPT_BEFORE: Record<NonNullable<ChecklistRow["fileFrom"]> | "either", stri
 
 // What each old copy is, for the question before it's deleted (#888), and
 // which config.yaml.bak is, where that's known (#960).
-const copyMessage = (file: string, from?: ChecklistRow["fileFrom"]) =>
-  file.startsWith("config.v2.bak")
-    ? `It's the 2.x config, kept from the upgrade to go back to 2.x with. Once it's deleted, going back to 2.x needs a backup of your own. CtrlCenter goes on reading config.yaml as before.`
-    : `It's the copy of config.yaml from before the last ${KEPT_BEFORE[from ?? "either"]}, kept to go back to. The next import makes a new one, with the credentials encrypted. CtrlCenter goes on reading config.yaml as before.`;
+const copyMessage = (file: string, from?: ChecklistRow["fileFrom"]): string => {
+  const is = isDated(file)
+    ? "It's one of the earlier versions of config.yaml listed under Backup. Once it's deleted, there's no going back to it."
+    : isV2(file)
+      ? "It's the 2.x config, kept from the upgrade to go back to 2.x with. Once it's deleted, going back to 2.x needs a backup of your own."
+      : `It's the copy of config.yaml from before the last ${KEPT_BEFORE[from && from !== "restore" ? from : "either"]}, kept to go back to. The next import makes a new one, with the credentials encrypted.`;
+  return `${is} CtrlCenter goes on reading config.yaml as before.`;
+};
 
 // Where an old copy's row leads (#960): how to go back to it, as the other
 // rows lead to where they're fixed. Several in one row lead to going back
 // to 2.x when that's what they all are.
-const isV2 = (file: string) => file.startsWith("config.v2.bak");
 const copyLink = (file: string) => ({ href: isV2(file) ? DOCS_PLACES.upgradeTo3 : DOCS_PLACES.oldCopies, external: true });
 const copiesLink = (files: readonly { name: string }[]) => ({
   href: files.every((f) => isV2(f.name)) ? DOCS_PLACES.upgradeTo3 : DOCS_PLACES.oldCopies,

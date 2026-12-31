@@ -113,13 +113,16 @@ export async function writeFileOnce(dest: string, text: string): Promise<boolean
 // world-readable for good, password hash and TOTP secret included (#408).
 // So every start tightens whichever of them is wider than 0600. Best effort:
 // a file this process can't change, or a platform without POSIX modes, is
-// left as it is. Returns the names it tightened.
+// left as it is. Returns the names it tightened. The dated copies (#1413) are
+// in a folder of their own, which is its owner's alone too: a volume restored
+// from an archive can have both wider.
 const PRIVATE_NAMES = new Set([
   "sessions.json",
   "session-secret",
   "security-events.jsonl",
   "upgrade-notice.json",
 ]);
+const PRIVATE_FOLDER = "config-copies";
 export async function tightenPrivateFiles(configPath: string): Promise<string[]> {
   const dir = path.dirname(configPath);
   const base = path.basename(configPath);
@@ -134,13 +137,15 @@ export async function tightenPrivateFiles(configPath: string): Promise<string[]>
   } catch {
     return [];
   }
+  const copies = names.includes(PRIVATE_FOLDER) ? await fs.readdir(path.join(dir, PRIVATE_FOLDER)).catch(() => []) : [];
   const tightened: string[] = [];
-  for (const name of names.filter(isPrivate)) {
+  for (const name of [...names.filter((n) => isPrivate(n) || n === PRIVATE_FOLDER), ...copies.map((n) => path.join(PRIVATE_FOLDER, n))]) {
     const file = path.join(dir, name);
     try {
       const st = await fs.lstat(file);
-      if (!st.isFile() || (st.mode & 0o077) === 0) continue;
-      await fs.chmod(file, PRIVATE);
+      const folder = name === PRIVATE_FOLDER && st.isDirectory();
+      if (!(st.isFile() || folder) || (st.mode & 0o077) === 0) continue;
+      await fs.chmod(file, folder ? 0o700 : PRIVATE);
       tightened.push(name);
     } catch (e) {
       log.warn("couldn't make a config file private", { file: name, reason: errorReason(e) });
