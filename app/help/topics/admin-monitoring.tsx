@@ -502,7 +502,8 @@ export function Integrations() {
         <P>
           TrueNAS&apos;s and Unraid&apos;s pages chart how busy the NAS is, its
           memory in use and its disks&apos; temperatures, the five that ran
-          hottest where there are more. Unraid, and TrueNAS before 25.10, leave
+          hottest where there are more. A hard drive is marked as warm from
+          45°C and as hot from 55°C, an SSD from 60°C and 70°C. Unraid, and TrueNAS before 25.10, leave
           a sleeping disk asleep, so its line stops until something else wakes
           it; later versions of TrueNAS read their disks as they see fit. A NAS
           that doesn&apos;t say one of these has no chart of it, as TrueNAS

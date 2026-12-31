@@ -50,6 +50,10 @@ export const useMonitorIntegration = () => useContext(MonitorIntegrationContext)
 // (#869); empty where nobody provides it, and the type's name is used.
 export const MonitorLabelContext = createContext("");
 export const useMonitorLabel = () => useContext(MonitorLabelContext);
+// Whether it's not answering, and the page shows what it last said: none of
+// that is how it is now (#1444).
+export const MonitorStaleContext = createContext(false);
+export const useMonitorStale = () => useContext(MonitorStaleContext);
 
 // Why an action didn't happen, in words (#869). The route passes on what
 // the service said, which is a bare "HTTP 404" when it refused the call.

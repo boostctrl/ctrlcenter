@@ -4,7 +4,7 @@ import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { DetailResult } from "@/lib/monitor-detail";
-import { MonitorIntegrationContext, MonitorLabelContext } from "./actions";
+import { MonitorIntegrationContext, MonitorLabelContext, MonitorStaleContext } from "./actions";
 import IconTile from "@/components/IconTile";
 import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
 import { isLiteType, SERVICE_META } from "@/lib/services/ids";
@@ -266,7 +266,9 @@ export default function MonitorDetail({ initial, torrentSort }: { initial: Detai
           )}
           {result.alertsOn && <AlertsNote id={id} type={result.service} on={result.alertsOn} standing={result.standing ?? []} />}
           <MonitorIntegrationContext.Provider value={id}>
-            <MonitorLabelContext.Provider value={result.label}>{renderBody(result, refresh, torrentSort)}</MonitorLabelContext.Provider>
+            <MonitorLabelContext.Provider value={result.label}>
+              <MonitorStaleContext.Provider value={result.error !== null}>{renderBody(result, refresh, torrentSort)}</MonitorStaleContext.Provider>
+            </MonitorLabelContext.Provider>
           </MonitorIntegrationContext.Provider>
         </>
       )}

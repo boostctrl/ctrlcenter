@@ -8,29 +8,39 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { History, HistoryRange, Peak } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
-import { useMonitorIntegration } from "../actions";
+import { useMonitorIntegration, useMonitorStale } from "../actions";
 import { hasMoved } from "../glances";
 import { chartColor, type ChartColor } from "./charts";
-import { Section } from "./layout";
+import { Pill, Section } from "./layout";
 import { clock, daysFrom } from "./time";
+import type { Tone } from "./tone";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useRovingFocus } from "@/components/useRovingFocus";
 
 // `now`: the figure the page shows beside the chart, where it has one. The
 // legend says it, and the line ends at it, rather than the last reading
 // recorded, which is up to a minute or two old, and lagged the page's cards
-// after an action ("Waiting 3" beside a card saying 2, #868). Null where the
-// page knows there's none now, as for a disk that's asleep: the last reading
-// of a day's chart is up to three quarters of an hour old (#1444). `peak`: its
-// highest reading, where the values are averages of them.
-export type TimeSeries = { label: string; color: ChartColor; values: (number | null)[]; now?: number | null; peak?: Peak };
+// after an action ("Waiting 3" beside a card saying 2, #868). Null where it has
+// none now, however lately it had, and `none` says why: "spun down". `peak`: its
+// highest reading, where the values are averages of them. `mark`: what's to be
+// said of a figure that's too high, as the page's own list has it.
+export type TimeSeries = {
+  label: string;
+  color: ChartColor;
+  values: (number | null)[];
+  now?: number | null;
+  none?: string;
+  peak?: Peak;
+  mark?: (v: number) => Mark | undefined;
+};
+export type Mark = { tone: Tone; says: string };
 
 // A figure no longer recorded has none now (#1138): its last, however old,
 // read as the current one. A reading or two missed is only that.
 const RECENT = 3;
 const endingNow = ({ values, now }: TimeSeries): (number | null)[] => {
   const last = values.findLastIndex((v) => v !== null);
-  return now === undefined || now === null || last < values.length - RECENT ? values : values.map((v, i) => (i === last ? now : v));
+  return now == null || last < values.length - RECENT ? values : values.map((v, i) => (i === last ? now : v));
 };
 
 const W = 600;
@@ -194,6 +204,7 @@ export function LineChart({
   steps,
   averaged = false,
   begun = false,
+  stale = false,
 }: {
   at: number[];
   series: TimeSeries[];
@@ -203,6 +214,9 @@ export function LineChart({
   // The rest of what's recorded is under way, so one reading here is all there
   // was, not the first.
   begun?: boolean;
+  // The service isn't answering: the line stops where it did, and no figure is
+  // how it is now.
+  stale?: boolean;
   // The values are bytes, shown in 1024 steps, seconds, shown as time, or
   // degrees, whose scale starts where they do.
   steps?: Steps;
@@ -215,11 +229,12 @@ export function LineChart({
   // The viewer's zone, named where it isn't the site's (#752): on the
   // readout, and once on the axis.
   const { timezone, zoneTag, timeFormat } = useViewerZone();
-  const series = given.map((s) => ({ ...s, values: endingNow(s) }));
+  const series = given.map((s) => (stale ? { ...s, now: null, none: undefined } : s)).map((s) => ({ ...s, values: endingNow(s) }));
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const [low, max] = steps === "degrees" && all.length > 0 ? degreesFrom(all) : [0, niceMax(Math.max(...all, 0), steps)];
   const points = Math.max(...series.map((s) => s.values.filter((v) => v !== null).length), 0);
-  const latest = (s: TimeSeries) => s.now !== undefined ? s.now : s.values.slice(-RECENT).findLast((v) => v !== null) ?? null;
+  const latest = (s: TimeSeries) => (s.now === undefined ? (s.values.slice(-RECENT).findLast((v) => v !== null) ?? null) : s.now);
+  const marked = (s: TimeSeries) => (latest(s) === null ? undefined : s.mark?.(latest(s)!));
   // The middle isn't said where the format would round it: a scale to 1 read
   // "1, 1, 0", and one to 0.5% "0.5%, 0.3%, 0".
   const middle = low > 0 || saysHalf(format(max / 2), format(max)) ? format((low + max) / 2) : "";
@@ -232,7 +247,10 @@ export function LineChart({
   // yesterday's (#1444).
   const yesterday = (t: number) => daysFrom(t, at[at.length - 1], timezone) < 0;
   const summary = series
-    .map((s) => (latest(s) === null ? `${s.label}: ${s.values.some((v) => v !== null) ? `none now, peak ${format(peak(s))}` : "no readings"}` : `${s.label} now ${format(latest(s)!)}, peak ${format(peak(s))}`))
+    .map((s) => {
+      if (latest(s) !== null) return `${s.label} now ${[format(latest(s)!), marked(s)?.says, `peak ${format(peak(s))}`].filter(Boolean).join(", ")}`;
+      return `${s.label}: ${s.values.some((v) => v !== null) ? `${s.none ?? "none now"}, peak ${format(peak(s))}` : "no readings"}`;
+    })
     .join("; ");
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -338,7 +356,15 @@ export function LineChart({
           <li key={s.label} className="inline-flex items-center gap-2">
             <span aria-hidden className="h-0.5 w-3 rounded-full forced-color-adjust-none" style={{ background: chartColor(s.color) }} />
             {s.label}
-            {latest(s) !== null ? <span className="font-medium tabular-nums text-ink-85">{format(latest(s)!)}</span> : s.values.some((v) => v !== null) && <span>{" "}none now</span>}
+            {marked(s) ? (
+              <Pill tone={marked(s)!.tone}>
+                {format(latest(s)!)}, {marked(s)!.says}
+              </Pill>
+            ) : latest(s) !== null ? (
+              <span className="font-medium tabular-nums text-ink-85">{format(latest(s)!)}</span>
+            ) : (
+              !stale && s.values.some((v) => v !== null) && <span className="text-ink-50">{s.none ?? "none now"}</span>
+            )}
             {above(s) && (
               <span className="text-ink-50">
                 peak {format(above(s)!.value)}
@@ -358,7 +384,7 @@ export type HistoryChart = {
   // `now`: the page's own figure for it, for the legend (#868). `changed`: what
   // it did where it hardly moved, in words, or null for nothing
   // (MovingCharts): from what to what, left out.
-  metrics: { key: string; label: string; color: ChartColor; now?: number | null; changed?: (values: number[]) => string | null }[];
+  metrics: (Omit<TimeSeries, "values" | "peak"> & { key: string; changed?: (values: number[]) => string | null })[];
   format: (v: number) => string;
   steps?: Steps;
   // Drawn also when nothing on it moved, or it has one reading, as how its
@@ -439,11 +465,13 @@ export function HistoryPanel({
 // Charts side by side where there's room for two, each under its title when
 // there's more than one. `titled`: under it even when it's alone.
 export function ChartGrid({ charts, history, titled = false }: { charts: HistoryChart[]; history: History | null; titled?: boolean }) {
+  const stale = useMonitorStale();
   const begun = Object.values(history?.series ?? {}).some((values) => values.filter((v) => v !== null).length > 1);
   return (
     <div className={`grid gap-x-8 gap-y-6 ${charts.length > 1 ? "lg:grid-cols-2" : ""}`}>
       {charts.map((c) => (
-        <div key={c.title} className="flex min-w-0 flex-col gap-3">
+        // An odd one out has the row: beside it was half a card of nothing.
+        <div key={c.title} className={`flex min-w-0 flex-col gap-3 ${charts.length > 1 ? "lg:last:odd:col-span-2" : ""}`}>
           {(titled || charts.length > 1) && <h3 className="text-sm font-medium text-ink-70">{c.title}</h3>}
           {history ? (
             <LineChart
@@ -453,12 +481,11 @@ export function ChartGrid({ charts, history, titled = false }: { charts: History
               steps={c.steps}
               averaged={history.range === "day"}
               begun={begun && c.always}
-              series={c.metrics.map((m) => ({
-                label: m.label,
-                color: m.color,
-                values: history.series[m.key] ?? history.at.map(() => null),
-                peak: history.peaks?.[m.key],
-                ...(m.now !== undefined ? { now: m.now } : {}),
+              stale={stale}
+              series={c.metrics.map(({ key, label, color, now, none, mark }) => ({
+                ...{ label, color, now, none, mark },
+                values: history.series[key] ?? history.at.map(() => null),
+                peak: history.peaks?.[key],
               }))}
             />
           ) : (
@@ -479,24 +506,34 @@ export function HistoryCharts({ charts, title }: { charts: HistoryChart[]; title
 // The day's charts (#844). A figure that hardly moved is a line of text and
 // not a chart: most of what a service counts (films, folders, checks) stays
 // put for days, and five flat lines said nothing five times. `charts`: those
-// there could be, by what was recorded, which is null until it's here.
-export function MovingCharts({ charts }: { charts: (history: History | null) => HistoryChart[] }) {
+// there could be, by what was recorded, which is null until it's here. `none`:
+// what to say, to end in "in the last 24 hours", where it gave none of what
+// they're for: that nothing moved is said of what was read.
+export function MovingCharts({ charts, none }: { charts: (history: History | null) => HistoryChart[]; none?: (history: History) => string | null }) {
   return (
     <HistoryPanel opens="day">
       {(history, range) => {
         const all = charts(history);
         const values = ({ key }: Metric) => (history?.series[key] ?? []).filter((v): v is number => v !== null);
         const recorded = all.filter((c) => c.metrics.some((m) => values(m).length > (c.always ? 0 : 1)));
+        const unsaid = history && none?.(history);
         // None yet: one chart says they're being collected.
-        if (!history || recorded.length === 0) return <ChartGrid charts={all.slice(0, 1)} history={history} />;
+        if (!history || (recorded.length === 0 && !unsaid)) return <ChartGrid charts={all.slice(0, 1)} history={history} />;
         const moving = recorded.filter((c) => c.always || c.metrics.some((m) => hasMoved(values(m))));
         const still = recorded
           .filter((c) => !moving.includes(c))
           .flatMap((c) => c.metrics.filter((m) => values(m).length > 1).map((m) => ({ label: m.label, by: (m.changed ?? fromTo(c.format))(values(m)) })));
+        const over = range === "hour" ? "the last hour" : "the last 24 hours";
+        const first = all.some((c) => c.metrics.some((m) => values(m).length === 1));
         return (
           <div className="flex flex-col gap-6">
             {moving.length > 0 && <ChartGrid charts={moving} history={history} titled />}
-            <Still figures={still} range={range} alone={moving.length === 0} />
+            {unsaid && (
+              <p className="text-sm text-ink-60">
+                {unsaid} in {over}.
+              </p>
+            )}
+            <Still figures={still} over={over} alone={moving.length === 0 && !unsaid} first={first} />
           </div>
         );
       }}
@@ -505,20 +542,21 @@ export function MovingCharts({ charts }: { charts: (history: History | null) => 
 }
 type Metric = HistoryChart["metrics"][number];
 
-// "87% to 88%", or null for one that says the same all along.
+// "between 87% and 88%", or null for one that says the same all along. Which
+// came first isn't said: "91% to 92%" read as filling up.
 export const fromTo =
   (format: (v: number) => string) =>
   (values: number[]): string | null => {
     const [low, high] = [format(Math.min(...values)), format(Math.max(...values))];
-    return low === high ? null : `${low} to ${high}`;
+    return low === high ? null : `between ${low} and ${high}`;
   };
 
 // The figures that hardly moved, each with what little it changed by: those
-// that didn't at all are on the page above, as they are.
-function Still({ figures, range, alone }: { figures: { label: string; by: string | null }[]; range: HistoryRange; alone: boolean }) {
-  const over = range === "hour" ? "the last hour" : "the last 24 hours";
+// that didn't at all are on the page above, as they are. `first`: there's one
+// with a single reading so far.
+function Still({ figures, over, alone, first }: { figures: { label: string; by: string | null }[]; over: string; alone: boolean; first: boolean }) {
   const changed = figures.filter((f) => f.by !== null);
-  if (changed.length === 0) return alone ? <p className="text-sm text-ink-60">Nothing moved in {over}.</p> : null;
+  if (changed.length === 0) return alone ? <p className="text-sm text-ink-60">{first ? "Collecting readings. The charts fill in as CtrlCenter records one a minute." : `Nothing moved in ${over}.`}</p> : null;
   return (
     <div className={alone ? "" : "border-t border-fg/[0.07] pt-4"}>
       <h3 className="text-sm font-medium text-ink-70">{alone ? `Nothing moved much in ${over}` : `Hardly moved in ${over}`}</h3>

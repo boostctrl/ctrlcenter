@@ -105,6 +105,7 @@ here.
 - **Removing a group says what's shared with it and with others too**. With only that, it said nothing was shared.
 - **A finger reads the charts on an integration's page** (#1444): tap one, or drag along it, for the figures at that moment. Only a mouse and the arrow keys could.
 - **A chart of the last 24 hours says that each point is an average** (#1444), and gives the day's true peak, and when it was, where the line hides it. A CPU at 100% for two minutes was a peak of 31%.
+- **While a service doesn't answer, its charts no longer give their last figures as the ones now** (#1444), beside a page that says it couldn't refresh.
 
 ### Security
 

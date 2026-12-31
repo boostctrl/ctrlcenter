@@ -125,6 +125,19 @@ describe("MonitorDetail", () => {
     expect(screen.getByRole("link", { name: "Check the settings" }).getAttribute("href")).toBe("/admin/integrations?edit=sonarr-4k");
   });
 
+  // #1444: beside an axis that ends at "Now", its last figures read as now's.
+  it("has no figure now under a chart during an outage", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ range: "hour", at: [0, 60_000, 120_000], series: { running: [4, 5, 5], stopped: [0, 0, 0], unhealthy: [0, 0, 0] } })));
+    const docker = (error: string | null) =>
+      ({ id: "box", service: "docker", label: "Box", actionsAllowed: false, openUrl: null, data: { version: "29.1", containers: [], totals: { running: 5, stopped: 0, unhealthy: 0, total: 5 } }, error }) as unknown as DetailResult;
+    const said = async () => (await screen.findByRole("img", { name: /^Containers/ })).getAttribute("aria-label");
+    const up = render(<MonitorDetail initial={docker(null)} />);
+    expect(await said()).toMatch(/Running now 5, peak 5;/);
+    up.unmount();
+    render(<MonitorDetail initial={docker("Couldn't connect")} />);
+    expect(await said()).toMatch(/Running: none now, peak 5;/);
+  });
+
   // #205: Gluetun's page leads with what is wrong when its guard is broken.
   it("leads a Gluetun's page with the guard when torrents move outside the VPN", () => {
     const gluetun = (data: object) =>

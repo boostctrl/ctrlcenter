@@ -162,7 +162,7 @@ describe("LineChart, tried on a NAS", () => {
   const disk = () => render(<LineChart label="Disks" at={at} format={(v) => `${v}°C`} series={[{ label: "Disk 2", color: 1, values: [49, 50, 51, null], now: null }]} />);
   it("has none now of what the page knows has none, however new its last reading", () => {
     disk();
-    expect(screen.getByRole("listitem").textContent).toBe("Disk 2 none now");
+    expect(screen.getByRole("listitem").textContent).toBe("Disk 2none now");
     expect(screen.getByRole("img").getAttribute("aria-label")).toBe("Disks: Disk 2: none now, peak 51°C");
   });
   it("keeps the moment a finger tapped, until it leaves the chart", () => {
@@ -178,6 +178,39 @@ describe("LineChart, tried on a NAS", () => {
     fireEvent.pointerMove(chart, { pointerType: "mouse", clientX: 100 });
     fireEvent.pointerLeave(chart, { pointerType: "mouse" });
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+// #1444's try-out.
+describe("LineChart's figures now", () => {
+  const warm = { tone: "warn" as const, says: "warm" };
+  const draw = (stale: boolean) =>
+    render(
+      <LineChart
+        label="Disks"
+        at={at}
+        stale={stale}
+        format={(v) => `${v}°C`}
+        series={[
+          { label: "sda", color: 1, values: [44, 46, 47, 47], now: 47, mark: (v) => (v >= 45 ? warm : undefined) },
+          { label: "sdb", color: 2, values: [38, 38, 38, 38], now: 38, mark: () => undefined },
+          // Asleep since the last reading, which stood as its own.
+          { label: "sdc", color: 3, values: [44, 44, 44, 44], now: null, none: "spun down" },
+        ]}
+      />
+    );
+  const legend = () => screen.getAllByRole("listitem").map((li) => li.textContent);
+
+  it("mark what's too high, and say why there's none", () => {
+    draw(false);
+    expect(legend()).toEqual(["sda47°C, warm", "sdb38°C", "sdcspun down"]);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe("Disks: sda now 47°C, warm, peak 47°C; sdb now 38°C, peak 38°C; sdc: spun down, peak 44°C");
+  });
+
+  it("are none while the service doesn't answer", () => {
+    draw(true);
+    expect(legend()).toEqual(["sda", "sdb", "sdc"]);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe("Disks: sda: none now, peak 47°C; sdb: none now, peak 38°C; sdc: none now, peak 44°C");
   });
 });
 

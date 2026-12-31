@@ -16,7 +16,7 @@ Over a plain `http://` address the key crosses your network readable, and the Se
 - **Docker containers**, running, paused and stopped, each with its status and whether an update is waiting. The Integrations page's Containers total counts them. Docker runs only while the array is started.
 - **VMs** and their state.
 - **Alerts and warnings** Unraid raised that are still unread, the latest ten listed with when each was raised. Archive one in Unraid once it's dealt with, and CtrlCenter lets it go. Its other notifications are counted.
-- **The last 24 hours**, or the last hour: its CPU and memory in use and its disks' temperatures. With more than five disks, the five that ran hottest are drawn and a line says what the others stayed between. CtrlCenter reads these once a minute, for the first 48 disks Unraid lists, and never wakes one: a disk that's spun down has no temperature.
+- **The last 24 hours**, or the last hour: its CPU and memory in use and its disks' temperatures. With more than five disks, the five that ran hottest are drawn and a line says what the others stayed between. A hard drive is marked as warm from 45°C and as hot from 55°C, an SSD from 60°C and 70°C. CtrlCenter reads these once a minute, for the first 48 disks Unraid lists, and never wakes one: a disk that's spun down has no temperature.
 
 Its card turns red, and says why, when the array isn't started, a disk is disabled, the wrong one or reports errors, the parity check finds errors, the array is over 90% full, a VM crashed, or there's an unread alert. A server with no array set up yet isn't red.
 

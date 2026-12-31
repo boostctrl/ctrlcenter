@@ -13,8 +13,8 @@ export const fullness = (ratio: number): Tone | undefined => (ratio >= 0.9 ? "do
 
 // A disk's temperature against where it gets uncomfortable: hard drives
 // warm past 45°C and run hot past 55°C, as Unraid warns by default;
-// solid-state drives past 60 and 70.
-export function diskHeat(d: UnraidDisk): { tone: Tone | undefined; ratio: number } {
+// solid-state drives past 60 and 70. TrueNAS's page goes by it too.
+export function diskHeat(d: Pick<UnraidDisk, "temperature" | "ssd">): { tone: Tone | undefined; ratio: number } {
   const t = d.temperature ?? 0;
   const [warn, hot, top] = d.ssd ? [60, 70, 85] : [45, 55, 65];
   return { tone: t >= hot ? "down" : t >= warn ? "warn" : undefined, ratio: Math.min(1, t / top) };

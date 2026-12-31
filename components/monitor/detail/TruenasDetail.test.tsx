@@ -36,16 +36,22 @@ describe("TruenasDetail", () => {
       );
       return (await screen.findAllByRole("img")).map((el) => el.getAttribute("aria-label"));
     };
-    const disks = ["sdb", "sda"].map((name, i) => ({ name, metric: `disk-${name}`, model: "", size: null, kind: "HDD" as const, pool: null, temperature: 40 - i }));
+    const disks = ["sdb", "sda"].map((name, i) => ({ name, metric: `disk-${name}`, model: "", size: null, kind: "HDD" as const, pool: null, temperature: [46, 39][i] }));
 
     it("are of its load, its memory and its disks, and say in words what hardly moved", async () => {
       const said = await charts({ used: [0.9, 0.906, 0.91], apps: [5, 5, 5], load: [1, 3, 2], services: [0.2, 0.22, 0.25], cache: [0.6, 0.55, 0.5], "disk-sda": [36, 37, 38], "disk-sdb": [39, 41, 40] }, { disks });
       expect(said).toEqual([
         "Load average, in 15-minute averages: Load average now 2.00, peak 3.00",
         "Memory in use, in 15-minute averages: Services now 25%, peak 25%; ZFS cache now 50%, peak 60%",
-        "Disk temperatures, in 15-minute averages: sda now 39°C, peak 39°C; sdb now 40°C, peak 41°C",
+        "Disk temperatures, in 15-minute averages: sdb now 46°C, warm, peak 46°C; sda now 39°C, peak 39°C",
       ]);
-      expect(screen.getByRole("heading", { name: "Hardly moved in the last 24 hours" }).nextElementSibling?.textContent).toBe("Fullest pool90% to 91%");
+      expect(screen.getByRole("heading", { name: "Hardly moved in the last 24 hours" }).nextElementSibling?.textContent).toBe("Fullest poolbetween 90% and 91%");
+    });
+
+    // #1444's try-out: hot for some minutes, then asleep, it wasn't on the day.
+    it("have a disk that gave a temperature for only a moment of the day", async () => {
+      const said = await charts({ load: [1, 3, 2], "disk-sda": [null, 56, null] as number[] }, { disks: disks.slice(1).map((d) => ({ ...d, temperature: null })) });
+      expect(said[1]).toBe("Disk temperatures, in 15-minute averages: sda: none now, peak 56°C");
     });
 
     it("leave out the disks of one that doesn't give their temperatures", async () => {

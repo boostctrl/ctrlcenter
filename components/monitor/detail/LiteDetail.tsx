@@ -223,7 +223,8 @@ function chartsOf(def: LiteDefinition, data: LiteSnapshot): HistoryChart[] {
   }));
 }
 
-// "48k, up 49" for a count or a size; "87% to 88%" for anything else that moved.
+// "48k, up 49" for a count or a size; "between 87% and 88%" for anything else
+// that moved.
 // Null for one that says the same as it did.
 function change(f: Field): (values: number[]) => string | null {
   const say = says(f);

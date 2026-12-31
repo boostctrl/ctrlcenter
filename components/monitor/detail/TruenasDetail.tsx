@@ -26,7 +26,8 @@ import {
   type Tone,
 } from "../kit";
 import { MovingCharts } from "../kit/timeline";
-import { diskChart } from "./disk-chart";
+import { diskHeat } from "../unraid-words";
+import { diskChart, gaveNone } from "./disk-chart";
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 const pct = (r: number) => `${Math.round(r * 100)}%`;
@@ -65,13 +66,7 @@ function scanLine(scan: TruenasPoolDetail["scan"] | undefined, now: number | nul
   return `${verb}${when} · ${errors}`;
 }
 
-// A disk's temperature against where it gets uncomfortable: hard drives
-// warm past 45°C and run hot past 55°C, solid-state drives past 60 and 70.
-function heat(d: TruenasDisk): { tone: Tone | undefined; ratio: number } {
-  const t = d.temperature ?? 0;
-  const [warn, hot, top] = d.kind === "SSD" ? [60, 70, 85] : [45, 55, 65];
-  return { tone: t >= hot ? "down" : t >= warn ? "warn" : undefined, ratio: Math.min(1, t / top) };
-}
+const heat = (d: TruenasDisk) => diskHeat({ temperature: d.temperature, ssd: d.kind === "SSD" });
 
 function PoolRow({ pool, scan, now }: { pool: TruenasPool; scan?: TruenasPoolDetail["scan"]; now: number | null }) {
   const used = pool.usedRatio;
@@ -229,11 +224,13 @@ export default function TruenasDetail({ data }: { data: TruenasDetailData }) {
       </StatGrid>
 
       <MovingCharts
+        none={(history) => (gaveNone(history, ["load", "services", "cache"], [sys?.load?.[0], sys?.inUse?.services, hottest?.temperature]) ? "TrueNAS gave no load, memory or disk temperatures" : null)}
         charts={(history) => [
           {
             title: "Load average",
             metrics: [{ key: "load", label: "Load average", color: 1, now: sys?.load?.[0] }],
             format: (v) => v.toFixed(2),
+            note: sys?.cores ? `A load of ${sys.cores} keeps ${sys.cores === 1 ? "its one core" : `all ${sys.cores} cores`} busy.` : undefined,
           },
           {
             // As TrueNAS's own dashboard splits it: the cache gives way.
@@ -245,7 +242,7 @@ export default function TruenasDetail({ data }: { data: TruenasDetailData }) {
             format: pct,
           },
           ...diskChart(
-            [...data.disks].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })).map((d) => ({ metric: d.metric, label: d.name, temperature: d.temperature })),
+            [...data.disks].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })).map((d) => ({ metric: d.metric, label: d.name, temperature: d.temperature, ssd: d.kind === "SSD" })),
             history
           ),
           {

@@ -13,7 +13,7 @@ import {
   parityTimeLeft,
   unraidProblemList,
 } from "@/lib/services/unraid-health";
-import { formatUnraidSize, formatUnraidUse, uptimeLabel } from "@/lib/format";
+import { formatBytes, formatUnraidSize, formatUnraidUse, uptimeLabel } from "@/lib/format";
 import { useNow } from "@/components/useNow";
 import { useConfirm } from "@/components/admin/Confirm";
 import { diskHeat, durationLabel, fullness, parityPill, stoppedAt } from "../unraid-words";
@@ -40,7 +40,7 @@ import {
 import { diskMetric } from "@/lib/disk-metric";
 import { MovingCharts } from "../kit/timeline";
 import Containers, { type ContainerAction } from "./Containers";
-import { diskChart } from "./disk-chart";
+import { diskChart, gaveNone } from "./disk-chart";
 
 // Unraid's page (#1133), on the page kit: the array and its space, the
 // parity check, each disk with its status, temperature and errors, the
@@ -188,6 +188,8 @@ export default function UnraidDetail({
   // what's free across them all.
   const filled = dataDisks.filter((d) => d.fsUsed !== null && d.fsSize);
   const shown = [...filled].sort((x, y) => (y.fsUsed ?? 0) - (x.fsUsed ?? 0)).slice(0, 5);
+  // The same on the chart of their temperatures.
+  const colorOf = (d: UnraidDisk) => (shown.includes(d) ? ((shown.indexOf(d) + 1) as ChartColor) : undefined);
   const others = filled.filter((d) => !shown.includes(d)).reduce((sum, d) => sum + (d.fsUsed ?? 0), 0);
   const notices = data.notifications.notices;
   const listed = notices.slice(0, NOTICES_SHOWN);
@@ -305,6 +307,7 @@ export default function UnraidDetail({
       )}
 
       <MovingCharts
+        none={(history) => (gaveNone(history, ["cpu", "mem"], [sys?.cpuLoad, sys?.memoryLoad, hottest?.temperature]) ? "Unraid gave no CPU, memory or disk temperatures" : null)}
         charts={(history) => [
           {
             title: "CPU and memory",
@@ -313,8 +316,12 @@ export default function UnraidDetail({
               { key: "mem", label: "Memory", color: 2, now: ofHundred(sys?.memoryLoad) },
             ],
             format: pct,
+            note: sys?.memory ? `Of ${sys.cores ? `${plural(sys.cores, "core")} and ` : ""}${formatBytes(sys.memory).replace(" ", NBSP)} of memory.` : undefined,
           },
-          ...diskChart(data.disks.map((d) => ({ metric: diskMetric(d.id), label: d.label, temperature: d.temperature })), history),
+          ...diskChart(
+            data.disks.map((d) => ({ metric: diskMetric(d.id), label: d.label, temperature: d.temperature, ssd: d.ssd, asleep: d.spunDown && d.device !== "", color: colorOf(d) })),
+            history
+          ),
           {
             title: "Array used",
             metrics: [{ key: "used", label: "Array used", color: 1, now: a.usedRatio ?? undefined }],
@@ -377,10 +384,10 @@ export default function UnraidDetail({
               center={`${Math.round(a.usedRatio * 100)}%`}
               caption="used"
               parts={[
-                ...shown.map((d, i) => ({
+                ...shown.map((d) => ({
                   label: d.label,
                   value: d.fsUsed ?? 0,
-                  color: (i + 1) as ChartColor,
+                  color: colorOf(d)!,
                   display: bytes(d.fsUsed ?? 0),
                 })),
                 ...(others > 0 ? [{ label: "Other", value: others, color: "info" as ChartColor, display: bytes(others) }] : []),

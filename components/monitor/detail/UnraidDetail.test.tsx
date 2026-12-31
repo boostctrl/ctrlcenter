@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmProvider } from "@/components/admin/Confirm";
 import type { UnraidContainer, UnraidDetail as UnraidDetailData, UnraidDisk } from "@/lib/services/unraid";
+import { diskMetric } from "@/lib/disk-metric";
 import { MonitorIntegrationContext } from "../actions";
 import UnraidDetail from "./UnraidDetail";
 
@@ -320,6 +321,42 @@ describe("UnraidDetail (#1133)", () => {
     expect(within(disks).getByText("Disk 1")).toBeTruthy();
     // Unread isn't none: no "no parity disk" anywhere.
     expect(screen.queryByText(/no parity/i)).toBeNull();
+  });
+
+  describe("its charts", () => {
+    const over = (series: Record<string, (number | null)[]>, d = data()) => {
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json({ range: url.split("=")[1], at: [0, 900_000, 1_800_000], series })));
+      mount(d);
+    };
+    const swatch = (region: string, label: string) => {
+      const row = within(section(region)).getAllByText(label).at(-1)!.closest("li")!;
+      return row.querySelector<HTMLElement>("[style*=background]")!.style.background;
+    };
+
+    // Disk 2 was blue in one and orange in the other.
+    it("give a disk the colour it has in Capacity", async () => {
+      const line = (id: string, t: number) => ({ [diskMetric(id)]: [t, t, t] });
+      over({ ...line("parity", 40), ...line("disk1", 50), ...line("disk2", 44), ...line("cache", 43) });
+      await screen.findByRole("img", { name: /^Disk temperatures/ });
+      for (const name of ["Disk 1", "Disk 2"]) expect(swatch("Over time", name), name).toBe(swatch("Capacity", name));
+      expect(new Set(["Parity", "Disk 1", "Disk 2", "Cache"].map((name) => swatch("Over time", name))).size).toBe(4);
+    });
+
+    // It said "Nothing moved" of a NAS that had said nothing.
+    it("say so where Unraid gives nothing to draw", async () => {
+      const { system, disks } = data();
+      const silent = data({ system: { ...system!, cpuLoad: null, memoryLoad: null }, disks: disks.map((d) => ({ ...d, temperature: null })) });
+      over({ used: [0.75, 0.75, 0.75], containers: [1, 1, 1] }, silent);
+      expect(await screen.findByText("Unraid gave no CPU, memory or disk temperatures in the last 24 hours.")).toBeTruthy();
+      expect(screen.queryByText(/Nothing moved|Collecting/)).toBeNull();
+      cleanup();
+      over({}, silent);
+      expect(await screen.findByText(/^Unraid gave no CPU/)).toBeTruthy();
+      cleanup();
+      // Updated moments ago: the array's day is there, and one reading of the rest.
+      over({ used: [0.75, 0.75, 0.75], cpu: [null, null, 0.1] });
+      expect(await screen.findByText(/^Collecting readings/)).toBeTruthy();
+    });
   });
 
   it("shows the disks a list read short holds, and says it's short", () => {
