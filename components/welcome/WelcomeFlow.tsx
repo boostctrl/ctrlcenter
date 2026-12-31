@@ -194,7 +194,14 @@ function Flow({
         <p className="text-sm leading-relaxed text-ink-70">{blurb}</p>
       </div>
       {body}
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-fg/10 pt-5">{footer}</div>
+      {/* In sight however long the step is: a phone's themes ran three screens
+          on before the way past them. */}
+      <div
+        data-welcome-foot
+        className="glass-card-solid sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-3 rounded-b-[inherit] border-t border-fg/10 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:-mb-8 sm:px-8 sm:py-5"
+      >
+        {footer}
+      </div>
     </section>
   );
 

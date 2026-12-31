@@ -2337,6 +2337,11 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
+/* The welcome's foot stays in sight over its step: what the keyboard reaches
+   is scrolled clear of it (WCAG 2.4.11). */
+:root:has([data-welcome-foot]) {
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
 /* On a phone the bottom bar (#641) is fixed along the bottom edge: every
    page ends above it, so nothing scrolls out of reach under it. A spacer
    after the page, not the body's padding: html and body are 100% tall, so
