@@ -39,6 +39,22 @@ describe("an icon whose variant the CDN refuses (#1093)", () => {
     expect(onMissing).toHaveBeenCalledTimes(1);
   });
 
+  // The icon was there, beside "No icon called “sonarr” could be found".
+  it("doesn't take one its variant replaced as it loaded for one that failed", async () => {
+    const settled = HTMLImageElement.prototype.decode;
+    let reject: () => void = () => {};
+    HTMLImageElement.prototype.decode = () => new Promise((_, no) => (reject = () => no(new Error("The source image cannot be decoded."))));
+    const onMissing = vi.fn();
+    const { container } = render(<Icon icon="sonarr" name="Sonarr" onMissing={onMissing} />);
+    await act(async () => {});
+    const base = src(container)!;
+    // As the browser has it before React's effects have run for the new one.
+    container.querySelector("img")!.setAttribute("src", `${base}-dark`);
+    await act(async () => reject());
+    expect(onMissing).not.toHaveBeenCalled();
+    HTMLImageElement.prototype.decode = settled;
+  });
+
   it("shows the letter at once for an icon with no variant", async () => {
     const onMissing = vi.fn();
     const { container } = render(<Icon icon="nothing-here" name="app" onMissing={onMissing} />);

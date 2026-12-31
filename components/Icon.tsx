@@ -94,7 +94,9 @@ export default function Icon({ icon, name, size = 28, className = "", filter, on
   // own proxy, #128), the error event fires with no listener attached, and the
   // broken-image glyph sticks. decode() settles the same way whenever it's
   // called — it rejects for an image that failed (or goes on to fail) and
-  // resolves for one that rendered — so run it once per URL after mount.
+  // resolves for one that rendered — so run it once per URL after mount. It
+  // rejects too when the variant takes the place of one still loading, which
+  // hasn't failed.
   const failNow = useEffectEvent(fail);
   const toned = filter === undefined ? iconsToned : filter.startsWith("url(");
   const by = useSyncExternalStore(
@@ -119,8 +121,7 @@ export default function Icon({ icon, name, size = 28, className = "", filter, on
     if (!el || !url) return;
     let active = true;
     el.decode().catch(() => {
-      if (!active) return;
-      failNow(url);
+      if (active && el.getAttribute("src") === url) failNow(url);
     });
     return () => {
       active = false;
