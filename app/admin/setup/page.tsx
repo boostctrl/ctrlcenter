@@ -4,6 +4,7 @@ import { readConfigInternal, settingsForAdmin } from "@/lib/config";
 import { requireAdminViewer } from "@/lib/api-auth";
 import { resolveThemePacks } from "@/lib/theme";
 import { needsSetup } from "@/lib/setup";
+import { addressKey } from "@/lib/discovery";
 import SetupWizard from "@/components/admin/SetupWizard";
 import { ToastProvider } from "@/components/admin/Toast";
 import { ConfirmProvider } from "@/components/admin/Confirm";
@@ -31,6 +32,10 @@ export default async function SetupPage() {
           settings={settingsForAdmin(config.settings)}
           packs={resolveThemePacks(config.themes)}
           twoFactorEnabled={viewer.account.totp.enabled}
+          apps={config.apps.flatMap((app) => {
+            const address = addressKey(app.url);
+            return address === null ? [] : [{ name: app.name, address }];
+          })}
         />
       </ConfirmProvider>
     </ToastProvider>

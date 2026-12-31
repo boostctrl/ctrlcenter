@@ -12,13 +12,14 @@ import { noteSkipped } from "./SetupSkipped";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
-import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
+import { alertChannelSchema, type AlertType } from "@/lib/schema";
 import { DEFAULT_THEME_NAME, packByRef, packDesign, packKey, packLightAccents, packScene, packWallpaper, type ThemePack } from "@/lib/theme";
 import { packType, recordOwnType, siteOwnType } from "@/lib/theme-schedule";
 import { ThemeTile } from "@/components/theme-builder/ThemeTile";
 import { useWornType } from "@/components/theme-builder/wornType";
 import { PackPreview } from "@/components/theme-builder/PackPreview";
 import { SETUP_STEPS, appNameFromUrl, parsePasted } from "@/lib/setup";
+import { addressKey } from "@/lib/discovery";
 import CitySearch from "./CitySearch";
 import TwoFactor from "./TwoFactor";
 import ReauthDialog from "./ReauthDialog";
@@ -49,12 +50,19 @@ const EXAMPLE_APPS = [
   { name: "Web Search", subtitle: "SearXNG", url: "https://search.example.com", icon: "searxng" },
 ];
 
+// In the order they're offered: what someone new has an address for first.
+// "A JSON webhook" was the one chosen, which said nothing to them.
 const ALERT_LABELS: Record<AlertType, string> = {
-  generic: "A JSON webhook",
   discord: "Discord",
   slack: "Slack",
   ntfy: "ntfy",
+  generic: "A JSON webhook",
 };
+const ALERTS_OFFERED = Object.keys(ALERT_LABELS) as AlertType[];
+
+// An app that's here already, for the apps step: its name, and its address as
+// addressKey compares one.
+export type AppHere = { name: string; address: string };
 
 type StepProps = {
   settings: Settings;
@@ -95,10 +103,13 @@ export default function SetupWizard({
   settings,
   packs,
   twoFactorEnabled,
+  apps = [],
 }: {
   settings: Settings;
   packs: ThemePack[];
   twoFactorEnabled: boolean;
+  // Those an earlier visit to the setup added.
+  apps?: readonly AppHere[];
 }) {
   const router = useRouter();
   const [step, setStep] = useState(Math.min(settings.setupStep ?? 0, STEPS.length - 1));
@@ -240,7 +251,7 @@ export default function SetupWizard({
               <div key={name} hidden={i !== step}>
                 <StepShown value={i === step}>
                   {i === 0 && <LocationStep {...props} />}
-                  {i === 1 && <AppsStep {...props} />}
+                  {i === 1 && <AppsStep {...props} here={apps} />}
                   {i === 2 && <AlertsStep {...props} />}
                   {i === 3 && <SecurityStep {...props} atFirst={twoFactorEnabled} />}
                   {i === 4 && <ThemeStep {...props} packs={packs} />}
@@ -353,7 +364,10 @@ function LocationStep({ settings, onSave }: StepProps) {
         )
       }
     >
-      <Hint>Used for the weather and for showing times in your time zone.</Hint>
+      <Hint>
+        Used for the weather and for showing times in your time zone. On a first visit, a visitor&apos;s browser asks
+        ipwho.is where it roughly is, for weather of its own: turn that off later under Admin → General.
+      </Hint>
       <div className="flex flex-col gap-2">
         <span className={fieldLabelClasses}>Where you are</span>
         {/* The city's time zone fills an empty field, and is offered over
@@ -413,14 +427,22 @@ async function addApp(app: Record<string, unknown>) {
   if (!res.ok) throw new Error(`Couldn't add ${String(app.name)}`);
 }
 
-function AppsStep({ onSave, onImport, saving }: StepProps) {
+function AppsStep({ onSave, onImport, saving, here }: StepProps & { here: readonly AppHere[] }) {
   const [text, setText] = useState("");
   const [examples, setExamples] = useState(false);
   // What this step has already added, so a retry after one add fails picks up
   // where it stopped instead of adding the earlier apps a second time (#464).
   const added = useRef(new Set<string>());
   const [count, setCount] = useState(0);
-  const { urls, skipped, names: given, repeated } = parsePasted(text);
+  const { urls: pasted, skipped, names: given, repeated } = parsePasted(text);
+  // Added on an earlier visit, whatever it's called there: the setup resumed
+  // after this step said nothing of them, and added each a second time.
+  const known = (url: string) => {
+    const address = addressKey(url);
+    return address === null ? undefined : here.find((a) => a.address === address);
+  };
+  const already = pasted.flatMap((url) => known(url) ?? []);
+  const urls = pasted.filter((url) => !known(url));
   const names = urls.map((url) => given[url] ?? appNameFromUrl(url));
   const addOnce = async (key: string, app: Record<string, unknown>) => {
     if (added.current.has(key)) return;
@@ -437,7 +459,7 @@ function AppsStep({ onSave, onImport, saving }: StepProps) {
           try {
             for (const [i, url] of urls.entries()) await addOnce(`url:${url}`, { name: names[i], url, ...(icons[i] ? { icon: icons[i] } : {}) });
             if (examples)
-              for (const app of EXAMPLE_APPS) await addOnce(`example:${app.name}`, { ...app, monitor: false });
+              for (const app of EXAMPLE_APPS) if (!known(app.url)) await addOnce(`example:${app.name}`, { ...app, monitor: false });
           } finally {
             setCount(added.current.size);
           }
@@ -486,8 +508,14 @@ function AppsStep({ onSave, onImport, saving }: StepProps) {
             {repeated.length > 3 && ` and ${repeated.length - 3} more`}
           </p>
         )}
-        {/* Come back to with Back (#1371), it adds none a second time. */}
-        {count > 0 && <p className="text-sm text-ink-60">{count === 1 ? "1 app is" : `${count} apps are`} added already. Saving again adds only what&apos;s new.</p>}
+        {already.length > 0 && (
+          <p className="text-sm text-ink-60">
+            Here already, so not added again: {already.map((a) => a.name).join(", ")}. Change a name later, under Apps.
+          </p>
+        )}
+        {/* Come back to with Back (#1371), or on another visit, it adds none
+            a second time. */}
+        {here.length + count > 0 && <p className="text-sm text-ink-60">{here.length + count === 1 ? "1 app is" : `${here.length + count} apps are`} added already. Saving again adds only what&apos;s new.</p>}
       </div>
       <ToggleRow
         label="Also add a few examples"
@@ -530,7 +558,7 @@ const SETUP_CHANNEL = "setup-webhook";
 
 function AlertsStep({ settings, onSave }: StepProps) {
   const [statusChecks, setStatusChecks] = useState(settings.statusChecks);
-  const [format, setFormat] = useState<AlertType>("generic");
+  const [format, setFormat] = useState<AlertType>(ALERTS_OFFERED[0]);
   const [url, setUrl] = useState("");
   // Whether one was saved here: emptied after Back, it's taken away again.
   const saved = useRef(false);
@@ -567,7 +595,7 @@ function AlertsStep({ settings, onSave }: StepProps) {
         <div className="flex flex-col gap-3">
           <Hint>Optionally, get told when an app goes down — more channels (email, Telegram…) are in the admin, on Alerts.</Hint>
           <SelectField label="Send alerts to" value={format} onChange={(e) => setFormat(e.target.value as AlertType)}>
-            {ALERT_TYPES.map((t) => (
+            {ALERTS_OFFERED.map((t) => (
               <option key={t} value={t}>
                 {ALERT_LABELS[t]}
               </option>
@@ -604,7 +632,15 @@ function SecurityStep({
         You can do this later from My account.
       </p>
       <TwoFactor enabled={enabled} onChange={setEnabled} />
-      {enabled && <Hint>Done — keep the recovery codes somewhere safe.</Hint>}
+      {/* On since an earlier visit, its codes may never have been saved: the
+          page may have been closed while they showed. */}
+      {enabled && (
+        <Hint>
+          {atFirst
+            ? "It's on. If you didn't save its recovery codes, disable it and enable it again, with a code from your app, for new ones."
+            : "Done — keep the recovery codes somewhere safe."}
+        </Hint>
+      )}
     </StepForm>
   );
 }

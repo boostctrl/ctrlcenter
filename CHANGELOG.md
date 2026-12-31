@@ -138,6 +138,7 @@ here.
 - **The keyboard can scroll what a service answered** under *Test* in an API card's settings: only a mouse or a finger could.
 - **An API card's settings stay on a phone's screen after *Test***: a long line in what the service answered pushed the form off its side.
 - **An API card with no address yet says so**, not that its URL must start with http, and what *Test* came to is read out to a screen reader.
+- **The setup, opened again after its apps step**, says how many apps are there, and an address that's there isn't added a second time. A name in brackets after an address loses them, and alerts offer Discord, Slack and ntfy before a plain webhook.
 
 ### Security
 

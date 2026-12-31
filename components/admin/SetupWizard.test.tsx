@@ -393,6 +393,48 @@ describe("SetupWizard", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Status and alerts");
   });
 
+  // Left after its apps step and opened again, the setup said nothing of the
+  // apps it had added, and added each a second time.
+  it("says which apps an earlier visit added, and adds none of them again", async () => {
+    const user = userEvent.setup();
+    const posted: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/apps" && init?.method === "POST") posted.push((JSON.parse(String(init.body)) as { url: string }).url);
+        return Response.json(url === "/api/setup/icons" ? { icons: [] } : {});
+      })
+    );
+    const apps = [
+      { name: "Jellyfin", address: "jellyfin.lan:8096" },
+      { name: "File Storage", address: "files.example.com:443" },
+    ];
+    render(<SetupWizard settings={{ ...settings, setupStep: 1 }} packs={[]} twoFactorEnabled={false} apps={apps} />, { wrapper: Page });
+    screen.getByText("2 apps are added already. Saving again adds only what's new.");
+    await user.type(screen.getByRole("textbox", { name: /^Paste your apps' addresses/ }), "Films http://JELLYFIN.lan:8096/\nhttp://10.0.0.7 NAS");
+    expect(screen.getByText(/^1 app:/).textContent).toBe("1 app: NAS");
+    screen.getByText("Here already, so not added again: Jellyfin. Change a name later, under Apps.");
+    await user.click(screen.getByRole("switch", { name: /^Also add a few examples/ }));
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    await screen.findByText("Step 3 of 5");
+    expect(posted[0]).toBe("http://10.0.0.7");
+    expect(posted).toHaveLength(6);
+    expect(posted).not.toContain("https://files.example.com");
+  });
+
+  // Two-factor on from an earlier visit, its codes may have gone unsaved.
+  it("says how to get recovery codes again when two-factor was on already", () => {
+    render(<SetupWizard settings={{ ...settings, setupStep: 3 }} packs={[]} twoFactorEnabled />, { wrapper: Page });
+    screen.getByText(/didn't save its recovery codes, disable it and enable it again/);
+  });
+
+  it("offers Discord, Slack and ntfy before a plain webhook", async () => {
+    render(<SetupWizard settings={{ ...settings, setupStep: 2, statusChecks: true }} packs={[]} twoFactorEnabled={false} />, { wrapper: Page });
+    const to = screen.getByRole<HTMLSelectElement>("combobox", { name: "Send alerts to" });
+    expect([...to.options].map((o) => o.text)).toEqual(["Discord", "Slack", "ntfy", "A JSON webhook"]);
+    expect(to.value).toBe("discord");
+  });
+
   // #963: the step is "Status and alerts", but its one switch said nothing
   // of the alert fields it shows once on.
   it("says turning checks on offers where alerts go", async () => {

@@ -177,6 +177,7 @@ CtrlCenter works without the internet, except for:
 | --- | --- |
 | Icons, the first time each is used | `cdn.jsdelivr.net` |
 | Weather | `api.open-meteo.com` |
+| A visitor's rough location for the weather, asked by their own browser on a first visit, until you turn off *Guess visitors' location from their IP address* in Admin → General | `ipwho.is` |
 | Alerts | the services you send them to |
 | Jellyfin's update check, when you connect Jellyfin | `api.github.com` |
 | Feeds, calendars and API cards | the addresses you give them |

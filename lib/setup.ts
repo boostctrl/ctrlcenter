@@ -104,7 +104,12 @@ export function parsePasted(text: string): { urls: string[]; skipped: string[]; 
       urls.push(href);
       // "Router: http://…", "NAS - http://…" and "http://… - NAS" name it
       // without the mark.
-      const named = name.replace(/^[:\-–—|]+\s*/, "").replace(/\s*[:\-–—|]+$/, "").trim();
+      // So does "http://… (NAS)".
+      const named = name
+        .replace(/^[:\-–—|]+\s*/, "")
+        .replace(/\s*[:\-–—|]+$/, "")
+        .trim()
+        .replace(/^\(\s*([^()]*?)\s*\)$/, "$1");
       if (named) names[href] = named.slice(0, 80);
     }
   }
