@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Loading } from "@/components/kit/states";
 import Icon from "@/components/Icon";
 import { fetchIconLists, OWN_ICON, type IconList } from "@/lib/icons";
-import { findsName, iconMatches } from "@/lib/icon-search";
+import { findsName, iconsFound } from "@/lib/icon-search";
 import { ICON_SETS, type IconSet } from "@/lib/icon-sets";
 import { useConfirm } from "./Confirm";
 import { useFocusTrap } from "./useFocusTrap";
@@ -180,15 +180,7 @@ export default function IconPicker({
   }
 
   const q = query.trim().toLowerCase();
-  // The first set, to browse; and with something to look for, all of them.
-  const results = useMemo(
-    () =>
-      ICON_SETS.flatMap((set) => {
-        const list = lists?.find((l) => l.id === set.id);
-        return list && (q || set.prefix === "") ? [{ set, names: iconMatches(list.names, set.prefix, q, list.also) }] : [];
-      }),
-    [lists, q]
-  );
+  const results = useMemo(() => iconsFound(lists ?? [], q), [lists, q]);
   const shownUploaded = q ? uploaded.filter((u) => findsName(u.name, q)) : uploaded;
   // Numbered over the whole list, so a search doesn't renumber them.
   const labels = uploadedIconLabels(uploaded.map((u) => u.name));
@@ -399,12 +391,13 @@ export default function IconPicker({
           ) : results.every((r) => r.names.length === 0) && shownUploaded.length === 0 && !own ? (
             <p className="text-sm text-ink-50">No icons match “{query}”.</p>
           ) : (
-            results.map(({ set, names }, i) => {
-              const shown = names.slice(0, i === 0 ? MAX_RESULTS : MAX_OTHERS);
+            results.map(({ set, names }) => {
+              const first = set.prefix === "";
+              const shown = names.slice(0, first ? MAX_RESULTS : MAX_OTHERS);
               // CtrlCenter's own is first in the first set's, and counted
               // while it's here: found alone, it had "Showing 0 of 0" under
               // it (#1401).
-              const more = i === 0 && own ? 1 : 0;
+              const more = first && own ? 1 : 0;
               if (shown.length + more === 0) return null;
               const title = shown.length > 0 ? set.name : "Icon library";
               return (
