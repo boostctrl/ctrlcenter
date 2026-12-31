@@ -6,7 +6,7 @@ import { LIVE_CARD_MS } from "./useLiveTiles";
 import { useRedraw } from "./useRedraw";
 import { AsSignedOut, useChosenZone } from "./PrefsProvider";
 import { hourIn } from "@/lib/datetime";
-import { CORNER_CLEAR_PX, CORNER_PX, EARLY_LEAVE_SCRIPT, HOLD_MS, IDLE_MS, LEFT_WALL_KEY, WALL_ATTR, WALL_KEY, driftAt, isNight } from "@/lib/kiosk";
+import { CORNER_CLEAR_PX, CORNER_PX, EARLY_LEAVE_SCRIPT, HOLD_MS, IDLE_MS, LEFT_WALL_KEY, WALL_ATTR, driftAt, isNight, keepWall } from "@/lib/kiosk";
 
 // How often the server is asked whether it was restarted.
 const HEALTH_MS = 60_000;
@@ -295,12 +295,7 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
 
 // The board this browser's wall screen shows, for the way back (#819).
 function remember(wall: string | undefined) {
-  if (!wall) return;
-  try {
-    window.localStorage.setItem(WALL_KEY, wall);
-  } catch {
-    // Storage refused: nothing offers the way back.
-  }
+  if (wall) keepWall(wall);
 }
 
 // Out of the kiosk, to the board, which then offers the way back (#819).

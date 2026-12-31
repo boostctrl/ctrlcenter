@@ -151,6 +151,21 @@ describe("the way back to the wall screen (#819)", () => {
     expect(assigned).toEqual([]);
   });
 
+  // The wall tablet persona (#1402): one tap, beside the way back, and only
+  // the address that first made it the wall screen would bring it back.
+  it("is the wall screen again with Undo", async () => {
+    localStorage.setItem(WALL_KEY, "kitchen");
+    render(<WallScreen boards={BOARDS} signedOut />);
+    fireEvent.click(screen.getByRole("button", { name: "Forget the wall screen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("link", { name: "Back to the wall screen" }).getAttribute("href")).toBe("/b/kitchen?kiosk");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(localStorage.getItem(WALL_KEY)).toBe("kitchen");
+    await act(() => vi.advanceTimersByTimeAsync(2 * RETURN_MS));
+    expect(assigned[0]).toBe("/b/kitchen?kiosk");
+  });
+
   // The second try-out of #819: after leaving the wall, the focus was on
   // the page's body.
   it("takes the keyboard when the wall screen was just left, once", () => {

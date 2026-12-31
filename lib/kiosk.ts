@@ -57,7 +57,8 @@ export const EARLY_LEAVE_SCRIPT =
   `try{localStorage.setItem(${JSON.stringify(WALL_KEY)},w.getAttribute("${WALL_ATTR}"))}catch(_){}},true)`;
 
 // Whether this browser goes back to a wall screen: read in the browser, and
-// said again when it's forgotten (forgetWall), in this tab or another.
+// said again when it's forgotten or kept (forgetWall, keepWall), in this tab
+// or another.
 export const hasWall = (): boolean => {
   try {
     return window.localStorage.getItem(WALL_KEY) !== null;
@@ -65,13 +66,13 @@ export const hasWall = (): boolean => {
     return false;
   }
 };
-const WALL_FORGOTTEN = "ctrlcenter:wall-forgotten";
+const WALL_CHANGED = "ctrlcenter:wall-changed";
 export function onWallChange(told: () => void): () => void {
   window.addEventListener("storage", told);
-  window.addEventListener(WALL_FORGOTTEN, told);
+  window.addEventListener(WALL_CHANGED, told);
   return () => {
     window.removeEventListener("storage", told);
-    window.removeEventListener(WALL_FORGOTTEN, told);
+    window.removeEventListener(WALL_CHANGED, told);
   };
 }
 export function forgetWall(): void {
@@ -80,7 +81,15 @@ export function forgetWall(): void {
   } catch {
     // Storage refused: nothing was kept.
   }
-  window.dispatchEvent(new Event(WALL_FORGOTTEN));
+  window.dispatchEvent(new Event(WALL_CHANGED));
+}
+export function keepWall(board: string): void {
+  try {
+    window.localStorage.setItem(WALL_KEY, board);
+  } catch {
+    // Storage refused: nothing offers the way back.
+  }
+  window.dispatchEvent(new Event(WALL_CHANGED));
 }
 
 // The board id kept under WALL_KEY, or null. Before the way back was on

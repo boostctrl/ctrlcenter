@@ -537,7 +537,8 @@ export function Boards() {
             Every board and page on that tablet, but the one to sign in, then says which is its wall screen, and offers{" "}
             <strong>Back to the wall screen</strong>; with nobody signed in
             there, it goes back by itself after ten minutes untouched.{" "}
-            <strong>Forget the wall screen</strong> stops it. A kiosk opened
+            <strong>Forget the wall screen</strong> stops it, with{" "}
+            <strong>Undo</strong> beside what it then says. A kiosk opened
             while someone is signed in, to try it out, keeps their theme and
             isn&apos;t remembered, so set up the wall tablet signed out.
           </li>

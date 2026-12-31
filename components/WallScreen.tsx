@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { buttonClasses } from "@/lib/buttons";
-import { LEFT_WALL_KEY, RETURN_MS, WALL_KEY, forgetWall, wallBoardId } from "@/lib/kiosk";
+import { LEFT_WALL_KEY, RETURN_MS, WALL_KEY, forgetWall, keepWall, wallBoardId } from "@/lib/kiosk";
 import { useCustomize } from "./Customize";
 import { useEditMode } from "./EditMode";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
@@ -43,6 +43,7 @@ export default function WallScreen({ boards, signedOut }: { boards: readonly Wal
   // (they come in visibleBoards' order, whose first is it).
   const stored = wallBoardId(kept, boards[0]?.id ?? null);
   const [forgotten, setForgotten] = useState(false);
+  const [was, setWas] = useState<string | null>(null);
   const { favorites, loaded } = useFavorites();
   const { hiddenApps } = useMyDashboard();
   const { editing } = useEditMode();
@@ -111,6 +112,9 @@ export default function WallScreen({ boards, signedOut }: { boards: readonly Wal
   const forget = () => {
     forgetWall();
     setForgotten(true);
+    // Which it was, for Undo: one tap forgot it, beside the way back to it, and
+    // whoever tapped by mistake didn't know the address that made it so.
+    setWas(wall?.id ?? null);
     // The button goes with what it forgot: the keyboard goes to the
     // board's heading.
     const heading = document.querySelector<HTMLElement>("#main-content h1");
@@ -118,6 +122,15 @@ export default function WallScreen({ boards, signedOut }: { boards: readonly Wal
       heading.tabIndex = -1;
       heading.focus();
     }
+  };
+
+  const undo = () => {
+    if (was === null) return;
+    keepWall(was);
+    setKept(was);
+    setForgotten(false);
+    // Undo goes with what it undid: the keyboard goes to the notice again.
+    requestAnimationFrame(() => box.current?.focus());
   };
 
   if (!wall && !forgotten) return null;
@@ -160,9 +173,16 @@ export default function WallScreen({ boards, signedOut }: { boards: readonly Wal
         </>
       )}
       {/* Said once it's forgotten, in the place the notice stood. */}
-      <p role="status" className={forgotten ? "text-sm text-ink-60" : "sr-only"}>
-        {forgotten ? "This tablet no longer goes back to a wall screen." : ""}
-      </p>
+      <div className={forgotten ? "flex flex-wrap items-center gap-x-3 gap-y-2" : "contents"}>
+        <p role="status" className={forgotten ? "text-sm text-ink-60" : "sr-only"}>
+          {forgotten ? "This tablet no longer goes back to a wall screen." : ""}
+        </p>
+        {forgotten && was !== null && (
+          <button type="button" className={buttonClasses("ghost", "sm")} onClick={undo}>
+            Undo
+          </button>
+        )}
+      </div>
     </div>
   );
 }
