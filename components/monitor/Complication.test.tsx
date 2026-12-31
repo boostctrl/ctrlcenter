@@ -220,6 +220,33 @@ describe("Complication", () => {
     expect(container.textContent).toContain("Queries, last 24 hours");
   });
 
+  // #1419: the ring round 12% of a battery was the same purple as at 100%.
+  it("draws a low battery's ring in amber, or in red where something's wrong", () => {
+    const stroke = (over: object) => {
+      const { container, unmount } = render(<Complication label="PeaNUT" state="live" center="12%" caption="battery" ring={0.12} lines={["Load 8%"]} {...over} />);
+      const arc = container.querySelector(".chart-motion")!.getAttribute("class")!;
+      unmount();
+      return /stroke-(status-\w+|\[[^\]]+\])/.exec(arc)![1];
+    };
+    expect(stroke({})).toBe("[var(--accent-from)]");
+    expect(stroke({ low: true })).toBe("status-warning");
+    expect(stroke({ low: true, alert: true, calm: true })).toBe("status-down");
+    expect(stroke({ alert: true, calm: true })).toBe("[var(--accent-from)]");
+  });
+
+  // #1419: a UPS that doesn't report its battery had a green dot over a dash.
+  it("has no green dot for one that doesn't say what its headline is", () => {
+    const dot = (over: object) => {
+      const { container, unmount } = render(<Complication label="PeaNUT" state="live" center="–" caption="battery" lines={["Load 8%"]} {...over} />);
+      const cls = container.querySelector(".rounded-full")!.className;
+      unmount();
+      return cls;
+    };
+    expect(dot({})).toContain("bg-status-up");
+    expect(dot({ unsure: true })).toContain("bg-fg/25");
+    expect(dot({ unsure: true, alert: true })).toContain("bg-status-down");
+  });
+
   it("still keeps a live tile's lines to their room", () => {
     render(<Complication label="Sonarr" state="live" center="14" caption="this week" lines={["Severance"]} />);
     expect(screen.getByText("Severance").className).toMatch(/\boff-small:not-pointer-coarse:truncate\b/);

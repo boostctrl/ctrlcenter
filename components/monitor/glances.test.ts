@@ -219,6 +219,77 @@ it("names what's news to an admin, and holds nothing against the service for it"
   expect(liteGlance(mapLiteSnapshot(LITE_CATALOG.wud, mixed), "admin").lines[2].length).toBeLessThanOrEqual(34);
 });
 
+// #1419: what a UPS's card says of a power cut, and of one that's charging, off
+// or silent; and of several, whose the figures are.
+describe("PeaNUT's card", () => {
+  type Ups = { status: string; charge?: number; load?: number; left?: number };
+  const card = (all: Record<string, Ups>, audience: "admin" | "member" | "public" = "admin") =>
+    liteGlance(
+      mapLiteSnapshot(LITE_CATALOG.peanut, {
+        devices: Object.entries(all).map(([id, u]) => Object.fromEntries(Object.entries({ "peanut.device_id": id, "ups.status": u.status, "battery.charge": u.charge, "ups.load": u.load, "battery.runtime": u.left }).filter(([, v]) => v !== undefined))),
+      }),
+      audience
+    );
+  const full = { status: "OL", charge: 100, load: 12, left: 2_940 };
+  const rack = { status: "OL", charge: 82, load: 8, left: 1_620 };
+
+  it("says whose each figure is, of several, to an admin", () => {
+    expect(card({ rack, office: full })).toMatchObject({ center: "82%", lines: ["Emptiest: rack", "Load 12% (office)", "Battery time 27m (rack)"] });
+    expect(card({ rack, office: full }, "member").lines).toEqual(["Load 12%", "Battery time 27m"]);
+    expect(card({ rack, office: full }, "public").lines).toEqual(["Load 12%", "Battery time 27m"]);
+    expect(card({ rack }).lines).toEqual(["Load 8%", "Battery time 27m"]);
+    // What's wrong comes first, and then the figures, names or not.
+    const cut = { ...rack, status: "OB DISCHRG" };
+    expect(card({ rack: cut, office: full }).lines).toEqual(["1 UPS is on battery: rack", "Load 12% (office)", "Battery time 27m (rack)"]);
+    expect(card({ rack: cut, office: { ...full, status: "OB" } }).lines).toEqual(["2 UPSes are on battery", "rack, office", "Load 12% · Battery time 27m"]);
+    // The others' are still theirs while one says nothing.
+    expect(card({ rack, cellar: { status: "Device Unreachable" } }).lines).toEqual(["1 UPS doesn't answer: cellar", "Load 8% (rack)", "Battery time 27m (rack)"]);
+  });
+
+  it("says when it's charging, until it's full", () => {
+    const back = { status: "OL CHRG", charge: 40, load: 18, left: 840 };
+    expect(card({ ups: back }).lines).toEqual(["Charging", "Load 18%", "Battery time 14m"]);
+    expect(card({ ups: back }, "public").lines).toEqual(["Charging", "Load 18%", "Battery time 14m"]);
+    expect(card({ ups: { ...back, charge: 100 } }).lines).toEqual(["Load 18%", "Battery time 14m"]);
+    expect(card({ ups: back, office: full }).lines[0]).toBe("Emptiest: ups, charging");
+    expect(card({ ups: { ...back, status: "OB DISCHRG" } }).lines).toEqual(["1 UPS is on battery: ups", "Load 18%", "Battery time 14m"]);
+  });
+
+  it("isn't at 0% and well when it's switched off", () => {
+    const off = { status: "OFF", charge: 0, load: 0, left: 0 };
+    expect(card({ ups: off })).toMatchObject({ center: "–", lines: ["1 UPS is switched off: ups"] });
+    expect(card({ ups: off }).ring).toBeUndefined();
+    // Nor are its figures said for the one that's on.
+    expect(card({ ups: off, rack })).toMatchObject({ center: "82%", lines: ["1 UPS is switched off: ups", "Load 8% (rack)", "Battery time 27m (rack)"] });
+    expect(card({ ups: off }, "public").lines).toEqual(["Connected"]);
+  });
+
+  it("isn't sure of one that doesn't say how full it is", () => {
+    expect(card({ ups: { status: "OL", load: 12 } })).toMatchObject({ center: "–", unsure: true, lines: ["Your UPS doesn't say how full", "Load 12%"] });
+    expect(card({ ups: { status: "OL", load: 12 } }, "public")).toMatchObject({ unsure: true, lines: ["Load 12%"] });
+    expect(card({ ups: { status: "OL", charge: 90, load: 12 } }).lines).toEqual(["Load 12%", "Your UPS doesn't say how long"]);
+    expect(card({ ups: { status: "OB" } })).not.toHaveProperty("unsure");
+    expect(card({ ups: rack })).not.toHaveProperty("unsure");
+  });
+
+  it("marks a battery that's low", () => {
+    expect(card({ ups: { ...rack, charge: 21 } })).not.toHaveProperty("low");
+    expect(card({ ups: { ...rack, charge: 20 } })).toMatchObject({ low: true });
+    expect(card({ ups: { ...rack, status: "OB LB", charge: 12 } })).toMatchObject({ low: true, alert: true });
+  });
+
+  // For the wall screen, which has it under its clock.
+  it("says a power cut apart, with the figures where they're one UPS's, and no name to anyone else", () => {
+    const cut = { status: "OB DISCHRG", charge: 62, load: 18, left: 870 };
+    expect(card({ ups: cut }, "public").outages).toEqual(["1 UPS is on battery: 62% full, about 14 minutes left"]);
+    expect(card({ ups: { ...cut, status: "OB LB", charge: 8, left: 130 } }, "public").outages).toEqual(["1 UPS is on battery", "1 UPS battery is nearly empty: 8% full, about 2 minutes left"]);
+    // Whose they are isn't theirs to know.
+    expect(card({ ups: cut, rack }, "public").outages).toEqual(["1 UPS is on battery"]);
+    expect(card({ ups: rack }, "public")).not.toHaveProperty("outages");
+    for (const audience of ["public", "member"] as const) expect(JSON.stringify(card({ attic: cut, cellar: { ...cut, status: "OFF" } }, audience))).not.toMatch(/attic|cellar/);
+  });
+});
+
 // #755's try-out: "7 up" beside "1 monitor is down" was drawn red. The
 // trouble is still an alert (the deck's list, the ring, the Overview), but a
 // calm one, so the good headline isn't.

@@ -186,12 +186,13 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
       id,
       {
         fields: [
-          { label: "Blocked", value: "12.5%", number: 12.5 },
-          { label: "Clients", value: "8", number: 8 },
+          // Whose each is, of several UPSes (#1419), is a name as well.
+          { label: "Blocked", value: "12.5%", number: 12.5, whose: { name: L("emptiest"), most: "Emptiest" } },
+          { label: "Clients", value: "8", number: 8, whose: { name: L("shortest"), most: "Shortest" } },
         ],
         share: 0.125,
         // Which ones a rule found are the service's own names (#1160).
-        trouble: [{ rule: 0, text: "2 servers are down", names: L("10.0.0.5:9100") }],
+        trouble: [{ rule: 0, text: "2 servers are down", names: L("10.0.0.5:9100"), found: [L("found")], one: `${L("alone")} is down`, outage: true, figures: ["62% full"] }],
         // What its own page has room for (#1442), which no card has.
         page: { found: { 0: { names: [L("page-name")], more: 0 } }, noted: [{ rule: 0, text: L("routine"), names: [L("page-noted")], more: 0 }], listed: { rows: [{ name: L("page-row"), says: "Down", tone: "down" }], more: 0 } },
         // And what a media server plays (#1177), for those who may know.

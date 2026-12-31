@@ -34,6 +34,8 @@ export default function Complication({
   alert,
   calm,
   warn,
+  low,
+  unsure,
   lines,
   visual,
 }: {
@@ -60,6 +62,11 @@ export default function Complication({
   calm?: boolean;
   // Its trouble is all amber, worth a look (#804): an amber dot that says so.
   warn?: boolean;
+  // A ring that's low, a battery's: amber, or red where something's wrong,
+  // even with a headline that's otherwise calm (#1419).
+  low?: boolean;
+  // Its service doesn't say what the headline is: no green dot over a dash.
+  unsure?: boolean;
   lines: string[];
   visual?: GlanceVisual;
 }) {
@@ -105,7 +112,7 @@ export default function Complication({
         <span className="flex items-start gap-1.5">
           <span
             aria-hidden
-            className={`mt-[0.33rem] h-1.5 w-1.5 shrink-0 rounded-full ${red ? TONE_DOT.down : amber ? TONE_DOT.warn : STATE_DOT[state]}`}
+            className={`mt-[0.33rem] h-1.5 w-1.5 shrink-0 rounded-full ${red ? TONE_DOT.down : amber ? TONE_DOT.warn : unsure && state === "live" ? STATE_DOT.disabled : STATE_DOT[state]}`}
           />
           {/* What's before each of the two is drawn in its own left padding,
               which is out of sight at the start of a line: the word has its
@@ -150,7 +157,7 @@ export default function Complication({
       </div>
       <span className="order-first flex shrink-0">
         {ring !== undefined ? (
-          <Gauge state={state} center={center} caption={caption} ring={ring} alert={alert && !calm} />
+          <Gauge state={state} center={center} caption={caption} ring={ring} alert={alert && (low || !calm)} low={low} />
         ) : (
           <NumberBadge center={center} caption={caption} alert={alert && !calm} />
         )}
@@ -229,15 +236,17 @@ function Gauge({
   caption,
   ring,
   alert,
+  low,
 }: {
   state: ServiceState;
   center: string;
   caption: string;
   ring: number;
   alert?: boolean;
+  low?: boolean;
 }) {
   const pct = Math.min(100, Math.max(0, ring * 100));
-  const tone = ARC_STROKE[arcTone(state, alert)];
+  const tone = ARC_STROKE[low && !alert ? "warn" : arcTone(state, alert)];
   return (
     // A 64px column, which a theme's large text would be cut by: the
     // figure and its caption hold their sizes (`type-hold`, #824).

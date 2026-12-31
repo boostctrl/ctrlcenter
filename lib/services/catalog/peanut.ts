@@ -7,9 +7,20 @@
 import { defineLite, type LiteDefinitionInput } from "./schema";
 
 type Rule = NonNullable<LiteDefinitionInput["health"]>[number];
+type Field = LiteDefinitionInput["fields"][number];
 
+const NAMES = ["{peanut.device_id}", "{device.model}"];
+// What a figure reads, but for a UPS that's switched off, whose battery and time
+// are at 0, or that doesn't answer.
+const FIGURE = {
+  from: "devices",
+  unless: [
+    { where: '["ups.status"] has "OFF"', says: "Switched off" },
+    { where: '["ups.status"] == "Device Unreachable"', says: "It doesn't answer" },
+  ],
+} satisfies Partial<Field>;
 // What a rule reads and names each by, and where each says how its battery is.
-const UPS = { from: "devices", path: "$[*]", reduce: "count", names: ["{peanut.device_id}", "{device.model}"] } satisfies Partial<Rule>;
+const UPS = { from: "devices", path: "$[*]", reduce: "count", names: NAMES } satisfies Partial<Rule>;
 const BATTERY = { full: "battery.charge", left: "battery.runtime" };
 
 export const peanut = defineLite({
@@ -33,9 +44,21 @@ export const peanut = defineLite({
   },
   probe: { from: "devices", expect: '$[0]["ups.status"]', emptyList: true, version: "$.version", versionFrom: "info" },
   fields: [
-    { label: "Battery", from: "devices", path: '$[*]["battery.charge"]', reduce: "min", format: "percent", decimals: 0 },
-    { label: "Load", from: "devices", path: '$[*]["ups.load"]', reduce: "max", format: "percent", decimals: 0, missing: "Your UPS doesn't say" },
-    { label: "Battery time", from: "devices", path: '$[*]["battery.runtime"]', reduce: "min", format: "duration", missing: "Your UPS doesn't say" },
+    {
+      ...FIGURE,
+      label: "Battery",
+      path: '$[*]["battery.charge"]',
+      reduce: "min",
+      format: "percent",
+      decimals: 0,
+      missing: "Your UPS doesn't say how full",
+      whose: { names: NAMES, most: "Emptiest" },
+      // One that's full may go on saying that it charges.
+      state: [{ where: ['["ups.status"] has "CHRG"', '["battery.charge"] < 100'], says: "Charging" }],
+      low: 20,
+    },
+    { ...FIGURE, label: "Load", path: '$[*]["ups.load"]', reduce: "max", format: "percent", decimals: 0, missing: "Your UPS doesn't say its load", whose: { names: NAMES, most: "Most loaded" } },
+    { ...FIGURE, label: "Battery time", path: '$[*]["battery.runtime"]', reduce: "min", format: "duration", missing: "Your UPS doesn't say how long", whose: { names: NAMES, most: "Shortest" } },
   ],
   alertAfter: 2,
   health: [
@@ -69,6 +92,7 @@ export const peanut = defineLite({
       well: "Every UPS answers",
       any: "a UPS doesn't answer",
     },
+    { ...UPS, where: '["ups.status"] has "OFF"', test: "> 0", says: "{n} {UPS is|UPSes are} switched off", well: "No UPS is switched off", any: "a UPS is switched off", warn: true },
     { ...UPS, where: '["ups.status"] has "RB"', test: "> 0", says: "{n} {UPS needs|UPSes need} a new battery", well: "No UPS needs a new battery", any: "a UPS needs a new battery", warn: true },
   ],
 });

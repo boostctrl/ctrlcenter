@@ -138,6 +138,28 @@ const measure = {
   complement: z.boolean().optional(),
 };
 
+// What names each thing a rule counts (#1160), read from inside it: a path in
+// a counted value (`{labels.instance}`), or a label of a counted series
+// (`{service}`), several with what goes between them (`{group}/{name}`), a key
+// with a dot in it as it is (`{peanut.device_id}`), a
+// number to two digits with `:2` (`S{season:2}E{episode:2}`). Of several
+// patterns, the first whose every part is there.
+const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2)?\}[^{}]*)+$/, "a pattern of {parts}, e.g. {name}");
+const names = z.union([nameParts, z.array(nameParts).min(1).max(3)]);
+
+// Of a figure that's the least or the most of several things (UPSes, #1419),
+// what's said of the one it is of:
+//   whose  — its name, for an admin, where there's more than one: "Emptiest:
+//            rack" (`most`)
+//   state  — how it is, the first that's so: "Charging"
+//   unless — those whose figure is none, and what's said where that's all of
+//            them: a UPS that's switched off isn't one whose battery is at 0%
+const thing = {
+  whose: z.object({ names, most: z.string().min(1).max(16) }).optional(),
+  state: z.array(z.object({ where, says: z.string().min(1).max(24) })).min(1).max(3).optional(),
+  unless: z.array(z.object({ where: whereTest, says: z.string().min(1).max(24) })).min(1).max(3).optional(),
+};
+
 const field = z.object({
   label: z.string().min(1).max(24),
   // The label for one of it, where that differs: a headline of 1 reads
@@ -158,15 +180,11 @@ const field = z.object({
   // What its line says to an admin when the service doesn't report it, where
   // that's how it was set up: left out, nothing said it was missing (#1482).
   missing: z.string().min(1).max(34).optional(),
+  ...thing,
+  // A share that's low from here down: its ring and bar aren't drawn in the
+  // color of a full one (a battery's, #1419).
+  low: z.number().positive().optional(),
 });
-
-// What names each thing a rule counts (#1160), read from inside it: a path in
-// a counted value (`{labels.instance}`), or a label of a counted series
-// (`{service}`), several with what goes between them (`{group}/{name}`), a key
-// with a dot in it as it is (`{peanut.device_id}`), a
-// number to two digits with `:2` (`S{season:2}E{episode:2}`). Of several
-// patterns, the first whose every part is there.
-const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2)?\}[^{}]*)+$/, "a pattern of {parts}, e.g. {name}");
 
 // A health rule: when its test passes, the service needs a look, and `says`
 // is the sentence shown for it: "{n}" is the value read, and "{one|many}"
@@ -209,7 +227,6 @@ const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2
 // sentence for one alone, by its name; `full` and `left` are the keys in it of
 // how full it is, as a percentage, and how long it has, in seconds, each left
 // out where it doesn't say. `as`: what a report calls it in place of "Warning".
-const names = z.union([nameParts, z.array(nameParts).min(1).max(3)]);
 const each = z.object({ as: z.string().min(1).max(30), one: z.string().regex(/^\{name\} \S/), full: z.string().min(1), left: z.string().min(1) });
 const which = z.object({ from: z.string().min(1), path: jsonPath, where: where.optional(), names });
 const health = z.object({
@@ -331,6 +348,9 @@ const auth = z.discriminatedUnion("type", [
   z.object({ type: z.literal("session"), login: sessionLogin }),
 ]);
 
+// Whether a path ends in a name, and not in every item or a place in a list.
+const endsInName = (path: string) => /(?:[A-Za-z0-9_$-]|"\])$/.test(path) && path !== "$";
+
 export const liteDefinitionSchema = z
   .object({
     id: z.string().regex(/^[a-z][a-z0-9]*$/),
@@ -412,7 +432,7 @@ export const liteDefinitionSchema = z
     // for the Streams page, #1116).
     fields: z.array(field).min(1).max(5),
     playing: playing.optional(),
-    health: z.array(health).max(4).default([]),
+    health: z.array(health).max(5).default([]),
     noted: z.array(noted).max(2).default([]),
     listed: listed.optional(),
     // How many minutes a problem lasts before its alert, where a reading can
@@ -438,6 +458,9 @@ export const liteDefinitionSchema = z
       }
       if (f.of !== undefined && !d.fields.some((w) => w !== f && w.label === f.of)) {
         ctx.addIssue({ code: "custom", message: `no other field labelled "${f.of}"`, path: ["fields", i, "of"] });
+      }
+      if ((f.whose ?? f.state ?? f.unless) !== undefined && ((f.reduce !== "min" && f.reduce !== "max") || (f.where ?? f.rate ?? f.per ?? f.complement) !== undefined || ![f.path ?? []].flat().every(endsInName))) {
+        ctx.addIssue({ code: "custom", message: "what's said of the one a figure is of takes the least or the most of what's at a path that ends in a name", path: ["fields", i] });
       }
     });
     d.health.forEach((h, i) => check(h.from, ["health", i, "from"]));

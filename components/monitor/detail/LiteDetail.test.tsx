@@ -93,6 +93,38 @@ describe("LiteDetail", () => {
   });
 
   // The card names three and counts the rest.
+  // #1419: of two UPSes, the figures were nobody's in particular.
+  it("says whose a UPS's figures are, and how it is", () => {
+    answers();
+    const ups = (id: string, status: string, charge?: number, load?: number, left?: number) => ({ "peanut.device_id": id, "ups.status": status, ...(charge === undefined ? {} : { "battery.charge": charge }), ...(load === undefined ? {} : { "ups.load": load }), ...(left === undefined ? {} : { "battery.runtime": left }) });
+    const said = (...devices: object[]) => {
+      const { unmount } = show("peanut", reading("peanut", { devices }));
+      const all = ["Battery", "Load", "Battery time"].map((label) => screen.getAllByText(label)[0].parentElement!.textContent);
+      const health = rows("Health");
+      unmount();
+      return { all, health };
+    };
+    expect(said(ups("rack", "OL CHRG", 40, 8, 840), ups("office", "OL", 100, 12, 2_940)).all).toEqual(["Battery40%Emptiest: rack, charging", "Load12%Most loaded: office", "Battery time14mShortest: rack"]);
+    expect(said(ups("rack", "OL CHRG", 40, 8, 840)).all).toEqual(["Battery40%Charging", "Load8%", "Battery time14m"]);
+    const off = said(ups("rack", "OFF", 0, 0, 0));
+    expect(off.all).toEqual(["Battery—Switched off", "Load—Switched off", "Battery time—Switched off"]);
+    expect(off.health).toEqual(expect.arrayContaining(["1 UPS is switched offWorth a lookrack"]));
+    expect(said(ups("rack", "OL")).all).toEqual(["Battery—Your UPS doesn't say how full", "Load—Your UPS doesn't say its load", "Battery time—Your UPS doesn't say how long"]);
+  });
+
+  it("draws a low battery's bar in amber, or in red where something's wrong", () => {
+    answers();
+    const bar = (charge: number, status: string) => {
+      const { container, unmount } = show("peanut", reading("peanut", { devices: [{ "peanut.device_id": "ups", "ups.status": status, "battery.charge": charge }] }));
+      const cls = container.innerHTML.match(/bg-status-(?:warning|down)[\w-]*/g) ?? [];
+      unmount();
+      return cls;
+    };
+    expect(bar(90, "OL")).toEqual([]);
+    expect(bar(12, "OL CHRG").some((c) => c.startsWith("bg-status-warning"))).toBe(true);
+    expect(bar(12, "OB LB")).toContain("bg-status-down");
+  });
+
   it("says each thing it checks in words, what's wrong first and all of it named", async () => {
     answers();
     const targets = [

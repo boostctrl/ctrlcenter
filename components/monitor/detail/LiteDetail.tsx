@@ -71,9 +71,13 @@ function Figure({ field, read, data, def }: { field: Field; read: Read; data: Li
   const { value, number, note, label } = read;
   // "just now" is one thing, where "3h ago" is a figure and what it's in.
   const [shown, ...unit] = value === "just now" ? ["Just now"] : (value ?? "—").split(" ");
-  // Red or amber where it's what a rule found.
+  // Red or amber where it's what a rule found, or a share that's low.
   const about = data.trouble.filter((t) => (value !== null && saysFigure(t.text, value, label)) || (def.health[t.rule] && readsOf(def.health[t.rule]) === readsOf(field)));
-  const tone: Tone | undefined = about.length === 0 ? undefined : about.every((t) => t.warn) ? "warn" : "down";
+  const lowTone = data.trouble.some((t) => !t.warn) ? "down" : "warn";
+  const tone: Tone | undefined = about.length === 0 ? (read.low ? lowTone : undefined) : about.every((t) => t.warn) ? "warn" : "down";
+  // Whose it is, of several, and how that one is: "Emptiest: rack, charging".
+  const { whose, state } = read;
+  const of = whose ? [whose.name ? `${whose.most}: ${whose.name}` : `${whose.most} of several`, ...(state ? [lowerFirst(state)] : [])].join(", ") : state;
   const whole = read.of ? data.fields.find((f) => f.label === read.of) : undefined;
   // A card shortens a large count to fit; here there's room for all of it.
   const exact = field.format === "compact" && number !== null && Math.abs(number) >= 10_000 ? grouped.format(number) : undefined;
@@ -84,7 +88,7 @@ function Figure({ field, read, data, def }: { field: Field; read: Read; data: Li
       value={shown}
       unit={unit.length > 0 ? unit.join(" ") : undefined}
       tone={tone}
-      hint={note ?? (value === null ? "Not reported this time" : whole?.value ? `of ${whole.value} ${lowerFirst((whole.number === 1 && whole.one) || whole.label)}` : exact)}
+      hint={note ?? of ?? (value === null ? "Not reported this time" : whole?.value ? `of ${whole.value} ${lowerFirst((whole.number === 1 && whole.one) || whole.label)}` : exact)}
       visual={share !== null ? <UsageBar ratio={share} tone={tone} /> : undefined}
     />
   );

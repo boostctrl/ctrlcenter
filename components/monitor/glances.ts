@@ -84,6 +84,12 @@ export function seerrParts(d: Pick<ServiceSnapshotMap["seerr"], "pending" | "pro
 //   wrong   — what turned the public tile red, of its own lines, for that
 //             same view, which has room for one of them (#1138: "5 guests
 //             running" with "5 problems" in grey)
+//   outages — of what's wrong, what can't keep until morning (a power cut,
+//             #1419), each as this tile's viewer may be told it, for a wall
+//             screen to say under its clock
+//   low     — a ring that's low (a battery's), not drawn as a full one is
+//   unsure  — the service doesn't say what the headline is, so nothing here is
+//             known to be well: no green dot
 //   visual  — the purposeful bottom visual, when the service has one
 export type Glance = {
   center: string;
@@ -96,6 +102,9 @@ export type Glance = {
   lines: string[];
   counts?: string;
   wrong?: string;
+  outages?: string[];
+  low?: boolean;
+  unsure?: boolean;
   visual?: GlanceVisual;
 };
 
@@ -560,9 +569,12 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   const wrong = red.find((text) => !isHead(text));
   // The three a card has room for; a fifth field is read beside them. Ahead
   // of them, that there's none of what the headline counts.
-  const none = head?.note && (head.number === 0 || head.since) ? [head.note] : [];
+  // Nor that it isn't reported, to an admin, where nothing wrong says why, and
+  // then not of the others too (#1419: "Your UPS doesn't say", twice).
+  const unknown = head?.note !== undefined && head.value === null && !head.since;
+  const none = head?.note && (head.number === 0 || head.since || (unknown && admin && told.length === 0)) ? [head.note] : [];
   const figures = rest.slice(0, 3).flatMap((f) => {
-    if (f.value === null) return admin && f.note ? [f.note] : [];
+    if (f.value === null) return admin && f.note && !unknown ? [f.note] : [];
     // Not a second time: "Down 1" under "1 monitor is down", "Servers down
     // 1" under "1 server is down behind it" (#1159).
     if (said.some((t) => saysFigure(t, f.value!, f.label))) return [];
@@ -574,6 +586,21 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     if (!whole?.value || whole.number === 0 || (f.number === 0 && d.unsaid)) return [];
     return [line(f.number === 0 ? `None ${lowerFirst(f.label)}` : `${f.value} of ${whole.value} ${lowerFirst(f.label)}`)];
   });
+  // Whose each is, of several, for an admin (#1419), as long as that takes no
+  // figure's room: "Load 12% (office)".
+  const whose = figures.map((said) => {
+    const of = admin ? rest.find((f) => f.whose?.name && said === line(`${f.label} ${f.value}`))?.whose : undefined;
+    return of ? `${said} (${of.name})` : said;
+  });
+  const withFigures = (before: string[], room: number): string[] => {
+    const lines = fitted([...before, ...whose], room);
+    const all = whose.every((w) => w === line(w) && lines.some((l) => l.split(" · ").includes(w)));
+    return all ? lines : fitted([...before, ...figures], room);
+  };
+  // And whose the headline is, and how that one is.
+  const of = admin ? head?.whose : undefined;
+  const state = head?.state;
+  const about = of ? [line([of.name ? `${of.most}: ${of.name}` : `${of.most} of several`, ...(state ? [lowerFirst(state)] : [])].join(", "))] : state ? [state] : [];
   // Which ones, for an admin: beside what's wrong where that fits, else on a
   // line under it, as long as every problem has its own. The deck and the
   // Overview have the whole of them.
@@ -600,8 +627,17 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     return [line(t.text), namesLine(t)];
   }).slice(0, 3);
   const first = [...problems, ...playing, ...news].slice(0, 3);
-  const lines = [...first, ...fitted([...none, ...figures], Math.max(playing.length > 0 ? 1 : 0, 3 - first.length))];
-  const state = trouble ? { alert: true, ...(red.some(isHead) ? {} : { calm: true }), trouble, ...(wrong ? { wrong: line(wrong) } : {}) } : {};
+  const left = Math.max(playing.length > 0 ? 1 : 0, 3 - first.length);
+  const under = withFigures([...none, ...(told.length === 0 ? about : [])], left);
+  // Beside what's wrong, only where there's a line for it.
+  const lines = [...first, ...under, ...(told.length > 0 && under.length < left ? about : [])];
+  const outages = outagesOf(d, admin);
+  const status = {
+    ...(trouble ? { alert: true, ...(red.some(isHead) ? {} : { calm: true }), trouble, ...(wrong ? { wrong: line(wrong) } : {}) } : {}),
+    ...(outages.length > 0 ? { outages } : {}),
+    ...(head?.low ? { low: true } : {}),
+    ...(unknown && told.length === 0 ? { unsure: true } : {}),
+  };
   // The headline's unit goes to its caption, so the number fits its badge:
   // "912 Mbps" reads 912 over "Mbps download", and "8.7k/s" 8.7k over
   // "requests a second" (#818's try-out: "8.8k…").
@@ -611,7 +647,7 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   if (head && when) {
     const what = lowerFirst(head.label);
     const [center, caption] = when === "in" ? [ago[0], `until ${what}`] : when === "just" ? ["now", what] : [when, `since ${what}`];
-    return { center, caption, ...state, lines: lines.length > 0 ? lines : ["Connected"] };
+    return { center, caption, ...status, lines: lines.length > 0 ? lines : ["Connected"] };
   }
   // The largest part of a duration, which is all its badge holds.
   if (/^\d+[dhm] \d+[hms]$/.test(head?.value ?? "")) unit.length = 0;
@@ -627,10 +663,23 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     center: figure,
     caption: unit.length > 0 ? `${unit.join(" ")} ${caption}` : caption,
     ...(d.share !== null ? { ring: d.share } : {}),
-    ...state,
+    ...status,
     lines: lines.length > 0 ? lines : ["Connected"],
     ...(visual ? { visual } : {}),
   };
+}
+
+// What of it can't keep until morning (a rule's `outage`), as a wall screen
+// says it: "1 UPS is on battery: 62% full, about 14 minutes left". Its figures
+// are the card's own where there's one it reads, and of several they aren't
+// said: that would be another's than the card has.
+function outagesOf(d: LiteSnapshot, admin: boolean): string[] {
+  const all = d.trouble.filter((t) => t.outage);
+  const alone = !d.fields.some((f) => f.whose);
+  return all.map((t, i) => {
+    const figures = alone && i === all.length - 1 && t.figures?.length === 1 ? t.figures[0] : "";
+    return `${admin ? (t.one ?? namedRule(t)) : t.text}${figures ? `: ${figures}` : ""}`;
+  });
 }
 
 // The headline's line over the last day (#1441), or as much of one as has

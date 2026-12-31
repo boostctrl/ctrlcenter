@@ -43,7 +43,11 @@ export type LiteSnapshot = {
   // of it, or it isn't reported (the definition's `none` and `missing`).
   // `since`: a moment, whose value says how long ago it was (#1166); it has no
   // number.
-  fields: { label: string; one?: string; of?: string; value: string | null; number: number | null; note?: string; since?: true }[];
+  // `whose`: the one it's of, among several, by its name ("" for one without)
+  // and what makes it the one, "Emptiest" (#1419): an admin's alone, as a
+  // rule's `names` are. `state`: how that one is, "Charging". `low`: a share
+  // that's low (the definition's).
+  fields: { label: string; one?: string; of?: string; value: string | null; number: number | null; note?: string; since?: true; whose?: { name: string; most: string }; state?: string; low?: true }[];
   share: number | null;
   // `warn`: an amber rule's (the definition's `warn`), worth a look.
   // `level`: how many a counting rule found, so an alert can say when it
@@ -351,6 +355,36 @@ function readFound(rule: Measure & { test?: string }, replies: Record<string, un
   return found;
 }
 
+// The one of several things a figure is of (a field's `whose`, `state` and
+// `unless`), and its value: the emptiest UPS's charge, of those that say one.
+// `note`: what's said where none of them counts.
+type Field = LiteDefinition["fields"][number];
+const isOfAThing = (f: Field) => (f.whose ?? f.state ?? f.unless) !== undefined;
+function readThing(f: Field, replies: Record<string, unknown>): { value?: unknown; whose?: { name: string; most: string }; state?: string; note?: string } {
+  if (!answered(f, replies)) return {};
+  const so = (where: string | string[], thing: unknown) => (testsOf({ where }) ?? []).every((t) => passes(t, thing));
+  for (const path of [f.path ?? []].flat()) {
+    const steps = parseLitePath(path);
+    if ("error" in steps) continue;
+    const things = readPath(replies[f.from], steps.slice(0, -1));
+    if (things.length === 0) continue;
+    const why = things.map((t) => f.unless?.find((u) => so(u.where, t))?.says);
+    const said = things.flatMap((thing, i) => {
+      const n = why[i] === undefined ? asNumber(readPath(thing, steps.slice(-1))[0]) : null;
+      return n === null ? [] : [{ thing, n }];
+    });
+    if (said.length === 0) return why.every((w) => w !== undefined) ? { note: why[0] } : {};
+    const most = said.reduce((a, b) => ((f.reduce === "max" ? b.n > a.n : b.n < a.n) ? b : a));
+    const state = f.state?.find((s) => so(s.where, most.thing))?.says;
+    return {
+      value: most.n,
+      ...(f.whose && things.length > 1 ? { whose: { name: nameOf([f.whose.names].flat(), partOf(most.thing)) ?? "", most: f.whose.most } } : {}),
+      ...(state ? { state } : {}),
+    };
+  }
+  return {};
+}
+
 // Fold the replies (by request name; undefined for an optional one that
 // failed) into the snapshot. Exported for the unit tests. A field or rule
 // read as a rate reads nothing without a book of earlier readings.
@@ -359,14 +393,15 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
   // Said of a service that has none, not of one that didn't answer.
   const missing = (f: LiteDefinition["fields"][number]) => (answered(f, replies) ? f.missing : undefined);
   const fields = def.fields.map((f): LiteSnapshot["fields"][number] => {
-    const value = readMeasure(f, replies, rates);
+    const thing = isOfAThing(f) ? readThing(f, replies) : undefined;
+    const value = thing ? thing.value : readMeasure(f, replies, rates);
     if (f.format === "since") {
       const said = formatLiteValue(value, "since", undefined, undefined, now);
       const note = said === null ? missing(f) : undefined;
       return { label: f.label, value: said, number: null, since: true, ...(note ? { note } : {}) };
     }
     const number = asNumber(value);
-    const note = number === 0 ? f.none : number === null ? missing(f) : undefined;
+    const note = number === 0 ? f.none : number === null ? (thing?.note ?? missing(f)) : undefined;
     return {
       label: f.label,
       ...(f.one ? { one: f.one } : {}),
@@ -374,6 +409,9 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
       value: formatLiteValue(value, f.format, f.decimals, f.scale),
       number: number === null ? null : number * (f.scale ?? 1),
       ...(note ? { note } : {}),
+      ...(thing?.whose ? { whose: thing.whose } : {}),
+      ...(thing?.state ? { state: thing.state } : {}),
+      ...(f.low !== undefined && number !== null && number <= f.low ? { low: true as const } : {}),
     };
   });
   const trouble: LiteFound[] = [];
