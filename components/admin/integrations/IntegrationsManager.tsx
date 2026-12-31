@@ -1542,14 +1542,14 @@ export default function IntegrationsManager({
     <div className="flex flex-col gap-4">
       <div data-steps-aside className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* The freshness read: live, and how long ago the last refresh came
-            back. */}
-        {updatedAt !== null && now !== null && (
-          <span className="page-control inline-flex shrink-0 items-center gap-2 rounded-full border border-fg/10 bg-fg/5 px-3 py-1 text-xs whitespace-nowrap">
-            <LiveDot state={now - updatedAt > 3 * REFRESH_MS ? "stale" : "live"} />
-            <span className="font-medium text-ink-80">Live</span>
-            <span className="text-ink-50">· updated {sinceLabel(now - updatedAt)}</span>
-          </span>
-        )}
+            back. Its room is there from the start: on a phone it put the
+            button on a line of its own a moment after the page came, and the
+            list went down with it (#1427). */}
+        <span className={`page-control inline-flex shrink-0 items-center gap-2 rounded-full border border-fg/10 bg-fg/5 px-3 py-1 text-xs whitespace-nowrap ${updatedAt === null || now === null ? "invisible" : ""}`}>
+          <LiveDot state={updatedAt !== null && now !== null && now - updatedAt > 3 * REFRESH_MS ? "stale" : "live"} />
+          <span className="font-medium text-ink-80">Live</span>
+          <span className="text-ink-50">· updated {sinceLabel(updatedAt !== null && now !== null ? now - updatedAt : 0)}</span>
+        </span>
         <span className="flex-1" />
         {cards.length > 0 && (
           <div role="group" aria-label="Show" {...viewRove.props} className="flex flex-wrap gap-1">

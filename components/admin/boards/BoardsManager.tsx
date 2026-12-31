@@ -277,7 +277,8 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
 
   async function remove(id: string) {
     const label = widgetLabels[id] ?? "this widget";
-    const on = boards.filter((b) => b.layout.sections.some((r) => r.widget === id && !r.hidden)).map((b) => boardName(b));
+    const isOn = (b: (typeof boards)[number]) => b.layout.sections.some((r) => r.widget === id && !r.hidden);
+    const on = boards.filter(isOn).map((b) => boardName(b));
     const where =
       on.length === 0 ? "It isn't on any board right now." : `It comes off ${on.length === 1 ? `the ${on[0]} board` : `these boards: ${on.join(", ")}`}.`;
     // Sections it's the only one in go with it.
@@ -286,7 +287,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     const ok = await confirm({
       title: `Remove ${label}?`,
       // Switching off Shown only where it's on a board (#1159).
-      message: `${where} Its settings and content go with it.${sections}${on.length > 0 ? " To take it off this board only, switch off Shown." : ""}`,
+      message: `${where} Its settings and content go with it.${sections}${on.length === 0 ? "" : isOn(board) ? " To take it off this board only, switch off Shown." : " To keep it and take it off a board, open that board here and switch off Shown."}`,
       confirmLabel: "Remove widget",
       danger: true,
     });

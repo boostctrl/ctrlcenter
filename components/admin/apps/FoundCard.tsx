@@ -179,6 +179,8 @@ export default function FoundCard({
   const shown = showAll ? waiting : waiting.slice(0, SHOWN);
   const broken = answer?.sources.filter((s) => s.error) ?? [];
   const where = listOf(answer?.sources.map((s) => s.name) ?? []);
+  // Nothing can be said of what's on one that couldn't be read.
+  const answered = answer?.sources.filter((s) => !s.error).map((s) => s.name) ?? [];
   const names = waiting.map((f) => f.name);
   const unread = broken.length > 0 && `Couldn't read ${listOf(broken.map((s) => s.name))}`;
   const line = !answer
@@ -189,7 +191,9 @@ export default function FoundCard({
       ? `On ${where}`
       : names.length > 0
         ? listOf(names.length > NAMED + 1 ? [...names.slice(0, NAMED), `${names.length - NAMED} more`] : names)
-        : `Nothing new on ${where}`;
+        : answered.length > 0
+          ? `Nothing new on ${listOf(answered)}`
+          : "";
 
   // A row's actions; the ignored list's are quieter, and Bring back ends
   // them.
@@ -238,8 +242,14 @@ export default function FoundCard({
             {/* A space between, so it isn't read "Found on your servers21" (#977). */}
             {waiting.length > 0 && <span className="ml-1 font-normal text-ink-60">{" "}{waiting.length}</span>}
           </h2>
-          <p className="truncate text-xs text-ink-60">
-            {unread && !open && <span className="text-status-down">{unread} · </span>}
+          {/* One line until it's opened, so what comes in moves nothing. */}
+          <p className={`text-xs text-ink-60 ${open ? "" : "truncate"}`}>
+            {unread && !open && (
+              <span className="text-status-down">
+                {unread}
+                {line && " · "}
+              </span>
+            )}
             {line}
           </p>
         </div>
