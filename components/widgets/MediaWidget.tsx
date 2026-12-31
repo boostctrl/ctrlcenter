@@ -68,6 +68,10 @@ export default function MediaWidget({
   // One or two on a wide card share its width, each with its words beside its
   // poster: a row of posters left most of it empty (#1478).
   const few = cards.length + more <= 2;
+  // One by itself has the whole width: its name large beside the poster, and
+  // when it airs at the other end. Not as large in a very short card
+  // (.widget-low), which it filled.
+  const alone = few && cards.length === 1 && more === 0;
   return (
     <section>
       {showTitle && (
@@ -131,7 +135,7 @@ export default function MediaWidget({
               >
                 <ul data-rows className={`flex flex-col gap-3 @lg:flex-row @lg:px-[var(--card-pad,1.5rem)] ${few ? "@lg:items-center @lg:gap-6" : "@lg:w-max @lg:items-start @lg:gap-4"} @max-lg:[:not(.widget-sized)>section_&>li:nth-child(n+6)]:hidden`}>
                   {cards.map((c) => (
-                    <Title key={c.key} card={c} kind={kind} now={now} few={few} />
+                    <Title key={c.key} card={c} kind={kind} now={now} few={few} alone={alone} />
                   ))}
                   {more > 0 && <li className="hidden w-24 shrink-0 self-center text-sm text-ink-60 @lg:block">And {more} more.</li>}
                 </ul>
@@ -149,7 +153,7 @@ export default function MediaWidget({
   );
 }
 
-function Title({ card, kind, now, few }: { card: MediaCard; kind: ShelfKind; now: number; few: boolean }) {
+function Title({ card, kind, now, few, alone }: { card: MediaCard; kind: ShelfKind; now: number; few: boolean; alone: boolean }) {
   const sub = mediaDetail(card, kind);
   const wide = few ? "@lg:flex-1 @lg:gap-5" : "@lg:w-32 @lg:shrink-0 @lg:flex-col @lg:items-stretch @lg:gap-2 @lg:[.widget-short_&]:w-[calc(var(--short-poster)+10rem)]";
   return (
@@ -160,19 +164,26 @@ function Title({ card, kind, now, few }: { card: MediaCard; kind: ShelfKind; now
       <div className={`w-12 shrink-0 @max-[11rem]:hidden ${few ? "@lg:w-28" : "@lg:w-auto"} @lg:[.widget-short_&]:w-[var(--short-poster)]`}>
         <Poster src={card.poster} name={card.name} />
       </div>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        {/* No heading, as a feed card's headlines aren't: with the card's
-            own off, a tall card took its name from the first (SizedCell). */}
-        <p title={card.name} className={`line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-none ${few ? "@lg:text-base" : ""}`}>
-          {card.name}
-        </p>
-        {sub && (
-          <p title={sub} className="line-clamp-1 text-xs text-ink-70 [overflow-wrap:anywhere] @lg:line-clamp-2">
-            {sub}
+      <div className={`flex min-w-0 flex-col gap-0.5 ${alone ? "@lg:flex-1 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-8" : ""}`}>
+        <div className={`flex min-w-0 flex-col gap-0.5 ${alone ? "@4xl:gap-1.5 @4xl:[.widget-low_&]:gap-0.5" : ""}`}>
+          {/* No heading, as a feed card's headlines aren't: with the card's
+              own off, a tall card took its name from the first (SizedCell). */}
+          <p
+            title={card.name}
+            className={`line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-none ${alone ? "@lg:text-xl @4xl:text-3xl @4xl:[.widget-low_&]:text-xl" : few ? "@lg:text-base" : ""}`}
+          >
+            {card.name}
           </p>
-        )}
-        <When card={card} kind={kind} now={now} />
-        {card.on?.length ? <p className="text-xs text-ink-60">On {card.on.join(" and ")}</p> : null}
+          {sub && (
+            <p title={sub} className={`line-clamp-1 text-xs text-ink-70 [overflow-wrap:anywhere] @lg:line-clamp-2 ${alone ? "@lg:text-sm @4xl:text-base @4xl:[.widget-low_&]:text-sm" : ""}`}>
+              {sub}
+            </p>
+          )}
+        </div>
+        <div className={`flex min-w-0 flex-col gap-0.5 empty:hidden ${alone ? "@lg:max-w-[45%] @lg:shrink-0 @lg:text-end" : ""}`}>
+          <When card={card} kind={kind} now={now} className={alone ? "@lg:text-base @4xl:text-xl" : ""} />
+          {card.on?.length ? <p className={`text-xs text-ink-60 ${alone ? "@4xl:text-sm" : ""}`}>On {card.on.join(" and ")}</p> : null}
+        </div>
       </div>
     </li>
   );

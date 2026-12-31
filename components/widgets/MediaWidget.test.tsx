@@ -61,6 +61,19 @@ describe("a card of the Media page's", () => {
     expect(wide([film(1), film(2)], 4)).toEqual([false, true]);
   });
 
+  // #1478: one alone kept a small name by its poster, and the rest was empty.
+  it("sets one title large across a wide card, with when it's out at the other end", () => {
+    const name = () => screen.getByTitle(film(1).name).className.split(" ");
+    const { rerender } = render(<MediaWidget type="mediaFilms" title="Films coming" cards={[film(1)]} />);
+    expect(name()).toEqual(expect.arrayContaining(["@lg:text-xl", "@4xl:text-3xl"]));
+    expect(screen.getByRole("listitem").querySelector(".\\@lg\\:text-end")!.textContent).not.toBe("");
+    // Not beside another, nor where there are more than it has.
+    for (const props of [{ cards: [film(1), film(2)] }, { cards: [film(1)], more: 1 }]) {
+      rerender(<MediaWidget type="mediaFilms" title="Films coming" {...props} />);
+      expect(name()).not.toContain("@lg:text-xl");
+    }
+  });
+
   // #1202's try-out: five of six, and twelve of thirteen, with nothing to
   // say so. CSS shows the one that fits the card: the row's, the list's, and
   // the list's at a set height, which lists all it has.
