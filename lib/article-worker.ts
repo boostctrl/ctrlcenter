@@ -54,6 +54,8 @@ const words = (el: Element | null | undefined): string => (el?.textContent ?? ""
 const size = (text: string): number => text.length + 2 * (text.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g)?.length ?? 0);
 // A sentence, and not a label or a button's words.
 const PROSE = 40;
+// And what's more than a box beside an article has to say, as a rule.
+const MUCH = 400;
 const same = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 const all = (from: Element | Document, selector: string): Element[] => [...from.querySelectorAll(selector)];
 const named = (el: Element): string => ["class", "id", "data-component", "data-testid", "data-block", "data-type", "data-behavior"].map((name) => el.getAttribute(name) ?? "").join(" ");
@@ -124,7 +126,7 @@ const sentences = (el: Element): string[] => pieces(el).filter((p) => isProse(p)
 // Whether a box has one of these names and little to say. A post that's
 // quoted from elsewhere is the article's, whatever it's in. A heading's id is
 // its own words, as a rule ("related-work").
-const isBeside = (el: Element, names: RegExp): boolean => names.test(`${el.getAttribute("class") ?? ""} ${el.matches(HEADINGS) ? "" : el.id}`) && !el.querySelector("blockquote") && total(proseIn(el)) < 400;
+const isBeside = (el: Element, names: RegExp): boolean => names.test(`${el.getAttribute("class") ?? ""} ${el.matches(HEADINGS) ? "" : el.id}`) && !el.querySelector("blockquote") && total(proseIn(el)) < MUCH;
 
 // How many of an element's two sides other words run on from, in its line.
 function runsOn(el: Element): number {
@@ -160,16 +162,18 @@ function middleOf(from: Element | null | undefined): (el: Element) => boolean {
 // --- 1. What isn't the article's words ---
 
 // What the markup itself says a browser doesn't show, or only reads aloud.
-const UNSEEN = '[hidden],[aria-hidden="true"],[style*="display:none"],[style*="display: none"],[style*="visibility:hidden"],[style*="visibility: hidden"]';
+const UNSEEN = '[hidden],[popover],[aria-hidden="true"],[style*="display:none"],[style*="display: none"],[style*="visibility:hidden"],[style*="visibility: hidden"]';
 const READ_ALOUD = /(?:^|[\s_-])(?:visually-?hidden|sr-?only|screen-?reader(?:-?(?:text|only))?|assistive-text|a11y-hidden|offscreen)(?:$|[\s_-])/i;
 const NOT_WORDS =
   "link,meta,nav,menu,dialog,select,textarea,input,label,datalist,progress," +
   ["navigation", "banner", "contentinfo", "search", "menu", "menubar", "toolbar", "tablist", "dialog", "alertdialog", "alert", "status"].map((role) => `[role="${role}"]`).join(",");
 // Names of what's beside an article. The first few are plain enough; one of
 // the rest may be the article's own subject ("related-work").
-const PLAINLY_BESIDE = /(?:^|[\s_-])(?:disqus|newsletter|cookie|consent|breadcrumbs?|share|sharing|promo|sponsored|advert(?:isement)?)(?:$|[\s_-])/i;
+const PLAINLY_BESIDE = /(?:^|[\s_-])(?:disqus|newsletter|cookie|consent|breadcrumbs?|share|sharing|promo|sponsored|ads?|advert(?:isement)?|read(?:ing)?-?time)(?:$|[\s_-])/i;
 const BESIDE = new RegExp(`${PLAINLY_BESIDE.source}|(?:^|[\\s_-])(?:comments?|respond|social|related|recirc)(?:$|[\\s_-])`, "i");
 const PLAYER = /(?:video|media|audio|movie)[-_ ]?(?:js[-_ ]?)?player|(?:video|audio)[-_ ]?(?:embed|block)|player[-_ ]?(?:container|wrapper|embed)|jw-?player|brightcove|video-js/i;
+// Where another site's player or post would be, once a reader lets it be.
+const ASKS = /(?:^|[\s_-])(?:opt-?in|(?:embed|media|video|content)[-_]?consent|consent[-_]?(?:embed|placeholder|overlay))(?:$|[\s_-])/i;
 const AUTHOR = '[rel~="author"],[itemprop~="author"]';
 const BYLINE = '[class*="byline" i],[id*="byline" i],[class*="dateline" i],[data-component*="byline" i],[data-testid*="byline" i],[data-block*="byline" i]';
 const AGO = /\b(?:\d{1,3}|an?|a few)\s?(?:s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?|w|weeks?|months?|years?)\s+ago\b|\bjust now\b/i;
@@ -182,7 +186,7 @@ const MARKED = /<p[^>]{0,200}>\s{0,20}\u27e6 what plays here is number (\d{1,4})
 // How such a line begins, as `same` has it.
 const PLAYS = "whatplayshereisnumber";
 
-function markPlayers(document: Document): string[] {
+function markPlayers(document: Document, url: string): string[] {
   const players: string[] = [];
   const put = (el: Element, html: string) => {
     const p = document.createElement("p");
@@ -190,6 +194,14 @@ function markPlayers(document: Document): string[] {
     el.replaceWith(p);
   };
   const quoted = (address: string) => address.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+  const frame = (src: string) => `<iframe src="${quoted(src)}"></iframe>`;
+  for (const el of all(document, "*").filter((one) => ASKS.test(`${one.tagName} ${named(one)}`))) {
+    if (!el.isConnected || !el.querySelector("button") || size(words(el)) > 1_000) continue;
+    const asked = all(el, "[src]").find((one) => one.tagName.endsWith("IFRAME"));
+    put(el, frame(asked?.getAttribute("src") ?? url));
+  }
+  // Only for a browser without scripts: a picture that's drawn by one.
+  for (const el of all(document, "noscript")) if (!el.querySelector("img")) el.remove();
   // A page's own player is some empty boxes for a script to fill.
   for (const el of all(document, "[class],[id],[data-component],[data-testid],[data-block],[data-type]")) {
     if (!el.isConnected || !isBlock(el) || !PLAYER.test(named(el)) || el.querySelector("p,li,h2,h3") || size(words(el)) > 200) continue;
@@ -201,7 +213,7 @@ function markPlayers(document: Document): string[] {
     const tag = el.tagName.toLowerCase();
     if (tag === "video" || tag === "audio") put(el, `<${tag}></${tag}>`);
     // A counter's pixel, or an advert's frame, has no place kept.
-    else if (/^(?:https?:)?\/\//i.test(src) && !["width", "height"].some((d) => /^\s*[0-2](?:px)?\s*$/.test(el.getAttribute(d) ?? ""))) put(el, `<iframe src="${quoted(src)}"></iframe>`);
+    else if (/^(?:https?:)?\/\//i.test(src) && !["width", "height"].some((d) => /^\s*[0-2](?:px)?\s*$/.test(el.getAttribute(d) ?? ""))) put(el, frame(src));
     else el.remove();
   }
   return players;
@@ -240,7 +252,9 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
     else el.remove();
   }
   for (const el of all(document, "[class]")) if (READ_ALOUD.test(el.getAttribute("class") ?? "") && size(words(el)) < 200) el.remove();
-  for (const el of all(document, UNSEEN)) if (!el.querySelector("img,picture")) el.remove();
+  // A picture may be hidden until a script has it, and a formula's from who
+  // hears it said. With paragraphs in it, it's a part of the page of its own.
+  for (const el of all(document, UNSEEN)) if (el.tagName === "IMG" ? !el.getAttribute("alt") : !el.querySelector("img,picture") || proseIn(el).length > 0) el.remove();
   // The page's own ends, and not an article's or a quote's.
   for (const el of all(document, "header,footer")) if (!el.closest("article,main,blockquote,figure")) el.remove();
   const inMiddle = middleOf(article ?? document.body);
@@ -312,6 +326,28 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
   return taken;
 }
 
+// An element of the site's own making (<x-offer>), before the article's first
+// paragraph or after its last: what a script does something with, and as often
+// what it shows to nobody. A picture stays, and one with as much to say as a
+// part of the article would have.
+function dropCustom(article: Element): void {
+  const prose = proseIn(article);
+  const customOver = (el: Element): Element | null => {
+    let over: Element | null = null;
+    for (let up: Element | null = el; up && up !== article; up = up.parentElement) if (up.tagName.includes("-")) over = up;
+    return over;
+  };
+  const boxes = new Set(all(article, "*").filter((el) => el.tagName.includes("-") && customOver(el) === el && total(proseIn(el)) < MUCH));
+  const own = prose.filter((p) => !boxes.has(customOver(p.el)!) && !hasAbove(p.el, article, (box) => box.tagName === "FOOTER" || isBoxBeside(box, LIST_BESIDE)));
+  const [first, last] = [own[0]?.el, own.at(-1)?.el];
+  if (!first || !last) return;
+  const order = new Map(all(article, "*").map((el, n) => [el, n]));
+  for (const box of boxes) {
+    const at = order.get(box) ?? 0;
+    if ((at < (order.get(first) ?? 0) || at > (order.get(last) ?? 0)) && !last.contains(box) && !box.textContent?.includes("\u27e6") && (total(proseIn(box)) > 0 || !box.querySelector(SHOWS))) box.remove();
+  }
+}
+
 // Whether a line is nothing but a name or a time, with a word such as "By" or
 // "Updated".
 function isBare(line: Element): boolean {
@@ -366,8 +402,16 @@ const LIST_BESIDE = /(?:^|[\s_-])(?:links?[-_]?(?:block|list|box)|teasers?|more[
 const LINKS_BLOCK = /^(?:links?|teasers?|recommendations?)$/i;
 // Another story in a box between the paragraphs: a heading, and nothing but
 // links to the page's own site, more than one as its section or its picture is
-// another.
+// another. And after the last of them, a picture that's only a link to another
+// of the site's pages: a letter to sign up to, or an offer.
 function dropCards(from: Element, url: string): void {
+  const inMiddle = middleOf(from);
+  for (const img of all(from, "a img")) {
+    const link = img.closest("a")!;
+    const figure = img.closest("figure");
+    if (!leadsAway(link, url) || IS_PICTURE.test(link.getAttribute("href") ?? "") || words(link) || words(figure) || inMiddle(link)) continue;
+    (figure ?? link).remove();
+  }
   for (const heading of all(from, HEADINGS)) {
     let box: Element | null = null;
     for (let up = heading.parentElement; up && up !== from && !up.matches(`${ROW},ARTICLE,MAIN,FIGURE`); up = up.parentElement) {
@@ -378,6 +422,7 @@ function dropCards(from: Element, url: string): void {
     box?.remove();
   }
 }
+const IS_PICTURE = /\.(?:jpe?g|png|gif|webp|avif|svg)(?:[?#]|$)/i;
 const leadsTo = (el: Element | null): boolean => el !== null && !el.matches(HEADINGS) && /[:\uff1a]$/.test(words(el));
 // Whether a list is one of links, and what of them there is.
 const isLinks = (list: Element): boolean => {
@@ -558,14 +603,15 @@ function sectionsOf(from: Element): Section[] {
 
 const isEmpty = (s: Section): boolean => s.parts.length === 0 && s.shows === 0;
 
-// A heading with nothing under it isn't left at the end, or over what else
-// there was to read. Nor is one that's only a link to somewhere else on the
+// A heading with nothing under it isn't left at the end, nor one over what else
+// there was to read where that's gone. Nor is one that's only a link to somewhere else on the
 // site: that's a story's section, or another story.
 function dropBareHeadings(from: Element, url: string): void {
   const sections = sectionsOf(from);
   while (sections.length > 0 && isEmpty(sections.at(-1)!)) sections.pop()!.heading.remove();
-  for (const s of sections.filter(isEmpty)) {
-    if (saysMore(s.heading) || (all(s.heading, "a").some((a) => leadsAway(a, url)) && linked(s.heading) >= words(s.heading).length)) s.heading.remove();
+  for (const s of sections) {
+    if (saysMore(s.heading) && total(s.parts) < PROSE) s.heading.remove();
+    else if (isEmpty(s) && (all(s.heading, "a").some((a) => leadsAway(a, url)) && linked(s.heading) >= words(s.heading).length)) s.heading.remove();
   }
 }
 
@@ -669,13 +715,13 @@ export function find({ html, url }: PageGiven): PageFound {
   const promised = lengthSaid(document);
   const goesOn = hasNextPage(document, url);
   for (const el of all(document, "script,style,template,svg title,svg desc")) el.remove();
+  const players = markPlayers(document, url);
+  const holder = containerOf(document);
+  if (holder) dropCustom(holder.el);
   // Counted before what's hidden goes: an article may be folded away.
   const before = containerOf(document);
   const asWritten = (before?.el.cloneNode(true) as Element | undefined) ?? null;
   const written = before ? proseIn(before.el).filter((p) => nearest(p.el, before.el) && !p.el.closest(`aside,nav,footer,form,dialog,${NOT_WORDS}`)) : [];
-  // Only for a browser without scripts: a picture that's drawn by one.
-  for (const el of all(document, "noscript")) if (!el.querySelector("img")) el.remove();
-  const players = markPlayers(document);
   const taken = tidy(document, titles, containerOf(document)?.el ?? null);
 
   const marked = containerOf(document);
@@ -691,8 +737,9 @@ export function find({ html, url }: PageGiven): PageFound {
   const list = own ? pieces(own).filter((p) => isProse(p) || p.el.closest(`${ROW},${HEADINGS}`) || (p.links < p.text.length / 2 && (isSentence(p.text) || p.el.closest("blockquote,figcaption")))) : document.body ? proseIn(document.body) : [];
   if (pick) dropLinks(pick, url);
   const left = missing(list, words(pick));
-  // Its pick is as good as the page's own where it has all of that, and tidier.
-  const took = own && (left.count > 0 || !pick) ? own : pick;
+  // Its pick is as good as the page's own where it has all of that and its
+  // pictures, and tidier.
+  const took = own && (!pick || left.count > 0 || all(pick, "img").length < all(own, "figure img").length) ? own : pick;
   if (!took) return { none: "unreadable" };
   if (took === own) taken.push(...(kept?.taken ?? []));
   dropBareHeadings(took, url);

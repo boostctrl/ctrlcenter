@@ -221,6 +221,36 @@ describe("what isn't an article's words", () => {
   });
 });
 
+// What a page holds and shows only to some, or once a script says so.
+describe("the parts a page doesn't show", () => {
+  const eight = story(1, 8).map(p).join("");
+  const none = '<img src="/seal.png" width="80" height="80" alt="">';
+  it("aren't the article's: an offer, a link that's run out, a letter to sign up to", async () => {
+    const got = await read(
+      page(`<main><article>
+        <x-opt-in class="opt-in--card"><figure><img src="/film.jpg" width="900" height="600" alt="The film"></figure><div class="opt-in__box"><h2>We'd like to show you this</h2><p>With your consent a film is loaded from another site here.</p><button>Load it now</button><p>I agree that films from other sites are shown to me, and that they may learn who I am.</p><noscript><x-iframe src="//www.youtube-nocookie.com/embed/abcdefghijk"></x-iframe></noscript></div></x-opt-in>
+        <div class="publish-info"><span class="publish-info__read-time">Reading time: 5 min.</span></div>${eight}
+        <div class="ad ad--inread"><p>Films by the Post</p><button popovertarget="more">more</button><div id="more" popover><ul><li><a href="/films">All films</a></li></ul></div></div>
+        ${p(said(9))}
+        <div aria-hidden="true">${none}<p>Your free stories for this month are used up. Come back next month.</p></div>
+        <div hidden>${none}<p>This story is for members, and you aren't one of them yet.</p></div>
+        <x-gift has-access><div><aside class="curtain"><div>${none}</div><div>This link has run out.</div><p>Links to stories run out after seven days, or when they're opened too often.</p><p>You need the Post Plus to read this story. Try it for a week.</p></aside></div></x-gift>
+        <h3>Read also</h3>
+        <figure class="branding"><a href="/letters/sign-up"><x-img><img src="/letter.png" width="1200" height="600" alt="Sign up to the letter"></x-img></a></figure>
+        <p>(am)</p>
+      </article></main>`),
+    );
+    expect(got).toEqual({ none: undefined, lines: ["Watch the video on YouTube", ...story(1, 9), "(am)"], partial: undefined });
+  });
+
+  it("are, where they're what holds it, or as long as a part of it", async () => {
+    const whole = await read(page(`<main><article><x-story>${eight}</x-story><x-lightbox><figure><a href="/pier"><img src="/pier.jpg" width="900" height="600"></a><figcaption>The pier</figcaption></figure></x-lightbox></article></main>`));
+    expect(whole).toEqual({ none: undefined, lines: [...story(1, 8), "[picture]", "The pier"], partial: undefined });
+    const more = await read(page(`<main><article>${eight}<x-more>${story(9, 12).map(p).join("")}</x-more></article></main>`));
+    expect(more.lines).toEqual(story(1, 12));
+  });
+});
+
 // A leftover line is a smaller fault than a lost sentence: what looks like a
 // byline, a date or a box of the page's stays where it stands between an
 // article's paragraphs and says something.
