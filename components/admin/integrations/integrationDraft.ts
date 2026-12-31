@@ -1,13 +1,16 @@
 import { fewer, type Reach } from "@/lib/permissions";
 import { SECRET_PLACEHOLDER, mapIntegrationSecrets, type Board, type Integration, type MarkedIntegration, type WidgetInstance } from "@/lib/schema";
-import { SERVICE_META, alertAfterMinutes, alertOverCount, type ServiceId } from "@/lib/services/ids";
+import { SERVICE_IDS, SERVICE_META, alertAfterMinutes, alertOverCount, type ServiceId } from "@/lib/services/ids";
 import { boardName } from "@/lib/schema";
 import { addressProblem, isWebAddress, withHttpScheme } from "@/lib/urls";
 
 // An integration as its in-place editor holds it (#586): the stored shape
 // itself, and what that needs around it. Plain functions, tested without a
 // browser.
-export type IntegrationDraft = MarkedIntegration;
+//
+// `unchosen` (#1505): a new one that no service has been chosen for yet. Its
+// `type` says nothing then, and none of its fields are asked for.
+export type IntegrationDraft = MarkedIntegration & { unchosen?: true };
 
 // A new one of a type, not yet connected. Its id is settled when it is added.
 export const blankIntegration = (type: ServiceId): IntegrationDraft => ({
@@ -22,6 +25,8 @@ export const blankIntegration = (type: ServiceId): IntegrationDraft => ({
   allowInsecureTls: false,
   allowActions: false,
 });
+
+export const unchosenIntegration = (): IntegrationDraft => ({ ...blankIntegration(SERVICE_IDS[0]), unchosen: true });
 
 // A field that names an environment variable instead of holding the value.
 export const isEnvReference = (v: string) => /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim());
@@ -58,11 +63,12 @@ export function envVariableExample(
 // type's own.
 export function integrationPayload(d: IntegrationDraft): Integration {
   const alertOn = [...(d.alertOn ?? [])].sort();
-  const { alertOn: _on, alertAfter: _after, alertOver: _over, marks: _marks, guards, offlineAllowed, portsHost, openUrl, ...rest } = d;
+  const { alertOn: _on, alertAfter: _after, alertOver: _over, marks: _marks, unchosen: _unchosen, guards, offlineAllowed, portsHost, openUrl, ...rest } = d;
   void _on;
   void _after;
   void _over;
   void _marks;
+  void _unchosen;
   const alertAfter = Object.fromEntries(
     (SERVICE_META[d.type].alertConditions ?? []).flatMap((c): [string, number][] => {
       if (!c.after || !alertOn.includes(c.id)) return [];
@@ -99,6 +105,7 @@ export function integrationPayload(d: IntegrationDraft): Integration {
 // have no address yet (it shows as not connected); a new one is connected to
 // something.
 export function validateIntegration(d: IntegrationDraft, isNew: boolean): string | null {
+  if (d.unchosen) return "Choose a service first.";
   const url = d.url.trim();
   if (!url && isNew) return "It needs the service's address.";
   if (url && !isEnvReference(url) && !isWebAddress(url)) return addressProblem("The address", url) ?? "The address has to start with http:// or https://.";

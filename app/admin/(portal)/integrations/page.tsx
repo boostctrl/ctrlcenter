@@ -19,8 +19,8 @@ export const metadata: Metadata = { title: adminTitle("integrations") };
 // ?edit=<id> names the integration whose editor is open (#586), read here as
 // on the Apps page, and ?section= the part of it open (#800). ?connect=<type>&url=…&name=… starts a new one from a
 // service found on a server (#543).
-// ?add= opens a new one's editor (#735), as Jump to a setting's Add
-// results do.
+// ?add= opens a new one's editor (#735), as Jump to a setting's Add results
+// do, with the service it names chosen (?add=jellyfin, #1505).
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireAdminViewer(INTEGRATIONS_PATH);
   const site = await getSiteConfig();

@@ -325,6 +325,8 @@ describe("useItemEditor, a link followed on its own page", () => {
       useItemEditor<Draft>({
         basePath: "/admin/apps",
         initialEdit: new URLSearchParams(at.split("?")[1]).get("edit") ?? undefined,
+        // As Integrations' page reads the service a link names (#1505).
+        initialAdd: /add=named/.test(window.location.search) ? { seed: { name: "Named" } } : undefined,
         draftOf: (t) => ({ name: t.kind === "new" ? "" : t.id }),
         stored: (d) => d,
         validate: (d, t) => (t.kind === "item" && !d.name ? "It needs a name." : null),
@@ -529,6 +531,30 @@ describe("useItemEditor, a link followed on its own page", () => {
     expect(hook.result.current.state.open).toEqual({ kind: "new" });
     expect(back).not.toHaveBeenCalled();
     back.mockRestore();
+  });
+
+  // #1505: the search for Jellyfin, with a blank Connect a service open.
+  it("starts a new one from what the link names, and one already open with nothing typed in it", async () => {
+    const { hook, follow } = setup("/admin/apps");
+    await follow("/admin/apps?add=named");
+    expect(hook.result.current.draft).toEqual({ name: "Named" });
+    act(() => hook.result.current.requestClose());
+    await follow("/admin/apps?add=1");
+    expect(hook.result.current.draft).toEqual({ name: "" });
+    await follow("/admin/apps?add=named");
+    expect(hook.result.current.draft).toEqual({ name: "Named" });
+    // It's as it was opened, so leaving it asks nothing.
+    expect(hook.result.current.state.dirty).toBe(false);
+    act(() => hook.result.current.requestClose());
+    expect(hook.result.current.state.open).toBeNull();
+  });
+
+  it("keeps what's typed in a new one when a link names another", async () => {
+    const { hook, follow } = setup("/admin/apps");
+    await follow("/admin/apps?add=1");
+    act(() => hook.result.current.update({ name: "Typed" }));
+    await follow("/admin/apps?add=named");
+    expect(hook.result.current.draft).toEqual({ name: "Typed" });
   });
 
   it("leaves the open one alone when the address only caught up with it", async () => {

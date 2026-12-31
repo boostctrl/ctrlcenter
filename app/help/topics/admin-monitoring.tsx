@@ -2,8 +2,7 @@
 // help page (#277) into its topics; each Part is a section with its own
 // heading and anchor (app/help/ui.tsx).
 import { A, Code, Kbd, LIST_CLASS, P, Part, STEPS_CLASS } from "../ui";
-import { ISSUES } from "../HelpChrome";
-import { DOCS_PLACES } from "@/lib/docs-site";
+import { DOCS_PLACES, FEATURE_FORM } from "@/lib/docs-site";
 import { LITE_CATALOG, LITE_IDS } from "@/lib/services/catalog";
 import { MAX_INTEGRATIONS } from "@/lib/schema/integrations";
 
@@ -241,9 +240,10 @@ export function Integrations() {
             <strong>Connect a service</strong>.
           </li>
           <li>
-            Choose its <strong>Service</strong>, give it a{" "}
-            <strong>Name</strong>, and fill in its address and its key or
-            login. <strong>How to connect</strong> and the service&apos;s
+            Under <strong>Service</strong>, type its name, or what it does,
+            such as <Code>dns</Code> or <Code>backup</Code>, and choose it.
+            Give it a <strong>Name</strong>, and fill in its address and its
+            key or login. <strong>How to connect</strong> and the service&apos;s
             name, above the fields, opens its page in the documentation in
             a new tab, which says where to find its address and its key or
             sign-in.
@@ -383,13 +383,17 @@ export function Integrations() {
           the host&apos;s disk.
         </P>
         <P>
-          Missing a service you run? Ask for it on{" "}
-          <A href={`${ISSUES}/new?template=feature.yml`} external>
+          Missing a service you run? If it has an API that answers in JSON,
+          an <A href="/help/boards#api-widgets">API card</A> can show a
+          figure or a list from it on a board: <strong>Connect a
+          service</strong> offers one when it finds nothing for what you
+          typed. Or ask for the service on{" "}
+          <A href={FEATURE_FORM} external>
             GitHub
           </A>
-          , saying which service and what you&apos;d want to see from it:
-          a lighter integration is a short description of where its numbers
-          are, so a new one is quick to add.
+          , saying which it is and what you&apos;d want to see from it: a
+          lighter integration is a short description of where its numbers are,
+          so a new one is quick to add.
         </P>
       </Part>
       <Part title="Where Open leads">

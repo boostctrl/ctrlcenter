@@ -252,6 +252,8 @@ ${app.MONITOR_GROUPS.map((g) => `## ${g}\n\n${table(g)}`).join("\n\n")}
 
 - **Show a number from it anyway.** An [API widget](/guide/boards/) reads any JSON address and puts a value, a gauge or a list on a board, with alerts.
 - **Ask for it.** [Open a feature request](https://github.com/boostctrl/ctrlcenter/issues/new?template=feature.yml) naming the service and what you'd like to see from it.
+
+*Connect a service* offers both when it finds nothing for the name you typed.
 `
   )
 );

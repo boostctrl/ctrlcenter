@@ -12,6 +12,7 @@ import { INTEGRATIONS_FULL, MAX_INTEGRATIONS, MAX_INTEGRATION_NAME } from "@/lib
 import {
   GUARDS_NOTHING,
   LISTING_IDS,
+  SERVICE_IDS,
   SERVICE_META,
   alertAfterMinutes,
   alertOverCount,
@@ -19,7 +20,6 @@ import {
   guardedBy,
   integrationLabels,
   keepNumberedNames,
-  servicesByGroup,
   type ServiceId,
   type ServiceMeta,
 } from "@/lib/services/ids";
@@ -33,6 +33,7 @@ import { settingsCardId } from "@/lib/nav";
 import { buttonClasses } from "@/lib/buttons";
 import { newThemeId } from "@/lib/prefs";
 import Icon from "@/components/Icon";
+import { EmptyState } from "@/components/kit/states";
 import { usePolling } from "@/components/usePolling";
 import { usePointerReorder } from "@/components/usePointerReorder";
 import { DragGhost } from "@/components/DragGhost";
@@ -45,7 +46,7 @@ import { worthALook } from "@/components/monitor/trouble";
 import { LiveDot } from "@/components/monitor/kit";
 import { useRovingFocus } from "@/components/useRovingFocus";
 import { sinceLabel } from "@/components/monitor/state";
-import { useAdmin } from "../AdminContext";
+import { useAdmin, useFollow } from "../AdminContext";
 import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { apiErrorMessage } from "../apiError";
@@ -76,10 +77,12 @@ import {
   tilesOf,
   typedSecret,
   validateIntegration,
+  unchosenIntegration,
   type IntegrationDraft,
 } from "./integrationDraft";
 import { integrationShared } from "./integrationForm";
 import OpensAtField from "./OpensAtField";
+import ServicePicker from "./ServicePicker";
 import { fetchConfirming } from "@/components/admin/reauth";
 
 // The Integrations page (#586): every connected service live, as a grid of
@@ -266,6 +269,8 @@ function withoutDown(next: Integration, before: Integration | undefined, field: 
   return { ...next, url: before.url, username: before.username, apiKey: before.apiKey, password: before.password, allowInsecureTls: before.allowInsecureTls };
 }
 
+const isService = (type: string | undefined): type is ServiceId => (SERVICE_IDS as readonly (string | undefined)[]).includes(type);
+
 // A service found on a server (#543) whose integration the admin chose to
 // set up: its type, address and name, to start a new one from.
 export type FoundConnection = { type: ServiceId; url: string; name: string };
@@ -308,7 +313,8 @@ export default function IntegrationsManager({
   initialEdit?: string;
   // ?section= (#800): the editor opens on that section, as the Apps page's does.
   initialSection?: string;
-  // ?add= (#735): the editor of a new one opens.
+  // ?add= (#735): the editor of a new one opens, with the service it names
+  // chosen (#1505), or none.
   initialAdd?: string;
   connect?: FoundConnection;
 }) {
@@ -349,11 +355,6 @@ export default function IntegrationsManager({
     const raf = requestAnimationFrame(() => setUpdatedAt(Date.now()));
     return () => cancelAnimationFrame(raf);
   }, []);
-
-  // The types nobody has connected (#509): one quiet row at the end.
-  const unused = servicesByGroup()
-    .flatMap((g) => g.types)
-    .filter((t) => !integrations.some((i) => i.type === t));
 
   // A key or password the service turned down (#975): typed over the one
   // stored, which autosave used to replace at once, so a typo took the
@@ -452,10 +453,10 @@ export default function IntegrationsManager({
     initialEdit,
     initialSection,
     // A service found (?connect=) opens its own new one, filled in.
-    initialAdd: initialAdd && !connect ? {} : undefined,
+    initialAdd: initialAdd && !connect ? { seed: isService(initialAdd) ? blankIntegration(initialAdd) : undefined } : undefined,
     draftOf: (target) => {
-      // Connect a service opens on the first type not connected yet.
-      if (target.kind === "new") return blankIntegration((target.at as ServiceId | undefined) ?? unused[0] ?? "adguard");
+      // None is chosen until someone chooses (#1505).
+      if (target.kind === "new") return isService(target.at) ? blankIntegration(target.at) : unchosenIntegration();
       return integrations.find((i) => i.id === target.id) ?? null;
     },
     stored: integrationPayload,
@@ -867,6 +868,29 @@ export default function IntegrationsManager({
     const shownId = tileId;
     settings.updateBoardRows(boardId, (rows) => withShown(rows, shownId, "integration", true));
   }
+
+  // For a service that isn't listed (#1505): an API card at the end of the
+  // home board, for admins until it says otherwise, open in Boards & widgets,
+  // as Add widget there makes one. With something typed for another service,
+  // the way there asks about that first, and Add widget is what's left to press.
+  const follow = useFollow();
+  const makingCard = useRef(false);
+  async function addApiCard() {
+    if (state.dirty) return follow("/admin/boards");
+    if (makingCard.current) return;
+    makingCard.current = true;
+    try {
+      const card = await createWidget("api");
+      settings.adoptWidgets((list) => [...list, card]);
+      settings.updateBoardRows(settings.boards[0].id, (rows) => withShown(rows, card.id, "api", true));
+      if (present.current) follow(`/admin/boards?edit=${encodeURIComponent(card.id)}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't add the card", "error");
+    } finally {
+      makingCard.current = false;
+    }
+  }
+
   const stored = openId ? integrations.find((i) => i.id === openId) : undefined;
   const editorNode = target && draft ? renderEditor() : null;
 
@@ -919,6 +943,26 @@ export default function IntegrationsManager({
       turnedDown?.field === "url" && serviceTrouble(turnedDown.error) !== "refused" ? newAddressSaid(meta.label, turnedDown.error) : null;
     const turnedWhy = !turnedDown || /^Sign-in refused\b/.test(turnedDown.error) ? "" : elsewhere ? elsewhere.why : sayError(turnedDown.error);
 
+    // What a new one starts with. Keyed, so the box keeps the keyboard as the
+    // rest of the form comes under it.
+    const service = (
+      <Fragment key="service">
+        {integrations.length >= MAX_INTEGRATIONS && (
+          // Said as the form opens, not once it's filled in (Mealie's
+          // try-out, #1116).
+          <p role="status" className="rounded-lg border border-status-warning/30 bg-status-warning/10 px-3 py-2.5 text-sm text-ink-90">
+            {INTEGRATIONS_FULL}
+          </p>
+        )}
+        <ServicePicker
+          value={draft.unchosen ? null : draft.type}
+          connected={(t) => integrations.filter((i) => i.type === t).length}
+          onChoose={(t) => set({ ...blankIntegration(t), name: draft.name, url: draft.url })}
+          onApiCard={() => void addApiCard()}
+        />
+      </Fragment>
+    );
+
     // The user a key belongs to, or a token's ID, beside the key.
     const keyUserField = meta.keyUserHint ? (
       <TextField
@@ -943,37 +987,7 @@ export default function IntegrationsManager({
         dot: content?.state === "unreachable" ? "bg-status-down" : content?.state === "stale" ? "bg-status-warning-mark" : undefined,
         content: (
           <>
-            {isNew && integrations.length >= MAX_INTEGRATIONS && (
-              // Said as the form opens, not once it's filled in (Mealie's
-              // try-out, #1116).
-              <p role="status" className="rounded-lg border border-status-warning/30 bg-status-warning/10 px-3 py-2.5 text-sm text-ink-90">
-                {INTEGRATIONS_FULL}
-              </p>
-            )}
-            {isNew && (
-              <SelectField
-                label="Service"
-                value={draft.type}
-                onChange={(e) => set({ ...blankIntegration(e.target.value as ServiceId), name: draft.name, url: draft.url })}
-                hint={meta.intro}
-              >
-                {servicesByGroup().map(({ group, types }) => (
-                  <optgroup key={group} label={group}>
-                    {types.map((t) => {
-                      // How many are connected already: "(another)" on
-                      // each, with every one connected, said nothing (#916).
-                      const n = integrations.filter((i) => i.type === t).length;
-                      return (
-                        <option key={t} value={t}>
-                          {SERVICE_META[t].label}
-                          {n > 0 ? ` (${n} connected)` : ""}
-                        </option>
-                      );
-                    })}
-                  </optgroup>
-                ))}
-              </SelectField>
-            )}
+            {isNew && service}
             {!isNew && (
               <ToggleRow
                 label="Turned on"
@@ -1459,12 +1473,25 @@ export default function IntegrationsManager({
       ),
     });
 
+    // With no service chosen there's nothing else to ask for, or to say.
+    const shownSections: EditorSection[] = draft.unchosen
+      ? [{ id: "connection", label: "Connection", summary: "No service chosen", content: <>{service}</> }]
+      : sections;
+
     return (
       <InPlaceEditor
         label={isNew ? "Connect a service" : `Configure ${label}`}
-        icon={<Icon icon={meta.icon} name={meta.label} size={24} />}
+        icon={
+          draft.unchosen ? (
+            <svg viewBox="0 0 24 24" className="h-5 w-5 text-ink-60" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <path d="M12 5v14 M5 12h14" />
+            </svg>
+          ) : (
+            <Icon icon={meta.icon} name={meta.label} size={24} />
+          )
+        }
         // What it will be called once typed, as its messages say (#1099).
-        title={isNew ? draft.name.trim() || `New ${meta.label}` : label}
+        title={draft.unchosen ? "New service" : isNew ? draft.name.trim() || `New ${meta.label}` : label}
         statusLine={
           isNew ? (
             "It gets a card once connected."
@@ -1492,7 +1519,7 @@ export default function IntegrationsManager({
         state={state}
         elsewhere={editor.elsewhere}
         adding={editor.adding}
-        section={sections.some((s) => s.id === editor.section) ? editor.section : "connection"}
+        section={shownSections.some((s) => s.id === editor.section) ? editor.section : "connection"}
         onSection={editor.setSection}
         onClose={editor.requestClose}
         onSaveNow={editor.saveNow}
@@ -1500,10 +1527,16 @@ export default function IntegrationsManager({
         onDelete={target.kind === "item" ? () => void disconnect(target.id) : undefined}
         onKeepEditing={editor.keepEditing}
         onDiscard={editor.discard}
-        sections={sections}
+        sections={shownSections}
       />
     );
   }
+
+  const connectOne = (
+    <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+      Connect a service
+    </button>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -1551,16 +1584,12 @@ export default function IntegrationsManager({
             ))}
           </div>
         )}
-        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
-          Connect a service
-        </button>
+        {connectOne}
       </div>
 
-      {/* A new one's form under the button that opened it: Connect a
-          service's here, not under every card, some 2,500px down on a full
-          page (#881); a suggestion's (+ Portainer) under the cards, where
-          it was pressed. */}
-      {target?.kind === "new" && !target.at && editorNode}
+      {/* A new one's form under the button that opened it, not under every
+          card, some 2,500px down on a full page (#881). */}
+      {target?.kind === "new" && editorNode}
 
       <div data-steps-aside>
         <CommandDeck snapshot={live} now={now} onShowProblems={showProblems} onShowSums={showSums} />
@@ -1599,6 +1628,11 @@ export default function IntegrationsManager({
             </>
           )}
         </div>
+        {cards.length === 0 && target?.kind !== "new" && (
+          <EmptyState inset title="No services yet" action={connectOne}>
+            Connect one, and what it reports is here and can go on your boards.
+          </EmptyState>
+        )}
         {cards.length > 0 && shown.length === 0 && (
           <p className="rounded-[var(--surface-radius)] border border-dashed border-fg/15 px-5 py-6 text-sm text-ink-60">
             {view === "problems" ? "Nothing needs attention." : "None of these is connected now."}
@@ -1674,9 +1708,6 @@ export default function IntegrationsManager({
               </Fragment>
             );
           })}
-          {/* A suggestion's new service opens at the end, where its card
-              will be, near the suggestion pressed. */}
-          {target?.kind === "new" && target.at && <div className="col-span-full">{editorNode}</div>}
         </div>
         {drag && dragged && (
           <DragGhost
@@ -1691,27 +1722,6 @@ export default function IntegrationsManager({
         )}
       </section>
 
-      {unused.length > 0 && (
-        <section
-          data-steps-aside
-          aria-label="Not connected yet"
-          className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[var(--surface-radius)] border border-dashed border-fg/15 px-5 py-4"
-        >
-          <p className="text-sm text-ink-60">{integrations.length === 0 ? "Connect a service to see it here." : "Not connected yet"}</p>
-          <div className="flex flex-wrap gap-2">
-            {unused.map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={(e) => open({ kind: "new", at: type }, e.currentTarget)}
-                className={buttonClasses("ghost", "sm")}
-              >
-                + {SERVICE_META[type].label}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

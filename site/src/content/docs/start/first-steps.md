@@ -31,7 +31,7 @@ To show an app to everyone in the house without signing in, open it in **Admin �
 
 ### 3. Connect your services
 
-In **Admin → Integrations**, press **Connect a service**. [Every service has a page here](/integrations/) that says where to find its key.
+In **Admin → Integrations**, press **Connect a service** and type its name, or what it does ("dns", "backup"). [Every service has a page here](/integrations/) that says where to find its key.
 
 If you run TrueNAS, Portainer, Docker or Nginx Proxy Manager, connect it first. **Admin → Apps** then lists what it finds running, ready to add.
 

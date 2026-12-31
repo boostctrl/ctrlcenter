@@ -4,18 +4,19 @@ import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SECRET_PLACEHOLDER, configSchema, integrationSchema, type AppItem, type Integration, type MarkedIntegration } from "@/lib/schema";
+import { SECRET_PLACEHOLDER, configSchema, integrationSchema, newInstance, type AppItem, type Integration, type MarkedIntegration } from "@/lib/schema";
 import { INTEGRATIONS_FULL, MAX_INTEGRATIONS } from "@/lib/schema/integrations";
 
 vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
   useLookPrefs: () => ({ surfaceIsLight: false }),
 }));
+const push = vi.fn();
 // The logo decodes its image after mount, which jsdom can't.
 vi.mock("@/components/Icon", () => ({ default: () => null }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+  useRouter: () => ({ push, refresh: () => {}, replace: () => {} }),
   usePathname: () => "/admin/integrations",
 }));
 
@@ -66,8 +67,19 @@ let saves: ListPatch<Integration>[];
 let settingsSaves: unknown[];
 const cards = () => [...document.querySelectorAll<HTMLElement>("[data-card]")].map((c) => c.getAttribute("aria-label"));
 const editorOf = (name: string) => screen.getByRole("region", { name });
+// Which service a new one's form is for, by typing its name (#1505).
+const serviceBox = (editor: HTMLElement) => within(editor).getByRole<HTMLInputElement>("combobox", { name: "Service" });
+async function choose(user: ReturnType<typeof userEvent.setup>, editor: HTMLElement, name: string) {
+  await user.clear(serviceBox(editor));
+  await user.type(serviceBox(editor), `${name}{Enter}`);
+}
+async function connectOne(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole("button", { name: "Connect a service" }));
+  await choose(user, editorOf("Connect a service"), name);
+}
 
 beforeEach(() => {
+  push.mockClear();
   saves = [];
   settingsSaves = [];
   window.history.replaceState(null, "", "/admin/integrations");
@@ -100,9 +112,16 @@ describe("Integrations: the cards (#586)", () => {
     expect(screen.getByRole("link", { name: "Open NAS" }).getAttribute("href")).toBe("/admin/integrations/nas");
     expect(screen.getByRole("link", { name: "Open Sonarr 4K" }).getAttribute("href")).toBe("/admin/integrations/sonarr-4k");
     expect(screen.getByRole("button", { name: "Configure NAS" }).getAttribute("aria-expanded")).toBe("false");
-    // The types nobody has connected wait in one row.
-    const rest = screen.getByRole("region", { name: "Not connected yet" });
-    expect(within(rest).getAllByRole("button").map((b) => b.textContent)).toContain("+ Portainer");
+  });
+
+  it("says what goes here with none connected, and has the button that connects one", async () => {
+    const user = userEvent.setup();
+    mount([], <IntegrationsPage snapshot={[]} />);
+    const empty = screen.getByRole("heading", { level: 2, name: "Services" }).closest("section")!;
+    expect(empty.textContent).toContain("No services yet");
+    await user.click(within(empty).getByRole("button", { name: "Connect a service" }));
+    editorOf("Connect a service");
+    expect(screen.queryByText("No services yet")).toBeNull();
   });
 
   // #875: opened from the admin's search (its address names it), the
@@ -1290,14 +1309,104 @@ describe("Integrations: one changed elsewhere while its editor is open", () => {
 });
 
 describe("Integrations: connecting (#586)", () => {
-  it("opens a new service's editor at the end of the grid, with the suggested service chosen", async () => {
+  // #1505: it opened as "New AdGuard Home", the first not connected.
+  it("chooses no service until someone does, and asks for nothing else till then", async () => {
     const user = userEvent.setup();
     mount();
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await user.click(screen.getByRole("button", { name: "Connect a service" }));
     const editor = editorOf("Connect a service");
-    const lastCard = [...document.querySelectorAll("[data-card]")].at(-1)!;
-    expect(lastCard.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(editor).getByLabelText<HTMLSelectElement>(/^Service/).value).toBe("portainer");
+    expect(within(editor).getByRole("heading").textContent).toBe("New service");
+    expect(document.activeElement).toBe(serviceBox(editor));
+    expect(serviceBox(editor).value).toBe("");
+    expect(within(editor).queryAllByRole("textbox", { hidden: true })).toHaveLength(0);
+    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["ConnectionNo service chosen"]);
+    expect(within(editor).queryByRole("button", { name: "Test connection" })).toBeNull();
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    within(editor).getByText("Choose a service first.");
+    // Enter chooses nothing by itself either.
+    await user.type(serviceBox(editor), "{Enter}");
+    expect(within(editor).queryByLabelText("Name")).toBeNull();
+    expect(saves).toEqual([]);
+
+    // Chosen, the keyboard stays where it is, and the form is there.
+    await choose(user, editor, "portainer");
+    expect(document.activeElement).toBe(serviceBox(editor));
+    expect(serviceBox(editor).value).toBe("Portainer");
+    expect(within(editor).getByRole("heading").textContent).toBe("New Portainer");
+    // Another one chosen keeps what goes for any of them.
+    await user.type(within(editor).getByLabelText("Name"), "Tower");
+    await user.type(within(editor).getByLabelText("URL"), "http://tower.lan");
+    await choose(user, editor, "sonarr");
+    expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("Tower");
+    expect(within(editor).getByLabelText<HTMLInputElement>("URL").value).toBe("http://tower.lan");
+  });
+
+  it("closes an unchosen one on Escape, once what was typed is gone", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Connect a service" }));
+    await user.type(serviceBox(editorOf("Connect a service")), "grocy{Escape}");
+    expect(serviceBox(editorOf("Connect a service")).value).toBe("");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: "Connect a service" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Connect a service" }));
+  });
+
+  // The search's Connect a service, by the name of one (#1505).
+  it("opens with the service the address names, or with none", async () => {
+    window.history.replaceState(null, "", "/admin/integrations?add=jellyfin");
+    const { unmount } = mount(undefined, <IntegrationsPage snapshot={SNAPSHOT} add="jellyfin" />);
+    expect(serviceBox(await screen.findByRole("region", { name: "Connect a service" })).value).toBe("Jellyfin");
+    unmount();
+    window.history.replaceState(null, "", "/admin/integrations?add=1");
+    mount(undefined, <IntegrationsPage snapshot={SNAPSHOT} add="1" />);
+    expect(serviceBox(await screen.findByRole("region", { name: "Connect a service" })).value).toBe("");
+  });
+
+  it("makes an API card for a service that isn't listed, and goes to its settings", async () => {
+    const user = userEvent.setup();
+    const sent: { url: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/monitor") return Response.json(SNAPSHOT);
+        if ((init?.method ?? "GET") === "GET") return Response.json({});
+        sent.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
+        return url === "/api/widgets" ? Response.json(newInstance("api", "api-ab12cd34"), { status: 201 }) : Response.json({ ok: true });
+      })
+    );
+    mount();
+    await user.click(screen.getByRole("button", { name: "Connect a service" }));
+    const editor = editorOf("Connect a service");
+    await user.type(serviceBox(editor), "grocy");
+    expect(sent).toEqual([]);
+    await user.click(within(editor).getByRole("button", { name: "Show a figure from its API" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/boards?edit=api-ab12cd34"));
+    expect(sent[0]).toEqual({ url: "/api/widgets", body: { type: "api" } });
+    await waitFor(() => expect(sent.filter((s) => s.url === "/api/boards")).toHaveLength(1), { timeout: 2000 });
+    const board = (sent.find((s) => s.url === "/api/boards")!.body as { upsert: { layout: { sections: { widget: string; hidden?: boolean }[] } }[] }).upsert[0];
+    expect(board.layout.sections.at(-1)).toMatchObject({ widget: "api-ab12cd34", hidden: false });
+  });
+
+  it("asks before it leaves something typed for another service, and makes no card then", async () => {
+    const user = userEvent.setup();
+    mount();
+    await connectOne(user, "Portainer");
+    const editor = editorOf("Connect a service");
+    await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan");
+    await user.clear(serviceBox(editor));
+    await user.type(serviceBox(editor), "grocy");
+    await user.click(within(editor).getByRole("button", { name: "Show a figure from its API" }));
+    within(editor).getByRole("button", { name: "Keep editing" });
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/widgets")).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("adds the service chosen once it has an address", async () => {
+    const user = userEvent.setup();
+    mount();
+    await connectOne(user, "Portainer");
+    const editor = editorOf("Connect a service");
 
     // It needs an address before it can be connected, and nothing is sent
     // until Connect.
@@ -1324,12 +1433,12 @@ describe("Integrations: connecting (#586)", () => {
     const firstCard = document.querySelector("[data-card]")!;
     expect(editor.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Another service chosen, with nothing typed: Escape asks nothing.
-    await user.selectOptions(within(editor).getByLabelText<HTMLSelectElement>(/^Service/), "sonarr");
+    await choose(user, editor, "sonarr");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("region", { name: "Connect a service" })).toBeNull();
     expect(document.activeElement).toBe(button);
 
-    await user.click(button);
+    await connectOne(user, "sonarr");
     const again = editorOf("Connect a service");
     await user.type(within(again).getByLabelText("URL"), "https://sonarr.lan{Enter}");
     // Enter tried to connect: the form says what it still needs, or it's added.
@@ -1344,9 +1453,8 @@ describe("Integrations: connecting (#586)", () => {
     mount([nas], undefined, configSchema.parse({ apps: [{ id: "radarr", name: "Radarr", url: "https://radarr.example.com" }] }).apps);
     await user.click(screen.getByRole("button", { name: "Connect a service" }));
     const editor = editorOf("Connect a service");
-    const service = within(editor).getByLabelText<HTMLSelectElement>(/^Service/);
     const opens = () => within(editor).queryByRole("textbox", { name: /^Address to open/ });
-    await user.selectOptions(service, "sonarr");
+    await choose(user, editor, "sonarr");
     expect(opens()).toBeNull();
     await user.type(within(editor).getByLabelText("URL"), "http://sonarr:8989");
     await user.type(opens()!, "https://tv.example.com");
@@ -1357,7 +1465,7 @@ describe("Integrations: connecting (#586)", () => {
     await user.clear(opens()!);
     expect(opens()).toBeNull();
     // Radarr's app is where its Open leads.
-    await user.selectOptions(service, "radarr");
+    await choose(user, editor, "radarr");
     await user.clear(within(editor).getByLabelText("URL"));
     await user.type(within(editor).getByLabelText("URL"), "http://radarr:7878");
     expect(opens()).toBeNull();
@@ -1371,8 +1479,8 @@ describe("Integrations: connecting (#586)", () => {
     await user.click(screen.getByRole("button", { name: "Connect a service" }));
     const editor = editorOf("Connect a service");
     const opens = () => within(editor).queryByRole("textbox", { name: /^Address to open/ });
+    await choose(user, editor, "gotify");
     const url = within(editor).getByLabelText("URL");
-    await user.selectOptions(within(editor).getByLabelText<HTMLSelectElement>(/^Service/), "gotify");
     await user.type(url, "http://gotify");
     expect(opens()).toBeNull();
     await waitFor(() => expect(opens()).not.toBeNull(), { timeout: 2000 });
@@ -1404,12 +1512,12 @@ describe("Integrations: connecting (#586)", () => {
     mount();
     await user.click(screen.getByRole("button", { name: "Connect a service" }));
     const editor = editorOf("Connect a service");
-    const select = within(editor).getByLabelText<HTMLSelectElement>(/^Service/);
+    await choose(user, editor, "adguard");
     const first = within(editor).getByRole("link", { name: /^How to connect / });
-    expect(first.getAttribute("href")).toBe(`https://boostctrl.github.io/ctrlcenter/integrations/${select.value}/`);
+    expect(first.getAttribute("href")).toBe("https://boostctrl.github.io/ctrlcenter/integrations/adguard/");
 
     // It follows the picker: another service, another page.
-    await user.selectOptions(select, "sonarr");
+    await choose(user, editor, "sonarr");
     expect(within(editor).getByRole("link", { name: /^How to connect Sonarr\s*\(opens in a new tab\)$/ }).getAttribute("href")).toBe(
       "https://boostctrl.github.io/ctrlcenter/integrations/sonarr/"
     );
@@ -1471,26 +1579,13 @@ describe("Integrations: connecting (#586)", () => {
     expect(within(editor).getByRole("tabpanel").className).not.toMatch(/min-h-/);
   });
 
-  it("lists services by kind, the household last, and opens on the first not connected (#876)", async () => {
+  it("says how many of each are connected (#916)", async () => {
     const user = userEvent.setup();
     mount([integrationSchema.parse({ id: "adguard", type: "adguard", url: "http://adguard.lan" })], <IntegrationsPage snapshot={[]} />);
-    const rest = within(screen.getByRole("region", { name: "Not connected yet" })).getAllByRole("button");
-    expect(rest[0].textContent).toBe("+ Nginx Proxy Manager");
     await user.click(screen.getByRole("button", { name: "Connect a service" }));
-    const select = within(editorOf("Connect a service")).getByLabelText<HTMLSelectElement>(/^Service/);
-    expect(select.value).toBe("npm");
-    const groups = [...select.querySelectorAll("optgroup")];
-    expect(groups.map((g) => g.label)).toEqual(["Network", "Storage & Containers", "Smart home", "Media", "Downloads", "Household"]);
-    expect([...groups[2].querySelectorAll("option")].map((o) => o.value)).toEqual(["homeassistant"]);
-    expect([...groups[4].querySelectorAll("option")].map((o) => o.value)).toEqual(
-      expect.arrayContaining(["sonarr", "radarr", "qbittorrent", "gluetun", "prowlarr", "transmission", "deluge"])
-    );
-    expect([...groups[5].querySelectorAll("option")].map((o) => o.value)).toEqual(expect.arrayContaining(["mealie", "paperless"]));
-    // The row of the rest is in the same order.
-    const listed = [...select.querySelectorAll("option")].map((o) => `+ ${o.textContent}`);
-    expect(rest.map((b) => b.textContent)).toEqual(listed.filter((l) => !l.includes("connected)")));
-    // One connected says how many are (#916).
-    expect([...select.querySelectorAll("option")].find((o) => o.value === "adguard")?.textContent).toBe("AdGuard Home (1 connected)");
+    const editor = within(editorOf("Connect a service"));
+    expect(editor.getByRole("option", { name: "AdGuard Home DNS filtering · 1 connected" })).toBeTruthy();
+    expect(editor.getByRole("option", { name: "Pi-hole Network ad blocking" })).toBeTruthy();
   });
 
   it("gives a second one of a type an id of its own", async () => {
@@ -1498,7 +1593,7 @@ describe("Integrations: connecting (#586)", () => {
     mount([integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://sonarr.lan" })], <IntegrationsPage snapshot={[]} />);
     await user.click(screen.getByRole("button", { name: "Connect a service" }));
     const editor = editorOf("Connect a service");
-    await user.selectOptions(within(editor).getByLabelText(/^Service/), "sonarr");
+    await choose(user, editor, "sonarr");
     await user.type(within(editor).getByLabelText("URL"), "http://sonarr-4k.lan");
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(saves).toHaveLength(1));
@@ -1527,7 +1622,7 @@ describe("Integrations: connecting a service found on a server (#543)", () => {
     );
     mount(undefined, <IntegrationsPage snapshot={SNAPSHOT} connect={radarr} />);
     const editor = await screen.findByRole("region", { name: "Connect a service" });
-    expect(within(editor).getByLabelText<HTMLSelectElement>(/^Service/).value).toBe("radarr");
+    expect(serviceBox(editor).value).toBe("Radarr");
     expect(within(editor).getByLabelText<HTMLInputElement>("URL").value).toBe("http://docker.lan:7878");
 
     // Without the key, the check says why, and nothing is saved.
@@ -1577,7 +1672,7 @@ describe("Integrations: connecting a service found on a server (#543)", () => {
     mount([sonarr, nas, first]);
     await user.click(screen.getByRole("button", { name: "Connect a service" }));
     const editor = editorOf("Connect a service");
-    await user.selectOptions(within(editor).getByLabelText<HTMLSelectElement>(/^Service/), "portainer");
+    await choose(user, editor, "portainer");
     await user.type(within(editor).getByLabelText("URL"), "https://two.lan:9443");
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
     await screen.findByText("Portainer 2 added");
@@ -1586,7 +1681,7 @@ describe("Integrations: connecting a service found on a server (#543)", () => {
   it("checks nothing first for one started by hand with no key", async () => {
     const user = userEvent.setup();
     mount();
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await connectOne(user, "Portainer");
     const editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
@@ -1615,7 +1710,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     });
   };
   const fillIn = async (user: ReturnType<typeof userEvent.setup>, key: string) => {
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await connectOne(user, "Portainer");
     const editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
     await user.type(within(editor).getByLabelText(/^API key/), key);
@@ -1632,7 +1727,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     );
     mount(fifty);
     // Said as the form opens (Mealie's try-out, #1116), not once it's filled in.
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await connectOne(user, "Portainer");
     within(editorOf("Connect a service")).getByText(INTEGRATIONS_FULL);
     await user.click(within(editorOf("Connect a service")).getByRole("button", { name: "Cancel" }));
     const editor = await fillIn(user, "key");
@@ -1678,7 +1773,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
   it("is headed by the name typed, once there is one (#1099)", async () => {
     const user = userEvent.setup();
     mount();
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await connectOne(user, "Portainer");
     const editor = editorOf("Connect a service");
     expect(within(editor).getByText("New Portainer")).toBeTruthy();
     await user.type(within(editor).getByLabelText("Name"), "Docker host");
@@ -1710,7 +1805,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     const user = userEvent.setup();
     answering((b) => (b.apiKey === "typo" ? { ok: false, error: "Invalid token: make a long-lived access token" } : { ok: true }));
     mount();
-    await user.click(screen.getByRole("button", { name: "+ Home Assistant" }));
+    await connectOne(user, "Home Assistant");
     const editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("URL"), "http://ha.lan:8123");
     await user.type(within(editor).getByLabelText(/^Access token/), "typo");
@@ -1738,7 +1833,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     let set = false;
     answering(() => (set ? { ok: true, detail: "Portainer 2.27" } : { ok: false, error: "Invalid API key" }));
     mount();
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await connectOne(user, "Portainer");
     const editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
     await user.type(within(editor).getByLabelText(/^API key/), "newkey");
@@ -1774,7 +1869,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
       return old(url, init);
     });
     mount();
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await connectOne(user, "Portainer");
     const editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
     const field = within(editor).getByLabelText(/^API key/);
@@ -1807,7 +1902,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     let taken = true;
     answering(() => (taken ? { ok: true, detail: "Portainer 2.27" } : { ok: false, error: "Invalid API key" }));
     mount();
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await connectOne(user, "Portainer");
     const editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
     await user.type(within(editor).getByLabelText(/^API key/), "key");
@@ -1824,7 +1919,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     const user = userEvent.setup();
     answering(() => ({ ok: false, error: "Invalid API key" }));
     mount();
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await connectOne(user, "Portainer");
     const editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
     await user.type(within(editor).getByLabelText(/^API key/), "${{PORTAINER_KEY}");
@@ -1908,7 +2003,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     const user = userEvent.setup();
     answering((b) => (b.apiKey === "odd" ? { ok: false, error: "HTTP 500" } : { ok: true }));
     mount();
-    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    await connectOne(user, "Portainer");
     let editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("Name"), "Portainer Lab");
     await user.type(within(editor).getByLabelText("URL"), "https://lab.lan:9443");
@@ -1920,7 +2015,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     // (#1138).
     await user.click(screen.getByRole("button", { name: "Connect a service" }));
     editor = editorOf("Connect a service");
-    await user.selectOptions(within(editor).getByLabelText(/^Service/), "portainer");
+    await choose(user, editor, "portainer");
     await user.type(within(editor).getByLabelText("URL"), "https://odd.lan:9443");
     await user.type(within(editor).getByLabelText(/^API key/), "odd");
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
@@ -1934,7 +2029,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     mount();
     await user.click(screen.getByRole("button", { name: "Connect a service" }));
     const editor = editorOf("Connect a service");
-    await user.selectOptions(within(editor).getByLabelText(/^Service/), "freshrss");
+    await choose(user, editor, "freshrss");
     expect(within(editor).getByLabelText("API password")).toBeTruthy();
     expect(within(editor).queryByLabelText("Password")).toBeNull();
   });
@@ -1943,7 +2038,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     const user = userEvent.setup();
     answering(() => ({ ok: false, error: "Login failed" }));
     mount();
-    await user.click(screen.getByRole("button", { name: "+ qBittorrent" }));
+    await connectOne(user, "qBittorrent");
     const editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("WebUI URL"), "http://qb.lan:8080");
     await user.type(within(editor).getByLabelText("Username"), "admin");

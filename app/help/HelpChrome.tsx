@@ -5,8 +5,6 @@ import Link from "next/link";
 import { DOCS, ISSUES } from "@/lib/docs-site";
 import { HELP_GROUPS, helpHref, visibleTopics } from "@/lib/help-topics";
 
-export { ISSUES };
-
 // A plain form: the results are the landing page's, rendered on the
 // server, so it works without a script and the address can be shared.
 // The search box lives in its own client file, to narrow as it's typed in.

@@ -8,6 +8,7 @@
 import { ADMIN_PAGES, adminPage, integrationPath, type AdminPageId } from "./admin-nav";
 import { CARD_TARGETS } from "./card-search";
 import { settingsCardId } from "./nav";
+import { SERVICE_NAMES, serviceNamed } from "./services/find";
 import { integrationLabels, SERVICE_META, type ServiceId } from "./services/ids";
 import { CHANNEL_LABELS } from "./alert-channels";
 import type { ChannelType } from "./schema/alerts";
@@ -50,6 +51,9 @@ const STATUS = "Status page";
 // address, for something to add, opens its form rather than the list (#735).
 type Row = [label: string, page: AdminPageId | "account" | "status", card?: string | null, words?: string, query?: string];
 const ADD = "add=1";
+// Found by the name of any service it connects (#1505), and then with that one
+// chosen (jumpHref).
+const CONNECT = "Connect a service";
 // Said once for the page, until there's a channel to open them on.
 const QUIET_HOURS = "Quiet hours";
 const QUIET = "quiet:";
@@ -71,10 +75,10 @@ const SETTINGS: Row[] = [
   ["Uptime check interval", "checks", "Status checks", "how often poll frequency"],
   ["Default status range", "checks", "Status checks", "status page history days"],
   [
-    "Connect a service",
+    CONNECT,
     "integrations",
     null,
-    "add integration sonarr radarr plex qbittorrent portainer docker socket proxy containers truenas unraid nas array parity proxmox pve hypervisor virtual machines vm lxc cluster home assistant homeassistant smart home entities automations repairs adguard unifi seerr tautulli jellyfin gluetun vpn nginx proxy manager npm reverse proxy api key",
+    `add new integration ${SERVICE_NAMES} socket proxy containers nas array parity pve hypervisor virtual machines vm lxc cluster smart home entities automations repairs vpn reverse proxy api key`,
     ADD,
   ],
   ["Order of the services", "integrations", null, "reorder move drag integration cards arrange sort"],
@@ -395,6 +399,8 @@ export function jumpMatches(query: string, targets: JumpTarget[] = JUMP_TARGETS)
 // names, when it names one (#875). The words that name the target don't
 // count, so a channel called "Phone token" is no search for its token.
 export function jumpHref(t: JumpTarget, query: string): string {
+  const service = t.label === CONNECT ? serviceNamed(query) : null;
+  if (service) return `${adminPage("integrations").href}?add=${service}`;
   const on = fieldFor(t, query);
   return on ? `${t.href}&${on.section ? "section" : "field"}=${on.id}` : t.href;
 }
@@ -431,6 +437,9 @@ export function searchJump(query: string, limit = 8, targets: JumpTarget[] = JUM
 // "in" of "sonarr in" doesn't make "Inbound" say why it came up. An editor
 // that opens on a field or a part of itself names it (#1364): "API key".
 export function jumpWhy(t: JumpTarget, query: string): string | undefined {
+  // Which one it opens on.
+  const service = t.label === CONNECT ? serviceNamed(query) : null;
+  if (service) return SERVICE_META[service].label;
   if (!t.about) return fieldFor(t, query)?.label;
   const label = ` ${fold(t.label)}`;
   return fold(query).split(" ").some((w) => w.length > 2 && label.includes(` ${w}`)) ? undefined : t.about;

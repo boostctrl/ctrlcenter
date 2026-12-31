@@ -570,7 +570,20 @@ async function adminPhase(scheme, run) {
     });
     await run(ctx, "/admin/integrations", `admin-integrations-new-${scheme}`, async (page) => {
       await page.getByRole("button", { name: "Connect a service", exact: true }).click();
-      await page.getByRole("region", { name: "Connect a service" }).waitFor({ timeout: 5_000 });
+      await page.getByRole("listbox", { name: "Services" }).waitFor({ timeout: 5_000 });
+    });
+    // Its box (#1505), narrowed to one that Enter would take; with nothing
+    // found; and with a service chosen.
+    await run(ctx, "/admin/integrations?add=1", `admin-integrations-find-${scheme}`, async (page) => {
+      await page.getByRole("combobox", { name: "Service" }).fill("media server");
+      await page.getByRole("option", { name: /^Jellyfin/ }).waitFor({ timeout: 5_000 });
+    });
+    await run(ctx, "/admin/integrations?add=1", `admin-integrations-none-${scheme}`, async (page) => {
+      await page.getByRole("combobox", { name: "Service" }).fill("Grocy");
+      await page.getByRole("link", { name: /^Ask for it/ }).waitFor({ timeout: 5_000 });
+    });
+    await run(ctx, "/admin/integrations?add=jellyfin", `admin-integrations-chosen-${scheme}`, async (page) => {
+      await page.getByRole("region", { name: "Connect a service" }).getByLabel("URL").waitFor({ timeout: 5_000 });
     });
     // The Themes gallery with a tile's editor open (#587), at two of its
     // sections, and a new theme's blank one.

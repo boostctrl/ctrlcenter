@@ -691,6 +691,16 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
         seed.current = opts.current.initialAdd ?? null;
         dispatch({ type: "leave", leave: { to: "open", target: { kind: "new" } } });
       } else if (asked.has("add")) {
+        // One with nothing typed in it yet starts from what the link brings:
+        // the service a search named (#1505).
+        const from = opts.current.initialAdd?.seed;
+        if (from && !stateRef.current.dirty) {
+          draftRef.current = from;
+          savedDraft.current = from;
+          savedKey.current = keyOf(from);
+          setDraft(from);
+          dispatch({ type: "edited", dirty: false, invalid: null });
+        }
         after.current = { reveal: true, focusEditor: true };
         setDraws((n) => n + 1);
         syncUrl(open);
@@ -698,6 +708,8 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
     };
     const frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
+    // keyOf is stable in effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address, dispatch, syncUrl]);
 
   // A link to the one that's open, whose address is this page's already.

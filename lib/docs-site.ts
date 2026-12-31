@@ -20,3 +20,13 @@ export const integrationDoc = (id: string) => `${DOCS}integrations/${id}/`;
 // for already filled in (#915).
 export const ISSUES = "https://github.com/boostctrl/ctrlcenter/issues";
 export const bugReportHref = (version: string) => `${ISSUES}/new?${new URLSearchParams({ template: "bug.yml", version })}`;
+// And its form for something to add. For a service that isn't in the list
+// (#1505), with its name as typed, and nothing else: what could be an address,
+// a key or more than a name is left for them to write.
+export const FEATURE_FORM = `${ISSUES}/new?template=feature.yml`;
+const NAME = /^[\p{L}\p{N}][\p{L}\p{N} '’&+-]{1,39}$/u;
+const KEY = /\p{L}\d+\p{L}+\d|\d{4}|[\p{L}\p{N}]{24}/u;
+export const askForServiceHref = (typed: string) => {
+  const name = typed.trim();
+  return NAME.test(name) && !KEY.test(name) ? `${FEATURE_FORM}&${new URLSearchParams({ title: `Integration: ${name}` })}` : FEATURE_FORM;
+};

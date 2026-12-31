@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { SERVICE_META } from "./services/ids";
+import { SERVICE_IDS, SERVICE_META } from "./services/ids";
 import { JUMP_TARGETS, jumpMatches, jumpWhy, ownTargets, searchJump, jumpHref } from "./admin-search";
 import { ADMIN_PAGES, adminPageAt } from "./admin-nav";
 
@@ -282,7 +282,35 @@ describe("why a page was found", () => {
   });
 
   it("is never said of a setting, whose other words aren't a sentence", () => {
-    const connect = page("sonarr", "Connect a service");
-    expect(jumpWhy(connect, "sonarr")).toBeUndefined();
+    const connect = page("sonarr api", "Connect a service");
+    expect(jumpWhy(connect, "sonarr api")).toBeUndefined();
+  });
+});
+
+// #1505: only the services someone had thought to write down found it, Grocy's
+// neighbours in the list among those that didn't.
+describe("Connect a service by the name of one", () => {
+  const connect = (query: string) => jumpMatches(query).slice(0, 6).find((t) => t.label === "Connect a service");
+
+  it("is found for every service in the list, and opens with it chosen", () => {
+    for (const id of SERVICE_IDS) {
+      const { label } = SERVICE_META[id];
+      const found = connect(label);
+      expect(found, label).toBeDefined();
+      expect(jumpHref(found!, label), label).toBe(`/admin/integrations?add=${id}`);
+      expect(jumpWhy(found!, label), label).toBe(label);
+    }
+  });
+
+  it("is found as a name is typed, and then opens with none chosen", () => {
+    for (const typed of ["jelly", "vaultw", "whats up docker", "pi hole"]) expect(Boolean(connect(typed)), typed).toBe(typed !== "vaultw");
+    expect(jumpHref(connect("jelly")!, "jelly")).toBe("/admin/integrations?add=1");
+    expect(jumpHref(connect("connect a service")!, "connect a service")).toBe("/admin/integrations?add=1");
+    expect(jumpHref(connect("pi hole")!, "pi hole")).toBe("/admin/integrations?add=pihole");
+  });
+
+  it("comes after one that's connected already", () => {
+    const own = ownTargets({ integrations: [{ id: "sonarr", type: "sonarr", name: "" }], channels: [] });
+    expect(jumpMatches("sonarr", [...JUMP_TARGETS, ...own])[0].href).toBe("/admin/integrations/sonarr");
   });
 });

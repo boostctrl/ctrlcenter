@@ -21,6 +21,11 @@ in `listed`.
 documentation can't hide in both its definition and its sample data. Its
 page says what it was checked against, or that it hasn't been.
 
+*Connect a service* finds it by its name and by the words of its group,
+tagline and intro (`lib/services/find.ts`). Try what somebody would type who
+doesn't know its name; a word they'd plainly use that finds nothing goes in
+`ALSO` there.
+
 ## A service that runs in a container
 
 1. Start Docker. In the cloud it's installed but not running:

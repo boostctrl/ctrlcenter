@@ -712,7 +712,7 @@ export default function CommandDeck({
         .filter(Boolean)
         .join(" · ")
     : connected === 0
-      ? "Add one below to get started."
+      ? "Connect a service to get started."
       : `${connected} of ${snapshot.length} integrations connected`;
   const trends = useTrends(snapshot);
   const { timezone } = useViewerZone();
