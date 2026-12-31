@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { ACCOUNT_MARK_KEY } from "@/lib/account-prefs-keys";
-import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
 import { PrefsProvider, useLookPrefs, type DefaultTheme } from "@/components/PrefsProvider";
@@ -1778,7 +1779,7 @@ describe("ThemeBuilder: what a code brings and doesn't", () => {
     await paste(user, code({}));
     all.unmount();
     const themed = show();
-    screen.getByText(/ is off on this site\. “Reef”, which you had on, is kept, and comes back if that's on again\.$/);
+    screen.getByText(/ is off on this site\. “Reef”, which you had on, stays among your themes for when that's on again\.$/);
     await user.click(screen.getByRole("button", { name: /^Ledger/ }));
     screen.getByText(/Making one of your own is off on this site\.$/);
     themed.unmount();
@@ -1879,7 +1880,7 @@ describe("ThemeBuilder: a look that waits under Themes only (#1371)", () => {
     show("packs");
     screen.getByText(/ is off on this site\. Your Bloom with changes is kept, and comes back if that's on again\.$/);
     await user.click(button("Use the site's theme"));
-    expect(asked()).toContain("Your Bloom with changes is kept until making your own is on again. This lets it go for good.");
+    expect(asked()).toContain("Your look, Bloom with changes, will be gone for good, even if making your own is on again.");
     await answer(user, "Cancel");
     expect(kept()).toBe(was);
     await user.click(button("Use the site's theme"));
@@ -1897,7 +1898,7 @@ describe("ThemeBuilder: a look that waits under Themes only (#1371)", () => {
     const lights = light();
     const packs = show("packs");
     await user.click(button(/^Ledger/));
-    expect(asked()).toContain("Your Bloom with changes in dark is kept until making your own is on again. This lets it go for good.");
+    expect(asked()).toContain("Your dark look, Bloom with changes, will be gone for good, even if making your own is on again. Your light look is still kept.");
     await answer(user, "Cancel");
     expect(kept()).toBe(was);
     await user.click(button(/^Ledger/));
@@ -1911,7 +1912,8 @@ describe("ThemeBuilder: a look that waits under Themes only (#1371)", () => {
     await user.click(look("light"));
     screen.getByText(/Your Bloom with changes is kept, and comes back if that's on again\.$/);
     await user.click(button("Use the site's theme"));
-    expect(asked()).toContain("Your Bloom with changes in light is kept until");
+    expect(asked()).toContain("Your light look, Bloom with changes, will be gone for good, even if making your own is on again.");
+    expect(asked()).not.toContain("dark look");
     await answer(user, "Cancel");
     packs.unmount();
     // And is there once it's theirs to have.
@@ -1928,7 +1930,7 @@ describe("ThemeBuilder: a look that waits under Themes only (#1371)", () => {
     await user.click(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: "Lagoon" }));
     all.unmount();
     const here = show("packs");
-    screen.getByText(/“Lagoon”, which you had on, is kept, and comes back if that's on again\.$/);
+    screen.getByText(/“Lagoon”, which you had on, stays among your themes for when that's on again\.$/);
     await user.click(button("Use the site's theme"));
     expect(asked()).not.toContain("Lagoon");
     await answer(user, "Cancel");
@@ -1936,10 +1938,154 @@ describe("ThemeBuilder: a look that waits under Themes only (#1371)", () => {
     localStorage.removeItem(THEMES_KEY);
     show("packs");
     await user.click(button("Use the site's theme"));
-    expect(asked()).toContain("“Lagoon”, which you had on, is kept until making your own is on again. This lets it go here: it's saved in another browser, not this one.");
+    expect(asked()).toContain("Your look, “Lagoon”, will be gone from here: it's saved in another browser, not in this one.");
     await answer(user, "Cancel");
     await user.click(button(/^Ledger/));
-    expect(asked()).toContain("“Lagoon”, which you had on in dark, is kept until");
+    expect(asked()).toContain("Your dark look, “Lagoon”, will be gone from here: it's saved in another browser, not in this one. Your light look is still kept.");
+  });
+
+  // Look said "Your Mariana in Claret colors is kept", and a press on Tide took
+  // it unasked: what's said and what's asked went by a rule each.
+  describe("asks about just what it says is kept", () => {
+    type Look = ReturnType<typeof useLookPrefs>;
+    type User = ReturnType<typeof userEvent.setup>;
+    type Make = (change: (how: (look: Look) => void) => void, user: User) => Promise<void> | void;
+    const all = async (user: User, make: Make) => {
+      let now!: Look;
+      const Now = () => {
+        const look = useLookPrefs();
+        useEffect(() => {
+          now = look;
+        });
+        return null;
+      };
+      const page = render(
+        <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} packs={THEME_PACKS}>
+          <ConfirmProvider>
+            <ThemeBuilder packs={THEME_PACKS} policy="all" />
+            <Now />
+          </ConfirmProvider>
+        </PrefsProvider>
+      );
+      await make((how) => act(() => how(now)), user);
+      page.unmount();
+    };
+    const mariana = THEME_PACKS.find((p) => p.name === "Mariana")!;
+    const claret = async (user: User, name: string) => {
+      await user.click(button(`Edit ${name}`));
+      await user.click(button("Claret"));
+      await user.click(button("Close the editor"));
+    };
+    const mine = { ...SAVED, name: "Reef" } as unknown as CustomTheme;
+    const link = async (user: User) => {
+      act(() => {
+        window.location.hash = `#theme=${encodeThemeCode(mine)}`;
+      });
+      await screen.findByRole("alertdialog");
+      await answer(user, "Apply and save");
+    };
+    // What's made while everything is theirs to change, and what each look goes
+    // by then: null where nothing of it is said to be kept.
+    const cases: [string, Make, { dark: string | null; light: string | null }][] = [
+      ["a site theme as it is", (change) => change((l) => l.applyPack(mariana, "dark")), { dark: null, light: null }],
+      [
+        "a site theme in a palette's colors, which the site's look in light got too",
+        async (_, user) => {
+          await user.click(button(/^Mariana/));
+          await claret(user, "Mariana");
+        },
+        { dark: "Mariana in Claret colors", light: "the site's look in Claret colors" },
+      ],
+      [
+        "a font for light alone, over a site theme",
+        (change) =>
+          change((l) => {
+            l.applyPack(mariana, "light");
+            l.setFont("lora", "light");
+          }),
+        { dark: null, light: "Mariana with changes" },
+      ],
+      [
+        "a wallpaper for dark alone, over a site theme",
+        (change) =>
+          change((l) => {
+            l.applyPack(mariana, "dark");
+            l.setWallpaper({ src: "/patterns/linen.svg", blur: 0, dim: 0, fit: "cover" }, "dark");
+          }),
+        { dark: "Mariana with changes", light: null },
+      ],
+      ["a font over the site's own look", (change) => change((l) => l.setFont("lora", "dark")), { dark: "", light: null }],
+      [
+        "a new theme that wasn't saved",
+        (change) =>
+          change((l) => {
+            l.applyPack(blankTheme(""), "dark", true);
+            l.setBaseColors("#123456", "#ffffff", true);
+          }),
+        { dark: "", light: null },
+      ],
+      ["what a link brought", (_, user) => link(user), { dark: null, light: null }],
+      [
+        "what a link brought, in a palette's colors",
+        async (_, user) => {
+          await link(user);
+          await claret(user, "Reef");
+        },
+        { dark: "Reef in Claret colors", light: "Reef in Claret colors" },
+      ],
+      [
+        "what a link brought, once it's deleted from your themes",
+        async (change, user) => {
+          await link(user);
+          change((l) => l.deleteNamedTheme(l.customThemes[0].id));
+        },
+        { dark: "", light: "" },
+      ],
+    ];
+    const said = () => screen.getByText(/Making one of your own is off on this site\./).textContent!.split("off on this site.")[1].trim();
+    const keptAs = (name: string | null) =>
+      name === null ? null : `${name === "" ? "The look you made" : name.startsWith("the site's") ? name.replace(/^t/, "T") : `Your ${name}`} is kept, and comes back if that's on again.`;
+    const goes = (mode: string, name: string) => `${name ? `Your ${mode} look, ${name},` : `The ${mode} look you made`} will be gone for good, even if making your own is on again.`;
+
+    it.each(cases)("%s", async (_, make, is) => {
+      const user = userEvent.setup();
+      await all(user, make);
+      const stored = Object.entries(localStorage);
+      for (const [mode, other] of [["dark", "light"], ["light", "dark"]] as const) {
+        localStorage.clear();
+        for (const [key, value] of stored) localStorage.setItem(key, value);
+        const page = show("packs");
+        await user.click(look(other));
+        const others = said();
+        await user.click(look(mode));
+        if (is[mode] !== null) expect(said()).toBe(keptAs(is[mode]));
+        else expect(said()).not.toContain("is kept");
+        const asks = said().includes("is kept");
+        await user.click(button(/^Ledger/));
+        expect(asked() !== null).toBe(asks);
+        if (asks) {
+          expect(asked()).toContain(`${goes(mode, is[mode]!)} Your ${other} look ${is[other] === null ? "stays as it is" : "is still kept"}.`);
+          await answer(user, "Use it");
+        }
+        await waitFor(() => expect(said()).toBe(""));
+        // The other look's, by itself.
+        await user.click(look(other));
+        expect(said()).toBe(others);
+        await user.click(button("Use the site's theme"));
+        if (is[other] === null) expect(asked()).not.toContain("gone for good");
+        else expect(asked()).toContain(goes(other, is[other]!));
+        await answer(user, "Cancel");
+        page.unmount();
+      }
+    });
+
+    it("says both looks go where both do, each by its name", async () => {
+      const user = userEvent.setup();
+      await all(user, cases[1][1]);
+      show("packs");
+      await user.click(button("Use the site's theme"));
+      expect(asked()).toContain("Your dark look, Mariana in Claret colors, and your light look, the site's look in Claret colors, will be gone for good, even if making your own is on again.");
+    });
   });
 
   // Colors are stored for both looks at once, the other's being the site's.
