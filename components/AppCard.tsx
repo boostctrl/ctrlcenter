@@ -3,6 +3,7 @@
 import IconTile from "./IconTile";
 import AppFigures from "./AppFigures";
 import { PinStar } from "./PinStar";
+import { StatusLink } from "./StateWord";
 import { TileMark } from "./StatusProvider";
 import { useAppState } from "./useAppState";
 import { stateCard } from "@/lib/status-style";
@@ -83,7 +84,6 @@ export default function AppCard({
           </svg>
         </button>
       )}
-      {mark && <TileMark mark={mark} />}
       <IconTile
         icon={app.icon}
         name={app.name}
@@ -113,10 +113,18 @@ export default function AppCard({
         </a>
         {/* On a phone too, smaller and on one line (#819: "Photos" was
             left off a phone's tile, and Immich was found only by searching). */}
-        {(why || app.subtitle) && (
-          <p className={`truncate text-sm type-wrap on-phone:text-xs ${why && mark?.state === "down" ? "text-status-down" : "text-ink-55"}`}>{why ?? app.subtitle}</p>
+        {why && mark?.state === "down" ? (
+          <p className="text-sm on-phone:text-xs">
+            <StatusLink of={app} className="relative text-status-down underline decoration-current/40 underline-offset-2">
+              {why}
+            </StatusLink>
+          </p>
+        ) : (
+          (why || app.subtitle) && <p className="truncate text-sm text-ink-55 type-wrap on-phone:text-xs">{why ?? app.subtitle}</p>
         )}
       </div>
+      {/* After the name, whose link is the card's first. */}
+      {mark && <TileMark mark={mark} of={app} />}
       {/* Nothing to pin in a read-only View as (#786), but its room is kept,
           so a name wraps there where it does for them (#1206). */}
       {!hidden && locked && (

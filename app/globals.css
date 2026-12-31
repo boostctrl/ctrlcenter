@@ -2054,6 +2054,10 @@
 .widget-tiles[data-overflow] .state-word-tag {
   transform: translateY(0.125rem);
 }
+/* One that leads to the app's status page (#1535). */
+a.state-word-tag {
+  pointer-events: auto;
+}
 /* With neither fill nor border there's no edge for it to sit on: over the
    start of the app's name, in the room above it. */
 .card-look.look-fill-none.look-borderless .glass-card:not(.state-border, .state-glow) > .state-word-tag {

@@ -226,8 +226,9 @@ export function useAppMark(id: string): AppMark | null {
 // takes (stateCard) and the ring around its icon (StateRing). A dot has its
 // own corner. The others take none: anything but up has its word on the
 // card's edge, as every state does in the pill style, and the tile says the
-// rest under a pointer.
-export function TileMark({ mark }: { mark: AppMark }) {
+// rest under a pointer. `of`: the app, for the word of one that's down to
+// lead to its status page.
+export function TileMark({ mark, of }: { mark: AppMark; of?: { id: string; name: string } }) {
   const { style, state, word, label, title } = mark;
   if (style === "dot")
     return (
@@ -241,7 +242,7 @@ export function TileMark({ mark }: { mark: AppMark }) {
   return (
     <>
       <span role="img" aria-label={label} className="sr-only" />
-      {(style === "pill" || state !== "up") && <StateWord state={state} word={word} tag />}
+      {(style === "pill" || state !== "up") && <StateWord state={state} word={word} tag of={state === "down" ? of : undefined} />}
     </>
   );
 }

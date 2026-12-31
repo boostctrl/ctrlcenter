@@ -119,6 +119,27 @@ describe("an app card's status", () => {
     }
   });
 
+  // #1535: a tap on it opened an address that didn't answer.
+  it("leads to the app's status page from the word Down, beside the app's own link", () => {
+    const links = () => screen.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
+    const own = ["Plex", app.url];
+    const status = ["Down: Plex\u2019s status", "/status/plex"];
+    for (const style of BOARD_STATUS_STYLES) {
+      mark = down(style);
+      const { unmount } = render(<AppCard app={app} />);
+      expect(links(), style).toEqual([own, status]);
+      unmount();
+      mark = { ...down(style), state: "maintenance" };
+      const planned = render(<AppCard app={app} />);
+      expect(links(), style).toEqual([own]);
+      planned.unmount();
+    }
+    // A phone's favorite has the word under its name (and its icon's letter).
+    mark = down("dot");
+    render(<PhoneFavorites apps={[app]} showTitle />);
+    expect(links()).toEqual([["PPlex Down, Not responding", app.url], status]);
+  });
+
   it("says Up in the pill alone, and nothing of an app that isn't checked", () => {
     for (const style of BOARD_STATUS_STYLES) {
       mark = { style, state: "up", label: "Working", title: "Working · HTTP 200 · 20ms" };
@@ -252,13 +273,14 @@ describe("what a favorite says of how an app is", () => {
   const amber = { word: "Worth a look", title: "Plex: 1 error · 1 download stuck", why: "1 error · 1 download stuck" };
   const phone = (service?: object) => {
     const { container, unmount } = render(<PhoneFavorites apps={[app]} services={service ? { plex: { figures: [], mark: service } as never } : {}} showTitle />);
-    const link = within(container).getByRole("link");
+    const link = within(container).getAllByRole("link")[0];
     const out = { said: link.lastElementChild!.textContent, dot: /border-status-down|bg-status-[a-z-]+(?!\/)/.exec(link.querySelector(".app-dot > :last-child")?.className ?? "")?.[0], ring: link.querySelectorAll(".state-ring").length };
     unmount();
     return out;
   };
   const card = (service?: object) => {
     const { container, unmount } = render(<AppCard app={app} figures={false} service={service ? ({ figures: [], mark: service } as never) : undefined} />);
+    container.querySelector("p .sr-only")?.remove();
     const said = container.querySelector("p")!.textContent;
     unmount();
     return said;

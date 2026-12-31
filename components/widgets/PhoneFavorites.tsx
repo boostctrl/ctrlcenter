@@ -8,6 +8,7 @@ import { PinStar } from "../PinStar";
 import { useEditMode } from "../EditMode";
 import { useInSection } from "../SectionTitle";
 import { pressAway } from "../handFocus";
+import { StatusLink } from "../StateWord";
 import { TileMark } from "../StatusProvider";
 import { useAppLink } from "../useAppLink";
 import { useAppState } from "../useAppState";
@@ -64,34 +65,43 @@ export default function PhoneFavorites({ apps, services = {}, showTitle }: { app
 
 // One of them: its icon with how it is at its corner, its name, and under it
 // what's wrong, in the words its card has on a larger screen (#1486: an app
-// that was down looked like any other).
+// that was down looked like any other). Down leads to its status page, as on
+// the card (#1535).
 function Favorite({ app, service }: { app: PublicApp; service?: AppFiguresRead }) {
   const link = useAppLink();
   const { mark, says, theirs } = useAppState(app.id, service);
   const ring = mark?.style === "ring";
+  const down = mark?.state === "down" ? says : null;
   return (
-    <a href={app.url} {...link} className="flex flex-col items-center gap-1.5 rounded-xl pt-1.5 text-center text-xs font-semibold text-ink-90">
-      <span className="relative" aria-hidden>
-        {/* No wider than its column on the narrowest phone. */}
-        <IconTile
-          icon={app.icon}
-          name={app.name}
-          className={`[--glyph:30px] [--tile-max:21vw] [--tile-radius:1rem] [--tile:calc(var(--spacing)*14)] ${ring ? `state-ring state-is-${mark.state}` : ""}`}
-        />
-        {/* An icon has no edge for the other styles' (rowStyle): they have the
-            dot. */}
-        {mark && !ring && <TileMark mark={{ ...mark, style: "dot" }} />}
-      </span>
-      <span className="w-full">
-        {/* "Home Assist…" on one line (#1102). */}
-        <span className={`on-page-plain w-full ${nameLines(app.name)}`}>{app.name}</span>{" "}
-        {/* A line of its room is kept, so nothing under it moves as a check
-            says an app is down. */}
-        <span className={`on-page line-clamp-4 min-h-3.5 text-[11px] leading-3.5 ${mark?.state === "down" ? "text-status-down" : "font-normal text-ink-70"}`}>{says && <Reason says={says} />}</span>
-        {/* The check's own words, after the state's. */}
-        {mark && !theirs && <span className="sr-only">{says ? `, ${mark.label}` : mark.label}</span>}
-      </span>
-    </a>
+    <>
+      <a href={app.url} {...link} className="flex flex-col items-center gap-1.5 rounded-xl pt-1.5 text-center text-xs font-semibold text-ink-90">
+        <span className="relative" aria-hidden>
+          {/* No wider than its column on the narrowest phone. */}
+          <IconTile
+            icon={app.icon}
+            name={app.name}
+            className={`[--glyph:30px] [--tile-max:21vw] [--tile-radius:1rem] [--tile:calc(var(--spacing)*14)] ${ring ? `state-ring state-is-${mark.state}` : ""}`}
+          />
+          {/* An icon has no edge for the other styles' (rowStyle): they have the
+              dot. */}
+          {mark && !ring && <TileMark mark={{ ...mark, style: "dot" }} />}
+        </span>
+        <span className="w-full">
+          {/* "Home Assist…" on one line (#1102). */}
+          <span className={`on-page-plain w-full ${nameLines(app.name)}`}>{app.name}</span>{" "}
+          {/* A line of its room is kept, so nothing under it moves as a check
+              says an app is down. */}
+          {!down && <span className="on-page line-clamp-4 min-h-3.5 text-[11px] leading-3.5 font-normal text-ink-70">{says && <Reason says={says} />}</span>}
+          {/* The check's own words, after the state's. */}
+          {mark && !theirs && <span className="sr-only">{says ? `${down ?? ""}, ${mark.label}` : mark.label}</span>}
+        </span>
+      </a>
+      {down && (
+        <StatusLink of={app} className="on-page relative mx-auto block w-fit text-[11px] leading-3.5 font-semibold text-status-down underline decoration-current/40 underline-offset-2">
+          {down}
+        </StatusLink>
+      )}
+    </>
   );
 }
 
