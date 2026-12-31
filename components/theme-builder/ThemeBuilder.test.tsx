@@ -2084,7 +2084,10 @@ describe("ThemeBuilder: a look that waits under Themes only (#1371)", () => {
       await all(user, cases[1][1]);
       show("packs");
       await user.click(button("Use the site's theme"));
-      expect(asked()).toContain("Your dark look, Mariana in Claret colors, and your light look, the site's look in Claret colors, will be gone for good, even if making your own is on again.");
+      // Not under a list of what can't be changed here anyway.
+      within(screen.getByRole("alertdialog")).getByText(
+        "Dark and light both go back to the site's theme. Your dark look, Mariana in Claret colors, and your light look, the site's look in Claret colors, will be gone for good, even if making your own is on again."
+      );
     });
   });
 
