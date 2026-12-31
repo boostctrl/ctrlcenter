@@ -163,6 +163,7 @@ here.
 - Status no longer puts "Other" over its list when no app is in a group.
 - The welcome's *Continue* stays in sight on a phone, whose themes ran three screens on before it.
 - The wall screen lights up for a minute when it's touched at night: it stayed dim under the finger of whoever came to read it.
+- The security notification for actions turned on starts with the service's name, which a phone's lock screen left out.
 
 ### Security
 

@@ -169,7 +169,8 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       };
     case "actions.enabled":
       return {
-        title: "Dashboard actions turned on",
+        // Which one is in the title: a phone shows that much and no more.
+        title: e.detail ? `${e.detail}: dashboard actions turned on` : "Dashboard actions turned on",
         body: `Actions from the dashboard were turned on for ${e.detail ?? "an integration"} ${where(e)}.`,
       };
     case "channel.changed":

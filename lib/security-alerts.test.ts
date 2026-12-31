@@ -24,7 +24,8 @@ describe("securityNotification (#368)", () => {
     expect(securityNotification(ev({ kind: "signin.locked" }))?.title).toMatch(/locked/);
     expect(securityNotification(ev({ kind: "totp.disabled" }))?.title).toMatch(/turned off/);
     expect(securityNotification(ev({ kind: "password.changed" }))?.title).toMatch(/password changed/i);
-    expect(securityNotification(ev({ kind: "actions.enabled", detail: "qBittorrent" }))?.body).toContain("qBittorrent");
+    const actions = securityNotification(ev({ kind: "actions.enabled", detail: "qBittorrent" }));
+    expect([actions?.title, actions?.body]).toEqual(["qBittorrent: dashboard actions turned on", expect.stringContaining("qBittorrent")]);
     expect(securityNotification(ev({ kind: "channel.changed", detail: "Phone" }))?.body).toContain("Phone");
   });
 
