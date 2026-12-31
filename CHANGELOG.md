@@ -130,6 +130,7 @@ here.
 - **Closing a dialog keeps your place with the keyboard**: after *Confirm it's you*, a password's or a calendar entry's, the focus went to the top of the page.
 - **By keyboard on a phone, the row you're on stays in sight** (#1527), where a message at the foot of the page could cover it.
 - **Saving an app, a bookmark or an integration no longer undoes what somebody else changed in it** (#1529) since you opened it. Where you both changed the same field, the editor shows both and you choose, and one that was deleted meanwhile can be added again.
+- **The keyboard can scroll what a service answered** under *Test* in an API card's settings: only a mouse or a finger could.
 
 ### Security
 

@@ -418,7 +418,8 @@ function ApiTest({ widget, onCount }: { widget: Api; onCount: (at: ApiListPath) 
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-ink-60">Response</span>
-            <pre className="max-h-64 overflow-auto rounded-lg bg-fg/[0.06] p-2 font-mono text-[11px] text-ink-70">
+            {/* A stop for the keyboard, which couldn't scroll it. */}
+            <pre tabIndex={0} role="group" aria-label="Response" className="max-h-64 overflow-auto rounded-lg bg-fg/[0.06] p-2 font-mono text-[11px] text-ink-70">
               {result.raw ?? "—"}
             </pre>
           </div>

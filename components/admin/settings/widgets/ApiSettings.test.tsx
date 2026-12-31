@@ -229,6 +229,7 @@ describe("API widget paths that reach a list", () => {
       const { user, stored } = setup({ url: "http://nas.lan/api", fields: [path("$.due_products")] });
       await pressTest(user);
       const add = await screen.findByRole("button", { name: "Add .length" });
+      expect(screen.getByRole("group", { name: "Response" }).tabIndex).toBe(0);
       expect(document.getElementById(add.getAttribute("aria-describedby")!)!.textContent).toBe("$.due_products is a list, with 3 in it now. To show how many it has, end the path with .length.");
       await user.click(add);
       expect(stored().fields).toEqual([path("$.due_products.length")]);
