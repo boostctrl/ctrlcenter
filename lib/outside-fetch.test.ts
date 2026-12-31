@@ -3,7 +3,7 @@ import dns from "node:dns";
 import http from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import net, { type AddressInfo } from "node:net";
-import { asResponse, decodePage, fetchFollowing, fetchPage, fetchPicture, isPublicAddress, NotGiven, onTheirNetwork, RedirectRefused, Refused, trustedHop } from "./outside-fetch";
+import { asResponse, decodePage, fetchFollowing, fetchPage, fetchPicture, isHomeAddress, isPublicAddress, NotGiven, onTheirNetwork, RedirectRefused, Refused, trustedHop } from "./outside-fetch";
 import { outsideWorld } from "./testing/outside";
 
 // Two servers on this machine. The first is the admin's own address (a feed
@@ -150,6 +150,13 @@ describe("trustedHop", () => {
   });
 });
 
+describe("isHomeAddress", () => {
+  it("knows a home's addresses, and Tailscale's, from the internet's and from no one's", () => {
+    for (const a of ["10.1.2.3", "127.0.0.1", "172.31.0.9", "192.168.1.5", "100.101.102.103", "::1", "fd00::1", "::ffff:192.168.1.5", "::ffff:c0a8:105"]) expect(isHomeAddress(a), a).toBe(true);
+    for (const a of ["8.8.8.8", "172.32.0.1", "0.0.0.0", "169.254.169.254", "192.0.2.1", "198.18.0.7", "224.0.0.1", "255.255.255.255", "::", "2606:4700:4700::1111", "2001:db8::1", "2002:c0a8:101::1", "64:ff9b:1::1", "64:ff9b::808:808", "nas.lan", ""]) expect(isHomeAddress(a), a).toBe(false);
+  });
+});
+
 describe("onTheirNetwork", () => {
   it("knows an address and a name only a LAN has, and leaves any other name to the server it reaches", () => {
     expect(onTheirNetwork("192.168.1.5")).toBe(true);
@@ -157,6 +164,7 @@ describe("onTheirNetwork", () => {
     expect(onTheirNetwork("nas.lan")).toBe(true);
     expect(onTheirNetwork("localhost")).toBe(true);
     expect(onTheirNetwork("8.8.8.8")).toBe(false);
+    expect(onTheirNetwork("198.18.0.7")).toBe(false);
     expect(onTheirNetwork("feeds.example.com")).toBeNull();
   });
 });
@@ -194,6 +202,16 @@ describe("a name that says nothing of where it is", () => {
     otherSeen.length = 0;
     expect(await refusal(fetchFollowing(from("outside"), {}, 3_000))).toBeInstanceOf(RedirectRefused);
     expect(otherSeen).toHaveLength(0);
+  });
+
+  // A proxy's answer in place of any name there is, and a cloud host's own.
+  it("isn't when it's reached at an address that's no one's network", async () => {
+    for (const address of ["198.18.0.7", "169.254.169.254", "64:ff9b:1::1", "2002:c0a8:101::1"]) {
+      answers = ["127.0.0.1", address];
+      otherSeen.length = 0;
+      expect(await refusal(fetchFollowing(from(`proxied-${net.isIP(address)}-${address.length}`), {}, 3_000)), address).toBeInstanceOf(RedirectRefused);
+      expect(otherSeen).toHaveLength(0);
+    }
   });
 
   it("goes by the redirect of the server on their network, not of one the name reached before", async () => {

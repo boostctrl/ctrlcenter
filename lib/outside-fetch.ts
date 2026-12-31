@@ -115,6 +115,35 @@ export function isPublicAddress(address: string): boolean {
   return false;
 }
 
+// A home's or an office's own addresses: this machine's, the private ranges,
+// and the one Tailscale and others like it give theirs from. Not everything
+// that isn't public: some of that is no one's network, such as what a proxy
+// answers with in place of any name there is.
+const homes = (() => {
+  const list = new net.BlockList();
+  for (const [net4, prefix] of [
+    ["10.0.0.0", 8],
+    ["100.64.0.0", 10],
+    ["127.0.0.0", 8],
+    ["172.16.0.0", 12],
+    ["192.168.0.0", 16],
+  ] as const)
+    list.addSubnet(net4, prefix, "ipv4");
+  list.addAddress("::1", "ipv6");
+  list.addSubnet("fc00::", 7, "ipv6");
+  return list;
+})();
+
+// Whether an address is on a network of the admin's: one of those, or beside
+// this server on its own.
+export function isHomeAddress(address: string): boolean {
+  const family = net.isIP(address);
+  if (family === 4) return homes.check(address, "ipv4");
+  if (family !== 6) return false;
+  const v4 = embeddedIpv4(address);
+  return v4 ? isHomeAddress(v4) : homes.check(address, "ipv6") || onOwnNetwork(address);
+}
+
 // Outside text named an address the server won't ask, so nothing was sent
 // there, or (Unfit) one whose answer it won't take.
 export class Refused extends Error {}
@@ -350,9 +379,9 @@ export function decodePage(bytes: Uint8Array, contentType: string): string {
 //   moving itself to https does) is followed as the address itself is:
 //   whoever runs that name already decides where the first request goes;
 // - so is any redirect when the admin's own address is on their network (a
-//   private IP address, a name only a LAN has, or another name when the
-//   server that sent the redirect was reached at a private address): that's
-//   the admin's network sending the server around itself;
+//   home's IP address (isHomeAddress), a name only a LAN has, or another name
+//   when the server that sent the redirect was reached at a home's address):
+//   that's the admin's network sending the server around itself;
 // - anywhere else, only as outside text's own addresses are, by the rules at
 //   the top;
 // - always http(s), never with a sign-in in the address, at most
@@ -373,17 +402,17 @@ export const REDIRECT_REFUSED = "Redirected to an address it won't follow";
 // name that could be either is null, and told by the server it reaches.
 export function onTheirNetwork(host: string): boolean | null {
   const bare = host.replace(/^\[|\]$/g, "");
-  if (net.isIP(bare)) return !isPublicAddress(bare);
+  if (net.isIP(bare)) return isHomeAddress(bare);
   return LAN_NAME.test(bare) ? true : null;
 }
 
-// dns.lookup, answering only with private addresses: publicLookup's other
-// half, so the check and the connection see the same address here too.
-const privateLookup: net.LookupFunction = (hostname, options, callback) => {
+// dns.lookup, answering only with a home's addresses, so the check and the
+// connection see the same address here too, as publicLookup's do.
+const homeLookup: net.LookupFunction = (hostname, options, callback) => {
   lookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return callback(err, "", 4);
     const list = addresses as LookupAddress[];
-    if (list.length === 0 || list.some((a) => isPublicAddress(a.address))) return callback(new Refused(`${hostname} is a public address`), "", 4);
+    if (list.length === 0 || !list.every((a) => isHomeAddress(a.address))) return callback(new Refused(`${hostname} isn't on a network of yours`), "", 4);
     if ((options as { all?: boolean }).all) (callback as unknown as (e: null, a: LookupAddress[]) => void)(null, list);
     else callback(null, list[0].address, list[0].family);
   });
@@ -420,10 +449,10 @@ export async function fetchFollowing(
     let next = redirectOf(res, url);
     if (next && next.hostname !== own.hostname && ownOnTheirNetwork === null) {
       // The admin's own name sends the server elsewhere. Asked once more over
-      // a connection held to private addresses, it's their network's answer,
-      // and that answer is the one followed. A name reached at a public
+      // a connection held to a home's addresses, it's their network's answer,
+      // and that answer is the one followed. A name reached at any other
       // address isn't theirs.
-      const theirs = await heldGet(url, headers, signal, privateLookup).catch((e: unknown) => {
+      const theirs = await heldGet(url, headers, signal, homeLookup).catch((e: unknown) => {
         if (e instanceof Refused) return null;
         throw e;
       });
