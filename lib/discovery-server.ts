@@ -13,7 +13,6 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { Config, Integration } from "./schema";
 import { SERVICE_META } from "./services/ids";
-import { isServiceConfigured } from "./services/registry";
 import { resolveIntegration } from "./services/resolve";
 import { ServiceError, serviceBase } from "./services/http";
 import { listTruenasApps } from "./services/truenas";
@@ -34,6 +33,7 @@ import {
   foundFromTruenasApp,
   iconIndexOf,
   inboxOf,
+  isDiscoverySource,
   mergeFound,
   routeAddress,
   type ProxyRoute,
@@ -42,6 +42,7 @@ import {
   type DockerPlace,
   type FoundService,
   type IconIndex,
+  type SourceType,
 } from "./discovery";
 
 export type Discovery = { found: FoundService[]; sources: DiscoverySource[] };
@@ -75,12 +76,7 @@ const state = globalSingleton<State>("__ctrlcenterDiscovery", () => ({
   started: false,
 }));
 
-const SOURCE_TYPES = ["truenas", "portainer", "docker", "npm"] as const;
-type SourceType = (typeof SOURCE_TYPES)[number];
-const isSource = (i: Integration): i is Integration & { type: SourceType } =>
-  (SOURCE_TYPES as readonly string[]).includes(i.type) && isServiceConfigured(i);
-
-export const sourcesOf = (config: Pick<Config, "integrations">) => config.integrations.filter(isSource);
+export const sourcesOf = (config: Pick<Config, "integrations">) => config.integrations.filter(isDiscoverySource);
 
 const nameOf = (i: Integration) => i.name.trim() || SERVICE_META[i.type].label;
 

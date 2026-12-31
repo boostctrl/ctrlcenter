@@ -47,6 +47,7 @@ here.
 - **An app's figures are easier to set up and read** (#1486): the editor shows what each says now and lets you order them. A card says why its dot is amber, so does a favorite, on a phone too, and a folded group counts those that need a look.
 - **What's empty says what to do next** (#1427), in one card with its button, on every page and in the admin's lists. What's still loading keeps its room, so less of a page jumps as it comes in.
 - **More of what's wrong is said where you look** (#1482): a crashed VM turns Unraid's card red and can alert you. Uptime Kuma names what's down, an alert about several says which is new, and Proxmox VE's card says no backup ran in a day, with that alert on.
+- **Admin → Apps stays still as it opens** (#1427): what was found on your servers is one line that says what's there, and *Show* lists it. It pushed your own apps down a second or two later. The Security checklist and the Integrations list stay put too.
 - **The Streams page lists what Emby plays** (#1482), by title, and says when two integrations read one server. The lines over the Integrations page say they're the last hour's.
 - **The calendar says what it isn't showing** (#1476): a day tells you what a switched-off calendar has on it, and its forecast is for your own place. A wide month card lists what's next beside the month, and says which color is which.
 - **A wall screen's week says the chance of rain** (#1476), and a tablet shows a Portainer or TrueNAS container's name in full.

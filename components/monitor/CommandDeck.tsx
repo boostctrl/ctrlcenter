@@ -181,6 +181,7 @@ const TREND: Partial<Record<MonitorEntry["type"], { key: string; combine: "sum" 
   docker: { key: "running", combine: "sum", as: "portainer" },
   seerr: { key: "pending", combine: "sum" },
 };
+// Empty for one on its way, whose room is kept (#1427).
 type Trends = Partial<Record<MonitorEntry["type"], number[]>>;
 
 // A lighter integration's field (#755), by the label its definition gives
@@ -190,10 +191,10 @@ const liteNumber = (d: LiteSnapshot, label: string): number | null => d.fields.f
 
 
 // The last hour of each trend, fetched once a minute for the integrations
-// that answer. Empty until the first fetch, and for a type with fewer than
-// two readings.
+// that answer. None for a type with fewer than two readings. Until the first
+// fetch each is on its way.
 function useTrends(snapshot: MonitorSnapshot): Trends {
-  const [trends, setTrends] = useState<Trends>({});
+  const [trends, setTrends] = useState<Trends | null>(null);
   const elsewhere = countedElsewhere(snapshot);
   const wanted = snapshot
     .filter((e) => TREND[e.type] && e.data !== null && !elsewhere.has(e.id))
@@ -245,7 +246,9 @@ function useTrends(snapshot: MonitorSnapshot): Trends {
     [wanted]
   );
   usePolling(load, 60_000);
-  return trends;
+  if (trends) return trends;
+  const types = wanted ? wanted.split(",").map((w) => w.split(":")[0] as MonitorEntry["type"]) : [];
+  return Object.fromEntries(types.map((t) => [TREND[t]!.as ?? t, []]));
 }
 
 // The totals across every integration of a type (#300), for the types that
@@ -790,8 +793,11 @@ export default function CommandDeck({
                       </span>
                     )}
                     {v.note && <span className="text-xs text-balance text-ink-50">{v.note}</span>}
-                    {/* The last hour, when there's a line to draw (#530). */}
-                    {v.trend && (
+                    {/* The last hour, when there's a line to draw (#530). Its
+                        room is there before it is: the list under the deck
+                        moved down as the lines came (#1427). */}
+                    {v.trend?.length === 0 && <span className="mt-1.5 h-5" />}
+                    {v.trend && v.trend.length > 0 && (
                       <>
                         <Sparkline data={v.trend} points={60} area whole className="mt-1.5 h-5 w-full" />
                         <span className="sr-only">, {trendSaid(v.trend)}</span>
@@ -820,7 +826,7 @@ export default function CommandDeck({
           )}
           {/* Nothing said what a line was of (#1482); once for all of them. */}
           {vitals.some((v) => v.trend) && (
-            <p aria-hidden className="col-span-2 -mt-3 text-xs text-ink-45 sm:col-span-1 sm:-mt-4">
+            <p aria-hidden className={`col-span-2 -mt-3 text-xs text-ink-45 sm:col-span-1 sm:-mt-4 ${vitals.some((v) => v.trend?.length) ? "" : "invisible"}`}>
               Each line is its last hour.
             </p>
           )}

@@ -1,5 +1,6 @@
 import { dashedSet } from "./icon-sets";
 import { OWN_ICON } from "./icons";
+import type { Integration } from "./schema";
 import { SERVICE_META, serviceOfImage, type ServiceId } from "./services/ids";
 
 // Services found on the admin's servers (#542): the TrueNAS app list, and
@@ -9,6 +10,12 @@ import { SERVICE_META, serviceOfImage, type ServiceId } from "./services/ids";
 // added, edited then added, or ignored; nothing reaches a board until it is
 // added. Plain functions, safe on the client: the reading is in
 // lib/discovery-server.ts.
+
+// The integrations that can say what runs on them, each once it's set up.
+const SOURCE_TYPES = ["truenas", "portainer", "docker", "npm"] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
+export const isDiscoverySource = (i: Integration): i is Integration & { type: SourceType } =>
+  (SOURCE_TYPES as readonly string[]).includes(i.type) && i.enabled && i.url.trim() !== "";
 
 export type FoundSource = "truenas" | "docker" | "npm";
 
@@ -54,7 +61,7 @@ export type FoundService = {
 export type DiscoverySource = {
   integration: string;
   name: string;
-  type: "truenas" | "portainer" | "docker" | "npm";
+  type: SourceType;
   error?: string;
 };
 

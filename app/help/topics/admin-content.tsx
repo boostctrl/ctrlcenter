@@ -230,8 +230,8 @@ export function Apps() {
           With a TrueNAS, a Portainer, a Docker host or an Nginx Proxy Manager connected
           under{" "}
           <strong>Admin → Integrations</strong>, the top of{" "}
-          <strong>Admin → Apps</strong> lists what they run that isn&apos;t an
-          app yet. <strong>Add</strong> adds one as it was found,{" "}
+          <strong>Admin → Apps</strong> says what they run that isn&apos;t an
+          app yet, and <strong>Show</strong> lists it. <strong>Add</strong> adds one as it was found,{" "}
           <strong>Edit first</strong> opens it in a new app&apos;s editor, and{" "}
           <strong>Ignore</strong> puts it away for good. The ignored ones
           wait, folded, behind the <strong>ignored</strong> link at the

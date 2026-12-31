@@ -846,6 +846,9 @@ describe("Apps: found on your servers (#542)", () => {
   beforeEach(() => {
     ignored = [];
     extra = [];
+    integrations = [integrationSchema.parse({ id: "truenas", type: "truenas", url: "http://nas.lan" })];
+    // As from the Overview, which opens it.
+    window.history.replaceState(null, "", "/admin/apps#found");
     const answer = () => ({
       sources: [{ integration: "truenas", name: "TrueNAS", type: "truenas" }],
       ignored,
@@ -872,9 +875,43 @@ describe("Apps: found on your servers (#542)", () => {
   });
   const inbox = () => screen.getByRole("region", { name: /Found on your servers/ });
 
+  // #1427: its rows came a second or two after your own apps and pushed them
+  // down, as somebody reached for one.
+  it("is a line of its own from the first, and lists what it found when asked", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/admin/apps");
+    let answer = () => {};
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url) === "/api/monitor/discovery") await new Promise<void>((done) => (answer = done));
+      return base(url, init);
+    });
+    extra = ["Sonarr", "Radarr", "Gotify"].map((name) => found({ key: name, name, url: `http://nas.lan/${name}` }));
+    mount();
+    const lines = () => [...inbox().querySelectorAll("h2, p:not(.sr-only), li")].map((e) => e.textContent);
+    expect(lines()).toEqual(["Found on your servers", "Looking\u2026"]);
+    await act(async () => answer());
+    expect(lines()).toEqual(["Found on your servers 5", "Immich, Vaultwarden, Sonarr and 2 more"]);
+    await user.click(within(inbox()).getByRole("button", { name: "Show what was found on your servers" }));
+    expect(within(inbox()).getAllByRole("listitem")).toHaveLength(5);
+    await user.click(within(inbox()).getByRole("button", { name: "Hide what was found on your servers" }));
+    expect(within(inbox()).queryByRole("listitem")).toBeNull();
+  });
+
+  it("is open where there are no apps yet, and isn't there with nothing to read from", async () => {
+    window.history.replaceState(null, "", "/admin/apps");
+    const { unmount } = mount([]);
+    await within(inbox()).findByText("Immich");
+    unmount();
+    integrations = [];
+    mount();
+    expect(screen.queryByRole("region", { name: /Found on your servers/ })).toBeNull();
+  });
+
   it("lists what isn't an app yet, saying where it was found and how it'll be checked", async () => {
     mount();
     const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    await within(card).findByText("Immich");
     // Its count is read apart from its name (#977).
     expect(within(card).getByRole("heading", { level: 2 }).textContent).toBe("Found on your servers 2");
     const rows = within(card).getAllByRole("listitem");
@@ -1003,7 +1040,10 @@ describe("Apps: found on your servers (#542)", () => {
 });
 
 describe("Apps: an integration for a service found (#543)", () => {
+  const portainer = integrationSchema.parse({ id: "portainer", type: "portainer", url: "http://portainer.lan" });
   beforeEach(() => {
+    integrations = [portainer];
+    window.history.replaceState(null, "", "/admin/apps#found");
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (url, init) => {
       if (String(url).startsWith("/api/monitor/discovery")) {
@@ -1055,7 +1095,7 @@ describe("Apps: an integration for a service found (#543)", () => {
   });
 
   it("doesn't offer one already set up", async () => {
-    integrations = [integrationSchema.parse({ id: "radarr", type: "radarr", url: "http://10.0.0.5:7878" })];
+    integrations = [portainer, integrationSchema.parse({ id: "radarr", type: "radarr", url: "http://10.0.0.5:7878" })];
     mount();
     const card = await screen.findByRole("region", { name: /Found on your servers/ });
     await within(card).findByText("Sonarr");

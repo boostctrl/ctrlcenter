@@ -52,6 +52,19 @@ describe("SecurityChecklist", () => {
   });
 });
 
+// #1427: the cards under it moved down a thousand pixels as it came.
+it("shows the rows its page came with, and those it reads after", async () => {
+  const row = (title: string) => ({ id: title, level: "ok" as const, title, detail: "" });
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ rows: [row("HTTPS"), row("Sessions")] })));
+  render(
+    <ToastProvider>
+      <SecurityChecklist given={[row("HTTPS")]} version={0} />
+    </ToastProvider>
+  );
+  expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["HTTPS: OK."]);
+  await screen.findByText("Sessions");
+});
+
 // #888: an old copy holding credentials in plaintext is deleted only when
 // the admin presses its row's Delete and says yes.
 describe("SecurityChecklist's old copies", () => {

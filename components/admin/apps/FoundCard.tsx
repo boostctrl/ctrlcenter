@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Icon from "@/components/Icon";
+import { Loading } from "@/components/kit/states";
 import { SERVICE_META } from "@/lib/services/ids";
 import { buttonClasses } from "@/lib/buttons";
-import { VIA_WORDS, inboxOf, isAdded, type DiscoverySource, type FoundService } from "@/lib/discovery";
+import { VIA_WORDS, inboxOf, isAdded, isDiscoverySource, type DiscoverySource, type FoundService } from "@/lib/discovery";
+import type { Integration } from "@/lib/schema";
 import { host } from "./appDraft";
 
 // The inbox of services found on the admin's servers (#542), above the Apps
@@ -18,11 +20,26 @@ import { host } from "./appDraft";
 // when one of those, or an Nginx Proxy Manager, is connected. The ignored ones fold
 // behind a link, and can be added from there as well (#663), which takes
 // them off the list; the Overview and the sidebar count only the rest.
+//
+// A line that opens (#1427), as tall before the servers have answered as
+// after: the rows came a second or two in and pushed the apps under them down
+// as somebody reached for one. It says what was found, and is open from the
+// start where that's what one came for (the Overview's link), or where there
+// are no apps under it yet.
 
 type Answer = { found: FoundService[]; sources: DiscoverySource[]; ignored: string[] };
 
-// How many wait in view before "Show all".
+// How many wait in view before "Show all", and how many the line names.
 const SHOWN = 5;
+const NAMED = 3;
+
+const LINK = "underline underline-offset-2 hover:text-ink-80 disabled:opacity-50";
+
+const atFound = () => window.location.hash === "#found";
+const onHash = (changed: () => void) => {
+  window.addEventListener("hashchange", changed);
+  return () => window.removeEventListener("hashchange", changed);
+};
 
 // A host CtrlCenter can likely reach: an address, or a name with a dot in
 // it, not a container's bare name on some Docker network.
@@ -55,7 +72,7 @@ export default function FoundCard({
 }: {
   apps: { name: string; url: string }[];
   // The integrations set up, so one isn't offered twice (#543).
-  integrations: { type: string; url: string }[];
+  integrations: Integration[];
   // Add one as found; rejects with what went wrong.
   onAdd: (f: FoundService) => Promise<void>;
   // Open a new app's editor on it; `added` is called once it's saved.
@@ -71,14 +88,14 @@ export default function FoundCard({
   const [showIgnored, setShowIgnored] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState("");
-  // The Overview links here (#663); the card shows only once it has an
-  // answer, after the browser looked for the anchor.
-  const scrolled = useRef(false);
+  // The Overview links here (#663).
+  const cameFor = useSyncExternalStore(onHash, atFound, () => false);
+  const [first] = useState(apps.length === 0);
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = chosen ?? (cameFor || first);
   useEffect(() => {
-    if (!answer || scrolled.current) return;
-    scrolled.current = true;
-    if (window.location.hash === "#found") document.getElementById("found")?.scrollIntoView({ block: "start" });
-  }, [answer]);
+    if (cameFor) document.getElementById("found")?.scrollIntoView({ block: "start" });
+  }, [cameFor]);
 
   // Starts out looking; "Look again" says so before it asks. What comes
   // back is taken in the promise's callbacks, never in the effect itself.
@@ -154,25 +171,25 @@ export default function FoundCard({
     if (wasIgnored) await ignore(f, false, true);
   }
 
-  // Before the first answer, and with nothing to read from, there's nothing
-  // to show.
-  if (!answer) {
-    return failed ? (
-      <p role="status" className="text-sm text-ink-60">
-        Couldn&apos;t look for services on your servers.{" "}
-        <button type="button" onClick={lookAgain} className="underline underline-offset-2 hover:text-ink-80">
-          Try again
-        </button>
-      </p>
-    ) : null;
-  }
-  if (answer.sources.length === 0) return null;
+  // Nothing to read from, nothing to show.
+  if (!integrations.some(isDiscoverySource) || answer?.sources.length === 0) return null;
 
   // What isn't an app yet, and what is but could be connected.
-  const { offers, waiting, ignored } = inboxOf(answer.found, apps, integrations, new Set(answer.ignored));
+  const { offers, waiting, ignored } = inboxOf(answer?.found ?? [], apps, integrations, new Set(answer?.ignored));
   const shown = showAll ? waiting : waiting.slice(0, SHOWN);
-  const broken = answer.sources.filter((s) => s.error);
-  const where = listOf(answer.sources.map((s) => s.name));
+  const broken = answer?.sources.filter((s) => s.error) ?? [];
+  const where = listOf(answer?.sources.map((s) => s.name) ?? []);
+  const names = waiting.map((f) => f.name);
+  const unread = broken.length > 0 && `Couldn't read ${listOf(broken.map((s) => s.name))}`;
+  const line = !answer
+    ? failed
+      ? "Couldn't look for services there"
+      : "Looking\u2026"
+    : open
+      ? `On ${where}`
+      : names.length > 0
+        ? listOf(names.length > NAMED + 1 ? [...names.slice(0, NAMED), `${names.length - NAMED} more`] : names)
+        : `Nothing new on ${where}`;
 
   // A row's actions; the ignored list's are quieter, and Bring back ends
   // them.
@@ -213,18 +230,24 @@ export default function FoundCard({
   };
 
   return (
-    <section id="found" aria-labelledby="found-heading" data-steps-aside className="glass-card @container flex flex-col gap-1 p-2 [--surface-lift:0px]">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1">
-        <h2 id="found-heading" className="text-sm font-semibold">
-          Found on your servers
-          {/* A space between, so it isn't read "Found on your servers21" (#977). */}
-          {waiting.length > 0 && <span className="ml-1 font-normal text-ink-60">{" "}{waiting.length}</span>}
-        </h2>
+    <section id="found" aria-labelledby="found-heading" data-steps-aside className="glass-card @container flex scroll-mt-20 flex-col gap-1 p-2 [--surface-lift:0px]">
+      <div className="flex items-center gap-3 px-2 py-1">
+        <div className="min-w-0 flex-1">
+          <h2 id="found-heading" className="text-sm font-semibold">
+            Found on your servers
+            {/* A space between, so it isn't read "Found on your servers21" (#977). */}
+            {waiting.length > 0 && <span className="ml-1 font-normal text-ink-60">{" "}{waiting.length}</span>}
+          </h2>
+          <p className="truncate text-xs text-ink-60">
+            {unread && !open && <span className="text-status-down">{unread} · </span>}
+            {line}
+          </p>
+        </div>
         {/* The way past the rows, each two or three Tab stops, to your own
             apps under them (#794): Skip to content landed above them, some
             22 presses from New app. Seen while it has the keyboard, as Skip
             to content is. */}
-        {skipTo && (
+        {open && skipTo && (
           <a
             href={`#${skipTo}`}
             onClick={(e) => {
@@ -236,73 +259,76 @@ export default function FoundCard({
             Skip to your apps
           </a>
         )}
-        <span className="flex-1" />
-        <button
-          type="button"
-          onClick={lookAgain}
-          disabled={looking}
-          className={buttonClasses("ghost", "sm")}
-        >
-          {looking ? "Looking…" : "Look again"}
-        </button>
+        {!answer && failed ? (
+          <button type="button" onClick={lookAgain} className={buttonClasses("ghost", "sm")}>
+            Try again
+          </button>
+        ) : (
+          <button type="button" aria-expanded={open} aria-controls="found-rows" onClick={() => setChosen(!open)} className={buttonClasses("ghost", "sm")}>
+            {open ? "Hide" : "Show"} <span className="sr-only">what was found on your servers</span>
+          </button>
+        )}
       </div>
       <p role="status" className="sr-only">
         {said}
       </p>
-      {failed && (
-        // Looking again failed after a good read: the list stays, said to
-        // be the earlier one (#658).
-        <p role="alert" className="px-2 text-sm text-status-down">
-          Couldn&apos;t look again. This is what was found before.
-        </p>
-      )}
-      {broken.map((s) => (
-        <p key={s.integration} className="px-2 text-sm text-status-down">
-          Couldn&apos;t read {s.name}: {s.error}
-        </p>
-      ))}
-      {waiting.length === 0 ? (
-        <p className="px-2 pb-1 text-sm text-ink-60">
-          Nothing new on {where}.{" "}
-          {ignored.length === 0 && "Help says how to label a container so it's found."}
-        </p>
-      ) : (
-        <ul className="flex flex-col">
-          {shown.map((f) => (
-            <FoundRow key={f.key} f={f} busy={busy === f.key} note={isAdded(f, apps) ? "already an app" : undefined}>
-              {actions(f, false)}
-            </FoundRow>
-          ))}
-        </ul>
-      )}
-      {(waiting.length > SHOWN || ignored.length > 0) && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 px-2 pb-1 text-sm text-ink-60">
-          {waiting.length > SHOWN && (
-            <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} className="underline underline-offset-2 hover:text-ink-80">
-              {showAll ? "Show fewer" : `Show all ${waiting.length}`}
-            </button>
+      {open && (
+        <div id="found-rows" className="flex flex-col gap-1">
+          {failed && answer && (
+            // Looking again failed after a good read: the list stays, said to
+            // be the earlier one (#658).
+            <p role="alert" className="px-2 text-sm text-status-down">
+              Couldn&apos;t look again. This is what was found before.
+            </p>
           )}
-          {ignored.length > 0 && (
-            <button
-              type="button"
-              aria-expanded={showIgnored}
-              aria-controls="found-ignored"
-              onClick={() => setShowIgnored((v) => !v)}
-              className="underline underline-offset-2 hover:text-ink-80"
-            >
-              {showIgnored ? "Hide ignored" : `${ignored.length} ignored`}
-            </button>
+          {broken.map((s) => (
+            <p key={s.integration} className="px-2 text-sm text-status-down">
+              Couldn&apos;t read {s.name}: {s.error}
+            </p>
+          ))}
+          {!answer ? (
+            !failed && <Loading what="what your servers run" shape="rows" rows={SHOWN} className="px-2 pb-1" />
+          ) : waiting.length === 0 ? (
+            <p className="px-2 pb-1 text-sm text-ink-60">
+              Nothing new.{" "}
+              {ignored.length === 0 && "Help says how to label a container so it's found."}
+            </p>
+          ) : (
+            <ul className="flex flex-col">
+              {shown.map((f) => (
+                <FoundRow key={f.key} f={f} busy={busy === f.key} note={isAdded(f, apps) ? "already an app" : undefined}>
+                  {actions(f, false)}
+                </FoundRow>
+              ))}
+            </ul>
+          )}
+          {answer && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 px-2 pb-1 text-sm text-ink-60">
+              {waiting.length > SHOWN && (
+                <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} className={LINK}>
+                  {showAll ? "Show fewer" : `Show all ${waiting.length}`}
+                </button>
+              )}
+              {ignored.length > 0 && (
+                <button type="button" aria-expanded={showIgnored} aria-controls="found-ignored" onClick={() => setShowIgnored((v) => !v)} className={LINK}>
+                  {showIgnored ? "Hide ignored" : `${ignored.length} ignored`}
+                </button>
+              )}
+              <button type="button" onClick={lookAgain} disabled={looking} className={LINK}>
+                {looking ? "Looking\u2026" : "Look again"}
+              </button>
+            </div>
+          )}
+          {showIgnored && ignored.length > 0 && (
+            <ul id="found-ignored" aria-label="Ignored" className="flex flex-col border-t border-fg/10 pt-1">
+              {ignored.map((f) => (
+                <FoundRow key={f.key} f={f} busy={busy === f.key} quiet note={isAdded(f, apps) ? "already an app" : undefined}>
+                  {actions(f, true)}
+                </FoundRow>
+              ))}
+            </ul>
           )}
         </div>
-      )}
-      {showIgnored && ignored.length > 0 && (
-        <ul id="found-ignored" aria-label="Ignored" className="flex flex-col border-t border-fg/10 pt-1">
-          {ignored.map((f) => (
-            <FoundRow key={f.key} f={f} busy={busy === f.key} quiet note={isAdded(f, apps) ? "already an app" : undefined}>
-              {actions(f, true)}
-            </FoundRow>
-          ))}
-        </ul>
       )}
     </section>
   );

@@ -6,6 +6,7 @@ import { Card } from "../ui";
 import Sessions from "../Sessions";
 import { buttonClasses } from "@/lib/buttons";
 import { secondFactorSummary } from "@/lib/sign-in-summary";
+import type { ChecklistRow } from "@/lib/security-checklist";
 import SecurityChecklist from "../SecurityChecklist";
 import SecurityActivity from "../SecurityActivity";
 import StoredCredentials from "../StoredCredentials";
@@ -15,7 +16,7 @@ import { useAdmin } from "../AdminContext";
 // idle timeout, the stored credentials and the recent activity. An admin's
 // own password, second factor and passkeys are on its account page, like
 // everyone's; a short card here says so and where things stand.
-export default function SecuritySection({ me }: { me: { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean } }) {
+export default function SecuritySection({ me, checklist: rows }: { me: { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean }; checklist: ChecklistRow[] }) {
   // Bumped when the stored credentials change, so the checklist re-reads.
   const [version, setVersion] = useState(0);
   const { refreshOverview } = useAdmin();
@@ -27,6 +28,7 @@ export default function SecuritySection({ me }: { me: { twoFactor: boolean; pass
     >
       {/* A copy deleted there is in Recent activity and the counts (#888's try-out). */}
       <SecurityChecklist
+        given={rows}
         version={version}
         onChange={() => {
           setVersion((v) => v + 1);

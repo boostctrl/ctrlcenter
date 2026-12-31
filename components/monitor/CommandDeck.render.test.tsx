@@ -92,6 +92,28 @@ describe("the DNS queries total's trend", () => {
   });
 });
 
+// #1427: the integrations under the deck moved down as its lines came.
+describe("the room of the deck's lines", () => {
+  it("is there while they're on their way, and goes where there's none to draw", async () => {
+    const streams = { ...offline(1), id: "tautulli", type: "tautulli", label: "Tautulli", error: null, data: { streamCount: 1, transcodeCount: 0, sessions: [] } } as unknown as MonitorEntry;
+    const series = { streams: [1, 1] as (number | null)[] };
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ range: "hour", at: [0, 1], series })));
+    try {
+      const { container } = render(<CommandDeck snapshot={[streams]} now={0} />);
+      const room = () => [container.querySelector("li .h-5")?.tagName, container.querySelector("li svg")?.classList.contains("h-5"), screen.queryByText("Each line is its last hour.")?.classList.contains("invisible")];
+      expect(room()).toEqual(["SPAN", undefined, true]);
+      await vi.waitFor(() => expect(room()).toEqual(["svg", true, false]));
+      cleanup();
+      series.streams = [null, null];
+      const none = render(<CommandDeck snapshot={[streams]} now={0} />);
+      await vi.waitFor(() => expect(none.container.querySelector("li .h-5")).toBeNull());
+      expect(screen.queryByText("Each line is its last hour.")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // #1357: Downloads had no trend with any client but qBittorrent.
 describe("the Downloads total's trend", () => {
   it("adds up every download client's last hour", async () => {

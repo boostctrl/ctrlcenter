@@ -266,7 +266,7 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
   });
 
   it("keeps Security to what is about the site, with a pointer to your own sign-in", () => {
-    const view = admin().open(<SecurityPage />);
+    const view = admin().open(<SecurityPage checklist={[]} />);
     const main = within(screen.getByRole("main"));
     expect(main.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Checklist",
@@ -281,7 +281,7 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     expect(within(card).getByText("Two-factor off")).toBeDefined();
     expect(within(card).getByRole("link", { name: "Open your sign-in" }).getAttribute("href")).toBe("/account?section=sign-in");
     view.unmount();
-    admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2, twoFactorRequired: false } }).open(<SecurityPage />);
+    admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2, twoFactorRequired: false } }).open(<SecurityPage checklist={[]} />);
     screen.getByText("Two-factor on: authenticator app, and 2 passkeys");
   });
 });

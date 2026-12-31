@@ -83,10 +83,11 @@ const copiesLink = (files: readonly { name: string }[]) => ({
   external: true,
 });
 
+// `given`: the rows as the page was drawn with them, till they're read again.
 // `onChange`: a copy was deleted, for the page to read what follows from it
 // again (Recent activity, the sidebar's counts).
-export default function SecurityChecklist({ version, onChange }: { version: number; onChange?: () => void }) {
-  const [rows, setRows] = useState<ChecklistRow[] | null>(null);
+export default function SecurityChecklist({ given = null, version, onChange }: { given?: ChecklistRow[] | null; version: number; onChange?: () => void }) {
+  const [rows, setRows] = useState<ChecklistRow[] | null>(given);
   // Bumped after a copy is deleted, to read the rows again.
   const [reread, setReread] = useState(0);
   const [deleting, setDeleting] = useState<string | null>(null);
