@@ -115,6 +115,23 @@ describe("readingItems (#841)", () => {
     ]);
   });
 
+  // #1501: where the story before it leads.
+  it("has an address here for a story there's no more of, and only until a card has its text", () => {
+    const same = { title: "same", url: "https://same", publishedAt: 5 * H };
+    const only = { title: "only", url: "https://only", publishedAt: H };
+    const { items } = readingItems(
+      [card("a", "", feed("A", [same])), card("b", "", feed("B", [{ ...same, full: true }, only]))],
+      pic,
+      NOW,
+      (id, i) => (i.full ? `/page/${id}/${i.title}` : undefined),
+      (id, i) => `/brief/${id}/${i.title}`
+    );
+    expect(items.map(({ page, brief }) => [page, brief])).toEqual([
+      ["/page/b/same", undefined],
+      [undefined, "/brief/b/only"],
+    ]);
+  });
+
   it("says a story's a video when either card's feed does (#1501)", () => {
     const same = { title: "same", url: "https://same", publishedAt: 5 * H };
     const { items } = readingItems([card("a", "", feed("A", [same])), card("b", "", feed("B", [{ ...same, video: true }, { title: "other", url: "https://o", publishedAt: H }]))], pic, NOW);

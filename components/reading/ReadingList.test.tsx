@@ -14,6 +14,15 @@ vi.mock("next/navigation", async (original) => ({
   // As Next has it: what the address says, a replaceState included.
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
+// What a story opened from here goes on through (#1501).
+const through = vi.hoisted(() => ({ stories: [] as readonly { href: string; title: string; from?: string }[] }));
+vi.mock("./cameFrom", async (original) => ({
+  ...(await original<typeof import("./cameFrom")>()),
+  StoriesInList: ({ stories, children }: { stories: typeof through.stories; children: React.ReactNode }) => {
+    through.stories = stories;
+    return children;
+  },
+}));
 const H = 3_600_000;
 const NOW = new Date(2026, 11, 22, 15).getTime();
 const story = (key: string, title: string, at: number | null, more: Partial<ReadingItem> = {}): ReadingItem => ({ key, title, url: key, at, when: at, feeds: ["news.0"], ...more });
@@ -328,6 +337,19 @@ describe("ReadingList, worth opening (#1147)", () => {
     expect(screen.getByText("Dated Dec 25")).toBeTruthy();
     const undated = screen.getByRole("region", { name: "No date" });
     expect(within(undated).getByRole("link", { name: `Pinned${SITE}` })).toBeTruthy();
+  });
+
+  it("has a story go on through what's on the page, in the order it stands in, with the feeds picked (#1501)", () => {
+    const at = { "https://n/1": { page: "/reading/news/1" }, "https://r/1": { brief: "/reading/rel/1" }, "https://n/2": { page: "/reading/news/2" }, "https://n/4": { page: "/reading/news/4", picture: "/api/feed/picture?feed=news&p=y" } };
+    // The third has no address of any kind here.
+    const items = page().items.map((i) => ({ ...i, ...at[i.key as keyof typeof at] }));
+    draw(page({ items }));
+    const onPage = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent!.replace(SITE, ""));
+    expect(through.stories.map((s) => s.title)).toEqual(onPage().filter((title) => title !== "Library hours"));
+    expect(through.stories).toContainEqual({ href: "/reading/rel/1", title: "Version 2", from: "Releases" });
+    fireEvent.click(screen.getByRole("button", { name: "Local news" }));
+    expect(through.stories.map((s) => s.title)).toEqual(onPage().filter((title) => title !== "Library hours"));
+    expect(through.stories.map((s) => s.title)).not.toContain("Version 2");
   });
 
   it("says which story is a video, in words (#1501)", () => {

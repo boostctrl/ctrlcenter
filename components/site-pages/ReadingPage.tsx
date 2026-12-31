@@ -9,7 +9,8 @@ import { hostOf } from "@/lib/log";
 import { activeFeeds, readingFeeds } from "@/lib/nav";
 import { feedUrls } from "@/lib/schema";
 import { READING_PER_FEED, READING_WAIT_MS, readingItems, type ReadingSource } from "@/lib/reading";
-import { storyPage } from "@/lib/story";
+import { storyId, storyPage } from "@/lib/story";
+import { storyHref } from "@/lib/story-href";
 import { within } from "@/lib/widgets/load";
 import ReadingList from "@/components/reading/ReadingList";
 import SitePage, { PageHeader } from "@/components/kit/SitePage";
@@ -53,7 +54,8 @@ export default async function ReadingPage({ pub, bar }: { pub: PublicConfig; bar
     sources,
     (widget, image) => (plain.has(widget) ? null : pictureSrc(widget, image)),
     now,
-    (widget, item) => storyPage(cards.get(widget)!, item)
+    (widget, item) => storyPage(cards.get(widget)!, item),
+    (widget, item) => storyHref(widget, storyId(item))
   );
 
   return (

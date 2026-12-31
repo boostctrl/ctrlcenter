@@ -22,6 +22,7 @@ import { ChipToggles } from "@/components/ChipGroup";
 import { EmptyState } from "@/components/kit/states";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useViewingAs } from "@/components/SiteHref";
+import { StoriesInList } from "./cameFrom";
 import { GroupHeading, Lead, Row } from "./Story";
 import { usePictureLuck } from "./usePictureLuck";
 import { markRead, readKeys, restoreRead, useLook, useMounted, usePickedFeeds, useReadBefore, useReadKeys } from "./store";
@@ -104,6 +105,13 @@ export default function ReadingList({ reading, now: drawn, admin = false }: { re
     const leading = new Set(leads.map((i) => i.key));
     return storiesByDay(shown.filter((i) => !leading.has(i.key)), timezone);
   }, [shown, leads, timezone]);
+
+  // What a story opened from here goes on through (#1501): these, in the order
+  // they stand on the page.
+  const inOrder = useMemo(
+    () => [...leads, ...days.flatMap((d) => d.items)].flatMap(({ page, brief, title, feeds: [feed] }) => (page || brief ? [{ href: (page ?? brief)!, title, from: feeds.length > 1 ? names.get(feed) : undefined }] : [])),
+    [leads, days, feeds, names]
+  );
 
   // What was read before the last Mark all as read, to put back with Undo:
   // the button doesn't turn into its opposite under the pointer, where a
@@ -309,7 +317,7 @@ export default function ReadingList({ reading, now: drawn, admin = false }: { re
       {shown.length === 0 ? (
         <EmptyState title="Nothing in these feeds yet" />
       ) : (
-        <>
+        <StoriesInList stories={inOrder}>
           {leads.length > 0 && (
             <section aria-labelledby={leadsId}>
               <h2 id={leadsId} className="sr-only">
@@ -389,7 +397,7 @@ export default function ReadingList({ reading, now: drawn, admin = false }: { re
               </section>
             );
           })}
-        </>
+        </StoriesInList>
       )}
 
       {foot}

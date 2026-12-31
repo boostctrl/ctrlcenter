@@ -42,6 +42,9 @@ export type ReadingItem = {
   url: string;
   // Its page here, where there's something to read on it (#1431).
   page?: string;
+  // And where there's no more on it than the list says: the list doesn't lead
+  // there, but the story before it does (#1501), as it does within a feed.
+  brief?: string;
   // Its own date, unless it has none or the feed dates it ahead of now.
   at: number | null;
   // The date of one dated ahead of now: shown, never sorted by.
@@ -99,12 +102,14 @@ export function readingKey(item: { url: string; title: string; publishedAt: numb
 // dates sinks below every dated story. A story two feeds carry (by its key)
 // is listed once, with both. `picture` gives this server's address for a
 // story's picture, or null for a card kept off Reading's pictures (#1147),
-// and `page` a story's page here, for one with something to read on it (#1431).
+// `page` a story's page here, for one with something to read on it (#1431), and
+// `brief` its page whatever's on it.
 export function readingItems(
   sources: ReadingSource[],
   picture: (widget: string, image: string) => string | null,
   now: number,
-  page: (widget: string, item: FeedItem) => string | undefined = () => undefined
+  page: (widget: string, item: FeedItem) => string | undefined = () => undefined,
+  brief: (widget: string, item: FeedItem) => string | undefined = () => undefined
 ): Reading {
   const feeds: (ReadingFeed & { other: string })[] = [];
   const known = new Set<string>();
@@ -171,17 +176,22 @@ export function readingItems(
         for (const f of from) if (!seen.feeds.includes(f)) seen.feeds.push(f);
         // Two cards can carry it, and only one of them its text.
         const here = seen.page ?? page(id, i);
-        if (here) seen.page = here;
+        if (here) {
+          seen.page = here;
+          delete seen.brief;
+        }
         if (i.video) seen.video = true;
         continue;
       }
       const src = i.image ? picture(id, i.image) : null;
       const here = page(id, i);
+      const other = here ? undefined : brief(id, i);
       const item: ReadingItem = {
         key,
         title: i.title,
         url: i.url,
         ...(here ? { page: here } : {}),
+        ...(other ? { brief: other } : {}),
         at: dated(i.publishedAt) ? i.publishedAt : null,
         ...(i.publishedAt !== null && !dated(i.publishedAt) ? { ahead: i.publishedAt } : {}),
         when: inherited === Number.NEGATIVE_INFINITY ? null : inherited,

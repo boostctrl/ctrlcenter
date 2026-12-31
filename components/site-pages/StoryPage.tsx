@@ -5,16 +5,17 @@ import { READING_WAIT_MS } from "@/lib/reading";
 import { readStory, type Story, type storyCard } from "@/lib/story";
 import { storyHref } from "@/lib/story-href";
 import { within } from "@/lib/within";
-import SitePage, { PrevNext } from "@/components/kit/SitePage";
+import SitePage from "@/components/kit/SitePage";
 import { EmptyState } from "@/components/kit/states";
 import { SiteLink } from "@/components/SiteHref";
-import { StoryBack, StoryHop } from "@/components/reading/cameFrom";
+import { StoryBack } from "@/components/reading/cameFrom";
 import OtherStories from "@/components/reading/OtherStories";
+import StoryHops from "@/components/reading/StoryHops";
 import StoryView from "@/components/reading/StoryView";
 
 // A story read in the app (#1430): its title, where it's from, and its text in
-// a column narrow enough to read, with the stories either side of it in its
-// feed at the end.
+// a column narrow enough to read, with the stories either side of it at the
+// end.
 //
 // `card` is one this viewer reads stories from (lib/story.ts's storyCard), and
 // `bar` the site bar, or nothing under View as (#948). Its feed is waited for
@@ -49,7 +50,7 @@ export default function StoryPage({ card, story, now, bar }: { card: string; sto
             way to the next story too. */}
         <div className="flex max-w-[40rem] min-w-0 flex-col gap-6 sm:gap-8">
           <StoryView story={own} host={own.url && hostOf(own.url)} now={now} />
-          <PrevNext label="Next and previous stories" previous={link(newer)} next={link(older)} as={StoryHop} />
+          <StoryHops previous={link(newer)} next={link(older)} />
         </div>
         <OtherStories others={others} now={now} />
       </div>
@@ -89,6 +90,8 @@ export function NoStory({ missing, here, bar }: { missing: "feed" | "story"; her
           Its site didn&apos;t answer just now.
         </EmptyState>
       )}
+      {/* On through the list it was in. */}
+      <StoryHops />
     </SitePage>
   );
 }

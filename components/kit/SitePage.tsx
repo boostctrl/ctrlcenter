@@ -133,7 +133,10 @@ export function PrevNext({ label, previous, next, as: Go = SiteLink }: { label: 
   const half = (said: string, to: Beside | null | undefined, side: string) =>
     to ? (
       <Go href={to.href} className={`${link} ${side}`}>
-        <span className="text-xs text-ink-60">{said}</span>
+        <span className="text-xs text-ink-60">
+          {said}
+          {to.from && `, from ${to.from}`}
+        </span>
         {/* The "…" of a cut one has its own room past the edge: at the end of a
             line set to the right, it was cut off itself. */}
         <span className="-mr-[1em] line-clamp-3 pr-[1em] font-medium text-ink-85">{to.title}</span>
@@ -148,4 +151,5 @@ export function PrevNext({ label, previous, next, as: Go = SiteLink }: { label: 
     </nav>
   );
 }
-type Beside = { href: string; title: string };
+// `from`: what it's in, where that isn't the same for all of the run.
+export type Beside = { href: string; title: string; from?: string };

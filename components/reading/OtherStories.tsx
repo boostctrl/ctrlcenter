@@ -12,7 +12,7 @@ import { markRead, useReadKeys } from "./store";
 
 // The feed's other stories beside the one being read (#1430), on a screen wide
 // enough that half of it was empty (from xl): the nearest to it, in the feed's
-// own order, as Next and Previous go. That order is kept whether they're read
+// own order, whichever list Next and Previous go through. That order is kept whether they're read
 // or not, as it's what says where among them this one is.
 //
 // It stays in view as the story is read, so it's as many as the window has room

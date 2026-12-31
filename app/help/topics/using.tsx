@@ -728,8 +728,11 @@ export function Pages() {
           <li>
             A story opens here, on a page of its own, when its feed carries
             its text (or a comic&apos;s picture): its text and its pictures,
-            then the stories before and after it. A wide screen has more of
-            that feed&apos;s stories beside it.{" "}
+            then the stories before and after it. Opened from Reading, those
+            are the ones around it there, from whichever feeds you were
+            looking at, in the order they stood in; opened from a board, or
+            once the page is reloaded, they&apos;re its own feed&apos;s. A
+            wide screen has more of that feed&apos;s stories beside it.{" "}
             Press a picture to see it as large as the screen allows, and turn
             the phone for a wide one: <strong>Close</strong>,{" "}
             <Kbd>Esc</Kbd> or the phone&apos;s Back puts it away, with the

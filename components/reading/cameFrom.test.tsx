@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps, ReactNode } from "react";
 import { ViewAsAccount } from "../SiteHref";
 import StoryLink from "./StoryLink";
-import { StoriesOnBoard, StoryBack, StoryHop } from "./cameFrom";
+import StoryHops from "./StoryHops";
+import { StoriesInList, StoriesOnBoard, StoryBack, StoryHop } from "./cameFrom";
 
 // Where a story's own link back leads (#1431), and what shows that a press was
 // heard. The router is played here: a link followed only says so, and `open`
@@ -110,6 +111,86 @@ it("counts the step of a picture that was open over it", () => {
   open("/reading/news/two");
   press("Reading");
   expect(went).toHaveBeenLastCalledWith(-3);
+});
+
+// #1501: from Reading, with several feeds' stories together.
+describe("the stories before and after one", () => {
+  const LIST = [
+    { href: "/reading/tech/a", title: "Chips", from: "Tech" },
+    { href: STORY, title: "Park reopens", from: "Local news" },
+    { href: "/reading/comics/b", title: "Four panels", from: "Comics" },
+    { href: "/reading/news/two", title: "Snow", from: "Local news" },
+  ];
+  const FEED = { previous: null, next: { href: "/reading/news/two", title: "Snow" } };
+  const list = (stories = LIST) => <StoriesInList stories={stories}>{link()}</StoriesInList>;
+  const beside = (path: string, entry: unknown = null, as = (what: ReactNode) => what) => {
+    cleanup();
+    at.path = path;
+    window.history.replaceState(entry, "", path);
+    render(as(<StoryHops {...FEED} />));
+    return screen.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
+  };
+  const OWN = [["NextSnow", "/reading/news/two"]];
+
+  it("are the list's, as it was when the story was pressed, from one to the next", () => {
+    const { rerender } = render(list());
+    press("Park reopens");
+    // What comes to the list since is for the next time.
+    rerender(list([]));
+    expect(beside(STORY)).toEqual([
+      ["Previous, from TechChips", "/reading/tech/a"],
+      ["Next, from ComicsFour panels", "/reading/comics/b"],
+    ]);
+    fireEvent.click(screen.getByRole("link", { name: /^Next/ }));
+    expect(beside("/reading/comics/b").map(([said]) => said)).toEqual(["Previous, from Local newsPark reopens", "Next, from Local newsSnow"]);
+    fireEvent.click(screen.getByRole("link", { name: /^Next/ }));
+    // The last of it goes nowhere, and not round into its feed.
+    expect(beside("/reading/news/two").map(([said]) => said)).toEqual(["Previous, from ComicsFour panels"]);
+  });
+
+  it("are its feed's for one opened by its address, on a board, or that isn't in the list", () => {
+    expect(beside(STORY)).toEqual(OWN);
+    cleanup();
+    render(list());
+    press("Park reopens");
+    beside(STORY);
+    const entry: unknown = window.history.state;
+    expect(beside("/reading/news/elsewhere", entry)).toEqual(OWN);
+    cleanup();
+    render(
+      <StoriesOnBoard href="/" name="Home">
+        {link()}
+      </StoriesOnBoard>
+    );
+    press("Park reopens");
+    expect(beside(STORY)).toEqual(OWN);
+  });
+
+  it("are its feed's once the list is another's, or the page was loaded again", async () => {
+    render(list());
+    press("Park reopens");
+    beside(STORY);
+    const entry = window.history.state as { storyFrom: { list: number } };
+    expect(beside(STORY, entry)).not.toEqual(OWN);
+    // As after a reload, the entry's list is one nobody has.
+    expect(beside(STORY, { storyFrom: { ...entry.storyFrom, list: entry.storyFrom.list - 1 } })).toEqual(OWN);
+  });
+
+  it("stay under View as", () => {
+    const as = (what: ReactNode) => <ViewAsAccount account="sam">{what}</ViewAsAccount>;
+    render(as(list()));
+    press("Park reopens");
+    expect(beside(`/admin/view-as/sam${STORY}`, null, as).map(([, href]) => href)).toEqual(["/admin/view-as/sam/reading/tech/a", "/admin/view-as/sam/reading/comics/b"]);
+  });
+
+  it("say nothing of the list in an address", () => {
+    render(list());
+    press("Park reopens");
+    beside(STORY);
+    expect(window.location.search + window.location.hash).toBe("");
+    // Nor is it kept with the page: only which list it was.
+    expect(JSON.stringify(window.history.state)).not.toMatch(/Chips|Four panels/);
+  });
 });
 
 it("has the list where it was, and the keyboard on the story, when the list is drawn afresh", () => {

@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { usePathname } from "next/navigation";
-import { BackLink } from "@/components/kit/SitePage";
+import { BackLink, type Beside } from "@/components/kit/SitePage";
 import { SiteLink, useSiteHref } from "@/components/SiteHref";
 import { stepsOver } from "@/components/useHeldPage";
 import OnItsWay from "./OnItsWay";
@@ -20,6 +20,8 @@ export type CameFrom = {
   href: string;
   name: string;
   back: number;
+  // Which of Reading's lists it was in, by the number of it (`through`).
+  list?: number;
 };
 
 const READING = { href: "/reading", name: "Reading" };
@@ -30,6 +32,18 @@ export function StoriesOnBoard({ href, name, children }: Omit<CameFrom, "back"> 
   const board = useMemo(() => ({ href, name }), [href, name]);
   return <BoardContext value={board}>{children}</BoardContext>;
 }
+
+// The stories of a list that shows several feeds together, in its order: what
+// one opened from it goes on through (#1501).
+const ListContext = createContext<readonly Beside[] | null>(null);
+export function StoriesInList({ stories, children }: { stories: readonly Beside[]; children: ReactNode }) {
+  return <ListContext value={stories}>{children}</ListContext>;
+}
+// That list as it was when a story of it was pressed, with the feeds that were
+// picked: the last one, in this tab, for as long as the page isn't loaded
+// again. It's kept nowhere else, and a story it's gone for has its own feed's
+// before and after it, as one opened from a board does.
+let through: { id: number; stories: readonly Beside[] } | null = null;
 
 // The story being gone to, from the press until its page is up.
 let going: { to: string; from: CameFrom } | null = null;
@@ -68,6 +82,7 @@ function useCameFrom(): CameFrom | null {
 // does with a page that was put away.
 export function useSetsOff(page: string | undefined): { ref: RefObject<HTMLAnchorElement | null>; onNavigate: () => void } {
   const board = useContext(BoardContext);
+  const list = useContext(ListContext);
   const siteHref = useSiteHref();
   const ref = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
@@ -82,7 +97,8 @@ export function useSetsOff(page: string | undefined): { ref: RefObject<HTMLAncho
     ref,
     onNavigate: () => {
       if (!page || !ref.current) return;
-      going = { to: pathOf(siteHref(page)), from: { ...(board ?? { ...READING, href: `${READING.href}${window.location.search}` }), back: 1 } };
+      if (list) through = { id: Date.now(), stories: list };
+      going = { to: pathOf(siteHref(page)), from: { ...(board ?? { ...READING, href: `${READING.href}${window.location.search}` }), back: 1, ...(list && through ? { list: through.id } : {}) } };
       keep(LEFT, { page, top: Math.round(ref.current.getBoundingClientRect().top) });
     },
   };
@@ -119,4 +135,20 @@ export function StoryHop({ href, children, ...props }: ComponentProps<typeof Sit
       <OnItsWay />
     </SiteLink>
   );
+}
+
+// What's before and after this story: in the list it was opened from, or in its
+// feed, which is what the page is given.
+export function useBeside(feed: { previous?: Beside | null; next?: Beside | null }): { previous?: Beside | null; next?: Beside | null } {
+  const here = usePathname();
+  const siteHref = useSiteHref();
+  const from = useCameFrom();
+  const list = useSyncExternalStore(
+    never,
+    () => (through && from?.list === through.id ? through.stories : null),
+    () => null
+  );
+  const at = list?.findIndex((s) => pathOf(siteHref(s.href)) === here) ?? -1;
+  // One that isn't in it, reached by way of its feed's others, goes on in those.
+  return list && at !== -1 ? { previous: list[at - 1], next: list[at + 1] } : feed;
 }
