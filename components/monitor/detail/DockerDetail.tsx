@@ -119,6 +119,7 @@ export default function DockerDetail({
           containers={data.containers}
           total={t.total}
           acting={acting}
+          figuresFrom={{ integration, reading: data }}
           onAction={actionsAllowed ? onAction : undefined}
           onLogs={actionsAllowed ? openLogs : undefined}
         />

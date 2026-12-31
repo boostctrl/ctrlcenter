@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ContainerFigures } from "@/lib/services/container-figures";
 import Containers, { CONTAINERS_SHOWN, type ListedContainer } from "./Containers";
 
 // A page's list of containers (#1138), as Docker, Portainer and Unraid
@@ -168,5 +169,127 @@ describe("Containers", () => {
     }
     rerender(<Containers containers={list} total={2} acting={{ ...idle, busy: new Set(["id-plex", "id-sonarr"]) }} onAction={() => {}} />);
     expect(screen.getAllByText("Restarting…")).toHaveLength(2);
+  });
+});
+
+// #1445: what each running one takes, read by itself once the list is there.
+describe("Containers' figures", () => {
+  const MIB = 1024 ** 2;
+  const list = [box("web"), box("db"), box("cache"), box("job", { state: "exited", status: "Exited (0) 1 hour ago", health: "other" })];
+  // An answer to each asking, and what was asked.
+  const answers = (figures: Record<string, ContainerFigures> | null) => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        return figures ? Response.json({ figures: Object.fromEntries(Object.entries(figures).map(([name, f]) => [`id-${name}`, f])) }) : Response.json({ error: "no" }, { status: 502 });
+      })
+    );
+    return asked;
+  };
+  const three = { web: { cpu: 0.42, memory: 96 * MIB }, db: { cpu: 212.4, memory: 40 * MIB }, cache: { cpu: 18.6, memory: 612 * MIB } };
+  const page = (over: { containers?: ListedContainer[]; reading?: unknown; endpoint?: number } = {}) => {
+    const { containers = list, reading = 1, endpoint } = over;
+    return <Containers containers={containers} total={containers.length} acting={idle} figuresFrom={{ integration: "box", endpoint, reading }} />;
+  };
+  const takes = (name: string) => screen.getByText(name).closest("li")!.textContent!.replace(/\s+/g, " ");
+
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("are in each running one's row, once they come, and the list before them", async () => {
+    const asked = answers(three);
+    render(page());
+    expect(names()).toEqual(["web", "db", "cache", "job"]);
+    await waitFor(() => expect(takes("web")).toContain("0.4% CPU96 MiB of memory"));
+    expect(takes("db")).toContain("212% CPU40 MiB of memory");
+    expect(takes("job")).toBe("jobExited (0) 1 hour ago");
+    // More than a hundred is said to be right.
+    expect(screen.getByText("100% is all of one CPU. A container that uses several goes past it.")).toBeTruthy();
+    expect(asked).toEqual([`/api/monitor/box/figures?shown=${["id-web", "id-db", "id-cache"].join("%2C")}`]);
+  });
+
+  it("are what the list goes by when it's asked to, the most first, now and the next time", async () => {
+    const user = userEvent.setup();
+    answers(three);
+    const { unmount } = render(page());
+    await waitFor(() => expect(takes("web")).toContain("CPU96"));
+    const sorts = within(screen.getByRole("group", { name: "Sort containers" }));
+    await user.click(sorts.getByRole("button", { name: "CPU" }));
+    expect(names()).toEqual(["db", "cache", "web", "job"]);
+    await user.click(sorts.getByRole("button", { name: "Memory" }));
+    expect(names()).toEqual(["cache", "web", "db", "job"]);
+    unmount();
+    render(page());
+    await waitFor(() => expect(names()).toEqual(["cache", "web", "db", "job"]));
+    await user.click(screen.getByRole("button", { name: "Status" }));
+    expect(names()).toEqual(["web", "db", "cache", "job"]);
+  });
+
+  it("leave the list as it was where there are none to be had, with nothing said of it", async () => {
+    window.localStorage.setItem("ctrlcenter:container-sort", "cpu");
+    for (const none of [{}, null]) {
+      answers(none);
+      const { unmount } = render(page());
+      await waitFor(() => expect(screen.queryByRole("group", { name: "Sort containers" })).toBeNull());
+      expect(names()).toEqual(["web", "db", "cache", "job"]);
+      expect(takes("web")).toBe("webUp 3 days");
+      expect(screen.queryByRole("alert")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("offer no order by what a host doesn't count, as a Raspberry Pi may not its memory", async () => {
+    window.localStorage.setItem("ctrlcenter:container-sort", "memory");
+    answers({ web: { cpu: 1, memory: null }, db: { cpu: 2, memory: null } });
+    render(page());
+    await waitFor(() => expect(takes("web")).toContain("1% CPU"));
+    const sorts = within(screen.getByRole("group", { name: "Sort containers" })).getAllByRole("button");
+    expect(sorts.map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([["Status", "true"], ["CPU", "false"]]);
+    expect(names()).toEqual(["web", "db", "cache", "job"]);
+  });
+
+  it("are read again with the page, and the last ones stay when that fails", async () => {
+    const asked = answers({ ...three, cache: { cpu: null, memory: 612 * MIB } });
+    const { rerender } = render(page());
+    await waitFor(() => expect(takes("cache")).toBe("cacheUp 3 days612 MiB of memory"));
+    // The same reading of the page, drawn again, asks nothing.
+    rerender(page());
+    expect(asked).toHaveLength(1);
+    const failed = answers(null);
+    rerender(page({ reading: 2 }));
+    await waitFor(() => expect(failed).toHaveLength(1));
+    expect(takes("web")).toContain("0.4% CPU");
+    answers({ web: { cpu: 3, memory: null } });
+    rerender(page({ reading: 3 }));
+    await waitFor(() => expect(takes("web")).toBe("webUp 3 days3% CPU"));
+  });
+
+  it("are asked for by those on the screen, and of every one to list them by it, in an environment of Portainer's too", async () => {
+    const user = userEvent.setup();
+    const containers = Array.from({ length: 60 }, (_, i) => box(String(i).padStart(3, "0"), { id: `${String(i).padStart(12, "0")}${"f".repeat(52)}` }));
+    const asked = answers({});
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      asked.push(url);
+      return Response.json({ figures: Object.fromEntries(containers.slice(0, url.includes("all=1") ? 60 : 20).map((c, i) => [c.id, { cpu: i, memory: MIB }])) });
+    }));
+    render(page({ containers, endpoint: 2 }));
+    await waitFor(() => expect(takes("019")).toContain("19% CPU"));
+    const first = new URL(asked[0], "http://home.lan");
+    expect(first.pathname).toBe("/api/monitor/portainer/figures");
+    expect([first.searchParams.get("integration"), first.searchParams.get("endpoint")]).toEqual(["box", "2"]);
+    expect(first.searchParams.get("shown")!.split(",")).toEqual(containers.slice(0, 20).map((c) => c.id.slice(0, 12)));
+    await user.click(screen.getByRole("button", { name: "CPU" }));
+    await waitFor(() => expect(names()[0]).toBe("059"));
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toContain("all=1");
+  });
+
+  it("aren't asked for where there's nowhere to, as on an Unraid's page", () => {
+    const asked = answers(three);
+    render(<Containers containers={list} total={4} acting={idle} />);
+    expect(screen.queryByRole("group", { name: "Sort containers" })).toBeNull();
+    expect(asked).toEqual([]);
   });
 });

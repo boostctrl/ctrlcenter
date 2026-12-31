@@ -377,6 +377,7 @@ export default function PortainerDetail({
                           // list was cut.
                           total={containers.length < PORTAINER_CONTAINER_CAP ? containers.length : Math.max(e.total, containers.length)}
                           acting={acting}
+                          figuresFrom={{ integration, endpoint: e.id, reading: data }}
                           onAction={(action, c) => onAction(e.id, action, c)}
                           onLogs={(c) => openLogs(e.id, c)}
                         />

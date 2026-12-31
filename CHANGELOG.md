@@ -38,6 +38,7 @@ here.
 - **PeaNUT** (#1419), as a lighter integration, for the UPS your home lab is on: how full its battery is, its load and how long it would last. An alert can tell you when the power goes; it's off until you turn it on.
 - **A board's sections in Admin** (#1313): a widget's *Placement*, in Boards & widgets, puts it in a section, new or not. The section's title is over its rows, to type over, with a menu to move it, have it start closed or take it apart.
 - **A NAS's last day** (#1444): Unraid's page charts its CPU, its memory and each disk's temperature, and TrueNAS's its load, its memory and its disks'. With many disks, the five hottest are drawn. A disk that's asleep isn't woken for it.
+- **What each container takes** (#1445): its CPU and memory, on Docker's page and in an open Portainer environment. *Sort by* lists the most of either first. The list doesn't wait for them, and stands without them where a socket proxy refuses to pass them on.
 
 ### Changed
 

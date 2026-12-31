@@ -26,3 +26,11 @@ The proxy has no password, so only let CtrlCenter reach port 2375. Never set `PO
 :::
 
 If CtrlCenter is on the same Docker network, leave out `ports:` and connect to `http://socket-proxy:2375`.
+
+## What each container takes
+
+Its page shows each running container's CPU and memory, a moment after the list, and can sort by either. 100% is all of one CPU, as `docker stats` counts it, so a container that uses several goes past it. Memory leaves out the files Linux keeps there while there's room.
+
+With more than 20 containers running, each refresh reads the ten busiest and those on your screen. The rest are read when you sort by CPU or memory, filter the list or show all of it.
+
+`CONTAINERS=1` is all the proxy needs for these. One that passes on the list but not a container's `stats` leaves the list without them. A host that doesn't count memory, as a Raspberry Pi may not, shows CPU alone.
