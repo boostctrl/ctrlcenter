@@ -12,6 +12,9 @@ import { useEditMode } from "@/components/EditMode";
 import { siteSearch, type SearchGroup, type SearchIndex, type SearchResult } from "@/lib/site-search";
 import { LAYOUT_EDITOR } from "@/lib/admin-search";
 import type { PaletteAction } from "@/lib/palette";
+import { wentSaid } from "@/lib/seerr-place";
+import { MAYBE_DONE, TIMED_OUT } from "@/lib/service-errors";
+import type { SeerrWent } from "@/lib/services/seerr";
 import { Glyph } from "./glyphs";
 import type { SiteBarProps } from "./SiteBarClient";
 import { CURRENT, GROUP, ITEM } from "./styles";
@@ -19,6 +22,9 @@ import { CURRENT, GROUP, ITEM } from "./styles";
 // A result's icon, or the mark of what kind of thing it is, in the same tile
 // (#832), so the names line up whatever the theme makes of its icons.
 const TILE = "[--glyph:20px] [--tile-fill:6%] [--tile-line:0%] [--tile-radius:0.5rem] [--tile:1.875rem]";
+
+// How long after an action a second press is still its own.
+const AGAIN_MS = 1_000;
 
 // A destructive action asking to be pressed again, named with the
 // integration it goes through: "Stop sonarr?" didn't say on which of two
@@ -98,6 +104,9 @@ export function useSiteSearchState(site: SearchIndex, done: (r: SearchResult) =>
   // An action being run: a second Enter or tap meanwhile isn't a second run
   // (#656).
   const running = useRef(false);
+  // Nor is one a moment after it: the list has moved up by then, and the next
+  // is somebody else's request (#985).
+  const ranAt = useRef(0);
 
   const readActions = useCallback(async () => {
     readAt.current = Date.now();
@@ -144,16 +153,18 @@ export function useSiteSearchState(site: SearchIndex, done: (r: SearchResult) =>
     if (res?.ok) {
       // A route may say what was done in its own words: a wake packet is
       // sent, and that's all anyone can say of it.
-      const body = (await res.json().catch(() => null)) as { said?: string } | null;
-      setNotice({ tone: "ok", text: body?.said ?? `Done: ${a.label}.` });
+      const body = (await res.json().catch(() => null)) as { said?: string; went?: SeerrWent } | null;
+      setNotice({ tone: "ok", text: body?.said ?? `Done: ${a.label}.${wentSaid(body?.went)}` });
       // A title asked for is no longer one to ask for.
       setFound((f) => ({ ...f, actions: f.actions.filter((x) => x.id !== a.id) }));
       void readActions();
     } else {
       const body = res ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;
-      setNotice({ tone: "error", text: `${a.label} didn't work${body?.error ? `: ${body.error}` : "."}` });
+      const unsure = body?.error === MAYBE_DONE || body?.error === TIMED_OUT;
+      setNotice({ tone: "error", text: unsure ? `${a.label}: no answer in time, but it may have been done.` : `${a.label} didn't work${body?.error ? `: ${body.error}` : "."}` });
     }
     running.current = false;
+    ranAt.current = Date.now();
     refocus?.();
   }
 
@@ -161,7 +172,7 @@ export function useSiteSearchState(site: SearchIndex, done: (r: SearchResult) =>
   // button asks of any link (#1407's try-out: they were ignored here).
   function go(r: SearchResult, apart = false) {
     if (r.action) {
-      if (running.current) return;
+      if (running.current || Date.now() - ranAt.current < AGAIN_MS) return;
       if (r.action.destructive && confirming !== r.id) setConfirming(r.id);
       else void run(r.action);
       return;
@@ -198,6 +209,8 @@ export function useSiteSearchState(site: SearchIndex, done: (r: SearchResult) =>
         // An action the search only offered isn't run by Enter as it
         // stands first: the arrows choose it (#656).
         if (activeResult.action && suggested.has(activeResult.id) && !chosen) return;
+        // Held down, it's still the one press.
+        if (activeResult.action && e.repeat) return;
         go(activeResult, wantsNewTab(e));
       }
     } else if (e.key === "Escape") {

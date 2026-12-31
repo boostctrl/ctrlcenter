@@ -3,6 +3,7 @@ import {
   approveRequest,
   approveRequestTo,
   declineRequest,
+  forgetSeerrProfiles,
   getSeerrChoices,
   getSeerrDetail,
   getSeerrSnapshot,
@@ -140,32 +141,21 @@ describe("getSeerrSnapshot", () => {
 });
 
 describe("Seerr actions", () => {
-  function stubAction(status = 200) {
-    const fetchMock = vi.fn<typeof fetch>(async () => new Response("", { status }));
+  it("approves and declines a waiting request at its own endpoint, with the key", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => Response.json(String(input).endsWith("/service/radarr") ? [] : { id: 101, status: 1 }));
     vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
-  }
-
-  it("approves a request by POSTing to its approve endpoint with the key", async () => {
-    const fetchMock = stubAction();
     await approveRequest(CFG, 101);
-    const [url, init] = fetchMock.mock.calls[0] as [RequestInfo, RequestInit];
-    expect(String(url)).toBe("http://seerr.local:5055/api/v1/request/101/approve");
-    expect(init.method).toBe("POST");
-    expect((init.headers as Record<string, string>)["X-Api-Key"]).toBe("key123");
+    await declineRequest(CFG, 101);
+    const sent = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST") as [RequestInfo, RequestInit][];
+    expect(sent.map(([url]) => String(url))).toEqual(["http://seerr.local:5055/api/v1/request/101/approve", "http://seerr.local:5055/api/v1/request/101/decline"]);
+    expect((sent[0][1].headers as Record<string, string>)["X-Api-Key"]).toBe("key123");
   });
 
-  it("declines a request by POSTing to its decline endpoint", async () => {
-    const fetchMock = stubAction();
-    await declineRequest(CFG, 102);
-    expect(String(fetchMock.mock.calls[0][0])).toBe(
-      "http://seerr.local:5055/api/v1/request/102/decline"
-    );
-  });
-
-  it("maps a 403 to an invalid-key message", async () => {
-    stubAction(403);
+  it("maps a 403 to an invalid-key message, and one for the approval alone to what it is", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => new Response("", { status: 403 })));
     await expect(approveRequest(CFG, 1)).rejects.toThrow("Invalid API key");
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (_, init) => (init?.method === "POST" ? new Response("", { status: 403 }) : Response.json({ id: 1, status: 1 }))));
+    await expect(approveRequest(CFG, 1)).rejects.toThrow("HTTP 403");
   });
 });
 
@@ -278,22 +268,31 @@ const RADARRS = [
 
 describe("where a request goes (#985)", () => {
   it("names the server a waiting one goes to: the one chosen for it, or its kind's default", () => {
-    expect(whereTo({ status: 1 }, RADARRS)).toEqual({ server: "Radarr", choose: true });
-    expect(whereTo({ status: 1, serverId: null }, RADARRS)).toEqual({ server: "Radarr", choose: true });
-    expect(whereTo({ status: 1, is4k: true }, RADARRS)).toEqual({ server: "Radarr 4K", choose: true });
+    expect(whereTo({ status: 1 }, RADARRS)).toEqual({ server: "Radarr", to: "0:", choose: true });
+    expect(whereTo({ status: 1, serverId: null }, RADARRS)).toEqual({ server: "Radarr", to: "0:", choose: true });
+    expect(whereTo({ status: 1, is4k: true }, RADARRS)).toEqual({ server: "Radarr 4K", to: "2:", choose: true });
     // Seerr's list names the chosen profile; Overseerr's doesn't.
-    expect(whereTo({ status: 1, serverId: 1, profileId: 3, profileName: "HD-720p" }, RADARRS)).toEqual({ server: "Radarr for the children", profile: "HD-720p", choose: true });
-    expect(whereTo({ status: 1, serverId: 1, profileId: 3 }, RADARRS)).toEqual({ server: "Radarr for the children", choose: true });
+    expect(whereTo({ status: 1, serverId: 1, profileId: 3, profileName: "HD-720p" }, RADARRS)).toEqual({ server: "Radarr for the children", profile: "HD-720p", to: "1:", choose: true });
+    expect(whereTo({ status: 1, serverId: 1, profileId: 3 }, RADARRS)).toEqual({ server: "Radarr for the children", to: "1:", choose: true });
+  });
+
+  it("names a profile that isn't its server's own, asked for or by a rule of Seerr's", () => {
+    const lists = new Map([["radarr/0", [{ id: 4, name: "HD-1080p" }, { id: 6, name: "Any" }]]]);
+    expect(whereTo({ status: 1, profileId: 6 }, RADARRS, lists)).toEqual({ server: "Radarr", profile: "Any", to: "0:6", choose: true });
+    expect(whereTo({ status: 1, serverId: 0, profileId: 4 }, RADARRS, lists)).toEqual({ server: "Radarr", to: "0:", choose: true });
+    expect(whereTo({ status: 2, profileId: 6, media: { status: 3, serviceId: 0 } }, RADARRS, lists)).toEqual({ server: "Radarr", profile: "Any" });
+    // Nor passed over where its name can't be had.
+    expect(whereTo({ status: 1, serverId: 1, profileId: 6 }, RADARRS, lists)).toMatchObject({ server: "Radarr for the children", profile: "not its default profile" });
   });
 
   it("says one that goes nowhere, and nothing where that isn't known", () => {
     // No default for 4K: Seerr leaves it approved, and sends it to none.
-    expect(whereTo({ status: 1, is4k: true }, RADARRS.slice(0, 2))).toEqual({ nowhere: true });
-    expect(whereTo({ status: 1, is4k: true }, [{ ...RADARRS[2], isDefault: false }])).toEqual({ nowhere: true, choose: true });
+    expect(whereTo({ status: 1, is4k: true }, RADARRS.slice(0, 2))).toEqual({ to: "", nowhere: true });
+    expect(whereTo({ status: 1, is4k: true }, [{ ...RADARRS[2], isDefault: false }])).toEqual({ to: "", nowhere: true, choose: true });
     // A server Seerr no longer has, or one of the other kind, which its
     // versions treat differently.
-    expect(whereTo({ status: 1, serverId: 9 }, RADARRS)).toEqual({ choose: true });
-    expect(whereTo({ status: 1, serverId: 2 }, RADARRS)).toEqual({ choose: true });
+    expect(whereTo({ status: 1, serverId: 9 }, RADARRS)).toEqual({ to: "", gone: true, choose: true });
+    expect(whereTo({ status: 1, serverId: 2 }, RADARRS)).toEqual({ to: "", gone: true, choose: true });
     // No servers at all, or none it could read.
     expect(whereTo({ status: 1 }, [])).toEqual({});
   });
@@ -317,7 +316,18 @@ function stubSeerr({
   servers = RADARRS,
   late = 0,
   forgets = false,
-}: { servers?: Record<string, unknown>[]; request?: Record<string, unknown>; fail?: Record<string, number>; show?: unknown; late?: number; forgets?: boolean } = {}) {
+  pressed,
+}: {
+  servers?: Record<string, unknown>[];
+  request?: Record<string, unknown>;
+  fail?: Record<string, number>;
+  show?: unknown;
+  late?: number;
+  forgets?: boolean;
+  // What comes of approving it, in place of the answer: `keep` with what's
+  // Seerr's to have by then.
+  pressed?: (keep: (change: Record<string, unknown>) => void) => Response;
+} = {}) {
   let held: Record<string, unknown> = { id: 7, status: 1, type: "movie", is4k: false, serverId: null, profileId: null, rootFolder: null, tags: null, languageProfileId: null, media: { tmdbId: 693134 }, ...request };
   const sent: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   let saving: Record<string, unknown> | null = null;
@@ -328,6 +338,7 @@ function stubSeerr({
       const path = new URL(String(input)).pathname.replace("/api/v1", "");
       const method = init?.method ?? "GET";
       if (method !== "GET") sent.push({ method, path, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
+      if (pressed && path.endsWith("/approve")) return pressed((change) => (held = { ...held, ...change }));
       const failed = fail[`${method} ${path}`];
       if (failed) return Response.json({ message: "Series Quota exceeded." }, { status: failed });
       if (method === "PUT") {
@@ -407,7 +418,7 @@ describe("choosing where a request goes (#985)", () => {
     await expect(approveRequestTo(CFG, 7, { server: 0, profile: 6 })).rejects.toThrow("that server has no such quality profile");
     expect(sent).toEqual([]);
     const gone = stubSeerr({ request: { status: 2 } });
-    await expect(approveRequestTo(CFG, 7, { server: 0, profile: 5 })).rejects.toThrow("it's no longer waiting for approval");
+    await expect(approveRequestTo(CFG, 7, { server: 0, profile: 5 })).rejects.toThrow("it's already approved");
     expect(gone).toEqual([]);
   });
 
@@ -434,8 +445,68 @@ describe("choosing where a request goes (#985)", () => {
   it("says why Seerr refused: a quota, or someone else first", async () => {
     stubSeerr({ request: { type: "tv", seasons: [{ seasonNumber: 1 }] }, fail: { "PUT /request/7": 403 } });
     await expect(approveRequestTo(CFG, 7, { server: 0, profile: 5 })).rejects.toThrow("whoever asked for it is over their quota in Seerr");
-    stubSeerr({ fail: { "POST /request/7/approve": 409 } });
-    await expect(approveRequest(CFG, 7)).rejects.toThrow("it's no longer waiting for approval");
+    stubSeerr({ request: { serverId: 1 }, pressed: (keep) => (keep({ status: 2, modifiedBy: { displayName: "Sam" } }), new Response("", { status: 409 })) });
+    await expect(approveRequest(CFG, 7)).rejects.toThrow("Sam has already approved it, and it went to Radarr for the children");
+    // Changing it refused, with a key that has just read it.
+    stubSeerr({ fail: { "PUT /request/7": 403 } });
+    vi.stubGlobal("fetch", ((inner) => async (...a: Parameters<typeof fetch>) => (a[1]?.method === "PUT" ? new Response("{}", { status: 403 }) : inner(...a)))(globalThis.fetch));
+    await expect(approveRequestTo(CFG, 7, { server: 0, profile: 5 })).rejects.toThrow("HTTP 403");
+  });
+});
+
+// The page may be half a minute old, and Seerr's own page open beside it.
+describe("one press, as Seerr has it at that moment", () => {
+  it("approves nothing that somebody has decided on, and says who and what", async () => {
+    const declined = stubSeerr({ request: { status: 3, modifiedBy: { displayName: "Sam" } } });
+    await expect(approveRequest(CFG, 7, "0:")).rejects.toThrow(/^Sam has already declined it$/);
+    expect(declined).toEqual([]);
+    const approved = stubSeerr({ request: { status: 2, serverId: 1, modifiedBy: null } });
+    await expect(approveRequest(CFG, 7, "0:")).rejects.toThrow(/^it's already approved, and it went to Radarr for the children$/);
+    await expect(declineRequest(CFG, 7)).rejects.toThrow("it's already approved");
+    expect(approved).toEqual([]);
+  });
+
+  it("sends nothing elsewhere than the page said, and says where it goes now", async () => {
+    let sent = stubSeerr({ request: { serverId: 1 } });
+    await expect(approveRequest(CFG, 7, "0:")).rejects.toThrow("it goes to Radarr for the children now. Approve it again to send it there");
+    expect(sent).toEqual([]);
+    sent = stubSeerr({ servers: [{ ...RADARRS[0], isDefault: false }, RADARRS[1]] });
+    await expect(approveRequest(CFG, 7, "0:")).rejects.toThrow("it goes nowhere now, as Seerr has no server for movies to send it to");
+    forgetSeerrProfiles();
+    sent = stubSeerr({ request: { profileId: 3 } });
+    await expect(approveRequest(CFG, 7, "0:")).rejects.toThrow("it goes to Radarr (HD-720p) now");
+    expect(sent).toEqual([]);
+    // Nor when it can't be told: a page that said nothing goes by Seerr.
+    stubSeerr({ fail: { "GET /service/radarr": 500 } });
+    await expect(approveRequest(CFG, 7, "0:")).rejects.toThrow("HTTP 500");
+    expect(await approveRequest(CFG, 7)).toEqual({});
+  });
+
+  it("says where it went by Seerr's answer, nowhere too", async () => {
+    stubSeerr();
+    expect(await approveRequest(CFG, 7, "0:")).toEqual({ server: "Radarr" });
+    stubSeerr({ pressed: (keep) => (keep({ status: 2, serverId: 1 }), Response.json({ id: 7, status: 2, serverId: 1 })) });
+    expect(await approveRequest(CFG, 7, "0:")).toEqual({ server: "Radarr for the children" });
+    stubSeerr({ servers: [RADARRS[1]] });
+    expect(await approveRequest(CFG, 7, "")).toEqual({ nowhere: true });
+    stubSeerr();
+    expect(await approveRequestTo(CFG, 7, { server: 1, profile: 5 })).toEqual({ server: "Radarr for the children", profile: "Ultra-HD" });
+  });
+
+  // It answered after 25 seconds, approved, and the page had said it wasn't.
+  it("asks what came of one that wasn't answered, or was with an error of Seerr's own", async () => {
+    const late = () => {
+      throw new DOMException("late", "AbortError");
+    };
+    stubSeerr({ pressed: (keep) => (keep({ status: 2 }), late()) });
+    expect(await approveRequest(CFG, 7, "0:")).toEqual({ server: "Radarr" });
+    stubSeerr({ pressed: (keep) => (keep({ status: 2 }), new Response("", { status: 500 })) });
+    expect(await approveRequest(CFG, 7, "0:")).toEqual({ server: "Radarr" });
+    // Still waiting: it may be on its way.
+    stubSeerr({ pressed: late });
+    await expect(approveRequest(CFG, 7, "0:")).rejects.toThrow("No answer in time, and it may have been done");
+    stubSeerr({ pressed: () => new Response("", { status: 500 }) });
+    await expect(approveRequest(CFG, 7, "0:")).rejects.toThrow("HTTP 500");
   });
 });
 
@@ -464,7 +535,7 @@ describe("the page's servers (#985)", () => {
     for (const answer of [() => new Response("", { status: 403 }), () => new Response("<html>"), () => Response.json({ message: "no" })]) {
       api(answer);
       const detail = await getSeerrDetail(CFG, { servers: true });
-      expect(detail).toEqual(withoutServers(detail));
+      expect(detail).toEqual({ ...withoutServers(detail), serversUnread: true });
       expect(detail.waiting).toHaveLength(1);
     }
   });

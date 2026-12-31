@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
-import { useMonitorIntegration } from "../actions";
+import { useMonitorIntegration, useNeedsTwoFactor } from "../actions";
 import { Glyph } from "./glyphs";
 import { STATE_DOT, type ServiceState } from "../state";
 import { sayError, serviceTrouble, TIMED_OUT, troubleTitle } from "@/lib/service-errors";
@@ -98,10 +98,24 @@ export function StaleNotice({ error, since, settingsHref }: { error: string | nu
 export const actionsHref = (integration: string) =>
   `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(integration)}&section=dashboard`;
 
+// Where an admin gets a second factor of their own, which actions need too: with
+// them on for the integration, that's all that's missing (#985's try-out: the
+// page said to turn on what was on).
+const TWO_FACTOR_HREF = "/account?section=sign-in";
+
 // What a read-only page says it would do with its actions on, linking to
 // the switch by its name: "Turn on Allow actions from the dashboard to …".
 export function TurnOnActions({ children }: { children: ReactNode }) {
   const integration = useMonitorIntegration();
+  if (useNeedsTwoFactor())
+    return (
+      <>
+        <Link href={TWO_FACTOR_HREF} className="underline underline-offset-2 hover:text-fg">
+          Set up two-factor authentication
+        </Link>{" "}
+        for your account {children}
+      </>
+    );
   return (
     <>
       Turn on{" "}
@@ -129,5 +143,16 @@ export function LiveDot({ state, warn = false, alert = false }: { state: Service
         className={`relative inline-flex h-2 w-2 rounded-full ${red ? "bg-status-down" : amber ? "bg-status-warning-mark" : STATE_DOT[state]}`}
       />
     </span>
+  );
+}
+
+// The same in one line, for Seerr's waiting requests (#800).
+export function ActionsToApprove() {
+  const integration = useMonitorIntegration();
+  const needs = useNeedsTwoFactor();
+  return (
+    <Link href={needs ? TWO_FACTOR_HREF : actionsHref(integration)} className="underline underline-offset-2 hover:text-fg">
+      {needs ? "Set up two-factor to approve here" : "Turn on actions to approve here"}
+    </Link>
   );
 }

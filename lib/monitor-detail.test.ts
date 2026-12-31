@@ -334,6 +334,15 @@ describe("a Seerr's servers, on its page", () => {
       await services.close();
     }
   });
+
+  // It said to turn on the actions that were on.
+  it("says that an admin's own second factor is what's missing, only where it is", async () => {
+    const page = (allowActions: boolean, mayAct: boolean) => getServiceDetail("ours", [integrationSchema.parse({ id: "ours", type: "seerr", url: "http://seerr.invalid", apiKey: FAKE_KEY, allowActions })], mayAct);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+    expect(await page(true, false)).toMatchObject({ actionsAllowed: false, needsTwoFactor: true });
+    expect(await page(true, true)).not.toHaveProperty("needsTwoFactor");
+    expect(await page(false, false)).not.toHaveProperty("needsTwoFactor");
+  });
 });
 
 describe("a lighter integration's page", () => {

@@ -2,10 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { PortainerContainer } from "@/lib/services/portainer";
-import type { SeerrChoices } from "@/lib/services/seerr";
+import type { SeerrChoices, SeerrWent } from "@/lib/services/seerr";
 import { fetchWithReauth } from "@/components/admin/reauth";
 import { SERVICE_META } from "@/lib/services/ids";
-import { COULDNT_CONNECT, TIMED_OUT } from "@/lib/service-errors";
+import { COULDNT_CONNECT, MAYBE_DONE, TIMED_OUT } from "@/lib/service-errors";
 
 // Client helper for the Monitor cards' write actions (#201/#202/#203): POST the
 // action to the admin-gated /api/monitor/action dispatcher and surface the
@@ -26,6 +26,8 @@ export type MonitorActionBody =
       // Approved to these rather than where Seerr would send it (#985).
       server?: number;
       profile?: number;
+      // Or where the page said it goes, which it's held to.
+      to?: string;
     }
   | {
       service: "portainer";
@@ -39,7 +41,8 @@ export type MonitorActionBody =
       container: string;
     };
 
-export type ActionResult = { ok: boolean; error?: string };
+// `went`: where a Seerr request that was approved goes, by its own answer.
+export type ActionResult = { ok: boolean; error?: string; went?: SeerrWent };
 
 // Which integration the detail page shows (#300): its actions and drill-down
 // reads name it, so they reach that one of possibly several of its type.
@@ -54,6 +57,10 @@ export const useMonitorLabel = () => useContext(MonitorLabelContext);
 // that is how it is now (#1444).
 export const MonitorStaleContext = createContext(false);
 export const useMonitorStale = () => useContext(MonitorStaleContext);
+// Whether its actions are on, and all that keeps this admin from them is a
+// second factor of their own.
+export const NeedsTwoFactorContext = createContext(false);
+export const useNeedsTwoFactor = () => useContext(NeedsTwoFactorContext);
 
 // Why an action didn't happen, in words (#869). The route passes on what
 // the service said, which is a bare "HTTP 404" when it refused the call.
@@ -82,6 +89,11 @@ export function actionFailure(label: string, doing: string, reason: string | und
   const what = `${label} didn't ${doing}`;
   return !reason || reason === GENERIC ? `${what}.` : `${what}: ${reasonInWords(reason)}`;
 }
+
+// One asked for that wasn't answered in time: it may have been done, as the
+// service goes on with it.
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+export const actionUnsure = (label: string, doing: string): string => `${label} didn't answer in time, but may have ${lowerFirst(actionDone(doing)).replace(/^rechecking/, "begun to recheck")}.`;
 
 // What an action did, once it has (#1138): "Restarted plex" for "restart
 // plex". A recheck has only begun.
@@ -119,9 +131,9 @@ export async function runMonitorAction(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    const data = (await res.json().catch(() => ({}))) as { error?: string; went?: SeerrWent };
     if (!res.ok) return { ok: false, error: data.error ?? `HTTP ${res.status}` };
-    return { ok: true };
+    return { ok: true, went: data.went };
   } catch {
     return { ok: false, error: NETWORK_ERROR };
   }
@@ -209,8 +221,9 @@ export async function fetchSeerrChoices(
 // Per-card action state: which controls are mid-flight (`busy`, opaque keys the
 // card picks — a torrent hash, a request id, …; two can be under way at once), the latest failure, and a
 // `run` that fires one action, marks its control busy, and calls `onActed` (a
-// snapshot refetch) on success so the card reflects the change promptly rather
-// than waiting for the next poll. A failure is said in words, naming the
+// snapshot refetch) after it so the card reflects the change promptly rather
+// than waiting for the next poll, and after a failure what there is now: it may
+// have been done all the same, or in part. A failure is said in words, naming the
 // service and what didn't happen (#869); `failed` is the key it was for, so
 // the card can say it in that row. `done` is what the last one did, for a
 // moment and by its key too: "Restarted", and all of it, "Restarted plex".
@@ -230,8 +243,8 @@ export function useMonitorAction(onActed?: () => void) {
   const running = useRef(new Set<string>());
 
   const run = useCallback(
-    async (key: string, body: MonitorActionBody, doing: string): Promise<boolean> => {
-      if (running.current.has(key)) return false;
+    async (key: string, body: MonitorActionBody, doing: string): Promise<ActionResult | null> => {
+      if (running.current.has(key)) return null;
       running.current.add(key);
       setBusy(new Set(running.current));
       setError(null);
@@ -243,12 +256,15 @@ export function useMonitorAction(onActed?: () => void) {
       if (res.ok) {
         const said = actionDone(doing);
         setDone({ key, did: said.split(" ")[0], said });
-        onActed?.();
       } else {
-        setError(actionFailure(named || SERVICE_META[body.service].label, doing, res.error));
+        const label = named || SERVICE_META[body.service].label;
+        // Seerr's own says which it is: it's asked again before one is.
+        const unsure = res.error === MAYBE_DONE || (res.error === TIMED_OUT && body.service !== "seerr");
+        setError(unsure ? actionUnsure(label, doing) : actionFailure(label, doing, res.error));
         setFailed(key);
       }
-      return res.ok;
+      onActed?.();
+      return res.ok ? res : null;
     },
     [onActed, integration, named]
   );

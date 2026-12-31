@@ -989,8 +989,11 @@ export function Integrations() {
           <strong>Change</strong> beside that to pick another server, or
           another quality profile, and approve it from there: a 4K request
           can go only to a 4K server, as in Seerr. One that goes nowhere has
-          no default server in Seerr. Once it&apos;s sent, its line says
-          where it went. Only the admins who can approve see any of this.
+          no default server in Seerr. A request you decide stays in its
+          place and says what came of it, until you leave the page. If it was
+          decided or changed in Seerr since the page read it, nothing is sent:
+          its row says what became of it, or where it goes now. Only the
+          admins who can approve see where requests go.
         </P>
       </Part>
       <Part title="Gluetun, the VPN guard">

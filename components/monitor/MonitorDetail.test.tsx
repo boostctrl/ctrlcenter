@@ -180,7 +180,7 @@ describe("MonitorDetail", () => {
         label: "Seerr",
         actionsAllowed: false,
         openUrl: null,
-        data: { pending: 23, approved: 0, processing: 0, available: 0, total: 23, requests: [], waiting: [] },
+        data: { pending: 23, processing: 0, available: 0, declined: 0, totalRequests: 23, requests: [], waiting: [] },
         error: null,
         ...over,
       }) as unknown as DetailResult;

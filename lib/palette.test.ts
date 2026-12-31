@@ -87,6 +87,13 @@ describe("paletteActions", () => {
     expect(actions.find((a) => a.label === "Delete ubuntu.iso")?.meta).toBe("qBittorrent · keeps its files");
   });
 
+  it("tells a film's 4K request from its other one", async () => {
+    const { getSeerrDetail } = await import("./services/seerr");
+    const one = { id: 7, title: "Dune", requester: "Sam", type: "movie", status: "pending", at: null };
+    vi.mocked(getSeerrDetail).mockResolvedValueOnce({ waiting: [one, { ...one, id: 9, is4k: true }] } as unknown as Awaited<ReturnType<typeof getSeerrDetail>>);
+    expect((await paletteActions(config(true, true))).slice(0, 4).map((a) => a.label)).toEqual(["Approve “Dune”", "Decline “Dune”", "Approve “Dune” in 4K", "Decline “Dune” in 4K"]);
+  });
+
   it("offers nothing without the opt-in, or without the site's two-factor", async () => {
     expect(await paletteActions(config(false, true))).toEqual([]);
     expect(await paletteActions(config(true, false))).toEqual([]);

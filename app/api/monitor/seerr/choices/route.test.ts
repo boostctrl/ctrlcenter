@@ -62,6 +62,6 @@ describe("GET /api/monitor/seerr/choices", () => {
     for (const query of ["", "request=7/../../settings", "request=-1", "request=7&server=x", "request=7&server="]) expect((await choices(query)).status, query).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
     const gone = await choices("request=8");
-    expect([gone.status, await gone.json()]).toEqual([502, { error: "HTTP 404" }]);
+    expect([gone.status, await gone.json()]).toEqual([502, { error: "the request isn't in Seerr any more" }]);
   });
 });

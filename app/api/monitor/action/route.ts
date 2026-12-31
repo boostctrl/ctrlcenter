@@ -10,7 +10,7 @@ import {
   deleteTorrent,
   TORRENT_HASH_PATTERN,
 } from "@/lib/services/qbittorrent";
-import { approveRequest, approveRequestTo, declineRequest, requestMedia } from "@/lib/services/seerr";
+import { approveRequest, approveRequestTo, declineRequest, requestMedia, type SeerrWent } from "@/lib/services/seerr";
 import {
   startContainer,
   stopContainer,
@@ -70,6 +70,9 @@ const bodySchema = z.discriminatedUnion("service", [
     // request (approveRequestTo).
     server: z.number().int().nonnegative().optional(),
     profile: z.number().int().positive().optional(),
+    // Or where the page said it goes (SeerrRequest's `to`): one that goes
+    // elsewhere by now isn't sent there under that name.
+    to: z.string().regex(/^(\d{1,9}:\d{0,9})?$/).optional(),
   }),
   z.object({
     integration,
@@ -96,8 +99,9 @@ const bodySchema = z.discriminatedUnion("service", [
 type ActionBody = z.infer<typeof bodySchema>;
 
 // Run one validated action with the integration's resolved credentials (the
-// guard only resolved one of `body.service`'s type).
-async function perform(body: ActionBody, c: ResolvedIntegration): Promise<void> {
+// guard only resolved one of `body.service`'s type). An approved Seerr request
+// comes back with where it went.
+async function perform(body: ActionBody, c: ResolvedIntegration): Promise<SeerrWent | void> {
   switch (body.service) {
     case "qbittorrent": {
       if (body.action === "pause") return pauseTorrent(c, body.hash);
@@ -108,7 +112,7 @@ async function perform(body: ActionBody, c: ResolvedIntegration): Promise<void> 
     case "seerr": {
       if (body.action === "request") return requestMedia(c, body.mediaType!, body.mediaId!);
       if (body.action === "approve" && body.server !== undefined) return approveRequestTo(c, body.id!, { server: body.server, profile: body.profile! });
-      if (body.action === "approve") return approveRequest(c, body.id!);
+      if (body.action === "approve") return approveRequest(c, body.id!, body.to);
       return declineRequest(c, body.id!);
     }
     case "portainer": {
@@ -157,9 +161,13 @@ export async function POST(request: NextRequest) {
     if (!recent.ok) return recent.response;
   }
 
+  let went: SeerrWent | void;
   try {
-    await perform(body, guard.cfg);
+    went = await perform(body, guard.cfg);
   } catch (e) {
+    // What was asked for may have been done in part, or have been out of date
+    // on the page: the next read is a fresh one.
+    invalidateService(body.integration);
     // A ServiceError's message is written for the admin's eyes (short, no
     // internals); anything else is logged host-only and reported generically.
     if (!(e instanceof ServiceError)) {
@@ -185,5 +193,5 @@ export async function POST(request: NextRequest) {
     host: hostOf(guard.cfg.url),
   });
   await recordSecurityEvent("action", eventMeta(request, guard.account), `${body.service} ${body.action} (${body.integration})`);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...(went ? { went } : {}) });
 }

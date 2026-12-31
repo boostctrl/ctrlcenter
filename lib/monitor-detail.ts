@@ -45,6 +45,8 @@ export type DetailResultFor<K extends ServiceId> = {
   service: K;
   label: string;
   actionsAllowed: boolean;
+  // Its actions are on, and this admin has no second factor of their own.
+  needsTwoFactor?: true;
   // Where "Open Sonarr" leads (#522, #1409: lib/integration-open.ts); null
   // when there's nowhere a browser can go. Any credentials in it are left out.
   openUrl: string | null;
@@ -157,6 +159,7 @@ export async function getServiceDetail(
     service: integration.type,
     label: integrationLabels(integrations)[id],
     actionsAllowed: integration.allowActions === true && actionsEnabled,
+    ...(integration.allowActions === true && !actionsEnabled ? { needsTwoFactor: true as const } : {}),
   };
   const openUrl = openAddress(integration, integrations, apps, expandEnvRefs);
   const base = { ...head, openUrl };

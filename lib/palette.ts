@@ -107,8 +107,9 @@ async function actionsOf(i: Integration, label: string): Promise<PaletteAction[]
     for (const r of (await getSeerrDetail(cfg)).waiting.filter((r) => r.status === "pending")) {
       const base = { integration: i.id, service: "seerr" as const, id: r.id };
       const meta = `${label} · requested by ${r.requester}`;
-      add({ id: `${i.id}:approve:${r.id}`, label: `Approve “${r.title}”`, meta, destructive: false, request: { ...base, action: "approve" } }, `request ${r.type}`);
-      add({ id: `${i.id}:decline:${r.id}`, label: `Decline “${r.title}”`, meta, destructive: true, request: { ...base, action: "decline" } }, `request ${r.type}`);
+      const title = `“${r.title}”${r.is4k ? " in 4K" : ""}`;
+      add({ id: `${i.id}:approve:${r.id}`, label: `Approve ${title}`, meta, destructive: false, request: { ...base, action: "approve" } }, `request ${r.type}`);
+      add({ id: `${i.id}:decline:${r.id}`, label: `Decline ${title}`, meta, destructive: true, request: { ...base, action: "decline" } }, `request ${r.type}`);
     }
   } else if (i.type === "qbittorrent") {
     for (const t of (await getQbittorrentDetail(cfg)).torrents) {

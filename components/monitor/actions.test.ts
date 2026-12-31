@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { actionDone, actionFailure } from "./actions";
+import { actionDone, actionFailure, actionUnsure } from "./actions";
 
 // #869: a refused action read as a bare "HTTP 404".
 describe("actionFailure", () => {
@@ -17,6 +17,15 @@ describe("actionFailure", () => {
     );
     expect(actionFailure("Portainer", "restart plex", "Action failed")).toBe("Portainer didn't restart plex.");
     expect(actionFailure("Portainer", "restart plex", undefined)).toBe("Portainer didn't restart plex.");
+  });
+});
+
+// It said it hadn't been done, when it had.
+describe("actionUnsure", () => {
+  it("says it may have been done, where no answer came in time", () => {
+    expect(actionUnsure("Seerr", "approve Dune: Part Two in 4K")).toBe("Seerr didn't answer in time, but may have approved Dune: Part Two in 4K.");
+    expect(actionUnsure("Docker", "stop plex")).toBe("Docker didn't answer in time, but may have stopped plex.");
+    expect(actionUnsure("qBittorrent", "recheck Aftersun")).toBe("qBittorrent didn't answer in time, but may have begun to recheck Aftersun.");
   });
 });
 

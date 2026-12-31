@@ -13,6 +13,9 @@ export const CONNECTION_CLOSED = "Connection closed";
 export const SESSION_CLOSED = "Session closed";
 export const CONNECTION_LOST = "Connection lost";
 export const NOT_JSON = "Not a JSON response";
+// Of something asked of a service that it didn't answer in time: it may have
+// been done all the same.
+export const MAYBE_DONE = "No answer in time, and it may have been done";
 
 const NO_ANSWER = new Set([COULDNT_CONNECT, TIMED_OUT, CONNECTION_CLOSED, SESSION_CLOSED]);
 

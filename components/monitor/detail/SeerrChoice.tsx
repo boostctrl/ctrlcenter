@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { SeerrChoice as Choice, SeerrChoices, SeerrRequest } from "@/lib/services/seerr";
 import { Button, SelectField } from "@/components/admin/ui";
 import { BUSY, fetchSeerrChoices, useMonitorIntegration } from "../actions";
@@ -10,9 +10,6 @@ import { Dialog } from "../kit/dialog";
 // again for another server's profiles. A server Seerr can't read is said, and
 // another can be picked.
 
-// "Radarr 4K (Ultra-HD)".
-export const placeOf = (server: string, profile?: string) => (profile ? `${server} (${profile})` : server);
-
 const LOADING = "Loading…";
 
 export default function SeerrChoice({
@@ -20,6 +17,7 @@ export default function SeerrChoice({
   label,
   busy,
   error,
+  over,
   onApprove,
   onClose,
 }: {
@@ -29,7 +27,10 @@ export default function SeerrChoice({
   busy: boolean;
   // Why the last press of Approve didn't.
   error: string | null;
-  onApprove: (choice: Choice, place: string) => void;
+  // What became of the request, once it isn't waiting any more: said here,
+  // with nothing left to approve.
+  over?: string;
+  onApprove: (choice: Choice) => void;
   onClose: () => void;
 }) {
   const integration = useMonitorIntegration();
@@ -60,22 +61,26 @@ export default function SeerrChoice({
   const ready = at !== undefined && profile !== undefined && !busy;
   const approve = (e: FormEvent) => {
     e.preventDefault();
-    if (!ready) return;
+    if (!ready || over) return;
     setPressed(true);
-    onApprove({ server: at, profile }, placeOf(named, choices?.profiles?.find((p) => p.id === profile)?.name));
+    onApprove({ server: at, profile });
   };
+  const closes = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (over) closes.current?.focus();
+  }, [over]);
   const usual = (o: { name: string; usual?: true }) => (o.usual ? `${o.name} (default)` : o.name);
 
   return (
     <Dialog
-      title="Approve request"
+      title="Approve, and choose where it goes"
       description={`“${request.title}”, requested by ${request.requester}${request.is4k ? " in 4K" : ""}.`}
       onClose={() => {
         if (!busy) onClose();
       }}
     >
       <form onSubmit={approve} className="space-y-4">
-        {(servers.length > 0 || loading) && (
+        {!over && (servers.length > 0 || loading) && (
           <SelectField
             label="Server"
             value={at ?? ""}
@@ -95,7 +100,7 @@ export default function SeerrChoice({
             ))}
           </SelectField>
         )}
-        {(loading || (choices && !unread)) && (
+        {!over && (loading || (choices && !unread)) && (
           <SelectField label="Quality profile" value={profile ?? ""} disabled={loading} onChange={(e) => setPicked(Number(e.target.value))}>
             {loading && <option value="">{LOADING}</option>}
             {choices?.profiles?.map((p) => (
@@ -106,16 +111,18 @@ export default function SeerrChoice({
           </SelectField>
         )}
         {/* Always here, so a screen reader hears it change. */}
-        <p role="alert" className="text-xs [overflow-wrap:anywhere] text-status-down empty:hidden">
-          {(pressed && error) || read.error || (unread && `${label} couldn't read the quality profiles of ${named}. Is it running?`)}
+        <p role="alert" className={`text-xs [overflow-wrap:anywhere] empty:hidden ${over ? "text-ink-85" : "text-status-down"}`}>
+          {over || (pressed && error) || read.error || (unread && `${label} couldn't read the quality profiles of ${named}. Is it running?`)}
         </p>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" type="button" onClick={onClose} disabled={busy}>
-            Cancel
+          <Button ref={closes} variant="ghost" type="button" onClick={onClose} disabled={busy}>
+            {over ? "Close" : "Cancel"}
           </Button>
-          <Button type="submit" className={BUSY} aria-disabled={!ready || undefined}>
-            Approve
-          </Button>
+          {!over && (
+            <Button type="submit" className={BUSY} aria-disabled={!ready || undefined}>
+              Approve
+            </Button>
+          )}
         </div>
       </form>
     </Dialog>

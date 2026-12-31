@@ -21,6 +21,10 @@ import {
   runProbe,
   type ProbeResult,
 } from "./http";
+import { DNS_REASONS } from "../check-failure";
+import { placeOf } from "../seerr-place";
+import { MAYBE_DONE, TIMED_OUT } from "../service-errors";
+import { swrCache } from "../swr-cache";
 
 export type SeerrConfig = { url: string; apiKey: string; openUrl?: string };
 
@@ -53,12 +57,17 @@ export type SeerrRequest = {
   href?: string;
   // On the page only, and only for who may approve (#985, withoutServers):
   // the server approving sends it to, or that it went to once approved, with
-  // the quality profile where Seerr names one.
+  // the quality profile where it isn't that server's own.
   server?: string;
   profile?: string;
+  // That server and profile by Seerr's ids, which approving it is held to:
+  // the page never names one and sends to another.
+  to?: string;
   // Waiting, and approving it sends it nowhere: none of Seerr's servers is
   // the default for its kind.
   nowhere?: true;
+  // Waiting, and the server chosen for it isn't one it can go to any more.
+  gone?: true;
   // Waiting, and Seerr has servers of its kind to choose from.
   choose?: true;
 };
@@ -77,7 +86,9 @@ export const SEERR_REQUEST_CAP = 6;
 
 // The page's read (#511): the requests waiting for approval, which are what
 // ask something of the admin, and a longer run of the latest.
-export type SeerrDetail = SeerrSnapshot & { waiting: SeerrRequest[] };
+// `serversUnread`: Seerr didn't list its servers this time, so what's waiting
+// doesn't say where it goes.
+export type SeerrDetail = SeerrSnapshot & { waiting: SeerrRequest[]; serversUnread?: true };
 export const SEERR_DETAIL_RECENT = 15;
 export const SEERR_DETAIL_WAITING = 20;
 
@@ -125,12 +136,11 @@ type RawRequest = {
     serviceId?: number | null;
     serviceId4k?: number | null;
   };
-  requestedBy?: {
-    displayName?: string;
-    username?: string;
-    plexUsername?: string;
-  };
+  requestedBy?: RawUser;
+  // Who approved, declined or changed it last.
+  modifiedBy?: RawUser | null;
 };
+type RawUser = { displayName?: string; username?: string; plexUsername?: string };
 
 const num = (v: unknown): number =>
   typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
@@ -162,15 +172,8 @@ export function requestStatus(raw: RawRequest): SeerrRequestStatus {
   return "approved";
 }
 
-function requester(raw: RawRequest): string {
-  const u = raw.requestedBy;
-  return (
-    u?.displayName?.trim() ||
-    u?.plexUsername?.trim() ||
-    u?.username?.trim() ||
-    "(unknown)"
-  );
-}
+const userName = (u: RawUser | null | undefined): string => u?.displayName?.trim() || u?.plexUsername?.trim() || u?.username?.trim() || "";
+const requester = (raw: RawRequest): string => userName(raw.requestedBy) || "(unknown)";
 
 // Exported for the unit tests: fold one raw request + its resolved title into
 // the card's row shape.
@@ -210,47 +213,80 @@ export type RawServer = {
 };
 type RawServerDetails = { server?: RawServer; profiles?: { id?: number; name?: string }[] };
 
-const serviceOf = (raw: RawRequest) => (raw.type === "tv" ? "sonarr" : "radarr");
+const serviceOf = (raw: { type?: string }) => (raw.type === "tv" ? "sonarr" : "radarr");
 // Those a request can go to: a 4K one only to a 4K server, and the rest to
 // the others.
 const ofItsKind = (raw: RawRequest, servers: RawServer[]) => servers.filter((s) => (s.is4k === true) === (raw.is4k === true));
 // The server chosen for it, by whoever asked or in Seerr.
 const chosenOf = (raw: RawRequest) => (typeof raw.serverId === "number" && raw.serverId >= 0 ? raw.serverId : null);
 
-// What a row says of it. Nothing where Seerr doesn't say: a server chosen that
-// it no longer has, or of the other kind, goes to the default in one version
-// and as chosen in another.
-export function whereTo(raw: RawRequest, servers: RawServer[]): Pick<SeerrRequest, "server" | "profile" | "nowhere" | "choose"> {
-  if (servers.length === 0) return {};
-  const kind = ofItsKind(raw, servers);
+// The server it goes to as it stands, where Seerr says.
+const goesTo = (raw: RawRequest, kind: RawServer[]) => {
   const chosen = chosenOf(raw);
-  const named = (s: RawServer | undefined) => {
-    const name = s?.name?.trim();
-    const profile = s && s.id === chosen ? raw.profileName?.trim() : "";
-    return name ? { server: name, ...(profile ? { profile } : {}) } : {};
-  };
+  return kind.find((s) => (chosen === null ? s.isDefault === true : s.id === chosen));
+};
+// The server an approved one went to: the one chosen for it, or the one that
+// has it by now.
+const wentTo = (raw: RawRequest, servers: RawServer[]) => {
+  const holds = raw.is4k === true ? raw.media?.serviceId4k : raw.media?.serviceId;
+  return ofItsKind(raw, servers).find((s) => s.id === chosenOf(raw)) ?? servers.find((s) => s.id === holds);
+};
+
+// The quality profile it has at that server, where it isn't the server's own:
+// one asked for with it, or that a rule of Seerr's gave it. By the name Seerr
+// gives with the request, or the server's list of them.
+type Profile = { id: number; name: string };
+type ProfileLists = ReadonlyMap<string, readonly Profile[]>;
+const listKey = (raw: RawRequest, s: RawServer) => `${serviceOf(raw)}/${s.id}`;
+const ownProfile = (raw: RawRequest, s: RawServer) => (typeof raw.profileId === "number" && raw.profileId > 0 && raw.profileId !== s.activeProfileId ? raw.profileId : null);
+function profileOf(raw: RawRequest, s: RawServer, lists: ProfileLists): string | undefined {
+  const given = s.id === chosenOf(raw) ? raw.profileName?.trim() : "";
+  if (given) return given;
+  const own = ownProfile(raw, s);
+  return own === null ? undefined : (lists.get(listKey(raw, s))?.find((p) => p.id === own)?.name ?? "not its default profile");
+}
+const placed = (raw: RawRequest, s: RawServer | undefined, lists: ProfileLists): Pick<SeerrRequest, "server" | "profile"> => {
+  const name = s?.name?.trim();
+  const profile = s && profileOf(raw, s, lists);
+  return name ? { server: name, ...(profile ? { profile } : {}) } : {};
+};
+const whereId = (raw: RawRequest, kind: RawServer[]) => {
+  const s = goesTo(raw, kind);
+  return s ? `${s.id}:${ownProfile(raw, s) ?? ""}` : "";
+};
+
+// What a row says of it. A server chosen that Seerr no longer has, or of the
+// other kind, goes to the default in one version and as chosen in another, so
+// the row says to choose again.
+export function whereTo(raw: RawRequest, servers: RawServer[], lists: ProfileLists = new Map()): Pick<SeerrRequest, "server" | "profile" | "to" | "nowhere" | "gone" | "choose"> {
+  if (servers.length === 0) return {};
   const status = requestStatus(raw);
   if (status === "pending") {
-    const choose = kind.length > 0 ? { choose: true as const } : {};
-    if (chosen !== null) return { ...named(kind.find((s) => s.id === chosen)), ...choose };
-    const usual = kind.find((s) => s.isDefault === true);
-    return usual ? { ...named(usual), ...choose } : { nowhere: true, ...choose };
+    const kind = ofItsKind(raw, servers);
+    const at = goesTo(raw, kind);
+    return {
+      ...placed(raw, at, lists),
+      to: whereId(raw, kind),
+      ...(at ? {} : chosenOf(raw) === null ? { nowhere: true as const } : { gone: true as const }),
+      ...(kind.length > 0 ? { choose: true as const } : {}),
+    };
   }
   // One that failed didn't get there.
   if (status === "declined" || status === "failed") return {};
-  const holds = raw.is4k === true ? raw.media?.serviceId4k : raw.media?.serviceId;
-  return named(kind.find((s) => s.id === chosen) ?? servers.find((s) => s.id === holds));
+  return placed(raw, wentTo(raw, servers), lists);
 }
 
 // The page's requests for who may not approve them, without what names Seerr's
 // servers: only who may choose one is told of them.
 export function withoutServers(d: SeerrDetail): SeerrDetail {
   const plain = (r: SeerrRequest): SeerrRequest => {
-    const { server: _server, profile: _profile, nowhere: _nowhere, choose: _choose, ...rest } = r;
-    void [_server, _profile, _nowhere, _choose];
+    const { server: _server, profile: _profile, to: _to, nowhere: _nowhere, gone: _gone, choose: _choose, ...rest } = r;
+    void [_server, _profile, _to, _nowhere, _gone, _choose];
     return rest;
   };
-  return { ...d, requests: d.requests.map(plain), waiting: d.waiting.map(plain) };
+  const { serversUnread: _unread, ...rest } = d;
+  void _unread;
+  return { ...rest, requests: d.requests.map(plain), waiting: d.waiting.map(plain) };
 }
 
 // Seerr answers 403 to a bad API key.
@@ -301,7 +337,39 @@ async function readCount(cfg: SeerrConfig): Promise<RawCount> {
 
 async function readServers(cfg: SeerrConfig, service: "radarr" | "sonarr"): Promise<RawServer[]> {
   const list = await seerrJson<RawServer[] | null>(cfg, `/api/v1/service/${service}`);
-  return Array.isArray(list) ? list.filter((s) => typeof s?.id === "number") : [];
+  if (!Array.isArray(list)) throw notTheService("Seerr");
+  return list.filter((s) => typeof s?.id === "number");
+}
+
+// A server's quality profiles, which Seerr asks the Radarr or Sonarr for.
+async function readProfiles(cfg: SeerrConfig, raw: RawRequest, server: number): Promise<Profile[]> {
+  const { profiles } = await seerrJson<RawServerDetails>(cfg, `/api/v1/service/${serviceOf(raw)}/${server}`);
+  return (Array.isArray(profiles) ? profiles : []).flatMap((p) =>
+    typeof p?.id === "number" && typeof p.name === "string" ? [{ id: p.id, name: p.name.trim() || `#${p.id}` }] : []
+  );
+}
+
+// The lists that name the profiles these have, where one isn't its server's
+// own and Seerr didn't name it. Held a while, one that can't be read too, as
+// that takes Seerr seconds, and not waited for long: it's there the next time.
+const PROFILES_MS = 5 * 60_000;
+const PROFILES_WAIT_MS = 1_500;
+const profileLists = swrCache<Profile[]>("seerr-profiles", PROFILES_MS);
+export const forgetSeerrProfiles = () => profileLists.deleteWhere(() => true);
+async function listsFor(cfg: SeerrConfig, of: { raw: RawRequest; at: RawServer | undefined }[]): Promise<ProfileLists> {
+  const lists = new Map<string, Profile[]>();
+  const wanted = new Map(of.flatMap(({ raw, at }) => (at && ownProfile(raw, at) !== null && !raw.profileName?.trim() ? [[listKey(raw, at), { raw, id: at.id! }] as const] : [])));
+  if (wanted.size === 0) return lists;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, PROFILES_WAIT_MS)));
+  const read = Promise.all(
+    [...wanted].map(async ([key, { raw, id }]) => {
+      const list = await profileLists.get(`${serviceBase(cfg.url)}|${key}`, () => readProfiles(cfg, raw, id).catch(() => []));
+      if (list) lists.set(key, list);
+    })
+  );
+  await Promise.race([read, late]).finally(() => clearTimeout(timer));
+  return lists;
 }
 
 export async function getSeerrSnapshot(cfg: SeerrConfig): Promise<SeerrSnapshot> {
@@ -333,7 +401,14 @@ export async function getSeerrSnapshot(cfg: SeerrConfig): Promise<SeerrSnapshot>
 // can't be read (a proxy that lets only some of Seerr's API through) leaves
 // the rows without, and approving as it is.
 export async function getSeerrDetail(cfg: SeerrConfig, { servers = false }: { servers?: boolean } = {}): Promise<SeerrDetail> {
-  const serversOf = (service: "radarr" | "sonarr") => (servers ? readServers(cfg, service).catch(() => []) : []);
+  const unread = new Set<string>();
+  const serversOf = async (service: "radarr" | "sonarr"): Promise<RawServer[]> =>
+    servers
+      ? readServers(cfg, service).catch(() => {
+          unread.add(service);
+          return [];
+        })
+      : [];
   const [count, page, pending, radarrs, sonarrs] = await Promise.all([
     readCount(cfg),
     seerrJson<RawRequestPage>(cfg, `/api/v1/request?take=${SEERR_DETAIL_RECENT}&skip=0&sort=added`),
@@ -353,6 +428,11 @@ export async function getSeerrDetail(cfg: SeerrConfig, { servers = false }: { se
     return found;
   };
   const rows = (p: RawRequestPage) => (Array.isArray(p.results) ? p.results : []);
+  const serversFor = (raw: RawRequest) => (raw.type === "tv" ? sonarrs : radarrs);
+  const lists = await listsFor(
+    cfg,
+    [...rows(page), ...rows(pending)].map((raw) => ({ raw, at: requestStatus(raw) === "pending" ? goesTo(raw, ofItsKind(raw, serversFor(raw))) : wentTo(raw, serversFor(raw)) }))
+  );
   // Each row with its poster and its page in Seerr.
   const map = (list: RawRequest[]) =>
     Promise.all(
@@ -361,7 +441,7 @@ export async function getSeerrDetail(cfg: SeerrConfig, { servers = false }: { se
         const tmdbId = raw.media?.tmdbId;
         return {
           ...mapSeerrRequest(raw, title),
-          ...whereTo(raw, raw.type === "tv" ? sonarrs : radarrs),
+          ...whereTo(raw, serversFor(raw), lists),
           ...(poster ? { poster } : {}),
           ...(typeof tmdbId === "number" ? { href: `${base}/${raw.type === "tv" ? "tv" : "movie"}/${tmdbId}` } : {}),
         };
@@ -381,32 +461,113 @@ export async function getSeerrDetail(cfg: SeerrConfig, { servers = false }: { se
     totalRequests: num(count.total),
     requests,
     waiting,
+    ...(waiting.some((r) => unread.has(serviceOf(r))) ? { serversUnread: true as const } : {}),
   };
 }
 
 // --- Write actions (#202) ---
 //
-// Approve or decline a pending request. Both are keyed POSTs to the request's
-// own endpoint; Seerr answers with the updated request, which the card doesn't
-// need — a 2xx is success. Reachable only through the admin-gated
-// /api/monitor/action route, behind the allowActions opt-in.
-async function seerrAction(cfg: SeerrConfig, path: string): Promise<void> {
-  const base = serviceBase(cfg.url);
-  const { res } = await serviceRequest(`${base}${path}`, {
-    method: "POST",
-    headers: { "X-Api-Key": cfg.apiKey },
+// Approve or decline a pending request, each a keyed POST to the request's own
+// endpoint. Reachable only through the admin-gated /api/monitor/action route,
+// behind the allowActions opt-in.
+//
+// Seerr is asked first, as the page may be half a minute old: one that's no
+// longer waiting is left as it is, with who got there first (older versions
+// would approve what somebody had declined), and one that goes elsewhere by
+// now isn't sent there under the name the page had.
+
+// Where an approved one goes, as Seerr has it: nowhere, or not said, too.
+export type SeerrWent = Pick<SeerrRequest, "server" | "profile" | "nowhere">;
+
+async function readRequest(cfg: SeerrConfig, id: number): Promise<RawRequest> {
+  const raw = await seerrJson<RawRequest | null>(cfg, `/api/v1/request/${id}`).catch((e: unknown) => {
+    throw e instanceof ServiceError && e.message === "HTTP 404" ? new ServiceError("the request isn't in Seerr any more") : e;
   });
-  // Seerr's own answer to a second approval, since 3.5.
-  throwForStatus(res, { ...KEY_ERRORS, 409: NOT_WAITING });
-}
-const NOT_WAITING = "it's no longer waiting for approval";
-
-export function approveRequest(cfg: SeerrConfig, id: number): Promise<void> {
-  return seerrAction(cfg, `/api/v1/request/${id}/approve`);
+  if (typeof raw?.id !== "number") throw notTheService("Seerr");
+  return raw;
 }
 
-export function declineRequest(cfg: SeerrConfig, id: number): Promise<void> {
-  return seerrAction(cfg, `/api/v1/request/${id}/decline`);
+const kindWords = (raw: RawRequest) => `${raw.is4k === true ? "4K " : ""}${raw.type === "tv" ? "series" : "movies"}`;
+
+// Why one isn't waiting any more: what was done with it, by whom, and where
+// it went.
+async function settled(cfg: SeerrConfig, raw: RawRequest): Promise<ServiceError> {
+  if (raw.status === 1) return new ServiceError("it's no longer waiting for approval");
+  const declined = raw.status === 3;
+  const who = userName(raw.modifiedBy);
+  const did = declined ? "declined" : "approved";
+  const first = who ? `${who} has already ${did} it` : `it's already ${did}`;
+  const went = declined ? {} : whereTo(raw, await readServers(cfg, serviceOf(raw)).catch(() => []));
+  return new ServiceError(went.server ? `${first}, and it went to ${placeOf(went.server, went.profile)}` : first);
+}
+
+async function readWaiting(cfg: SeerrConfig, id: number): Promise<RawRequest> {
+  const raw = await readRequest(cfg, id);
+  if (raw.status !== 1) throw await settled(cfg, raw);
+  return raw;
+}
+
+// The press itself, and the request as it is after. With no answer, whether it
+// went through is asked for, and where that can't be told, it's said that it
+// may have.
+async function decide(cfg: SeerrConfig, id: number, verb: "approve" | "decline"): Promise<RawRequest | null> {
+  const wanted = verb === "decline" ? [3] : [2, 4, 5];
+  let answer: Awaited<ReturnType<typeof serviceRequest>>;
+  try {
+    answer = await serviceRequest(`${serviceBase(cfg.url)}/api/v1/request/${id}/${verb}`, { method: "POST", headers: { "X-Api-Key": cfg.apiKey } });
+  } catch (e) {
+    const now = await readRequest(cfg, id).catch(() => null);
+    if (now && wanted.includes(now.status ?? 0)) return now;
+    // Seerr had just answered, so a name that can't be found since is as late.
+    const late = e instanceof ServiceError && (e.message === TIMED_OUT || DNS_REASONS.has(e.message));
+    if (now && !late) throw e;
+    throw new ServiceError(MAYBE_DONE);
+  }
+  // Somebody else's, a moment before (Seerr's own answer since 3.5).
+  if (answer.res.status === 409) throw await settled(cfg, await readRequest(cfg, id));
+  // An error of its own may have come after it was done.
+  if (!answer.res.ok) {
+    const now = await readRequest(cfg, id).catch(() => null);
+    if (now && wanted.includes(now.status ?? 0)) return now;
+  }
+  // The key has just read it, so a 403 is about this alone.
+  throwForStatus(answer.res);
+  try {
+    const now = JSON.parse(answer.text) as RawRequest | null;
+    return typeof now?.id === "number" ? now : null;
+  } catch {
+    return null;
+  }
+}
+
+// Where it went, by Seerr's answer to the approval, or as it was asked for
+// where that had nothing of it.
+async function whereItWent(cfg: SeerrConfig, raw: RawRequest, servers: RawServer[]): Promise<SeerrWent> {
+  if (servers.length === 0) return {};
+  const at = goesTo(raw, ofItsKind(raw, servers));
+  if (at) return placed(raw, at, await listsFor(cfg, [{ raw, at }]));
+  return chosenOf(raw) === null ? { nowhere: true } : {};
+}
+
+// `to`: where the page said it goes (SeerrRequest.to). Without one, it's
+// approved to wherever Seerr has for it.
+export async function approveRequest(cfg: SeerrConfig, id: number, to?: string): Promise<SeerrWent> {
+  const raw = await readWaiting(cfg, id);
+  const servers = await readServers(cfg, serviceOf(raw)).catch((e: unknown) => {
+    if (to === undefined) return [];
+    throw e;
+  });
+  if (to !== undefined && whereId(raw, ofItsKind(raw, servers)) !== to) {
+    const now = await whereItWent(cfg, raw, servers);
+    throw new ServiceError(now.server ? `it goes to ${placeOf(now.server, now.profile)} now. Approve it again to send it there` : `it goes nowhere now, as Seerr has no server for ${kindWords(raw)} to send it to`);
+  }
+  const after = await decide(cfg, id, "approve");
+  return whereItWent(cfg, after ?? raw, servers);
+}
+
+export async function declineRequest(cfg: SeerrConfig, id: number): Promise<void> {
+  await readWaiting(cfg, id);
+  await decide(cfg, id, "decline");
 }
 
 // --- Approving to a server of one's own choosing (#985) ---
@@ -426,27 +587,6 @@ export type SeerrChoices = {
 };
 
 const NO_SUCH_SERVER = "Seerr doesn't offer that server for it";
-
-async function readWaiting(cfg: SeerrConfig, id: number): Promise<RawRequest> {
-  const raw = await seerrJson<RawRequest | null>(cfg, `/api/v1/request/${id}`);
-  if (typeof raw?.id !== "number") throw notTheService("Seerr");
-  if (raw.status !== 1) throw new ServiceError(NOT_WAITING);
-  return raw;
-}
-
-// The server it goes to as it stands, where Seerr says.
-const goesTo = (raw: RawRequest, kind: RawServer[]) => {
-  const chosen = chosenOf(raw);
-  return kind.find((s) => (chosen === null ? s.isDefault === true : s.id === chosen));
-};
-
-// A server's quality profiles, which Seerr asks the Radarr or Sonarr for.
-async function readProfiles(cfg: SeerrConfig, raw: RawRequest, server: number) {
-  const { profiles } = await seerrJson<RawServerDetails>(cfg, `/api/v1/service/${serviceOf(raw)}/${server}`);
-  return (Array.isArray(profiles) ? profiles : []).flatMap((p) =>
-    typeof p?.id === "number" && typeof p.name === "string" ? [{ id: p.id, name: p.name.trim() || `#${p.id}` }] : []
-  );
-}
 
 // TMDB's keyword for anime, which Seerr goes by to pick a Sonarr's profile
 // for it. Not known, it's taken for any other series.
@@ -489,12 +629,13 @@ export async function getSeerrChoices(cfg: SeerrConfig, id: number, server?: num
 const KEPT_TRIES = 6;
 const KEPT_WAIT_MS = 250;
 
-export async function approveRequestTo(cfg: SeerrConfig, id: number, choice: SeerrChoice): Promise<void> {
+export async function approveRequestTo(cfg: SeerrConfig, id: number, choice: SeerrChoice): Promise<SeerrWent> {
   const raw = await readWaiting(cfg, id);
   const kind = ofItsKind(raw, await readServers(cfg, serviceOf(raw)));
-  if (!kind.some((s) => s.id === choice.server)) throw new ServiceError(NO_SUCH_SERVER);
-  const profiles = await readProfiles(cfg, raw, choice.server);
-  if (!profiles.some((p) => p.id === choice.profile)) throw new ServiceError("that server has no such quality profile");
+  const server = kind.find((s) => s.id === choice.server);
+  if (!server) throw new ServiceError(NO_SUCH_SERVER);
+  const profile = (await readProfiles(cfg, raw, choice.server)).find((p) => p.id === choice.profile);
+  if (!profile) throw new ServiceError("that server has no such quality profile");
   // Its folder, language and tags are the server's own, so they go with it
   // only where that stays the same. "" and 0 (its schema has no null) and
   // null tags are Seerr's defaults for the server, an anime's among them.
@@ -518,7 +659,8 @@ export async function approveRequestTo(cfg: SeerrConfig, id: number, choice: See
   });
   // Seerr counts a series' seasons against its requester's quota again.
   if (res.status === 403 && /quota/i.test(text)) throw new ServiceError("whoever asked for it is over their quota in Seerr");
-  throwForStatus(res, { ...KEY_ERRORS, 409: NOT_WAITING });
+  if (res.status === 409) throw await settled(cfg, await readRequest(cfg, id));
+  throwForStatus(res);
   // Its answer is the change as asked for, so what it kept is read back: one
   // it didn't would be approved to wherever it was going before.
   for (let tries = 1; ; tries++) {
@@ -527,7 +669,10 @@ export async function approveRequestTo(cfg: SeerrConfig, id: number, choice: See
     if (tries === KEPT_TRIES) throw new ServiceError("it didn't keep the server and profile, so it wasn't approved");
     await new Promise((r) => setTimeout(r, KEPT_WAIT_MS));
   }
-  await approveRequest(cfg, id);
+  const after = await decide(cfg, id, "approve");
+  // By Seerr's answer, should it have sent it elsewhere all the same.
+  if (after && chosenOf(after) !== null && chosenOf(after) !== choice.server) return whereItWent(cfg, after, kind);
+  return { server: server.name?.trim() || `#${server.id}`, profile: profile.name };
 }
 
 // --- Requesting from the command palette (#546) ---

@@ -295,7 +295,7 @@ describe("POST /api/monitor/action, a Seerr approval that says where", () => {
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const { pathname } = new URL(String(input));
       if (init?.method === "PUT") return Response.json((request = { ...request, ...JSON.parse(String(init.body)) }));
-      if (init?.method === "POST") return Response.json({});
+      if (init?.method === "POST") return Response.json((request = { ...request, status: 2 }));
       if (pathname === "/api/v1/request/7") return Response.json(request);
       if (pathname === "/api/v1/service/radarr") return Response.json([{ id: 0, name: "Radarr", isDefault: true }, { id: 1, name: "Radarr 4K", is4k: true }]);
       return Response.json({ profiles: [{ id: 4, name: "HD-1080p" }] });
@@ -306,9 +306,13 @@ describe("POST /api/monitor/action, a Seerr approval that says where", () => {
 
   it("approves with one request when nothing's chosen, and changes it first when something is", async () => {
     let sent = seerr();
-    expect((await act(approve)).status).toBe(200);
+    const res = await act({ ...approve, to: "0:" });
+    expect([res.status, await res.json()]).toEqual([200, { ok: true, went: { server: "Radarr" } }]);
     expect(sent()).toEqual(["POST /api/v1/request/7/approve"]);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    // A second one sends nothing, and says so.
+    const again = await act({ ...approve, to: "0:" });
+    expect([again.status, await again.json()]).toEqual([502, { error: "it's already approved" }]);
+    expect(sent()).toHaveLength(1);
     sent = seerr();
     expect((await act({ ...approve, server: 0, profile: 4 })).status).toBe(200);
     expect(sent()).toEqual(["PUT /api/v1/request/7", "POST /api/v1/request/7/approve"]);
@@ -323,6 +327,9 @@ describe("POST /api/monitor/action, a Seerr approval that says where", () => {
       [{ profile: 4 }, 400],
       [{ server: "0/../../settings", profile: 4 }, 400],
       [{ action: "decline", server: 0, profile: 4 }, 400],
+      // Nor where the page didn't say.
+      [{ to: "1:" }, 502],
+      [{ to: "Radarr" }, 400],
     ] as const) {
       expect((await act({ ...approve, ...choice })).status, JSON.stringify(choice)).toBe(status);
     }

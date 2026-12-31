@@ -106,6 +106,10 @@ here.
 - **A finger reads the charts on an integration's page** (#1444): tap one, or drag along it, for the figures at that moment. Only a mouse and the arrow keys could.
 - **A chart of the last 24 hours says that each point is an average** (#1444), and gives the day's true peak, and when it was, where the line hides it. A CPU at 100% for two minutes was a peak of 31%.
 - **While a service doesn't answer, its charts no longer give their last figures as the ones now** (#1444), beside a page that says it couldn't refresh.
+- **One press decides one Seerr request** (#985), on its page and in the search: the next took the place of one just approved, so a second press approved that too. On the page each stays put, and says what came of it, or who decided it in Seerr first.
+- **Seerr's page says how many more requests wait** (#985) than the 20 it lists. On a phone, *Approve* and *Decline* are under a request's title, which had room for a few letters a line beside them (#1531).
+- **An action that isn't answered in time says it may have been done** (#985), where a page said it hadn't been.
+- **An admin with no two-factor authentication is told a service's actions wait for that** (#985), where its page said to turn on what was on.
 
 ### Security
 

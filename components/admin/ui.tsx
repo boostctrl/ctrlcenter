@@ -127,7 +127,7 @@ export function SelectField({
           <select
             {...props}
             aria-describedby={describedBy(props["aria-describedby"], hint ? hintId : null)}
-            className={`${controlClasses} w-full appearance-none pr-8 md:not-pointer-coarse:pr-9`}
+            className={`${controlClasses} w-full appearance-none truncate pr-8 md:not-pointer-coarse:pr-9`}
           />
           <svg
             aria-hidden

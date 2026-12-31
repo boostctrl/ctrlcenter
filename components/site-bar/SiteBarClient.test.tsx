@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditModeProvider, useEditMode } from "@/components/EditMode";
 import SiteBarClient, { type SiteBarProps } from "./SiteBarClient";
@@ -399,6 +399,48 @@ describe("the palette's actions (#546)", () => {
     expect(posted).toHaveLength(1);
     finish();
     await screen.findByText("Done: Start backup.");
+  });
+
+  // The next request had taken the place of the one just approved, so a second
+  // press approved that too.
+  it("runs one for one press, held or doubled, with the next in its place by then (#985)", async () => {
+    const user = userEvent.setup();
+    const approve = (id: number, title: string) => ({ ...ACTIONS[1], id: `a${id}`, label: `Approve “${title}”`, words: `approve ${title.toLowerCase()} request`, request: { integration: "seerr", service: "seerr", action: "approve", id } });
+    let waiting = [approve(7, "Dune"), approve(9, "Andor")];
+    const real = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const answer = url === "/api/monitor/palette" ? Response.json({ actions: waiting }) : await real(url, init);
+      if (url !== "/api/monitor/action") return answer;
+      waiting = waiting.slice(1);
+      return Response.json({ ok: true, went: waiting.length > 0 ? { server: "Radarr", profile: "Any" } : { nowhere: true } });
+    });
+    render(<SiteBarClient {...admin} />);
+    await user.type(field(), "approve request");
+    await screen.findByRole("option", { name: /Dune/ });
+    await user.keyboard("{Enter}");
+    await screen.findByText("Done: Approve “Dune”. It goes to Radarr (Any).");
+    await waitFor(() => expect(screen.queryByRole("option", { name: /Dune/ })).toBeNull());
+    await user.keyboard("{Enter}");
+    fireEvent.click(screen.getByRole("option", { name: /Andor/ }));
+    expect(posted).toHaveLength(1);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1_500);
+    fireEvent.keyDown(field(), { key: "Enter", repeat: true });
+    expect(posted).toHaveLength(1);
+    await user.keyboard("{Enter}");
+    expect(posted).toEqual([7, 9].map((id) => ({ integration: "seerr", service: "seerr", action: "approve", id })));
+    vi.mocked(Date.now).mockRestore();
+    await screen.findByText("Done: Approve “Andor”. It goes nowhere: Seerr has no default server for it.");
+  });
+
+  it("says that one not answered in time may have been done", async () => {
+    const user = userEvent.setup();
+    const real = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (url === "/api/monitor/action" ? Response.json({ error: "Timed out" }, { status: 502 }) : real(url, init)));
+    render(<SiteBarClient {...admin} />);
+    await user.type(field(), "start backup");
+    await screen.findByRole("option", { name: /Start backup/ });
+    await user.keyboard("{Enter}");
+    await screen.findByText("Start backup: no answer in time, but it may have been done.");
   });
 
   it("runs an action the search only offered once it's chosen, not on Enter as it stands (#656)", async () => {

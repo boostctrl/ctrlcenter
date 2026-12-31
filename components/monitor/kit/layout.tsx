@@ -79,7 +79,7 @@ export function Section({
   children,
 }: {
   title: string;
-  count?: number;
+  count?: ReactNode;
   actions?: ReactNode;
   description?: ReactNode;
   flush?: boolean;
@@ -95,7 +95,7 @@ export function Section({
             {title}
           </h2>
           {count !== undefined && (
-            <span className="rounded-full bg-fg/[0.07] px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-60">
+            <span className="rounded-full bg-fg/[0.07] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap tabular-nums text-ink-60">
               {count}
             </span>
           )}
@@ -149,6 +149,7 @@ export function Row({
   wrap = false,
   top = false,
   cover = false,
+  under = false,
 }: {
   // Where the row's item opens in the service itself, in a new tab (#522).
   href?: string;
@@ -170,11 +171,14 @@ export function Row({
   // Pressing anywhere on the row opens `href`: on a board, where the row does
   // nothing else and a finger wants more than the name's own line (#1232).
   cover?: boolean;
+  // What sits at the right goes under the name on a phone: two buttons beside
+  // it left it a few letters a line (#1531).
+  under?: boolean;
 }) {
   const fit = wrap ? "[overflow-wrap:anywhere]" : LINE_FIT;
   return (
     <li className={`px-5 py-3 ${cover && href ? "relative transition-colors hover:bg-fg/[0.04]" : ""}`}>
-      <div className={`flex gap-3 ${top ? "items-start" : "items-center"}`}>
+      <div className={`flex gap-3 ${under ? "max-sm:flex-wrap" : ""} ${top ? "items-start" : "items-center"}`}>
         {leading && <span className={`shrink-0 ${top ? "flex h-5 items-center" : ""}`}>{leading}</span>}
         <div className="min-w-0 flex-1">
           {/* A phone's row wraps a long name to a second line and its line
@@ -197,7 +201,7 @@ export function Row({
           {secondary && <p className={`mt-0.5 text-xs text-ink-50 ${fit}`}>{secondary}</p>}
         </div>
         {trailing && (
-          <div className="flex shrink-0 flex-col items-end gap-1 text-right text-xs even-figures text-ink-55">
+          <div className={`flex shrink-0 flex-col items-end gap-1 text-right text-xs even-figures text-ink-55 ${under ? `max-sm:basis-full max-sm:items-start ${leading ? "max-sm:pl-12" : ""}` : ""}`}>
             {trailing}
           </div>
         )}
