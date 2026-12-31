@@ -68,4 +68,19 @@ describe("TestConnectionButton", () => {
     await screen.findByText("✓ Works");
     expect(document.activeElement).toBe(button);
   });
+
+  it("says nothing of an address the field no longer has, till it's tried", async () => {
+    respond(200, JSON.stringify({ ok: false }));
+    const Feed = ({ url }: { url: string }) => (
+      <TestConnectionButton<{ ok: boolean }> endpoint="/api/test" body={{ url }} about={url} label="Test" pendingLabel="Testing…" renderResult={(d) => <span>{d.ok ? "✓ Works" : "✗ Broken"}</span>} />
+    );
+    const { rerender } = render(<Feed url="https://old.example" />);
+    await userEvent.click(screen.getByRole("button", { name: "Test" }));
+    await screen.findByText("✗ Broken");
+    rerender(<Feed url="https://new.example" />);
+    expect(screen.queryByText("✗ Broken")).toBeNull();
+    respond(200, JSON.stringify({ ok: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Test" }));
+    await screen.findByText("✓ Works");
+  });
 });

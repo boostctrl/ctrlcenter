@@ -37,6 +37,7 @@ export default function FeedTest({
     <TestConnectionButton<Result>
       endpoint="/api/feed/test"
       body={{ url }}
+      about={url}
       label="Test feed"
       pendingLabel="Testing…"
       disabled={url.trim() === ""}

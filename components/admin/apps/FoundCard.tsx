@@ -6,7 +6,7 @@ import Icon from "@/components/Icon";
 import { Loading } from "@/components/kit/states";
 import { SERVICE_META } from "@/lib/services/ids";
 import { buttonClasses } from "@/lib/buttons";
-import { VIA_WORDS, inboxOf, isAdded, isDiscoverySource, type DiscoverySource, type FoundService } from "@/lib/discovery";
+import { VIA_WORDS, inboxOf, isAdded, isDiscoverySource, sharesName, type DiscoverySource, type FoundService } from "@/lib/discovery";
 import type { Integration } from "@/lib/schema";
 import { host } from "./appDraft";
 
@@ -306,7 +306,7 @@ export default function FoundCard({
           ) : (
             <ul className="flex flex-col">
               {shown.map((f) => (
-                <FoundRow key={f.key} f={f} busy={busy === f.key} note={isAdded(f, apps) ? "already an app" : undefined}>
+                <FoundRow key={f.key} f={f} busy={busy === f.key} note={isAdded(f, apps) ? "already an app" : undefined} twin={sharesName(f, apps) && !isAdded(f, apps)}>
                   {actions(f, false)}
                 </FoundRow>
               ))}
@@ -332,7 +332,7 @@ export default function FoundCard({
           {showIgnored && ignored.length > 0 && (
             <ul id="found-ignored" aria-label="Ignored" className="flex flex-col border-t border-fg/10 pt-1">
               {ignored.map((f) => (
-                <FoundRow key={f.key} f={f} busy={busy === f.key} quiet note={isAdded(f, apps) ? "already an app" : undefined}>
+                <FoundRow key={f.key} f={f} busy={busy === f.key} quiet note={isAdded(f, apps) ? "already an app" : undefined} twin={sharesName(f, apps) && !isAdded(f, apps)}>
                   {actions(f, true)}
                 </FoundRow>
               ))}
@@ -349,6 +349,7 @@ function FoundRow({
   busy,
   quiet = false,
   note,
+  twin,
   children,
 }: {
   f: FoundService;
@@ -356,6 +357,8 @@ function FoundRow({
   quiet?: boolean;
   // A word after the details ("already an app").
   note?: string;
+  // An app of yours has its name already.
+  twin: boolean;
   children: React.ReactNode;
 }) {
   const check = f.check.type === "tcp" ? `port ${f.check.port} checked` : f.check.signIn ? "HTTP check, its sign-in counting as up" : "HTTP check";
@@ -367,7 +370,10 @@ function FoundRow({
       <span className="flex min-w-0 flex-1 basis-64 items-center gap-3">
         <Icon icon={f.icon} name={f.name} size={24} />
         <span className="min-w-0">
-          <span className="block truncate font-medium">{f.name}</span>
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span className="max-w-full truncate font-medium">{f.name}</span>
+            {twin && <span className="text-xs text-status-warning">you have an app of this name</span>}
+          </span>
           <span className="block truncate text-xs text-ink-55">
             {host(f.url)} · {f.source === "npm" ? `a proxy host on ${f.from}` : `${f.from}, by ${VIA_WORDS[f.via]}`} · {note ?? check}
           </span>

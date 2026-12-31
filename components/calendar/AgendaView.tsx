@@ -10,6 +10,17 @@ import { DayForecast, EntryRow, LeftOut, MoonMark, TodayAbove, shownOnly, useCal
 // press of Show more adds.
 const AGENDA_DAYS = 14;
 
+// "Friday, January 1", its month and number kept together: a phone's line broke
+// between them.
+function DayLine({ day }: { day: string }) {
+  const [weekday, date] = formatDay(day).split(", ");
+  return (
+    <>
+      {weekday}, <span className="whitespace-nowrap">{date}</span>
+    </>
+  );
+}
+
 // The agenda (#839): what's on from a day onward, day by day. The days the
 // forecast reaches are listed with their weather whether or not anything is
 // on, so with no events at all it's still the week ahead; today is always
@@ -64,10 +75,10 @@ export default function AgendaView({ from, picked }: { from: string; picked: str
                   {near ? (
                     <>
                       {beside}
-                      <span className="sr-only">,</span> <span className="font-normal text-ink-60 md:block">{formatDay(d)}</span>
+                      <span className="sr-only">,</span> <span className="font-normal text-ink-60 md:block"><DayLine day={d} /></span>
                     </>
                   ) : (
-                    formatDay(d)
+                    <DayLine day={d} />
                   )}
                 </h3>
                 <span className="flex max-w-full shrink-0 flex-wrap items-center gap-x-2 text-xs empty:hidden">

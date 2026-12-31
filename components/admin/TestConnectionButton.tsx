@@ -26,6 +26,7 @@ export default function TestConnectionButton<T>({
   renderExtra,
   onDone,
   onResult,
+  about,
 }: {
   endpoint: string;
   // Omit for a bodyless POST (the alert test fires through the saved config).
@@ -44,14 +45,19 @@ export default function TestConnectionButton<T>({
   // What a try that answered said, for a form that acts on it (an
   // integration's refused key, #651).
   onResult?: (data: T) => void;
+  // What's tried, where the field that says so is beside it: a try of what the
+  // field said before says nothing once it's changed.
+  about?: string;
 }) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(about);
 
   async function run() {
     if (loading) return;
     setLoading(true);
+    setTried(about);
     setResult(null);
     setError(null);
     try {
@@ -103,10 +109,10 @@ export default function TestConnectionButton<T>({
         </button>
         {/* A live region, so the outcome is announced (#399). */}
         <span role="status" aria-live="polite" className="contents">
-          {!loading && error !== null && (
+          {!loading && error !== null && tried === about && (
             <span className="text-xs text-status-down">✗ {error}</span>
           )}
-          {settled && renderResult(result)}
+          {settled && tried === about && renderResult(result)}
         </span>
       </div>
       {settled && renderExtra?.(result)}

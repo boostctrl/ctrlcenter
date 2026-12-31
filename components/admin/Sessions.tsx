@@ -74,7 +74,7 @@ export default function Sessions({
   idleControl?: boolean;
   signIn?: string;
   own?: boolean;
-  // How many sessions are listed, each time the list loads (#638).
+  // How many sessions are listed, as it loads and as one is ended (#638).
   onCount?: (n: number) => void;
   // The list as the page was drawn with it, and when, till it's read again.
   given?: SessionLines & { at: number };
@@ -144,6 +144,13 @@ export default function Sessions({
     }
   }
 
+  // Those still there once some have been ended.
+  function keep(left: (s: SessionLine) => boolean) {
+    const kept = sessions?.filter(left) ?? null;
+    setSessions(kept);
+    if (kept) onCount?.(kept.length);
+  }
+
   async function end(session: SessionLine) {
     setBusy(true);
     try {
@@ -162,7 +169,7 @@ export default function Sessions({
         return;
       }
       toast("Session ended");
-      setSessions((prev) => prev?.filter((s) => s.id !== session.id) ?? null);
+      keep((s) => s.id !== session.id);
     } catch {
       toast("Couldn't end the session", "error");
     } finally {
@@ -181,7 +188,7 @@ export default function Sessions({
       }
       const ended = typeof data?.ended === "number" ? data.ended : 0;
       toast(ended === 1 ? "Signed out 1 other session" : `Signed out ${ended} other sessions`);
-      setSessions((prev) => prev?.filter((s) => s.current) ?? null);
+      keep((s) => s.current);
     } catch {
       toast("Couldn't sign out other sessions", "error");
     } finally {
@@ -216,7 +223,7 @@ export default function Sessions({
       )}
 
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <span className="text-sm text-ink-70">Signed-in sessions</span>
           <Button
             type="button"
@@ -258,6 +265,7 @@ export default function Sessions({
                   variant={s.current ? "danger" : "ghost"}
                   size="sm"
                   disabled={busy}
+                  className="shrink-0"
                   onClick={() => void end(s)}
                 >
                   {/* One's own sessions each say what ending one does (#638);

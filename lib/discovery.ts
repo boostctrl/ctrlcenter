@@ -497,6 +497,10 @@ export function inboxOf<F extends Pick<FoundService, "key" | "name" | "url" | "d
   return { offers, waiting: fresh.filter((f) => !ignored.has(f.key)), ignored: fresh.filter((f) => ignored.has(f.key)) };
 }
 
+// An app here has its name, at another address: this may be the same one, met
+// by another way, or a second of it on another machine.
+export const sharesName = (f: { name: string }, apps: { name: string }[]): boolean => apps.some((a) => nameKey(a.name) === nameKey(f.name));
+
 // The lists as one, each service once: the first list to name an address,
 // or a name on a host, keeps it, so a container's labels, which the admin
 // wrote, beat TrueNAS's guess at the same app on the same machine.

@@ -36,4 +36,26 @@ describe("Sessions", () => {
     await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
     expect(localStorage.getItem("ctrlcenter:signed-out-at")).not.toBeNull();
   });
+
+  it("tells how many are left as they're ended, one or all the others", async () => {
+    const line = (id: string, current = false) => ({ id, current, userAgent: "", createdAt: 1, lastSeenAt: 1 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "DELETE") return Response.json({ ok: true });
+        if (init?.method === "POST") return Response.json({ ended: 2 });
+        return Response.json({ sessions: [line("s1", true), line("s2"), line("s3"), line("s4")], idleHours: 24 });
+      })
+    );
+    const count = vi.fn();
+    render(
+      <ToastProvider>
+        <Sessions own idleControl={false} signIn="/login" onCount={count} />
+      </ToastProvider>
+    );
+    await userEvent.click((await screen.findAllByRole("button", { name: "Sign out" }))[1]);
+    await vi.waitFor(() => expect(count).toHaveBeenLastCalledWith(3));
+    await userEvent.click(screen.getByRole("button", { name: "Sign out everywhere else" }));
+    await vi.waitFor(() => expect(count).toHaveBeenLastCalledWith(1));
+  });
 });

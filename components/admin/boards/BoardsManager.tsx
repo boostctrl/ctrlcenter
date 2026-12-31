@@ -750,36 +750,38 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           </button>
         )}
         {boards.length >= MAX_BOARDS && <span className="text-xs text-ink-60">A site can have {MAX_BOARDS} boards.</span>}
-        <span className="flex-1" />
-        <button type="button" aria-expanded={settingsOpen} aria-controls="board-settings" onClick={() => setSettingsOpen((o) => !o)} className={buttonClasses("ghost", "sm")}>
-          Board settings
-        </button>
-        {savedBoardIds.has(board.id) && (
-          <Link href={`${href}?edit=1`} className={buttonClasses("ghost", "sm")}>
-            Arrange on the board
-          </Link>
-        )}
-        {/* The board on a wall tablet (#548): its address to open there,
-            and only a public board, since a kiosk shows what a visitor sees. */}
-        {savedBoardIds.has(board.id) && board.visibility === "public" && (
-          <>
-            <a href={`${href}?kiosk`} target="_blank" rel="noreferrer" className={buttonClasses("ghost", "sm")}>
-              Open as a kiosk
-            </a>
-            {/* Looked for beside it too (#1250); Done there comes back here. */}
-            <Link href={viewAsHref(VISITOR_ID, href)} onClick={() => rememberViewAsFrom(`/admin/boards?board=${encodeURIComponent(board.id)}`)} className={buttonClasses("ghost", "sm")}>
-              View as a visitor
+        {/* Together, so none of them ends up on a line by itself. */}
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
+          <button type="button" aria-expanded={settingsOpen} aria-controls="board-settings" onClick={() => setSettingsOpen((o) => !o)} className={buttonClasses("ghost", "sm")}>
+            Board settings
+          </button>
+          {savedBoardIds.has(board.id) && (
+            <Link href={`${href}?edit=1`} className={buttonClasses("ghost", "sm")}>
+              Arrange on the board
             </Link>
-          </>
-        )}
-        <RowMenu
-          text="Add widget"
-          label="Add a widget to this board"
-          actions={WIDGET_DEFS.filter((def) => d.settings.media.enabled || !isMediaCard(def.id)).map((def) => {
-            const full = capReached(widgets, def.id);
-            return { label: def.label, hint: full ?? def.blurb, disabled: full !== null, onSelect: () => void add(def.id as WidgetType) };
-          })}
-        />
+          )}
+          {/* The board on a wall tablet (#548): its address to open there,
+              and only a public board, since a kiosk shows what a visitor sees. */}
+          {savedBoardIds.has(board.id) && board.visibility === "public" && (
+            <>
+              <a href={`${href}?kiosk`} target="_blank" rel="noreferrer" className={buttonClasses("ghost", "sm")}>
+                Open as a kiosk
+              </a>
+              {/* Looked for beside it too (#1250); Done there comes back here. */}
+              <Link href={viewAsHref(VISITOR_ID, href)} onClick={() => rememberViewAsFrom(`/admin/boards?board=${encodeURIComponent(board.id)}`)} className={buttonClasses("ghost", "sm")}>
+                View as a visitor
+              </Link>
+            </>
+          )}
+          <RowMenu
+            text="Add widget"
+            label="Add a widget to this board"
+            actions={WIDGET_DEFS.filter((def) => d.settings.media.enabled || !isMediaCard(def.id)).map((def) => {
+              const full = capReached(widgets, def.id);
+              return { label: def.label, hint: full ?? def.blurb, disabled: full !== null, onSelect: () => void add(def.id as WidgetType) };
+            })}
+          />
+        </div>
       </div>
 
       {newName !== null && (

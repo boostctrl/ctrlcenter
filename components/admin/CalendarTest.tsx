@@ -21,6 +21,7 @@ export default function CalendarTest({
     <TestConnectionButton<Result>
       endpoint="/api/calendar/test"
       body={{ url, username, password }}
+      about={url}
       label="Test feed"
       pendingLabel="Testing…"
       disabled={url.trim() === ""}

@@ -983,6 +983,15 @@ describe("Apps: found on your servers (#542)", () => {
     expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Filter apps" }));
   });
 
+  it("says when an app of yours has its name, at another address", async () => {
+    extra = [found({ key: "truenas:nas2:plex", name: "Plex", url: "http://nas2.lan:32400", from: "TrueNAS 2", machine: "nas2.lan" })];
+    mount();
+    const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    const rowOf = async (name: string) => within((await within(card).findByText(name)).closest("li")!);
+    (await rowOf("Plex")).getByText("you have an app of this name");
+    expect((await rowOf("Immich")).queryByText("you have an app of this name")).toBeNull();
+  });
+
   it("adds one as it was found, and it leaves the inbox for the list", async () => {
     const user = userEvent.setup();
     mount();
