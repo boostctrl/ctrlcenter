@@ -214,7 +214,7 @@ describe("POST /api/login with a username (#423)", () => {
     expect((await loginAs(" Admin ", "correct horse")).status).toBe(200);
     const res = await loginAs("nobody", "correct horse");
     expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: "Invalid password" });
+    expect(await res.json()).toEqual({ error: "Wrong username or password" });
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 

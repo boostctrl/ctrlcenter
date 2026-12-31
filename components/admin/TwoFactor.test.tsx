@@ -94,5 +94,9 @@ describe("TwoFactor setup", () => {
     await user.type(await screen.findByLabelText("6-digit code"), "000000");
     await user.click(screen.getByRole("button", { name: "Activate" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/didn't match/);
+    // The next code typed takes its place.
+    const code = screen.getByLabelText<HTMLInputElement>("6-digit code");
+    expect(document.activeElement).toBe(code);
+    expect([code.selectionStart, code.selectionEnd]).toEqual([0, 6]);
   });
 });

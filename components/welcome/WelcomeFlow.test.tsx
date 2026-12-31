@@ -243,4 +243,18 @@ describe("the welcome (#644)", () => {
     expect(sent.filter((r) => r.url === "/api/account/welcome")).toHaveLength(0);
   });
 
+  // A phone may close a page it has put away without another word.
+  it("is set aside once it's out of sight, too", () => {
+    const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    try {
+      mount();
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(sent.filter((r) => r.url === "/api/account/welcome")).toHaveLength(0);
+      state.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(sent.filter((r) => r.url === "/api/account/welcome")).toHaveLength(1);
+    } finally {
+      state.mockRestore();
+    }
+  });
 });

@@ -84,6 +84,25 @@ describe("LoginForm", () => {
     }
   });
 
+  // The wrong password stayed in the field, nothing said so to a screen
+  // reader, and the message named the password when the name was wrong.
+  it("says a refused sign-in aloud, and selects the password for the next", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Wrong username or password" }, { status: 401 })));
+    try {
+      render(<LoginForm passwordConfigured singleAccount />);
+      const password = screen.getByLabelText<HTMLInputElement>(/^Password/);
+      fireEvent.change(password, { target: { value: "wrong" } });
+      const send = screen.getByRole("button", { name: "Sign in" });
+      send.focus();
+      fireEvent.click(send);
+      expect((await screen.findByRole("alert")).textContent).toBe("Wrong username or password");
+      expect(document.activeElement).toBe(password);
+      expect([password.selectionStart, password.selectionEnd]).toEqual([0, 5]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   // #1400: the cursor left the field, and the wrong digits stayed.
   it("selects a wrong code, for the next to take its place", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ totpRequired: true, error: "Invalid code" }, { status: 401 })));

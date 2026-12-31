@@ -127,9 +127,16 @@ function Flow({
       if (atNow.current === "password" || atNow.current === "done") return;
       void fetch("/api/account/welcome", { method: "POST", keepalive: true }).catch(() => undefined);
     };
+    // A phone that puts the page away and then closes it says only that it's
+    // out of sight: the welcome came back at each new sign-in.
+    const outOfSight = () => {
+      if (document.visibilityState === "hidden") setAside();
+    };
     window.addEventListener("pagehide", setAside);
+    document.addEventListener("visibilitychange", outOfSight);
     return () => {
       window.removeEventListener("pagehide", setAside);
+      document.removeEventListener("visibilitychange", outOfSight);
       setAside();
     };
   }, []);

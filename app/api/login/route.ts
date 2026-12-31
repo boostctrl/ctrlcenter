@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => null);
   if (typeof body?.password !== "string") {
-    return NextResponse.json({ error: "Invalid password" }, { status: 401 });
+    return NextResponse.json({ error: "Wrong username or password" }, { status: 401 });
   }
 
   // The account named, else the founding admin (#423): a form from before
@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
         }
       );
     }
-    return NextResponse.json({ error: "Invalid password" }, { status: 401 });
+    return NextResponse.json({ error: "Wrong username or password" }, { status: 401 });
   }
   if (!result.ok) {
     if (result.reason === "totp-required") {
@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
   // per-client charge, so only failures count toward the lockout.
   refundRateLimit(throttleKey);
 
-  if (!account) return NextResponse.json({ error: "Invalid password" }, { status: 401 });
+  if (!account) return NextResponse.json({ error: "Wrong username or password" }, { status: 401 });
   // Bind the token to the account and its current password hash so a later
   // password change revokes it (see proxy.ts / verifySessionToken), and
   // record the session so logout, the idle timeout and "sign out everywhere"

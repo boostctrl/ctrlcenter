@@ -202,7 +202,8 @@ function PasswordForm({
         retype(codeRef);
         return;
       }
-      setError(data?.error || "Incorrect password");
+      setError(data?.error || "Wrong username or password");
+      retype(passwordRef);
       return;
     }
     try {
@@ -297,7 +298,11 @@ function PasswordForm({
           />
         </>
       )}
-      {error && <p className="text-sm text-status-down">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-status-down">
+          {error}
+        </p>
+      )}
       {!error && providerError && (
         <p role="alert" className="text-sm text-status-down">
           {providerError}
@@ -342,7 +347,7 @@ function PasswordForm({
 
 // After a wrong code the cursor is back in its field, with the code selected
 // (#1400): the next one typed takes its place, and a recovery code with a
-// slip in it can still be put right.
+// slip in it can still be put right. A wrong password goes the same way.
 function retype(field: { current: HTMLInputElement | null }) {
   field.current?.focus();
   field.current?.select();
@@ -412,7 +417,11 @@ function ProviderCodeForm({ fallback }: { fallback: string }) {
         value={code}
         onChange={(e) => setCode(e.target.value)}
       />
-      {error && <p className="text-sm text-status-down">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-status-down">
+          {error}
+        </p>
+      )}
       {expired ? (
         <a href="/login" className={`${buttonClasses("ghost")} text-center`}>
           Start again

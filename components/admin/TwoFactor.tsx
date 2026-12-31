@@ -60,6 +60,14 @@ export default function TwoFactor({
   // (#915): it goes to the codes' heading, which says what they are, so a
   // screen reader is told they've appeared.
   const codesHeading = useRef<HTMLHeadingElement>(null);
+  // The one code field shown. After a wrong code the cursor is back in it, with
+  // the code selected, as it is at sign-in (#1400).
+  const codeField = useRef<HTMLInputElement>(null);
+  const wrongCode = (message: string) => {
+    setError(message);
+    codeField.current?.focus();
+    codeField.current?.select();
+  };
   const codesId = useId();
   useEffect(() => {
     if (step === "recovery") codesHeading.current?.focus();
@@ -161,7 +169,7 @@ export default function TwoFactor({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(apiErrorMessage(data, "Couldn't activate"));
+        wrongCode(apiErrorMessage(data, "Couldn't activate"));
         if (res.status === 409) onChange(true);
         return;
       }
@@ -189,7 +197,7 @@ export default function TwoFactor({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(apiErrorMessage(data, "Couldn't disable"));
+        wrongCode(apiErrorMessage(data, "Couldn't disable"));
         return;
       }
       onChange(false);
@@ -286,6 +294,7 @@ export default function TwoFactor({
                     </div>
                     <TextField
                       label="6-digit code"
+                      ref={codeField}
                       autoFocus
                       required
                       inputMode="numeric"
@@ -379,10 +388,11 @@ export default function TwoFactor({
                 <h3 className="font-semibold">Turn off two-factor authentication</h3>
                 <p className="text-sm text-ink-60">
                   Enter a current authenticator code (or a recovery code) to
-                  confirm.
+                  confirm. Turning it on again gives you new recovery codes.
                 </p>
                 <TextField
                   label="Authentication code"
+                  ref={codeField}
                   autoFocus
                   required
                   autoComplete="one-time-code"
