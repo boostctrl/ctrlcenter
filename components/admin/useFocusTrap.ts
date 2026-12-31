@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // What Tab stops on: not what's taken out of the Tab order, such as the
 // choices of a group with one Tab stop (useRovingFocus, #795), where the
@@ -25,9 +25,16 @@ const FOCUSABLE = [
 // first control), since only it knows which control that is.
 export function useFocusTrap<T extends HTMLElement>(active: boolean) {
   const ref = useRef<T>(null);
+  // What had the focus as it opened, taken while it's drawn: by the time an
+  // effect runs, a dialog's own `autoFocus` has taken it.
+  const [was, setWas] = useState(false);
+  const [opener, setOpener] = useState<Element | null>(null);
+  if (active !== was) {
+    setWas(active);
+    if (active) setOpener(typeof document === "undefined" ? null : document.activeElement);
+  }
   useEffect(() => {
     if (!active) return;
-    const opener = document.activeElement;
     function onKey(e: KeyboardEvent) {
       const node = ref.current;
       if (e.key !== "Tab" || !node) return;
@@ -55,6 +62,6 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean) {
       // when the opener was removed while the dialog was up.
       if (opener instanceof HTMLElement) opener.focus();
     };
-  }, [active]);
+  }, [active, opener]);
   return ref;
 }
