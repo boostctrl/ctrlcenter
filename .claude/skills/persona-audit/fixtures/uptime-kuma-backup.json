@@ -11,7 +11,7 @@
       "id": 2,
       "name": "Household Discord",
       "active": 1,
-      "config": "{\"type\": \"discord\", \"discordWebhookUrl\": \"https://discord.com/api/webhooks/1/placeholder\"}"
+      "config": "{\"type\": \"discord\", \"discordWebhookUrl\": \"https://discord.invalid/api/webhooks/1/placeholder\"}"
     }
   ],
   "monitorList": [
@@ -29,7 +29,7 @@
       "id": 1,
       "name": "Plex",
       "type": "http",
-      "url": "http://192.168.1.20:32400/web",
+      "url": "http://192.0.2.20:32400/web",
       "interval": 60,
       "maxretries": 2,
       "accepted_statuscodes": [
@@ -43,7 +43,7 @@
       "id": 2,
       "name": "Jellyfin",
       "type": "keyword",
-      "url": "http://192.168.1.20:8096",
+      "url": "http://192.0.2.20:8096",
       "keyword": "Jellyfin",
       "interval": 60,
       "parent": 100,
@@ -53,7 +53,7 @@
       "id": 3,
       "name": "NAS ping",
       "type": "ping",
-      "hostname": "192.168.1.5",
+      "hostname": "192.0.2.5",
       "interval": 60,
       "parent": 101,
       "active": 1
@@ -63,7 +63,7 @@
       "name": "DNS",
       "type": "dns",
       "hostname": "home.lan",
-      "dns_resolve_server": "192.168.1.2",
+      "dns_resolve_server": "192.0.2.2",
       "interval": 120,
       "parent": 101,
       "active": 1
@@ -72,7 +72,7 @@
       "id": 5,
       "name": "Proxmox port",
       "type": "port",
-      "hostname": "192.168.1.10",
+      "hostname": "192.0.2.10",
       "port": 8006,
       "interval": 60,
       "parent": 101,
@@ -99,7 +99,7 @@
       "id": 8,
       "name": "Old box (paused)",
       "type": "http",
-      "url": "http://192.168.1.99",
+      "url": "http://192.0.2.99",
       "interval": 60,
       "active": 0
     }

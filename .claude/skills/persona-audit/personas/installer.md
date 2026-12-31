@@ -14,10 +14,10 @@ The documentation's front page, **Install CtrlCenter** and **First steps**
 `.env`, and the addresses of their services:
 
 ```
-http://192.168.1.20:8096   (Jellyfin)
-http://192.168.1.20:32400  (Plex)
+http://192.0.2.20:8096   (Jellyfin)
+http://192.0.2.20:32400  (Plex)
 https://cloud.home.lan     (Nextcloud)
-http://192.168.1.2         (AdGuard Home)
+http://192.0.2.2         (AdGuard Home)
 http://127.0.0.1:<port of the instance>   (CtrlCenter itself: the one that's really up)
 ```
 
