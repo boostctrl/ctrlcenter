@@ -131,6 +131,10 @@ function EmptyEditor({ title, children }: { title: string; children: React.React
   );
 }
 
+// Marks a cell as no wider than half the board on a large screen, for a card
+// that goes by that too, not by its room alone (the calendar's month, #1476).
+const halfBoard = (span: number) => (span <= GRID_COLUMNS / 2 ? "half-board" : "");
+
 const MEMBERS_APPS = "This dashboard's apps are shown only to people who sign in";
 
 // How many of a tablet's two columns, held upright (#1173, lib/layout.ts).
@@ -1313,7 +1317,7 @@ export default function Dashboard({
     // was a gap for everyone without any.
     const none = noPins(widget);
     const onTablet = tablet.get(widget.id) ?? { span: 2, fill: false };
-    const cellClass = `${phoneView ? "" : `${COL_SPAN[widget.span]} ${TABLET_SPAN[onTablet.span]}`} ${widgetDef(widget.type).align ?? ""}${own && !editing ? ` lg:order-(--wide-order) ${onPhone.get(widget.id)?.hidden ? "max-lg:hidden" : "max-lg:order-(--phone-order)"}` : ""}`;
+    const cellClass = `${phoneView ? "" : `${COL_SPAN[widget.span]} ${halfBoard(widget.span)} ${TABLET_SPAN[onTablet.span]}`} ${widgetDef(widget.type).align ?? ""}${own && !editing ? ` lg:order-(--wide-order) ${onPhone.get(widget.id)?.hidden ? "max-lg:hidden" : "max-lg:order-(--phone-order)"}` : ""}`;
     // An explicit height sizes the cell exactly (widgets/sizing.ts, #353):
     // the content widgets keep their heading and scroll the rest, the
     // others center their content in it.

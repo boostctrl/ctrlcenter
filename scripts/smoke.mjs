@@ -674,6 +674,7 @@ async function adminPhase(scheme, run) {
       await phoneLayout(ctx);
       await sizedCells(ctx);
       await lowCards(ctx);
+      await monthCard(ctx);
     }
     await ctx.close();
   }
@@ -4600,6 +4601,66 @@ async function lowCards(ctx) {
     failures.push(`low cards: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
   } finally {
     await put("/api/boards", { remove: ["smoke-low"] }).catch(() => {});
+    await page.close();
+  }
+}
+
+// A month card as wide as the board has what's next beside the month from an
+// upright tablet's width, and in two columns from a small laptop's (#1476): at
+// 1280 nearly half of it was empty, and at 768 the month was alone. One half as
+// wide is the month alone, though it has a small tablet's room, and more at a
+// small UI scale. The hallway's own calendar is it for this, and is put back
+// after.
+async function monthCard(ctx) {
+  const page = await ctx.newPage();
+  const put = (path, data) => ctx.request.put(`${base}${path}`, { headers: { Origin: base }, data });
+  const sources = fakeSources(fakeServices.base).calendar;
+  const card = (url, homeView) => put("/api/widgets/hall-week", { id: "hall-week", type: "calendar", url, count: 5, homeView, hideWhenEmpty: false, username: "", password: "" });
+  const seen = () =>
+    page.evaluate(() => {
+      const box = (el) => el.getBoundingClientRect();
+      const shown = (el) => box(el).height > 0;
+      const card = document.querySelector("main section > .glass-card");
+      const next = [...card.querySelectorAll("p")].find((p) => p.textContent === "Next" && shown(p));
+      const rows = [...card.querySelectorAll("ul[data-rows] > li")].filter(shown).map(box);
+      const month = box(card.querySelector('[role="group"]'));
+      return {
+        next: !next ? "none" : box(next).left > month.right && box(next).top < month.top ? "beside" : "elsewhere",
+        listed: rows.length,
+        columns: new Set(rows.map((r) => Math.round(r.left))).size,
+        narrowest: rows.length ? Math.round(Math.min(...rows.map((r) => r.width))) : null,
+        slides: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+  try {
+    const made = await put("/api/boards", { upsert: [{ id: "smoke-month", name: "Month card", visibility: "public" }] });
+    for (const [url, what, span, scale, widths] of [
+      [sources.overfull, "a full calendar", 24, 100, { 390: ["none", 0, 0], 744: ["beside", 5, 1], 768: ["beside", 5, 1], 1024: ["beside", 5, 1], 1280: ["beside", 10, 2], 1920: ["beside", 10, 2] }],
+      [sources.overfull, "a full calendar on half the board", 12, 100, { 1440: ["none", 0, 0], 1920: ["none", 0, 0] }],
+      [sources.overfull, "a full calendar on half the board at 70%", 12, 70, { 1440: ["none", 0, 0] }],
+    ]) {
+      const placed = await put("/api/boards/smoke-month/layout", { sections: [{ widget: "hall-week", span }] });
+      const set = await card(url, "month");
+      if (!made.ok() || !placed.ok() || !set.ok()) throw new Error(`giving a board ${what} failed: HTTP ${made.status()}, ${placed.status()} and ${set.status()}`);
+      await page.goto(`${base}/b/smoke-month`);
+      await page.evaluate((to) => (document.documentElement.style.fontSize = `${to}%`), scale);
+      for (const [width, [next, listed, columns]] of Object.entries(widths)) {
+        await page.setViewportSize({ width: Number(width), height: 900 });
+        const { ok, state } = await eventually(
+          page,
+          seen,
+          (s) => s.next === next && s.listed === listed && s.columns === columns && !s.slides && (s.narrowest === null || s.narrowest >= 260),
+          5_000
+        );
+        if (!ok) throw new Error(`at ${width}px with ${what}: ${JSON.stringify(state)}, not ${JSON.stringify({ next, listed, columns })}`);
+      }
+    }
+    console.log("ok    a month card as wide as the board has what's next beside it, in two columns where there's room; one half as wide is the month alone");
+  } catch (e) {
+    failures.push(`month card: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await card(sources.ordinary, "agenda").catch(() => {});
+    await put("/api/boards", { remove: ["smoke-month"] }).catch(() => {});
     await page.close();
   }
 }

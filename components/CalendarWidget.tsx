@@ -95,24 +95,30 @@ export default function CalendarWidget({
   );
 
   if (view === "month") {
+    const list = { entries, sources, now, count, quiet, pageOpen };
     return (
       <section>
         {showTitle && <SectionTitle action={toPage}>{title || "Calendar"}</SectionTitle>}
-        <div className="glass-card @container p-6">
+        {/* What's next is beside the month, which was left half empty
+            (#1476), where a list has room for its titles there: some 17rem,
+            half the card on an upright tablet, whose month gives way to it.
+            Where there's room for two such lists it's two columns, from a
+            small laptop's board. A card no wider than half the board is the
+            month alone, however much room it has (Dashboard's half-board):
+            it's chosen for its large month, and on a large screen has as
+            much as a whole one on a small tablet. */}
+        <div className="glass-card @container/month off-tablet:in-[.half-board]:[container-name:none] p-6">
           <CardScroll className="relative">
-            {/* Where it's wide, what's next beside the month, which was left
-                half empty (#1476). */}
-            <div className="@3xl:grid @3xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @3xl:gap-8">
+            <div className="@min-[38rem]/month:grid @min-[38rem]/month:grid-cols-2 @min-[38rem]/month:gap-6 @min-[48rem]/month:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @min-[48rem]/month:gap-8">
               <MiniMonth entries={entries} sources={sources} now={now} pageOpen={pageOpen} quiet={quiet} />
               {/* Over the month's own link, which has the whole card. */}
-              <div className="relative hidden border-l border-fg/10 pl-8 @3xl:block">
+              <div className="relative hidden border-l border-fg/10 pl-6 @min-[38rem]/month:block @min-[48rem]/month:pl-8">
                 <p className="mb-3 text-sm font-semibold tracking-tight text-ink-80">Next</p>
-                <div className="@6xl:hidden">
-                  <AgendaList entries={entries} sources={sources} now={now} count={count} quiet={quiet} pageOpen={pageOpen} />
+                <div className="@min-[65rem]/month:hidden">
+                  <AgendaList {...list} />
                 </div>
-                {/* As wide as the board, there's room for a second column. */}
-                <div className="hidden @6xl:block">
-                  <AgendaList entries={entries} sources={sources} now={now} count={count} columns quiet={quiet} pageOpen={pageOpen} />
+                <div className="hidden @min-[65rem]/month:block">
+                  <AgendaList {...list} columns />
                 </div>
               </div>
             </div>
