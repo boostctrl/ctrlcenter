@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { OnWall } from "./useAppLink";
 import { LIVE_CARD_MS } from "./useLiveTiles";
 import { useRedraw } from "./useRedraw";
@@ -22,6 +22,9 @@ export const LATE_MS = 3_000;
 const ASKING = 3;
 const ASKING_MS = 15_000;
 const ANSWER_MS = 8_000;
+// A corner held this long and let go was somebody trying to leave, not a tap
+// on what's there.
+const SHORT_HOLD_MS = 500;
 // How far a finger may slip for it to be a touch still.
 const TAP_PX = 24;
 // A touch at night lights the screen for as long as it takes to read, and it
@@ -219,9 +222,15 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
   // (#1402: whoever didn't set the tablet up had touched everything on it, and
   // found the corners only by reading the page's code).
   const [asked, setAsked] = useState(false);
+  const answering = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const answer = useCallback(() => {
+    setAsked(true);
+    clearTimeout(answering.current);
+    answering.current = setTimeout(() => setAsked(false), ANSWER_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(answering.current), []);
   useEffect(() => {
     let touches: number[] = [];
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const from = new Map<number, { x: number; y: number }>();
     const down = (e: PointerEvent) => void from.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const touched = (e: PointerEvent) => {
@@ -237,9 +246,7 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
       touches = [...touches.filter((at) => now - at < ASKING_MS), now];
       if (touches.length < ASKING) return;
       touches = [];
-      setAsked(true);
-      clearTimeout(timer);
-      timer = setTimeout(() => setAsked(false), ANSWER_MS);
+      answer();
     };
     const gone = (e: PointerEvent) => void from.delete(e.pointerId);
     window.addEventListener("pointerdown", down);
@@ -249,9 +256,8 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
       window.removeEventListener("pointerdown", down);
       window.removeEventListener("pointerup", touched);
       window.removeEventListener("pointercancel", gone);
-      clearTimeout(timer);
     };
-  }, []);
+  }, [answer]);
 
   // Lit by a touch, at night: it stayed dim under the finger of whoever came
   // to read it. "settling" while it goes dim again, at its own pace and not
@@ -298,7 +304,7 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
   // A hold in a corner, wherever on the page it starts: the corners aren't
   // laid over the board, so a tap on a tile there still opens it (#656).
   const [held, setHeld] = useState<Place | null>(null);
-  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; id: number } | null>(null);
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; id: number; at: number } | null>(null);
   useEffect(() => {
     const stop = () => {
       if (!hold.current) return;
@@ -310,13 +316,16 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
       const place = cornerAt(e.clientX, e.clientY, window.innerWidth, window.innerHeight);
       if (!place || hold.current) return;
       setHeld(place);
-      hold.current = { id: e.pointerId, timer: setTimeout(() => leave(exit, wall), HOLD_MS) };
+      hold.current = { id: e.pointerId, at: Date.now(), timer: setTimeout(() => leave(exit, wall), HOLD_MS) };
     };
     const move = (e: PointerEvent) => {
       if (hold.current?.id === e.pointerId && !cornerAt(e.clientX, e.clientY, window.innerWidth, window.innerHeight)) stop();
     };
     const up = (e: PointerEvent) => {
-      if (hold.current?.id === e.pointerId) stop();
+      if (hold.current?.id !== e.pointerId) return;
+      // Let go too soon: how long it takes is said (#1534's try-out).
+      if (Date.now() - hold.current.at >= SHORT_HOLD_MS) answer();
+      stop();
     };
     window.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move);
@@ -329,7 +338,7 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-  }, [exit, wall]);
+  }, [exit, wall, answer]);
 
   return (
     <>

@@ -45,8 +45,15 @@ describe("the kiosk (#548)", () => {
     fireEvent.pointerDown(window, { clientX: 10, clientY: 10, pointerId: 1 });
     act(() => void vi.advanceTimersByTime(2000));
     fireEvent.pointerUp(window, { clientX: 10, clientY: 10, pointerId: 1 });
-    act(() => void vi.advanceTimersByTime(2000));
+    // Let go too soon, it says how long it takes; a tap there says nothing.
+    const said = () => document.querySelector("[data-kiosk-how]")!.textContent;
+    expect(said()).toBe("To leave, hold any corner for three seconds");
+    act(() => void vi.advanceTimersByTime(8000));
     expect(assigned).toEqual([]);
+    fireEvent.pointerDown(window, { clientX: 10, clientY: 10, pointerId: 1 });
+    act(() => void vi.advanceTimersByTime(200));
+    fireEvent.pointerUp(window, { clientX: 10, clientY: 10, pointerId: 1 });
+    expect(said()).toBe("");
     // Moved out of the corner, it's let go.
     fireEvent.pointerDown(window, { clientX: 10, clientY: 10, pointerId: 1 });
     fireEvent.pointerMove(window, { clientX: 300, clientY: 300, pointerId: 1 });
