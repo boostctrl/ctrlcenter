@@ -98,7 +98,7 @@ export function figuresFrom(entry: MonitorEntry, name: string, blank: ShownFigur
   if (state === "stale") return { figures, mark: { ...OLD, title: `${name}: its last reading, as it isn't answering` } };
   const tile = tileContent(entry, now, view, timeZone);
   // An admin's tile names what's wrong where a member's counts it.
-  if (tile.alert) return { figures, mark: mark("Needs fixing", (admin ? tileContent(entry, now, "member", timeZone) : tile).wrong, "needs fixing") };
+  if (tile.alert) return { figures, mark: mark(tile.needs ?? "Needs fixing", (admin ? tileContent(entry, now, "member", timeZone) : tile).wrong, tile.needs ? "it needs an admin" : "needs fixing") };
   if (health && worthALook(entry, now)) return { figures, mark: mark("Worth a look", amberWords(entry, now), "worth a look") };
   return { figures };
 }

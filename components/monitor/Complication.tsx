@@ -38,6 +38,7 @@ export default function Complication({
   unsure,
   lines,
   visual,
+  needs = "Needs fixing",
 }: {
   label: string;
   state: ServiceState;
@@ -69,6 +70,8 @@ export default function Complication({
   unsure?: boolean;
   lines: string[];
   visual?: GlanceVisual;
+  // What a red one says beside its name.
+  needs?: string;
 }) {
   const dim = state === "disabled" || state === "unconfigured";
   const labelId = useId();
@@ -126,7 +129,7 @@ export default function Complication({
               {state === "stale" && <StateWord ink="text-status-warning">Stale</StateWord>}
               {amber && <StateWord ink="text-status-warning">Worth a look</StateWord>}
               {/* Nor the red one, in the Monitor's word for it (#1173). */}
-              {red && <StateWord ink="text-status-down">Needs fixing</StateWord>}
+              {red && <StateWord ink="text-status-down">{needs}</StateWord>}
             </span>
           </span>
         </span>

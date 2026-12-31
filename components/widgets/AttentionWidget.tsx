@@ -109,7 +109,7 @@ export default function AttentionWidget({
             >
               {listed.map((l, i) => (
                 <li key={`${i}-${l.name}`} className="min-w-0">
-                  <Row line={l} bar={bar} />
+                  <Row line={l} bar={bar} admin={admin} />
                 </li>
               ))}
             </ul>
@@ -176,12 +176,14 @@ const LEVEL: Record<Line["level"], { bar: string; words: string }> = {
   stale: { bar: "state-is-warning", words: "Needs a look: " },
   warn: { bar: "state-is-warning", words: "Needs a look: " },
 };
+// Red, to whoever can't put it right, as a tile says it (#1535).
+const OTHERS_WORDS = "Needs an admin: ";
 
 // A line, a link where there's a page of it for them, which ends in an arrow:
 // one that led nowhere looked just the same. The name over what's
 // wrong, or beside it where the card has room for both. What's wrong is said
 // whole, as a phone has no other way to read the rest of it.
-function Row({ line, bar }: { line: Line; bar: boolean }) {
+function Row({ line, bar, admin }: { line: Line; bar: boolean; admin: boolean }) {
   const { app, level, name, says, more, href } = line;
   const mark = LEVEL[level];
   const look = `relative -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 off-phone:not-pointer-coarse:min-h-9 ${bar ? `state-bar pl-4 [--state-bar-at:0.125rem] ${mark.bar}` : ""}`;
@@ -195,7 +197,7 @@ function Row({ line, bar }: { line: Line; bar: boolean }) {
         )}
         <span className="min-w-0 flex-1 @xl:grid @xl:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] @xl:items-baseline @xl:gap-x-4">
           <span title={name} className="line-clamp-2 text-sm font-medium text-ink-90 [overflow-wrap:anywhere]">
-            <span className="sr-only">{mark.words}</span>
+            <span className="sr-only">{!admin && level === "down" ? OTHERS_WORDS : mark.words}</span>
             {name}
           </span>
           {says && (

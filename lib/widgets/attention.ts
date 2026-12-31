@@ -122,7 +122,7 @@ function othersLine(e: MonitorEntry, byApp: boolean, access: Access, now: number
   const tile = tileContent(e, now, view, timeZone);
   const line = (level: AttentionLevel, says: string): AttentionLine => ({ level, name: e.label, says });
   if (tile.state === "unreachable") return { ...line("down", tile.lines[0]), out: true };
-  if (tile.alert) return line("down", byApp ? (tile.wrong ?? "Something needs fixing") : redWords(tile));
+  if (tile.alert) return line("down", byApp ? (tile.wrong ?? tile.needs ?? "Something needs fixing") : redWords(tile));
   // A tile whose last reading is kept has a dot for it, and says no more:
   // what it would say with none.
   if (tile.state === "stale") return { ...line("stale", tileContent({ ...e, data: null } as MonitorEntry, now, view).lines[0]), out: true };

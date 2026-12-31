@@ -47,7 +47,7 @@ describe("who gets a list", () => {
     for (const view of ["playing", "public"] as const) expect(notice(amber, view)).toBeUndefined();
     const red = data({ health: [{ type: "error", message: L("Missing root folder") }] });
     expect(notice(red, "member")).toEqual({ tone: "down", text: "1 error" });
-    expect(notice(red, "public")).toEqual({ tone: "down", text: "Something needs fixing" });
+    expect(notice(red, "public")).toEqual({ tone: "down", text: "Needs an admin" });
     // Nor what an admin's says nothing of either: an update to install.
     expect(notice(data({ health: [{ type: "warning", message: "A new update is available" }] }), "member")).toBeUndefined();
     for (const view of VIEWS) if (view !== "admin") for (const d of [amber, red]) expect(JSON.stringify(notice(d, view)) ?? "").not.toContain("LEAK");

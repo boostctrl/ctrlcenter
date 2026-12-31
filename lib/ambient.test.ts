@@ -564,7 +564,10 @@ describe("large numbers", () => {
     expect(tileNumber(unifi)).toMatchObject({ detail: "1 device down", detailTone: "critical" });
     expect(tileNumber({ ...unifi, alert: false, calm: undefined, wrong: undefined })).toEqual({ name: "UniFi", value: "20", unit: "clients", detail: "15 wifi · 5 wired" });
     // Red on the board, where a visitor isn't told by what.
-    expect(tileNumber({ label: "Sonarr", center: "20", caption: "this week", alert: true, calm: true, lines: ["6 upcoming"], counts: "grabbed or imported" })).toMatchObject({
+    const sonarr = { label: "Sonarr", center: "20", caption: "this week", alert: true, calm: true, lines: ["6 upcoming"], counts: "grabbed or imported" };
+    // As its tile has it for whoever isn't an admin (#1535).
+    expect(tileNumber({ ...sonarr, needs: "Needs an admin" })).toMatchObject({ detail: "Needs an admin" });
+    expect(tileNumber(sonarr)).toMatchObject({
       detail: "Something needs fixing",
       detailTone: "critical",
     });

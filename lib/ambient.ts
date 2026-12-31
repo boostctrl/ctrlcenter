@@ -699,6 +699,7 @@ export function tileNumber(tile: {
   arc?: string;
   counts?: string;
   wrong?: string;
+  needs?: string;
   outages?: string[];
   low?: boolean;
 }): AmbientNumber {
@@ -708,7 +709,7 @@ export function tileNumber(tile: {
   const opens = (line: string) => heads.some((h) => line === h || line.startsWith(`${h} `));
   const good = tile.alert && tile.calm;
   // Red on the board with nothing in it a visitor is told: said as that.
-  const wrong = tile.alert ? (tile.wrong ?? (good ? "Something needs fixing" : undefined)) : undefined;
+  const wrong = tile.alert ? (tile.wrong ?? (good ? (tile.needs ?? "Something needs fixing") : undefined)) : undefined;
   const detail = wrong ?? (tile.counts ? tile.counts.charAt(0).toUpperCase() + tile.counts.slice(1) : [...tile.lines, ...(tile.arc ? [tile.arc] : [])].find((line) => !tile.caption || !opens(line)));
   return {
     name: tile.label,

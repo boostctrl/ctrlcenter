@@ -1309,7 +1309,11 @@ const PLAYS: ReadonlySet<ServiceId> = new Set(PLAYING_IDS);
 // the server for board tiles (#301), so a board never ships the snapshot.
 // `warn`: its trouble is all amber, worth a look (#804); set by whoever
 // builds the tile, from trouble.ts's worthALook.
-export type TileContent = Glance & { state: ServiceState; warn?: boolean };
+// `needs`: what a red one says of itself to whoever can't mend it (#1535).
+export type TileContent = Glance & { state: ServiceState; warn?: boolean; needs?: string };
+// "Needs fixing" left a visitor with something to fix, and no word of whose it
+// is. What it shows may work all the same.
+export const NEEDS_ADMIN = "Needs an admin";
 
 // Whose view a tile is: an admin's, a visitor's, or one with a little more,
 // by the viewer's permission set (#1183): what's playing, how healthy it
@@ -1368,7 +1372,7 @@ export function tileContent(entry: MonitorEntry, now: number | null, audience: T
     const age = entry.readAt != null && now !== null ? ` ${sinceLabel(now - entry.readAt)}` : "";
     return { state, ...glance, lines: [`${why} · last reading${age}`, ...glance.lines].slice(0, 3) };
   }
-  return { state, ...glance };
+  return { state, ...glance, ...(glance.alert && audience !== "admin" ? { needs: NEEDS_ADMIN } : {}) };
 }
 
 // What turned a tile red, as a line with no tile beside it says it (#1230:
@@ -1378,7 +1382,7 @@ export function tileContent(entry: MonitorEntry, now: number | null, audience: T
 export function redWords(tile: TileContent): string {
   const own = tile.trouble ?? tile.wrong;
   if (own) return own;
-  if (tile.calm) return "Something needs fixing";
+  if (tile.calm) return tile.needs ?? "Something needs fixing";
   if (tile.caption && /\d/.test(tile.center)) return tile.caption === "capacity" ? `At ${tile.center} capacity` : `${tile.center} ${tile.caption}`;
-  return tile.lines[0] ?? "Something needs fixing";
+  return tile.lines[0] ?? tile.needs ?? "Something needs fixing";
 }

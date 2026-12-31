@@ -653,7 +653,10 @@ export function Pages() {
             when, for how long: of all of them where several went down
             together, else of the one down longest, by name, or of the
             first to go where several went first together. An app with a
-            warning is named there, by an amber dot, as needing a look. Click anywhere on a service&apos;s card to open its
+            warning is named there, by an amber dot, as needing a look. One
+            that <em>needs an admin</em>, there or on a board, has something
+            wrong behind it for an admin to see to, and may work for you all
+            the same. Click anywhere on a service&apos;s card to open its
             detail view: a larger, finer-grained uptime graph,
             response-time analytics, every range&apos;s uptime at once, the
             outage log — exact start and end times, with any note the admin

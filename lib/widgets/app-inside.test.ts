@@ -28,7 +28,7 @@ describe("what the Status page says is wrong inside an app", () => {
     expect(await read("admin")).toEqual({ inside: { sonarr: "1 error" }, live: true });
     expect(await read("member")).toEqual({ inside: { sonarr: "1 error" }, live: true });
     const visitor = await read("visitor");
-    expect(visitor).toEqual({ inside: { sonarr: "Needs fixing" }, live: true });
+    expect(visitor).toEqual({ inside: { sonarr: "Needs an admin" }, live: true });
     expect(JSON.stringify(visitor)).not.toContain(L("health"));
   });
 

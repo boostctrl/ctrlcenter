@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
+import type { MonitorEntry } from "@/lib/monitor";
 import Complication from "./Complication";
+import { tileContent } from "./glances";
 
 // A Monitor tile, as a screen reader meets it (#518): the service's name
 // before its numbers, and a stale read said in words, not only by the
@@ -177,6 +179,11 @@ describe("Complication", () => {
 
   // #878: on the Integrations page a shorter card's Open and Configure sat
   // higher than its neighbour's, over an empty strip.
+  // #1535: a visitor was told to fix it.
+  it("says whose it is to whoever can't mend it", () => {
+    const { container } = render(<Complication label="Sonarr" {...tileContent({ id: "sonarr", type: "sonarr", label: "Sonarr", configured: true, error: null, data: { upcoming: [], recent: [], health: [{ type: "error", message: "x" }] } } as unknown as MonitorEntry, 0, "public")} />);
+    expect(container.textContent).toContain("Sonarr · Needs an admin");
+  });
   it("fills its card's height when bare, so the card's buttons sit at its foot", () => {
     const { container } = render(<Complication bare label="Sonarr" state="live" center="14" caption="this week" lines={["Severance"]} />);
     expect((container.firstElementChild as HTMLElement).className).toMatch(/\bflex-1\b/);

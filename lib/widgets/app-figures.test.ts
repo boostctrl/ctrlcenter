@@ -106,8 +106,9 @@ describe("the card's own mark", () => {
     answer();
     expect(await mark("admin")).toEqual({ word: "Needs fixing", title: `Sonarr: ${L("health")}`, why: "1 error" });
     // With why in a few words, as far as their tile says it (#1486).
-    expect(await mark("member")).toEqual({ word: "Needs fixing", title: "Sonarr: 1 error", why: "1 error" });
-    expect(await mark("visitor")).toEqual({ word: "Needs fixing", title: "Sonarr: needs fixing", why: "Needs fixing" });
+    expect(await mark("member")).toEqual({ word: "Needs an admin", title: "Sonarr: 1 error", why: "1 error" });
+    // Whose it is, as it isn't theirs (#1535).
+    expect(await mark("visitor")).toEqual({ word: "Needs an admin", title: "Sonarr: it needs an admin", why: "Needs an admin" });
   });
 
   it("stays for an admin where none of its figures has anything to show", async () => {

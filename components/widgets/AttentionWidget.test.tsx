@@ -115,7 +115,7 @@ describe("a Needs a look card", () => {
       integrations: { lines: [line("down", "Shows", "CtrlCenter can’t reach it")] },
     });
     await screen.findByText(/Down for 5m/);
-    expect(rows()).toEqual(["Needs fixing: Wiki, Down for 5m · Unreachable", "Needs fixing: Photos, Down", "Needs fixing: Shows, CtrlCenter can’t reach it"]);
+    expect(rows()).toEqual(["Needs an admin: Wiki, Down for 5m · Unreachable", "Needs an admin: Photos, Down", "Needs an admin: Shows, CtrlCenter can’t reach it"]);
     const shows = screen.getAllByRole("listitem")[2];
     expect(within(shows).queryByRole("link")).toBeNull();
     // What can be pressed ends in an arrow, and this doesn't (#1490).
