@@ -34,7 +34,7 @@ export default function LookSection({
   return (
     <>
       {policy !== "none" && (
-        <Row label="Mode" hint="Light, dark, or follow your device.">
+        <Row at="mode" label="Mode" hint="Light, dark, or follow your device.">
           <ChipGroup
             label="Mode"
             size="md"
@@ -49,7 +49,7 @@ export default function LookSection({
           />
         </Row>
       )}
-      <Row label="Motion" hint="Reduced stills the scene behind the page and the surface animations, whatever the theme says.">
+      <Row at="motion" label="Motion" hint="Reduced stills the scene behind the page and the surface animations, whatever the theme says.">
         <ChipGroup
           label="Motion"
           size="md"
@@ -65,7 +65,7 @@ export default function LookSection({
       {/* The text's size (#824): the reader's own, as Motion is. It's used
           whatever the theme, in both modes, and is no part of one, so
           choosing it changes no theme. */}
-      <Row label="Text size" hint="How large the text is on your pages, whatever the theme says. Paddings and icons keep their size.">
+      <Row at="text-size" label="Text size" hint="How large the text is on your pages, whatever the theme says. Paddings and icons keep their size.">
         <ChipGroup<TextSize | "theme">
           label="Text size"
           size="md"
@@ -97,6 +97,7 @@ export default function LookSection({
       )}
       {policy === "all" && (
         <Row
+          at="density"
           label="Density"
           hint={
             setBy
@@ -123,7 +124,7 @@ export default function LookSection({
         // The builder names itself. The admin session unlocks "set as site
         // theme" on saved themes; the current default's mode rides along so
         // promotion keeps it.
-        <Row>
+        <Row at="theme">
           <ThemeBuilder packs={packs} policy={policy} promote={promote} siteTheme={siteTheme} />
         </Row>
       )}

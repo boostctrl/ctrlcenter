@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterAll, afterEach, beforeEach } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { cloneElement } from "react";
 import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
 import type { AccountView } from "./AccountPage";
 import type { NotificationChoices } from "./NotificationsSection";
@@ -12,7 +13,10 @@ import { fingerprint } from "@/lib/fingerprint";
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+  useSearchParams: () => query,
 }));
+// The address's query, as the router has it: another one at each move.
+let query = new URLSearchParams();
 // The theme builder has its own tests.
 vi.mock("@/components/ThemeBuilder", () => ({ default: () => <p>Theme builder</p> }));
 
@@ -134,7 +138,7 @@ const mount = ({ passkeys = [], extraWidgets = [], section, visitor, tokenList =
     localStorage.setItem("ctrlcenter:account", account.id);
     window.__ccAccountPrefs = { id: account.id, values: accountValues ?? readLocalPrefs(), state: "ok", ...(replaced ? { replaced: true, replacedKeys: replaced, replacedChoices } : {}) };
   }
-  return render(
+  const page = (
     <PrefsProvider
       defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }}
       weatherEnabled={false}
@@ -154,6 +158,9 @@ const mount = ({ passkeys = [], extraWidgets = [], section, visitor, tokenList =
       />
     </PrefsProvider>
   );
+  const shown = render(page);
+  // The same page, drawn again.
+  return { ...shown, again: () => shown.rerender(cloneElement(page)) };
 };
 const tab = (name: RegExp | string) => screen.getByRole("tab", { name });
 // Every section is in the page; only the open one shows (and a hidden one
@@ -174,6 +181,50 @@ const panel = (title: string) => {
   expect(el.getAttribute("role")).toBe("tabpanel");
   return el;
 };
+
+// Gone to while it's open: the site's search and a link in a section left the
+// page on the section it had, as only the first address was read. And the
+// keyboard stayed on the search (the keyboard-only persona, #1402).
+describe("an address gone to", () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = () => {};
+  });
+  const page = (at: string) => {
+    window.history.replaceState(null, "", at);
+    query = new URLSearchParams(window.location.search);
+  };
+  it("opens the section it names, on the row a search was about, and says that once", async () => {
+    page("/account?section=preferences&at=clock");
+    mount({ section: "preferences" });
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById("you-row-clock")));
+    expect(window.location.search).toBe("?section=preferences");
+  });
+
+  it("goes to the section's title for one that isn't there", async () => {
+    // No weather on this site.
+    page("/account?section=preferences&at=weather");
+    mount({ section: "preferences" });
+    await waitFor(() => expect(document.activeElement).toBe(within(panel("Preferences")).getByRole("heading", { name: "Preferences" })));
+  });
+
+  it("follows one gone to while the page is open, and leaves a section chosen here alone", async () => {
+    page("/account?section=look");
+    const { again } = mount({ section: "look" });
+    act(() => tab(/^Preferences/).click());
+    expect(panel("Preferences").hidden).toBe(false);
+    page("/account?section=look&at=motion");
+    act(() => tab(/^Preferences/).focus());
+    again();
+    await waitFor(() => expect(panel("Look").hidden).toBe(false));
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById("you-row-motion")));
+  });
+
+  it("leaves an account held for a new password where it must sign in", () => {
+    page("/account?section=look&at=motion");
+    mount({ section: "look", mustChangePassword: true });
+    expect(panel("Sign-in").hidden).toBe(false);
+  });
+});
 
 // A link with a theme in it (#329) opened Profile, or on a phone the list,
 // with what came of it said in Look, unseen (#1353).

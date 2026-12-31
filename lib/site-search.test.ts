@@ -58,14 +58,17 @@ describe("siteSearch", () => {
   // #1260: a member was offered only a search of the web.
   it("finds Preferences by what's chosen there", () => {
     const go = (q: string) => siteSearch(q, { ...index, pages: [...index.pages, PREFERENCES_PLACE] }).find((g) => g.name === "Go to")?.results[0].href;
-    for (const q of ["preferences", "Clock", "24-hour", "24 hour", "time zone", "timezone", "units"]) expect(go(q), q).toBe("/account?section=preferences");
+    // On the row it's about: "location" left the keyboard on the search, some
+    // fifteen presses of Tab away.
+    const rows = { preferences: "top", Clock: "clock", "24-hour": "clock", "24 hour": "clock", "time zone": "time-zone", timezone: "time-zone", units: "units", location: "weather", "new tab": "open-apps", "week start": "week-start" };
+    for (const [q, row] of Object.entries(rows)) expect(go(q), q).toBe(`/account?section=preferences&at=${row}`);
     expect(go("tim")).toBeUndefined();
   });
 
   // #1256: there was nothing to find until they had one.
   it("finds where a board of your own is made", () => {
     const go = (q: string) => siteSearch(q, { ...index, pages: [...index.pages, DASHBOARD_PLACE] }).find((g) => g.name === "Go to")?.results.find((r) => r.id === "page:your-dashboard")?.href;
-    for (const q of ["my board", "My board", "start board", "your dashboard"]) expect(go(q), q).toBe("/account?section=dashboard");
+    for (const [q, row] of Object.entries({ "my board": "my-board", "My board": "my-board", "start board": "start-board", "your dashboard": "top" })) expect(go(q), q).toBe(`/account?section=dashboard&at=${row}`);
     expect(go("start")).toBeUndefined();
   });
 
@@ -75,7 +78,9 @@ describe("siteSearch", () => {
       siteSearch(q, { ...index, pages: [...index.pages, lookPlace(all)] })
         .find((g) => g.name === "Go to")
         ?.results.find((r) => r.id === "page:look");
-    for (const q of ["theme builder", "Palette", "colors", "colours", "neon night", "Fjord"]) expect(go(q)?.href, q).toBe("/account?section=look");
+    for (const q of ["theme builder", "Palette", "colors", "colours", "neon night", "Fjord"]) expect(go(q)?.href, q).toBe("/account?section=look&at=theme");
+    expect(go("text size")?.href).toBe("/account?section=look&at=text-size");
+    expect(go("look")?.href).toBe("/account?section=look&at=top");
     expect(go("fjord")?.why).toBe("Fjord is a palette: edit your theme, then Colors.");
     expect(go("palettes")?.why).toBeUndefined();
     // #1302: an admin's search found these, and nobody else's did.

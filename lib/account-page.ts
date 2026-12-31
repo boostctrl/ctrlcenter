@@ -15,6 +15,14 @@ const isSection = (v: unknown): v is AccountSection => (ACCOUNT_SECTIONS as read
 // section opens on Sign-in.
 const SIGN_IN_KEYS = ["change", "welcome", "provider", "providerError"];
 
+// The rows of its sections that a search can be about ("location"), which the
+// address names for the keyboard to land on; `top`: the section's own title.
+export const ACCOUNT_ROWS = ["top", "mode", "motion", "text-size", "density", "theme", "time-zone", "clock", "week-start", "open-apps", "units", "weather", "start-board", "my-board"] as const;
+export type AccountRow = (typeof ACCOUNT_ROWS)[number];
+export const ROW_PARAM = "at";
+export const isAccountRow = (v: unknown): v is AccountRow => (ACCOUNT_ROWS as readonly unknown[]).includes(v);
+export const rowId = (row: AccountRow) => `you-row-${row}`;
+
 type Query = Record<string, string | string[] | undefined>;
 
 // The section a query opens on: the one it names, else Sign-in for one

@@ -1,25 +1,36 @@
 import { useId, type ReactNode } from "react";
+import { rowId, type AccountRow } from "@/lib/account-page";
 
 // One setting on My account (#638): its name and a line on what it does
 // beside the control, or above it (`stacked`) for one that needs the width.
 // Rows are ruled off from each other, as in the mockup. Without a label it
-// only rules off a control that names itself.
+// only rules off a control that names itself. `at`: what a search that's about
+// it lands on it by.
 export function Row({
   label,
   hint,
   stacked = false,
+  at,
   children,
 }: {
   label?: string;
   hint?: ReactNode;
   stacked?: boolean;
+  at?: AccountRow;
   children?: ReactNode;
 }) {
   const id = useId();
   const rule = "border-t border-fg/10 py-5 first:border-t-0 first:pt-0";
-  if (!label) return <div className={rule}>{children}</div>;
+  const landing = at ? { id: rowId(at), tabIndex: -1 } : {};
+  if (!label)
+    return (
+      <div {...landing} className={rule}>
+        {children}
+      </div>
+    );
   return (
     <div
+      {...landing}
       role="group"
       aria-labelledby={id}
       className={`flex gap-x-6 gap-y-3 ${rule} ${stacked ? "flex-col" : "flex-wrap items-center justify-between"}`}

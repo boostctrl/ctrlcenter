@@ -88,7 +88,7 @@ export default function DashboardSection({
   return (
     <>
       {boards.length > 0 && (boards.length > 1 || mine) && (
-        <Row label="Start board" hint="Where the site's address takes you. The others stay in the menu.">
+        <Row at="start-board" label="Start board" hint="Where the site's address takes you. The others stay in the menu.">
           <select
             aria-label="Start board"
             value={startId}
@@ -220,7 +220,7 @@ function MyBoardRow({ widgets, hiddenGroups }: { widgets: AccountWidget[]; hidde
 
   if (!mine) {
     return (
-      <Row label="My board" hint={hint}>
+      <Row at="my-board" label="My board" hint={hint}>
         <button
           ref={maker}
           type="button"
@@ -239,7 +239,7 @@ function MyBoardRow({ widgets, hiddenGroups }: { widgets: AccountWidget[]; hidde
     );
   }
   return (
-    <Row label="My board" hint={hint} stacked>
+    <Row at="my-board" label="My board" hint={hint} stacked>
       <div className="flex flex-col gap-3">
         {chosen.length === 0 ? (
           <p ref={empty} tabIndex={-1} className="text-sm text-ink-60 outline-none">

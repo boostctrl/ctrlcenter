@@ -8,13 +8,22 @@ import { appBangMap, buildSearchUrl, engineLabel, parseBang, resolveBang, type S
 import { JUMP_TARGETS, LAYOUT_EDITOR, jumpHref, jumpMatches, jumpWhy, type JumpTarget } from "./admin-search";
 import type { PaletteAction } from "./palette";
 import { BASE_THEMES } from "./theme";
+import { ROW_PARAM, type AccountRow } from "./account-page";
 
 export type SearchApp = { id: string; name: string; subtitle: string; url: string; icon: string; tags: string[] };
 export type SearchBookmark = { id: string; name: string; url: string; icon: string; group: string };
 // `words`: other names people look for a page by, from their start. `asked`:
 // more of them, found by the whole search alone: "back" isn't "background"
 // yet, and as likely an app's or the web's.
-export type SearchPlace = { id: string; name: string; href: string; icon?: string; words?: string; asked?: readonly string[] };
+// `at`: the row of the page each is about, where one is (lib/account-page.ts),
+// for the keyboard to land on; `row`: the one for anything else it's found by.
+export type SearchPlace = { id: string; name: string; href: string; icon?: string; words?: string; asked?: readonly string[]; row?: AccountRow; at?: Partial<Record<AccountRow, readonly string[]>> };
+
+// A page's address with the row a search is about.
+const landingHref = (p: SearchPlace, q: string): string => {
+  const row = (Object.keys(p.at ?? {}) as AccountRow[]).find((r) => p.at?.[r]?.includes(q)) ?? p.row;
+  return row ? `${p.href}&${ROW_PARAM}=${row}` : p.href;
+};
 
 // Your look, by the names people look for it by (#937): "palette", "theme
 // builder" and a palette's own name found nothing, and the menu's Customize,
@@ -27,6 +36,8 @@ export const lookPlace = (all: boolean): SearchPlace => ({
   name: all ? "Theme and colors" : "Theme",
   href: "/account?section=look",
   words: `look appearance themes dark light mode${all ? " theme builder palettes colours wallpaper" : ""}`,
+  row: "theme",
+  at: { top: ["look", "appearance"], mode: ["dark", "light", "mode", "dark mode", "light mode"], motion: ["motion", "animations"], "text-size": ["text size"], density: ["density"] },
   asked: ["text size", "motion", "animations", ...(all ? ["font", "fonts", "typeface", "heading font", "density", "scene", "scenes", "background", "card design", "icon style"] : [])],
 });
 
@@ -37,6 +48,15 @@ export const PREFERENCES_PLACE: SearchPlace = {
   name: "Preferences",
   href: "/account?section=preferences",
   words: "24-hour 12-hour",
+  row: "top",
+  at: {
+    clock: ["24-hour", "12-hour", "clock", "24 hour", "12 hour", "24 hour clock", "24h", "time", "time format", "clock format"],
+    "time-zone": ["timezone", "time zone"],
+    units: ["units", "celsius", "fahrenheit", "metric", "imperial"],
+    "week-start": ["week start", "first day of the week"],
+    "open-apps": ["new tab", "same tab"],
+    weather: ["location"],
+  },
   asked: ["clock", "timezone", "24 hour", "12 hour", "24 hour clock", "24h", "time", "time zone", "time format", "clock format", "units", "celsius", "fahrenheit", "metric", "imperial", "week start", "first day of the week", "new tab", "same tab", "location"],
 };
 
@@ -47,6 +67,8 @@ export const DASHBOARD_PLACE: SearchPlace = {
   name: "Your dashboard",
   href: "/account?section=dashboard",
   words: "my board",
+  row: "top",
+  at: { "start-board": ["start board"], "my-board": ["my board", "own board", "personal board", "my own board"] },
   asked: ["start board", "own board", "personal board", "my own board"],
 };
 
@@ -158,7 +180,7 @@ function placesFor(q: string, index: SearchIndex): SearchResult[] {
           label: p.name,
           ...(p.id !== "customize" ? { meta: "Page" } : index.board?.away ? { meta: "Your home board" } : { meta: "This board", side: "me" as const }),
           ...(palette ? { why: `${palette} is a palette: edit your theme, then Colors.` } : {}),
-          href: p.href,
+          href: landingHref(p, q),
           newTab: false,
         },
       ];

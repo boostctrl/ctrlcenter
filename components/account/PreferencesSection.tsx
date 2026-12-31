@@ -205,7 +205,7 @@ export default function PreferencesSection({
           is shown as what's used, not as if it had been typed, since it's
           never kept, and what's sent to an account goes by the site's
           until one is chosen. */}
-      <Row label="Time zone" hint={zoneHint({ chosen: chosenTimezone, browser: browserTimezone, site: siteTimezone, signedIn })}>
+      <Row at="time-zone" label="Time zone" hint={zoneHint({ chosen: chosenTimezone, browser: browserTimezone, site: siteTimezone, signedIn })}>
         <div className="flex flex-wrap items-center gap-2">
           <input
             aria-label="Time zone"
@@ -240,7 +240,7 @@ export default function PreferencesSection({
         </datalist>
       </Row>
       {/* The site's is a choice of its own, so there's a way back to it. */}
-      <Row label="Clock" hint={`${chosenTimeFormat ? "Yours. " : ""}The site has it as ${timeOfDay(21, 0, siteTimeFormat)}.`}>
+      <Row at="clock" label="Clock" hint={`${chosenTimeFormat ? "Yours. " : ""}The site has it as ${timeOfDay(21, 0, siteTimeFormat)}.`}>
         <ChipGroup
           label="Clock"
           size="md"
@@ -250,7 +250,7 @@ export default function PreferencesSection({
           onChange={setTimeFormat}
         />
       </Row>
-      <Row label="Weeks start on" hint={`${chosenWeekStart ? "Yours. " : ""}The site has them start on ${WEEK_START_NAMES[siteWeekStart]}.`}>
+      <Row at="week-start" label="Weeks start on" hint={`${chosenWeekStart ? "Yours. " : ""}The site has them start on ${WEEK_START_NAMES[siteWeekStart]}.`}>
         <ChipGroup
           label="Weeks start on"
           size="md"
@@ -261,6 +261,7 @@ export default function PreferencesSection({
         />
       </Row>
       <Row
+        at="open-apps"
         label="Open apps in"
         hint={`Apps, bookmarks and searches of the web. ${chosenOpenApps ? "Yours. " : ""}The site opens them in ${OPEN_APPS_NAMES[siteOpenApps].toLowerCase()}.`}
       >
@@ -280,7 +281,7 @@ export default function PreferencesSection({
       )}
       {weatherEnabled && (
         <>
-          <Row label="Units">
+          <Row at="units" label="Units">
             <ChipGroup
               label="Units"
               size="md"
@@ -290,7 +291,7 @@ export default function PreferencesSection({
               onChange={setUnits}
             />
           </Row>
-          <Row label="Weather location" hint="Search a city, or use your device's location." stacked>
+          <Row at="weather" label="Weather location" hint="Search a city, or use your device's location." stacked>
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-sm">
                 <span className="truncate text-ink-80">{place}</span>

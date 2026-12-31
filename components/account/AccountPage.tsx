@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAccountSyncStatus, useFavorites, useLocalePrefs, useMyDashboard } from "@/components/PrefsProvider";
 import type { AccountSyncState } from "@/components/prefs/useAccountSync";
 import { ToastProvider } from "@/components/admin/Toast";
@@ -23,7 +24,8 @@ import type { SiteThemeTile } from "@/lib/site-theme";
 import LookSection from "./LookSection";
 import { SYNC_BADGE, SaveBar, SaveStrip, SaveWords, WaitingIcon, lineShows, offline, saysWhatWasntKept, troubled, unsavedSections, useLineFocus, useSaveLine } from "./SaveLine";
 import PreferencesSection, { takeSwitched } from "./PreferencesSection";
-import type { AccountSection } from "@/lib/account-page";
+import { ROW_PARAM, isAccountRow, rowId, type AccountSection } from "@/lib/account-page";
+import { landOn } from "@/components/landOn";
 import FavoritesSection, { type AccountApp } from "./FavoritesSection";
 import DashboardSection, { homeCards, type AccountBoard, type AccountGroup, type AccountWidget } from "./DashboardSection";
 import SignInSection from "./SignInSection";
@@ -215,6 +217,33 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
     choose(id, null);
     requestAnimationFrame(() => headingRefs.current.get(id)?.focus());
   }
+
+  // Gone to while it's open already, from the site's search or a link in one
+  // of its sections: the address changed, and the page stayed on the section
+  // it had. By the address itself: a section chosen here is in it at once.
+  // The search names the row it was about too, which the keyboard lands on,
+  // as the admin's own lands on a setting: "location" left it on the search,
+  // some fifteen presses of Tab away. Said once: it leaves the address then.
+  const followed = useSearchParams();
+  useEffect(() => {
+    if (mustSignIn) return;
+    const url = new URL(window.location.href);
+    const to = url.searchParams.get("section") ?? undefined;
+    if (!valid(to)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read from the address
+    if (to !== active) choose(to, null);
+    const row = url.searchParams.get(ROW_PARAM);
+    if (row === null) return;
+    url.searchParams.delete(ROW_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+    requestAnimationFrame(() => {
+      // Not every row is there for everyone.
+      if (isAccountRow(row) && document.getElementById(rowId(row))) landOn(rowId(row));
+      else headingRefs.current.get(to)?.focus();
+    });
+    // What it calls reads nothing of a later drawing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [followed]);
 
   // Just switched On this browser (#1020): the page loaded again, and opens
   // where the switch was made, so focus can come back to the choice, even

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { landOn } from "@/components/landOn";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { ADMIN_NAV, ADMIN_OVERVIEW, adminPageAt, type AdminPage } from "@/lib/admin-nav";
@@ -383,9 +384,6 @@ function AccountLinks({ roomy = false, onNavigate }: { roomy?: boolean; onNaviga
   );
 }
 
-// How long a card or row named in the address is looked for, as the page
-// it's on fills in.
-const LANDING_WAIT_MS = 5000;
 
 function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -450,58 +448,6 @@ function Frame({
     refreshOverview();
   }, [pathname, refreshOverview]);
 
-  // "Jump to a setting" (#591) lands on the card a setting is in: scrolled
-  // to and marked for a moment, once the page it is on is up. Not on one
-  // held while what's stored is read again: that one is about to go.
-  const land = useCallback((card: string) => {
-    // A checklist row comes once the page has read the checklist in, which
-    // can be a while on a slow server: it's looked for by the clock, where
-    // 180 frames ran out in 1.5 s on a 120 Hz screen.
-    const until = performance.now() + LANDING_WAIT_MS;
-    const attempt = () => {
-      const el = document.getElementById(card);
-      if (!el) {
-        if (performance.now() < until) requestAnimationFrame(attempt);
-        return;
-      }
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
-      // No further than it takes to show the card: one already on screen
-      // stays where it is, under the page's heading. One taller than the
-      // window shows from its top, and so does a heading, which stands for
-      // the list under it (Apps' own, #1101).
-      let mine = true;
-      const show = () => {
-        if (!mine || !el.isConnected) return;
-        const fits = el.tagName !== "H2" && el.getBoundingClientRect().height <= window.innerHeight - 96;
-        el.scrollIntoView({ block: fits ? "nearest" : "start", behavior: still ? "auto" : "smooth" });
-      };
-      show();
-      // The page may still be filling in (a card above reading its list),
-      // which moves the card after the first look: it is shown again as the
-      // page settles, unless the admin has taken the scrolling over.
-      const settle = [300, 700, 1200].map((ms) => window.setTimeout(show, ms));
-      const taken = () => {
-        mine = false;
-      };
-      const signs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-      // From the next turn: the Enter that chose this is still on its way
-      // up the page.
-      window.setTimeout(() => {
-        for (const type of signs) window.addEventListener(type, taken, { once: true, passive: true });
-      }, 0);
-      // The keyboard goes with it, so Tab carries on into the card's fields
-      // and not back through the sidebar.
-      el.tabIndex = -1;
-      el.focus({ preventScroll: true });
-      el.setAttribute("data-jump-landed", "");
-      window.setTimeout(() => {
-        el.removeAttribute("data-jump-landed");
-        settle.forEach((t) => window.clearTimeout(t));
-        for (const type of signs) window.removeEventListener(type, taken);
-      }, 2000);
-    };
-    attempt();
-  }, []);
   // A page followed from the list (#794): the keyboard goes to its heading,
   // where the page starts, as Skip to content takes it to the page. Left on
   // the link, the next Tab went on down the list, and Apps' New app was
@@ -532,10 +478,10 @@ function Frame({
         if (!href.includes("?")) onFollow(href);
         return;
       }
-      if (href === window.location.pathname && !rereading) land(card);
+      if (href === window.location.pathname && !rereading) landOn(card);
       else goingRef.current.card = { path: href, card };
     },
-    [land, rereading, goingRef, onFollow]
+    [rereading, goingRef, onFollow]
   );
   const onJump = useCallback((target: JumpTarget) => jumpTo(target.href, target.card), [jumpTo]);
   useEffect(() => {
@@ -549,8 +495,8 @@ function Frame({
     const due = goingRef.current.card;
     if (rereading || !due || due.path !== pathname) return;
     goingRef.current.card = null;
-    land(due.card);
-  }, [pathname, land, rereading, goingRef]);
+    landOn(due.card);
+  }, [pathname, rereading, goingRef]);
   // A setting the site search found from outside the admin names its card
   // in the address (#669), and the Overview's item for a checklist row its
   // row (#960): looked for on each page the frame arrives at, as a link
@@ -564,8 +510,8 @@ function Frame({
       // the admin down with it.
       return;
     }
-    if (landsOn(card)) land(card);
-  }, [land, pathname]);
+    if (landsOn(card)) landOn(card);
+  }, [pathname]);
   // The site search goes through the frame (#669): the page's leave guard
   // is asked, as for a link, and a setting's card is landed on.
   const navigate = useCallback<SiteNavigate>(
