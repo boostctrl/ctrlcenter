@@ -4,7 +4,7 @@ import { NO_MEDIA_CARDS } from "@/lib/media-access";
 import type { ResolvedSets } from "@/lib/permissions";
 import type { Audience } from "@/lib/schema/audience";
 import type { Openers } from "@/lib/visibility";
-import { WIDTHS, boardRows, boardsNow, landing, listShows, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, forWhom, keptBack, reaches, visitorsHome } from "./boardView";
+import { WIDTHS, boardRows, boardsNow, listShows, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withShown, withSpan, forWhom, keptBack, reaches, visitorsHome } from "./boardView";
 
 // A board as the Boards & widgets page lists it (#588).
 const config = configSchema.parse({});
@@ -66,46 +66,6 @@ describe("withSpan", () => {
 
   it("remembers a width for a widget the board doesn't show yet, without showing it", () => {
     expect(withSpan(home.layout.sections, "rules", "notes", 24).at(-1)).toEqual({ widget: "rules", span: 24, hidden: true });
-  });
-});
-
-describe("withPlace", () => {
-  const shown = ["greeting", "favorites", "apps"].map((id) => ({ id }));
-  const order = (rows: Board["layout"]["sections"]) => rows.map((r) => r.widget);
-
-  it("moves a widget among the shown ones, the hidden rows after them", () => {
-    expect(order(withPlace(home.layout.sections, shown, "apps", 0))).toEqual(["apps", "greeting", "favorites", "clock"]);
-    expect(order(withPlace(home.layout.sections, shown, "greeting", 2))).toEqual(["favorites", "apps", "greeting", "clock"]);
-  });
-
-  // #1374: taken in from a save's answer, it went to the end of the board.
-  it("leaves a widget this page doesn't have where it is", () => {
-    const [greeting, clock, favorites, apps] = home.layout.sections;
-    const made = { widget: "made-since", span: 8, hidden: false };
-    const rows = [greeting, made, clock, favorites, apps];
-    expect(order(withPlace(rows, shown, "apps", 0))).toEqual(["apps", "greeting", "made-since", "favorites", "clock"]);
-    expect(order(withPlace(rows, shown, "greeting", 2))).toEqual(["made-since", "favorites", "apps", "greeting", "clock"]);
-  });
-
-  it("leaves the rows alone for a move that goes nowhere", () => {
-    expect(withPlace(home.layout.sections, shown, "apps", 2)).toBe(home.layout.sections);
-    expect(withPlace(home.layout.sections, shown, "apps", 3)).toBe(home.layout.sections);
-    expect(withPlace(home.layout.sections, shown, "greeting", -1)).toBe(home.layout.sections);
-    expect(withPlace(home.layout.sections, shown, "clock", 0)).toBe(home.layout.sections);
-  });
-
-  it("keeps a section's widgets together, and steps any other over it (#829)", () => {
-    // a [b c d] e
-    const list = [{}, { area: "s" }, { area: "s" }, { area: "s" }, {}];
-    expect([1, 2, 3, 4].map((to) => landing(list, 0, to))).toEqual([3, 3, 3, 4]);
-    expect([3, 2, 1, 0].map((to) => landing(list, 4, to))).toEqual([1, 1, 1, 0]);
-    // One in it stops at its ends.
-    expect([0, 1, 3, 4].map((to) => landing(list, 2, to))).toEqual([1, 1, 3, 3]);
-    const rows = home.layout.sections.map((r) => (r.widget === "favorites" || r.widget === "apps" ? { ...r, area: "s" } : r));
-    const placed = boardRows({ ...home, layout: { sections: rows, areas: [{ id: "s", title: "Start here" }] } }, widgets).filter((w) => !w.hidden);
-    expect(order(withPlace(rows, placed, "greeting", 1))).toEqual(["favorites", "apps", "greeting", "clock"]);
-    expect(withPlace(rows, placed, "favorites", 0)).toBe(rows);
-    expect(order(withPlace(rows, placed, "favorites", 2))).toEqual(["greeting", "apps", "favorites", "clock"]);
   });
 });
 

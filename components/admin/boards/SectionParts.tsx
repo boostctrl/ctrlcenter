@@ -45,11 +45,24 @@ export function SectionTitleField({ section, onTitle }: { section: Area; onTitle
 
 // Over a section's widgets in the board's list: its title, to type over, and
 // what else can be done to it.
-export function SectionHeading({ section, onTitle, actions }: { section: Area; onTitle: (title: string) => void; actions: RowAction[] }) {
+export function SectionHeading({
+  section,
+  onTitle,
+  dragProps,
+  indicator,
+  actions,
+}: {
+  section: Area;
+  onTitle: (title: string) => void;
+  // A row can be let go of over it, and the line where one would land.
+  dragProps: object;
+  indicator: string;
+  actions: RowAction[];
+}) {
   const field = useTitle(section.title, onTitle);
   const note = useId();
   return (
-    <div data-section={section.id} data-steps-aside className="flex min-h-11 items-center gap-3 px-2 pt-2">
+    <div data-section={section.id} data-steps-aside {...dragProps} className={`flex min-h-11 items-center gap-3 rounded-xl px-2 pt-2 ${indicator}`}>
       {/* The rows' switches line up under one another, so it keeps its own words
           to the left of the menu. */}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">

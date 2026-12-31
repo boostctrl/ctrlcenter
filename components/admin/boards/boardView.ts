@@ -49,36 +49,9 @@ export function withHeading(rows: Row[], id: string, shown: boolean): Row[] {
   });
 }
 
-// Where a shown widget goes when it's moved to `to` among the shown ones. A
-// section (#829) stays whole: a widget in one stays within it, and any other
-// goes to the far side of one it would land in. What a section holds is set
-// on the board.
-export function landing(shown: readonly { area?: string }[], from: number, to: number): number {
-  const firstOf = (area: string) => shown.findIndex((w) => w.area === area);
-  const lastOf = (area: string) => shown.findLastIndex((w) => w.area === area);
-  const { area } = shown[from];
-  if (area) return Math.max(firstOf(area), Math.min(to, lastOf(area)));
-  const over = shown[to]?.area;
-  if (!over) return to;
-  return to > from ? lastOf(over) : firstOf(over);
-}
-
-// Move a shown widget among the shown ones: `to` is its new place in page
-// order. Hidden rows keep their places after them. One shown on the board that
-// this page doesn't have yet, made elsewhere since, stays after the row it
-// follows.
-export function withPlace(rows: Row[], shown: readonly { id: string; area?: string }[], id: string, wanted: number): Row[] {
-  const order = shown.map((w) => w.id);
-  const from = order.indexOf(id);
-  if (from < 0 || wanted < 0 || wanted >= order.length) return rows;
-  const to = landing(shown, from, wanted);
-  if (from === to) return rows;
-  order.splice(from, 1);
-  order.splice(to, 0, id);
-  return inOrder(rows, order, new Set([id]));
-}
-
 // The rows with the shown ones in this order, `moved` those that went anywhere.
+// Hidden rows keep their places after them. One shown on the board that this
+// page doesn't have yet, made elsewhere since, stays after the row it follows.
 export function inOrder(rows: Row[], order: readonly string[], moved: ReadonlySet<string>): Row[] {
   const byId = new Map(rows.map((r) => [r.widget, r]));
   const known = new Set(order);

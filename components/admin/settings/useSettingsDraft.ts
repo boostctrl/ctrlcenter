@@ -177,7 +177,7 @@ export function useSettingsDraft(
     for (const id of made)
       void fetchWidgetForEditing(id)
         .then(({ widget }) => setWidgets((ws) => (!widget || ws.some((w) => w.id === id) ? ws : [...ws, widget])))
-        // It's kept where it is (withPlace), and shows after a reload.
+        // It's kept where it is (inOrder), and shows after a reload.
         .catch(() => undefined);
   });
   const [integrations, setIntegrations] = useState<Integration[]>(initialIntegrations);

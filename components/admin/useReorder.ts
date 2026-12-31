@@ -15,7 +15,10 @@ export function reorder<T>(items: T[], from: number, to: number): T[] {
 // Which edge of the hovered row to draw the insertion line on.
 export type DropEdge = "top" | "bottom";
 
-// The violet insertion line for the row currently hovered during a drag: on its
+// The violet insertion line, by its edge.
+export const DROP_LINE: Record<DropEdge, string> = { top: "border-t-2 border-t-violet-400", bottom: "border-b-2 border-b-violet-400" };
+
+// The line for the row currently hovered during a drag: on its
 // top edge when the drop lands above the row, bottom edge when below. Empty for
 // every other row, including the one being dragged. Factored out because three
 // lists (apps, bookmarks within a category, and the category headings) draw the
@@ -29,36 +32,16 @@ export function dropIndicatorClass(
   }
 ): string {
   if (state.overIndex !== index || state.dragIndex === index) return "";
-  if (state.dropEdge === "top") return "border-t-2 border-t-violet-400";
-  if (state.dropEdge === "bottom") return "border-b-2 border-b-violet-400";
-  return "";
+  return state.dropEdge ? DROP_LINE[state.dropEdge] : "";
 }
 
-// Native HTML5 drag-and-drop reordering for a flat list. The component spreads
-// `handlers(index)` onto each row and `grip(index)` onto that row's drag handle
-// (e.g. a ⠿ grip), then uses `dragIndex`/`overIndex`/`dropEdge` for visual
-// feedback. On a successful drop, `onCommit` receives the reordered array (the
-// caller persists it), and the move that made it.
-//
 // A row is draggable only while the pointer is held down on its grip, so
 // selecting/copying text elsewhere in the row still works (dragging the whole
 // row would hijack text selection — the admin cousin of #99). The grip arms the
 // row on mousedown; a window mouseup (a plain click that never became a drag) or
 // the drag ending disarms it, so a click never leaves a row permanently
 // draggable.
-//
-// `lands` says where a row dropped on another ends up, for a list where that
-// isn't always the row it's dropped on: the line is drawn there, and none is
-// where the drop would change nothing (#1321).
-//
-// Drag-and-drop is mouse-only, so `move(from, to)` is also exposed for the
-// keyboard- and touch-accessible up/down buttons that wrap it.
-export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to: number) => void, lands: (from: number, to: number) => number = (_from, to) => to) {
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [hovered, setHovered] = useState<number | null>(null);
-  // Neither is a row any more once the list is shorter.
-  const lost = Math.max(dragIndex ?? 0, hovered ?? 0) >= items.length;
-  const overIndex = lost ? null : dragIndex === null || hovered === null ? hovered : lands(dragIndex, hovered);
+export function useGrip() {
   const [armedIndex, setArmedIndex] = useState<number | null>(null);
 
   // Disarm on the next window mouseup so a plain click on the grip (mousedown
@@ -71,10 +54,31 @@ export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to
     return () => window.removeEventListener("mouseup", disarm);
   }, [armedIndex]);
 
+  // Spread onto the row's drag handle (the ⠿ grip). Holding the pointer down
+  // here arms this row so the following pointer movement starts a native drag,
+  // while leaving the rest of the row selectable.
+  const grip = (index: number) => ({ onMouseDown: () => setArmedIndex(index) });
+  return { armedIndex, disarm: () => setArmedIndex(null), grip };
+}
+
+// Native HTML5 drag-and-drop reordering for a flat list. The component spreads
+// `handlers(index)` onto each row and `grip(index)` onto that row's drag handle
+// (e.g. a ⠿ grip), then uses `dragIndex`/`overIndex`/`dropEdge` for visual
+// feedback. On a successful drop, `onCommit` receives the reordered array (the
+// caller persists it), and the move that made it. A board's widgets, some in
+// sections, have a hook of their own (boards/useRowDrag).
+//
+// Drag-and-drop is mouse-only, so `move(from, to)` is also exposed for the
+// keyboard- and touch-accessible up/down buttons that wrap it.
+export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to: number) => void) {
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+  const { armedIndex, disarm, grip } = useGrip();
+
   function reset() {
     setDragIndex(null);
-    setHovered(null);
-    setArmedIndex(null);
+    setOverIndex(null);
+    disarm();
   }
 
   function move(from: number, to: number) {
@@ -100,24 +104,17 @@ export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to
       onDragStart: () => setDragIndex(index),
       onDragOver: (e: React.DragEvent) => {
         e.preventDefault();
-        if (index !== hovered) setHovered(index);
+        if (index !== overIndex) setOverIndex(index);
       },
       onDragEnd: reset,
       onDrop: (e: React.DragEvent) => {
         e.preventDefault();
-        const to = dragIndex === null || lost ? null : lands(dragIndex, index);
         reset();
-        if (dragIndex === null || to === null || dragIndex === to) return;
-        onCommit(reorder(items, dragIndex, to), dragIndex, to);
+        // The list may be shorter by now.
+        if (dragIndex === null || dragIndex === index || dragIndex >= items.length) return;
+        onCommit(reorder(items, dragIndex, index), dragIndex, index);
       },
     };
-  }
-
-  // Spread onto the row's drag handle (the ⠿ grip). Holding the pointer down
-  // here arms this row so the following pointer movement starts a native drag,
-  // while leaving the rest of the row selectable.
-  function grip(index: number) {
-    return { onMouseDown: () => setArmedIndex(index) };
   }
 
   return { handlers, grip, dragIndex, overIndex, dropEdge, move };

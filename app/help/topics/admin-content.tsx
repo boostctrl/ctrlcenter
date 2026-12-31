@@ -952,7 +952,8 @@ export function Boards() {
           back; press a widget (in the list or in the picture) and its
           settings open in place, saved as you type, with a look of its own
           under <strong>Look</strong> and its width and section under{" "}
-          <strong>Placement</strong>; drag the rows to reorder. A
+          <strong>Placement</strong>; drag the rows to reorder, into a
+          section or out of it too. A
           section&apos;s title is over its rows, to type over, with a menu
           that moves it, has it start closed or takes it apart. A
           widget&apos;s menu has <strong>Remove widget</strong>, which

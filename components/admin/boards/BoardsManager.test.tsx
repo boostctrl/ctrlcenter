@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema, newInstance, type WidgetInstance } from "@/lib/schema";
 
@@ -120,33 +120,97 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect(titles[0].nextElementSibling?.getAttribute("data-block")).toBe("favorites");
   });
 
-  // #1321: the line was drawn wherever the pointer was, and the row landed
-  // past the section, or went back to where it was.
-  it("draws a dragged row's line where it will land, and none where nothing would change", () => {
+  // greeting [favorites apps] notes, or with others of them in the section.
+  const inSection = (its = ["favorites", "apps"], collapsed?: true) => {
     const [home, ...rest] = config.boards;
-    const sections = home.layout.sections.map((row) => (["favorites", "apps"].includes(row.widget) ? { ...row, area: "s" } : row));
-    mount(undefined, undefined, [{ ...home, layout: { sections, areas: [{ id: "s", title: "Yours" }] } }, ...rest]);
-    const order = blocks();
-    expect(order).toEqual(["greeting", "favorites", "apps", "notes"]);
-    const rows = order.map((id) => document.querySelector<HTMLElement>(`[data-row="${id}"]`)!);
-    // Which row has the line, and on which edge.
-    const line = () => rows.flatMap((r, i) => (r.className.includes("border-b-violet") ? [`under ${order[i]}`] : r.className.includes("border-t-violet") ? [`over ${order[i]}`] : []));
-    const drag = (from: string, to: string) => {
-      const row = rows[order.indexOf(from)];
-      fireEvent.mouseDown(row.querySelector('[title="Drag to reorder"]')!);
-      fireEvent.dragStart(row);
-      fireEvent.dragOver(rows[order.indexOf(to)]);
-      const at = line();
-      fireEvent.dragEnd(row);
-      return at;
+    const sections = home.layout.sections.map((row) => (its.includes(row.widget) ? { ...row, area: "s" } : row));
+    return [{ ...home, layout: { sections, areas: [{ id: "s", title: "Yours", ...(collapsed ? { collapsed } : {}) }] } }, ...rest];
+  };
+  const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-row="${id}"]`)!;
+  const heading = () => document.querySelector<HTMLElement>('[data-section="s"]')!;
+  // The rows on show in their order, those in the section after its title.
+  const list = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-section], [data-row]")].map((e) => e.dataset.section ?? e.dataset.row!).filter((id) => id === "s" || blocks().includes(id)).join(" ");
+  const inYours = () => blocks().filter((id) => / · in Yours/.test(rowOf(id!).textContent!));
+  // A row held over the upper or the lower half of something: where the line
+  // is. Let go of there, too, unless it's only a look.
+  const hold = (id: string, over: () => HTMLElement, half: "top" | "bottom", drop = true) => {
+    const at = (event: Event) => Object.defineProperty(event, "clientY", { value: half === "top" ? 10 : 30 });
+    const row = rowOf(id);
+    fireEvent.mouseDown(row.querySelector('[title="Drag to reorder"]')!);
+    fireEvent.dragStart(row);
+    fireEvent(over(), at(createEvent.dragOver(over())));
+    const line = [...document.querySelectorAll<HTMLElement>("[data-section], [data-row], [data-drop-end]")].flatMap((e) => {
+      const name = e.dataset.section ? "the title" : (e.dataset.row ?? "the end");
+      return e.className.includes("border-b-violet") ? [`under ${name}`] : e.className.includes("border-t-violet") ? [`over ${name}`] : [];
+    });
+    if (drop) fireEvent(over(), at(createEvent.drop(over())));
+    fireEvent.dragEnd(row);
+    return line;
+  };
+
+  // #1321: the line was drawn wherever the pointer was, and the row landed
+  // past the section, or went back to where it was. Then (#1313) a row held
+  // over a section had its line in it, and landed over it.
+  it("draws a dragged row's line where it will land, in a section or out of it, and puts it there", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 0, height: 40 } as DOMRect);
+    const from = (id: string, over: () => HTMLElement, half: "top" | "bottom") => {
+      const { unmount } = mount(undefined, undefined, inSection());
+      const line = hold(id, over, half);
+      const now = [...line, list(), inYours().join(" ")];
+      unmount();
+      return now;
     };
-    expect(drag("greeting", "favorites")).toEqual(["under apps"]);
-    expect(drag("notes", "apps")).toEqual(["over favorites"]);
-    expect(drag("favorites", "apps")).toEqual(["under apps"]);
-    // Out of its section, from either end: it stays.
-    expect(drag("favorites", "greeting")).toEqual([]);
-    expect(drag("apps", "notes")).toEqual([]);
-    expect(line()).toEqual([]);
+    expect(from("greeting", () => rowOf("favorites"), "top")).toEqual(["over favorites", "s greeting favorites apps notes", "greeting favorites apps"]);
+    expect(from("greeting", () => rowOf("apps"), "bottom")).toEqual(["under apps", "s favorites apps greeting notes", "favorites apps greeting"]);
+    expect(from("notes", () => rowOf("apps"), "top")).toEqual(["over apps", "greeting s favorites notes apps", "favorites notes apps"]);
+    // Out of it.
+    expect(from("favorites", () => rowOf("greeting"), "bottom")).toEqual(["under greeting", "greeting favorites s apps notes", "apps"]);
+    expect(from("apps", () => rowOf("notes"), "top")).toEqual(["over notes", "greeting s favorites apps notes", "favorites"]);
+    // Over its title: before it, or first in it.
+    expect(from("notes", heading, "top")).toEqual(["over the title", "greeting notes s favorites apps", "favorites apps"]);
+    expect(from("notes", heading, "bottom")).toEqual(["over favorites", "greeting s notes favorites apps", "notes favorites apps"]);
+    // Where it is, there's no line, and nothing happens.
+    for (const [over, half] of [[() => rowOf("favorites"), "bottom"], [() => rowOf("apps"), "top"]] as const) expect(from("apps", over, half)).toEqual(["greeting s favorites apps notes", "favorites apps"]);
+    expect(from("greeting", heading, "top")).toEqual(["greeting s favorites apps notes", "favorites apps"]);
+  });
+
+  it("has somewhere to let go of a row after a section that's last", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 0, height: 40 } as DOMRect);
+    mount(undefined, undefined, inSection(["apps", "notes"]));
+    const end = () => document.querySelector<HTMLElement>("[data-drop-end]")!;
+    expect(end()).toBeNull();
+    expect(hold("apps", end, "top")).toEqual(["over the end"]);
+    expect([list(), inYours(), end()]).toEqual(["greeting favorites s notes apps", ["notes"], null]);
+  });
+
+  it("says a section went with its last widget, and has it back", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 0, height: 40 } as DOMRect);
+    const user = userEvent.setup();
+    mount(undefined, undefined, inSection(["apps"]));
+    expect(hold("apps", () => rowOf("greeting"), "top")).toEqual(["over greeting"]);
+    expect(list()).toBe("apps greeting favorites notes");
+    screen.getByText("Yours had no other widget, and is gone");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect([list(), inYours()]).toEqual(["greeting favorites s apps notes", ["apps"]]);
+  });
+
+  it("moves a row by its menu through the same places, and keeps the keyboard on it", async () => {
+    const user = userEvent.setup();
+    mount(undefined, undefined, inSection());
+    const press = async (name: string) => {
+      screen.getByRole("button", { name: "More for Greeting" }).focus();
+      await user.keyboard("{Enter}");
+      const item = screen.getByRole("menuitem", { name });
+      item.focus();
+      await user.keyboard("{Enter}");
+      return [list(), inYours().includes("greeting"), document.activeElement?.getAttribute("aria-label")];
+    };
+    expect(await press("Move down")).toEqual(["s greeting favorites apps notes", true, "More for Greeting"]);
+    expect(await press("Move down")).toEqual(["s favorites greeting apps notes", true, "More for Greeting"]);
+    expect(await press("Move to section end")).toEqual(["s favorites apps greeting notes", true, "More for Greeting"]);
+    expect(await press("Move down")).toEqual(["s favorites apps greeting notes", false, "More for Greeting"]);
+    expect(await press("Move up")).toEqual(["s favorites apps greeting notes", true, "More for Greeting"]);
   });
 
   // #1325: "Move to top" went to the top of the section, and nothing said
