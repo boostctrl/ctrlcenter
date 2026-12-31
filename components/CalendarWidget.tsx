@@ -107,7 +107,13 @@ export default function CalendarWidget({
               {/* Over the month's own link, which has the whole card. */}
               <div className="relative hidden border-l border-fg/10 pl-8 @3xl:block">
                 <p className="mb-3 text-sm font-semibold tracking-tight text-ink-80">Next</p>
-                <AgendaList entries={entries} sources={sources} now={now} count={count} quiet={quiet} pageOpen={pageOpen} />
+                <div className="@6xl:hidden">
+                  <AgendaList entries={entries} sources={sources} now={now} count={count} quiet={quiet} pageOpen={pageOpen} />
+                </div>
+                {/* As wide as the board, there's room for a second column. */}
+                <div className="hidden @6xl:block">
+                  <AgendaList entries={entries} sources={sources} now={now} count={count} columns quiet={quiet} pageOpen={pageOpen} />
+                </div>
               </div>
             </div>
             {!quiet && <p className="mt-3 text-xs text-ink-60">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}

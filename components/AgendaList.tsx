@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useLocalePrefs } from "./PrefsProvider";
 import { CARD_CALENDAR, aheadRows, dayHref, listPicks, rowWords, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
 import { SourceDot } from "./calendar/SourceDot";
@@ -20,6 +21,7 @@ export default function AgendaList({
   sources,
   now,
   count,
+  columns = false,
   quiet = true,
   own = "",
   pageOpen = false,
@@ -28,6 +30,8 @@ export default function AgendaList({
   sources: CalendarSource[];
   now: number;
   count: number;
+  // Two columns of that many, the soonest down the first.
+  columns?: boolean;
   // Everything it shows was read, so nothing on it is nothing on.
   quiet?: boolean;
   // The calendar's name, when it's to say so with none of its own coming.
@@ -37,13 +41,17 @@ export default function AgendaList({
   const { timezone, timeFormat } = useLocalePrefs();
   const by = new Map(sources.map((s) => [s.id, s]));
   const ahead = aheadRows(entries, now, timezone);
-  const { rows, more, moreOf, moreFrom } = listPicks(ahead, count);
+  const { rows, more, moreOf, moreFrom } = listPicks(ahead, columns ? 2 * count : count);
   const unlisted = `And ${more} more ${moreOf} in between.`;
   if (rows.length === 0) return <NothingUpcoming quiet={quiet} />;
   return (
     <>
       {own && !ahead.some((r) => r.entry.source === CARD_CALENDAR) && <NothingOwn name={own} />}
-      <ul className="flex flex-col gap-3" data-rows>
+      <ul
+        className={columns ? "grid grid-flow-col grid-cols-2 grid-rows-[repeat(var(--rows),auto)] gap-x-8 gap-y-3" : "flex flex-col gap-3"}
+        style={columns ? ({ "--rows": Math.min(count, rows.length) } as CSSProperties) : undefined}
+        data-rows
+      >
         {rows.map((row) => {
           const e = row.entry;
           const { day, time } = rowWords(row, now, timezone, timeFormat);

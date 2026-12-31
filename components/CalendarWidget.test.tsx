@@ -102,7 +102,24 @@ it("says a month has nothing on, and lists what's next beside a wide one", () =>
   expect(screen.queryByText("Nothing on this month.")).toBeNull();
   rerender(<CalendarWidget view="month" entries={[holiday]} sources={[own, holidays]} now={NOW} enabled />);
   expect(screen.queryByText("Nothing on this month.")).toBeNull();
-  expect(screen.getByText("Christmas Day").closest("a")?.getAttribute("href")).toBe("/calendar?day=2026-12-25");
+  expect(screen.getAllByText("Christmas Day")[0].closest("a")?.getAttribute("href")).toBe("/calendar?day=2026-12-25");
+});
+
+// Its try-out: at a board's full width, the right half of the card was blank.
+it("lists twice as many beside a month as wide as the board, in two columns, the soonest down the first", () => {
+  const days = Array.from({ length: 12 }, (_, i) => timed(`d${i}`, `Day ${i}`, `2026-12-${23 + (i % 8)}T1${i % 8}:00:00Z`)).slice(0, 7);
+  const lists = (entries: CalendarEntry[]) => {
+    const { container, unmount } = render(<CalendarWidget view="month" entries={entries} sources={[own]} now={NOW} enabled count={4} />);
+    const found = [...container.querySelectorAll<HTMLElement>("ul[data-rows]")].map((ul) => ({ rows: ul.children.length, down: ul.style.getPropertyValue("--rows"), shown: ul.parentElement!.className }));
+    unmount();
+    return found;
+  };
+  expect(lists(days)).toEqual([
+    { rows: 4, down: "", shown: "@6xl:hidden" },
+    { rows: 7, down: "4", shown: "hidden @6xl:block" },
+  ]);
+  // No more rows than there are, or the empty ones leave a gap.
+  expect(lists(days.slice(0, 2))[1]).toMatchObject({ rows: 2, down: "2" });
 });
 
 // Its try-out: the whole month was one link, to today.
