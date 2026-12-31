@@ -62,6 +62,35 @@ describe("an open editor and what was changed elsewhere", () => {
     expect(changesIn(shared, kept.draft, kept.base.draft)).toEqual({ name: "Telly", icon: "tv" });
   });
 
+  // #1532.
+  it("has both of two people's tags, and asks only where they're too many", () => {
+    const base = from(app({ tags: ["tv"] }));
+    const sent = { ...base.draft, tags: "tv, home" };
+    const now = app({ tags: ["tv", "films", "home"] });
+    const next = afterSave(shared, base, sent, sent, now);
+    expect(next).toMatchObject({ taken: true, draft: { tags: "tv, films, home" } });
+    expect(changesIn(shared, next.draft, next.base.draft)).toEqual({});
+    // Nobody else's in it, whatever the order.
+    expect(afterSave(shared, base, sent, sent, app({ tags: ["tv", "home"] }))).toMatchObject({ taken: false, draft: { tags: "tv, home" } });
+    // Typed on meanwhile: left alone, and made from what it was.
+    const typed = afterSave(shared, base, sent, { ...sent, tags: "tv, home, new" }, now);
+    expect(typed).toMatchObject({ taken: false, draft: { tags: "tv, home, new" }, base: { item: { tags: ["tv"] }, draft: { tags: "tv" } } });
+
+    // Beside a name both changed.
+    const there = app({ name: "Films", tags: ["films", "tv"] });
+    const mine = { ...sent, name: "Telly" };
+    const refused = new ChangedElsewhere(["name"], there);
+    expect(askedAbout(shared, base, mine, refused)).toEqual(["name"]);
+    const kept = answered(shared, base, mine, there, ["name"], "mine");
+    expect(kept.draft).toMatchObject({ name: "Telly", tags: "films, tv, home" });
+    expect(answered(shared, base, mine, there, ["name"], "newer").draft).toMatchObject({ name: "Films", tags: "films, tv, home" });
+    // An order of one's own stays, with nothing changed elsewhere.
+    const turned = { ...base.draft, tags: "tv, home, a" };
+    expect(answered(shared, from(app({ tags: ["home", "tv", "a"] })), turned, app({ name: "Films", tags: ["home", "tv", "a"] }), [], "mine").draft.tags).toBe("tv, home, a");
+    const many = Array.from({ length: 12 }, (_, i) => `t${i}`);
+    expect(askedAbout(shared, base, mine, new ChangedElsewhere(["name"], app({ tags: many })))).toEqual(["name", "tags"]);
+  });
+
   it("knows its own change, from a save nobody heard back from, and asks about the rest", () => {
     const base = from(app());
     const lost = { ...base.draft, name: "Telly", icon: "tv" };

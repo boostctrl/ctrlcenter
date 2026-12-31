@@ -71,10 +71,14 @@ function takenIn<T extends { id: string; group: string }, I extends { groupName?
   // group of yet is none of them.
   const group = groupName === undefined ? had.group : (findGroupByName(groups, groupName)?.id ?? (groupName.trim() && `new ${groupName}`));
   const mine: T = { ...had, ...withoutUndefined(rest), group };
-  const { here, both } = whoChanged(fields, had, mine, item);
+  const { here, elsewhere, both } = whoChanged(fields, had, mine, item);
   if (both.length > 0) throw new ItemChangedError(both, item);
-  const keys = new Set(fields.filter((f) => here.includes(f.id)).flatMap((f) => f.keys));
-  return { at, item, mine, input: Object.fromEntries(Object.entries(input).filter(([k]) => keys.has(k === "groupName" ? "group" : k))) as I };
+  const changed = fields.filter((f) => here.includes(f.id));
+  const keys = new Set(changed.flatMap((f) => f.keys));
+  const taken = Object.fromEntries(Object.entries(input).filter(([k]) => keys.has(k === "groupName" ? "group" : k)));
+  // One that has room for both of two changes.
+  const joined = changed.filter((f) => elsewhere.includes(f.id)).map((f) => f.join?.(had, mine, item));
+  return { at, item, mine, input: Object.assign(taken, ...joined) as I };
 }
 
 export async function listApps(): Promise<AppItem[]> {

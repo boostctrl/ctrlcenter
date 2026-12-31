@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_FIELDS, BOOKMARK_FIELDS, sameField, whoChanged } from "./item-merge";
+import { APP_FIELDS, BOOKMARK_FIELDS, joinTags, sameField, whoChanged } from "./item-merge";
 import { appItemSchema, appUpdateSchema, bookmarkUpdateSchema } from "./schema/apps-bookmarks";
 
 const app = (over: object = {}) => appItemSchema.parse({ id: "plex", name: "Plex", url: "https://plex.test", ...over });
@@ -30,6 +30,20 @@ describe("whoChanged", () => {
     // Put in another order here, it's still what's asked for.
     expect(changed(two, { tags: ["home", "tv"] }, two).here).toEqual(["tags"]);
     expect(changed(two, { tags: ["home", "tv"] }, { ...two, tags: ["new"] })).toEqual({ here: [], elsewhere: ["tags"], both: [] });
+  });
+
+  // #1532: two who each added a tag had to choose one's.
+  it("has room for both changes to the tags, until there are too many", () => {
+    expect(changed({ tags: ["tv"] }, { tags: ["tv", "home"] }, { tags: ["tv", "films"] })).toEqual({ here: ["tags"], elsewhere: ["tags"], both: [] });
+    expect(joinTags(["tv", "old"], ["tv", "home"], ["films", "old", "tv"])).toEqual(["films", "tv", "home"]);
+    // Each took off the other's, or wrote it another way.
+    expect(joinTags(["a", "b"], ["a"], ["b"])).toEqual([]);
+    expect(joinTags(["tv"], ["TV"], ["tv", "films"])).toEqual(["films", "TV"]);
+    expect(joinTags([], ["Home"], ["home"])).toEqual(["home"]);
+    const many = (of: string, n: number) => Array.from({ length: n }, (_, i) => `${of}${i}`);
+    expect(joinTags([], many("a", 6), many("b", 6))).toHaveLength(12);
+    expect(joinTags([], many("a", 7), many("b", 6))).toBeUndefined();
+    expect(changed({}, { tags: many("a", 7) }, { tags: many("b", 6) })).toEqual({ here: [], elsewhere: ["tags"], both: ["tags"] });
   });
 
   it("holds together what means something only together", () => {

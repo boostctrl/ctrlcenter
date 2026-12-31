@@ -3,6 +3,7 @@
 // elsewhere (#1529). By lib/item-merge.ts's names.
 import { figuresOf, shownKeys } from "@/components/monitor/figures";
 import { andList } from "@/lib/format";
+import { joinTags } from "@/lib/item-merge";
 import { RESPONSE_FIGURE } from "@/lib/schema";
 import type { TileChoice } from "@/lib/services/ids";
 import { withHttpScheme } from "@/lib/urls";
@@ -47,7 +48,15 @@ function figuresWords(d: AppDraft, choices: readonly TileChoice[]): string {
 export const appForm = (choices: readonly TileChoice[]): Record<string, FormField<AppDraft>> => ({
   ...(BOOKMARK_FORM as Record<string, FormField<BookmarkDraft & AppDraft>> as Record<string, FormField<AppDraft>>),
   subtitle: { label: "Subtitle", holds: ["subtitle"], says: (d) => text(d.subtitle) },
-  tags: { label: "Tags", holds: ["tags"], says: (d) => tagsOf(d).join(", ") || "None" },
+  tags: {
+    label: "Tags",
+    holds: ["tags"],
+    says: (d) => tagsOf(d).join(", ") || "None",
+    join: (was, mine, now) => {
+      const tags = joinTags(tagsOf(was), tagsOf(mine), tagsOf(now));
+      return tags && { tags: tags.join(", ") };
+    },
+  },
   onBoards: { label: "On boards", holds: ["onBoards"], says: (d) => onOff(d.onBoards) },
   monitor: { label: "Monitor this app", holds: ["monitor"], says: (d) => onOff(d.monitor) },
   check: {

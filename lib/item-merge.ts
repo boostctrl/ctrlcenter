@@ -3,6 +3,7 @@
 // time. Pure, for the server, which decides under the lock it writes under,
 // and for the editor, which shows it.
 import { appItemSchema, bookmarkItemSchema } from "./schema/apps-bookmarks";
+import { cleanTags, MAX_TAGS } from "./schema/groups";
 import { SECRET_PLACEHOLDER } from "./schema/meta";
 import { integrationSchema, type KeyMarks, type MarkedIntegration } from "./schema/integrations";
 import { alertAfterMinutes, alertOverCount } from "./services/ids";
@@ -11,9 +12,18 @@ import type { Audience } from "./schema/audience";
 
 // What's compared as a whole: one field, or several that only mean something
 // together. `means`: what they come to, where two ways of writing it are the
-// same, or one of them says nothing while another is set.
-export type ItemField = { id: string; keys: readonly string[]; means?: (item: Record<string, unknown>) => unknown };
+// same, or one of them says nothing while another is set. `join`: both of two
+// changes to it, or undefined where it can't hold both.
+export type ItemField = { id: string; keys: readonly string[]; means?: (item: Record<string, unknown>) => unknown; join?: (was: Item, mine: Item, now: Item) => Item | undefined };
 export type Fields = readonly ItemField[];
+type Item = Record<string, unknown>;
+
+// Tags are in no order, and each is a change of its own: those stored, without
+// the ones taken off here and with the ones put on. Not where that's too many.
+export function joinTags(was: readonly string[], mine: readonly string[], now: readonly string[]): string[] | undefined {
+  const both = [...now.filter((t) => mine.includes(t) || !was.includes(t)), ...mine.filter((t) => !was.includes(t))];
+  return new Set(both.map((t) => t.toLowerCase())).size > MAX_TAGS ? undefined : cleanTags(both);
+}
 
 // Whichever order a list is in.
 const anyOrder = (v: unknown): unknown =>
@@ -41,7 +51,16 @@ export const APP_FIELDS = fieldsOf(
   Object.keys(appItemSchema.shape),
   [
     WHO,
-    { id: "tags", keys: ["tags"], means: (i) => anyOrder(i.tags) },
+    {
+      id: "tags",
+      keys: ["tags"],
+      means: (i) => anyOrder(i.tags),
+      join: (...items) => {
+        const [was, mine, now] = items.map((i) => (i.tags ?? []) as string[]);
+        const tags = joinTags(was, mine, now);
+        return tags && { tags };
+      },
+    },
     // How it's checked: a keyword is nothing without the check that looks for
     // it, nor a port.
     { id: "check", keys: ["checkType", "expectStatus", "keyword", "jsonQuery", "dnsName", "port"] },
@@ -95,7 +114,6 @@ function bare(v: unknown): unknown {
   return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 
-type Item = Record<string, unknown>;
 const written = (f: ItemField, i: Item) => valueText(bare(f.keys.map((k) => i[k])));
 const meant = (f: ItemField, i: Item) => (f.means ? valueText(bare(f.means(i))) : written(f, i));
 
@@ -103,7 +121,8 @@ export const sameField = (f: ItemField, a: object, b: object): boolean => meant(
 
 // `was`: the item as the editor opened on it, `mine` with what was changed
 // there, and `now` as it's stored. By field: changed `here` alone, or to what's
-// stored now; changed `elsewhere`; and changed in both, to `both` keep.
+// stored now, or that has room for both; changed `elsewhere`; and changed in
+// both, to `both` keep.
 export function whoChanged(fields: Fields, was: object, mine: object, now: object): { here: string[]; elsewhere: string[]; both: string[] } {
   const out = { here: [] as string[], elsewhere: [] as string[], both: [] as string[] };
   for (const f of fields) {
@@ -112,7 +131,7 @@ export function whoChanged(fields: Fields, was: object, mine: object, now: objec
     if (written(f, was as Item) === written(f, mine as Item)) continue;
     if (!theirs || sameField(f, mine, now)) out.here.push(f.id);
     // Written another way, and no other than it was.
-    else if (!sameField(f, was, mine)) out.both.push(f.id);
+    else if (!sameField(f, was, mine)) (f.join?.(was as Item, mine as Item, now as Item) ? out.here : out.both).push(f.id);
   }
   return out;
 }

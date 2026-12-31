@@ -99,6 +99,20 @@ describe("PUT /api/apps/[id], from the app as it was", () => {
     expect(await app()).toMatchObject({ name: "Telly", subtitle: "The TV's" });
   });
 
+  // #1532.
+  it("keeps the tags each put on, and takes off what either did", async () => {
+    await fresh();
+    await put({ tags: ["tv", "old"] });
+    const was = await app();
+    expect((await put({ tags: ["tv", "old", "films"], was })).status).toBe(200);
+    expect(await put({ tags: ["tv", "home"], was })).toMatchObject({ status: 200, body: { tags: ["tv", "films", "home"] } });
+    // The order somebody puts them in is theirs, with nobody else's in it.
+    const now = await app();
+    expect((await put({ tags: ["home", "tv", "films"], was: now })).body.tags).toEqual(["home", "tv", "films"]);
+    // The same change again, as after a reload: nothing.
+    expect(await put({ tags: ["home", "tv", "films"], was: now })).toMatchObject({ status: 200, body: { tags: ["home", "tv", "films"] } });
+  });
+
   it("does as it did without it", async () => {
     await fresh();
     await put({ name: "Films" });

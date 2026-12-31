@@ -14,6 +14,8 @@ export type FormField<D> = {
   says: (d: D, was: D) => string;
   // The value is an icon's, to be drawn too.
   icon?: true;
+  // Both of two changes to it, where it can hold both (lib/item-merge.ts's).
+  join?: (was: D, mine: D, now: D) => Partial<D> | undefined;
 };
 
 // What the editor needs to know of an item others can change meanwhile.
@@ -64,25 +66,27 @@ export function ownSince<T, D>(s: Shared<T, D>, base: Base<T, D>, sent: readonly
 }
 
 // The fields to ask about: those a save was refused for, and any changed here
-// since that were changed there too.
+// since that were changed there too, and can't have both.
 export function askedAbout<T, D>(s: Shared<T, D>, base: Base<T, D>, draft: D, refused: ChangedElsewhere<T>): string[] {
   const now = s.draftOf(refused.now);
   return s.fields
-    .filter((f) => refused.fields.includes(f.id) || (!sameField(f, base.item as object, refused.now as object) && !same(s, f, draft, base.draft) && !same(s, f, draft, now)))
+    .filter((f) => refused.fields.includes(f.id) || (!sameField(f, base.item as object, refused.now as object) && !same(s, f, draft, base.draft) && !same(s, f, draft, now) && !s.form[f.id]?.join?.(base.draft, draft, now)))
     .map((f) => f.id);
 }
 
 // Saved: `now` is the item as it's stored, and `sent` the draft that was saved,
 // which may have been changed since. A field that was changed elsewhere comes
-// into the draft, but for one that was changed here meanwhile: that's still
-// made from what it was, so the next save asks.
+// into the draft, and one that has both changes now, but for one that was
+// changed here meanwhile: that's still made from what it was, so the next save
+// asks, or has both.
 export function afterSave<T, D>(s: Shared<T, D>, base: Base<T, D>, sent: D, draft: D, now: T): { base: Base<T, D>; draft: D; taken: boolean } {
   const stored = s.draftOf(now);
   let next = draft;
   const made = { item: { ...(now as object) }, draft: { ...(sent as object) } };
   let taken = false;
   for (const f of s.fields) {
-    if (sameField(f, base.item as object, now as object) || !same(s, f, sent, base.draft)) continue;
+    if (sameField(f, base.item as object, now as object)) continue;
+    if (!same(s, f, sent, base.draft) && (!s.form[f.id]?.join || same(s, f, sent, stored))) continue;
     if (same(s, f, draft, sent)) {
       next = { ...next, ...holds(s, f, stored) };
       Object.assign(made.draft, holds(s, f, stored));
@@ -95,14 +99,15 @@ export function afterSave<T, D>(s: Shared<T, D>, base: Base<T, D>, sent: D, draf
   return { base: { item: made.item as T, draft: made.draft as D }, draft: next, taken };
 }
 
-// Answered: the draft with what's stored now around what was changed here, and
-// of the fields asked about, `keep`'s.
+// Answered: the draft with what's stored now around what was changed here, or
+// both in one that can have both, and of the fields asked about, `keep`'s.
 export function answered<T, D>(s: Shared<T, D>, base: Base<T, D>, draft: D, now: T, asked: readonly string[], keep: "mine" | "newer"): { base: Base<T, D>; draft: D } {
   const stored = s.draftOf(now);
   let next = draft;
   for (const f of s.fields) {
     const mine = asked.includes(f.id) ? keep === "mine" : !same(s, f, draft, base.draft);
     if (!mine) next = { ...next, ...holds(s, f, stored) };
+    else if (!asked.includes(f.id) && !sameField(f, base.item as object, now as object)) next = { ...next, ...s.form[f.id]?.join?.(base.draft, draft, stored) };
   }
   return { base: { item: now, draft: stored }, draft: next };
 }
