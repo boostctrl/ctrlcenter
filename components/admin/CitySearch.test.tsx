@@ -39,7 +39,7 @@ describe("CitySearch (#683)", () => {
     expect(box().getAttribute("aria-controls")).toBe(list.id);
     const options = screen.getAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual(["Chicago, Illinois, US", "Chico, California, US"]);
-    expect(screen.getByRole("status").textContent).toBe("2 cities found");
+    expect(screen.getByRole("status").textContent).toBe("2 cities found. Enter picks Chicago, Illinois, US");
 
     await user.keyboard("{ArrowDown}");
     expect(box().getAttribute("aria-activedescendant")).toBe(options[0].id);
@@ -54,6 +54,30 @@ describe("CitySearch (#683)", () => {
     expect(onSelect).toHaveBeenCalledWith(41.85, -87.65, "Chicago, Illinois, US", "America/Chicago");
     expect(screen.queryByRole("listbox")).toBeNull();
     expect((box() as HTMLInputElement).value).toBe("Chicago, Illinois, US");
+  });
+
+  // The keyboard-only persona (#1402): Enter did nothing until an arrow had
+  // been pressed, and nothing said so.
+  it("picks the first with Enter alone, once the list is for what's typed", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <CitySearch label="Where you are" onSelect={onSelect} />
+      </form>
+    );
+    await user.type(box(), "chi");
+    await screen.findByRole("listbox");
+    // The list still there is for "chi", not for this.
+    await user.type(box(), "ldress{Enter}");
+    expect(onSelect).not.toHaveBeenCalled();
+    onSubmit.mockClear();
+    await vi.waitFor(() => expect(searches.at(-1)).toBe("childress"));
+    await screen.findByText(/Enter picks/);
+    await user.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledWith(41.85, -87.65, "Chicago, Illinois, US", "America/Chicago");
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it("doesn't open again once a city is picked", async () => {

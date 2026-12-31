@@ -16,7 +16,7 @@ import { ToastProvider } from "./Toast";
 import { ConfirmProvider } from "./Confirm";
 import ReauthDialog from "./ReauthDialog";
 import { useFocusTrap } from "./useFocusTrap";
-import { showIn, useScrollFade } from "./useScrollFade";
+import { showFocused, showIn, useScrollFade } from "./useScrollFade";
 import UpgradeBanner from "./UpgradeBanner";
 import { AdminProvider, useAdmin, type AdminInitial } from "./AdminContext";
 import { NO_ZONES, getBrowserZones, subscribeZonesNever } from "./settings/zones";
@@ -297,7 +297,16 @@ function NavList({
 
       {/* The pages scroll between the field and the links under them, which
           stay put however short the window is. */}
-      <div ref={list} className={`flex flex-col gap-1 ${roomy ? "" : "-mx-1 min-h-0 flex-1 scroll-py-10 overflow-y-auto px-1"}`}>
+      <div
+        ref={list}
+        // One reached with the keyboard is brought clear of the fade: the last
+        // was under it, its ring cut off. Not one pressed, which would move
+        // from under the pointer.
+        onFocus={(e) => {
+          if (!roomy && list.current && e.target.matches(":focus-visible")) showFocused(list.current, e.target);
+        }}
+        className={`flex flex-col gap-1 ${roomy ? "" : "-mx-1 min-h-0 flex-1 scroll-py-10 overflow-y-auto px-1"}`}
+      >
         {searching ? (
           <>
             <div id={listId} role="listbox" aria-label="Pages and settings" className="flex flex-col gap-px pt-1">

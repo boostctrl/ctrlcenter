@@ -148,6 +148,7 @@ here.
 - **A phone's weather page says the chance of rain for each day of the week**, as a wider screen's and the calendar do. The calendar's folded list there says what it counts: *Showing all 6 calendars*.
 - **Closing an editor after *Skip to content* goes back to the row it was opened from**: the keyboard went to the top of the page.
 - **Searching for one of your own settings lands on it**: *location* or *text size* left the keyboard on the search. From My account itself, a search for another section did nothing.
+- **More by keyboard**: the arrows move through the site's menu, where they scrolled it away. Enter picks the first city found. In the layout editor, wider and then narrower are two steps to Undo.
 
 ### Security
 

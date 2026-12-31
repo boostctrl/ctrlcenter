@@ -922,8 +922,8 @@ export function Boards() {
           <li>
             <strong>Undo any misstep.</strong> <strong>Undo</strong> (
             <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd>) takes back the last change — a
-            whole drag counts as one, as do quick presses of the same key
-            — and says what it took back; <strong>Redo</strong> (
+            whole drag counts as one, as do presses of the same key one after
+            another — and says what it took back; <strong>Redo</strong> (
             <Kbd>Ctrl</Kbd>+<Kbd>Shift</Kbd>+<Kbd>Z</Kbd> or{" "}
             <Kbd>Ctrl</Kbd>+<Kbd>Y</Kbd>) puts it back,{" "}
             <strong>Revert</strong> restores the layout you started the

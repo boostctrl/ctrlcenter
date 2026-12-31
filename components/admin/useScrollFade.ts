@@ -60,6 +60,15 @@ export function useScrollFade(ref: RefObject<HTMLElement | null>, on = true) {
   }, [ref, on]);
 }
 
+// The same for one the keyboard is on, and the page with it where the list
+// itself goes on past the window's foot and has no more to scroll: the last
+// page in the sidebar was in the fade, its ring cut off.
+export function showFocused(list: HTMLElement, item: Element) {
+  showIn(list, item);
+  const under = item.getBoundingClientRect().bottom - window.innerHeight + FADE;
+  if (under > 0 && list.getBoundingClientRect().bottom > window.innerHeight) window.scrollBy(0, under);
+}
+
 // Scrolls a list to show `item` whole, clear of the fade, and nothing else on
 // the page with it. Its foot is the window's where it goes on below that.
 export function showIn(list: HTMLElement, item: Element) {

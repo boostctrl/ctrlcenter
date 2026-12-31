@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Icon from "@/components/Icon";
 import { PAGE_COLUMN } from "@/components/kit/SitePage";
 import { useEditMode } from "@/components/EditMode";
@@ -165,6 +165,20 @@ export default function SiteBarClient(given: SiteBarProps) {
     };
   }, [menuOpen]);
 
+  // The arrows move through the open menu, from its button too, as they do in a
+  // row's: they scrolled the page, and the menu off the top of it.
+  function onMenuArrow(e: ReactKeyboardEvent) {
+    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    const end = e.key === "Home" ? 0 : e.key === "End" ? -1 : null;
+    if (!menuOpen || (step === 0 && end === null) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const items = [...(document.getElementById(menuId)?.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)") ?? [])];
+    if (items.length === 0) return;
+    e.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next = end !== null ? items.at(end) : at === -1 ? items.at(step > 0 ? 0 : -1) : items[(at + step + items.length) % items.length];
+    next?.focus();
+  }
+
   return (
     <>
       {/* Fade: a soft darkening of the scene at the top edge, under the page
@@ -277,6 +291,7 @@ export default function SiteBarClient(given: SiteBarProps) {
               aria-expanded={menuOpen}
               aria-controls={menuId}
               onClick={() => setMenuOpen((o) => !o)}
+              onKeyDown={onMenuArrow}
               className={`inline-flex items-center gap-2 pr-1 text-ink-80 transition-colors hover:bg-fg/[0.09] hover:text-fg ${
                 home ? "rounded-r-full pl-2" : "rounded-full pl-2.5"
               } ${menuOpen ? "bg-fg/[0.09] text-fg" : ""}`}
@@ -322,6 +337,7 @@ export default function SiteBarClient(given: SiteBarProps) {
             <nav
               id={menuId}
               aria-label="Site menu"
+              onKeyDown={onMenuArrow}
               className={`${DROP} right-6 grid w-[32.5rem] grid-cols-2 gap-x-2 sm:right-10`}
               onClick={(e) => {
                 // A choice closes the menu.

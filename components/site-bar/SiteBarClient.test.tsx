@@ -535,6 +535,31 @@ describe("the site bar's menu", () => {
     expect(document.activeElement).toBe(button);
   });
 
+  // The keyboard-only persona (#1402): the arrows scrolled the page, and the
+  // open menu off the top of it.
+  it("moves through its items with the arrows, Home and End, and leaves them alone while it's shut", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...base} />);
+    const button = screen.getByRole("button", { name: "Menu, Kim Lee" });
+    button.focus();
+    expect(fireEvent.keyDown(button, { key: "ArrowDown" })).toBe(true);
+    await user.keyboard("{Enter}");
+    const menu = screen.getByRole("navigation", { name: "Site menu" });
+    const on = () => document.activeElement?.textContent;
+    await user.keyboard("{ArrowDown}");
+    expect(on()).toBe("Home");
+    await user.keyboard("{ArrowDown}");
+    expect(on()).toBe("Media");
+    await user.keyboard("{End}");
+    expect(on()).toBe("Sign out");
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(within(menu).getByRole("link", { name: "Home" }));
+    await user.keyboard("{ArrowUp}");
+    expect(on()).toBe("Sign out");
+    await user.keyboard("{Home}");
+    expect(on()).toBe("Home");
+  });
+
   // #773: Tab past Sign out lands on the page, under the panel.
   it("closes when focus moves out of it", async () => {
     const user = userEvent.setup();

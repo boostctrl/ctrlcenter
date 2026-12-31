@@ -26,8 +26,8 @@ function label(r: Result): string {
 // caller's visible label does, and the pick's display name ("City, Region,
 // CC") goes to callers that store one, with its time zone.
 //
-// A combobox (#683): the arrows move through the cities, Enter picks one,
-// Escape closes the list, and how many came back is announced. With `zone`
+// A combobox (#683): the arrows move through the cities, Enter picks one (the
+// first, before any arrow), Escape closes the list, and how many came back is announced. With `zone`
 // (#684), a city picked in another time zone than the one set offers its own.
 // `savedOnPick`: a pick is saved as it's made (My account), so the box then
 // holds nothing a load of the page would lose, unlike a form's (whenFree.ts).
@@ -97,7 +97,11 @@ export default function CitySearch({
   // Said under the field when nothing came back; else how many did, for a
   // screen reader alone.
   const message = failed ? "Couldn't reach the city search." : found && results.length === 0 ? `No city matches “${found.term}”.` : null;
-  const status = message ?? (found ? `${results.length} ${results.length === 1 ? "city" : "cities"} found` : "");
+  // Enter takes the first of them, as the site's search does, once they're for
+  // what's in the box: it did nothing until an arrow was pressed, and said
+  // nothing of it.
+  const first = shown && found?.term === query.trim() ? results[0] : undefined;
+  const status = message ?? (found ? `${results.length} ${results.length === 1 ? "city" : "cities"} found${first ? `. Enter picks ${label(first)}` : ""}` : "");
 
   function type(value: string) {
     setQuery(value);
@@ -129,10 +133,12 @@ export default function CitySearch({
       setOpen(true);
       const step = e.key === "ArrowDown" ? 1 : -1;
       setActive((i) => (!shown || i < 0 ? (step > 0 ? 0 : n - 1) : (i + step + n) % n));
-    } else if (e.key === "Enter" && shown && active >= 0 && active < n) {
+    } else if (e.key === "Enter" && shown) {
       // Picks the city, and doesn't send the form it's in.
+      const at = active >= 0 && active < n ? results[active] : first;
+      if (!at) return;
       e.preventDefault();
-      pick(results[active]);
+      pick(at);
     } else if (e.key === "Escape" && shown) {
       // Closes the list alone, not a dialog around it.
       e.preventDefault();

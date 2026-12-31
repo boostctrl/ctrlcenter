@@ -1,3 +1,4 @@
+import { UndoGestureContext } from "@/components/useUndoHistory";
 import { useState } from "react";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
@@ -618,6 +619,23 @@ describe("WidgetFrame", () => {
     fireEvent.keyDown(card, { key: "ArrowUp", shiftKey: true });
     expect(props.onHeight).toHaveBeenLastCalledWith("notes-1", 280);
     expect(props.onAnnounce).toHaveBeenLastCalledWith("Notes height 280 pixels");
+  });
+
+  // The keyboard-only persona (#1402): wider twice and then narrower was one
+  // step to Undo, which went back past what it was after.
+  it("names each way of a resize apart, for Undo", () => {
+    const group = vi.fn();
+    const props = frameProps({ selected: true, widget: { id: "notes-1", type: "notes", span: 8, hidden: false, height: 300 } });
+    render(
+      <UndoGestureContext value={{ begin: () => {}, end: () => {}, group }}>
+        <WidgetFrame {...props} />
+      </UndoGestureContext>
+    );
+    const card = screen.getByRole("group", { name: "Notes" });
+    for (const key of ["ArrowRight", "ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"]) fireEvent.keyDown(card, { key, shiftKey: true });
+    const kinds = group.mock.calls.map(([k]) => k);
+    expect(kinds[0]).toBe(kinds[1]);
+    expect(new Set(kinds).size).toBe(4);
   });
 
   // #1211: a half to a third was four presses of Narrow, each saved.

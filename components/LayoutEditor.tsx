@@ -637,14 +637,15 @@ export function WidgetFrame({
         return;
       }
       if (!canStep(dir)) return;
-      gesture.group(`span:${key}`);
+      // Each way its own step: narrower, after wider, took both back at once.
+      gesture.group(`span:${key}:${dir}`);
       spanBy(dir, onAnnounce);
     } else {
       if (!sizes) return;
       // Down is taller: the bottom edge moves down, as Right moves the right
       // edge out (#796). The height handle, a slider, keeps the slider's
       // Up for more.
-      gesture.group(`height:${key}`);
+      gesture.group(`height:${key}:${dir}`);
       heightBy(dir, onAnnounce);
     }
   }
