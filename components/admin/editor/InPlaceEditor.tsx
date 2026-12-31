@@ -8,6 +8,7 @@ import ElsewhereBar from "./ElsewhereBar";
 import { useEscapeAround } from "@/components/useEscapeAround";
 import { useIsPhone } from "@/components/useIsLarge";
 import { NOT_ADDED, saveLine, type EditorState } from "./editorMachine";
+import { NumberFieldsContext, useNumberFields } from "./numberFields";
 import type { Elsewhere } from "./useItemEditor";
 
 // The editor a row opens into, in place (#585): a header (what is open and
@@ -88,13 +89,13 @@ export default function InPlaceEditor({
   asideStrip,
   footerActions,
   note,
-  onClose,
+  onClose: close,
   onSaveNow,
   onDoneTyping,
   onAdd,
-  onDelete,
-  onKeepEditing,
-  onDiscard,
+  onDelete: remove,
+  onKeepEditing: keepEditing,
+  onDiscard: discard,
 }: {
   label: string;
   icon: ReactNode;
@@ -141,8 +142,24 @@ export default function InPlaceEditor({
   const uid = useId();
   const isNew = state.open?.kind === "new";
   const current = sections.find((s) => s.id === section) ?? sections[0];
+  const numbers = useNumberFields();
+  const onClose = () => {
+    numbers.leave();
+    close();
+  };
+  // Nothing to say of a number in what isn't going, or isn't kept.
+  const forgetting = (does: () => void) => () => {
+    numbers.forget();
+    does();
+  };
+  const onKeepEditing = forgetting(keepEditing);
+  const onDiscard = forgetting(discard);
+  const onDelete = remove && forgetting(remove);
   const said = saveLine(state);
   const line = note && said.tone === "quiet" ? { ...said, text: note } : said;
+  // A number a field doesn't take isn't in the draft, so the line above knows
+  // nothing of it: "Saved", under the field's error (#1536).
+  const typed = !isNew && (line.tone === "ok" || line.tone === "quiet") ? numbers.error : null;
   // What stopped a save stays in sight (#1347): said at the foot of a long
   // form, it was below the screen, and the change looked saved. The same for
   // the question about leaving. What only waits to be saved doesn't: it's
@@ -240,7 +257,7 @@ export default function InPlaceEditor({
       // An item's fields are saved as they're typed, once they're saved; a
       // new item's are a draft till it's added, and an item's changes that
       // can't be saved yet are one too (whenFree.ts).
-      data-text-kept={!isNew && !state.dirty ? "true" : "false"}
+      data-text-kept={!isNew && !state.dirty && !numbers.error ? "true" : "false"}
       aria-label={label}
       tabIndex={-1}
       onKeyDown={onKeyDown}
@@ -343,7 +360,7 @@ export default function InPlaceEditor({
           onFocus={(e) => (lastField.current = e.target)}
           className="flex min-w-0 flex-1 flex-col gap-4"
         >
-          {current.content}
+          <NumberFieldsContext value={numbers.fields}>{current.content}</NumberFieldsContext>
         </div>
         {aside && <div ref={asideRef} className="order-first shrink-0 @[680px]:basis-full @[900px]:sticky @[900px]:top-4 @[900px]:order-none @[900px]:w-72 @[900px]:basis-auto @[900px]:self-start">{aside}</div>}
       </div>
@@ -392,8 +409,8 @@ export default function InPlaceEditor({
       ) : (
         <div ref={footer} className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3 sm:px-5 ${stuck ? `glass-card-solid ${phone && more ? "" : "rounded-b-[inherit]"} ${STUCK}` : ""}`}>
           {!phone && more}
-          <span role="status" className={`min-w-0 flex-1 basis-40 text-right text-xs ${TONE[line.tone]}`}>
-            {line.text}
+          <span role="status" className={`min-w-0 flex-1 basis-40 text-right text-xs ${TONE[typed ? "warn" : line.tone]}`}>
+            {typed ? `Not saved yet. ${typed}` : line.text}
           </span>
           {isNew ? (
             // Together, Add after Cancel, when the line wraps on a phone,

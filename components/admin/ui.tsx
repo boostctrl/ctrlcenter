@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -21,6 +22,7 @@ import {
 import { settingsCardId } from "@/lib/nav";
 import { focusLost, handFocus, pressAway } from "../handFocus";
 import { useIsPhone } from "../useIsLarge";
+import { NumberFieldsContext } from "./editor/numberFields";
 
 // The admin form chrome, in one place. The layout rules these primitives
 // encode (#180): labels sit ABOVE text/select controls (TextField,
@@ -257,7 +259,7 @@ function settledMessage(n: number, settled: number, { min, max }: NumberSpec): s
   return `Set to ${settled}, ${why}.`;
 }
 
-function useNumberInput(props: NumberProps) {
+function useNumberInput(props: NumberProps, label?: ReactNode) {
   const {
     value,
     min,
@@ -297,7 +299,10 @@ function useNumberInput(props: NumberProps) {
   const error =
     typed !== null && (Number.isNaN(typed) || !accepts(typed, spec)) ? rangeMessage(spec) : null;
 
+  // In an editor, its foot and its Close hear of it too (#1536).
+  const editor = useContext(NumberFieldsContext);
   const onInput = (raw: string) => {
+    editor?.settled(id, null);
     if (announcementTimer.current !== null) window.clearTimeout(announcementTimer.current);
     announcementTimer.current = null;
     setAnnouncement(null);
@@ -320,17 +325,34 @@ function useNumberInput(props: NumberProps) {
       setDraft({ text: raw, value });
     }
   };
+  const called = typeof label === "string" ? label : "";
+  const say = (text: string, value: number) => {
+    setSettled({ text, value });
+    editor?.settled(id, called ? `${called}: ${text[0].toLowerCase()}${text.slice(1)}` : text);
+  };
   const commit = () => {
     if (typing) {
       const n = readNumber(draft.text);
       const taken = n === null || Number.isNaN(n) ? null : settle(n, spec);
       if (taken !== null && taken !== value) emit(taken);
-      if (n !== null && taken !== null && taken !== n) setSettled({ text: settledMessage(n, taken, spec), value: taken });
+      if (n !== null && taken !== null && taken !== n) say(settledMessage(n, taken, spec), taken);
       // Emptied, it's the one before again (#1475).
-      else if (taken === null && value !== null) setSettled({ text: `Still ${value}, as it needs a number${positive ? " greater than 0" : ""}.`, value });
+      else if (taken === null && value !== null) say(`Still ${value}, as it needs a number${positive ? " greater than 0" : ""}.`, value);
     }
     setDraft(null);
   };
+  const settleRef = useRef(commit);
+  useEffect(() => {
+    settleRef.current = commit;
+  });
+  // Of one being typed: a stored number it no longer takes is the editor's
+  // own to refuse.
+  const wrong = typing ? error : null;
+  useEffect(() => {
+    if (!editor || !wrong) return;
+    editor.tell(id, { error: called ? `${called}: ${wrong[0].toLowerCase()}${wrong.slice(1)}` : wrong, settle: () => settleRef.current() });
+    return () => editor.tell(id, null);
+  }, [editor, id, wrong, called]);
 
   const input: InputHTMLAttributes<HTMLInputElement> = {
     id,
@@ -361,7 +383,7 @@ export function NumberField({
   hint?: ReactNode;
   placeholder?: string;
 }) {
-  const { id, note, errorId, hintId, error, announcement, input } = useNumberInput(props);
+  const { id, note, errorId, hintId, error, announcement, input } = useNumberInput(props, label);
   return (
     <div className="flex flex-col gap-1.5 text-sm">
       <label htmlFor={id} className={fieldLabelClasses}>
@@ -407,7 +429,7 @@ export function NumberRow({
   label: ReactNode;
   hint?: ReactNode;
 }) {
-  const { id, note, errorId, hintId, error, announcement, input } = useNumberInput(props);
+  const { id, note, errorId, hintId, error, announcement, input } = useNumberInput(props, label);
   return (
     <div className="flex flex-col gap-1 text-sm">
       <div className="flex items-center justify-between gap-4">

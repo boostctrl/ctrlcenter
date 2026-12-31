@@ -1,5 +1,8 @@
-import { act, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../Toast";
+import { NumberField } from "../ui";
 import { CLOSED, type EditorState } from "./editorMachine";
 import InPlaceEditor from "./InPlaceEditor";
 
@@ -108,5 +111,121 @@ describe("InPlaceEditor, the aside once it's scrolled away", () => {
     // Below the screen, it's still to come.
     act(() => see({ isIntersecting: false, bottom: 1400 }));
     expect(strip()).toBeNull();
+  });
+});
+
+// #1536: "Saved" stood under a number the field didn't take, and Close settled
+// it on another without a word that could be read.
+describe("InPlaceEditor, a number a field doesn't take", () => {
+  function Every({ onChange }: { onChange: (n: number) => void }) {
+    const [value, setValue] = useState(5);
+    return (
+      <NumberField
+        label="Every (minutes)"
+        min={1}
+        max={60}
+        value={value}
+        onChange={(n) => {
+          setValue(n);
+          onChange(n);
+        }}
+      />
+    );
+  }
+  function open(state: Partial<Parameters<typeof InPlaceEditor>[0]["state"]> = {}) {
+    const did: string[] = [];
+    // Gone once it's closed, as on a page.
+    function Page() {
+      const [here, setHere] = useState(true);
+      const go = (word: string) => () => {
+        did.push(word);
+        setHere(false);
+      };
+      if (!here) return null;
+      return editor(
+        { save: "saved", ...state },
+        { sections: [{ id: "look", label: "Look", summary: "", content: <Every onChange={(n) => did.push(`set ${n}`)} /> }], onClose: go("closed"), onDelete: go("deleted"), onDiscard: go("discarded") }
+      );
+    }
+    render(
+      <ToastProvider>
+        <Page />
+      </ToastProvider>
+    );
+    return { did, field: screen.getByLabelText("Every (minutes)"), root: screen.getByRole("region", { name: "Edit Plex" }) };
+  }
+
+  it("says so at the foot, until it's one the field takes", () => {
+    const { field, root } = open();
+    screen.getByText("Saved");
+    fireEvent.change(field, { target: { value: "90" } });
+    screen.getByText("Not saved yet. Every (minutes): enter a whole number from 1 to 60.");
+    expect(screen.queryByText("Saved")).toBeNull();
+    expect(root.dataset.textKept).toBe("false");
+    fireEvent.change(field, { target: { value: "30" } });
+    screen.getByText("Saved");
+    expect(root.dataset.textKept).toBe("true");
+  });
+
+  it("says what it was set to where it can still be read, once the editor's closed", () => {
+    const { did, field } = open();
+    fireEvent.change(field, { target: { value: "90" } });
+    fireEvent.blur(field);
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    expect(did).toEqual(["set 60", "closed"]);
+    screen.getByText("Every (minutes): set to 60, the most it takes.");
+  });
+
+  it("sets it before Escape closes it, as leaving the field does", () => {
+    const { did, field } = open();
+    fireEvent.change(field, { target: { value: "90" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(did).toEqual(["set 60", "closed"]);
+    screen.getByText("Every (minutes): set to 60, the most it takes.");
+  });
+
+  it("says it when a link or another item takes the editor's place, too", () => {
+    function Page({ here }: { here: boolean }) {
+      return <ToastProvider>{here ? editor({}, { sections: [{ id: "look", label: "Look", summary: "", content: <Every onChange={() => {}} /> }] }) : <p>Another page</p>}</ToastProvider>;
+    }
+    const { rerender } = render(<Page here />);
+    const field = screen.getByLabelText("Every (minutes)");
+    fireEvent.change(field, { target: { value: "90" } });
+    fireEvent.blur(field);
+    rerender(<Page here={false} />);
+    screen.getByText("Every (minutes): set to 60, the most it takes.");
+  });
+
+  // The review of #1536's fix: "set to 60" over a 30, and beside "Deleted".
+  it("says nothing of one that was changed again, or of what isn't kept", () => {
+    for (const [press, state, last] of [
+      ["Close", {}, "closed"],
+      ["Delete", {}, "deleted"],
+      ["Discard changes", { asking: { leave: { to: "close" }, reason: "It needs a name." } }, "discarded"],
+    ] as const) {
+      const { did, field } = open(state);
+      fireEvent.change(field, { target: { value: "90" } });
+      fireEvent.blur(field);
+      if (press === "Close") fireEvent.change(field, { target: { value: "30" } });
+      fireEvent.click(screen.getAllByRole("button", { name: press })[0]);
+      expect(did.at(-1), press).toBe(last);
+      expect(screen.queryByText(/^Every \(minutes\): set/), press).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("says nothing on closing of one settled a while before, which was read there", () => {
+    vi.useFakeTimers();
+    try {
+      const { field } = open();
+      fireEvent.change(field, { target: { value: "90" } });
+      fireEvent.blur(field);
+      screen.getByText("Set to 60, the most it takes.");
+      act(() => void vi.advanceTimersByTime(5000));
+      fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
+      expect(screen.queryByText(/^Every \(minutes\): set/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
