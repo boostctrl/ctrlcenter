@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getSiteConfig, readConfigInternal } from "@/lib/config";
 import { requireAdminViewer } from "@/lib/api-auth";
@@ -10,6 +11,7 @@ import { integrationLabels } from "@/lib/services/ids";
 import MonitorDetail from "@/components/monitor/MonitorDetail";
 import IntegrationOff, { IntegrationPending } from "@/components/monitor/IntegrationOff";
 import { isServiceConfigured } from "@/lib/services/registry";
+import { TORRENT_SORT_COOKIE, torrentSortFrom } from "@/lib/torrent-sort";
 import type { AppItem, Integration } from "@/lib/schema";
 
 // One integration's own page (#208, by id since #300): the full lists, extra
@@ -48,5 +50,7 @@ export default async function Page({ params }: Params) {
 async function Detail({ id, integrations, apps, actions }: { id: string; integrations: Integration[]; apps: AppItem[]; actions: boolean }) {
   const result = await getServiceDetail(id, integrations, actions, apps);
   if (!result) notFound();
-  return <MonitorDetail initial={result} />;
+  // In the order this browser last had them in, from the first paint (#1475).
+  const torrentSort = result.service === "qbittorrent" ? torrentSortFrom((await cookies()).get(TORRENT_SORT_COOKIE)?.value) : undefined;
+  return <MonitorDetail initial={result} torrentSort={torrentSort} />;
 }

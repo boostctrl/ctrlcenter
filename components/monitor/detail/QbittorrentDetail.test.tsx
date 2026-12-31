@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { renderToString } from "react-dom/server";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { TORRENT_SORT_COOKIE } from "@/lib/torrent-sort";
 import type { QbittorrentDetail as QbittorrentDetailData, QbittorrentTorrent } from "@/lib/services/qbittorrent";
 import { MonitorIntegrationContext, MonitorLabelContext } from "../actions";
 import QbittorrentDetail from "./QbittorrentDetail";
@@ -36,6 +38,8 @@ const data: QbittorrentDetailData = {
     torrent("The.Long.Chronicles.S01", { state: "stalled" }),
     torrent("linuxmint-22.1-cinnamon-64bit.iso", { state: "error" }),
   ],
+  states: { downloading: 2, stalled: 1, error: 1 },
+  categories: [{ name: "", size: 4e9 }],
 };
 
 const mount = (actionsAllowed = true) =>
@@ -171,25 +175,37 @@ describe("QbittorrentDetail with actions off", () => {
 // #1475: a failing one was a screen under the charts, and the order picked was
 // forgotten on a reload.
 describe("QbittorrentDetail's order", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    // The order's cookie is these pages' alone.
+    window.history.pushState(null, "", "/admin/integrations/qbittorrent");
+  });
+  const forget = () => (document.cookie = `${TORRENT_SORT_COOKIE}=; Path=/admin/integrations; Max-Age=0`);
   afterEach(() => {
     vi.unstubAllGlobals();
-    window.localStorage.clear();
+    forget();
+    window.history.pushState(null, "", "/");
   });
   const states = () => within(screen.getByRole("heading", { name: /^Torrents/ }).closest("section")!).getAllByRole("listitem").map((li) => li.querySelector("[title]")!.getAttribute("title"));
+  // As the keyboard meets them, whatever the stylesheet does.
+  const sections = () => screen.getAllByRole("heading").map((h) => h.textContent!.replace(/\d+$/, "")).filter((h) => ["Torrents", "By state"].includes(h));
+  const well = { ...data, counts: { ...data.counts, errored: 0, stalled: 0 } };
 
-  it("puts the torrents before the charts when one has failed as the page opens", () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
-    const charts = () => screen.getByRole("heading", { name: "By state" }).closest(".grid")!.className.split(" ");
+  it("puts the torrents before the charts when one has failed as the page opens, for the keyboard too", () => {
     const { unmount } = mount();
-    expect(charts()).toContain("order-last");
+    expect(sections()).toEqual(["Torrents", "By state"]);
     unmount();
-    render(<QbittorrentDetail data={{ ...data, counts: { ...data.counts, errored: 0, stalled: 0 } }} actionsAllowed />);
-    expect(charts()).not.toContain("order-last");
-    expect(charts()).toContain("max-md:order-last");
+    render(<QbittorrentDetail data={well} actionsAllowed />);
+    expect(sections()).toEqual(["By state", "Torrents"]);
   });
 
-  it("keeps the order picked, on the next visit", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+  it("puts them first on a phone, whatever's wrong", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width: 47"), addEventListener() {}, removeEventListener() {} }));
+    render(<QbittorrentDetail data={well} actionsAllowed />);
+    expect(sections()).toEqual(["Torrents", "By state"]);
+  });
+
+  it("keeps the order picked, on the next visit, and opens in the one the server read", async () => {
     const { unmount } = mount();
     expect(states()[0]).toBe("linuxmint-22.1-cinnamon-64bit.iso");
     await userEvent.setup().click(screen.getByRole("button", { name: "Name" }));
@@ -198,6 +214,25 @@ describe("QbittorrentDetail's order", () => {
     mount();
     expect(screen.getByRole("button", { name: "Name" }).getAttribute("aria-pressed")).toBe("true");
     expect(states()[0]).toBe("Dune.Part.Two.2024.2160p.UHD.BluRay");
+    // From the first paint: it stood by status until the script had run.
+    forget();
+    const html = renderToString(<QbittorrentDetail data={data} sort="name" actionsAllowed={false} />);
+    expect(html.indexOf('title="Dune.Part')).toBeLessThan(html.indexOf('title="linuxmint'));
+  });
+
+  // Its try-out: "413" in the ring's middle, and parts that made 200.
+  it("counts every torrent, and says how many of them it lists", () => {
+    const many = Array.from({ length: 30 }, (_, i) => torrent(`t${i}`));
+    render(
+      <QbittorrentDetail
+        data={{ ...data, counts: { ...data.counts, total: 413 }, torrents: many, states: { seeding: 365, stalled: 46, error: 2 }, categories: [{ name: "tv", size: 3 * 1024 ** 4 }, { name: "", size: 1024 ** 4 }] }}
+        actionsAllowed={false}
+      />
+    );
+    expect(screen.getByRole("img", { name: "Torrents by state: Seeding 365, Stalled 46, Error 2" }).textContent).toContain("413");
+    expect(screen.getByRole("img", { name: "Size by category: tv 3.0 TiB, No category 1.0 TiB" }).textContent).toContain("4.0 TiB");
+    expect(screen.getByRole("heading", { name: "Torrents" }).parentElement!.textContent).toBe("Torrents413");
+    screen.getByRole("button", { name: "Show 30 of 413" });
   });
 });
 

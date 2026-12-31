@@ -9,6 +9,7 @@ import IconTile from "@/components/IconTile";
 import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
 import { isLiteType, SERVICE_META } from "@/lib/services/ids";
 import type { LiteSnapshot } from "@/lib/services/registry";
+import type { TorrentSort } from "@/lib/torrent-sort";
 import { LiveDot, OfflineState, StaleNotice } from "./kit";
 import { detailLevel } from "./trouble";
 import { usePolling } from "@/components/usePolling";
@@ -91,12 +92,12 @@ function StatusPill({
   );
 }
 
-function renderBody(result: DetailResult, refresh: () => void): ReactNode {
+function renderBody(result: DetailResult, refresh: () => void, torrentSort: TorrentSort | undefined): ReactNode {
   switch (result.service) {
     case "qbittorrent":
       return (
         result.data && (
-          <QbittorrentDetail data={result.data} actionsAllowed={result.actionsAllowed} onActed={refresh} />
+          <QbittorrentDetail data={result.data} sort={torrentSort} actionsAllowed={result.actionsAllowed} onActed={refresh} />
         )
       );
     case "sonarr":
@@ -148,7 +149,8 @@ function subtitle(result: DetailResult): string {
   return [result.label === label ? null : label, tagline, version ? `version ${version}` : null].filter(Boolean).join(" · ");
 }
 
-export default function MonitorDetail({ initial }: { initial: DetailResult }) {
+// `torrentSort`: the order this browser last had qBittorrent's torrents in.
+export default function MonitorDetail({ initial, torrentSort }: { initial: DetailResult; torrentSort?: TorrentSort }) {
   const [result, setResult] = useState(initial);
   const id = initial.id;
   // When the shown data last came back fresh, and a client clock that ticks
@@ -265,7 +267,7 @@ export default function MonitorDetail({ initial }: { initial: DetailResult }) {
           )}
           {result.alertsOn && <AlertsNote id={id} type={result.service} on={result.alertsOn} standing={result.standing ?? []} />}
           <MonitorIntegrationContext.Provider value={id}>
-            <MonitorLabelContext.Provider value={result.label}>{renderBody(result, refresh)}</MonitorLabelContext.Provider>
+            <MonitorLabelContext.Provider value={result.label}>{renderBody(result, refresh, torrentSort)}</MonitorLabelContext.Provider>
           </MonitorIntegrationContext.Provider>
         </>
       )}

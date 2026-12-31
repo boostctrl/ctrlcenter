@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyMaindata,
   deleteTorrent,
+  getQbittorrentDetail,
   getQbittorrentSnapshot,
   pauseTorrent,
   probeQbittorrent,
   resumeTorrent,
   simplifyTorrentState,
+  TORRENT_DETAIL_CAP,
   TORRENT_LIST_CAP,
   STALLED_LIST_CAP,
   externalAddress,
@@ -117,6 +119,22 @@ describe("getQbittorrentSnapshot", () => {
       String(input).includes("/api/v2/sync/maindata")
     ) as [RequestInfo, RequestInit];
     expect(new Headers(authed[1].headers).get("cookie")).toBe("SID=abc123");
+  });
+
+  // #1475: the page's rings added up the 200 torrents it lists, under the count
+  // of all 413; and one that lost its files, finished and so sorted last, might
+  // not have been among them.
+  it("tallies every torrent for its page, and lists those in trouble whatever their place", async () => {
+    const one = (i: number, over: object) => ({ name: `t${String(i).padStart(3, "0")}`, state: "stalledUP", progress: 1, size: 10, category: "tv", ...over });
+    stubQbit({
+      torrents: [...Array.from({ length: 411 }, (_, i) => one(i, i < 11 ? { category: "", size: 500 } : {})), one(998, { state: "stalledDL", progress: 0.5 }), one(999, { state: "missingFiles" })],
+    });
+    const d = await getQbittorrentDetail(CFG);
+    expect(d.counts.total).toBe(413);
+    expect(d.states).toEqual({ seeding: 411, stalled: 1, error: 1 });
+    expect(d.categories).toEqual([{ name: "", size: 5500 }, { name: "tv", size: 4020 }]);
+    expect(d.torrents).toHaveLength(TORRENT_DETAIL_CAP);
+    expect(d.torrents.filter((t) => t.state !== "seeding").map((t) => t.name)).toEqual(["t998", "t999"]);
   });
 
   it("polls maindata incrementally, advancing the rid across snapshots", async () => {

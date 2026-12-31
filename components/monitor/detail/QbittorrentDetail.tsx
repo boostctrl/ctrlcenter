@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import type {
   QbittorrentDetail as QbittorrentDetailData,
   QbittorrentTorrent,
@@ -9,6 +9,7 @@ import type {
 import { Button } from "@/components/admin/ui";
 import { formatBytes } from "@/components/widgets/SystemStatsWidget";
 import { formatEta, formatSpeed } from "@/lib/format";
+import { TORRENT_SORTS, torrentSortCookie, torrentSortFrom, torrentSortIn, type TorrentSort } from "@/lib/torrent-sort";
 import { BUSY, useMonitorAction } from "../actions";
 import {
   Dialog,
@@ -29,6 +30,7 @@ import {
   type Tone,
 } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
+import { useIsPhone } from "@/components/useIsLarge";
 import { useRovingFocus } from "@/components/useRovingFocus";
 
 // qBittorrent's page (#513), on the page kit (#508): transfer speeds and
@@ -45,40 +47,15 @@ const STATE: Record<TorrentState, { label: string; tone: Tone; glyph: GlyphName 
   error: { label: "Error", tone: "down", glyph: "error" },
 };
 
-// Torrent ordering the list can be sorted by (#231). "Activity" keeps the
-// backend's active-first order; "Status" groups by state in this rank so all the
-// downloading torrents sit together, then stalled, seeding, paused, and so on.
-type SortKey = "activity" | "status" | "name" | "progress";
+const SORT_LABELS: Record<TorrentSort, string> = { status: "Status", activity: "Activity", name: "Name", progress: "Progress" };
 
-// "Status" is what the page opens with, so an errored or stalled one is at
-// the top, not 10th of 13 (#1398).
-const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: "status", label: "Status" },
-  { key: "activity", label: "Activity" },
-  { key: "name", label: "Name" },
-  { key: "progress", label: "Progress" },
-];
-
-// The order last picked, kept in this browser (#1475).
-const SORT_KEY = "ctrlcenter:torrent-sort";
-function useSort() {
-  const [sortBy, setSortBy] = useState<SortKey>("status");
-  useEffect(() => {
-    try {
-      const kept = SORT_OPTIONS.find((o) => o.key === window.localStorage.getItem(SORT_KEY));
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of browser storage after mount
-      if (kept) setSortBy(kept.key);
-    } catch {
-      // Storage refused: nothing was kept.
-    }
-  }, []);
-  const pick = (key: SortKey) => {
-    setSortBy(key);
-    try {
-      window.localStorage.setItem(SORT_KEY, key);
-    } catch {
-      // As above.
-    }
+// The order last picked, kept in this browser (#1475). `sent`: the one the
+// server read there.
+function useSort(sent: TorrentSort) {
+  const [sortBy, setSortBy] = useState(() => (typeof document === "undefined" ? sent : torrentSortFrom(torrentSortIn(document.cookie) ?? sent)));
+  const pick = (sort: TorrentSort) => {
+    setSortBy(sort);
+    document.cookie = torrentSortCookie(sort, window.location.protocol === "https:");
   };
   return [sortBy, pick] as const;
 }
@@ -95,7 +72,7 @@ const STATUS_RANK: Record<TorrentState, number> = {
   paused: 6,
 };
 
-function sortTorrents(list: QbittorrentTorrent[], key: SortKey): QbittorrentTorrent[] {
+function sortTorrents(list: QbittorrentTorrent[], key: TorrentSort): QbittorrentTorrent[] {
   if (key === "activity") return list;
   const sorted = [...list];
   if (key === "status") sorted.sort((a, b) => STATUS_RANK[a.state] - STATUS_RANK[b.state] || b.progress - a.progress);
@@ -123,14 +100,11 @@ const STATE_COLOR: Record<TorrentState, ChartColor> = {
   paused: "muted",
   error: "down",
 };
-function categoryParts(torrents: QbittorrentTorrent[]) {
-  const sizes = new Map<string, number>();
-  for (const t of torrents) sizes.set(t.category || "No category", (sizes.get(t.category || "No category") ?? 0) + t.size);
-  const sorted = [...sizes.entries()].sort((a, b) => b[1] - a[1]);
-  const top = sorted.slice(0, 4);
-  const rest = sorted.slice(4).reduce((sum, [, v]) => sum + v, 0);
+const sizeOf = (categories: QbittorrentDetailData["categories"]) => categories.reduce((sum, c) => sum + c.size, 0);
+function categoryParts(categories: QbittorrentDetailData["categories"]) {
+  const rest = sizeOf(categories.slice(4));
   return [
-    ...top.map(([label, value], i) => ({ label, value, color: (i + 1) as ChartColor, display: formatBytes(value) })),
+    ...categories.slice(0, 4).map((c, i) => ({ label: c.name || "No category", value: c.size, color: (i + 1) as ChartColor, display: formatBytes(c.size) })),
     ...(rest > 0 ? [{ label: "Other", value: rest, color: "muted" as ChartColor, display: formatBytes(rest) }] : []),
   ];
 }
@@ -313,16 +287,18 @@ function DeleteTorrentModal({
 
 export default function QbittorrentDetail({
   data,
+  sort = "status",
   actionsAllowed,
   onActed,
 }: {
   data: QbittorrentDetailData;
+  sort?: TorrentSort;
   actionsAllowed: boolean;
   onActed?: () => void;
 }) {
   const { busy, error: actionError, failed, done, run } = useMonitorAction(onActed);
   const [pendingDelete, setPendingDelete] = useState<QbittorrentTorrent | null>(null);
-  const [sortBy, setSortBy] = useSort();
+  const [sortBy, setSortBy] = useSort(sort);
   // One Tab stop for the sort, on the one in use, and the arrows within it
   // (#1087), as ChipGroup's.
   const sortRove = useRovingFocus();
@@ -364,8 +340,125 @@ export default function QbittorrentDetail({
   // With one failing or stalled as the page opens, the torrents come before
   // the charts, which it was a screen under (#1475). Not as one starts to: the
   // page would move under the reader.
-  const [torrentsFirst] = useState(() => c.errored + c.stalled > 0);
-  const charts = torrentsFirst ? "order-last" : "max-md:order-last";
+  const [wrong] = useState(() => c.errored + c.stalled > 0);
+  // On a phone they always do: they were several screens down (#1398). In
+  // the page's own order and not by the stylesheet alone, as the keyboard and
+  // a screen reader go by that: Tab went to the charts' buttons, far down, and
+  // back up to the list (#1475). The stylesheet has it so until the page is up.
+  const torrentsFirst = useIsPhone() || wrong;
+  const charts = (
+    <Fragment key="charts">
+      <div className="max-md:order-last">
+        <HistoryCharts
+          charts={[
+            {
+              title: "Speed",
+              metrics: [
+                { key: "down", label: "Download", color: 1 },
+                { key: "up", label: "Upload", color: 3 },
+              ],
+              format: formatSpeed,
+              steps: "binary",
+            },
+          ]}
+        />
+      </div>
+
+      {c.total > 0 && (
+        <div className="grid gap-6 max-md:order-last lg:grid-cols-2">
+          <Section title="By state" description="What the torrents are doing now.">
+            <Donut
+              label="Torrents by state"
+              center={String(c.total)}
+              caption={c.total === 1 ? "torrent" : "torrents"}
+              parts={STATE_ORDER.map((st) => ({
+                label: STATE[st].label,
+                value: data.states[st] ?? 0,
+                color: STATE_COLOR[st],
+              })).filter((p) => p.value > 0)}
+            />
+          </Section>
+          <Section title="By category" description="How much each category holds on disk.">
+            <Donut
+              label="Size by category"
+              center={formatBytes(sizeOf(data.categories))}
+              caption="in all"
+              parts={categoryParts(data.categories)}
+            />
+          </Section>
+        </div>
+      )}
+    </Fragment>
+  );
+  const torrents = (
+    <Section
+      key="torrents"
+      title="Torrents"
+      count={c.total}
+      description={
+        actionError && !failedListed ? (
+          <span role="alert" className="text-status-down">
+            {actionError}
+          </span>
+        ) : done ? (
+          <span className="font-medium text-status-up">{done.said}</span>
+        ) : !actionsAllowed && data.torrents.length > 0 ? (
+          // It said nothing of its actions while they were off (#988).
+          <TurnOnActions>to pause, resume, recheck or delete torrents here.</TurnOnActions>
+        ) : data.torrents.length > 0 ? (
+          // Always a line here, so the list doesn't jump as it changes.
+          "Pause, resume or delete a torrent, or recheck one with an error."
+        ) : undefined
+      }
+      actions={
+        data.torrents.length > 1 && (
+          <div role="group" aria-label="Sort torrents" {...sortRove.props} className="flex flex-wrap items-center gap-1 text-xs">
+            {sortRove.hint}
+            <span aria-hidden="true" className="text-ink-55">
+              Sort by
+            </span>
+            {TORRENT_SORTS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                data-rove-item
+                aria-pressed={sortBy === key}
+                onClick={() => setSortBy(key)}
+                className={`${TAP} marks-chosen rounded-full px-2.5 py-1 transition-colors ${
+                  sortBy === key ? "bg-fg/10 text-ink-90" : "text-ink-55 hover:text-ink-85"
+                }`}
+              >
+                {SORT_LABELS[key]}
+              </button>
+            ))}
+          </div>
+        )
+      }
+      flush
+    >
+      <p role="status" className="sr-only">
+        {done?.said}
+      </p>
+      {sorted.length > 0 ? (
+        <List>
+          {listed.map((t) => (
+            // By its hash alone: with its place too, one that moved was
+            // drawn anew, and lost the keyboard's place on its button.
+            <TorrentRow
+              key={t.hash}
+              torrent={t}
+              actions={actions}
+              did={t.hash === done?.key ? done.did : undefined}
+              error={t.hash === failed ? actionError : null}
+            />
+          ))}
+        </List>
+      ) : (
+        <EmptyRow>No torrents.</EmptyRow>
+      )}
+      {sorted.length > SHOWN && <MoreButton expanded={all} total={sorted.length} of={c.total} onToggle={() => setAll((v) => !v)} />}
+    </Section>
+  );
   return (
     <div className="flex flex-col gap-6">
       <StatGrid>
@@ -402,115 +495,7 @@ export default function QbittorrentDetail({
         />
       </StatGrid>
 
-      {/* On a phone the charts always come after the torrents, which were
-          several screens down under them (#1398). */}
-      <div className={charts}>
-        <HistoryCharts
-          charts={[
-            {
-              title: "Speed",
-              metrics: [
-                { key: "down", label: "Download", color: 1 },
-                { key: "up", label: "Upload", color: 3 },
-              ],
-              format: formatSpeed,
-              steps: "binary",
-            },
-          ]}
-        />
-      </div>
-
-      {c.total > 0 && (
-        <div className={`grid gap-6 lg:grid-cols-2 ${charts}`}>
-          <Section title="By state" description="What the torrents are doing now.">
-            <Donut
-              label="Torrents by state"
-              center={String(c.total)}
-              caption={c.total === 1 ? "torrent" : "torrents"}
-              parts={STATE_ORDER.map((st) => ({
-                label: STATE[st].label,
-                value: data.torrents.filter((t) => t.state === st).length,
-                color: STATE_COLOR[st],
-              })).filter((p) => p.value > 0)}
-            />
-          </Section>
-          <Section title="By category" description="How much each category holds on disk.">
-            <Donut
-              label="Size by category"
-              center={formatBytes(data.torrents.reduce((sum, t) => sum + t.size, 0))}
-              caption="in all"
-              parts={categoryParts(data.torrents)}
-            />
-          </Section>
-        </div>
-      )}
-
-      <Section
-        title="Torrents"
-        count={data.torrents.length}
-        description={
-          actionError && !failedListed ? (
-            <span role="alert" className="text-status-down">
-              {actionError}
-            </span>
-          ) : done ? (
-            <span className="font-medium text-status-up">{done.said}</span>
-          ) : !actionsAllowed && data.torrents.length > 0 ? (
-            // It said nothing of its actions while they were off (#988).
-            <TurnOnActions>to pause, resume, recheck or delete torrents here.</TurnOnActions>
-          ) : data.torrents.length > 0 ? (
-            // Always a line here, so the list doesn't jump as it changes.
-            "Pause, resume or delete a torrent, or recheck one with an error."
-          ) : undefined
-        }
-        actions={
-          data.torrents.length > 1 && (
-            <div role="group" aria-label="Sort torrents" {...sortRove.props} className="flex flex-wrap items-center gap-1 text-xs">
-              {sortRove.hint}
-              <span aria-hidden="true" className="text-ink-55">
-                Sort by
-              </span>
-              {SORT_OPTIONS.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  data-rove-item
-                  aria-pressed={sortBy === opt.key}
-                  onClick={() => setSortBy(opt.key)}
-                  className={`${TAP} marks-chosen rounded-full px-2.5 py-1 transition-colors ${
-                    sortBy === opt.key ? "bg-fg/10 text-ink-90" : "text-ink-55 hover:text-ink-85"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          )
-        }
-        flush
-      >
-        <p role="status" className="sr-only">
-          {done?.said}
-        </p>
-        {sorted.length > 0 ? (
-          <List>
-            {listed.map((t) => (
-              // By its hash alone: with its place too, one that moved was
-              // drawn anew, and lost the keyboard's place on its button.
-              <TorrentRow
-                key={t.hash}
-                torrent={t}
-                actions={actions}
-                did={t.hash === done?.key ? done.did : undefined}
-                error={t.hash === failed ? actionError : null}
-              />
-            ))}
-          </List>
-        ) : (
-          <EmptyRow>No torrents.</EmptyRow>
-        )}
-        {sorted.length > SHOWN && <MoreButton expanded={all} total={sorted.length} onToggle={() => setAll((v) => !v)} />}
-      </Section>
+      {torrentsFirst ? [torrents, charts] : [charts, torrents]}
 
       {pendingDelete && (
         <DeleteTorrentModal

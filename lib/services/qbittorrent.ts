@@ -137,7 +137,14 @@ export type QbittorrentDetail = {
   upSpeed: number;
   counts: QbittorrentSnapshot["counts"];
   session: QbittorrentSession;
+  // The first TORRENT_DETAIL_CAP, those in error or stalled whatever their
+  // place.
   torrents: QbittorrentTorrent[];
+  // Of every torrent, listed or not: how many are in each state, and what
+  // each category holds in bytes, the largest first. Added up from the ones
+  // listed, 413 torrents' states made 200 (#1475).
+  states: Partial<Record<TorrentState, number>>;
+  categories: { name: string; size: number }[];
 };
 
 // The card's per-state tally (total / downloading / seeding / paused) needs
@@ -583,6 +590,21 @@ export async function getQbittorrentSnapshot(
   return { downSpeed, upSpeed, counts, torrents: sorted.slice(0, TORRENT_LIST_CAP), stalled, errored, external };
 }
 
+// What of a long list the page gets, in its own order: the ones it's opened
+// for among them, as one that lost its files is finished, and sorted last.
+function listedOf(sorted: QbittorrentTorrent[]): QbittorrentTorrent[] {
+  if (sorted.length <= TORRENT_DETAIL_CAP) return sorted;
+  const wrong = (t: QbittorrentTorrent) => t.state === "error" || t.state === "stalled";
+  const kept = new Set([...sorted.filter(wrong), ...sorted.filter((t) => !wrong(t))].slice(0, TORRENT_DETAIL_CAP));
+  return sorted.filter((t) => kept.has(t));
+}
+
+function tally<K>(torrents: QbittorrentTorrent[], by: (t: QbittorrentTorrent) => K, of: (t: QbittorrentTorrent) => number): Map<K, number> {
+  const sums = new Map<K, number>();
+  for (const t of torrents) sums.set(by(t), (sums.get(by(t)) ?? 0) + of(t));
+  return sums;
+}
+
 // The detail view (#208): the same overview with a much larger torrent list and
 // the session/all-time totals the header shows. Rides the same maintained sync
 // state as the snapshot, so opening a detail page adds no extra qBittorrent load.
@@ -612,7 +634,11 @@ export async function getQbittorrentDetail(
       freeSpace: typeof s.free_space_on_disk === "number" ? s.free_space_on_disk : null,
       connection: typeof s.connection_status === "string" ? s.connection_status : "",
     },
-    torrents: sorted.slice(0, TORRENT_DETAIL_CAP),
+    torrents: listedOf(sorted),
+    states: Object.fromEntries(tally(sorted, (t) => t.state, () => 1)),
+    categories: [...tally(sorted, (t) => t.category, (t) => t.size)]
+      .map(([name, size]) => ({ name, size }))
+      .sort((a, b) => b.size - a.size),
   };
 }
 
