@@ -9,14 +9,16 @@ import { apiErrorMessage } from "./apiError";
 import { noteNotAdmin, registerReauthPrompt, type ReauthMode, type ReauthOptions } from "./reauth";
 import { useSignedInAs } from "@/components/PrefsProvider";
 import { oidcFailureMessage, providerPopup } from "@/lib/oidc-messages";
+import { isIpAddress } from "@/lib/passkey-obstacles";
 import { BACKDROP, onBackdrop } from "@/components/backdrop";
 
 // The "Confirm it's you" dialog (#366): mounted once per admin surface, it
 // says what it's for (#960), collects the password, or with an authenticator
 // on its code alone (#915), posts /api/reauth, and resolves the request that
-// opened it so the original call retries. An account with a passkey for this address can
-// confirm with it instead (#676), and a session from a provider there
-// (#504). Escape or Cancel resolves false.
+// opened it so the original call retries. An account with a passkey for this
+// address can confirm with it instead (#676), and a session from a provider
+// there (#504). Signing in again takes either too, as the sign-in page does.
+// Escape or Cancel resolves false.
 // Asked to sign in again, it first sees who's signed in (#1403): an admin
 // made a member while editing is refused as if signed out, and signing in
 // again wouldn't save it either.
@@ -135,18 +137,21 @@ export default function ReauthDialog() {
   }
 
   // With one of the account's passkeys for this address (#676): the
-  // browser's prompt, and its answer checked by /api/reauth/passkey.
+  // browser's prompt, and its answer checked by /api/reauth/passkey, or by
+  // the sign-in page's own route once the session is over.
   async function viaPasskey() {
+    const signin = pendingRef.current?.mode === "signin";
+    const route = signin ? "/api/auth/passkey" : "/api/reauth/passkey";
     setBusy(true);
     setError(null);
     const fail = (message: string | null) => {
       setBusy(false);
       setError(message);
     };
-    const opts = await fetch("/api/reauth/passkey/options", { method: "POST" }).catch(() => null);
+    const opts = await fetch(`${route}/options`, { method: "POST" }).catch(() => null);
     if (!opts?.ok) {
       const data = await opts?.json().catch(() => null);
-      return fail(apiErrorMessage(data, "Couldn't start confirming with a passkey."));
+      return fail(apiErrorMessage(data, signin ? "Couldn't start signing in with a passkey." : "Couldn't start confirming with a passkey."));
     }
     let response;
     try {
@@ -156,16 +161,22 @@ export default function ReauthDialog() {
       const name = (e as Error).name;
       return fail(name === "NotAllowedError" || name === "AbortError" ? null : "The browser couldn't use a passkey.");
     }
-    const res = await fetch("/api/reauth/passkey", {
+    const res = await fetch(route, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ response }),
     }).catch(() => null);
     if (res?.ok) {
+      // Whose passkey it is, only the browser asked: somebody else's would
+      // save this page as theirs.
+      const now = signin && signedIn ? await whoNow() : null;
+      if (now && now.id !== signedIn?.id) {
+        return fail("That passkey is another account's, which is signed in now. Sign in as yourself to save this.");
+      }
       settle(true);
       return;
     }
-    fail(apiErrorMessage(await res?.json().catch(() => null), "Couldn't confirm with that passkey."));
+    fail(apiErrorMessage(await res?.json().catch(() => null), signin ? "Couldn't sign in with that passkey." : "Couldn't confirm with that passkey."));
   }
 
   useEffect(() => {
@@ -204,7 +215,7 @@ export default function ReauthDialog() {
       }
       // So many wrong codes ended the session: from here it's a sign-in.
       if (data?.signedOut && pendingRef.current) {
-        pendingRef.current = { ...pendingRef.current, mode: "signin", options: {} };
+        pendingRef.current = { ...pendingRef.current, mode: "signin", options: { password: pendingRef.current.options.password } };
         setPending(pendingRef.current);
         setProviderButton(null);
         offerProvider();
@@ -227,11 +238,16 @@ export default function ReauthDialog() {
   const signin = pending.mode === "signin";
   // With an authenticator, its code is what confirms, whether there's a
   // password or not (#915); a sign-in takes both.
-  const withCode = !demoted && needsCode;
   // An account a provider made has no password to confirm with (#504).
-  const withPassword = !demoted && (signin || !needsCode) && pending.options.password !== false;
+  const hasPassword = pending.options.password !== false;
+  const withCode = !demoted && needsCode && (!signin || hasPassword);
+  const withPassword = !demoted && (signin || !needsCode) && hasPassword;
   const typed = withPassword || withCode;
-  const withPasskey = !signin && pending.options.passkey === true && webAuthn;
+  // Whether there's one to sign in with, only the browser knows. At an IP
+  // address there can be none (#573).
+  const withPasskey = webAuthn && (signin ? !isIpAddress(window.location.hostname) : pending.options.passkey === true);
+  // Offered first where it's known to be there, or is the way back in.
+  const passkeyFirst = withPasskey && (!signin || !typed);
   // The ways in, named for the line under the heading: "with a passkey,
   // through Nextcloud or with your password".
   const ways = [
@@ -277,12 +293,12 @@ export default function ReauthDialog() {
                 : `${what} needs your password again, ${guard}`}
         </p>
         {withPasskey && (
-          <Button type="button" autoFocus onClick={() => void viaPasskey()} disabled={busy}>
-            Confirm with a passkey
+          <Button type="button" variant={passkeyFirst ? undefined : "ghost"} autoFocus={passkeyFirst} onClick={() => void viaPasskey()} disabled={busy}>
+            {signin ? "Sign in with a passkey" : "Confirm with a passkey"}
           </Button>
         )}
         {providerButton && (
-          <Button type="button" variant={withPasskey ? "ghost" : undefined} onClick={() => void viaProvider()} disabled={busy}>
+          <Button type="button" variant={passkeyFirst ? "ghost" : undefined} onClick={() => void viaProvider()} disabled={busy}>
             {providerButton}
           </Button>
         )}
@@ -291,7 +307,7 @@ export default function ReauthDialog() {
         <TextField
           label="Password"
           type="password"
-          autoFocus={!providerButton && !withPasskey}
+          autoFocus={!providerButton && !passkeyFirst}
           required
           autoComplete="current-password"
           value={password}
@@ -312,7 +328,7 @@ export default function ReauthDialog() {
         {error && <p className="text-sm text-status-down">{error}</p>}
         <div className="flex gap-2">
           {typed && (
-            <Button type="submit" variant={providerButton || withPasskey ? "ghost" : undefined} disabled={busy}>
+            <Button type="submit" variant={providerButton || passkeyFirst ? "ghost" : undefined} disabled={busy}>
               {busy ? (signin ? "Signing in…" : "Confirming…") : signin ? "Sign in" : "Confirm"}
             </Button>
           )}

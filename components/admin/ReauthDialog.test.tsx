@@ -101,6 +101,20 @@ describe("ReauthDialog with an authenticator", () => {
     expect(sent.mock.calls.at(-1)?.[1]?.body).toBe('{"password":"correct horse","totp":"123456"}');
   });
 
+  it("asks no password then of an account that has none", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      url === "/api/reauth" ? Response.json({ error: "Too many wrong codes, so you've been signed out.", totpRequired: true, signedOut: true }, { status: 401 }) : Response.json({ oidc: null })
+    ));
+    render(<ReauthDialog />);
+    act(() => void requestReauth(true, "confirm", { passkey: true, password: false }));
+    fireEvent.change(await screen.findByLabelText("Authentication code"), { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await screen.findByRole("dialog", { name: "Your session ended" });
+    screen.getByRole("button", { name: "Sign in with a passkey" });
+    expect([screen.queryByLabelText("Password"), screen.queryByLabelText("Authentication code"), screen.queryByRole("button", { name: "Sign in" })]).toEqual([null, null, null]);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  });
+
   it("offers it beside a passkey or a provider, to an account with no password too", async () => {
     render(<ReauthDialog />);
     act(() => void requestReauth(true, "confirm", { provider: "Nextcloud", passkey: true, password: false, what: "Adding a passkey" }));
@@ -274,6 +288,34 @@ describe("ReauthDialog when a request is refused as signed out", () => {
       const sent = asked.mock.calls.find(([url]) => url === "/api/login")?.[1]?.body;
       expect(JSON.parse(String(sent))).toEqual({ username: "sam", password: "correct horse" });
       expect(refusedWords()).toMatch(/^You've been signed out/);
+      unmount();
+    }
+  });
+
+  // The sign-in page takes one, and here only a password got back to the edit.
+  it("signs back in with a passkey, if it's this account's", async () => {
+    for (const [id, ok] of [["sam", true], ["kim", false]] as const) {
+      let who: string | null = null;
+      const { asked, settled, unmount } = page(null);
+      const before = asked.getMockImplementation()!;
+      asked.mockImplementation(async (url, init) => {
+        if (url === "/api/auth/passkey/options") return Response.json({ challenge: "c" });
+        if (url === "/api/auth/passkey") {
+          who = id;
+          return Response.json({ ok: true });
+        }
+        return url === "/api/account" && who ? Response.json({ id: who, role: "admin" }) : before(url, init);
+      });
+      webAuthn.startAuthentication.mockResolvedValueOnce({ id: "cred-1" });
+      await screen.findByRole("dialog", { name: "Your session ended" });
+      expect(document.activeElement).toBe(screen.getByLabelText("Password"));
+      fireEvent.click(screen.getByRole("button", { name: "Sign in with a passkey" }));
+      if (ok) expect(await settled).toBe(true);
+      else {
+        await screen.findByText(/^That passkey is another account's/);
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(await settled).toBe(false);
+      }
       unmount();
     }
   });

@@ -165,6 +165,7 @@ here.
 - The wall screen lights up for a minute when it's touched at night: it stayed dim under the finger of whoever came to read it.
 - The security notification for actions turned on starts with the service's name, which a phone's lock screen left out.
 - **What an import's preview noted is said again once it's in**: what works differently here, and what to do by hand, went with the preview. A monitor that was paused isn't counted among the checks.
+- **A passkey signs you back in when your session ends under what you're editing**: *Your session ended* asked for the password alone, which an account without one doesn't have.
 
 ### Security
 
