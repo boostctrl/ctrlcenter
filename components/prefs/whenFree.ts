@@ -6,9 +6,9 @@
 // start board and My board are drawn by the server, so the page is drawn
 // again for them, which can swap the whole board (#1057): that waits until
 // nobody's using the page, out of sight, or nothing pressed, typed or
-// scrolled for a minute; and never while text typed is still to be kept, or a
-// modal dialog is open, or the page is about to go or load again by itself
-// (sign-out, a switch under On this browser).
+// scrolled, and no mouse moved, for a minute; and never while text typed is
+// still to be kept, or a modal dialog is open, or the page is about to go or
+// load again by itself (sign-out, a switch under On this browser).
 import { pageIsLeaving } from "@/lib/account-prefs-client";
 
 const IDLE_MS = 60_000;
@@ -19,13 +19,17 @@ const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchmove", "scroll"] as c
 // The browser's own menu takes the press that opened it: on Linux and a Mac
 // its release never comes, and the page seemed held for good.
 const RELEASE = ["pointerup", "pointercancel", "contextmenu"] as const;
+// How far a mouse goes before it has been moved, in pixels: one that's resting
+// can tremble by one or two, on a desk someone leans on.
+const MOVED_PX = 4;
 
 export type PageUse = {
   // Draw the page again once it's free: at once if it is. `soon`: after a
   // few seconds' quiet, not a minute's, for a page that's no longer its
   // account's.
   request: (soon?: boolean) => void;
-  // Whether nobody has touched the page for a few seconds, or can see it.
+  // Whether nobody has touched the page, or moved a mouse over it, for a few
+  // seconds, or can see it.
   quiet: () => boolean;
   // Whether nobody's using it, as a request waits for.
   free: () => boolean;
@@ -39,6 +43,11 @@ export function watchForUse(redraw: () => void): PageUse {
   let waiting = false;
   let soon = false;
   let lastPress = 0;
+  // When a mouse last moved over the page, and where it was then. Someone on
+  // their way to a card has pressed nothing yet, and the board dropped under
+  // them just before they did (#1362).
+  let lastMove = 0;
+  let mouse: { x: number; y: number } | null = null;
   // A finger or a mouse button held: a slider mid-drag.
   let held = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -77,12 +86,15 @@ export function watchForUse(redraw: () => void): PageUse {
     for (const [el, at] of typedIn) if (!holds(el, at)) typedIn.delete(el);
     return typedIn.size > 0 || document.querySelector('dialog[open], [aria-modal="true"]') !== null || pageIsLeaving();
   };
-  const quiet = () => document.hidden || (!held && Date.now() - lastPress >= QUIET_MS);
-  const free = () => !busy() && (document.hidden || Date.now() - lastPress >= IDLE_MS);
+  const lastUse = () => Math.max(lastPress, lastMove);
+  const letGo = () => document.hidden || (!held && Date.now() - lastPress >= QUIET_MS);
+  const quiet = () => letGo() && (document.hidden || Date.now() - lastMove >= QUIET_MS);
+  const free = () => !busy() && (document.hidden || Date.now() - lastUse() >= IDLE_MS);
   const attempt = () => {
-    const left = (soon ? QUIET_MS : IDLE_MS) - (Date.now() - lastPress);
+    // A page that's no longer its account's doesn't wait for a mouse.
+    const left = soon ? QUIET_MS - (Date.now() - lastPress) : IDLE_MS - (Date.now() - lastUse());
     clearTimeout(timer);
-    if (!busy() && (document.hidden || (soon ? quiet() : left <= 0))) {
+    if (!busy() && (document.hidden || (soon ? letGo() : left <= 0))) {
       waiting = false;
       redraw();
       return;
@@ -103,6 +115,15 @@ export function watchForUse(redraw: () => void): PageUse {
     lastPress = Date.now();
     held = false;
   };
+  // Only where it is on the screen says it moved: a browser reports a move as
+  // well when the page scrolls or changes under a mouse that's resting.
+  const onMove = (e: MouseEvent) => {
+    const from = mouse;
+    if (from && Math.abs(e.screenX - from.x) + Math.abs(e.screenY - from.y) < MOVED_PX) return;
+    mouse = { x: e.screenX, y: e.screenY };
+    // The first says where it rests, not that it came there.
+    if (from) lastMove = Date.now();
+  };
   // Let go of outside the window.
   const onBlur = () => {
     held = false;
@@ -119,10 +140,12 @@ export function watchForUse(redraw: () => void): PageUse {
     if (waiting) attempt();
     // Coming back, nothing has been pressed yet.
     lastPress = 0;
+    lastMove = 0;
     held = false;
   };
   for (const type of ACTIVITY) document.addEventListener(type, onPress, { capture: true, passive: true });
   for (const type of RELEASE) document.addEventListener(type, onRelease, { capture: true, passive: true });
+  document.addEventListener("mousemove", onMove, { capture: true, passive: true });
   document.addEventListener("input", onInput, true);
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("blur", onBlur);
@@ -134,6 +157,7 @@ export function watchForUse(redraw: () => void): PageUse {
       clearTimeout(timer);
       for (const type of ACTIVITY) document.removeEventListener(type, onPress, true);
       for (const type of RELEASE) document.removeEventListener(type, onRelease, true);
+      document.removeEventListener("mousemove", onMove, true);
       document.removeEventListener("input", onInput, true);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("blur", onBlur);

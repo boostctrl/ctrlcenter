@@ -57,6 +57,37 @@ describe("drawing the page again once it's free", () => {
     }
   });
 
+  // #1362: a first pin made on a phone dropped the board 252px under a mouse on
+  // its way to a card, 54 seconds after the last press.
+  it("waits a minute after a mouse last moved, and not for one that rests", () => {
+    const at = (screenX: number, screenY = 300) => document.dispatchEvent(new MouseEvent("mousemove", { screenX, screenY }));
+    at(100);
+    // Where it rests isn't a move.
+    expect(use.free()).toBe(true);
+    for (let i = 1; i <= 90; i++) {
+      at(100 + i * 10);
+      vi.advanceTimersByTime(1000);
+      expect(use.free()).toBe(false);
+    }
+    expect(use.quiet()).toBe(false);
+    use.request();
+    // The page changing under it, and a tremble, are no moves either.
+    for (let i = 0; i < 58; i++) {
+      at(1000 + (i % 3));
+      vi.advanceTimersByTime(1000);
+    }
+    expect(use.quiet()).toBe(true);
+    expect(redraw).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2000);
+    expect(redraw).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't wait for a mouse once the page isn't its account's", () => {
+    for (const screenX of [100, 200]) document.dispatchEvent(new MouseEvent("mousemove", { screenX }));
+    use.request(true);
+    expect(redraw).toHaveBeenCalledTimes(1);
+  });
+
   it("does it once the page is out of sight, waiting or not", () => {
     document.dispatchEvent(new Event("keydown"));
     use.request();
