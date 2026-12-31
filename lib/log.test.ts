@@ -42,4 +42,22 @@ describe("log", () => {
     expect(e).toBeInstanceOf(TypeError);
     expect(errorReason(e)).toBe("Invalid URL");
   });
+
+  it("says what fetch won't send, and what isn't JSON, without repeating either", async () => {
+    // Turned down before any network, too.
+    const why = async (url: string, headers?: Record<string, string>) => errorReason(await fetch(url, { headers }).catch((x: unknown) => x));
+    expect(await why("http://sam:SECRET@service.test/api?apikey=SECRET")).toBe("A name and password can't be part of the address");
+    expect(await why("http://service.test/api", { "X-Api-Key": "SEC\nRET" })).toBe("A key or a header has a character that can't be sent");
+    expect(await why("http://service.test/api", { "SECRET key": "x" })).toBe("A key or a header has a character that can't be sent");
+    const parsed = (text: string) => {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch (e) {
+        return errorReason(e);
+      }
+    };
+    expect(parsed("SECRET")).toBe("Not valid JSON");
+    // Where in it is no one's secret.
+    expect(parsed('{"a": 1 "b"}')).toMatch(/at position 8/);
+  });
 });

@@ -31,6 +31,14 @@ export const BAD_CHECK_URL = "Its address to check isn't one";
 // address is the reader's to change, and the Help points a check at a TCP check.
 export const PORT_REFUSED = "Port not allowed for web requests";
 
+// What fetch turns down before it sends anything, with no code, by how each of
+// its messages starts or ends: they go on with what they were given.
+const UNSENDABLE: [RegExp, string][] = [
+  [/^Request cannot be constructed from a URL that includes credentials/, "A name and password can't be part of the address"],
+  [/ is an invalid header (?:name|value)\.?$/, "A key or a header has a character that can't be sent"],
+];
+export const unsendable = (e: unknown): string | null => (e instanceof TypeError ? (UNSENDABLE.find(([says]) => says.test(e.message))?.[1] ?? null) : null);
+
 // Why a ping failed (#781), beside "Name not found" and "No reply in Ns":
 // there's no ping to run, or the container may not ping (#875 gives each
 // its next step).
@@ -111,6 +119,8 @@ function chain(e: unknown): Link[] {
 // The reason, or null when the error is none of these. `timeoutMs` is the
 // check's budget, so a timeout says how long it waited.
 export function failureReason(e: unknown, timeoutMs?: number): string | null {
+  const unsent = unsendable(e);
+  if (unsent) return unsent;
   for (const link of chain(e)) {
     if (link.name === "AbortError" || link.name === "TimeoutError") {
       return timeoutMs ? `Timed out after ${Math.round(timeoutMs / 1000)}s` : "Timed out";
@@ -127,7 +137,7 @@ export function failureReason(e: unknown, timeoutMs?: number): string | null {
 
 // Whether a text is one of the reasons above (#916): an integration that
 // can't be reached says why with them, as an app's check does.
-const REASONS = new Set([...Object.values(BY_CODE), "Timed out", PORT_REFUSED, "TLS handshake failed"]);
+const REASONS = new Set([...Object.values(BY_CODE), ...UNSENDABLE.map(([, reason]) => reason), "Timed out", PORT_REFUSED, "TLS handshake failed"]);
 export function isFailureReason(text: string): boolean {
   return REASONS.has(text) || /^Timed out after \d+s$/.test(text);
 }
