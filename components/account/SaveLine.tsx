@@ -445,7 +445,7 @@ export function SaveWords({ line }: { line: SaveLine }) {
 // dot was the same as Sign-in's warning.
 export function WaitingIcon() {
   return (
-    <svg data-waiting width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 text-status-warning-text">
+    <svg data-waiting width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 text-status-warning">
       <path d="M7 18.5a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 11.6a3.5 3.5 0 0 1-.5 6.9" />
       <path d="M12 20.5v-7M9.3 16 12 13.3l2.7 2.7" />
     </svg>

@@ -60,7 +60,7 @@ export default function AppsSettings({ w, onChange, groups, tags, tiles }: Insta
           alone, as Uptime Kuma's come in, has no tile to show. */}
       {tiles && (apps.filter.group || apps.filter.tag || apps.filter.private !== "any") && !tiles.some((a) => appMatches(a, apps.filter)) && (
         <Hint>
-          <span className="text-status-warning-text">No app these choose has a tile, so the card shows nothing.</span> An app shows one once it has a URL
+          <span className="text-status-warning">No app these choose has a tile, so the card shows nothing.</span> An app shows one once it has a URL
           and <strong>On boards</strong> is on.
         </Hint>
       )}

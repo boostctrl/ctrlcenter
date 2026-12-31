@@ -84,6 +84,7 @@ here.
 - **Leaving a wall screen that has nothing for visitors** (#1235) leads to the home page, not to "Page not found".
 - **A very short card keeps to its own height** (#1500). With a link beside its title, it ran over the card under it on a phone.
 - **An ambient wall screen's line about the moon** no longer ends in a dot with nothing after it (#1261).
+- **Three warnings are amber, as the rest are** (#1521): a change that hasn't reached your account, in *My account*, and an Applications card whose filter finds no app. They were as gray as the words beside them.
 
 ### Security
 

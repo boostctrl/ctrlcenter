@@ -356,7 +356,7 @@ export function WallpaperFields({
             {ready ? "Press Enter, or leave the box, to use this address." : "Loading the picture…"}
           </p>
         ) : notLoading ? (
-          <p id={`${srcId}-dead`} role="alert" className="text-xs text-status-warning-text">
+          <p id={`${srcId}-dead`} role="alert" className="text-xs text-status-warning">
             No picture loads from that address, so there&apos;s none behind the page. Check it, or that the site is up.
           </p>
         ) : (

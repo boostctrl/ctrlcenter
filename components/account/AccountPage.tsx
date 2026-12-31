@@ -473,7 +473,7 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
               </a>
             }
           >
-            {waitsHere && <p className="on-page mt-1 text-sm text-status-warning-text">A change made while signed in hasn&apos;t reached its account yet: it&apos;s sent once you sign in again.</p>}
+            {waitsHere && <p className="on-page mt-1 text-sm text-status-warning">A change made while signed in hasn&apos;t reached its account yet: it&apos;s sent once you sign in again.</p>}
           </PageHeader>
         )}
       </div>

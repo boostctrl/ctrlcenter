@@ -22,4 +22,16 @@ describe("class names", () => {
     const found = files.flatMap((f) => (fs.readFileSync(path.join(__dirname, "..", f), "utf8").match(AGAINST) ?? []).map((m) => `${f}: ${m}`));
     expect(found).toEqual([]);
   });
+
+  // `text-status-warning-text` named the variable behind the color, not the
+  // color, and four warnings were as gray as the words around them (#1521).
+  it("name only the status colors there are", () => {
+    const css = fs.readFileSync(path.join(__dirname, "..", "app/globals.css"), "utf8");
+    const there = new Set([...css.matchAll(/--color-(status-[a-z-]+):/g)].map((m) => m[1]));
+    const used = files.flatMap((f) =>
+      [...fs.readFileSync(path.join(__dirname, "..", f), "utf8").matchAll(/(?<![\w-])(?:text|bg|border|ring|fill|stroke|outline|decoration)-(status-[a-z-]+)/g)].map((m) => ({ f, color: m[1] }))
+    );
+    expect(used.length).toBeGreaterThan(100);
+    expect(used.filter((u) => !there.has(u.color))).toEqual([]);
+  });
 });
