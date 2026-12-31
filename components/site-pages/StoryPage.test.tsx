@@ -248,11 +248,11 @@ describe("the feed's other stories", () => {
   const beside = () => screen.queryByRole("navigation", { name: "More from Local news" });
   it("are listed after it, in the feed's order, those read said so and those that leave marked", () => {
     window.localStorage.setItem(READ_KEY, JSON.stringify(["k2"]));
-    render(page({ others: { list: "Local news", newer: [other(1)], older: [other(2), other(3, { page: undefined })] } }));
+    render(page({ others: { list: "Local news", newer: [other(1)], older: [other(2), other(3, { page: undefined, video: true })] } }));
     expect(within(beside()!).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target")])).toEqual([
       ["Story 1", "/reading/news/1", null],
       ["Story 2, read", "/reading/news/2", null],
-      ["Story 3 (opens in a new tab)", "https://news.example/3", "_blank"],
+      ["Story 3, video (opens in a new tab)", "https://news.example/3", "_blank"],
     ]);
     expect(beside()!.querySelectorAll("[data-leaves]")).toHaveLength(1);
     expect(screen.getByRole("article").compareDocumentPosition(beside()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

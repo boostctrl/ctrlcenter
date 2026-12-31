@@ -53,6 +53,12 @@ describe("a feed card's stories", () => {
     expect([here, site].map((a) => a.querySelectorAll("[data-leaves]").length)).toEqual([0, 1]);
   });
 
+  it("say when they're a video, in a sign and in words (#1501)", () => {
+    render(card([item(1, { video: true }), item(2)]));
+    expect(named("Story 1, video").querySelectorAll("[data-video]")).toHaveLength(1);
+    expect(named("Story 2").querySelector("[data-video]")).toBeNull();
+  });
+
   it("stay under View as when they open here, and leave a wall screen's page up", () => {
     const pageOf = () => "/reading/news/one";
     const { unmount } = render(<ViewAsAccount account="sam">{card([item(1)], { pageOf })}</ViewAsAccount>);

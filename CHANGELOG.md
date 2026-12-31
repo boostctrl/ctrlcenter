@@ -47,6 +47,7 @@ here.
 - **A container that keeps restarting is pointed out** (#1528), as one failing its health check is: in red on Docker's page and in an open Portainer environment, on their cards and in Admin's Overview. The containers alert covers it. One restarted once isn't called that.
 - **A new version keeps your setup as the last one left it** (#1458), the first time it starts, under *Earlier versions*. If a newer version ran before the one you're on, *Admin → Overview* and the log say so, with [how to go back](https://boostctrl.github.io/ctrlcenter/start/upgrading/#going-back).
 - **See a story's picture larger** (#1523): press one in a story and it's as large as the screen allows, with its caption. Turn the phone for a wide comic strip. *Close*, Esc or the phone's Back is back at the same place.
+- **A video among the stories is marked** (#1501), in Reading and on a feed card, where its feed says it's one.
 
 ### Changed
 

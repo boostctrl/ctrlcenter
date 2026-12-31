@@ -74,7 +74,7 @@ export type Story = {
 };
 // As the lists know it: its page here, when there's something to read on it,
 // its site, and the feed it's from on a card with several.
-export type OtherStory = { key: string; title: string; url: string; page?: string; publishedAt: number | null; from?: string; lang?: string };
+export type OtherStory = { key: string; title: string; url: string; page?: string; publishedAt: number | null; from?: string; lang?: string; video?: true };
 
 // `feed`: the card's feeds can't be read just now. `story`: they can, and it
 // isn't in them, or no longer.
@@ -91,7 +91,7 @@ export async function readStory(card: FeedCard, id: string): Promise<StoryAnswer
   const others = feed.items.slice(from, from + OTHERS + 1).map((i): OtherStory | null => {
     if (i === item) return null;
     const page = storyPage(card, i);
-    return { key: readingKey(i), title: i.title, url: i.url, publishedAt: i.publishedAt, ...(page ? { page } : {}), ...(i.source ? { from: i.source } : {}), ...(i.lang ? { lang: i.lang } : {}) };
+    return { key: readingKey(i), title: i.title, url: i.url, publishedAt: i.publishedAt, ...(page ? { page } : {}), ...(i.source ? { from: i.source } : {}), ...(i.lang ? { lang: i.lang } : {}), ...(i.video ? { video: true } : {}) };
   });
   const lead = item.image && card.reading === "shown" && !("article" in text && picturesIn(text.article.nodes).length > 0) ? pictureSrc(card.id, item.image) : null;
   return {

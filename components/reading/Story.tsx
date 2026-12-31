@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import type { ReadingItem } from "@/lib/reading";
-import StoryLink, { LeavesMark } from "./StoryLink";
+import StoryLink, { LeavesMark, VideoMark } from "./StoryLink";
 
 // A story on the reading page (#841, #1147), as a lead or as a row under
 // its day. Its text is the feed's, outside text: shown as text, never as
@@ -67,7 +67,8 @@ function ReadToggle({ item, read, onMark }: Pick<StoryProps, "item" | "read" | "
 // The time comes first, where a long feed name used to wrap and leave the
 // date on a line of its own (#1147); a name with no room beside the time
 // goes under it whole, over two lines if it must.
-// One that opens on its site has the sign for it by the feed's name.
+// One that opens on its site has the sign for it by the feed's name, and one
+// with a video says so.
 function Meta({ item, time, from, fresh, read }: Pick<StoryProps, "item" | "time" | "from" | "fresh" | "read">) {
   return (
     <p className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-xs ${read ? "text-ink-50" : "text-ink-60"}`}>
@@ -91,6 +92,13 @@ function Meta({ item, time, from, fresh, read }: Pick<StoryProps, "item" | "time
         {from && <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{from}</span>}
         <LeavesMark story={item} />
       </span>
+      {item.video && (
+        <span className="inline-flex shrink-0 items-center gap-x-1">
+          <span className="sr-only">, </span>
+          <VideoMark />
+          Video
+        </span>
+      )}
     </p>
   );
 }

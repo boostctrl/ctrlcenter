@@ -78,6 +78,7 @@ export default function FeedWidget({
                     summary: showSummaries ? item.summary : undefined,
                     publishedAt: item.publishedAt,
                     picture: item.image && pictureOf?.(item.image),
+                    video: item.video,
                   }}
                 />
               ))}

@@ -330,6 +330,11 @@ describe("ReadingList, worth opening (#1147)", () => {
     expect(within(undated).getByRole("link", { name: `Pinned${SITE}` })).toBeTruthy();
   });
 
+  it("says which story is a video, in words (#1501)", () => {
+    draw(page({ items: [story("https://n/1", "Park reopens", NOW - H), story("https://n/2", "Robots", NOW - 2 * H, { video: true })] }));
+    expect(screen.getAllByText("Video").map((v) => v.closest("li")!.querySelector("h3")!.textContent)).toEqual([`Robots${SITE}`]);
+  });
+
   it("says which cards have more than it shows, and tells an admin where the feeds are set", () => {
     render(<ReadingList reading={page({ capped: [{ card: "news", name: "Local news" }] })} now={NOW} admin />);
     expect(screen.getByText("Local news has more stories than the newest 30 shown here.")).toBeTruthy();

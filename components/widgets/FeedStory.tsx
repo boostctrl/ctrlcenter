@@ -2,7 +2,7 @@
 
 import { markRead, useReadKeys } from "@/components/reading/store";
 import { Picture } from "@/components/reading/Story";
-import StoryLink, { LeavesMark } from "@/components/reading/StoryLink";
+import StoryLink, { LeavesMark, VideoMark } from "@/components/reading/StoryLink";
 import { useViewingAs } from "@/components/SiteHref";
 import { useStoryPlace } from "@/components/useAppLink";
 import FeedDate from "./FeedDate";
@@ -21,6 +21,8 @@ export type CardStory = {
   publishedAt: number | null;
   // This server's address for its picture, never the feed's own.
   picture?: string;
+  // Its feed says it's a video, or has one with it (#1501).
+  video?: true;
 };
 
 // A picture's place, while the list has one that came or may yet.
@@ -46,11 +48,13 @@ export default function FeedStory({ story, pictures }: { story: CardStory; pictu
             cut five of six to one (#1355), with no tooltip to read. */}
         <span className={`relative block truncate text-sm type-wrap on-phone:line-clamp-2 on-phone:whitespace-normal pointer-coarse:line-clamp-2 pointer-coarse:whitespace-normal ${pictures ? "@md:line-clamp-2 @md:whitespace-normal" : ""} ${read ? "text-ink-55" : "text-ink-80"}`}>
           {story.title}
+          {story.video && <span className="sr-only">, video</span>}
           {read && <span className="sr-only">, read</span>}
         </span>
         {story.summary && <span className={`line-clamp-2 text-xs leading-snug ${read ? "text-ink-50" : "text-ink-60"}`}>{story.summary}</span>}
         {story.source && <span className="block truncate text-xs text-ink-40">{story.source}</span>}
       </span>
+      {story.video && <VideoMark className={`${mark} text-ink-40`} />}
       <LeavesMark story={story} className={`${mark} text-ink-40`} />
       {story.publishedAt != null && <FeedDate ms={story.publishedAt} />}
       {/* Where the card is wide enough: half a large screen's board, and not

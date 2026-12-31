@@ -7,7 +7,7 @@ import { useViewerZone } from "@/components/PrefsProvider";
 import { useViewingAs } from "@/components/SiteHref";
 import { useStoryPlace } from "@/components/useAppLink";
 import { StoryHop } from "./cameFrom";
-import StoryLink, { LeavesMark } from "./StoryLink";
+import StoryLink, { LeavesMark, VideoMark } from "./StoryLink";
 import { markRead, useReadKeys } from "./store";
 
 // The feed's other stories beside the one being read (#1430), on a screen wide
@@ -94,12 +94,14 @@ function Other({ story, now, viewingAs }: { story: OtherStory; now: number; view
           </span>
         )}
         {story.from && <span className="min-w-0 truncate">{story.from}</span>}
+        {story.video && <VideoMark />}
         <LeavesMark story={story} />
       </span>
       {/* The column is the page's, whichever way a story is written. */}
       <span lang={story.lang} dir="auto" className={`line-clamp-3 text-left text-sm leading-snug [overflow-wrap:anywhere] ${read ? "text-ink-55" : "font-medium text-ink-90"}`}>
         {story.title}
       </span>
+      {story.video && <span className="sr-only">, video</span>}
       {read && <span className="sr-only">, read</span>}
     </>
   );

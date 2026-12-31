@@ -738,7 +738,8 @@ export function Pages() {
             <strong>Open the original</strong> leads to its own site, and
             the link over the title goes back to where you were, on the board
             or the page you opened it from. Any other story opens on its site,
-            in a new tab, and has a small arrow out of a box beside it.{" "}
+            in a new tab, and has a small arrow out of a box beside it. One
+            that its feed says is a video, or has one, is marked too.{" "}
             <strong>Open stories</strong>, under{" "}
             <A href="/account?section=preferences">Preferences</A>, opens them
             all there. Opening a story marks it read, and <strong>Mark as unread</strong>{" "}

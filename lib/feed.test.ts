@@ -271,6 +271,26 @@ describe("pictures (#841)", () => {
     expect(json({ image: "ftp://j.example/i.png" })).toBeUndefined();
   });
 
+  // #1501: by what the feed says of it, and never by asking.
+  it("knows a video by the file with it, or by a link to where it's watched", () => {
+    const rss = (inner: string, link = "https://v.example/1") => parseFeed(`<rss><channel><item><title>t</title><link>${link}</link>${inner}</item></channel></rss>`).items[0].video;
+    expect(rss('<enclosure url="https://v.example/1.mp4" type="video/mp4" length="1"/>')).toBe(true);
+    expect(rss('<media:group><media:content url="https://v.example/1" medium="video"/></media:group>')).toBe(true);
+    expect(rss('<media:content url="https://v.example/1.webm" type="Video/WebM"/>')).toBe(true);
+    expect(rss('<enclosure url="https://v.example/1.mp3" type="audio/mpeg"/><media:content url="https://v.example/1.jpg" medium="image"/>')).toBeUndefined();
+    expect(rss('<description>Watch the video: &lt;a href="https://youtu.be/abcdefg"&gt;here&lt;/a&gt;</description>')).toBeUndefined();
+    const atom = (links: string) => parseFeed(`<feed><entry><title>t</title>${links}</entry></feed>`).items[0].video;
+    expect(atom('<link href="https://v.example/1"/><link rel="enclosure" type="video/mp4" href="https://v.example/1.mp4"/>')).toBe(true);
+    expect(atom('<link rel="alternate" type="video/mp4" href="https://v.example/1"/>')).toBeUndefined();
+    const json = (item: object) => parseJsonFeed(JSON.stringify({ version: "https://jsonfeed.org/version/1.1", items: [{ title: "t", url: "https://j.example/1", ...item }] }))?.items[0].video;
+    expect(json({ attachments: [{ url: "https://j.example/1.mp4", mime_type: "video/mp4" }] })).toBe(true);
+    expect(json({ attachments: [null, { url: "https://j.example/1.mp3", mime_type: "audio/mpeg" }] })).toBeUndefined();
+    const videos = ["https://www.youtube.com/watch?v=abcdefg", "https://m.youtube.com/shorts/abc-def", "https://youtu.be/abcdefg", "https://vimeo.com/123456", "https://vimeo.com/channels/staff/123456", "https://www.dailymotion.com/video/x8abc", "https://www.twitch.tv/videos/123456"];
+    expect(videos.filter((link) => !rss("", link))).toEqual([]);
+    const pages = ["https://www.youtube.com/@channel", "https://www.youtube.com/watch", "https://blog.youtube/news/1", "https://vimeo.com/blog/post/how-to", "https://www.twitch.tv/someone", "https://notyoutube.com/watch?v=abcdefg", ""];
+    expect(pages.filter((link) => rss("", link))).toEqual([]);
+  });
+
   it("stays linear over eighty thousand <img tags", () => {
     const start = performance.now();
     const feed = parseFeed(rss(`<description><![CDATA[${'<img src="x" '.repeat(80_000)}]]></description>`));

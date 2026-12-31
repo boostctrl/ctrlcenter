@@ -2943,7 +2943,7 @@ const LIBRARY = (pictures) => `<p>From next month the library opens until six on
 <h2>Its rooms</h2>
 ${Array.from({ length: 14 }, (_, i) => `<figure><img src="${pictures}/${1 + (i % 3)}.png?room=${i}" alt="Room ${i + 1}"><figcaption>Room ${i + 1}, by its door</figcaption></figure>`).join("\n")}`;
 const WHOLE = { 0: PARK, 2: LIBRARY };
-// Every other story has a picture, as a local paper's feed has.
+// Every other story has a picture, as a local paper's feed has, and one a video.
 function householdNews(state, now, base) {
   const titles = state === "empty" ? [] : state === "overfull" ? Array.from({ length: 60 }, (_, i) => `${HEADLINES[i % HEADLINES.length]} (${i + 1})`) : HEADLINES;
   const items = titles.map(
@@ -2952,6 +2952,7 @@ function householdNews(state, now, base) {
       `<pubDate>${new Date(now - i * 3 * HOUR).toUTCString()}</pubDate><description>${SUMMARIES[i % SUMMARIES.length]}</description>` +
       (WHOLE[i] ? `<dc:creator>Dana Whitfield</dc:creator><content:encoded><![CDATA[${WHOLE[i](`${base}/pictures`)}]]></content:encoded>` : "") +
       (i % 2 === 0 ? `<enclosure url="${base}/pictures/${i % 6}.png" type="image/png" length="0"/>` : "") +
+      (i === 3 ? `<enclosure url="${base}/robot.mp4" type="video/mp4" length="0"/>` : "") +
       `</item>`
   );
   return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Local news</title><link>https://example.com/news</link><language>en</language><description>Sample</description>${items.join("")}</channel></rss>`;

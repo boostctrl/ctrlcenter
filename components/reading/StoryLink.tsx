@@ -51,3 +51,14 @@ export function LeavesMark({ story, className = "" }: { story: StoryPlaces; clas
     </svg>
   ) : null;
 }
+
+// Beside a story that's a video, or has one, by what its feed says of it
+// (#1501). The words for it are the list's.
+export function VideoMark({ className = "" }: { className?: string }) {
+  return (
+    <svg data-video width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden className={`shrink-0 ${className}`}>
+      <rect x="2" y="4.5" width="20" height="15" rx="3.5" />
+      <path d="m10 9 5 3-5 3z" fill="currentColor" />
+    </svg>
+  );
+}

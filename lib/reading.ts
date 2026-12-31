@@ -53,6 +53,8 @@ export type ReadingItem = {
   summary?: string;
   feeds: string[];
   picture?: string;
+  // Its feed says it's a video, or has one with it (#1501).
+  video?: true;
 };
 
 // One of a widget's feeds, read on its own: which stories are its, its own
@@ -170,6 +172,7 @@ export function readingItems(
         // Two cards can carry it, and only one of them its text.
         const here = seen.page ?? page(id, i);
         if (here) seen.page = here;
+        if (i.video) seen.video = true;
         continue;
       }
       const src = i.image ? picture(id, i.image) : null;
@@ -185,6 +188,7 @@ export function readingItems(
         ...(i.summary ? { summary: i.summary } : {}),
         feeds: from,
         ...(src ? { picture: src } : {}),
+        ...(i.video ? { video: true } : {}),
       };
       byKey.set(key, item);
       ranked.push({ item, effective: inherited, order: order++ });

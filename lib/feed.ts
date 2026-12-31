@@ -7,6 +7,7 @@ import { READING_PER_FEED, readingKey } from "./reading";
 import { MAX_FEED_URLS } from "./schema";
 import { globalSingleton } from "./singleton";
 import { swrCache, type SwrEntry } from "./swr-cache";
+import { isVideoPage } from "./video-page";
 
 // Minimal RSS 2.0 / Atom / JSON Feed reader for the home-page Feed widget.
 // Hand-rolled (no dependency) and deliberately forgiving: it pulls each
@@ -32,6 +33,9 @@ export type FeedItem = {
   // http(s) address the server fetches for the reading page, through
   // /api/feed/picture. It never reaches a browser as it is.
   image?: string;
+  // The feed says it's a video, or has one with it (#1501): a file of that kind
+  // attached, or its link is a video's own page.
+  video?: true;
   // Who wrote it, by name, when the feed says.
   author?: string;
   // The language it's in ("en-GB"), when the feed or the story says.
@@ -321,6 +325,18 @@ function pictureUrl(raw: string, base: string): string {
 }
 
 const isImageType = (type: string) => /^image\//i.test(type.trim());
+const isVideoType = (type: string) => /^video\//i.test(type.trim());
+
+// Whether an XML entry has a video with it: Media RSS's, or an enclosure
+// (RSS's <enclosure>, Atom's <link rel="enclosure">).
+function hasVideo(body: string, bodyLower: string, isAtom: boolean): boolean {
+  let found = false;
+  const look = (tag: string, counts: (attrs: string) => boolean) => found || eachStartTag(body, bodyLower, tag, (attrs) => (found = counts(attrs)));
+  look("media:content", (attrs) => attrOf(attrs, "medium").trim().toLowerCase() === "video" || isVideoType(attrOf(attrs, "type")));
+  if (isAtom) look("link", (attrs) => attrOf(attrs, "rel") === "enclosure" && isVideoType(attrOf(attrs, "type")));
+  else look("enclosure", (attrs) => isVideoType(attrOf(attrs, "type")));
+  return found;
+}
 
 // An XML entry's picture: a Media RSS picture or thumbnail, an image
 // enclosure (RSS's <enclosure>, Atom's <link rel="enclosure">), a podcast
@@ -628,6 +644,7 @@ export function readXmlFeed(xml: string): ParsedFeed {
       publishedAt,
       ...(summary && summary !== title ? { summary } : {}),
       ...(image ? { image } : {}),
+      ...(isVideoPage(url) || hasVideo(body, bodyLower, isAtom) ? { video: true } : {}),
       ...(author ? { author } : {}),
       ...(saidIn ? { lang: saidIn } : {}),
       ...(text ? { full: text.picture ? "picture" : true } : {}),
@@ -715,6 +732,7 @@ export function readJsonFeed(body: string): ParsedFeed | null {
       language?: unknown;
       author?: unknown;
       authors?: unknown;
+      attachments?: unknown;
     };
     const title = plain(it.title);
     if (!title) continue;
@@ -740,12 +758,14 @@ export function readJsonFeed(body: string): ParsedFeed | null {
     const { text = null, said = 0 } = items.length < READING_PER_FEED ? keepText([...bodies, { text: plain(it.summary), html: false, only: false }], url, room, saidIn) : {};
     if (said) lengths.push(said);
     const author = authorOf(it) || everyones;
+    const isVideo = isVideoPage(url) || (Array.isArray(it.attachments) && it.attachments.some((a) => isVideoType(plain((a as { mime_type?: unknown } | null)?.mime_type))));
     const item: FeedItem = {
       title,
       url,
       publishedAt,
       ...(summary && summary !== title ? { summary } : {}),
       ...(image ? { image } : {}),
+      ...(isVideo ? { video: true } : {}),
       ...(author ? { author } : {}),
       ...(saidIn ? { lang: saidIn } : {}),
       ...(text ? { full: text.picture ? "picture" : true } : {}),

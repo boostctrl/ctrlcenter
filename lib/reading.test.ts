@@ -115,6 +115,12 @@ describe("readingItems (#841)", () => {
     ]);
   });
 
+  it("says a story's a video when either card's feed does (#1501)", () => {
+    const same = { title: "same", url: "https://same", publishedAt: 5 * H };
+    const { items } = readingItems([card("a", "", feed("A", [same])), card("b", "", feed("B", [{ ...same, video: true }, { title: "other", url: "https://o", publishedAt: H }]))], pic, NOW);
+    expect(items.map((i) => i.video)).toEqual([true, undefined]);
+  });
+
   it("keeps an undated story beside its neighbours, and an undated feed below the dated ones", () => {
     const { items } = readingItems(
       [

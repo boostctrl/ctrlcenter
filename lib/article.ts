@@ -1,5 +1,6 @@
 import { Parser } from "htmlparser2";
 import { markHeaders } from "./article-headers";
+import { VIDEO_HOSTS } from "./video-page";
 
 // A story's text made safe to show (#1429). A feed's HTML, or a page's, is
 // outside text: whoever wrote it could put anything in it. Nothing here cleans
@@ -124,7 +125,6 @@ function watchedAt(src: string): { href: string; on: string } | null {
 // them has it: whose, from the video's number alone.
 const LITE = /^(?:lite|amp)-(youtube|vimeo)$/;
 const LITE_AT: Record<string, string> = { youtube: "https://www.youtube.com/embed/", vimeo: "https://player.vimeo.com/video/" };
-const VIDEO_HOSTS = /(?:^|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|dailymotion\.com|twitch\.tv)$/;
 
 // A formula, in the words it was written in. A page shows it as a drawing or
 // as math of the browser's, and neither can be had here, so its source stands
