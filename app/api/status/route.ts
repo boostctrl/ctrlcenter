@@ -3,6 +3,7 @@ import { readConfigInternal } from "@/lib/config";
 import { viewerOf } from "@/lib/api-auth";
 import { visibleTo } from "@/lib/visibility";
 import { currentStatuses } from "@/lib/status-current";
+import { maintenanceApps } from "@/lib/status-announcements";
 import { loadHistory } from "@/lib/status-history";
 import { currentOutageStart } from "@/lib/status-history/store";
 import { forHousehold, forVisitor, isOutage, type StatusResponse } from "@/lib/status";
@@ -27,15 +28,22 @@ export async function GET(request: NextRequest) {
   const config = await readConfigInternal();
   const { settings, auth } = config;
   const apps = monitoredApps(config.apps);
+  // Visibility is applied per response.
+  const viewer = await viewerOf(request, auth);
+  const now = Date.now();
+  // The apps in a maintenance window that have no result to say it with (#1527).
+  // Told as `planned` is of one that has (forVisitor): not to a visitor.
+  const plannedBut = (answered: (id: string) => boolean) => {
+    const held = viewer ? maintenanceApps(settings.statusAnnouncements, now) : new Set<string>();
+    const planned = visibleTo(config.apps, viewer).flatMap((a) => (held.has(a.id) && !answered(a.id) ? [a.id] : []));
+    return planned.length > 0 ? { planned } : {};
+  };
   if (!settings.statusChecks) {
-    const empty: StatusResponse = { checkedAt: Date.now(), results: [] };
+    const empty: StatusResponse = { checkedAt: now, results: [], ...plannedBut(() => false) };
     return NextResponse.json(empty, { headers: NO_SHARED_CACHE });
   }
 
-  // Visibility is applied per response.
-  const viewer = await viewerOf(request, auth);
   const ids = new Set(visibleTo(apps, viewer).map((a) => a.id));
-  const now = Date.now();
   // Every app's result, visibility aside: a probe filled by an anonymous
   // caller still serves a later admin request in full.
   const current = await currentStatuses(apps, settings, now);
@@ -66,6 +74,7 @@ export async function GET(request: NextRequest) {
       // The code and the reason are an admin's; anyone else gets words (#1183).
       return [viewer?.isAdmin ? full : viewer ? forHousehold(full) : forVisitor(full)];
     }),
+    ...plannedBut((id) => current.results.has(id)),
   };
   return NextResponse.json(body, { headers: NO_SHARED_CACHE });
 }

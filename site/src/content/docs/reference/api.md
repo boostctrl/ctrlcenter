@@ -40,7 +40,7 @@ A new token lasts 90 days unless you choose otherwise when you make it. For some
 }
 ```
 
-`checkedAt` is when the oldest of these results came in, and `nextCheckAt` when the first of the apps is checked again, both in milliseconds. A result's own `checkedAt` is when that app was checked; a push check has none. `id` matches the one in `/api/apps`. An app that's down has `downSince`, when its outage began, in milliseconds, once the background check has seen it go down.
+`checkedAt` is when the oldest of these results came in, and `nextCheckAt` when the first of the apps is checked again, both in milliseconds. A result's own `checkedAt` is when that app was checked; a push check has none. `id` matches the one in `/api/apps`. An app that's down has `downSince`, when its outage began, in milliseconds, once the background check has seen it go down. `planned` lists the apps in a maintenance window that nothing checks, when there are any.
 
 That's an admin's token. Anyone else's gets the answer in words, with no code or reason: `"status": null` and an `answer`, such as `Working`, `Not responding` or `Unreachable`.
 

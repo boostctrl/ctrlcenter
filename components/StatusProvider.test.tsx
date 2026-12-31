@@ -122,6 +122,29 @@ describe("an app that still answers during its maintenance", () => {
     ]);
   });
 
+  // #1527: one no check answers for had no mark at all.
+  it("is said of an app that isn't monitored too, and to a visitor of neither", async () => {
+    const show = (who: "member" | "visitor", style?: "border") => {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ checkedAt: Date.now(), results: [{ id: "plex", up: true, status: 200, ms: 20 }], planned: ["notes"] })));
+      return render(
+        <StatusProvider who={who} style={style}>
+          <Said id="plex" />
+          <Said id="notes" />
+        </StatusProvider>
+      );
+    };
+    const dot = show("member");
+    await screen.findByText("Under maintenance | Under maintenance");
+    dot.unmount();
+    const border = show("member", "border");
+    await screen.findByText("Maintenance | Maintenance");
+    border.unmount();
+    // Under View as, which asks as the admin.
+    show("visitor");
+    await screen.findByText("Working | Working");
+    expect(screen.queryByText(/aintenance/)).toBeNull();
+  });
+
   // Under View as, too, which asks as the admin.
   it("says nothing of it to a visitor, who isn't told which apps a window holds", async () => {
     expect(await show("visitor")).toEqual(["Working | Working", "Working, Certificate expires in 5 days | Working · Certificate expires in 5 days"]);

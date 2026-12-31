@@ -28,7 +28,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 function renderAnnouncements(entries: object[] = [], settings: object = {}, edit?: string, add?: string) {
   if (edit) window.history.replaceState(null, "", `/admin/announcements?edit=${edit}`);
   const config = configSchema.parse({
-    apps: [{ id: "nas", name: "NAS", url: "http://nas" }],
+    apps: [{ id: "nas", name: "NAS", url: "http://nas" }, { id: "wiki", name: "Wiki", url: "http://wiki", monitor: false }],
     settings: { statusAnnouncements: entries, ...settings },
   });
   return render(
@@ -227,6 +227,13 @@ describe("Announcements: one list (#589)", () => {
     expect(list[1]).toMatchObject({ kind: "maintenance", apps: ["nas"] });
     await waitFor(() => expect(screen.queryByRole("region", { name: "New announcement" })).toBeNull());
     expect(rows()).toEqual(["banner", "a", list[1].id]);
+  });
+
+  // #1527: its card says so too.
+  it("offers an app that isn't monitored for a maintenance window", () => {
+    renderAnnouncements([{ id: "m", title: "Works", kind: "maintenance", apps: ["wiki"] }], {}, "m");
+    const chips = within(screen.getByRole("group", { name: "Works: apps under maintenance" }));
+    expect(chips.getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([["NAS", "false"], ["Wiki", "true"]]);
   });
 
   // Jump to a setting's "Add a maintenance window" (#735).

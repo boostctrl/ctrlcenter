@@ -244,6 +244,41 @@ describe("GET /api/status", () => {
     }
   });
 
+  // #1527: with no result of its own to say it with, monitored or checked at all
+  // or not.
+  it("tells an account, and not a visitor, that an app nothing checks is in one", async () => {
+    const configPath = process.env.CONFIG_PATH!;
+    const original = await fs.readFile(configPath, "utf8");
+    const raw = YAML.load(original) as { settings: Record<string, unknown>; apps: Record<string, unknown>[] };
+    raw.apps[1].monitor = false;
+    const said = async (as?: string) => {
+      const body = await (await GET(request("/api/status", { session: as }))).json();
+      return { results: body.results.map((r: { id: string }) => r.id), planned: body.planned };
+    };
+    const [first, second] = configured.map((a) => a.id);
+    const window = (more: object) => (raw.settings.statusAnnouncements = [{ id: "m", kind: "maintenance", title: "Works", apps: [first, second], ...more }]);
+    const save = () => fs.writeFile(configPath, YAML.dump(raw), "utf8");
+    try {
+      window({});
+      await save();
+      expect(await said(session)).toEqual({ results: [first], planned: [second] });
+      expect((await said()).planned).toBeUndefined();
+      raw.settings.statusChecks = false;
+      await save();
+      expect(await said(session)).toEqual({ results: [], planned: [first, second] });
+      expect(await said()).toEqual({ results: [], planned: undefined });
+      // Over by now, or an incident's: nothing.
+      window({ endsAt: "2020-01-01T00:00:00Z" });
+      await save();
+      expect((await said(session)).planned).toBeUndefined();
+      window({ kind: "incident" });
+      await save();
+      expect((await said(session)).planned).toBeUndefined();
+    } finally {
+      await fs.writeFile(configPath, original, "utf8");
+    }
+  });
+
   it("leaves out apps with monitoring off (#296)", async () => {
     const configPath = process.env.CONFIG_PATH!;
     const raw = YAML.load(await fs.readFile(configPath, "utf8")) as { apps: Record<string, unknown>[] };

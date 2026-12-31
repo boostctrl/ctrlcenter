@@ -119,7 +119,9 @@ export type StatusResult = AppStatus & { id: string; checkedAt?: number };
 // in; `latestCheck` says when the newest did.
 // `nextCheckAt` is when the first of them is due again, for one who asks
 // before then (#1395); without it, none is on a schedule.
-export type StatusResponse = { checkedAt: number; nextCheckAt?: number; results: StatusResult[] };
+// `planned`: the apps in a maintenance window that no check answers for, as
+// one that isn't monitored (#1527), for an account that can see them.
+export type StatusResponse = { checkedAt: number; nextCheckAt?: number; results: StatusResult[]; planned?: string[] };
 
 // When anything was last checked, for a page of them all: with the oldest, an
 // outage under a minute old was on a page "Checked 3m ago" (#1403).

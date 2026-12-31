@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   activeIncidents,
   announcementState,
+  maintenanceAhead,
   maintenanceApps,
   visibleAnnouncements,
   announcementWindowLabel,
@@ -269,6 +270,8 @@ describe("maintenanceApps (#293)", () => {
       entry({ id: "5", kind: "maintenance", apps: ["b", "f"] }),
     ];
     expect([...maintenanceApps(list, NOW)].sort()).toEqual(["a", "b", "f"]);
+    // And those of one still to come (#1527), but not of one that's over.
+    expect([...maintenanceAhead(list, NOW)].sort()).toEqual(["a", "b", "d", "f"]);
   });
 });
 

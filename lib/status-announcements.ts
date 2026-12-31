@@ -180,6 +180,12 @@ export function maintenanceApps(list: StatusAnnouncement[], now: number): Set<st
   return out;
 }
 
+// And those a window holds now or will, for a board that would have nothing
+// else to ask how they are for.
+export function maintenanceAhead(list: StatusAnnouncement[], now = Date.now()): Set<string> {
+  return new Set(list.flatMap((a) => (a.kind === "maintenance" && announcementState(a, now) !== "expired" ? a.apps : [])));
+}
+
 // The titles of the incident announcements in force now (#767): the status
 // headline takes them while nothing shown is down.
 export function activeIncidents(

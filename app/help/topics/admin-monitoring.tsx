@@ -1663,7 +1663,8 @@ export function Announcements() {
           <em>Under maintenance</em> in blue rather than as an outage: the
           timeline marks the time in blue too, and it doesn&apos;t count
           against uptime. One that still answers counts as up, and its card on
-          a board says <em>Maintenance</em> to anyone signed in. An app still
+          a board says <em>Maintenance</em> to anyone signed in. So does the
+          card of an app that isn&apos;t monitored. An app still
           down when the window closes alerts as usual. With no apps chosen it only tells people: no alerts are held.
           An integration&apos;s own alerts, such as a full pool on TrueNAS,
           still go out during a window. A window whose end comes before its

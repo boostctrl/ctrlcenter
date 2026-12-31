@@ -47,7 +47,7 @@ const EXAMPLE_HOURS: Record<TimeFormat, string> = { "12h": "10–11pm", "24h": "
 const MARKDOWN = "Supports inline **bold**, *italic*, `code` and [links](https://…) (http/https only). Raw HTML is shown as plain text, never rendered.";
 
 export default function AnnouncementsManager({ initialEdit, initialAdd }: { initialEdit?: string; initialAdd?: string }) {
-  const { draft: d, monitored } = useAdmin();
+  const { draft: d, items: { apps } } = useAdmin();
   const { announcement, statusAnnouncements, storeSettings } = d;
   const toast = useToast();
   const confirm = useConfirm();
@@ -248,19 +248,20 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
                     onChange={(kind) => set({ kind })}
                   />
                 </div>
-                {a.kind === "maintenance" && monitored.length > 0 && (
+                {a.kind === "maintenance" && apps.length > 0 && (
                   <div className="flex flex-col gap-1.5">
                     <span className={fieldLabelClasses}>Apps under maintenance</span>
                     <ChipToggles
                       label={`${name}: apps under maintenance`}
-                      options={monitored.map((app) => ({ value: app.id, label: app.name }))}
+                      options={apps.map((app) => ({ value: app.id, label: app.name }))}
                       selected={a.apps}
                       onChange={(ids) => set({ apps: ids })}
                     />
                     <Hint>
                       {a.apps.length === 0 && "Choose the apps it covers: with none, no alerts are held. "}
-                      While the window is on, these apps&apos; alerts are held and their downtime shows as maintenance, outside uptime. An
-                      integration&apos;s own alerts, such as a full pool on TrueNAS, still go out.
+                      While the window is on, their cards say <em>Maintenance</em> to anyone signed in, monitored or not, their alerts
+                      are held, and their downtime shows as maintenance, outside uptime. An integration&apos;s own alerts, such as a
+                      full pool on TrueNAS, still go out.
                     </Hint>
                   </div>
                 )}

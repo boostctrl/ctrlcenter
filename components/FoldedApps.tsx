@@ -1,8 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { useStatuses } from "./StatusProvider";
-import { cardState } from "@/lib/status-style";
+import { useCardStates } from "./StatusProvider";
 import type { AppFiguresRead } from "@/lib/widgets/app-figures";
 
 // What the board's apps have of their integrations (#1231), by app id, for a
@@ -31,14 +30,14 @@ function useNeedALook(ids: readonly string[]): ReadonlySet<string> {
 // board looked fine with an app down. So does one whose integration needs a
 // look (#1486), unless its own check says worse. `named`: apps are what it has
 // just counted, so "7 apps · 1 down", where "1 card · 1 app down" has to say so.
-// The statuses are the ones the viewer may see, and none come where nothing
-// is checked.
+// The statuses are the ones the viewer may see. Where nothing is checked, only
+// a maintenance window comes.
 export function useFoldedApps(ids: readonly string[], named = true): { state: "down" | "maintenance" | "warning"; text: string }[] {
-  const statuses = useStatuses();
+  const stateOf = useCardStates();
   const all = [...new Set(ids)];
   const amber = useNeedALook(all);
   const states = all.map((id) => {
-    const own = cardState(statuses?.get(id));
+    const own = stateOf(id);
     return own === "down" || own === "maintenance" ? own : amber.has(id) ? "warning" : null;
   });
   const say = (state: "down" | "maintenance" | "warning", one: string, more = one) => {

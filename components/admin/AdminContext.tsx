@@ -66,8 +66,7 @@ export type AdminState = {
   // itself (useSettingsDraft). One draft for every page, as it was one for
   // every Settings section.
   draft: SettingsDraft;
-  // The monitored apps, for the alert channels' and maintenance windows'
-  // pickers.
+  // The monitored apps, for the alert channels' pickers.
   monitored: { id: string; name: string }[];
   twoFactorEnabled: boolean;
   // The signed-in admin's own second factor (#578).

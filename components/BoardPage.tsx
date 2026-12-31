@@ -35,6 +35,7 @@ import { CustomizeProvider } from "@/components/Customize";
 import Kiosk from "@/components/Kiosk";
 import WallScreen from "@/components/WallScreen";
 import Ambient from "@/components/Ambient";
+import { maintenanceAhead } from "@/lib/status-announcements";
 import { StoriesOnBoard } from "@/components/reading/cameFrom";
 import SetupDone from "@/components/SetupDone";
 import Link from "next/link";
@@ -123,6 +124,10 @@ export default async function BoardPage({
   }
 
   const statusEnabled = settings.statusChecks && monitoredApps(apps).length > 0;
+  // One that isn't monitored has only its maintenance to say (#1527), to whoever
+  // is signed in.
+  const ahead = maintenanceAhead(settings.statusAnnouncements);
+  const asksStatus = statusEnabled || (who !== "visitor" && apps.some((a) => ahead.has(a.id)));
   // The incident announcements, for the status summaries to name one in
   // force (#767).
   const incidents = settings.statusAnnouncements.filter((a) => a.kind === "incident");
@@ -351,7 +356,7 @@ export default async function BoardPage({
   );
 
   return (
-    <StatusProvider enabled={statusEnabled} incidents={incidents} who={who} style={settings.statusStyle.boards}>
+    <StatusProvider enabled={asksStatus} incidents={incidents} who={who} style={settings.statusStyle.boards}>
       <EditModeProvider isAdmin={editable} initialEditing={editable && edit}>
         {/* Your own changes to the board, which only you see (#642): its
             menus turn Customize on too (#643). */}

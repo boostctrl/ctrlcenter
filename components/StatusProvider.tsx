@@ -20,6 +20,9 @@ import StateWord from "./StateWord";
 import { cardState, pastWord, STATE_WORDS, stateCard, type BoardStatusStyle, type State } from "@/lib/status-style";
 
 const StatusContext = createContext<Map<string, AppStatus> | null>(null);
+// The apps in a maintenance window that no check answers for (#1527), while
+// whoever's looking is told of it.
+const PlannedContext = createContext<ReadonlySet<string>>(new Set());
 // Who's looking, for how much a dot's tooltip says (#1191).
 const WhoContext = createContext<Who>("visitor");
 // How the boards show a status (#833).
@@ -86,6 +89,7 @@ export function StatusProvider({
   children: ReactNode;
 }) {
   const [statuses, setStatuses] = useState<Map<string, AppStatus>>(new Map());
+  const [planned, setPlanned] = useState<ReadonlySet<string>>(new Set());
   const [health, setHealth] = useState<StatusHealth>({ at: null, failing: false });
 
   const load = useCallback(async (signal: AbortSignal) => {
@@ -105,6 +109,7 @@ export function StatusProvider({
       if (own.aborted) return failed();
       // As they're sent it already, but under View as, which asks as the admin.
       setStatuses(new Map(data.results.map((d) => [d.id, who === "admin" ? d : who === "member" ? forHousehold(d) : forVisitor(d)])));
+      setPlanned(new Set(who === "visitor" ? [] : data.planned));
       setHealth({ at: Date.now(), failing: false });
     } catch {
       // Network hiccups leave the previous statuses in place, and say so.
@@ -120,7 +125,9 @@ export function StatusProvider({
       <HealthContext.Provider value={health}>
         <WhoContext.Provider value={who}>
           <StyleContext.Provider value={style}>
-            <IncidentsContext.Provider value={incidents}>{children}</IncidentsContext.Provider>
+            <PlannedContext.Provider value={planned}>
+              <IncidentsContext.Provider value={incidents}>{children}</IncidentsContext.Provider>
+            </PlannedContext.Provider>
           </StyleContext.Provider>
         </WhoContext.Provider>
       </HealthContext.Provider>
@@ -132,6 +139,14 @@ export function StatusProvider({
 // that draws them its own way (the kiosk's status ring, #649).
 export function useStatuses(): Map<string, AppStatus> | null {
   return useContext(StatusContext);
+}
+
+// How each app's card has it (cardState), one that isn't checked included
+// while it's in a maintenance window.
+export function useCardStates(): (id: string) => State | null {
+  const statuses = useContext(StatusContext);
+  const planned = useContext(PlannedContext);
+  return (id) => cardState(statuses?.get(id)) ?? (planned.has(id) ? "maintenance" : null);
 }
 
 // What an app's tile shows of its status (#833): its state, what a screen
@@ -159,15 +174,17 @@ export function useResponse(id: string): string | null {
 }
 
 // An app's, or null when status checks are disabled (no provider), when it
-// isn't checked, or before the first poll resolves. It says the state in the
-// status page's words (#917), where it said "Online" and "Offline".
+// isn't checked, or before the first poll resolves; but one that isn't checked
+// has its maintenance. It says the state in the status page's words (#917),
+// where it said "Online" and "Offline".
 export function useAppMark(id: string): AppMark | null {
   const statuses = useContext(StatusContext);
   const who = useContext(WhoContext);
   const style = useContext(StyleContext);
   const status = statuses?.get(id);
-  const state = cardState(status);
-  if (!status || !state) return null;
+  const state = useCardStates()(id);
+  if (!state) return null;
+  if (!status) return { style, state, label: style === "dot" ? "Under maintenance" : STATE_WORDS[state], title: style === "dot" ? "Under maintenance" : STATE_WORDS[state] };
 
   // One that still answers during its maintenance says both (#1486).
   const plain = inPlainWords(status);
