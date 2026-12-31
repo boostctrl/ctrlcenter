@@ -57,9 +57,12 @@ import { AppServices } from "./FoldedApps";
 import { BoardSection, type SectionHolds } from "./BoardSection";
 import { FOLDS_KEY, foldKey, setFold, useFolds } from "./areaFolds";
 
-// The widget settings panel (#303) loads only when the admin opens it, so
-// visitors never download the editors.
-const WidgetPanel = dynamic(() => import("./WidgetPanel"), { ssr: false });
+// The widget settings panel (#303) loads only once the admin edits, so
+// visitors never download the editors. With the first edit and not with the
+// first panel: an update meanwhile takes the old one off the server, and the
+// board being edited went to the error page (#1468).
+const loadPanel = () => import("./WidgetPanel");
+const WidgetPanel = dynamic(loadPanel, { ssr: false });
 import { PackFirst, useGridLayout } from "./useGridLayout";
 import { useKeepPlace } from "./useKeepPlace";
 import { PREPACKED_SCRIPT, prepackScript } from "./packGrid";
@@ -248,6 +251,10 @@ export default function Dashboard({
   // the page, how to leave it, and whether it has something still to save
   // (#1392), which every way out waits for or asks about.
   const [panelId, setPanelId] = useState<string | null>(null);
+  useEffect(() => {
+    // One that didn't come is asked for again when a panel opens.
+    if (editing) loadPanel().catch(() => undefined);
+  }, [editing]);
   const leaveRef = useRef<LeaveSettings | null>(null);
   const [panelHeld, setPanelHeld] = useState(false);
   const leavePanel = useCallback<LeaveSettings>((then) => {

@@ -119,6 +119,7 @@ here.
 - **An admin with no two-factor authentication is told a service's actions wait for that** (#985), where its page said to turn on what was on.
 - **Replacing the key that encrypts stored passwords** no longer loses the password of an integration CtrlCenter couldn't read, as after a slip in the file (#1459).
 - **A key held in a variable that isn't set** (#1506) no longer reads as a missing or refused key: *Test connection*, the service's card and its page name the variable. A service found on your server can be connected with its key in one, too.
+- **A board you're editing while CtrlCenter updates stays open** (#1468): a card's settings, opened for the first time then, took the whole page to an error that *Try again* didn't clear.
 
 ### Security
 
