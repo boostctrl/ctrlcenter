@@ -81,6 +81,11 @@ export async function fetchWithReauth(input: RequestInfo | URL, init?: RequestIn
   return confirmIfAsked(res, input, init);
 }
 
+// What a caller that shows the answer says once the dialog was cancelled: the
+// server's own "Confirm it's you to continue" read as one more thing to do, or
+// as something that had failed.
+export const NOT_CONFIRMED = "You didn't confirm it's you, so nothing was done.";
+
 // A request's answer, or, where it asked for a recent confirmation (403
 // reauthRequired), the answer once the admin has confirmed it's them and
 // it's been sent again. An ended session (401) is left to the caller: a
@@ -92,13 +97,17 @@ export async function confirmIfAsked(res: Response, input: RequestInfo | URL, in
     .json()
     .catch(() => null)) as ReauthBody | null;
   if (!body?.reauthRequired) return res;
+  const asked = prompts.length > 0;
   const ok = await requestReauth(body.totpRequired === true, "confirm", {
     ...(typeof body.provider === "string" ? { provider: body.provider } : {}),
     ...(body.passkey === true ? { passkey: true } : {}),
     ...(body.password === false ? { password: false } : {}),
     ...(typeof body.what === "string" ? { what: body.what } : {}),
   });
-  if (!ok) return res;
+  if (!ok) {
+    // Not Response.json(), which Safari 16 and Firefox 114 don't have.
+    return asked ? new Response(JSON.stringify({ ...body, error: NOT_CONFIRMED }), { status: 403, headers: { "Content-Type": "application/json" } }) : res;
+  }
   return fetch(input, init);
 }
 

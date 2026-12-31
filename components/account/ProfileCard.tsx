@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { apiErrorMessage } from "@/components/admin/apiError";
+import { fetchWithReauth, refusedWords } from "@/components/admin/reauth";
 import { TextField, fieldLabelClasses } from "@/components/admin/ui";
 import { keepPendingName, nameSettled, readPendingName } from "@/lib/pending-name";
 import { keptOnceSaved, useAutosave } from "@/components/admin/useAutosave";
@@ -31,7 +32,7 @@ export function useDisplayName(id: string, initial: string, { refresh = true }: 
     keepPendingName(id, { name: next, from: stored.current });
     let res: Response;
     try {
-      res = await fetch("/api/account", {
+      res = await fetchWithReauth("/api/account", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: next }),
@@ -47,10 +48,11 @@ export function useDisplayName(id: string, initial: string, { refresh = true }: 
       nameSettled();
       throw new Error(NAME_UNSENT);
     }
-    // One the account refused isn't tried again by itself.
-    keepPendingName(id, null);
+    // One the account refused isn't tried again by itself. One nobody's signed in
+    // to save goes with their next visit.
+    if (res.status !== 401) keepPendingName(id, null);
     nameSettled();
-    if (!res.ok) throw new Error(apiErrorMessage(await res.json().catch(() => null), "Couldn't save your name"));
+    if (!res.ok) throw new Error(res.status === 401 ? refusedWords() : apiErrorMessage(await res.json().catch(() => null), "Couldn't save your name"));
     stored.current = next.trim();
     // The page's "Signed in as" line, and the menus, are rendered on the server.
     if (refresh) router.refresh();

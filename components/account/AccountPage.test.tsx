@@ -1334,6 +1334,20 @@ describe("My account: a display name that can't reach the account", () => {
     expect(localStorage.getItem("ctrlcenter:pending-name:sam")).toBeNull();
   });
 
+  // It said "Unauthorized", with no way to sign in.
+  it("asks to sign in again once the session is over, and keeps the name if they don't", async () => {
+    const user = userEvent.setup();
+    mount({ name: "Sam" });
+    vi.mocked(fetch).mockImplementation(async () => Response.json({ error: "Unauthorized" }, { status: 401 }));
+    const profile = within(panel("Profile"));
+    await user.type(profile.getByRole("textbox", { name: /^Display name/ }), " P");
+    const dialog = await screen.findByRole("dialog", { name: "Your session ended" }, { timeout: 3000 });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await profile.findByText(/You've been signed out\. Sign in again to save your changes\./);
+    expect(screen.queryByText(/Unauthorized/)).toBeNull();
+    expect(JSON.parse(localStorage.getItem("ctrlcenter:pending-name:sam")!)).toEqual({ name: "Sam P", from: "Sam" });
+  });
+
   // #1102: CtrlCenter restarting behind a proxy answers 502 for a moment. The
   // name was dropped as refused, under a badge saying it was saved.
   it("keeps a name the server couldn't take, and marks Profile and says so until it goes", async () => {

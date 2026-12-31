@@ -43,6 +43,13 @@ export default function ReauthDialog() {
   const [needsCode, setNeedsCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+  const nextCode = useRef(false);
+  useEffect(() => {
+    if (!nextCode.current || !codeField.current) return;
+    nextCode.current = false;
+    codeField.current.focus();
+  });
   // The provider's button (#504): "Confirm with Nextcloud" for a session
   // that came from it; "Sign in with Nextcloud" when the session ended and
   // the sign-in page offers it.
@@ -225,7 +232,11 @@ export default function ReauthDialog() {
       else if (!signin && needsCode && data?.totpRequired === false) setNeedsCode(false);
       // It works no second time, right or wrong.
       if (data?.totpRequired) setCode("");
-      setError(apiErrorMessage(data, signin ? "Couldn't sign in" : "Couldn't confirm"));
+      // The password was right, and the code is asked for next, as the sign-in
+      // page does: nothing's wrong yet, and the cursor goes to the new field.
+      const next = signin && !data?.signedOut && data?.totpRequired === true && code === "";
+      if (next) nextCode.current = true;
+      setError(next ? null : apiErrorMessage(data, signin ? "Couldn't sign in" : "Couldn't confirm"));
     } catch {
       setError(signin ? "Couldn't sign in" : "Couldn't confirm");
     } finally {
@@ -317,6 +328,7 @@ export default function ReauthDialog() {
         {withCode && (
           <TextField
             label="Authentication code"
+            ref={codeField}
             autoFocus={!withPassword && !providerButton && !withPasskey}
             required
             // No number pad: a recovery code has letters, as at sign-in.

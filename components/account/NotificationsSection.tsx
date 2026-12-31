@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button, Switch, TextField } from "@/components/admin/ui";
+import { fetchWithReauth, refusedWords } from "@/components/admin/reauth";
 import { useToast } from "@/components/admin/Toast";
 import { Row } from "./Row";
 
@@ -34,14 +35,14 @@ const LINK = "font-medium text-ink-90 underline decoration-[var(--accent-from)] 
 type Answer = { ok: true; email: EmailState; quiet: QuietState } | { ok: false; error: string };
 
 async function patch(body: Record<string, unknown>): Promise<Answer> {
-  const res = await fetch("/api/account/notifications", {
+  const res = await fetchWithReauth("/api/account/notifications", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   }).catch(() => null);
   const data = (await res?.json().catch(() => null)) as { error?: string; email?: EmailState; quiet?: QuietState } | null;
   if (res?.ok && data?.email && data.quiet) return { ok: true, email: data.email, quiet: data.quiet };
-  return { ok: false, error: data?.error ?? "Couldn't reach the server. Try again." };
+  return { ok: false, error: res?.status === 401 ? refusedWords() : (data?.error ?? "Couldn't reach the server. Try again.") };
 }
 
 export default function NotificationsSection({ initial, onCount }: { initial: NotificationChoices; onCount?: (n: number) => void }) {

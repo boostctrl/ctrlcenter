@@ -785,7 +785,7 @@ describe("Integrations: configuring (#586)", () => {
       await saveNow(user, editor);
       const dialog = await screen.findByRole("dialog", { name: /Confirm it.s you/ }, { timeout: 2000 });
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-      await within(editor).findByText(/^Couldn't save: Confirm it's you to continue/, {}, { timeout: 2000 });
+      await within(editor).findByText(/^Couldn't save: You didn't confirm it's you, so nothing was done/, {}, { timeout: 2000 });
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(saves).toEqual([]);
     });

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { registerReauthPrompt } from "@/components/admin/reauth";
 import NotificationsSection, { type EmailState, type NotificationChoices, type QuietState } from "./NotificationsSection";
 
 // Members' notifications on their account page (#635): following apps, and
@@ -81,6 +82,18 @@ describe("Your notifications' email (#635)", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/Wait a minute/);
     // Still on the address, to try again.
     expect(screen.getByRole("button", { name: "Send a code" })).toBeTruthy();
+  });
+
+  it("says they've been signed out, once signing in again is cancelled", async () => {
+    const user = userEvent.setup();
+    serve({ status: 401, error: "Unauthorized" });
+    const unregister = registerReauthPrompt(async () => false);
+    render(<NotificationsSection initial={choices()} />);
+    await user.type(screen.getByRole("textbox"), "sam@example.com");
+    await user.click(screen.getByRole("button", { name: /code/i }));
+    await screen.findByText(/^You've been signed out\./);
+    expect(screen.queryByText("Unauthorized")).toBeNull();
+    unregister();
   });
 
   it("changes or removes a confirmed address", async () => {

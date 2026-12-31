@@ -101,6 +101,27 @@ describe("ReauthDialog with an authenticator", () => {
     expect(sent.mock.calls.at(-1)?.[1]?.body).toBe('{"password":"correct horse","totp":"123456"}');
   });
 
+  it("goes on to the code when a sign-in's password was right, with nothing said to be wrong", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url === "/api/login" ? Response.json({ error: "Enter your authentication code", totpRequired: true }, { status: 401 }) : url === "/api/account" ? Response.json({ error: "Unauthorized" }, { status: 401 }) : Response.json({})
+      )
+    );
+    render(<ReauthDialog />);
+    act(() => void requestReauth(false, "signin"));
+    fireEvent.change(await screen.findByLabelText("Password"), { target: { value: "pw" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    const field = await screen.findByLabelText("Authentication code");
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(screen.queryByText("Enter your authentication code")).toBeNull();
+    // Sent with a code that's wrong, it says so.
+    fireEvent.change(field, { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByText("Enter your authentication code");
+    act(() => screen.getByRole("button", { name: "Cancel" }).click());
+  });
+
   it("asks no password then of an account that has none", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) =>
       url === "/api/reauth" ? Response.json({ error: "Too many wrong codes, so you've been signed out.", totpRequired: true, signedOut: true }, { status: 401 }) : Response.json({ oidc: null })

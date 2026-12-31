@@ -44,6 +44,17 @@ describe("fetchWithReauth", () => {
     expect(confirm).toHaveBeenCalledWith(true, "confirm", {});
   });
 
+  it("says it wasn't done once the dialog is cancelled, and leaves the answer as it was with no dialog to ask in", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Confirm it's you to continue", reauthRequired: true }, { status: 403 })));
+    const said = async () => {
+      const res = await fetchWithReauth("/api/config?secrets=1");
+      return [res.status, await res.json()];
+    };
+    expect(await said()).toEqual([403, { error: "Confirm it's you to continue", reauthRequired: true }]);
+    registerReauthPrompt(async () => false);
+    expect(await said()).toEqual([403, { error: "You didn't confirm it's you, so nothing was done.", reauthRequired: true }]);
+  });
+
   it("passes on a provider session's way to confirm (#504)", async () => {
     const confirm = vi.fn(async () => true);
     registerReauthPrompt(confirm);
