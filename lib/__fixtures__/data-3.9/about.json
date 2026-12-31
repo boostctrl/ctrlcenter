@@ -1,0 +1,802 @@
+{
+  "release": "3.9",
+  "version": "v3.9.0",
+  "wroteAt": 1798677412330,
+  "cookies": {
+    "admin": {
+      "homepage_admin_session": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsImp0aSI6ImZLT0hwdEI1OHZxOFRtcXVVZHViOWdBayIsImlhdCI6MTc5ODY3NzA5NywiZXhwIjoxNzk5MjgxODk3fQ.RRmYaWIR8e-ZBBl9Us1hS-mPMqOVR9xVgXDCEVmnXoQ"
+    },
+    "sam": {
+      "homepage_admin_session": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzYW0iLCJqdGkiOiJyNUl2Ri0zSUtGaHI5eTJlTjVzbTIwUUQiLCJpYXQiOjE3OTg2NzcxMDUsImV4cCI6MTc5OTI4MTkwNX0.lRlCjdQaNlqB-LDL7E0UhXZbk7tgWiVVEuxSZyas0Nk"
+    }
+  },
+  "invite": "cci_ba2ac2ef_4832613ddba3781659ae4e11fb93c728a40bd272",
+  "tokens": [
+    "cct_df215e36_20781f0243f34b789bc67b0fe74e0bd9598e2f62",
+    "cct_507c5de2_dbba53d3f3914b2bc00f15bc978318dd2a11410d"
+  ],
+  "icon": "/api/icons/garage-5fa0559a.png",
+  "wallpaper": "/api/icons/wallpaper-lake-3c94d94e.png",
+  "totp": {
+    "id": "admin",
+    "secret": "QUJM4OE67PEH72KZD4YPJYM5X6TELG6S",
+    "recovery": [
+      "vci35-6uk47",
+      "on5wg-sffmu",
+      "v5mal-x6t7p",
+      "drqsr-tkhnr",
+      "aag3d-swi6v",
+      "4jyfp-pi4pk",
+      "rb63n-ve7vz",
+      "y557g-mylzq",
+      "noc3z-b3y5d",
+      "py6an-6lraa"
+    ]
+  },
+  "browsers": {
+    "visitor": {
+      "policy": "all",
+      "painted": {
+        "dark": {
+          "classes": [
+            "design-clay",
+            "font-lora",
+            "heading-grotesk",
+            "scene-petals"
+          ],
+          "attrs": {
+            "data-motion": "off",
+            "data-text-size": "large",
+            "data-heading-spacing": "wide",
+            "data-numbers": "jetbrains",
+            "data-icon-color": "accent",
+            "data-wallpaper": "on",
+            "data-theme-boot": "1"
+          },
+          "vars": {
+            "--background": "#16121f",
+            "--foreground": "#efeaf7",
+            "--fg": "#efeaf7",
+            "--ink-lift": "0.21",
+            "--lit-most": "0.35",
+            "--ink-lift-lit": "0.73",
+            "--ink-worth": "1.2",
+            "--accent-from": "#22d3ee",
+            "--accent-to": "#a3e635",
+            "--accent-fg": "#000000",
+            "--scene-from": "#22d3ee",
+            "--scene-to": "#a3e635",
+            "--tune-radius": "1.4",
+            "--tune-border": "0.6",
+            "--tune-blur": "0.8",
+            "--tune-shadow": "0.5",
+            "--tune-fill": "1.1",
+            "--tune-glow": "0.2",
+            "--scene-opacity": "0.7",
+            "--density": "1.15",
+            "--text-size": "1.15",
+            "--heading-weight": "700",
+            "--heading-spacing": "0.05em",
+            "--label-transform": "none",
+            "--label-caps": "small-caps",
+            "--label-size": "1.4",
+            "--font-numbers": "var(--font-jetbrains)",
+            "--icon-shaped": "1",
+            "--icon-radius": "50%",
+            "--icon-tone": "#efeaf7",
+            "--icon-tone-soft": "#9894a1",
+            "--icon-scale": "1.25",
+            "--status-up": "#34d399",
+            "--status-up-text": "#34d399",
+            "--status-down": "#fb7185",
+            "--status-down-text": "#fb7185",
+            "--status-warning": "#fbbf24",
+            "--status-warning-text": "#fbbf24",
+            "--status-info": "#60a5fa",
+            "--status-info-text": "#60a5fa",
+            "--status-warning-mark": "#fbbf24",
+            "--wallpaper-image": "url(\"/api/icons/wallpaper-lake-3c94d94e.png\")",
+            "--wallpaper-blur": "6px",
+            "--wallpaper-dim": "0.35",
+            "--wallpaper-size": "cover",
+            "--wallpaper-repeat": "no-repeat",
+            "--wall-lit": "0.331",
+            "--wall-lit-sharp": "0.331"
+          }
+        },
+        "light": {
+          "classes": [
+            "design-outline",
+            "font-nunito",
+            "scene-waves",
+            "theme-light"
+          ],
+          "attrs": {
+            "data-motion": "off",
+            "data-text-size": "large",
+            "data-theme-boot": "1"
+          },
+          "vars": {
+            "--background": "#f7f3ff",
+            "--foreground": "#241a33",
+            "--fg": "#241a33",
+            "--ink-lift": "0.41",
+            "--lit-most": "0.41",
+            "--ink-lift-lit": "0.75",
+            "--ink-worth": "1.07",
+            "--accent-from": "#7c3aed",
+            "--accent-to": "#db2777",
+            "--accent-fg": "#ffffff",
+            "--scene-from": "rgb(66, 4, 173)",
+            "--scene-to": "rgb(141, 14, 70)",
+            "--density": "0.85",
+            "--text-size": "1.15",
+            "--status-up-text": "#056c51",
+            "--status-down-text": "#bf000f",
+            "--status-warning-text": "#953d00",
+            "--status-info-text": "#03639c"
+          }
+        }
+      },
+      "opens": {
+        "headings": [
+          "Good night, Casey!",
+          "Favorites",
+          "Media",
+          "Infrastructure",
+          "This week",
+          "Coming up",
+          "World clocks",
+          "Files & home",
+          "Bookmarks",
+          "Reading",
+          "Tools"
+        ],
+        "favorites": [
+          "plex",
+          "sonarr"
+        ]
+      },
+      "storage": {
+        "ctrlcenter:accent": "{\"dark\":{\"from\":\"#22d3ee\",\"to\":\"#a3e635\"},\"light\":null}",
+        "ctrlcenter:activeTheme": "{\"dark\":{\"background\":\"#16121f\",\"foreground\":\"#efeaf7\",\"accentFrom\":\"#c084fc\",\"accentTo\":\"#f472b6\"},\"light\":{\"background\":\"#f7f3ff\",\"foreground\":\"#241a33\",\"accentFrom\":\"#7c3aed\",\"accentTo\":\"#db2777\"},\"names\":{\"dark\":\"Dusk\",\"light\":\"Dusk\"},\"from\":{\"dark\":\"saved:dusk\",\"light\":\"saved:dusk\"}}",
+        "ctrlcenter:announcement": "Movie night on **Friday**",
+        "ctrlcenter:calendar": "{\"view\":\"month\",\"hidden\":[\"family\"]}",
+        "ctrlcenter:dashboard": "{\"hiddenApps\":[\"seerr\"],\"hiddenGroups\":[\"infrastructure\"],\"start\":\"lab\",\"mine\":[\"news\",\"weather\",\"family\"]}",
+        "ctrlcenter:density": "{\"dark\":\"spacious\",\"light\":\"compact\"}",
+        "ctrlcenter:design": "{\"dark\":\"clay\",\"light\":\"outline\"}",
+        "ctrlcenter:favorites": "[\"immich\",\"plex\",\"gone-since\",\"sonarr\"]",
+        "ctrlcenter:font": "{\"dark\":\"lora\",\"light\":\"nunito\"}",
+        "ctrlcenter:heading": "{\"dark\":\"grotesk\",\"light\":\"body\"}",
+        "ctrlcenter:icons": "{\"dark\":{\"color\":\"accent\",\"shape\":\"circle\",\"size\":\"large\"},\"light\":\"none\"}",
+        "ctrlcenter:motion": "reduce",
+        "ctrlcenter:prefs": "{\"timezone\":\"Europe/Madrid\",\"timeFormat\":\"24h\",\"units\":\"metric\",\"greetingName\":\"Casey\",\"location\":{\"latitude\":40.4,\"longitude\":-3.7,\"label\":\"Madrid\",\"source\":\"manual\"}}",
+        "ctrlcenter:reading:feeds": "[\"news\"]",
+        "ctrlcenter:reading:look": "{\"began\":1798677114073,\"at\":1798677114073,\"since\":null,\"seen\":[],\"fresh\":[],\"feeds\":[]}",
+        "ctrlcenter:reading:read": "[\"https://news.example.com/1\",\"https://news.example.com/2\"]",
+        "ctrlcenter:scene": "{\"dark\":\"petals\",\"light\":\"waves\"}",
+        "ctrlcenter:scene-fx": "{\"dark\":{\"intensity\":70,\"motion\":\"calm\"},\"light\":\"none\"}",
+        "ctrlcenter:schedule": "off",
+        "ctrlcenter:sections": "{\"everything/ahead\":true,\"everything/media\":false}",
+        "ctrlcenter:signin-name": "sam",
+        "ctrlcenter:status": "{\"dark\":{\"up\":\"#34d399\",\"down\":\"#fb7185\",\"warning\":\"#fbbf24\",\"info\":\"#60a5fa\"},\"light\":\"none\"}",
+        "ctrlcenter:text-size": "large",
+        "ctrlcenter:theme": "system",
+        "ctrlcenter:theme-own-colors": "{\"ember\":{\"dark\":{\"background\":\"#16121f\",\"foreground\":\"#efeaf7\",\"accentFrom\":\"#c084fc\",\"accentTo\":\"#f472b6\"},\"light\":{\"background\":\"#f7f3ff\",\"foreground\":\"#241a33\",\"accentFrom\":\"#7c3aed\",\"accentTo\":\"#db2777\"}}}",
+        "ctrlcenter:themes": "[{\"id\":\"dusk\",\"name\":\"Dusk\",\"dark\":{\"background\":\"#16121f\",\"foreground\":\"#efeaf7\",\"accentFrom\":\"#c084fc\",\"accentTo\":\"#f472b6\"},\"light\":{\"background\":\"#f7f3ff\",\"foreground\":\"#241a33\",\"accentFrom\":\"#7c3aed\",\"accentTo\":\"#db2777\"},\"design\":\"clay\",\"scene\":\"petals\",\"font\":\"lora\",\"designLight\":\"outline\",\"sceneLight\":\"waves\",\"fontLight\":\"nunito\",\"tune\":{\"radius\":140,\"border\":60,\"blur\":80,\"shadow\":50,\"fill\":110,\"glow\":20},\"sceneFx\":{\"intensity\":70,\"motion\":\"calm\"},\"headingFont\":\"grotesk\",\"density\":\"compact\",\"status\":{\"up\":\"#34d399\",\"down\":\"#fb7185\",\"warning\":\"#fbbf24\",\"info\":\"#60a5fa\"},\"wallpaper\":{\"src\":\"/api/icons/wallpaper-lake-3c94d94e.png\",\"blur\":6,\"dim\":35,\"fit\":\"cover\"},\"typography\":{\"textSize\":\"large\",\"headingWeight\":\"bold\",\"headingSpacing\":\"wide\",\"headingCase\":\"smallcaps\",\"numberFont\":\"jetbrains\"},\"icons\":{\"color\":\"accent\",\"shape\":\"circle\",\"size\":\"large\"}}]",
+        "ctrlcenter:tune": "{\"dark\":{\"radius\":140,\"border\":60,\"blur\":80,\"shadow\":50,\"fill\":110,\"glow\":20},\"light\":\"none\"}",
+        "ctrlcenter:typography": "{\"dark\":{\"textSize\":\"large\",\"headingWeight\":\"bold\",\"headingSpacing\":\"wide\",\"headingCase\":\"smallcaps\",\"numberFont\":\"jetbrains\"},\"light\":\"none\"}",
+        "ctrlcenter:wallpaper": "{\"dark\":{\"src\":\"/api/icons/wallpaper-lake-3c94d94e.png\",\"blur\":6,\"dim\":35,\"fit\":\"cover\"},\"light\":{\"src\":\"\"}}",
+        "ctrlcenter:wallpaper-tone": "{\"/api/icons/wallpaper-lake-3c94d94e.png\":[\"#00ff007f\",\"#00ff007f\",\"#00ff007f\",\"#00ff007f\"]}"
+      },
+      "cookies": {}
+    },
+    "sam": {
+      "policy": "all",
+      "painted": {
+        "dark": {
+          "classes": [
+            "design-clay",
+            "font-lora",
+            "heading-grotesk",
+            "scene-petals"
+          ],
+          "attrs": {
+            "data-motion": "off",
+            "data-text-size": "large",
+            "data-heading-spacing": "wide",
+            "data-numbers": "jetbrains",
+            "data-icon-color": "accent",
+            "data-wallpaper": "on",
+            "data-theme-boot": "1"
+          },
+          "vars": {
+            "--background": "#16121f",
+            "--foreground": "#efeaf7",
+            "--fg": "#efeaf7",
+            "--ink-lift": "0.21",
+            "--lit-most": "0.35",
+            "--ink-lift-lit": "0.73",
+            "--ink-worth": "1.2",
+            "--accent-from": "#22d3ee",
+            "--accent-to": "#a3e635",
+            "--accent-fg": "#000000",
+            "--scene-from": "#22d3ee",
+            "--scene-to": "#a3e635",
+            "--tune-radius": "1.4",
+            "--tune-border": "0.6",
+            "--tune-blur": "0.8",
+            "--tune-shadow": "0.5",
+            "--tune-fill": "1.1",
+            "--tune-glow": "0.2",
+            "--scene-opacity": "0.7",
+            "--density": "1.15",
+            "--text-size": "1.15",
+            "--heading-weight": "700",
+            "--heading-spacing": "0.05em",
+            "--label-transform": "none",
+            "--label-caps": "small-caps",
+            "--label-size": "1.4",
+            "--font-numbers": "var(--font-jetbrains)",
+            "--icon-shaped": "1",
+            "--icon-radius": "50%",
+            "--icon-tone": "#efeaf7",
+            "--icon-tone-soft": "#9894a1",
+            "--icon-scale": "1.25",
+            "--status-up": "#34d399",
+            "--status-up-text": "#34d399",
+            "--status-down": "#fb7185",
+            "--status-down-text": "#fb7185",
+            "--status-warning": "#fbbf24",
+            "--status-warning-text": "#fbbf24",
+            "--status-info": "#60a5fa",
+            "--status-info-text": "#60a5fa",
+            "--status-warning-mark": "#fbbf24",
+            "--wallpaper-image": "url(\"/api/icons/wallpaper-lake-3c94d94e.png\")",
+            "--wallpaper-blur": "6px",
+            "--wallpaper-dim": "0.35",
+            "--wallpaper-size": "cover",
+            "--wallpaper-repeat": "no-repeat",
+            "--wall-lit": "0.331",
+            "--wall-lit-sharp": "0.331"
+          }
+        },
+        "light": {
+          "classes": [
+            "design-outline",
+            "font-nunito",
+            "scene-waves",
+            "theme-light"
+          ],
+          "attrs": {
+            "data-motion": "off",
+            "data-text-size": "large",
+            "data-theme-boot": "1"
+          },
+          "vars": {
+            "--background": "#f7f3ff",
+            "--foreground": "#241a33",
+            "--fg": "#241a33",
+            "--ink-lift": "0.41",
+            "--lit-most": "0.41",
+            "--ink-lift-lit": "0.75",
+            "--ink-worth": "1.07",
+            "--accent-from": "#7c3aed",
+            "--accent-to": "#db2777",
+            "--accent-fg": "#ffffff",
+            "--scene-from": "rgb(66, 4, 173)",
+            "--scene-to": "rgb(141, 14, 70)",
+            "--density": "0.85",
+            "--text-size": "1.15",
+            "--status-up-text": "#056c51",
+            "--status-down-text": "#bf000f",
+            "--status-warning-text": "#953d00",
+            "--status-info-text": "#03639c"
+          }
+        }
+      },
+      "opens": {
+        "headings": [
+          "Lab",
+          "Local news"
+        ],
+        "favorites": []
+      },
+      "storage": {
+        "ctrlcenter:accent": "{\"dark\":{\"from\":\"#22d3ee\",\"to\":\"#a3e635\"},\"light\":null}",
+        "ctrlcenter:account": "sam",
+        "ctrlcenter:activeTheme": "{\"dark\":{\"background\":\"#16121f\",\"foreground\":\"#efeaf7\",\"accentFrom\":\"#c084fc\",\"accentTo\":\"#f472b6\"},\"light\":{\"background\":\"#f7f3ff\",\"foreground\":\"#241a33\",\"accentFrom\":\"#7c3aed\",\"accentTo\":\"#db2777\"},\"names\":{\"dark\":\"Dusk\",\"light\":\"Dusk\"},\"from\":{\"dark\":\"saved:dusk\",\"light\":\"saved:dusk\"}}",
+        "ctrlcenter:dashboard": "{\"hiddenApps\":[\"seerr\"],\"hiddenGroups\":[\"infrastructure\"],\"start\":\"lab\",\"mine\":[\"news\",\"weather\",\"family\"]}",
+        "ctrlcenter:density": "{\"dark\":\"spacious\",\"light\":\"compact\"}",
+        "ctrlcenter:design": "{\"dark\":\"clay\",\"light\":\"outline\"}",
+        "ctrlcenter:favorites": "[\"immich\",\"plex\",\"gone-since\",\"sonarr\"]",
+        "ctrlcenter:font": "{\"dark\":\"lora\",\"light\":\"nunito\"}",
+        "ctrlcenter:heading": "{\"dark\":\"grotesk\",\"light\":\"body\"}",
+        "ctrlcenter:icons": "{\"dark\":{\"color\":\"accent\",\"shape\":\"circle\",\"size\":\"large\"},\"light\":\"none\"}",
+        "ctrlcenter:motion": "reduce",
+        "ctrlcenter:prefs": "{\"timezone\":\"Europe/Madrid\",\"timeFormat\":\"24h\",\"units\":\"metric\",\"location\":{\"latitude\":40.4,\"longitude\":-3.7,\"label\":\"Madrid\",\"source\":\"manual\"}}",
+        "ctrlcenter:reading:look": "{\"began\":1798677122097,\"at\":1798677122097,\"since\":null,\"seen\":[],\"fresh\":[],\"feeds\":[]}",
+        "ctrlcenter:scene": "{\"dark\":\"petals\",\"light\":\"waves\"}",
+        "ctrlcenter:scene-fx": "{\"dark\":{\"intensity\":70,\"motion\":\"calm\"},\"light\":\"none\"}",
+        "ctrlcenter:schedule": "off",
+        "ctrlcenter:status": "{\"dark\":{\"up\":\"#34d399\",\"down\":\"#fb7185\",\"warning\":\"#fbbf24\",\"info\":\"#60a5fa\"},\"light\":\"none\"}",
+        "ctrlcenter:text-size": "large",
+        "ctrlcenter:theme": "system",
+        "ctrlcenter:themes": "[{\"id\":\"dusk\",\"name\":\"Dusk\",\"dark\":{\"background\":\"#16121f\",\"foreground\":\"#efeaf7\",\"accentFrom\":\"#c084fc\",\"accentTo\":\"#f472b6\"},\"light\":{\"background\":\"#f7f3ff\",\"foreground\":\"#241a33\",\"accentFrom\":\"#7c3aed\",\"accentTo\":\"#db2777\"},\"design\":\"clay\",\"scene\":\"petals\",\"font\":\"lora\",\"designLight\":\"outline\",\"sceneLight\":\"waves\",\"fontLight\":\"nunito\",\"tune\":{\"radius\":140,\"border\":60,\"blur\":80,\"shadow\":50,\"fill\":110,\"glow\":20},\"sceneFx\":{\"intensity\":70,\"motion\":\"calm\"},\"headingFont\":\"grotesk\",\"density\":\"compact\",\"status\":{\"up\":\"#34d399\",\"down\":\"#fb7185\",\"warning\":\"#fbbf24\",\"info\":\"#60a5fa\"},\"wallpaper\":{\"src\":\"/api/icons/wallpaper-lake-3c94d94e.png\",\"blur\":6,\"dim\":35,\"fit\":\"cover\"},\"typography\":{\"textSize\":\"large\",\"headingWeight\":\"bold\",\"headingSpacing\":\"wide\",\"headingCase\":\"smallcaps\",\"numberFont\":\"jetbrains\"},\"icons\":{\"color\":\"accent\",\"shape\":\"circle\",\"size\":\"large\"}}]",
+        "ctrlcenter:tune": "{\"dark\":{\"radius\":140,\"border\":60,\"blur\":80,\"shadow\":50,\"fill\":110,\"glow\":20},\"light\":\"none\"}",
+        "ctrlcenter:typography": "{\"dark\":{\"textSize\":\"large\",\"headingWeight\":\"bold\",\"headingSpacing\":\"wide\",\"headingCase\":\"smallcaps\",\"numberFont\":\"jetbrains\"},\"light\":\"none\"}",
+        "ctrlcenter:visitor": "{}",
+        "ctrlcenter:wallpaper": "{\"dark\":{\"src\":\"/api/icons/wallpaper-lake-3c94d94e.png\",\"blur\":6,\"dim\":35,\"fit\":\"cover\"},\"light\":{\"src\":\"\"}}",
+        "ctrlcenter:wallpaper-tone": "{\"/api/icons/wallpaper-lake-3c94d94e.png\":[\"#00ff007f\",\"#00ff007f\",\"#00ff007f\",\"#00ff007f\"]}"
+      },
+      "cookies": {}
+    },
+    "own": {
+      "policy": "all",
+      "painted": {
+        "dark": {
+          "classes": [
+            "design-soft",
+            "font-nunito",
+            "heading-grotesk",
+            "scene-dots",
+            "theme-light"
+          ],
+          "attrs": {
+            "data-motion": "off",
+            "data-text-size": "small",
+            "data-heading-spacing": "wide",
+            "data-label-case": "normal",
+            "data-numbers": "jetbrains",
+            "data-icon-color": "mono",
+            "data-wallpaper": "on",
+            "data-theme-boot": "1"
+          },
+          "vars": {
+            "--background": "#fff8f0",
+            "--foreground": "#2b2118",
+            "--fg": "#2b2118",
+            "--ink-lift": "0.42",
+            "--lit-most": "0.44",
+            "--ink-lift-lit": "0.75",
+            "--ink-worth": "1.13",
+            "--accent-from": "#c2410c",
+            "--accent-to": "#b45309",
+            "--accent-fg": "#ffffff",
+            "--scene-from": "rgb(124, 36, 0)",
+            "--scene-to": "rgb(113, 49, 0)",
+            "--tune-radius": "0.6",
+            "--tune-border": "1.2",
+            "--tune-blur": "0.6",
+            "--tune-shadow": "1.4",
+            "--tune-fill": "0.9",
+            "--tune-glow": "0.4",
+            "--scene-opacity": "0.4",
+            "--density": "1.15",
+            "--text-size": "0.9",
+            "--heading-weight": "700",
+            "--heading-spacing": "0.05em",
+            "--label-transform": "none",
+            "--font-numbers": "var(--font-jetbrains)",
+            "--icon-shaped": "1",
+            "--icon-radius": "20%",
+            "--icon-tone": "#2b2118",
+            "--icon-tone-soft": "#756c64",
+            "--icon-scale": "1.25",
+            "--status-up": "#15803d",
+            "--status-up-text": "#197037",
+            "--status-down": "#ef4444",
+            "--status-down-text": "#ae3835",
+            "--status-warning": "#f59e0b",
+            "--status-warning-text": "#845812",
+            "--status-info": "#38bdf8",
+            "--status-info-text": "#31677d",
+            "--status-warning-mark": "#f59e0b",
+            "--wallpaper-image": "url(\"https://pictures.example.com/lake.jpg\")",
+            "--wallpaper-blur": "4px",
+            "--wallpaper-dim": "0.1",
+            "--wallpaper-size": "auto",
+            "--wallpaper-repeat": "repeat",
+            "--wall-lit": "1.138",
+            "--wall-lit-sharp": "1.138"
+          }
+        },
+        "light": {
+          "classes": [
+            "design-soft",
+            "font-nunito",
+            "heading-grotesk",
+            "scene-dots",
+            "theme-light"
+          ],
+          "attrs": {
+            "data-motion": "off",
+            "data-text-size": "small",
+            "data-heading-spacing": "wide",
+            "data-label-case": "normal",
+            "data-numbers": "jetbrains",
+            "data-icon-color": "mono",
+            "data-wallpaper": "on",
+            "data-theme-boot": "1"
+          },
+          "vars": {
+            "--background": "#fff8f0",
+            "--foreground": "#2b2118",
+            "--fg": "#2b2118",
+            "--ink-lift": "0.42",
+            "--lit-most": "0.44",
+            "--ink-lift-lit": "0.75",
+            "--ink-worth": "1.13",
+            "--accent-from": "#c2410c",
+            "--accent-to": "#b45309",
+            "--accent-fg": "#ffffff",
+            "--scene-from": "rgb(124, 36, 0)",
+            "--scene-to": "rgb(113, 49, 0)",
+            "--tune-radius": "0.6",
+            "--tune-border": "1.2",
+            "--tune-blur": "0.6",
+            "--tune-shadow": "1.4",
+            "--tune-fill": "0.9",
+            "--tune-glow": "0.4",
+            "--scene-opacity": "0.4",
+            "--density": "1.15",
+            "--text-size": "0.9",
+            "--heading-weight": "700",
+            "--heading-spacing": "0.05em",
+            "--label-transform": "none",
+            "--font-numbers": "var(--font-jetbrains)",
+            "--icon-shaped": "1",
+            "--icon-radius": "20%",
+            "--icon-tone": "#2b2118",
+            "--icon-tone-soft": "#756c64",
+            "--icon-scale": "1.25",
+            "--status-up": "#15803d",
+            "--status-up-text": "#197037",
+            "--status-down": "#ef4444",
+            "--status-down-text": "#ae3835",
+            "--status-warning": "#f59e0b",
+            "--status-warning-text": "#845812",
+            "--status-info": "#38bdf8",
+            "--status-info-text": "#31677d",
+            "--status-warning-mark": "#f59e0b",
+            "--wallpaper-image": "url(\"https://pictures.example.com/lake.jpg\")",
+            "--wallpaper-blur": "4px",
+            "--wallpaper-dim": "0.1",
+            "--wallpaper-size": "auto",
+            "--wallpaper-repeat": "repeat",
+            "--wall-lit": "1.138",
+            "--wall-lit-sharp": "1.138"
+          }
+        }
+      },
+      "opens": {
+        "headings": [
+          "Lab",
+          "Local news"
+        ],
+        "favorites": []
+      },
+      "storage": {
+        "ctrlcenter:account": "sam",
+        "ctrlcenter:dashboard": "{\"hiddenApps\":[\"seerr\"],\"hiddenGroups\":[\"infrastructure\"],\"start\":\"lab\",\"mine\":[\"news\",\"weather\",\"family\"]}",
+        "ctrlcenter:favorites": "[\"immich\",\"plex\",\"gone-since\",\"sonarr\"]",
+        "ctrlcenter:prefs": "{\"timezone\":\"Europe/London\",\"units\":\"imperial\"}",
+        "ctrlcenter:prefs-own": "sam",
+        "ctrlcenter:reading:look": "{\"began\":1798677130254,\"at\":1798677130254,\"since\":null,\"seen\":[],\"fresh\":[],\"feeds\":[]}",
+        "ctrlcenter:theme": "light",
+        "ctrlcenter:visitor": "{}"
+      },
+      "cookies": {
+        "ctrlcenter_own_prefs": "%7B%22for%22%3A%223%3A377hty%22%2C%22prefs%22%3A%7B%22timezone%22%3A%22Europe%2FLondon%22%2C%22units%22%3A%22imperial%22%7D%7D"
+      }
+    },
+    "picker": {
+      "policy": "packs",
+      "painted": {
+        "dark": {
+          "classes": [
+            "design-soft",
+            "font-lora",
+            "heading-grotesk",
+            "scene-waves"
+          ],
+          "attrs": {
+            "data-motion": "off",
+            "data-text-size": "large",
+            "data-heading-spacing": "wide",
+            "data-label-case": "normal",
+            "data-numbers": "jetbrains",
+            "data-icon-color": "mono",
+            "data-theme-boot": "1"
+          },
+          "vars": {
+            "--background": "#04110f",
+            "--foreground": "#dceee9",
+            "--fg": "#dceee9",
+            "--ink-lift": "0.2",
+            "--lit-most": "0.4",
+            "--ink-lift-lit": "0.74",
+            "--ink-worth": "1.27",
+            "--accent-from": "#2dd4bf",
+            "--accent-to": "#38bdf8",
+            "--accent-fg": "#000000",
+            "--scene-from": "#2dd4bf",
+            "--scene-to": "#38bdf8",
+            "--density": "0.85",
+            "--text-size": "1.15",
+            "--heading-weight": "700",
+            "--heading-spacing": "0.05em",
+            "--label-transform": "none",
+            "--font-numbers": "var(--font-jetbrains)",
+            "--icon-shaped": "1",
+            "--icon-radius": "20%",
+            "--icon-tone": "#dceee9",
+            "--icon-tone-soft": "#849491",
+            "--icon-scale": "1.25",
+            "--status-up-text": "#00d294",
+            "--status-down-text": "#ff6568",
+            "--status-warning-text": "#fcbb00",
+            "--status-info-text": "#00bcfe"
+          }
+        },
+        "light": {
+          "classes": [
+            "design-soft",
+            "font-nunito",
+            "heading-lora",
+            "scene-none",
+            "theme-light"
+          ],
+          "attrs": {
+            "data-motion": "off",
+            "data-text-size": "large",
+            "data-icon-color": "mono",
+            "data-wallpaper": "on",
+            "data-theme-boot": "1"
+          },
+          "vars": {
+            "--background": "#fff8f0",
+            "--foreground": "#2b2118",
+            "--fg": "#2b2118",
+            "--ink-lift": "0.42",
+            "--lit-most": "0.44",
+            "--ink-lift-lit": "0.75",
+            "--ink-worth": "1.13",
+            "--accent-from": "#c2410c",
+            "--accent-to": "#b45309",
+            "--accent-fg": "#ffffff",
+            "--scene-from": "rgb(124, 36, 0)",
+            "--scene-to": "rgb(113, 49, 0)",
+            "--tune-radius": "0.8",
+            "--tune-border": "1.2",
+            "--tune-blur": "0.6",
+            "--tune-shadow": "1.4",
+            "--tune-fill": "0.9",
+            "--tune-glow": "0.4",
+            "--density": "1.15",
+            "--text-size": "1.15",
+            "--label-transform": "none",
+            "--label-caps": "small-caps",
+            "--label-size": "1.4",
+            "--icon-shaped": "1",
+            "--icon-radius": "20%",
+            "--icon-tone": "#2b2118",
+            "--icon-tone-soft": "#756c64",
+            "--icon-scale": "1.25",
+            "--status-up": "#22c55e",
+            "--status-up-text": "#276e39",
+            "--status-down": "#ef4444",
+            "--status-down-text": "#ae3835",
+            "--status-warning": "#f59e0b",
+            "--status-warning-text": "#845812",
+            "--status-info": "#38bdf8",
+            "--status-info-text": "#31677d",
+            "--status-warning-mark": "#f59e0b",
+            "--wallpaper-image": "url(\"https://pictures.example.com/lake.jpg\")",
+            "--wallpaper-blur": "0px",
+            "--wallpaper-dim": "0.3",
+            "--wallpaper-size": "cover",
+            "--wallpaper-repeat": "no-repeat",
+            "--wall-lit": "0.887",
+            "--wall-lit-sharp": "0.887"
+          }
+        }
+      },
+      "opens": {
+        "headings": [
+          "Good night, Casey!",
+          "Favorites",
+          "Media",
+          "Infrastructure",
+          "This week",
+          "Coming up",
+          "World clocks",
+          "Files & home",
+          "Bookmarks",
+          "Reading",
+          "Tools"
+        ],
+        "favorites": [
+          "plex",
+          "sonarr"
+        ]
+      },
+      "storage": {
+        "ctrlcenter:accent": "{\"dark\":{\"from\":\"#22d3ee\",\"to\":\"#a3e635\"},\"light\":null}",
+        "ctrlcenter:activeTheme": "{\"dark\":{\"background\":\"#16121f\",\"foreground\":\"#efeaf7\",\"accentFrom\":\"#c084fc\",\"accentTo\":\"#f472b6\"},\"light\":{\"background\":\"#f7f3ff\",\"foreground\":\"#241a33\",\"accentFrom\":\"#7c3aed\",\"accentTo\":\"#db2777\"},\"names\":{\"dark\":\"Dusk\",\"light\":\"Dusk\"},\"from\":{\"dark\":\"saved:dusk\",\"light\":\"saved:dusk\"}}",
+        "ctrlcenter:announcement": "Movie night on **Friday**",
+        "ctrlcenter:calendar": "{\"view\":\"month\",\"hidden\":[\"family\"]}",
+        "ctrlcenter:dashboard": "{\"hiddenApps\":[\"seerr\"],\"hiddenGroups\":[\"infrastructure\"],\"start\":\"lab\",\"mine\":[\"news\",\"weather\",\"family\"]}",
+        "ctrlcenter:density": "{\"dark\":\"spacious\",\"light\":\"compact\"}",
+        "ctrlcenter:design": "{\"dark\":\"clay\",\"light\":\"outline\"}",
+        "ctrlcenter:favorites": "[\"immich\",\"plex\",\"gone-since\",\"sonarr\"]",
+        "ctrlcenter:font": "{\"dark\":\"lora\",\"light\":\"nunito\"}",
+        "ctrlcenter:heading": "{\"dark\":\"grotesk\",\"light\":\"body\"}",
+        "ctrlcenter:icons": "{\"dark\":{\"color\":\"accent\",\"shape\":\"circle\",\"size\":\"large\"},\"light\":\"none\"}",
+        "ctrlcenter:motion": "reduce",
+        "ctrlcenter:pack": "{\"dark\":\"Tide\",\"light\":\"ember\"}",
+        "ctrlcenter:prefs": "{\"timezone\":\"Europe/Madrid\",\"timeFormat\":\"24h\",\"units\":\"metric\",\"greetingName\":\"Casey\",\"location\":{\"latitude\":40.4,\"longitude\":-3.7,\"label\":\"Madrid\",\"source\":\"manual\"}}",
+        "ctrlcenter:reading:feeds": "[\"news\"]",
+        "ctrlcenter:reading:look": "{\"began\":1798677138746,\"at\":1798677138746,\"since\":null,\"seen\":[],\"fresh\":[],\"feeds\":[]}",
+        "ctrlcenter:reading:read": "[\"https://news.example.com/1\",\"https://news.example.com/2\"]",
+        "ctrlcenter:scene": "{\"dark\":\"petals\",\"light\":\"waves\"}",
+        "ctrlcenter:scene-fx": "{\"dark\":{\"intensity\":70,\"motion\":\"calm\"},\"light\":\"none\"}",
+        "ctrlcenter:schedule": "off",
+        "ctrlcenter:sections": "{\"everything/ahead\":true,\"everything/media\":false}",
+        "ctrlcenter:signin-name": "sam",
+        "ctrlcenter:status": "{\"dark\":{\"up\":\"#34d399\",\"down\":\"#fb7185\",\"warning\":\"#fbbf24\",\"info\":\"#60a5fa\"},\"light\":\"none\"}",
+        "ctrlcenter:text-size": "large",
+        "ctrlcenter:theme": "system",
+        "ctrlcenter:theme-own-colors": "{\"ember\":{\"dark\":{\"background\":\"#16121f\",\"foreground\":\"#efeaf7\",\"accentFrom\":\"#c084fc\",\"accentTo\":\"#f472b6\"},\"light\":{\"background\":\"#f7f3ff\",\"foreground\":\"#241a33\",\"accentFrom\":\"#7c3aed\",\"accentTo\":\"#db2777\"}}}",
+        "ctrlcenter:themes": "[{\"id\":\"dusk\",\"name\":\"Dusk\",\"dark\":{\"background\":\"#16121f\",\"foreground\":\"#efeaf7\",\"accentFrom\":\"#c084fc\",\"accentTo\":\"#f472b6\"},\"light\":{\"background\":\"#f7f3ff\",\"foreground\":\"#241a33\",\"accentFrom\":\"#7c3aed\",\"accentTo\":\"#db2777\"},\"design\":\"clay\",\"scene\":\"petals\",\"font\":\"lora\",\"designLight\":\"outline\",\"sceneLight\":\"waves\",\"fontLight\":\"nunito\",\"tune\":{\"radius\":140,\"border\":60,\"blur\":80,\"shadow\":50,\"fill\":110,\"glow\":20},\"sceneFx\":{\"intensity\":70,\"motion\":\"calm\"},\"headingFont\":\"grotesk\",\"density\":\"compact\",\"status\":{\"up\":\"#34d399\",\"down\":\"#fb7185\",\"warning\":\"#fbbf24\",\"info\":\"#60a5fa\"},\"wallpaper\":{\"src\":\"/api/icons/wallpaper-lake-3c94d94e.png\",\"blur\":6,\"dim\":35,\"fit\":\"cover\"},\"typography\":{\"textSize\":\"large\",\"headingWeight\":\"bold\",\"headingSpacing\":\"wide\",\"headingCase\":\"smallcaps\",\"numberFont\":\"jetbrains\"},\"icons\":{\"color\":\"accent\",\"shape\":\"circle\",\"size\":\"large\"}}]",
+        "ctrlcenter:tune": "{\"dark\":{\"radius\":140,\"border\":60,\"blur\":80,\"shadow\":50,\"fill\":110,\"glow\":20},\"light\":\"none\"}",
+        "ctrlcenter:typography": "{\"dark\":{\"textSize\":\"large\",\"headingWeight\":\"bold\",\"headingSpacing\":\"wide\",\"headingCase\":\"smallcaps\",\"numberFont\":\"jetbrains\"},\"light\":\"none\"}",
+        "ctrlcenter:wallpaper": "{\"dark\":{\"src\":\"/api/icons/wallpaper-lake-3c94d94e.png\",\"blur\":6,\"dim\":35,\"fit\":\"cover\"},\"light\":{\"src\":\"\"}}"
+      },
+      "cookies": {}
+    }
+  },
+  "outages": {
+    "plex": [
+      {
+        "startMs": 1798599600000,
+        "endMs": 1798603200000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true,
+        "note": "The power went, and the router with it"
+      },
+      {
+        "startMs": 1798567200000,
+        "endMs": 1798570800000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true,
+        "note": "The power went"
+      },
+      {
+        "startMs": 1798466400000,
+        "endMs": 1798470000000,
+        "downMs": 3600000,
+        "exact": false
+      }
+    ],
+    "jellyfin": [
+      {
+        "startMs": 1798596000000,
+        "endMs": 1798599600000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true
+      },
+      {
+        "startMs": 1798563600000,
+        "endMs": 1798567200000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true,
+        "note": "The power went"
+      },
+      {
+        "startMs": 1798462800000,
+        "endMs": 1798466400000,
+        "downMs": 3600000,
+        "exact": false
+      }
+    ],
+    "immich": [
+      {
+        "startMs": 1798592400000,
+        "endMs": 1798596000000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true
+      },
+      {
+        "startMs": 1798560000000,
+        "endMs": 1798563600000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true,
+        "note": "The power went"
+      },
+      {
+        "startMs": 1798459200000,
+        "endMs": 1798462800000,
+        "downMs": 3600000,
+        "exact": false
+      }
+    ],
+    "seerr": [],
+    "sonarr": [],
+    "radarr": [],
+    "proxmox": [],
+    "portainer": [],
+    "home-assistant": [],
+    "grafana": [],
+    "pi-hole": [],
+    "tailscale": [],
+    "nextcloud": [],
+    "mealie": [],
+    "vaultwarden": [],
+    "paperless": [],
+    "old-nas": [
+      {
+        "startMs": 1798677104428,
+        "endMs": null,
+        "downMs": 307715,
+        "exact": true,
+        "reason": "Connection refused"
+      }
+    ],
+    "tablet": [],
+    "mail-relay": [
+      {
+        "startMs": 1798677104428,
+        "endMs": null,
+        "downMs": 307734,
+        "exact": true,
+        "reason": "Connection refused"
+      }
+    ],
+    "front-page": [
+      {
+        "startMs": 1798677104428,
+        "endMs": null,
+        "downMs": 307740,
+        "exact": true,
+        "reason": "Keyword not found"
+      }
+    ],
+    "power-now": [
+      {
+        "startMs": 1798677104428,
+        "endMs": null,
+        "downMs": 307746,
+        "exact": true,
+        "reason": "Name not found"
+      }
+    ],
+    "home-dns": [
+      {
+        "startMs": 1798677104428,
+        "endMs": null,
+        "downMs": 307750,
+        "exact": true,
+        "reason": "Connection refused"
+      }
+    ],
+    "certificate": [],
+    "nightly-backup": []
+  },
+  "history": {
+    "buckets": 240,
+    "readings": 25,
+    "down_since": 5,
+    "outages": 6,
+    "meta": 2,
+    "checked_as": 24,
+    "check_changes": 0,
+    "push_calls": 1
+  }
+}

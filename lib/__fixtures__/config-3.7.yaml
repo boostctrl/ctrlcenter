@@ -1,0 +1,1596 @@
+schemaVersion: 3
+settings:
+  title: The Willows
+  favicon: home-assistant
+  timezone: America/Chicago
+  siteUrl: https://home.example.com
+  theme:
+    mode: dark
+    design: paper
+    scene: rays
+    font: lora
+    designLight: soft
+    sceneLight: dots
+    fontLight: nunito
+    accentFrom: '#ff7a59'
+    accentTo: '#ffd166'
+    accentFromLight: '#c2410c'
+    accentToLight: '#b45309'
+    background: '#101820'
+    foreground: '#f2f2f2'
+    backgroundLight: '#fff8f0'
+    foregroundLight: '#2b2118'
+    tune:
+      radius: 80
+      border: 120
+      blur: 60
+      shadow: 140
+      fill: 90
+      glow: 40
+    tuneLight:
+      radius: 60
+      border: 120
+      blur: 60
+      shadow: 140
+      fill: 90
+      glow: 40
+    sceneIntensity: 60
+    sceneMotion: calm
+    sceneIntensityLight: 40
+    sceneMotionLight: 'off'
+    headingFont: grotesk
+    density: compact
+    densityLight: spacious
+    status:
+      up: '#22c55e'
+      down: '#ef4444'
+      warning: '#f59e0b'
+      info: '#38bdf8'
+    statusLight:
+      up: '#15803d'
+      down: '#ef4444'
+      warning: '#f59e0b'
+      info: '#38bdf8'
+    wallpaper:
+      src: https://pictures.example.com/lake.jpg
+      blur: 4
+      dim: 30
+      fit: cover
+    wallpaperLight:
+      src: https://pictures.example.com/lake.jpg
+      blur: 4
+      dim: 10
+      fit: tile
+  visitorTheming: packs
+  themeSchedule:
+    enabled: false
+    mode: fixed
+    day: Daylight
+    night: Ember
+    dayStart: '08:00'
+    nightStart: '20:00'
+    dayMode: light
+    nightMode: dark
+  statusChecks: true
+  statusInterval: 60
+  statusDefaultRange: d30
+  search:
+    engine: custom
+    customUrl: https://search.example.com/?q=%s
+    bangs:
+      - key: w
+        url: https://en.wikipedia.org/w/index.php?search=%s
+      - key: gh
+        url: https://github.com/search?q=%s
+    field: false
+  siteBar:
+    backdrop: toolbar
+    searchAlign: center
+  integrationOrder:
+    - radarr
+    - sonarr
+  mcp:
+    enabled: true
+  weather:
+    enabled: true
+    latitude: 41.8781
+    longitude: -87.6298
+    place: Chicago
+    units: imperial
+    ipLocation: false
+  alerts:
+    enabled: true
+    confirmations: 1
+    channels:
+      - id: chat
+        type: webhook
+        name: Household chat
+        enabled: true
+        onDown: true
+        onRecovery: true
+        onWarning: true
+        onWebhooks: true
+        onSecurity: true
+        apps: []
+        format: discord
+        url: enc:v1:sWEFXDVeHrAyZPTBbtXE7gpa1XIn8GtxPC_Uc2OjjsNmW-qAr-cyEFNDr38_VwtkhnhXvZ0KyA
+        token: ''
+        chatId: ''
+        userKey: ''
+        rich: false
+        tmdbLink: false
+        smtp:
+          host: ''
+          port: 587
+          secure: false
+          user: ''
+          pass: ''
+          from: ''
+          to: ''
+          subject: ''
+        quiet:
+          enabled: false
+          start: '23:00'
+          end: '07:00'
+          hold:
+            - warnings
+            - webhooks
+          drop: false
+      - id: phone
+        type: webhook
+        name: Phone
+        enabled: true
+        onDown: true
+        onRecovery: true
+        onWarning: false
+        onWebhooks: true
+        onSecurity: true
+        apps:
+          - plex
+          - old-nas
+        format: ntfy
+        url: enc:v1:lKpOkO6iZ0rBoZic3yR9XL8hb4VhFX1K_zQSaUTFdQ61mP7KiLQ7-CSItNhH6GQjDUy2fjJz7xY-
+        token: enc:v1:gnjVmLnBoAGdnIYatJn5YMGPRmy6gUO4W8CZ6zhkRWVUFT7ZSqW69PpYd-0uxw
+        chatId: ''
+        userKey: ''
+        rich: true
+        tmdbLink: true
+        smtp:
+          host: ''
+          port: 587
+          secure: false
+          user: ''
+          pass: ''
+          from: ''
+          to: ''
+          subject: ''
+        quiet:
+          enabled: true
+          start: '22:30'
+          end: '06:45'
+          hold:
+            - warnings
+            - webhooks
+            - security
+          drop: true
+      - id: mail
+        type: email
+        name: Mail
+        enabled: true
+        onDown: true
+        onRecovery: true
+        onWarning: true
+        onWebhooks: false
+        onSecurity: true
+        apps: []
+        format: generic
+        url: ''
+        token: ''
+        chatId: ''
+        userKey: ''
+        rich: true
+        tmdbLink: false
+        smtp:
+          host: 127.0.0.1
+          port: 39509
+          secure: false
+          user: house
+          pass: enc:v1:mPMtdZSX9OFY7TgASlAXylOwCEtd98fMISPOiKuFu1aNNxhTlMEhBVtzm9SNeiSKZQ
+          from: home@example.com
+          to: sam@example.com
+          subject: The Willows
+        quiet:
+          enabled: false
+          start: '23:00'
+          end: '07:00'
+          hold:
+            - warnings
+            - webhooks
+          drop: false
+      - id: telegram
+        type: telegram
+        name: Telegram
+        enabled: false
+        onDown: true
+        onRecovery: true
+        onWarning: true
+        onWebhooks: true
+        onSecurity: true
+        apps: []
+        format: generic
+        url: ''
+        token: enc:v1:VzF4h6_VVPgQp_5EkK7uHqxvFvYThW7WSKFvdAJQs3d2jhxg1WCI60i2oYB3u-INHmo
+        chatId: '1000'
+        userKey: ''
+        rich: true
+        tmdbLink: false
+        smtp:
+          host: ''
+          port: 587
+          secure: false
+          user: ''
+          pass: ''
+          from: ''
+          to: ''
+          subject: ''
+        quiet:
+          enabled: false
+          start: '23:00'
+          end: '07:00'
+          hold:
+            - warnings
+            - webhooks
+          drop: false
+      - id: gotify
+        type: gotify
+        name: Gotify
+        enabled: false
+        onDown: true
+        onRecovery: true
+        onWarning: true
+        onWebhooks: true
+        onSecurity: false
+        apps: []
+        format: generic
+        url: enc:v1:AKjA7FO5bZwgj5mvFkHo2ulcflgVoAoqRmFeNk1h2UnP_v-2ni1ES5kiSD6OiRChfd2uMQs2
+        token: enc:v1:jdPEWIC7Z8WEd3uG00VgVC_7-w6NL64sQnIyrqsO30HMtZDOJtGprdBjcsnvtJt8
+        chatId: ''
+        userKey: ''
+        rich: true
+        tmdbLink: false
+        smtp:
+          host: ''
+          port: 587
+          secure: false
+          user: ''
+          pass: ''
+          from: ''
+          to: ''
+          subject: ''
+        quiet:
+          enabled: false
+          start: '23:00'
+          end: '07:00'
+          hold:
+            - warnings
+            - webhooks
+          drop: false
+      - id: pushover
+        type: pushover
+        name: Pushover
+        enabled: false
+        onDown: true
+        onRecovery: true
+        onWarning: true
+        onWebhooks: true
+        onSecurity: true
+        apps: []
+        format: generic
+        url: ''
+        token: enc:v1:s4xV9bfPDQmTXnFScs2o1I-Vw_7dUdF0aL_4mQ-GLV2AinIMJmUn6_D_K_DkyUMBUpg
+        chatId: ''
+        userKey: enc:v1:4RW9-oR9aaz7JLut8DOrV3hFGsnnr3HpWVN9QmhyRu5GEC4mFKjA5BpT0SI
+        rich: true
+        tmdbLink: false
+        smtp:
+          host: ''
+          port: 587
+          secure: false
+          user: ''
+          pass: ''
+          from: ''
+          to: ''
+          subject: ''
+        quiet:
+          enabled: false
+          start: '23:00'
+          end: '07:00'
+          hold:
+            - warnings
+            - webhooks
+          drop: false
+      - id: apprise
+        type: apprise
+        name: Apprise
+        enabled: false
+        onDown: true
+        onRecovery: false
+        onWarning: true
+        onWebhooks: true
+        onSecurity: true
+        apps: []
+        format: generic
+        url: enc:v1:3qL9RKK4JFCONluQDuaoTfs95J63efSKSIWObKyMMUzjrYG4eaW7-m-ZQkktrHWVJHt7bM1Mtu2AKrD086pqv3O37Q
+        token: ''
+        chatId: ''
+        userKey: ''
+        rich: true
+        tmdbLink: false
+        smtp:
+          host: ''
+          port: 587
+          secure: false
+          user: ''
+          pass: ''
+          from: ''
+          to: ''
+          subject: ''
+        quiet:
+          enabled: false
+          start: '23:00'
+          end: '07:00'
+          hold:
+            - warnings
+            - webhooks
+          drop: false
+    members:
+      enabled: true
+      emailChannel: mail
+  announcement:
+    enabled: true
+    message: Movie night on **Friday**
+    tone: accent
+    dismissible: true
+  statusAnnouncements:
+    - id: router-swap
+      title: Router swap
+      body: The Wi-Fi is down for an hour.
+      kind: maintenance
+      startsAt: '2027-06-01T03:00:00.000Z'
+      endsAt: '2027-06-01T04:00:00.000Z'
+      apps:
+        - plex
+  webhooks:
+    enabled: true
+    digestSeconds: 300
+    digestScope: app
+    poster: false
+    facts: false
+    synopsis: false
+    subjectPrefix: The Willows
+    sonarr:
+      enabled: false
+      token: ''
+      url: ''
+    radarr:
+      enabled: false
+      token: ''
+      url: ''
+    seerr:
+      enabled: false
+      token: ''
+      url: ''
+    buttons:
+      - id: lights
+        name: Lights out
+        method: POST
+        url: enc:v1:rD9pn3ti4VWZXlOzj7_LDFrIOKWXEzqDDP-6-xGj_567xsKOKf6PDR5YRlfwC5fOVvrQee84sVG0vA
+        body: '{}'
+        confirm: true
+  settingsButton: false
+  layout:
+    scale: 95
+    gap: 20
+    topGap: 40
+  setupComplete: true
+  signIn:
+    oidc:
+      enabled: true
+      label: House sign-in
+      issuer: https://id.example.com
+      clientId: made-up-client
+      clientSecret: enc:v1:wrTOAC1eucp0yFLCbqdc0-m6DwNoCZ9RGSE5oVBFOq1ViQrAwpmcp9aGiTIV_5-OOg
+      scopes: openid profile groups
+      usernameClaim: preferred_username
+      groupsClaim: groups
+      createAccounts: true
+      enforcesTwoFactor: true
+      endProviderSession: true
+      freshConfirmation: false
+    forwardAuth:
+      enabled: false
+      userHeader: Remote-User
+      groupsHeader: Remote-Groups
+      proxies:
+        - 192.0.2.0/24
+      createAccounts: true
+      enforcesTwoFactor: true
+      logoutUrl: https://id.example.com/logout
+boards:
+  - id: home
+    name: Home
+    visibility: public
+    layout:
+      sections:
+        - widget: greeting
+          span: 16
+        - widget: headerCard
+          span: 8
+        - widget: favorites
+          span: 24
+        - widget: media
+          span: 12
+        - widget: infrastructure
+          span: 12
+        - widget: this-week
+          span: 8
+        - widget: countdown
+          span: 8
+        - widget: clocks
+          span: 8
+        - widget: files
+          span: 24
+        - widget: bookmarks
+          span: 24
+  - id: everything
+    name: Everything
+    visibility: public
+    icon: grafana
+    theme: ember
+    layout:
+      sections:
+        - widget: clock
+          span: 8
+          hidden: true
+        - widget: weather
+          span: 8
+          height: 300
+          space:
+            top: 8
+            right: 4
+            bottom: 12
+            left: 4
+        - widget: status
+          span: 8
+        - widget: family
+          span: 8
+        - widget: chores
+          span: 8
+        - widget: news
+          span: 8
+        - widget: dates
+          span: 8
+        - widget: zones
+          span: 8
+        - widget: server
+          span: 8
+        - widget: sonarr-tile
+          span: 8
+        - widget: power
+          span: 8
+        - widget: jobs
+          span: 8
+        - widget: video
+          span: 8
+          cards: 3
+          hideLabel: true
+        - widget: links
+          span: 8
+  - id: server-room
+    name: Server room
+    visibility: private
+    layout:
+      sections:
+        - widget: server
+          span: 12
+        - widget: jobs
+          span: 12
+  - id: lab
+    name: Lab
+    visibility: private
+    audience:
+      users:
+        - sam
+      groups:
+        - kids
+    layout:
+      sections:
+        - widget: news
+          span: 12
+  - id: kitchen
+    name: Kitchen
+    visibility: private
+    audience:
+      members: true
+    kiosk: ambient
+    layout:
+      sections:
+        - widget: clock
+          span: 12
+        - widget: family
+          span: 12
+widgets:
+  - id: greeting
+    type: greeting
+  - id: headerCard
+    type: headerCard
+    showClock: true
+  - id: favorites
+    type: favorites
+  - id: media
+    type: apps
+    title: Media
+    filter:
+      group: media
+      tag: ''
+      private: any
+  - id: infrastructure
+    type: apps
+    title: Infrastructure
+    filter:
+      group: infrastructure
+      tag: ''
+      private: any
+  - id: this-week
+    type: notes
+    title: This week
+    content: |-
+      - Rotate the backup drive on **Friday**
+      - Renew the wildcard certificate
+      - Try the new Alpine theme on the kitchen tablet
+  - id: countdown
+    type: countdown
+    title: Coming up
+    items:
+      - label: School holidays
+        date: '2027-06-18'
+  - id: clocks
+    type: worldClocks
+    title: World clocks
+    items:
+      - label: Chicago
+        timeZone: America/Chicago
+      - label: London
+        timeZone: Europe/London
+      - label: Tokyo
+        timeZone: Asia/Tokyo
+  - id: files
+    type: apps
+    title: Files & home
+    filter:
+      group: files
+      tag: ''
+      private: any
+  - id: bookmarks
+    type: bookmarks
+    title: ''
+    filter:
+      group: ''
+  - id: clock
+    type: clock
+  - id: weather
+    type: weather
+  - id: status
+    type: status
+  - id: family
+    type: calendar
+    url: enc:v1:243C7ATXFWezrfsiuLFKifE58CLniha6LbrSX-_xOCHxb_AGWvXLJ7tgRITLqB7Gt-iWxQtCfIrEH8ztfkYBoqzk5w
+    count: 7
+    homeView: month
+    hideWhenEmpty: true
+    username: sam
+    password: enc:v1:rj5TnAjQ8KD-Gl0EnN0aqIkOm8rBEuExmlid3VoDgRkRd8IOrWNXP3qiy_A1E0cEEqvB4UU
+  - id: chores
+    type: notes
+    title: Chores
+    content: |-
+      - Bins out on **Wednesday**
+      - Swimming kit
+  - id: news
+    type: feed
+    urls:
+      - https://news.example.com/feed.xml
+    count: 8
+    title: Local news
+    summaries: true
+  - id: dates
+    type: countdown
+    title: Dates
+    items:
+      - label: Family trip
+        date: '2027-07-10'
+  - id: zones
+    type: worldClocks
+    title: Family
+    items:
+      - label: Grandma
+        timeZone: Europe/Lisbon
+  - id: server
+    type: systemStats
+    title: This server
+    disks:
+      - label: Data
+        path: /config
+  - id: sonarr-tile
+    type: integration
+    integration: sonarr
+    view: glance
+    visibility: public
+  - id: power
+    type: api
+    title: Power
+    url: https://power.example.com/now
+    method: POST
+    headers:
+      - name: X-Key
+        value: enc:v1:emWiNhp0xlpwUGIjQ4ooLoI4Pai-splCN_qXcJmMkydKc2duuc9mZoQClA
+    body: '{}'
+    display: gauge
+    fields:
+      - label: Now
+        path: $.watts
+        unit: W
+    max: 5000
+    list:
+      path: ''
+      label: ''
+      value: ''
+    refresh: 60
+    visibility: public
+    thresholds:
+      warn: 3000
+      critical: 4500
+      direction: above
+    alerts: true
+  - id: jobs
+    type: api
+    title: Jobs
+    url: https://jobs.example.com/all
+    method: GET
+    headers: []
+    body: ''
+    display: list
+    fields: []
+    max: 100
+    list:
+      path: $.jobs
+      label: name
+      value: took
+    refresh: 60
+    visibility: admin
+    thresholds:
+      warn: null
+      critical: null
+      direction: above
+  - id: video
+    type: apps
+    title: Video
+    filter:
+      group: media
+      tag: video
+      private: hide
+  - id: links
+    type: bookmarks
+    title: Links
+    filter:
+      group: reading
+integrations:
+  - id: sonarr
+    type: sonarr
+    enabled: true
+    url: http://127.0.0.1:39501/sonarr
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: true
+    allowActions: false
+    alertOn:
+      - health
+    webhook:
+      enabled: true
+      token: enc:v1:2XEnzx_QLRrlGlMMHyD_j2m43vCEarKMwN4yJlseH-GQ93Ckv2BKW2M5Z6JTo15w91RuY9cj-yQg731S
+      url: https://sonarr.example.com
+  - id: radarr
+    type: radarr
+    enabled: true
+    url: http://127.0.0.1:39501/radarr
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+    webhook:
+      enabled: true
+      token: enc:v1:uCIxoAL7PNqSYSNn8NE-Y9l5bEjMvpuoWgHs06bZXzvjSjO_aOr6prZXFmcW30U_LVcgNxbP_Yv8HiPH
+      url: https://radarr.example.com
+  - id: seerr
+    type: seerr
+    enabled: true
+    url: http://127.0.0.1:39501/seerr
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+    webhook:
+      enabled: false
+      token: enc:v1:pwz4572pil-tfs6IPal4Ep6Kv2-59Pk4YrcgkEaLud9EPVpP2T-OEnTDVo1MKxuVobhs2HaOQw6unYGt
+      url: ""
+  - id: tautulli
+    type: tautulli
+    enabled: true
+    url: http://127.0.0.1:39501/tautulli
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: jellyfin
+    type: jellyfin
+    enabled: true
+    url: http://127.0.0.1:39501/jellyfin
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: plex
+    type: plex
+    enabled: true
+    url: http://127.0.0.1:39501/plex
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: qbittorrent
+    type: qbittorrent
+    enabled: true
+    url: http://127.0.0.1:39501/qbittorrent
+    username: fake-user
+    password: enc:v1:k1gTfzIxep6zQeVaOF91KKn_YALPOOws0yu-y2kfYtBHrxQgfLf7lio
+    allowInsecureTls: false
+    allowActions: true
+    alertOn:
+      - stalled
+    alertAfter:
+      stalled: 45
+  - id: portainer
+    type: portainer
+    enabled: true
+    url: http://127.0.0.1:39501/portainer
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+    offlineAllowed: 1
+  - id: docker
+    type: docker
+    name: Compose box
+    enabled: true
+    url: http://127.0.0.1:39501/docker
+    allowInsecureTls: false
+    allowActions: false
+    portsHost: compose.example.com
+  - id: truenas
+    type: truenas
+    enabled: true
+    url: http://127.0.0.1:39501/truenas
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: adguard
+    type: adguard
+    enabled: true
+    url: http://127.0.0.1:39501/adguard
+    username: fake-user
+    password: enc:v1:k1gTfzIxep6zQeVaOF91KKn_YALPOOws0yu-y2kfYtBHrxQgfLf7lio
+    allowInsecureTls: false
+    allowActions: false
+  - id: npm
+    type: npm
+    enabled: true
+    url: http://127.0.0.1:39501/npm
+    username: fake-user
+    password: enc:v1:k1gTfzIxep6zQeVaOF91KKn_YALPOOws0yu-y2kfYtBHrxQgfLf7lio
+    allowInsecureTls: false
+    allowActions: false
+  - id: unifi
+    type: unifi
+    enabled: true
+    url: http://127.0.0.1:39501/unifi
+    username: fake-user
+    password: enc:v1:k1gTfzIxep6zQeVaOF91KKn_YALPOOws0yu-y2kfYtBHrxQgfLf7lio
+    allowInsecureTls: false
+    allowActions: false
+  - id: gluetun
+    type: gluetun
+    enabled: true
+    url: http://127.0.0.1:39501/gluetun
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+    guards: qbittorrent
+  - id: pihole
+    type: pihole
+    enabled: true
+    url: http://127.0.0.1:39501/pihole
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: uptimekuma
+    type: uptimekuma
+    enabled: true
+    url: http://127.0.0.1:39501/uptimekuma/status/home
+    allowInsecureTls: false
+    allowActions: false
+  - id: speedtest
+    type: speedtest
+    enabled: true
+    url: http://127.0.0.1:39501/speedtest
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: glances
+    type: glances
+    enabled: true
+    url: http://127.0.0.1:39501/glances
+    allowInsecureTls: false
+    allowActions: false
+  - id: beszel
+    type: beszel
+    enabled: true
+    url: http://127.0.0.1:39501/beszel
+    username: fake-user
+    password: enc:v1:k1gTfzIxep6zQeVaOF91KKn_YALPOOws0yu-y2kfYtBHrxQgfLf7lio
+    allowInsecureTls: false
+    allowActions: false
+  - id: scrutiny
+    type: scrutiny
+    enabled: true
+    url: http://127.0.0.1:39501/scrutiny
+    allowInsecureTls: false
+    allowActions: false
+  - id: immich
+    type: immich
+    enabled: true
+    url: http://127.0.0.1:39501/immich
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: audiobookshelf
+    type: audiobookshelf
+    enabled: true
+    url: http://127.0.0.1:39501/audiobookshelf
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: lidarr
+    type: lidarr
+    enabled: true
+    url: http://127.0.0.1:39501/lidarr
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: prowlarr
+    type: prowlarr
+    enabled: true
+    url: http://127.0.0.1:39501/prowlarr
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: transmission
+    type: transmission
+    enabled: true
+    url: http://127.0.0.1:39501/transmission
+    username: fake-user
+    password: enc:v1:k1gTfzIxep6zQeVaOF91KKn_YALPOOws0yu-y2kfYtBHrxQgfLf7lio
+    allowInsecureTls: false
+    allowActions: false
+  - id: deluge
+    type: deluge
+    enabled: true
+    url: http://127.0.0.1:39501/deluge
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+  - id: readarr
+    type: readarr
+    enabled: true
+    url: http://127.0.0.1:39501/readarr
+    apiKey: enc:v1:Incz3UjeGikoqdfeTOz95fGw07t9uSZ2XJawWxQrFVXzMLcdfuIfhg
+    allowInsecureTls: false
+    allowActions: false
+groups:
+  - id: media
+    name: Media
+    icon: jellyfin
+    color: sky
+  - id: infrastructure
+    name: Infrastructure
+  - id: files
+    name: Files & home
+  - id: reading
+    name: Reading
+  - id: tools
+    name: Tools
+apps:
+  - id: plex
+    name: Plex
+    subtitle: Movies and shows
+    url: http://127.0.0.1:39501/household/news.xml?plex
+    icon: plex-alt
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    interval: 5
+    timeout: 8
+    retries: 2
+    private: false
+    group: media
+    tags:
+      - video
+      - family
+    mac: ''
+    wakeAddress: ''
+  - id: jellyfin
+    name: Jellyfin
+    subtitle: Media server
+    url: http://127.0.0.1:39501/household/news.xml?jellyfin
+    icon: jellyfin
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: true
+    audience:
+      users:
+        - sam
+      groups:
+        - family
+    group: media
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: immich
+    name: Immich
+    subtitle: Photos
+    url: http://127.0.0.1:39501/household/news.xml?immich
+    icon: immich
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: true
+    audience:
+      members: true
+    group: media
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: seerr
+    name: Seerr
+    subtitle: Requests
+    url: http://127.0.0.1:39501/household/news.xml?seerr
+    icon: seerr
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: media
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: sonarr
+    name: Sonarr
+    subtitle: Series
+    url: http://127.0.0.1:39501/household/news.xml?sonarr
+    icon: sonarr
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: media
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: radarr
+    name: Radarr
+    subtitle: Movies
+    url: http://127.0.0.1:39501/household/news.xml?radarr
+    icon: radarr
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: media
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: proxmox
+    name: Proxmox
+    subtitle: Hypervisor
+    url: http://127.0.0.1:39501/household/news.xml?proxmox
+    icon: proxmox
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: infrastructure
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: portainer
+    name: Portainer
+    subtitle: Containers
+    url: http://127.0.0.1:39501/household/news.xml?portainer
+    icon: portainer
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: infrastructure
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: home-assistant
+    name: Home Assistant
+    subtitle: Automation
+    url: http://127.0.0.1:39501/household/news.xml?home-assistant
+    icon: home-assistant-alt
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: infrastructure
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: grafana
+    name: Grafana
+    subtitle: Dashboards
+    url: http://127.0.0.1:39501/household/news.xml?grafana
+    icon: grafana
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: infrastructure
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: pi-hole
+    name: Pi-hole
+    subtitle: DNS
+    url: http://127.0.0.1:39501/household/news.xml?pi-hole
+    icon: pi-hole
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: infrastructure
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: tailscale
+    name: Tailscale
+    subtitle: VPN
+    url: http://127.0.0.1:39501/household/news.xml?tailscale
+    icon: tailscale
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: infrastructure
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: nextcloud
+    name: Nextcloud
+    subtitle: Files
+    url: http://127.0.0.1:39501/household/news.xml?nextcloud
+    icon: nextcloud
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: files
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: mealie
+    name: Mealie
+    subtitle: Recipes
+    url: http://127.0.0.1:39501/household/news.xml?mealie
+    icon: mealie
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: files
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: vaultwarden
+    name: Vaultwarden
+    subtitle: Passwords
+    url: http://127.0.0.1:39501/household/news.xml?vaultwarden
+    icon: vaultwarden
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: files
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: paperless
+    name: Paperless
+    subtitle: Documents
+    url: http://127.0.0.1:39501/household/news.xml?paperless
+    icon: paperless-ngx
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: files
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: old-nas
+    name: Old NAS
+    subtitle: Backups
+    url: http://127.0.0.1:39509
+    icon: openmediavault
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: infrastructure
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: tablet
+    name: Kitchen tablet
+    subtitle: ''
+    url: http://127.0.0.1
+    icon: ''
+    expectStatus: ''
+    checkType: icmp
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: false
+    private: false
+    group: ''
+    tags: []
+    mac: '02:00:00:00:00:01'
+    wakeAddress: 192.0.2.255
+  - id: mail-relay
+    name: Mail relay
+    subtitle: ''
+    url: http://127.0.0.1
+    icon: ''
+    expectStatus: ''
+    checkType: tcp
+    port: 39509
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: true
+    group: ''
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: front-page
+    name: Front page
+    subtitle: ''
+    url: https://www.example.com
+    icon: ''
+    expectStatus: 200-299,401
+    checkType: keyword
+    keyword: Willows
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: ''
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: power-now
+    name: Power
+    subtitle: ''
+    url: https://power.example.com/now
+    icon: ''
+    expectStatus: ''
+    checkType: json
+    keyword: ''
+    dnsName: ''
+    jsonQuery: $.watts
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: ''
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: home-dns
+    name: The house's DNS
+    subtitle: ''
+    url: http://127.0.0.1
+    icon: ''
+    expectStatus: ''
+    checkType: dns
+    keyword: ''
+    dnsName: home.example.com
+    jsonQuery: ''
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: ''
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: certificate
+    name: Certificate
+    subtitle: ''
+    url: https://www.example.com
+    icon: ''
+    expectStatus: ''
+    checkType: tls
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    certWarnDays: 21
+    pushToken: ''
+    monitor: true
+    onBoards: true
+    private: false
+    group: ''
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: nightly-backup
+    name: Nightly backup
+    subtitle: ''
+    url: https://backup.example.com
+    icon: ''
+    expectStatus: ''
+    checkType: push
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: enc:v1:fKI0fuZiwT4J-Ah-KySyfjvF9Go4nub1dXMBA0A7lrqduZBmDw8D6pYRRmCyNMk8ir4QiEsR39C4A9nlMw
+    monitor: true
+    onBoards: true
+    interval: 1440
+    private: false
+    group: ''
+    tags: []
+    mac: ''
+    wakeAddress: ''
+  - id: unwatched
+    name: Not watched
+    subtitle: ''
+    url: https://manual.example.com
+    icon: ''
+    expectStatus: ''
+    checkType: http
+    keyword: ''
+    dnsName: ''
+    jsonQuery: ''
+    pushToken: ''
+    monitor: false
+    onBoards: true
+    private: false
+    group: ''
+    tags: []
+    mac: ''
+    wakeAddress: ''
+bookmarks:
+  - id: hn
+    group: reading
+    name: Hacker News
+    url: https://news.ycombinator.com
+    icon: ycombinator
+    private: true
+    audience:
+      groups:
+        - family
+  - id: lobsters
+    group: reading
+    name: Lobsters
+    url: https://lobste.rs
+    icon: ''
+    private: true
+    audience:
+      members: true
+  - id: selfhosted
+    group: reading
+    name: r/selfhosted
+    url: https://www.reddit.com/r/selfhosted
+    icon: reddit
+    private: false
+  - id: codeberg
+    group: tools
+    name: Codeberg
+    url: https://codeberg.org
+    icon: codeberg
+    private: false
+  - id: regex101
+    group: tools
+    name: regex101
+    url: https://regex101.com
+    icon: ''
+    private: false
+  - id: crontab
+    group: tools
+    name: crontab.guru
+    url: https://crontab.guru
+    icon: ''
+    private: false
+themes:
+  - builtin: Outrun
+    hidden: true
+  - key: ember
+    name: Ember
+    design: paper
+    scene: embers
+    designLight: soft
+    sceneLight: none
+    tune:
+      radius: 80
+      border: 120
+      blur: 60
+      shadow: 140
+      fill: 90
+      glow: 40
+    font: lora
+    headingFont: grotesk
+    status:
+      up: '#22c55e'
+      down: '#ef4444'
+      warning: '#f59e0b'
+      info: '#38bdf8'
+    statusLight:
+      up: '#22c55e'
+      down: '#ef4444'
+      warning: '#f59e0b'
+      info: '#38bdf8'
+    wallpaper:
+      src: https://pictures.example.com/lake.jpg
+      blur: 4
+      dim: 30
+      fit: cover
+    wallpaperLight:
+      src: https://pictures.example.com/lake.jpg
+      blur: 0
+      dim: 30
+      fit: cover
+    dark:
+      background: '#101820'
+      foreground: '#f2f2f2'
+      accentFrom: '#ff7a59'
+      accentTo: '#ffd166'
+    light:
+      background: '#fff8f0'
+      foreground: '#2b2118'
+      accentFrom: '#c2410c'
+      accentTo: '#b45309'
+auth:
+  passwordHash: '7fbd4d85d1e1dc6cd21763dac802defb1f0a8f0126762e3557dcdcb625c54126'
+  passwordSalt: '1da98e73881869ac58f7f94c5d69d808'
+  totp:
+    enabled: true
+    secret: 'enc:v1:_Jk4z0viGGrk36dmt-ghkkx8Hflgv7Kk4NBD9NUdT_nxvWZwz7GGsUutsnFTfQcT-AeqXlvP1JKLdgs3'
+    pendingSecret: ''
+    recoveryCodes:
+      - hash: 6ffb73c376d7de3bba8c3da5667d02825ebc0a4203f946a964a0410c9e35d832
+        salt: 5116d73aa5db90b25799ec826ccdd530
+      - hash: ff00647a5da869de5540bb83becfc9c3cf6ec47f63c69521ce455e3249760a92
+        salt: 02b594ce704fbb039d93a8de3d85beaa
+      - hash: 5b7bbc40447088bd750476779a32645606f967bc0f496e731aa652b19e658421
+        salt: b580f5719a915ffc53b2495524c86a67
+      - hash: e6794c1e6acc049be459e1f535e529d30033d5a738e1b245d95d25a8e1411d8d
+        salt: 4ac204b1c730ff77097ebd29ce7ee3b7
+      - hash: 344fd99636395354d51c31ce691951921d9c2d3d975ed6ae0778d4bc1b2524d8
+        salt: 788d5ad3e6e6555a5b92bbbff19aaa79
+      - hash: 0d5d7793684225e584614a0942d4384609e41817382402719561a813139448bd
+        salt: 913db4ffe940403e93b1cfc6ca13dafe
+      - hash: 1410b218e1285392b0d05835b97a3ec14bad1248811c7e6ca3803acb52d87c63
+        salt: 5fe1e249bd9b4b9db321cc33359c6aee
+      - hash: 1d5faa7742afff85ab0f4f5455c1a0ed0b14398c20504f97c58b337740cda0fa
+        salt: a0c231811ae9b3ef497a67b4fb9c7021
+      - hash: da4882d428b8359e4c0abc6bfab697751d112f5ecd9545120bb53fa59f8fe508
+        salt: 10102b624d3b226b84139092b7408035
+      - hash: 41a9660d84e0d9bb8a1027b6ebb52a7f530ab8b3ccb479bc5dc59b7c97773d02
+        salt: eadec80093dc89855134d37353d4d90f
+  users:
+    - id: admin
+      name: ''
+      role: admin
+      enabled: true
+      passwordHash: '7fbd4d85d1e1dc6cd21763dac802defb1f0a8f0126762e3557dcdcb625c54126'
+      passwordSalt: '1da98e73881869ac58f7f94c5d69d808'
+      totp:
+        enabled: true
+        secret: 'enc:v1:_Jk4z0viGGrk36dmt-ghkkx8Hflgv7Kk4NBD9NUdT_nxvWZwz7GGsUutsnFTfQcT-AeqXlvP1JKLdgs3'
+        pendingSecret: ''
+        recoveryCodes:
+          - hash: 6ffb73c376d7de3bba8c3da5667d02825ebc0a4203f946a964a0410c9e35d832
+            salt: 5116d73aa5db90b25799ec826ccdd530
+          - hash: ff00647a5da869de5540bb83becfc9c3cf6ec47f63c69521ce455e3249760a92
+            salt: 02b594ce704fbb039d93a8de3d85beaa
+          - hash: 5b7bbc40447088bd750476779a32645606f967bc0f496e731aa652b19e658421
+            salt: b580f5719a915ffc53b2495524c86a67
+          - hash: e6794c1e6acc049be459e1f535e529d30033d5a738e1b245d95d25a8e1411d8d
+            salt: 4ac204b1c730ff77097ebd29ce7ee3b7
+          - hash: 344fd99636395354d51c31ce691951921d9c2d3d975ed6ae0778d4bc1b2524d8
+            salt: 788d5ad3e6e6555a5b92bbbff19aaa79
+          - hash: 0d5d7793684225e584614a0942d4384609e41817382402719561a813139448bd
+            salt: 913db4ffe940403e93b1cfc6ca13dafe
+          - hash: 1410b218e1285392b0d05835b97a3ec14bad1248811c7e6ca3803acb52d87c63
+            salt: 5fe1e249bd9b4b9db321cc33359c6aee
+          - hash: 1d5faa7742afff85ab0f4f5455c1a0ed0b14398c20504f97c58b337740cda0fa
+            salt: a0c231811ae9b3ef497a67b4fb9c7021
+          - hash: da4882d428b8359e4c0abc6bfab697751d112f5ecd9545120bb53fa59f8fe508
+            salt: 10102b624d3b226b84139092b7408035
+          - hash: 41a9660d84e0d9bb8a1027b6ebb52a7f530ab8b3ccb479bc5dc59b7c97773d02
+            salt: eadec80093dc89855134d37353d4d90f
+      groups: []
+      mustChangePassword: false
+      requireTwoFactor: false
+      welcome: false
+      createdAt: ''
+      lastSignInAt: '2026-12-31T00:36:54.562Z'
+      provider: null
+      passkeys: []
+    - id: sam
+      name: Sam
+      role: member
+      enabled: true
+      passwordHash: b7679b3769bc943e476a323ae93461ca07cd922708beb47d3a5e6a8cc7118867
+      passwordSalt: 72a053f954dd146944599cd401497c45
+      totp:
+        enabled: false
+        secret: ""
+        pendingSecret: ""
+        recoveryCodes: []
+      groups:
+        - family
+        - kids
+      mustChangePassword: false
+      requireTwoFactor: false
+      welcome: true
+      createdAt: 2026-12-31T00:36:57.149Z
+      provider: null
+      passkeys: []
+      lastSignInAt: 2026-12-31T00:36:58.668Z
+    - id: alex
+      name: Alex Rivera
+      role: admin
+      enabled: true
+      passwordHash: aecbe14b6b93d7c2109b2ff8188f0d8a6cfcad021a950c8b373e4077eb220293
+      passwordSalt: fac2fae017259c8163cfb8a969eaa898
+      totp:
+        enabled: false
+        secret: ""
+        pendingSecret: ""
+        recoveryCodes: []
+      groups:
+        - family
+      mustChangePassword: false
+      requireTwoFactor: false
+      welcome: true
+      createdAt: 2026-12-31T00:36:57.274Z
+      provider: null
+      passkeys: []
+    - id: jo
+      name: Jo
+      role: member
+      enabled: true
+      totp:
+        enabled: false
+        secret: ""
+        pendingSecret: ""
+        recoveryCodes: []
+      groups: []
+      mustChangePassword: false
+      requireTwoFactor: false
+      welcome: true
+      createdAt: 2026-12-31T00:36:57.367Z
+      provider: null
+      passkeys: []
+  groups:
+    - family
+    - kids

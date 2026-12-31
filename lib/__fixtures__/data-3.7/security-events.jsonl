@@ -1,0 +1,40 @@
+{"at":1798677414283,"kind":"signin.ok","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","account":"admin","newAddress":true}
+{"at":1798677414506,"kind":"password.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","account":"admin"}
+{"at":1798677414644,"kind":"signin.ok","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","account":"admin","newAddress":false}
+{"at":1798677414764,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Sonarr","account":"admin"}
+{"at":1798677414848,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Radarr","account":"admin"}
+{"at":1798677414931,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Seerr","account":"admin"}
+{"at":1798677415019,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Tautulli","account":"admin"}
+{"at":1798677415096,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Jellyfin","account":"admin"}
+{"at":1798677415170,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Plex","account":"admin"}
+{"at":1798677415242,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"qBittorrent","account":"admin"}
+{"at":1798677415332,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Portainer","account":"admin"}
+{"at":1798677415407,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Compose box","account":"admin"}
+{"at":1798677415481,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"TrueNAS","account":"admin"}
+{"at":1798677415578,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"AdGuard Home","account":"admin"}
+{"at":1798677415662,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Nginx Proxy Manager","account":"admin"}
+{"at":1798677415736,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"UniFi","account":"admin"}
+{"at":1798677415808,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Gluetun","account":"admin"}
+{"at":1798677415882,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Pi-hole","account":"admin"}
+{"at":1798677415962,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Uptime Kuma","account":"admin"}
+{"at":1798677416031,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Speedtest Tracker","account":"admin"}
+{"at":1798677416102,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Glances","account":"admin"}
+{"at":1798677416174,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Beszel","account":"admin"}
+{"at":1798677416254,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Scrutiny","account":"admin"}
+{"at":1798677416325,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Immich","account":"admin"}
+{"at":1798677416397,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Audiobookshelf","account":"admin"}
+{"at":1798677416469,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Lidarr","account":"admin"}
+{"at":1798677416562,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Prowlarr","account":"admin"}
+{"at":1798677416639,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Transmission","account":"admin"}
+{"at":1798677416731,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Deluge","account":"admin"}
+{"at":1798677417004,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Readarr","account":"admin"}
+{"at":1798677417228,"kind":"account.created","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"sam","account":"admin"}
+{"at":1798677417342,"kind":"account.created","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"alex","account":"admin"}
+{"at":1798677417503,"kind":"account.created","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"jo","account":"admin"}
+{"at":1798677417506,"kind":"invite.created","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"invite for jo","account":"admin"}
+{"at":1798677417545,"kind":"token.created","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Home Assistant","account":"admin"}
+{"at":1798677417553,"kind":"token.created","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Backup job","account":"admin"}
+{"at":1798677417566,"kind":"token.used","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"Home Assistant","account":"admin"}
+{"at":1798677418171,"kind":"totp.enabled","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","account":"admin"}
+{"at":1798677418302,"kind":"actions.enabled","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"qBittorrent","account":"admin"}
+{"at":1798677418755,"kind":"signin.ok","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","account":"sam","newAddress":true}

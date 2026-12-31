@@ -1,0 +1,155 @@
+{
+  "release": "3.0",
+  "version": "v3.0.1",
+  "wroteAt": 1798678058972,
+  "cookies": {
+    "admin": {
+      "homepage_admin_session": "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYWRtaW4iLCJqdGkiOiIwWWJ4NTlZeVE3WGNsMkRpcmZneGxXdjQiLCJpYXQiOjE3OTg2NzgwNTEsImV4cCI6MTc5OTI4Mjg1MX0.78BXmTXln01IWJ-G0CB1AICjIwlzu1ajRHsDGXC4mU4"
+    }
+  },
+  "icon": "/api/icons/garage-91507d35.png",
+  "wallpaper": "/api/icons/wallpaper-lake-7b2fdeb7.png",
+  "totp": {
+    "id": "admin",
+    "secret": "76QJQV6GIRIP2PMVDX4GU4HVAMFB45G2",
+    "recovery": [
+      "c4bbu-bkuux",
+      "v62bh-vajsu",
+      "dc6gd-v66jr",
+      "jilx6-dnchp",
+      "hy3y5-gddi3",
+      "c7a6p-cwxig",
+      "fafsu-z2yin",
+      "mqgts-oljpn",
+      "wmnth-etcmv",
+      "t7uak-igibz"
+    ]
+  },
+  "outages": {
+    "85b49535-e829-4356-8685-fef57bbeab56": [
+      {
+        "startMs": 1798599600000,
+        "endMs": 1798603200000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true,
+        "note": "The power went, and the router with it"
+      },
+      {
+        "startMs": 1798567200000,
+        "endMs": 1798570800000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true,
+        "note": "The power went"
+      },
+      {
+        "startMs": 1798466400000,
+        "endMs": 1798470000000,
+        "downMs": 3600000,
+        "exact": false
+      }
+    ],
+    "0079e6d2-da5d-406f-a206-08b422d5e7f6": [
+      {
+        "startMs": 1798596000000,
+        "endMs": 1798599600000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true
+      },
+      {
+        "startMs": 1798563600000,
+        "endMs": 1798567200000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true,
+        "note": "The power went"
+      },
+      {
+        "startMs": 1798462800000,
+        "endMs": 1798466400000,
+        "downMs": 3600000,
+        "exact": false
+      }
+    ],
+    "a3632b22-c60b-4651-9854-6e80842da9a2": [
+      {
+        "startMs": 1798592400000,
+        "endMs": 1798596000000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true
+      },
+      {
+        "startMs": 1798560000000,
+        "endMs": 1798563600000,
+        "downMs": 3600000,
+        "exact": true,
+        "recorded": true,
+        "note": "The power went"
+      },
+      {
+        "startMs": 1798459200000,
+        "endMs": 1798462800000,
+        "downMs": 3600000,
+        "exact": false
+      }
+    ],
+    "8fc903c5-aab5-436b-8bf2-4235f38475bd": [],
+    "3dea3dc7-89db-44e9-a32d-54392e94b8a8": [],
+    "a5bb1c52-fedd-45e7-a99e-d837cc467d14": [],
+    "e4bf8034-ce59-4828-8170-7eb79e5b878a": [],
+    "5ec3677f-7811-4d14-9b87-92010a689ef4": [],
+    "old-nas": [
+      {
+        "startMs": 1798678058315,
+        "endMs": null,
+        "downMs": 476,
+        "exact": true
+      }
+    ],
+    "tablet": [],
+    "mail-relay": [
+      {
+        "startMs": 1798678058315,
+        "endMs": null,
+        "downMs": 498,
+        "exact": true
+      }
+    ],
+    "front-page": [
+      {
+        "startMs": 1798678058315,
+        "endMs": null,
+        "downMs": 505,
+        "exact": true
+      }
+    ],
+    "power-now": [
+      {
+        "startMs": 1798678058315,
+        "endMs": null,
+        "downMs": 511,
+        "exact": true
+      }
+    ],
+    "home-dns": [
+      {
+        "startMs": 1798678058315,
+        "endMs": null,
+        "downMs": 515,
+        "exact": true
+      }
+    ],
+    "certificate": [],
+    "nightly-backup": []
+  },
+  "history": {
+    "buckets": 232,
+    "readings": 16,
+    "down_since": 5,
+    "outages": 6,
+    "meta": 1
+  }
+}

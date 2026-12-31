@@ -1,0 +1,14 @@
+{"at":1798678050813,"kind":"signin.ok","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","newAddress":true}
+{"at":1798678050973,"kind":"password.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051022,"kind":"signin.ok","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","newAddress":false}
+{"at":1798678051074,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051125,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051168,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051200,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051240,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051270,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051302,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051347,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051388,"kind":"integration.changed","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051839,"kind":"totp.enabled","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)"}
+{"at":1798678051869,"kind":"actions.enabled","ip":"192.0.2.10","userAgent":"Mozilla/5.0 (Tablet; made up for the upgrade tests)","detail":"qBittorrent"}

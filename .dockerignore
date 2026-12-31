@@ -14,3 +14,5 @@ site/
 # type-checks every file it's given (#893).
 **/*.test.ts
 **/*.test.tsx
+# Nor what the tests open: homes the releases wrote (#1446).
+**/__fixtures__/
