@@ -396,8 +396,8 @@ describe("a video in an article", () => {
     expect(got.lines).toEqual([...story(1, 3), watch, "The first ferry leaves the pier", ...story(4, 8)]);
   });
 
-  it("isn't a counter's pixel, or a picture", async () => {
-    const got = await read(withIn('<iframe src="https://count.example/p" width="1" height="1"></iframe><img src="/a.jpg" class="media-player-thumb" width="800" height="600">'));
+  it("isn't a counter's pixel, a button to like the page with, or a picture", async () => {
+    const got = await read(withIn('<iframe src="//www.facebook.com/plugins/like.php?href=https://news.example/1" width="450" height="35"></iframe><iframe src="https://count.example/p" width="1" height="1"></iframe><img src="/a.jpg" class="media-player-thumb" width="800" height="600">'));
     expect(got.lines).toEqual([...story(1, 3), "[picture]", ...story(4, 8)]);
   });
 

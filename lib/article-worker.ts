@@ -180,6 +180,8 @@ const BESIDE = new RegExp(`${PLAINLY_BESIDE.source}|(?:^|[\\s_-])(?:comments?|re
 const COMMENTS = /(?:^|[\s_-])comments?[-_]?(?:box|list|section|area|thread)(?:$|[\s_-])/i;
 const PLAYER = /(?:video|media|audio|movie)[-_ ]?(?:js[-_ ]?)?player|(?:video|audio)[-_ ]?(?:embed|block)|player[-_ ]?(?:container|wrapper|embed)|jw-?player|brightcove|video-js/i;
 const VIDEO_IDS = ["data-video", "data-video-id", "data-videoid"];
+// A frame with nothing in it but a button to like or to follow.
+const LIKES = /\/\/(?:www\.)?facebook\.com\/plugins\/(?:like|share|follow|page)|\/\/platform\.(?:twitter|x)\.com\/widgets\/(?:tweet|follow)_button/i;
 // Where another site's player or post would be, once a reader lets it be.
 const ASKS = /(?:^|[\s_-])(?:opt-?in|(?:embed|media|video|content)[-_]?consent|consent[-_]?(?:embed|placeholder|overlay))(?:$|[\s_-])/i;
 const AUTHOR = '[rel~="author"],[itemprop~="author"]';
@@ -278,7 +280,7 @@ function markPlayers(document: Document, url: string): string[] {
     const tag = el.tagName.toLowerCase();
     if (tag === "video" || tag === "audio") put(el, `<${tag}></${tag}>`);
     // A counter's pixel, or an advert's frame, has no place kept.
-    else if (/^(?:https?:)?\/\//i.test(src) && !["width", "height"].some((d) => /^\s*[0-2](?:px)?\s*$/.test(el.getAttribute(d) ?? ""))) put(el, frame(src));
+    else if (/^(?:https?:)?\/\//i.test(src) && !LIKES.test(src) && !["width", "height"].some((d) => /^\s*[0-2](?:px)?\s*$/.test(el.getAttribute(d) ?? ""))) put(el, frame(src));
     else el.remove();
   }
   return players;
