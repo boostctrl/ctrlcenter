@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type RefObject } from "react";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import { adminPage, integrationSettings } from "@/lib/admin-nav";
@@ -498,11 +498,38 @@ function StillToAdd({ todo, onDone }: { todo: Todo[]; onDone: () => void }) {
   );
 }
 
+// Brought into sight, and kept there while what's above it on the page is still
+// being read: Earlier versions' list came in over the note and pushed it off
+// the screen, and it looked as if nothing had been added. Until they scroll or
+// press something, or it's had its time.
+const SETTLING_MS = 4_000;
+const THEIRS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+function useKeptInView(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const show = () => ref.current?.scrollIntoView?.({ block: "start" });
+    show();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(show);
+    // What it's in, not the body, which is as tall as the window whatever is on
+    // the page.
+    for (let box = ref.current?.parentElement; box; box = box.parentElement) watch.observe(box);
+    const stop = () => {
+      watch.disconnect();
+      clearTimeout(timer);
+      for (const e of THEIRS) window.removeEventListener(e, stop, true);
+    };
+    const timer = setTimeout(stop, SETTLING_MS);
+    for (const e of THEIRS) window.addEventListener(e, stop, { capture: true, passive: true });
+    return stop;
+  }, [ref]);
+}
+
 // After the reload: what came in, where it is, and what still keeps it
 // from doing anything (#739): checks and alerts are off on a new install.
 function AddedNote({ counts, checksOn, alertsOn, onDone }: { counts: AddedCounts; checksOn: boolean; alertsOn: boolean; onDone: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+  useKeptInView(ref);
   // Seen a few seconds, it's said (#934): admin pages change without a
   // reload, and it came back on each visit to this one.
   useEffect(() => {
@@ -520,7 +547,7 @@ function AddedNote({ counts, checksOn, alertsOn, onDone }: { counts: AddedCounts
     // What was left behind sits in the box, outside the status: showing
     // more of it would have a screen reader read the whole note again.
     <div className={`${subCardClasses} flex flex-col gap-2 p-4 text-sm`}>
-      <div ref={ref} tabIndex={-1} role="status" className="flex flex-col gap-2 outline-none">
+      <div ref={ref} tabIndex={-1} role="status" className="flex scroll-mt-24 flex-col gap-2 outline-none">
         <p className="font-medium text-ink-90">Added {addedLine(counts)}.</p>
         {!!counts.unchecked?.length && <p className="text-ink-70">{uncheckedLine(counts.unchecked)}</p>}
         {counts.layoutNote && <p className="text-ink-70">{counts.layoutNote}</p>}

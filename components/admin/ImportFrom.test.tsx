@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "./Toast";
 import type { ImportPreview } from "@/lib/import/types";
@@ -173,6 +173,27 @@ describe("Bring in from another dashboard (#544)", () => {
   // and alerts were still off.
   it("says after the reload what came in, where, and what's still off", async () => {
     sessionStorage.setItem("ctrlcenter:imported", JSON.stringify({ apps: 2, bookmarks: 0, integrations: 1, channels: 1 }));
+    // Kept in sight as Earlier versions fills in above it, until they press or
+    // scroll: it ended up off the bottom of the screen.
+    let grown = () => {};
+    const watched: Element[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(then: () => void) {
+          grown = then;
+        }
+        observe(el: Element) {
+          watched.push(el);
+        }
+        disconnect() {
+          grown = () => {};
+        }
+      }
+    );
+    const shown = vi.fn();
+    const had = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = shown;
     const view = render(
       <ToastProvider>
         <ImportFrom checksOn={false} alertsOn={false} />
@@ -185,6 +206,16 @@ describe("Bring in from another dashboard (#544)", () => {
     expect(note.textContent).toContain("Status checks are off");
     expect(note.textContent).toContain("Alerts are off");
     expect(document.activeElement).toBe(note);
+    expect(shown).toHaveBeenCalledTimes(1);
+    // The body is as tall as the window: what's in it is what grows.
+    expect(watched).toContain(view.container);
+    grown();
+    expect(shown.mock.contexts).toEqual([note, note]);
+    fireEvent.wheel(window);
+    grown();
+    expect(shown).toHaveBeenCalledTimes(2);
+    Element.prototype.scrollIntoView = had;
+    vi.unstubAllGlobals();
     // Where an integration's numbers go on a board (#934).
     expect(note.textContent).toContain("add an Integration card for it to a board under Boards & widgets");
     // Said again by a second mount on this page (#934), and gone with the
