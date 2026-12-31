@@ -150,6 +150,15 @@ describe("a list, a table or a picture among the paragraphs", () => {
     expect(got).toEqual({ none: undefined, partial: undefined, lines: [...story(1, 3), "By the numbers", "Boats14Berths9", "[picture]", "The pier", ...story(4, 6)] });
   });
 
+  it("stays where a box beside them says who to ask, and goes where it says where to follow the site", async () => {
+    const box = (rows: string[]) => `<aside><h2>Help is there:</h2><ul>${rows.map((r) => `<li>${r}</li>`).join("")}</ul></aside>`;
+    const ask = box(['<a href="https://harbor-help.example/">Harbor Help:</a> 555 0101', '<a href="https://pier-line.example/">The Pier Line:</a> (02) 555 0102']);
+    const follow = box(['<a href="https://social.example/post">Social</a>', '<a href="https://chat.example/post">Chat</a>']);
+    const got = async (what: string) => (await read(page(`<main><article>${story(1, 3).map(p).join("")}${what}${story(4, 6).map(p).join("")}</article></main>`))).lines;
+    expect(await got(ask)).toEqual([...story(1, 3), "Help is there:", "Harbor Help: 555 0101", "The Pier Line: (02) 555 0102", ...story(4, 6)]);
+    expect(await got(follow)).toEqual(story(1, 6));
+  });
+
   it("isn't mistaken for what's beside it by the name its heading gives itself", async () => {
     const got = await read(withIn(`<h2 id="appendix-related-discussions">Appendix: related discussions</h2>${p(said(9))}`));
     expect(got.lines).toContain("Appendix: related discussions");
@@ -225,6 +234,20 @@ describe("what isn't an article's words", () => {
     );
     expect(got.lines).toEqual(["[picture]", "The pier in March", `${said(1)} The board meets in May.`, said(2), ...story(3, 9), "It opens at noon on the first day."]);
     expect(got.partial).toBeUndefined();
+  });
+
+  it("isn't an article that's tagged with a name of what is", async () => {
+    const kind = 'class="post tag-newsletter category-promo tag-ads"';
+    const list = `<ul>${["New piles", "A longer ramp", "Lamps"].map((t) => `<li>${t} come before the summer, <a href="https://board.example/${t}">as the board has it</a>.</li>`).join("")}</ul>`;
+    const got = await read(page(`<main><p>What the harbor does this week, in a few lines for the busy.</p><article ${kind}>${p(said(1))}${list}${p(said(2))}</article><section><h2>About the author</h2><p>${"Ada Marsh has written of the harbor and its ferries for as long as there have been ferries. ".repeat(5)}</p></section></main>`));
+    expect(got.lines).toEqual(expect.arrayContaining([said(1), "New piles come before the summer, as the board has it.", "Lamps come before the summer, as the board has it.", said(2)]));
+  });
+
+  it("isn't a link in a sentence whose class is named for the file it's in", async () => {
+    const link = '<a class="Link_link__x1 ScreenReaderOnly_linkHint__x2" href="/keys">the arrest of the man with the keys</a>';
+    const hidden = '<span class="ScreenReaderOnly_screenReaderOnly__x3">(opens in a new tab)</span>';
+    const got = await read(page(`<main><article>${story(1, 5).map(p).join("")}<p>The search followed ${link}${hidden}, and a complaint about the ramp.</p></article></main>`));
+    expect(got.lines).toEqual([...story(1, 5), "The search followed the arrest of the man with the keys, and a complaint about the ramp."]);
   });
 
   it("isn't a heading as large as a title's, well into the article", async () => {

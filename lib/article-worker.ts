@@ -63,7 +63,10 @@ const PROSE = 40;
 const MUCH = 400;
 const same = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 const all = (from: Element | Document, selector: string): Element[] => [...from.querySelectorAll(selector)];
-const named = (el: Element): string => ["class", "id", "data-component", "data-testid", "data-block", "data-type", "data-behavior"].map((name) => el.getAttribute(name) ?? "").join(" ");
+// What an element is named. The tags a story was given may be among them
+// ("tag-newsletter"), and say what it's about, not what the element is.
+const classOf = (el: Element): string => (el.getAttribute("class") ?? "").replace(/(^|\s)(?:tag|category|topic)-\S+/gi, "$1");
+const named = (el: Element): string => [classOf(el), ...["id", "data-component", "data-testid", "data-block", "data-type", "data-behavior"].map((name) => el.getAttribute(name) ?? "")].join(" ");
 
 const BLOCK = new Set(
   "ADDRESS ARTICLE ASIDE BLOCKQUOTE CAPTION CENTER DD DETAILS DIV DL DT FIELDSET FIGCAPTION FIGURE FOOTER FORM H1 H2 H3 H4 H5 H6 HEADER HR LI MAIN NAV OL P PRE SECTION TABLE TBODY TD TFOOT TH THEAD TR UL".split(" ")
@@ -139,7 +142,7 @@ function dropComments(document: Document): void {
     const holder = el.closest("article,main") ?? document.body;
     return total(prose.filter((p) => holder.contains(p.el) && !el.contains(p.el) && (order.get(p.el) ?? 0) > (order.get(el) ?? 0))) < MIN_WORDS / 2;
   };
-  const names = (el: Element): string => `${el.getAttribute("class") ?? ""} ${el.id}`;
+  const names = (el: Element): string => `${classOf(el)} ${el.id}`;
   const theirs = all(document, "[class],[id]").filter((el) => COMMENTS.test(names(el)) || (JUST_COMMENTS.test(names(el)) && isBlock(el) && !el.matches(HEADINGS) && isLast(el)));
   if (theirs.length > 0 && total(prose.filter((p) => !theirs.some((one) => one.contains(p.el)))) >= MIN_WORDS) for (const el of theirs) el.remove();
 }
@@ -147,7 +150,7 @@ function dropComments(document: Document): void {
 // Whether a box has one of these names and little to say. A post that's
 // quoted from elsewhere is the article's, whatever it's in. A heading's id is
 // its own words, as a rule ("related-work").
-const isBeside = (el: Element, names: RegExp): boolean => names.test(`${el.getAttribute("class") ?? ""} ${el.matches(HEADINGS) ? "" : el.id}`) && !el.querySelector("blockquote") && total(proseIn(el)) < MUCH;
+const isBeside = (el: Element, names: RegExp): boolean => names.test(`${classOf(el)} ${el.matches(HEADINGS) ? "" : el.id}`) && !el.querySelector("blockquote") && total(proseIn(el)) < MUCH;
 
 // How many of an element's two sides other words run on from, in its line.
 function runsOn(el: Element): number {
@@ -347,7 +350,7 @@ function dropWords(el: Element): void {
 function tidy(document: Document, titles: ReadonlySet<string>, article: Element | null): string[] {
   const taken: string[] = [];
   // A box to sign up in isn't the article's, wherever it stands.
-  const signUps = new Set(all(document, "[class],[id]").filter((el) => PLAINLY_BESIDE.test(`${el.getAttribute("class") ?? ""} ${el.id}`) && el.querySelector("form,input,textarea")));
+  const signUps = new Set(all(document, "[class],[id]").filter((el) => PLAINLY_BESIDE.test(`${classOf(el)} ${el.id}`) && el.querySelector("form,input,textarea")));
   for (const el of all(document, NOT_WORDS)) {
     // One in a sentence is a word of it: "Press Save and wait".
     // The name of something to set goes with it, unless a sentence has it.
@@ -358,7 +361,10 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
     if (isWord && !el.closest("form")) el.replaceWith(...el.childNodes);
     else el.remove();
   }
-  for (const el of all(document, "[class]")) if (READ_ALOUD.test(el.getAttribute("class") ?? "") && size(words(el)) < 200) el.remove();
+  // A class may begin with the name of the file it's in, which hides nothing
+  // ("ScreenReaderOnly_linkHint__x1"). A link to another page is there to press.
+  const isReadAloud = (el: Element): boolean => READ_ALOUD.test((el.getAttribute("class") ?? "").replace(/(^|\s)[A-Z][A-Za-z]*_(?=[A-Za-z]+__)/g, "$1"));
+  for (const el of all(document, "[class]")) if (isReadAloud(el) && size(words(el)) < 200) el.remove();
   // A picture may be hidden until a script has it, and a formula's from who
   // hears it said. With paragraphs in it, it's a part of the page of its own.
   for (const el of all(document, UNSEEN)) {
@@ -371,7 +377,7 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
   for (const el of all(document, "header,footer")) if (!el.closest("article,main,blockquote,figure")) el.remove();
   const inMiddle = middleOf(article ?? document.body);
   for (const el of all(document.body ?? document, "[class],[id]")) {
-    if (!el.isConnected || !isBeside(el, PLAINLY_BESIDE) || el.querySelector("article")) continue;
+    if (!el.isConnected || !isBeside(el, PLAINLY_BESIDE) || el.querySelector("article") || (article !== null && el.contains(article))) continue;
     if (inMiddle(el) && !signUps.has(el)) taken.push(...sentences(el));
     el.remove();
   }
@@ -442,7 +448,7 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
 // paragraph or after its last: what a script does something with, and as often
 // what it shows to nobody. A picture stays, and one with as much to say as a
 // part of the article would have.
-function dropCustom(article: Element): void {
+function dropCustom(article: Element, url: string): void {
   const prose = proseIn(article);
   const customOver = (el: Element): Element | null => {
     let over: Element | null = null;
@@ -450,7 +456,7 @@ function dropCustom(article: Element): void {
     return over;
   };
   const boxes = new Set(all(article, "*").filter((el) => el.tagName.includes("-") && customOver(el) === el && total(proseIn(el)) < MUCH));
-  const own = prose.filter((p) => !boxes.has(customOver(p.el)!) && !hasAbove(p.el, article, (box) => box.tagName === "FOOTER" || isBoxBeside(box, LIST_BESIDE)));
+  const own = prose.filter((p) => !boxes.has(customOver(p.el)!) && !hasAbove(p.el, article, (box) => box.tagName === "FOOTER" || isBoxBeside(box, LIST_BESIDE, url)));
   const [first, last] = [own[0]?.el, own.at(-1)?.el];
   if (!first || !last) return;
   const order = new Map(all(article, "*").map((el, n) => [el, n]));
@@ -541,7 +547,7 @@ const isLinks = (list: Element): boolean => {
   const links = all(list, "a");
   return links.length >= 2 && linked(list) >= words(list).length * 0.6;
 };
-const isBoxBeside = (el: Element, names: RegExp): boolean => el.tagName === "NAV" || ((el.tagName === "ASIDE" || names.test(named(el)) || BESIDE.test(named(el)) || LINKS_BLOCK.test(el.getAttribute("data-block") ?? el.getAttribute("data-component") ?? "")) && !isNote(el));
+const isBoxBeside = (el: Element, names: RegExp, url: string): boolean => el.tagName === "NAV" || ((el.tagName === "ASIDE" || names.test(named(el)) || BESIDE.test(named(el)) || LINKS_BLOCK.test(el.getAttribute("data-block") ?? el.getAttribute("data-component") ?? "")) && !isNote(el, url));
 function hasAbove(el: Element, from: Element, is: (box: Element) => boolean): boolean {
   for (let up: Element | null = el; up && up !== from; up = up.parentElement) if (is(up)) return true;
   return false;
@@ -555,7 +561,7 @@ function dropLinks(from: Element, url: string): void {
     const heading = headingOver(el);
     const links = all(el, "a");
     const isOwn = inMiddle(el) || (heading !== null && (hadOne || from.tagName === "ARTICLE")) || links.filter((a) => leadsHome(a, url)).length <= links.length / 2;
-    if (isOwn && !saysMore(heading) && !hasAbove(el, from, (box) => isBoxBeside(box, LIST_BESIDE))) {
+    if (isOwn && !saysMore(heading) && !hasAbove(el, from, (box) => isBoxBeside(box, LIST_BESIDE, url))) {
       hadOne ||= heading !== null;
       continue;
     }
@@ -591,7 +597,7 @@ function leadsAway(link: Element, url: string): boolean {
 // stories, or comments; `others` says there were some as long.
 function containerOf(document: Document): { el: Element; others: boolean } | null {
   const isIn = (el: Element | null, names: RegExp): boolean => el !== null && (names.test(named(el)) || isIn(el.parentElement, names));
-  const outside = (el: Element) => !el.closest("aside,footer,nav,header") && !PLAINLY_BESIDE.test(named(el));
+  const outside = (el: Element) => !el.closest("aside,footer,nav,header") && (el.tagName === "ARTICLE" || !PLAINLY_BESIDE.test(named(el)));
   const held = all(document, 'article,[itemprop~="articleBody"],main,[role="main"]')
     .filter(outside)
     .map((el) => ({ el, prose: total(proseIn(el).filter((p) => p.el === el || nearest(p.el, el))) }))
@@ -634,11 +640,14 @@ function passedOver(document: Document, pick: Element): Element | null {
 
 // Whether a box beside the paragraphs, or named as one, is a note of the
 // article's own, and not more to read or something to sign up to: it has
-// sentences, or a table, a picture or a player, and few links.
-function isNote(el: Element): boolean {
+// sentences, or a table, a picture or a player, and few links. Or it's a list
+// of who to ask, each leading to their own site and with their number.
+function isNote(el: Element, url: string): boolean {
   const parts = pieces(el);
   const says = parts.some((p) => isSentence(p.text) || p.text.startsWith("\u27e6")) || all(el, "table,figure img").some((one) => !one.closest("a"));
-  return el.tagName !== "FOOTER" && !PLAINLY_BESIDE.test(named(el)) && !el.querySelector("form,article") && says && parts.reduce((n, p) => n + p.links, 0) <= words(el).length * 0.4;
+  const links = all(el, "li a");
+  const isWhoToAsk = links.length > 1 && !links.some((a) => leadsHome(a, url)) && links.every((a) => /\d{3}/.test(words(a.closest("li")).replace(words(a), "").replace(/\s/g, "")));
+  return el.tagName !== "FOOTER" && !PLAINLY_BESIDE.test(named(el)) && !el.querySelector("form,article") && (isWhoToAsk || (says && parts.reduce((n, p) => n + p.links, 0) <= words(el).length * 0.4));
 }
 
 // A container's own words, less what's beside them, and the sentences that
@@ -655,11 +664,11 @@ function ownWords(container: Element, url: string): { el: Element; taken: string
   };
   for (const one of all(el, 'footer,aside,[role="complementary"]')) {
     // A quote's own footer is who said it.
-    if (el.contains(one) && !(isNote(one) && inMiddle(one)) && !(one.tagName === "FOOTER" && one.closest("blockquote,figure"))) take(one);
+    if (el.contains(one) && !(isNote(one, url) && inMiddle(one)) && !(one.tagName === "FOOTER" && one.closest("blockquote,figure"))) take(one);
   }
   dropLinks(el, url);
   for (const one of all(el, "[class],[id]")) {
-    if (one !== el && el.contains(one) && isBeside(one, BESIDE) && !(isNote(one) && inMiddle(one))) take(one);
+    if (one !== el && el.contains(one) && isBeside(one, BESIDE) && !(isNote(one, url) && inMiddle(one))) take(one);
   }
   // Loose words around the paragraphs are the page's: "Share", "Topics".
   if (proseIn(el).filter((p) => p.el.tagName === "P").length >= 3) {
@@ -734,7 +743,7 @@ function dropBareHeadings(from: Element, url: string): void {
 // good part of the lines between the first paragraph and the last. What's
 // beside the article doesn't count, by its box's name or its heading's words.
 const LINES_MISSED = 0.15;
-function lostPart(before: Element | null, took: Element): boolean {
+function lostPart(before: Element | null, took: Element, url: string): boolean {
   const now = sectionsOf(took);
   if (now.some((s, n) => isEmpty(s) && now[n + 1] && now[n + 1].level <= s.level)) return true;
   if (!before) return false;
@@ -750,7 +759,7 @@ function lostPart(before: Element | null, took: Element): boolean {
     if (!el) return false;
     const known = told.get(el);
     if (known !== undefined) return known;
-    const is = el.matches(`footer,form,dialog,${NOT_WORDS},${UNSEEN},${BYLINE}`) || isBoxBeside(el, LIST_BESIDE) || isBeside(el.parentElement);
+    const is = el.matches(`footer,form,dialog,${NOT_WORDS},${UNSEEN},${BYLINE}`) || isBoxBeside(el, LIST_BESIDE, url) || isBeside(el.parentElement);
     told.set(el, is);
     return is;
   };
@@ -854,7 +863,7 @@ export function find({ html, url }: PageGiven): PageFound {
   const none = shown.length < FEW && WANTS_SCRIPTS.test(shown) ? "scripts" : "unreadable";
   const players = markPlayers(document, url);
   const holder = containerOf(document);
-  if (holder) dropCustom(holder.el);
+  if (holder) dropCustom(holder.el, url);
   // Counted before what's hidden goes: an article may be folded away.
   const before = containerOf(document);
   const asWritten = (before?.el.cloneNode(true) as Element | undefined) ?? null;
@@ -894,7 +903,7 @@ export function find({ html, url }: PageGiven): PageFound {
 
   const has = same(words(took));
   const lost = new Set(taken.map(same).filter((line) => line && !line.startsWith(PLAYS) && !has.includes(line))).size > MAX_TAKEN;
-  const short = goesOn || lost || missing(written, words(took), true).share > MISSED || (!own && left.share > MISSED_UNSURE) || prose < promised * 0.6 || lostPart(asWritten, took);
+  const short = goesOn || lost || missing(written, words(took), true).share > MISSED || (!own && left.share > MISSED_UNSURE) || prose < promised * 0.6 || lostPart(asWritten, took, url);
   const content = (hasVideo && players.length === 0 ? "<video></video>" : "") + took.innerHTML.replace(MARKED, (_, n: string) => players[Number(n)] ?? "");
   const unplaced = players.length > 0 && !/<(?:video|audio|iframe|lite-|amp-)/.test(content) ? players[0] : "";
   return {
