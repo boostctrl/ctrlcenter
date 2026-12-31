@@ -75,7 +75,8 @@ function Item({ row: r, now }: { row: ListRow; now: number }) {
   // A film is out on a day, the service's own, whatever the hour here: a day
   // from today's here, though, or an evening's "Tomorrow" read "Today".
   const zone = r.whole ? "UTC" : timezone;
-  const when = r.at == null ? null : r.whole ? dayName(r.at, Date.parse(dayKeyAt(now, timezone)), zone) : `${dayName(r.at, now, zone)} · ${clock(r.at, timezone, zoneTag, timeFormat)}`;
+  const dated = r.lead === "day";
+  const when = r.at == null ? null : r.whole ? dayName(r.at, Date.parse(dayKeyAt(now, timezone)), zone, dated) : `${dayName(r.at, now, zone, dated)} · ${clock(r.at, timezone, zoneTag, timeFormat)}`;
   const trailing = (r.pill || r.end || when) && (
     <>
       {r.pill && <Pill tone={r.pill.tone}>{r.pill.label}</Pill>}

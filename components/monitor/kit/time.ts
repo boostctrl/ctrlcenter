@@ -33,14 +33,15 @@ export function ago(at: number, now: number): string {
 }
 
 // "Today", "Tomorrow", a weekday within the week, else "Nov 21", by the
-// viewer's zone (#752).
-export function dayName(at: number, now: number, timeZone: string): string {
+// viewer's zone (#752). `dated`: beside a DateBadge, which has the date, so the
+// weekday past the week too ("Jan 6" stood there twice, #1487).
+export function dayName(at: number, now: number, timeZone: string, dated = false): string {
   const days = daysFrom(at, now, timeZone);
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";
   if (days === -1) return "Yesterday";
   const d = new Date(at);
-  if (days > 1 && days < 7) return formatInZone(d, timeZone, { weekday: "long" });
+  if (days > 1 && (days < 7 || dated)) return formatInZone(d, timeZone, { weekday: "long" });
   return formatInZone(d, timeZone, { month: "short", day: "numeric" });
 }
 

@@ -127,8 +127,9 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   const tightest = [...data.disks].sort((a, b) => a.free - b.free)[0];
   const fullness = tightest?.total ? 1 - tightest.free / tightest.total : null;
 
+  // Beside its date.
   const when = (at: number | null) =>
-    at === null || from === null ? "" : film ? dayName(at, from, dayZone) : `${dayName(at, from, dayZone)} · ${clock(at, timezone, zoneTag, timeFormat)}`;
+    at === null || from === null ? "" : film ? dayName(at, from, dayZone, true) : `${dayName(at, from, dayZone, true)} · ${clock(at, timezone, zoneTag, timeFormat)}`;
 
   const queue = data.queue.length > 0 && (
     <Section

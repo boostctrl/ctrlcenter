@@ -13,6 +13,8 @@ describe("dayName", () => {
     expect(dayName(Date.parse("2026-07-14T03:00:00Z"), now, "America/Chicago")).toBe("Monday");
     expect(dayName(Date.parse("2026-07-14T03:00:00Z"), now, "Asia/Tokyo")).toBe("Tuesday");
     expect(dayName(Date.parse("2026-07-20T03:00:00Z"), now, "America/Chicago")).toBe("Jul 19");
+    // Beside its date (#1487).
+    expect(dayName(Date.parse("2026-07-20T03:00:00Z"), now, "America/Chicago", true)).toBe("Sunday");
   });
 });
 

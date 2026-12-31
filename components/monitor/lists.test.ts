@@ -32,8 +32,25 @@ describe("who gets a list", () => {
     const data = { upcoming: [item], recent: [{ title: L("recent"), subtitle: "", event: "grabbed", at: NOW }], health: [{ type: "error", message: L("health") }] };
     expect(listOf(entry("sonarr", data), NOW, "member", { releases: true })).toEqual({
       of: "Coming up",
+      notice: { tone: "down", text: "1 error" },
       rows: [{ key: `0-${L("series")}-S01E02`, title: L("series"), lead: "day", facts: ["S01E02", "Its name"], at: NOW + 3600_000 }],
     });
+  });
+  // #1487: the same card as figures said "1 warning · 1 download stuck".
+  it("says what's wrong as their tile does, how many and never what", () => {
+    const data = (over: object) => ({ upcoming: [], recent: [], health: [], ...over });
+    const amber = data({ health: [{ type: "warning", message: L("No indexers available") }], downloads: { total: 1, stuck: [{ name: L("stuck"), failed: false }] } });
+    const notice = (d: unknown, view: TileView, type: ServiceId = "sonarr") => listOf(entry(type, d), NOW, view, { releases: true })!.notice;
+    expect(notice(amber, "member")).toEqual({ tone: "warn", text: "1 warning · 1 download stuck" });
+    expect(tileContent(entry("sonarr", amber), NOW, "member").lines).toContain("1 warning · 1 download stuck");
+    // Not to those without Health, whose tile's dot is green.
+    for (const view of ["playing", "public"] as const) expect(notice(amber, view)).toBeUndefined();
+    const red = data({ health: [{ type: "error", message: L("Missing root folder") }] });
+    expect(notice(red, "member")).toEqual({ tone: "down", text: "1 error" });
+    expect(notice(red, "public")).toEqual({ tone: "down", text: "Something needs fixing" });
+    // Nor what an admin's says nothing of either: an update to install.
+    expect(notice(data({ health: [{ type: "warning", message: "A new update is available" }] }), "member")).toBeUndefined();
+    for (const view of VIEWS) if (view !== "admin") for (const d of [amber, red]) expect(JSON.stringify(notice(d, view)) ?? "").not.toContain("LEAK");
   });
   it.each(PLAYING_IDS)("tells anyone but an admin %s's titles alone", (type) => {
     for (const view of ["member", "playing"] as const) {

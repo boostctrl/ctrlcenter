@@ -46,6 +46,18 @@ describe("IntegrationList", () => {
     expect([link.getAttribute("href"), link.getAttribute("target")]).toEqual(["http://s/a", "_blank"]);
     expect(link.className).toContain("after:inset-0");
   });
+  // #1487: "Jan 6" stood at both ends of the row.
+  it("says a date once, with its weekday past the week", () => {
+    show({
+      rows: [
+        { key: "a", title: "A film", facts: [], lead: "day", at: Date.UTC(2027, 0, 6), whole: true },
+        { key: "b", title: "A series", facts: [], lead: "day", at: Date.UTC(2027, 0, 7, 21) },
+      ],
+    });
+    const [film, series] = screen.getAllByRole("listitem");
+    expect(film.textContent).toBe("Jan6A filmWednesday");
+    expect(series.textContent).toMatch(/^Jan7A seriesThursday · 9:00.PM$/);
+  });
   // In the evening of the 28th in Chicago it's the 29th in UTC, a film's day.
   it("counts a film's day from today where the viewer is", () => {
     zone.timezone = "America/Chicago";

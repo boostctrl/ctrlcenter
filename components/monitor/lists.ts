@@ -25,11 +25,11 @@ import type { ContainerHealth } from "@/lib/services/portainer";
 import type { UnraidDisk } from "@/lib/services/unraid";
 import { OPERATION_NAMES, arrayIssue, arraySetUp, arrayStateWords, crashedIssue, diskIssue, diskState, parityTimeLeft } from "@/lib/services/unraid-health";
 import { METHOD_LABELS, streamMethodOf, type StreamMethod } from "@/lib/stream-method";
-import { arrComing, seesPlaying, tileContent, withRest, type TileView } from "./glances";
+import { arrComing, redWords, seesHealth, seesPlaying, tileContent, withRest, type TileView } from "./glances";
 import type { GlyphName } from "./kit/glyphs";
 import type { Tone } from "./kit/tone";
 import { troubleLine } from "@/lib/service-errors";
-import { integrationTrouble, type Trouble } from "./trouble";
+import { amberWords, integrationTrouble, worthALook, type Trouble } from "./trouble";
 import { diskHeat, durationLabel, fullness, parityPill, stoppedAt } from "./unraid-words";
 
 export type ListRow = {
@@ -53,7 +53,7 @@ export type ListRow = {
 export type ListContent = {
   // What it lists, beside the integration's name in the heading.
   of?: string;
-  // What's wrong, or old, ahead of the rows.
+  // What's wrong, or old, ahead of the rows: by count for anyone but an admin.
   notice?: { tone: "down" | "warn"; text: string };
   rows: ListRow[];
   // The line in the rows' place when there are none.
@@ -442,6 +442,15 @@ function noticeOf(entry: MonitorEntry, now: number): ListContent["notice"] {
   return { tone: first.tone, text: withRest(first.message, list.reduce((n, t) => (t === first ? n : n + (t.count ?? 1)), 0)) };
 }
 
+// The same for anyone else, in the words their tile and its dot have for it
+// (#1487: a card of figures said "1 download stuck", and as a list nothing):
+// how many, never what.
+function othersNotice(entry: MonitorEntry, now: number, view: TileView): ListContent["notice"] {
+  const tile = tileContent(entry, now, view);
+  if (tile.alert) return { tone: "down", text: redWords(tile) };
+  return seesHealth(view) && worthALook(entry, now) ? { tone: "warn", text: amberWords(entry, now) } : undefined;
+}
+
 // The list for a viewer, or null where theirs is the tile. What it says when
 // the service can't be read is what the tile says of it to them.
 export function listOf(entry: MonitorEntry, now: number, view: TileView, extra: ListExtra = {}): ListContent | null {
@@ -459,7 +468,11 @@ export function listOf(entry: MonitorEntry, now: number, view: TileView, extra: 
   const admin = view === "admin";
   const body = bodyOf(entry as MonitorEntry & { data: unknown }, now, admin, extra);
   const notice: ListContent["notice"] =
-    state === "stale" ? { tone: "warn", text: admin ? tileContent(entry, now, view).lines[0] : "Its last reading, not up to date" } : admin ? (body.notice ?? noticeOf(entry, now)) : undefined;
+    state === "stale"
+      ? { tone: "warn", text: admin ? tileContent(entry, now, view).lines[0] : "Its last reading, not up to date" }
+      : admin
+        ? (body.notice ?? noticeOf(entry, now))
+        : othersNotice(entry, now, view);
   // `empty` only where there's nothing to list.
   const { empty, foot, rows } = body;
   return { of: listCaption(entry.type), rows, ...(notice ? { notice } : {}), ...(rows.length === 0 && empty ? { empty } : {}), ...(foot ? { foot } : {}) };
