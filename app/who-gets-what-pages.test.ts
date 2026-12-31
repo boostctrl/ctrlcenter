@@ -155,6 +155,8 @@ describe.each(SEEN)("a card set for some people, as %s (#1235)", { timeout: 30_0
       await as(viewer, `/b/${id}`);
       const text = await onPage(await board(id, { kiosk: true }));
       expect(text).toContain("Wall screen");
+      // Left by a corner, it's a visitor's home, where it was a page not found.
+      expect(text).toContain(`\nexit\n${viewer === "visitor" ? "/" : `/b/${id}`}\n`);
       // The id is in the address it was opened by.
       expect(marksIn(text).filter((m) => m.includes(id) && m !== id)).toEqual([]);
       expect(notTheirCards("visitor", marksIn(text).filter((m) => /^zz-\w+-card-/.test(m) && m !== id))).toEqual([]);

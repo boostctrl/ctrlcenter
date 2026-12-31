@@ -195,7 +195,11 @@ export default async function BoardPage({
   // on their own computer (the second try-out of #819: the admin's board
   // then said it was a wall screen until they forgot it; its review: so
   // did a member's).
-  const wall = kiosk && !mine && !(await anyoneSignedIn()) ? board.id : undefined;
+  const nobody = kiosk && !(await anyoneSignedIn());
+  const wall = nobody && !mine ? board.id : undefined;
+  // Left by a corner, it's this board's own page; a visitor's home where the
+  // board has none for them.
+  const exit = nobody && !named ? "/" : here;
   if (kiosk && !mine && board.kiosk === "ambient") {
     // A board with no card for a wall screen, or none with anything in it, is a
     // clock that looks like all there is to it (#1343).
@@ -206,7 +210,7 @@ export default async function BoardPage({
       // (#892): a board with neither asks for none.
       <StatusProvider enabled={ambient.status || ambient.appStatus === true} incidents={incidents}>
         {/* What hadn't answered by its deadline is asked for again soon (#883). */}
-        <Kiosk exit={here} wall={wall} waiting={ambient.late ? ambient.now : undefined} ambient nonce={nonce}>
+        <Kiosk exit={exit} wall={wall} waiting={ambient.late ? ambient.now : undefined} ambient nonce={nonce}>
           <main id="main-content" tabIndex={-1}>
             <h1 className="sr-only">{name}</h1>
             <BoardTheme theme={boardTheme} />
@@ -354,7 +358,7 @@ export default async function BoardPage({
         <CustomizeProvider locked={Boolean(viewing)} initial={customize && !kiosk}>
           {kiosk ? (
             // No site bar or bottom bar, no editing (#548).
-            <Kiosk exit={here} wall={wall} nonce={nonce}>
+            <Kiosk exit={exit} wall={wall} nonce={nonce}>
               {page}
             </Kiosk>
           ) : viewing ? (
