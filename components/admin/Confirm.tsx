@@ -18,6 +18,12 @@ type ConfirmOptions = {
   message?: string;
   confirmLabel?: string;
   danger?: boolean;
+  // It comes by itself, from an address that was opened, and not from a press
+  // here: the keyboard starts on Cancel, as for a danger, so a press meant for
+  // the page doesn't say yes (#1480).
+  unasked?: boolean;
+  // What it's about, to look at. The words say it all without it.
+  picture?: ReactNode;
   // A choice that goes with it, off until it's ticked; `set` hears of it, and
   // `message` is what's asked instead while it's on.
   also?: { label: string; message?: string; set: (on: boolean) => void };
@@ -82,20 +88,20 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     // task, by which point the opening keystroke is fully over (#146). Callers no
     // longer need a per-site preventDefault guard.
     //
-    // A destructive dialog seeds focus on Cancel and leaves Enter to the focused
-    // button, so a reflexive Enter backs out instead of deleting (#269); the
-    // destructive action takes a deliberate Tab or click. Any dialog leaves
-    // Enter to a button of its own that has focus, so Enter on Cancel
-    // cancels (#1021).
-    const danger = Boolean(pending.danger);
+    // A destructive dialog, or an unasked one, seeds focus on Cancel and
+    // leaves Enter to the focused button, so a reflexive Enter backs out
+    // instead of deleting (#269); the destructive action takes a deliberate
+    // Tab or click. Any dialog leaves Enter to a button of its own that has
+    // focus, so Enter on Cancel cancels (#1021).
+    const careful = Boolean(pending.danger || pending.unasked);
     let ready = false;
     const arm = setTimeout(() => {
       ready = true;
-      (danger ? cancelRef : acceptRef).current?.focus();
+      (careful ? cancelRef : acceptRef).current?.focus();
     }, 0);
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") settle(false);
-      else if (e.key === "Enter" && ready && !danger) {
+      else if (e.key === "Enter" && ready && !careful) {
         const focused = document.activeElement;
         if (focused instanceof HTMLButtonElement && trapRef.current?.contains(focused)) return;
         settle(true);
@@ -127,12 +133,17 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               aria-modal="true"
               aria-labelledby={titleId}
               aria-describedby={pending.message ? messageId : undefined}
-              className="glass-card space-y-4 p-5 [--surface-lift:0px]"
+              className={`glass-card space-y-4 p-5 [--surface-lift:0px] ${pending.picture ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : ""}`}
               onMouseDown={(e) => e.stopPropagation()}
             >
               <h2 id={titleId} className="font-semibold [overflow-wrap:anywhere]">
                 {pending.title}
               </h2>
+              {pending.picture && (
+                <div aria-hidden inert>
+                  {pending.picture}
+                </div>
+              )}
               {pending.message && (
                 <p id={messageId} className="text-sm [overflow-wrap:anywhere] text-ink-75">
                   {(alsoOn && pending.also?.message) || pending.message}

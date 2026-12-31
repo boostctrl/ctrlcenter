@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, type CSSProperties } from "react";
-import type { ColorSet, DesignId, SceneId } from "@/lib/theme";
+import { siteWallpaper, type ColorSet, type DesignId, type SceneId, type Wallpaper } from "@/lib/theme";
 import { displayFontVar, fontVar, HEADING_FACE } from "@/lib/fonts";
 import { typeScope } from "@/lib/theme-paint";
 import type { Mode } from "../prefs/themeApply";
@@ -19,10 +19,13 @@ import type { WornType } from "./wornType";
 // With `type`, a few letters stand on the card as the theme sets them (#1268):
 // two in its headings' face, weight and spacing, then the text and the
 // numbers in theirs, at the theme's size. Themes that differ only by a font
-// looked the same.
+// looked the same. So did those with a photo of their own, plain gray (#1480):
+// it's behind the card, as on the page, where it's one of this site's. One
+// from elsewhere would be asked for by everyone who looks at the themes.
 export function ThemeTile({
   design,
   scene,
+  wallpaper,
   colors,
   mode,
   type,
@@ -31,6 +34,7 @@ export function ThemeTile({
 }: {
   design: DesignId;
   scene: SceneId;
+  wallpaper?: Wallpaper | null;
   colors: ColorSet;
   mode: Mode;
   type?: WornType;
@@ -43,6 +47,8 @@ export function ThemeTile({
   // The scene swatch paints the accent deepened on light, as the scenes do.
   const from = mode === "light" ? `rgb(${deepenForLight(colors.accentFrom)})` : colors.accentFrom;
   const to = mode === "light" ? `rgb(${deepenForLight(colors.accentTo)})` : colors.accentTo;
+  const picture = siteWallpaper(wallpaper);
+  const hidden = isHidden(design, scene, glow);
   const vars = {
     "--background": colors.background,
     "--foreground": colors.foreground,
@@ -51,17 +57,18 @@ export function ThemeTile({
     "--accent-to": colors.accentTo,
     "--scene-from": from,
     "--scene-to": to,
-    background: isHidden(design, scene, glow) ? "var(--background)" : behind(design, scene, from, to),
+    background: hidden || picture ? "var(--background)" : behind(design, scene, from, to),
   } as CSSProperties;
   return (
     <span
       // In the admin's gallery on the smallest phones, more of the little there
       // is goes to the card: its accent was a dot (#1371).
-      className={`theme-${mode} block ${tall ? "h-16 @max-[19rem]:p-1" : "h-12"} w-full overflow-hidden rounded-md p-1.5 ring-1 ring-fg/10 forced-color-adjust-none`}
+      className={`theme-${mode} relative isolate block ${tall ? "h-16 @max-[19rem]:p-1" : "h-12"} w-full overflow-hidden rounded-md p-1.5 ring-1 ring-fg/10 forced-color-adjust-none`}
       style={vars}
       aria-hidden
     >
-      <span className={`design-preview ${design === "glass" ? "" : `design-${design} `}block h-full`} style={INK_DOT}>
+      {picture && <Picture {...picture} over={hidden || scene === "none" ? undefined : scenePreview(scene, faint(from, mode), faint(to, mode), "transparent")} />}
+      <span className={`design-preview ${design === "glass" ? "" : `design-${design} `}block h-full`} style={picture ? ON_PICTURE : INK_DOT}>
         {type ? (
           <Letters {...type} colors={colors} tall={tall} bare={BARE.has(design)} />
         ) : (
@@ -77,6 +84,37 @@ export function ThemeTile({
 
 // Poster's dots to the scale of the tile: a page's ran through its letters.
 const INK_DOT = { "--ink-dot": "2px" } as CSSProperties;
+
+// The page's color under the letters, which a page works out from the picture:
+// at this size it's enough that they read over the lightest and the darkest.
+const ON_PICTURE = { ...INK_DOT, borderRadius: "var(--surface-radius)", background: "color-mix(in srgb, var(--background) 62%, transparent)" } as CSSProperties;
+
+// A scene over a wallpaper, no stronger than behind a page (PackPreview).
+const faint = (color: string, mode: Mode) => `color-mix(in srgb, ${color} ${mode === "dark" ? 45 : 28}%, transparent)`;
+
+// A page is about this many tiles wide, so a blur is that much less.
+const SMALLER = 10;
+
+// The wallpaper as the theme has it: how it fits, its blur and its dim, and
+// the scene over it. Fetched once the tile is about to be seen.
+function Picture({ src, fit, blur, dim, over }: Wallpaper & { over?: string }) {
+  const soft = blur / SMALLER;
+  const box = { inset: -2 * soft, filter: soft ? `blur(${soft}px)` : undefined };
+  return (
+    <span className="absolute inset-0 -z-10 overflow-hidden">
+      {fit === "tile" ? (
+        <span className="absolute" style={{ ...box, backgroundImage: `url("${src}")` }} />
+      ) : (
+        <span className="absolute" style={box}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- an upload, not known at build time */}
+          <img src={src} alt="" loading="lazy" decoding="async" draggable={false} className={`h-full w-full ${fit === "contain" ? "object-contain" : "object-cover"}`} />
+        </span>
+      )}
+      <span className="absolute inset-0" style={{ background: `color-mix(in srgb, var(--background) ${dim}%, transparent)` }} />
+      {over && <span className="absolute inset-0" style={{ background: over }} />}
+    </span>
+  );
+}
 
 const accentOf = (colors: ColorSet) => ({ backgroundImage: `linear-gradient(to right, ${colors.accentFrom}, ${colors.accentTo})` });
 

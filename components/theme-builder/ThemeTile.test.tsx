@@ -83,6 +83,27 @@ describe("a theme's tile", () => {
     expect(behind("paper", "snow")).toContain("radial-gradient");
   });
 
+  // #1480: a theme with a photo of its own was plain gray, in Admin and in
+  // everyone's Look.
+  it("has the theme's own photo behind the card, and asks no other site for one", () => {
+    const tile = (src: string, fit: "cover" | "tile" = "cover") => {
+      const { container, unmount } = render(<ThemeTile design="glass" scene="none" wallpaper={{ src, fit, blur: 20, dim: 30 }} colors={THEME_PACKS[0].dark} mode="dark" />);
+      const out = container.innerHTML;
+      unmount();
+      return out;
+    };
+    const photo = tile("/api/icons/wallpaper-alps.jpg");
+    expect(photo).toMatch(/<img[^>]*src="\/api\/icons\/wallpaper-alps\.jpg"/);
+    expect(photo).toContain('loading="lazy"');
+    // Softer by as much as the tile is smaller, and dimmed as chosen.
+    expect(photo).toContain("blur(2px)");
+    expect(photo).toContain("var(--background) 30%");
+    expect(tile("/backgrounds/linen.svg", "tile")).toContain("/backgrounds/linen.svg");
+    expect(tile("https://pictures.example/alps.jpg")).not.toContain("pictures.example");
+    // Nor this one for what isn't a picture.
+    expect(tile("/api/config")).not.toContain("/api/config");
+  });
+
   it("sets them as the theme sets its type", () => {
     expect(letters({ typography: { textSize: "large", headingWeight: "bold", numberFont: "jetbrains" } })).toMatchObject({ size: "1.15", weight: "700", numbers: "jetbrains" });
     // As standard, said, so the page's own doesn't reach in.

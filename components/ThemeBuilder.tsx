@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { DENSITIES, isRenewed, newParts, packBefore, packDesign, packKey, packScene, roleBefore, uniquePackName, type ThemePack, type VisitorTheming } from "@/lib/theme";
+import { DENSITIES, isRenewed, newParts, packBefore, packDesign, packKey, packScene, packWallpaper, roleBefore, uniquePackName, type ThemePack, type VisitorTheming } from "@/lib/theme";
 import type { SiteThemeTile } from "@/lib/site-theme";
 import { THEME_NAME_MAX, themeName, type CustomTheme, type Promote } from "@/lib/prefs";
 import { ACCOUNT_MARK_KEY } from "@/lib/account-prefs-keys";
@@ -564,7 +564,7 @@ export default function ThemeBuilder({
                     <ForMode
                       hydrated={d.hydrated}
                       mode={editMode}
-                      render={(m) => <ThemeTile design={packDesign(p, m === "dark")} scene={packScene(p, m === "dark")} colors={p[m]} mode={m} type={typeOf(p, m)} glow={p.tune?.glow} />}
+                      render={(m) => <ThemeTile design={packDesign(p, m === "dark")} scene={packScene(p, m === "dark")} wallpaper={packWallpaper(p, m === "dark")} colors={p[m]} mode={m} type={typeOf(p, m)} glow={p.tune?.glow} />}
                     />
                   </OptionCard>
                 </li>
@@ -770,6 +770,7 @@ function YourThemes({
                     <ThemeTile
                       design={editMode === "dark" ? t.design : t.designLight}
                       scene={editMode === "dark" ? t.scene : t.sceneLight}
+                      wallpaper={editMode === "dark" ? t.wallpaper : t.wallpaperLight}
                       colors={t[editMode]}
                       mode={editMode}
                       type={savedType(t, editMode)}

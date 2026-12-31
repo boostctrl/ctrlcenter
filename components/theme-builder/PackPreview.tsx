@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type CSSProperties } from "react";
-import { DENSITIES, packDesign, packScene, type ThemePack, type Wallpaper } from "@/lib/theme";
+import { DENSITIES, packDesign, packScene, packWallpaper, type ThemePack, type Wallpaper } from "@/lib/theme";
 import type { WallpaperTone } from "@/lib/wallpaper-tone";
 import { HEADING_FACE, displayFontVar, fontVar } from "@/lib/fonts";
 import { buttonClasses } from "@/lib/buttons";
@@ -35,8 +35,7 @@ export function PackPreview({ pack, mode, strip = false }: { pack: ThemePack; mo
   const cs = dark ? pack.dark : pack.light;
   // How it draws icons (#832): the site's own where it has none.
   const icons = pack.icons ?? ownIconsFor(mode);
-  // Light mode has dark's until it has one of its own, as the page does.
-  const wallpaper = (dark ? pack.wallpaper : pack.wallpaperLight ?? pack.wallpaper) ?? null;
+  const wallpaper = packWallpaper(pack, dark);
   const wallpaperTone = useTone(wallpaper);
   const paint = themePaint.computePaint({
     dark,

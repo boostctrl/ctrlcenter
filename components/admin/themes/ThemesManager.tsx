@@ -14,6 +14,7 @@ import {
   packDesign,
   packKey,
   packScene,
+  packWallpaper,
   packTypography,
   resolveThemeGallery,
   roleBefore,
@@ -372,7 +373,9 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
             style={{ backgroundImage: `linear-gradient(135deg, ${pack.dark.accentFrom}, ${pack.dark.accentTo})` }}
           />
         }
-        title={pack.name.trim() || "Unnamed theme"}
+        // By the name it will have: "Alpine" was headed so where it's added as
+        // "Alpine 2" (#1480).
+        title={numbered ?? (pack.name.trim() || "Unnamed theme")}
         statusLine={
           isNew
             ? "It joins the end of the gallery."
@@ -751,8 +754,8 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
                   }`}
                 >
                   <div className="grid grid-cols-2 gap-1">
-                    <ThemeTile tall design={packDesign(pack, true)} scene={packScene(pack, true)} colors={pack.dark} mode="dark" type={typeOf(pack, "dark")} glow={pack.tune?.glow} />
-                    <ThemeTile tall design={packDesign(pack, false)} scene={packScene(pack, false)} colors={pack.light} mode="light" type={typeOf(pack, "light")} glow={pack.tune?.glow} />
+                    <ThemeTile tall design={packDesign(pack, true)} scene={packScene(pack, true)} wallpaper={packWallpaper(pack, true)} colors={pack.dark} mode="dark" type={typeOf(pack, "dark")} glow={pack.tune?.glow} />
+                    <ThemeTile tall design={packDesign(pack, false)} scene={packScene(pack, false)} wallpaper={packWallpaper(pack, false)} colors={pack.light} mode="light" type={typeOf(pack, "light")} glow={pack.tune?.glow} />
                   </div>
                   {/* On the card's edge: beside the name, it sent the name onto
                       a second line for the moment it's there, and over the

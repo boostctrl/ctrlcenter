@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useLookPrefs } from "../PrefsProvider";
 import type { Mode } from "../prefs/themeApply";
@@ -47,6 +47,7 @@ import type { ThemeEntryConfig } from "@/lib/schema";
 import { downloadJson } from "@/lib/download";
 import { deepenForLight } from "../scenes/color";
 import { DEFAULT_DRAFT } from "./constants";
+import { OfferedTheme } from "./OfferedTheme";
 import { isSheet } from "./sceneFamilies";
 import { asTheSite, atPackDensity, baseName, baseOf, heldByAny, keptBefore, lookLabel, paletteOf, recolored, refUnder, sceneFxUnder, solidRef, themeRef, wearsEither, wearsPack, wearsSaved, worn, wornBefore, type Base } from "./wornTheme";
 
@@ -638,10 +639,13 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
       "It will be saved to your themes and put on, in dark and light, replacing your current look." +
       (risk ? ` ${risk.says}` : "") +
       lacks(hash) +
-      hostsNote(theme);
+      hostsNote(theme) +
+      (sharedThemeHosts(theme, window.location.host).length > 0 ? " The picture here goes without it." : "");
     void confirm({
       title: `Apply the theme “${theme.name}” from this link?`,
+      picture: createElement(OfferedTheme, { theme, mode: resolvedMode }),
       message,
+      unasked: true,
       confirmLabel: "Apply and save",
       danger: risk !== null,
     }).then((ok) => {

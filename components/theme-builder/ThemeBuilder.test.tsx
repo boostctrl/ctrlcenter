@@ -1681,6 +1681,24 @@ describe("ThemeBuilder: what a code brings and doesn't", () => {
     within(ask).getByText(/It has a scene \(“volcano”\) and a set of status colors \(“loud”\) this version doesn't have, so it looks different here\./);
   });
 
+  // #1480: it gave a name and no picture, though it replaces your look, with
+  // "Apply and save" already under the keyboard.
+  it("shows a link's theme in both looks, without a picture from elsewhere, and starts on Cancel", async () => {
+    window.location.hash = `#theme=${code({ design: "flat", designLight: "paper", wallpaper: { src: "https://pictures.example/sea.jpg" }, wallpaperLight: { src: "/api/icons/wallpaper-sky.jpg" } })}`;
+    mount();
+    const ask = await screen.findByRole("alertdialog", { name: "Apply the theme “Reef” from this link?" });
+    const looks = within(ask).getAllByTestId("pack-strip");
+    expect(looks.map((l) => /theme-\w+/.exec(l.className)![0]).sort()).toEqual(["theme-dark", "theme-light"]);
+    const look = (mode: string) => looks.find((l) => l.classList.contains(`theme-${mode}`))!;
+    expect([look("dark").classList.contains("design-flat"), look("light").classList.contains("design-paper")]).toEqual([true, true]);
+    // The site it's from isn't told until it's put on (#413).
+    expect(look("dark").querySelector(".wallpaper-layer")).toBeNull();
+    expect(ask.innerHTML).not.toContain("https://pictures.example");
+    within(ask).getByText(/hosted at pictures\.example, .* The picture here goes without it\.$/);
+    expect(look("light").style.getPropertyValue("--wallpaper-image")).toContain("/api/icons/wallpaper-sky.jpg");
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Cancel"));
+  });
+
   // #1371: only loading the page read it.
   it("asks about a link that's pasted while the page is open, each time", async () => {
     const user = userEvent.setup();

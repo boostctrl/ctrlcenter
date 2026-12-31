@@ -851,6 +851,8 @@ describe("Themes: adding and the rest (#587)", () => {
     expect(within(editorOf("New theme")).queryByText(/Another theme has this name/)).toBeNull();
     await user.type(name, "a");
     within(editorOf("New theme")).getByText("Another theme has this name, so this one is added as “Mariana 2”.");
+    // And headed so, where it still said "Mariana".
+    within(editorOf("New theme")).getByRole("heading", { name: "Mariana 2" });
     await user.click(within(editorOf("New theme")).getByRole("button", { name: "Add theme" }));
     await screen.findByText("Added “Mariana 2”");
     expect(tiles().at(-1)).toBe("Mariana 2");

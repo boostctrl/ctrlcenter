@@ -13,6 +13,7 @@ import {
   packKey,
   packScene,
   packTypography,
+  packWallpaper,
   sceneFxEqual,
   statusAlike,
   tunesEqual,
@@ -57,7 +58,7 @@ export function wearsPack(look: LookParts, p: ThemePack, mode: Mode, under?: Pic
     // theme's: a separate light theme is still the one its light mode wears.
     (hasPackIcons(look, p, mode) || (!dark && look.iconsFromSite(mode))) &&
     statusAlike(look.statusFor(mode), dark ? p.status : p.statusLight ?? p.status, mode) &&
-    wallpaperEqual(look.wallpaperFor(mode), (dark ? p.wallpaper : p.wallpaperLight ?? p.wallpaper) ?? null)
+    wallpaperEqual(look.wallpaperFor(mode), packWallpaper(p, dark))
   );
 }
 

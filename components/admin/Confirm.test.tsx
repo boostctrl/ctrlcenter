@@ -81,6 +81,28 @@ describe("Confirm dialog (#269)", () => {
     await waitFor(() => expect(results).toEqual([false]));
   });
 
+  // #1480: a link's question had "Apply and save" ready for any Enter.
+  it("starts one nobody asked for on Cancel, with its picture out of what's read out", async () => {
+    const results: boolean[] = [];
+    const Link = () => {
+      const confirm = useConfirm();
+      return <button onClick={async () => results.push(await confirm({ title: "Apply it?", message: "It replaces yours.", unasked: true, picture: <p>Aa</p> }))}>open</button>;
+    };
+    const user = userEvent.setup();
+    render(
+      <ConfirmProvider>
+        <Link />
+      </ConfirmProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "open" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Cancel"));
+    expect(within(dialog).getByText("Aa").closest("[aria-hidden]")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Confirm" }).className).not.toMatch(/danger/);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(results).toEqual([false]));
+  });
+
   // The review of #1094: whoever asked the first one waited for good.
   it("takes a question asked over another as a no to the first", async () => {
     const answers: string[] = [];

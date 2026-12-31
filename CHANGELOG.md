@@ -31,7 +31,7 @@ here.
 - **Press a story to read it here** (#1431): on a feed card or in Reading it opens on its own page when its text can be read here, and on its site when it can't. *Open stories*, in Preferences, opens them all on their sites.
 - **What's Up Docker** (#1415), as a lighter integration: how many containers it watches, which have an update waiting, and any it couldn't check. An alert can tell you of each new update; it's off until you turn it on.
 - **Paperless-ngx** (#1419), as a lighter integration: how many documents it holds, how many wait in the inbox, how long ago the last one was added, and which imports failed, with an alert for those that's off until you turn it on.
-- **Copy a theme as a link** (#1371): *Copy as link*, in the editor of a theme of yours, makes a link that offers it to whoever opens it on this site.
+- **Copy a theme as a link** (#1371): *Copy as link*, in the editor of a theme of yours, makes a link that shows it to whoever opens it on this site, and asks whether to put it on.
 - **A story opens where you left off** (#1433), on the device you read it on, and says about how long it takes to read. A screen reader starts at its title, names a picture by its caption, and reads a table's cells with their headers.
 - **FreshRSS** (#1419), as a lighter integration: how many articles are unread, how many feeds it follows and how long ago the last article came in. It signs in with the API password from your FreshRSS profile.
 - **Navidrome** (#1419), as a lighter integration: how many people are listening and to what, by title, the songs in its library and how long ago it last looked for new ones. Any of its users can sign in, admin or not.
@@ -74,7 +74,7 @@ here.
 - **A service that's off no longer fills the server's log** (#1497): it's said when it stops answering, once an hour while that lasts, and when it's back. One that answers with an error, which went unsaid, is said too, as are feeds, calendars, the weather and alert channels.
 - **Tautulli's and Gotify's icons show again** (#1370), and those of 15 others whose drawing a browser couldn't use, in place of a letter.
 - **Reading, and a feed card with pictures**, no longer keep an empty column where none of a feed's pictures load (#1257).
-- **A theme's preview in Admin shows its wallpaper** (#1480), and its scene around the sample card. A new theme says the number it gets where its name is taken, and, signed out, your settings say a change is kept.
+- **A theme with a picture shows it** (#1480): on its tile, in Admin and in everyone's Look, and in its preview in Admin, around the sample card. A new theme says the number it gets where its name is taken, and, signed out, your settings say a change is kept.
 - **A pin or a change of units your account hasn't had yet shows from the start of the next page** (#1362), not a second late. And a first pin made on your phone no longer moves a board while you're using it on another screen.
 - **Moving visitors to *Themes only* keeps the theme they have on** (#1371), where it's one of the site's, and a settings card stays still under the pointer.
 - **In the board editor**, *Hide on phones* stays on its row at large text, and the next card's name no longer covers the keys listed under a picked one (#1313).

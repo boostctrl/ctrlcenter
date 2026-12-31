@@ -528,6 +528,12 @@ export function isWallpaperSrc(v: unknown): v is string {
 const OWN_WALLPAPER = /^http:\/\/[^\s/"'()\\]+(?=\/(?:api\/icons|backgrounds)\/)/i;
 export const ownWallpaperPath = (src: string): string => src.replace(OWN_WALLPAPER, "");
 
+// A wallpaper that's one of this site's own pictures, an upload or a bundled
+// pattern, else null: what a picture of a theme shows without asking anywhere
+// else for it (#1480).
+const HERE = /^\/(?:api\/icons|backgrounds)\//;
+export const siteWallpaper = (w: Wallpaper | null | undefined): Wallpaper | null => (w && HERE.test(w.src) ? w : null);
+
 // Both, as the pattern of what a wallpaper's `src` is written as.
 export const WALLPAPER_SRC_PATTERN = `${WALLPAPER_SRC.source}|${OWN_WALLPAPER.source}`;
 
@@ -889,6 +895,10 @@ export function packDesign(pack: ThemePack, dark: boolean): DesignId {
 }
 export function packScene(pack: ThemePack, dark: boolean): SceneId {
   return dark ? pack.scene : pack.sceneLight ?? pack.scene;
+}
+// Its wallpaper for a mode: light's own, else dark's.
+export function packWallpaper(pack: ThemePack, dark: boolean): Wallpaper | null {
+  return (dark ? pack.wallpaper : pack.wallpaperLight ?? pack.wallpaper) ?? null;
 }
 // The pack's fonts and type settings for a mode (#1265, #824): light's own,
 // else dark's; undefined where the pack carries none, and the visitor's or
