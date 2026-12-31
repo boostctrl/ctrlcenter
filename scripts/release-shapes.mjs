@@ -209,6 +209,9 @@ export const SHAPES = {
     Object.assign(c.apps[0], { checkUrl: "http://127.0.0.1:39509/health", integration: "sonarr", figures: ["response", "upcoming"], figuresFor: "members" });
     integration(c, "sonarr").openUrl = "https://sonarr.example.com";
     Object.assign(integration(c, "seerr"), { alertOn: ["waiting"], alertOver: { waiting: 20 } });
+    // The alerts services got in this release.
+    const alerts = { sonarr: ["health", "stuck"], adguard: ["protection"], npm: ["certificate"], plex: ["update"], jellyfin: ["task"], unifi: ["internet"], proxmox: ["noBackup"], unraid: ["vm"], wud: ["update"] };
+    for (const [type, alertOn] of Object.entries(alerts)) integration(c, type).alertOn = alertOn;
     widget(c, "server").parts = ["cpu", "memory"];
     widget(c, "chores").visibility = "members";
     widget(c, "server").visibility = "admin";
