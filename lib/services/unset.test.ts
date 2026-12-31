@@ -7,8 +7,8 @@ import { answeredElsewhere, serviceTrouble, wasAsked } from "../service-errors";
 describe("a variable that isn't set", () => {
   it("is said in place of what the service made of an empty key", () => {
     for (const error of ["It asks for an API token: add one", "Invalid API key", "HTTP 401", "Set the token's secret", "Not a JSON response"])
-      expect(unsetSaid(["PAPERLESS_TOKEN"], error)).toBe("The variable PAPERLESS_TOKEN isn't set: give CtrlCenter's container it, as its sign-in is read from it");
-    expect(unsetSaid(["A", "B", "C"], "HTTP 401")).toMatch(/^The variables A, B and C aren't set: give CtrlCenter's container them/);
+      expect(unsetSaid(["PAPERLESS_TOKEN"], error)).toBe("The variable PAPERLESS_TOKEN isn't set: give it to CtrlCenter's container, as its sign-in is read from it");
+    expect(unsetSaid(["A", "B", "C"], "HTTP 401")).toMatch(/^The variables A, B and C aren't set: give them to CtrlCenter's container/);
   });
 
   it("isn't, of one that doesn't answer or is down, nor with every variable set", () => {

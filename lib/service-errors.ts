@@ -46,7 +46,7 @@ export const answeredWrong = (error: string): boolean => /^HTTP \d{3}$/.test(err
 const PASSING = /\bHTTP (429|5\d\d)$|^NPM is turning sign-ins away |^[^,:]+ answers, but can't reach /;
 // What isn't an answer: a check that couldn't be made, or that wants
 // something the form hasn't given it.
-const UNASKED = /^(No URL set|Probe failed|Set |Add |A variable is read only )| set: give CtrlCenter's container /;
+const UNASKED = /^(No URL set|Probe failed|Set |Add |A variable is read only )| set: give (?:it|them) to CtrlCenter's container/;
 
 // Whether what's at an address answered, but not as the service does: it's
 // another one's, or a proxy's page, or its path is missing (#1159). Most

@@ -14,7 +14,7 @@ const listed = (names: readonly string[]) => (names.length === 1 ? names[0] : `$
 export function unsetSaid(unset: readonly string[] | undefined, error: string): string {
   if (!unset || unset.length === 0 || notOfSignIn(error)) return error;
   const [is, it] = unset.length === 1 ? ["The variable", "it"] : ["The variables", "them"];
-  return `${is} ${listed(unset)} ${unset.length === 1 ? "isn't" : "aren't"} set: give CtrlCenter's container ${it}, as its sign-in is read from ${it}`;
+  return `${is} ${listed(unset)} ${unset.length === 1 ? "isn't" : "aren't"} set: give ${it} to CtrlCenter's container, as its sign-in is read from ${it}`;
 }
 
 // The same of an address that isn't saved, where no variable is read, set or

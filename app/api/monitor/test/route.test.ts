@@ -74,9 +74,9 @@ describe("POST /api/monitor/test", () => {
       vi.stubEnv("S_KEY", "");
       vi.stubEnv("CTRLCENTER_SONARR_KEY", "");
       refuse();
-      expect(await said(paperless)).toBe("The variable PAPERLESS_TOKEN isn't set: give CtrlCenter's container it, as its sign-in is read from it");
+      expect(await said(paperless)).toBe("The variable PAPERLESS_TOKEN isn't set: give it to CtrlCenter's container, as its sign-in is read from it");
       expect(await said({ service: "nextcloud", integration: "nextcloud", url: "http://cloud.lan", username: "${NC_USER}", password: SECRET_PLACEHOLDER })).toBe(
-        "The variables NC_USER and NC_PASS aren't set: give CtrlCenter's container them, as its sign-in is read from them"
+        "The variables NC_USER and NC_PASS aren't set: give them to CtrlCenter's container, as its sign-in is read from them"
       );
       expect(await said({ integration: "sonarr", url: "http://saved.lan:8989", apiKey: "${S_KEY}" })).toMatch(/^The variable S_KEY isn't set/);
     });
