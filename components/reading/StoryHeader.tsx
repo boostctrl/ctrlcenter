@@ -4,14 +4,15 @@ import { useEffect, useState, type RefObject } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { leadTime } from "@/lib/reading";
 import type { Story } from "@/lib/story";
-import { PageHeader } from "@/components/kit/SitePage";
+import { PageHeader, type Beside } from "@/components/kit/SitePage";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useViewingAs } from "@/components/SiteHref";
 import { StoryBack } from "./cameFrom";
 import { ReadGlyph } from "./Story";
+import { NextAtTop } from "./StoryHops";
 import { markRead } from "./store";
 
-// A story's page from its top to its text: the way back, the title, the
+// A story's page from its top to its text: the way back and on, the title, the
 // feed, the time and who wrote it, and what can be done with it. Opening a
 // story marks it read, as pressing it on the Reading page does; from here it
 // can be left unread. Under View as (#786) nothing is marked. All it says of
@@ -23,6 +24,7 @@ export default function StoryHeader({
   original,
   now,
   heading,
+  beside,
 }: {
   story: Pick<Story, "key" | "title" | "url" | "publishedAt" | "author" | "feed">;
   // The language its text is in, when that's known.
@@ -33,6 +35,8 @@ export default function StoryHeader({
   original: boolean;
   now: number;
   heading: RefObject<HTMLHeadingElement | null>;
+  // The stories either side of it in its feed.
+  beside: { previous?: Beside | null; next?: Beside | null };
 }) {
   const viewingAs = useViewingAs() !== null;
   const { timezone, timeFormat } = useViewerZone();
@@ -59,7 +63,12 @@ export default function StoryHeader({
   return (
     <PageHeader
       titleRef={heading}
-      above={<StoryBack />}
+      above={
+        <div className="flex items-start justify-between gap-x-4">
+          <StoryBack />
+          <NextAtTop {...beside} />
+        </div>
+      }
       title={
         <span className="block text-balance" lang={lang} dir="auto">
           {title}

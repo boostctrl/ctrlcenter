@@ -238,7 +238,56 @@ describe("a story under View as", () => {
     expect(readHere()).toEqual([]);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("link", { name: "Reading" }).getAttribute("href")).toBe("/admin/view-as/sam/reading");
-    expect(screen.getByRole("link", { name: /Snow on Thursday/ }).getAttribute("href")).toBe("/admin/view-as/sam/reading/news/older");
+    expect(screen.getAllByRole("link", { name: /Snow on Thursday/ }).map((a) => a.getAttribute("href"))).toEqual(Array(2).fill("/admin/view-as/sam/reading/news/older"));
+  });
+});
+
+// #1501.
+describe("the next story", () => {
+  const followed = vi.fn<(rel: string | null) => void>();
+  const onClick = (e: MouseEvent) => {
+    followed((e.target as HTMLAnchorElement).rel);
+    e.preventDefault();
+  };
+  beforeEach(() => {
+    followed.mockReset();
+    document.addEventListener("click", onClick, true);
+  });
+  afterEach(() => document.removeEventListener("click", onClick, true));
+  const key = (k: string, init: KeyboardEventInit = {}, on: Element = document.body) => {
+    followed.mockReset();
+    fireEvent.keyDown(on, { key: k, ...init });
+    return followed.mock.calls.flat();
+  };
+
+  it("is at a story's top as at its foot, and the last has none", () => {
+    const { rerender } = render(page());
+    const top = within(document.querySelector("header")!);
+    expect(top.getByRole("link", { name: "Next story: Snow on Thursday" }).getAttribute("href")).toBe("/reading/news/older");
+    rerender(page({ older: null }));
+    expect(top.queryByRole("link", { name: /^Next/ })).toBeNull();
+  });
+
+  it("is J away, and the one before K, unless the key is for something else", () => {
+    render(page());
+    expect([key("j"), key("k")]).toEqual([["next"], ["prev"]]);
+    // With Caps Lock on.
+    expect(key("J")).toEqual(["next"]);
+    for (const held of ["ctrlKey", "metaKey", "altKey", "shiftKey", "repeat"]) expect(key("j", { [held]: true })).toEqual([]);
+    expect(key("n")).toEqual([]);
+    const field = document.body.appendChild(document.createElement("input"));
+    expect(key("j", {}, field)).toEqual([]);
+    field.remove();
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.setAttribute("aria-modal", "true");
+    expect(key("j")).toEqual([]);
+    dialog.remove();
+    expect(screen.getAllByRole("link", { name: /Snow on Thursday/ }).map((a) => a.getAttribute("aria-keyshortcuts"))).toEqual([null, "J"]);
+  });
+
+  it("isn't there for a key when there's none", () => {
+    render(page({ newer: null, older: null }));
+    expect([key("j"), key("k")]).toEqual([[], []]);
   });
 });
 

@@ -41,7 +41,8 @@ export async function StoryRoutePage({
 
 export default function StoryPage({ card, story, now, bar }: { card: string; story: Story; now: number; bar: ReactNode }) {
   const { newer, older, others, ...own } = story;
-  const link = (beside: Story["newer"]) => beside && { href: storyHref(card, beside.id), title: beside.title };
+  const link = (to: Story["newer"]) => to && { href: storyHref(card, to.id), title: to.title };
+  const beside = { previous: link(newer), next: link(older) };
   return (
     <SitePage bar={bar}>
       {/* By the story's key, so the next one starts afresh: read, and marked so. */}
@@ -49,8 +50,8 @@ export default function StoryPage({ card, story, now, bar }: { card: string; sto
         {/* A column of some seventy letters, all of it: the pictures and the
             way to the next story too. */}
         <div className="flex max-w-[40rem] min-w-0 flex-col gap-6 sm:gap-8">
-          <StoryView story={own} host={own.url && hostOf(own.url)} now={now} />
-          <StoryHops previous={link(newer)} next={link(older)} />
+          <StoryView story={own} host={own.url && hostOf(own.url)} now={now} beside={beside} />
+          <StoryHops {...beside} />
         </div>
         <OtherStories others={others} now={now} />
       </div>

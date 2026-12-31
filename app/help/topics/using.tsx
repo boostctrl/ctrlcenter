@@ -101,6 +101,13 @@ export function Search() {
               unpin it from your favorites.
             </span>
           </li>
+          <li className="flex items-baseline gap-3">
+            <Kbd>J</Kbd>
+            <span>
+              With a story open, go on to the next one, or back to the one
+              before it with <Kbd>K</Kbd>.
+            </span>
+          </li>
         </ul>
         <P>
           For an admin the search runs actions too. From the integrations
@@ -731,7 +738,9 @@ export function Pages() {
             then the stories before and after it. Opened from Reading, those
             are the ones around it there, from whichever feeds you were
             looking at, in the order they stood in; opened from a board, or
-            once the page is reloaded, they&apos;re its own feed&apos;s. A
+            once the page is reloaded, they&apos;re its own feed&apos;s.{" "}
+            <Kbd>J</Kbd> goes to the next and <Kbd>K</Kbd> to the one before,
+            and <strong>Next</strong> is at the top of a story too. A
             wide screen has more of that feed&apos;s stories beside it.{" "}
             Press a picture to see it as large as the screen allows, and turn
             the phone for a wide one: <strong>Close</strong>,{" "}

@@ -2999,7 +2999,7 @@ async function storyPlace(say) {
   await p.waitForTimeout(500);
   near("opened again", await heading());
   if (!(await title())) say("the focus isn't on the title of a story that opens where it was left");
-  await p.getByRole("link", { name: /^Next/ }).evaluate((a) => a.click());
+  await p.locator("header").getByRole("link", { name: /^Next story/ }).click();
   await p.getByRole("heading", { level: 1, name: /^Snow expected/ }).waitFor({ timeout: 10_000 });
   if (!(await title())) say("the focus isn't on the next story's title");
   await p.goBack();
@@ -3108,6 +3108,8 @@ async function storyByKeys(say) {
   await p.waitForTimeout(300);
   await p.keyboard.press("Tab");
   const first = await p.evaluate(() => document.activeElement.textContent);
+  await p.keyboard.press("k");
+  await p.getByRole("heading", { level: 1, name: /^Riverside park/ }).waitFor({ timeout: 10_000 }).catch(() => say("K doesn't go to the story before"));
   if (first !== "Mark as unread") say(`after the next story by the keyboard, Tab is on "${first}"; it met ${met.join(", ")}`);
   await ctx.close();
 }

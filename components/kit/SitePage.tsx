@@ -130,9 +130,9 @@ export function Crumbs({ trail }: { trail: { label: string; href?: string }[] })
 export function PrevNext({ label, previous, next, as: Go = SiteLink }: { label: string; previous?: Beside | null; next?: Beside | null; as?: typeof SiteLink }) {
   if (!previous && !next) return null;
   const link = "flex min-h-11 min-w-0 flex-1 basis-32 flex-col [overflow-wrap:anywhere] hover:underline md:not-pointer-coarse:min-h-0";
-  const half = (said: string, to: Beside | null | undefined, side: string) =>
+  const half = (said: string, to: Beside | null | undefined, rel: "prev" | "next", side: string) =>
     to ? (
-      <Go href={to.href} className={`${link} ${side}`}>
+      <Go href={to.href} rel={rel} className={`${link} ${side}`}>
         <span className="text-xs text-ink-60">
           {said}
           {to.from && `, from ${to.from}`}
@@ -146,8 +146,8 @@ export function PrevNext({ label, previous, next, as: Go = SiteLink }: { label: 
     );
   return (
     <nav aria-label={label} className="on-page flex gap-6 border-t border-fg/10 pt-5 text-sm">
-      {half("Previous", previous, "")}
-      {half("Next", next, "text-right")}
+      {half("Previous", previous, "prev", "")}
+      {half("Next", next, "next", "text-right")}
     </nav>
   );
 }

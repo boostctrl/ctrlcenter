@@ -3,6 +3,7 @@
 import { useCallback, useRef } from "react";
 import { readingMinutes } from "@/lib/story-time";
 import type { Story } from "@/lib/story";
+import type { Beside } from "@/components/kit/SitePage";
 import { ToastProvider, useToast } from "@/components/admin/Toast";
 import { useViewingAs } from "@/components/SiteHref";
 import StoryHeader from "./StoryHeader";
@@ -14,6 +15,8 @@ type Props = {
   // The original's site, by name.
   host: string;
   now: number;
+  // The stories either side of it in its feed.
+  beside: { previous?: Beside | null; next?: Beside | null };
 };
 
 // A story's title and its text, and what the two share: how long the text takes
@@ -26,7 +29,7 @@ export default function StoryView(props: Props) {
   );
 }
 
-function View({ story, host, now }: Props) {
+function View({ story, host, now, beside }: Props) {
   const viewingAs = useViewingAs() !== null;
   const toast = useToast();
   const { text } = story;
@@ -49,7 +52,7 @@ function View({ story, host, now }: Props) {
   useStoryPlace(article, story.key, here !== null && !viewingAs, onBack);
   return (
     <>
-      <StoryHeader story={story} lang={here?.lang ?? story.lang} minutes={minutes} original={here !== null} now={now} heading={heading} />
+      <StoryHeader story={story} lang={here?.lang ?? story.lang} minutes={minutes} original={here !== null} now={now} heading={heading} beside={beside} />
       <StoryText text={text} article={article} url={story.url} host={host} feed={story.feed} picture={story.picture} summary={story.summary} lang={story.lang} />
     </>
   );
