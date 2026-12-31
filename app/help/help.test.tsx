@@ -180,6 +180,15 @@ describe("searching help", () => {
     expect(searchHelp("zzzz-not-a-word", true)).toEqual([]);
   });
 
+  it("goes by what a question is about, not the words it's put with", () => {
+    const ids = (q: string) => searchHelp(q, false).map((h) => h.topic.id);
+    expect(ids("something is down")[0]).toBe("pages");
+    expect(ids("How do I change my password?")).toEqual(ids("change password"));
+    expect(ids("change password")).toContain("your-account");
+    // Nothing else in it: searched for as it is.
+    expect(ids("who")).not.toEqual([]);
+  });
+
   it("shows a few words around the match", () => {
     const [hit] = searchHelp("passkey", false);
     const snippet = hit.parts[0].snippet;

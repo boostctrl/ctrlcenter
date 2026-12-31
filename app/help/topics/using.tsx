@@ -70,7 +70,8 @@ export function Search() {
           and a bookmark&apos;s group), the boards and pages, and a search of
           the web. It finds <strong>Customize</strong>, for the board
           you&apos;re on or else your home board, and the layout editor for
-          an admin. An app or a bookmark
+          an admin; and <em>down</em>, <em>wifi</em> or <em>internet</em>{" "}
+          finds Status, with any announcement there that has the word. An app or a bookmark
           opens where you&apos;ve said apps open, under Preferences (a new
           tab, to begin with); a board or a page in this one. Hold Ctrl or
           Shift, or press the middle button, for a new tab whatever it is.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DASHBOARD_PLACE, PREFERENCES_PLACE, lookPlace, siteSearch, type SearchIndex } from "./site-search";
+import { DASHBOARD_PLACE, PREFERENCES_PLACE, STATUS_PLACE, lookPlace, siteSearch, type SearchIndex } from "./site-search";
 import { ownTargets } from "./admin-search";
 
 // The site bar's search (#640).
@@ -63,6 +63,30 @@ describe("siteSearch", () => {
     const rows = { preferences: "top", Clock: "clock", "24-hour": "clock", "24 hour": "clock", "time zone": "time-zone", timezone: "time-zone", units: "units", location: "weather", "new tab": "open-apps", "week start": "week-start" };
     for (const [q, row] of Object.entries(rows)) expect(go(q), q).toBe(`/account?section=preferences&at=${row}`);
     expect(go("tim")).toBeUndefined();
+  });
+
+  // Somebody whose wifi was out was offered only a search of the web.
+  it("finds Status by what isn't working, and an announcement by what it says", () => {
+    const notices = [
+      { id: "a", title: "The Wi-Fi is off on Saturday", body: "From nine to ten." },
+      { id: "b", title: "New photos app", body: "Ask Sam for the internet address." },
+    ];
+    const go = (q: string, over: Partial<SearchIndex> = {}) =>
+      siteSearch(q, { ...index, pages: [STATUS_PLACE, index.pages[1]], notices, ...over })
+        .find((g) => g.name === "Go to")
+        ?.results.map((r) => [r.label, r.meta, r.href]);
+    const status = ["Status", "Page", "/status"];
+    expect(go("wifi")).toEqual([["The Wi-Fi is off on Saturday", "Announcement", "/status"], status]);
+    expect(go("Internet")).toEqual([["New photos app", "Announcement", "/status"], status]);
+    // What it says, where its title doesn't have the word.
+    const whys = (q: string) => siteSearch(q, { ...index, notices }).flatMap((g) => g.results).map((r) => r.why).filter(Boolean);
+    expect(whys("internet")).toEqual(["Announcement: Ask Sam for the internet address."]);
+    expect(whys("wi-fi")).toEqual([]);
+    for (const q of ["down", "outage", "not working", "is it down"]) expect(go(q), q).toEqual([status]);
+    // By its own name it's before an announcement with the word.
+    expect(go("status", { notices: [{ id: "c", title: "Status is moving", body: "" }] })?.[0]).toEqual(status);
+    // The start of a word is likelier an app's.
+    for (const q of ["dow", "wif", "net"]) expect(go(q, { notices: [] }), q).toBeUndefined();
   });
 
   // #1256: there was nothing to find until they had one.

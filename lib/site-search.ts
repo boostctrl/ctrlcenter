@@ -72,6 +72,16 @@ export const DASHBOARD_PLACE: SearchPlace = {
   asked: ["start board", "own board", "personal board", "my own board"],
 };
 
+// Status, by what people look for when something doesn't work: "wifi" and
+// "down" were offered a search of the web alone. By the whole of one, as
+// "down" is the start of "downloads".
+export const STATUS_PLACE: SearchPlace = {
+  id: "status",
+  name: "Status",
+  href: "/status",
+  asked: ["down", "is it down", "is anything down", "outage", "outages", "offline", "not working", "isn't working", "broken", "problem", "problems", "maintenance", "incident", "incidents", "uptime", "internet", "the internet", "no internet", "wifi", "wi-fi", "network"],
+};
+
 // Customize, on the board they're on, or else their home board (#1392):
 // neither its name nor what people call it found it. `edits`: the layout
 // editor is there too, among an admin's settings, and is what "edit" and
@@ -92,6 +102,9 @@ export type SearchIndex = {
   bookmarks: SearchBookmark[];
   boards: SearchPlace[];
   pages: SearchPlace[];
+  // Status's announcements, on now or to come, by their titles and what they
+  // say: "wifi" finds "The wifi is off on Saturday morning".
+  notices?: { id: string; title: string; body: string }[];
   search: SearchConfig;
   // An admin's search runs actions too (#546), read when the search opens.
   actions?: boolean;
@@ -146,6 +159,9 @@ const MAX_PER_GROUP = 6;
 
 const has = (q: string, ...fields: string[]) => fields.some((f) => f.toLowerCase().includes(q));
 
+// "wifi" is "Wi-Fi".
+const unhyphened = (s: string) => s.replace(/-/g, "");
+
 // Whether a page's other words hold every word of a search, each from its
 // start, once there's enough of it to mean one: "th" isn't "theme" yet.
 const byWords = (q: string, words = "") => words !== "" && q.length > 2 && q.split(/\s+/).every((w) => ` ${words}`.includes(` ${w}`));
@@ -166,9 +182,11 @@ function firstOf<T>(all: T[]): { list: T[]; more?: number } {
 // search never named.
 const ACTION_VERBS = new Set(["start", "stop", "restart", "pause", "resume", "recheck", "delete", "approve", "decline", "run", "wake", "request"]);
 
-// The boards and pages a search finds.
+// The boards and pages a search finds, after the announcements with it in
+// them, which say more than the page they're on.
 function placesFor(q: string, index: SearchIndex): SearchResult[] {
   return [
+    ...(q.length > 2 ? (index.notices ?? []) : []).filter((n) => has(unhyphened(q), unhyphened(n.title), unhyphened(n.body))).map((n): SearchResult => ({ id: `notice:${n.id}`, kind: "page", label: n.title, meta: "Announcement", ...(has(unhyphened(q), unhyphened(n.title)) ? {} : { why: `Announcement: ${n.body}` }), href: "/status", newTab: false })),
     ...index.boards.filter((b) => has(q, b.name)).map((b): SearchResult => ({ id: `board:${b.id}`, kind: "board", label: b.name, meta: "Board", href: b.href, icon: b.icon, newTab: false })),
     ...[...index.pages, ...(index.board ? [customizePlace(index.board.here, index.board.edits)] : [])].flatMap((p): SearchResult[] => {
       const palette = p.words?.includes("palettes") ? paletteNamed(q) : undefined;

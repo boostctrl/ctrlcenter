@@ -2,14 +2,16 @@ import type { readPublicConfig } from "@/lib/api-auth";
 import { navPages } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { groupName } from "@/lib/groups";
-import { boardApps, boardName } from "@/lib/schema";
+import { boardApps, boardName, type StatusAnnouncement } from "@/lib/schema";
 import { readMemberNotifications, unreadCount } from "@/lib/member-notifications";
 import { readConfigInternal } from "@/lib/config";
 import { ownTargets } from "@/lib/admin-search";
 import { boardNote } from "@/lib/board-notes";
 import { paletteTheme } from "@/lib/site-theme";
 import { resolveThemeGallery } from "@/lib/theme";
-import { DASHBOARD_PLACE, PREFERENCES_PLACE, lookPlace } from "@/lib/site-search";
+import { inlineText } from "@/lib/markdown";
+import { visibleAnnouncements } from "@/lib/status-announcements";
+import { DASHBOARD_PLACE, PREFERENCES_PLACE, STATUS_PLACE, lookPlace } from "@/lib/site-search";
 import { PAGE_COLUMN } from "../kit/SitePage";
 import WallScreen from "../WallScreen";
 import { visibleBoards } from "@/lib/nav";
@@ -23,6 +25,14 @@ async function ownOf() {
     channels: settings.alerts.channels.map(({ id, type, name }) => ({ id, type, name })),
     theme: paletteTheme(settings.theme, resolveThemeGallery(themes).map((r) => r.pack)),
   });
+}
+
+// Status's announcements for the search: on now or to come, with a title to
+// be listed by. A long one by how it starts, as every page carries them.
+async function noticesOf(all: StatusAnnouncement[]) {
+  return visibleAnnouncements(all, Date.now())
+    .filter(({ announcement: a }) => a.title.trim() !== "")
+    .map(({ announcement: a }) => ({ id: a.id, title: a.title, body: inlineText(a.body.trim()).slice(0, 300) }));
 }
 
 type Public = Awaited<ReturnType<typeof readPublicConfig>>;
@@ -97,7 +107,9 @@ export default async function SiteBar({
         apps: boardApps(config.apps).map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, url: a.url, icon: a.icon, tags: a.tags })),
         bookmarks: config.bookmarks.map((b) => ({ id: b.id, name: b.name, url: b.url, icon: b.icon, group: groupName(config.groups, b.group) })),
         boards: boards.map(({ id, name, href, icon }) => ({ id, name, href, icon })),
-        pages: [...pages.map(({ id, name, href }) => ({ id, name, href })), { id: "account", name: account ? "My account" : "Settings", href: "/account" }, ...(account ? [DASHBOARD_PLACE] : []), PREFERENCES_PLACE, ...(theming === "none" ? [] : [lookPlace(theming === "all")])],
+        pages: [...pages.map(({ id, name, href }) => (id === STATUS_PLACE.id ? STATUS_PLACE : { id, name, href })), { id: "account", name: account ? "My account" : "Settings", href: "/account" }, ...(account ? [DASHBOARD_PLACE] : []), PREFERENCES_PLACE, ...(theming === "none" ? [] : [lookPlace(theming === "all")])],
+        // For whoever can open Status, where they are.
+        notices: nav.status && current !== null ? await noticesOf(settings.statusAnnouncements) : [],
         search: { engine: settings.search.engine, customUrl: settings.search.customUrl, bangs: settings.search.bangs },
         // An admin's search runs the integrations' actions (#546). Which
         // have them on, the page can't see (the integrations are the

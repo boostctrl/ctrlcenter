@@ -5,8 +5,10 @@ import SitePage, { PAGE_COLUMN } from "../kit/SitePage";
 import type { WallBoard } from "../WallScreen";
 import type { SiteBarCurrent } from "./SiteBar";
 import type { MenuPlace } from "./SiteBarClient";
+import type { SearchIndex } from "@/lib/site-search";
 
-vi.mock("./SiteBarClient", () => ({ default: ({ boards }: { boards: MenuPlace[] }) => <nav>{boards.map((b) => [b.name, b.note].filter(Boolean).join(": ")).join(", ")}</nav> }));
+const sent = vi.fn();
+vi.mock("./SiteBarClient", () => ({ default: ({ boards, index }: { boards: MenuPlace[]; index: SearchIndex }) => (sent(index), <nav>{boards.map((b) => [b.name, b.note].filter(Boolean).join(": ")).join(", ")}</nav>) }));
 vi.mock("../WallScreen", () => ({ default: ({ boards }: { boards: WallBoard[] }) => <p>Wall screens: {boards.map((b) => b.name).join(", ")}</p> }));
 vi.mock("@/lib/account-prefs", () => ({ dashboardOf: async () => null }));
 const { default: SiteBar } = await import("./SiteBar");
@@ -66,5 +68,30 @@ describe("the boards in the menu", () => {
     expect(await boards(true)).toBe("Home: Empty, Attic: Only admins, New: Empty");
     cleanup();
     expect(await boards(false)).toBe("Home");
+  });
+});
+
+describe("the announcements the search is given", () => {
+  const notices = [
+    { id: "on", title: "The wifi is slow", body: "x".repeat(900) },
+    { id: "soon", title: "Power off on Saturday", startsAt: "2126-01-02T09:00:00Z" },
+    { id: "over", title: "Done with", startsAt: "2020-01-02T09:00:00Z", endsAt: "2020-01-02T10:00:00Z" },
+    { id: "blank", body: "No title to list it by." },
+  ];
+  const given = async (settings: object) => {
+    sent.mockClear();
+    const site = { config: configSchema.parse({ settings: { statusAnnouncements: notices, ...settings } }), viewer: null, isAdmin: false, access: { can: new Set(["status"]), who: "visitor" } } as unknown as Parameters<typeof SiteBar>[0]["site"];
+    render(await SiteBar({ site, current: "help", here: "/help" }));
+    return (sent.mock.lastCall![0] as SearchIndex).notices!;
+  };
+
+  it("are those on now or to come, the start of a long one", async () => {
+    const got = await given({ statusChecks: true });
+    expect(got.map((n) => n.id)).toEqual(["on", "soon"]);
+    expect(got[0].body).toHaveLength(300);
+  });
+
+  it("are none where there's no Status page to open", async () => {
+    expect(await given({ statusChecks: false })).toEqual([]);
   });
 });

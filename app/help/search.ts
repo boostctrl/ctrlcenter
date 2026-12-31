@@ -13,13 +13,19 @@ export type HelpHit = {
   parts: { id: string; title: string; snippet: { before: string; match: string; after: string } }[];
 };
 
+// What a question is put with, not what it's about: "something is down" found
+// nothing on Status, whose words are "down" and "outage".
+const FILLER = new Set("a an the is are was be am do does did how what why when where which who can could i me my we our you your it its it's to of on in for and or not with something anything someone thing things isn't doesn't won't can't".split(" "));
+
 // At most this many words count, and this many parts show per topic.
 const MAX_TERMS = 8;
 const MAX_PARTS = 3;
 const AROUND = 70;
 
 export function searchTerms(query: string): string[] {
-  return query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, MAX_TERMS);
+  const words = query.toLowerCase().replace(/’/g, "'").split(/\s+/).map((w) => w.replace(/^["'“(]+|["'”)?!.,:;]+$/g, "")).filter(Boolean);
+  const telling = words.filter((w) => !FILLER.has(w));
+  return (telling.length > 0 ? telling : words).slice(0, MAX_TERMS);
 }
 
 function snippetOf(text: string, term: string): HelpHit["parts"][number]["snippet"] {
