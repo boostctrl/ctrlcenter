@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readConfigInternal } from "@/lib/config";
 import { viewerOf } from "@/lib/api-auth";
+import { getMonitorSnapshot } from "@/lib/monitor";
 import { visibleTo } from "@/lib/visibility";
 import { currentStatuses } from "@/lib/status-current";
 import { maintenanceApps } from "@/lib/status-announcements";
 import { loadHistory } from "@/lib/status-history";
 import { currentOutageStart } from "@/lib/status-history/store";
+import { statusTrouble } from "@/lib/status-trouble";
 import { forHousehold, forVisitor, isOutage, type StatusResponse } from "@/lib/status";
 import { checkMinutes, monitoredApps } from "@/lib/schema";
 
@@ -60,6 +62,9 @@ export async function GET(request: NextRequest) {
 
   // The poller's marks, read from disk where it hasn't run yet.
   if ([...current.results.values()].some((r) => ids.has(r.id) && isOutage(r))) await loadHistory().catch(() => undefined);
+  // What's wrong with the integrations, for an admin at a browser (#916). A
+  // token has its own routes for those.
+  const trouble = viewer?.isAdmin && !viewer.token ? statusTrouble(await getMonitorSnapshot(config.integrations, false, { known: true }), now) : null;
   const body: StatusResponse = {
     checkedAt,
     ...(due.length > 0 ? { nextCheckAt: Math.min(...due) } : {}),
@@ -75,6 +80,7 @@ export async function GET(request: NextRequest) {
       return [viewer?.isAdmin ? full : viewer ? forHousehold(full) : forVisitor(full)];
     }),
     ...plannedBut((id) => current.results.has(id)),
+    ...(trouble ? { integrations: trouble } : {}),
   };
   return NextResponse.json(body, { headers: NO_SHARED_CACHE });
 }

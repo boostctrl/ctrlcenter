@@ -8,7 +8,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { CANT_CHECK_WORDS, downSince, emptySummary, forHousehold, forVisitor, inPlainWords, isOutage, statusSummary, tookWords, waitingWords, wordsText, type AppStatus, type StatusResponse, type StatusTone } from "@/lib/status";
+import { PROBLEMS_HREF } from "@/lib/admin-nav";
+import { CANT_CHECK_WORDS, downSince, emptySummary, forHousehold, forVisitor, inPlainWords, isOutage, statusSummary, tookWords, troubleWords, waitingWords, wordsText, type AppStatus, type StatusResponse, type StatusTone, type StatusTrouble } from "@/lib/status";
 import { activeIncidents } from "@/lib/status-announcements";
 import type { StatusAnnouncement } from "@/lib/schema";
 import { useNow } from "./useNow";
@@ -68,6 +69,8 @@ export function answerWithin(signal: AbortSignal, every = Infinity): { own: Abor
 // didn't answer.
 export type StatusHealth = { at: number | null; failing: boolean };
 const HealthContext = createContext<StatusHealth>({ at: null, failing: false });
+// What's wrong with the integrations, for an admin's line (#916).
+const TroubleContext = createContext<StatusTrouble | null>(null);
 export const useStatusHealth = (): StatusHealth => useContext(HealthContext);
 
 // Polls /api/status and exposes the latest results by app id. Wraps the whole
@@ -91,6 +94,7 @@ export function StatusProvider({
   const [statuses, setStatuses] = useState<Map<string, AppStatus>>(new Map());
   const [planned, setPlanned] = useState<ReadonlySet<string>>(new Set());
   const [health, setHealth] = useState<StatusHealth>({ at: null, failing: false });
+  const [trouble, setTrouble] = useState<StatusTrouble | null>(null);
 
   const load = useCallback(async (signal: AbortSignal) => {
     // An answer that doesn't come in ANSWER_MS is no answer (the review of
@@ -110,6 +114,7 @@ export function StatusProvider({
       // As they're sent it already, but under View as, which asks as the admin.
       setStatuses(new Map(data.results.map((d) => [d.id, who === "admin" ? d : who === "member" ? forHousehold(d) : forVisitor(d)])));
       setPlanned(new Set(who === "visitor" ? [] : data.planned));
+      setTrouble((who === "admin" && data.integrations) || null);
       setHealth({ at: Date.now(), failing: false });
     } catch {
       // Network hiccups leave the previous statuses in place, and say so.
@@ -126,7 +131,9 @@ export function StatusProvider({
         <WhoContext.Provider value={who}>
           <StyleContext.Provider value={style}>
             <PlannedContext.Provider value={planned}>
-              <IncidentsContext.Provider value={incidents}>{children}</IncidentsContext.Provider>
+              <IncidentsContext.Provider value={incidents}>
+                <TroubleContext.Provider value={trouble}>{children}</TroubleContext.Provider>
+              </IncidentsContext.Provider>
             </PlannedContext.Provider>
           </StyleContext.Provider>
         </WhoContext.Provider>
@@ -273,9 +280,9 @@ const TONE_STATE: Record<StatusTone, State | null> = {
 // width), where it squeezed what's down into six short lines (#1267), nor, with
 // something wrong, in one under 32rem: "Old NAS is down · since 8:00 AM, for
 // 5m" then took a second line, and the board under it moved as it came.
-const toStatus = (wrong: boolean) => (
+const toStatus = (wrong: boolean, to = "Uptime & outages") => (
   <span className={`ml-auto hidden ${wrong ? "@max-[32rem]:hidden!" : "@max-[20rem]:hidden!"} ps-3 text-xs whitespace-nowrap text-ink-40 transition-colors group-hover:text-ink-75 group-focus-visible:text-ink-75 off-small:inline`}>
-    Uptime & outages
+    {to}
   </span>
 );
 
@@ -293,6 +300,7 @@ export function StatusSummary({
   const health = useStatusHealth();
   const style = useContext(StyleContext);
   const incidents = useActiveIncidents();
+  const trouble = useContext(TroubleContext);
   const { timezone, zoneTag, timeFormat } = useViewerZone();
   const now = useNow(60_000);
   // Until the first poll, its room, with nothing said in it: the card is its
@@ -340,14 +348,21 @@ export function StatusSummary({
     Infinity,
     some
   );
-  const message = wordsText(summary.forms[0]);
+  // An admin's says what's wrong with an integration too (#916): in place of
+  // "All systems operational", which it isn't, and beside anything else. Amber,
+  // as an app's tile is for its integration (withIntegration): red is an app
+  // that's down. Not on a card about some of the apps.
+  const theirs = trouble && !some ? troubleWords(trouble) : null;
+  const instead = theirs !== null && summary.tone === "up";
+  const tone = instead ? "warning" : summary.tone;
+  const message = instead ? theirs : wordsText(summary.forms[0]);
   // On a card of its own it's marked as a tile is (#833), but for the styles
   // that need an icon or say what the line does: those leave it its dot, as
   // the header card's line, one part of another card, always has it.
-  const marked = variant === "card" ? stateCard(style, TONE_STATE[summary.tone]) : "";
+  const marked = variant === "card" ? stateCard(style, TONE_STATE[tone]) : "";
   return (
     <SiteLink
-      href="/status"
+      href={instead ? PROBLEMS_HREF : "/status"}
       title={message}
       // No aria-label: the visible text ("All systems operational · Uptime &
       // outages") is the accessible name, so speech users can say what they
@@ -361,16 +376,17 @@ export function StatusSummary({
       >
         {/* Only all's well pulses: an incident in force is no "all
             clear" (#767), nor is a warning. */}
-        {summary.tone === "up" && (
+        {tone === "up" && (
           <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-status-up/60" />
         )}
-        <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${TONE_DOT[summary.tone]}`} />
+        <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${TONE_DOT[tone]}`} />
       </span>
       {/* The words, with since when after them, wrap as one line of text. */}
       <span className="min-w-0">
         <span className="font-medium">{message}</span>
         {/* The dot keeps to the word before it: a line began with one (#1355). */}
         {since && <span className="text-ink-60">{"\u00a0"}· {since}</span>}
+        {theirs && !instead && <span>{"\u00a0"}· {theirs}</span>}
       </span>
       {/* The glance is the home page's door to /status (#177): name the
           destination at rest so the row reads as a link, not just a status
@@ -379,7 +395,7 @@ export function StatusSummary({
           the whole row already serves as the tap target. */}
       {/* On one line, not a word a line beside long words (#819's second
           try-out: "Uptime / & / outages" on a narrow header card). */}
-      {toStatus(summary.tone !== "up")}
+      {instead ? toStatus(true, "Integrations") : toStatus(summary.tone !== "up")}
     </SiteLink>
   );
 }

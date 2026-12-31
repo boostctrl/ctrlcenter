@@ -153,7 +153,8 @@ async function serviceStatus<T>(
   key: string,
   fetcher: () => Promise<T>,
   ttlMs?: number,
-  waitMs?: number
+  waitMs?: number,
+  known = false
 ): Promise<ServiceStatus<T>> {
   if (!configured) {
     forgetService(id);
@@ -170,7 +171,7 @@ async function serviceStatus<T>(
   const cacheKey = servicePrefix(id) + key;
   // A previous config's snapshots are the wrong target's now.
   forgetService(id, cacheKey);
-  const now = await snapshots.get(cacheKey, (prev) => loadSnapshot(fetcher, prev), ttlMs, waitMs);
+  const now = known ? snapshots.peek(cacheKey)?.value : await snapshots.get(cacheKey, (prev) => loadSnapshot(fetcher, prev), ttlMs, waitMs);
   return {
     configured: true,
     enabled,
@@ -184,7 +185,7 @@ async function serviceStatus<T>(
 }
 
 // One integration's status via its type's registry entry.
-function statusFor(integration: Integration, actionsEnabled: boolean, waitMs: number): Promise<ServiceStatus<unknown>> {
+function statusFor(integration: Integration, actionsEnabled: boolean, waitMs: number, known: boolean): Promise<ServiceStatus<unknown>> {
   const configured = isServiceConfigured(integration);
   return serviceStatus(
     integration.id,
@@ -210,7 +211,8 @@ function statusFor(integration: Integration, actionsEnabled: boolean, waitMs: nu
       return wholeReading(cfg.url, { integration: integration.id }, show, signInOf(cfg));
     },
     freshFor(SERVICE_META[integration.type].liveMs),
-    waitMs
+    waitMs,
+    known
   );
 }
 
@@ -335,10 +337,13 @@ function withDays(entries: MonitorEntry[]): MonitorEntry[] {
 // `ports`: the port the client behind a Gluetun listens on too, for an admin's
 // reading alone. A mismatch is worth a look, and anyone else's tile would turn
 // amber over what's the admin's to know and to put right.
+// `known`: what's at hand alone, asking no service anything, for the status
+// line every admin's page asks for twice a minute (#916). The sampler reads
+// them all once a minute. One not read yet has no `at`.
 export async function getMonitorSnapshot(
   integrations: Integration[],
   actionsEnabled: boolean,
-  { waitMs = 0, all = integrations, ports = false }: { waitMs?: number; all?: Integration[]; ports?: boolean } = {}
+  { waitMs = 0, all = integrations, ports = false, known = false }: { waitMs?: number; all?: Integration[]; ports?: boolean; known?: boolean } = {}
 ): Promise<MonitorSnapshot> {
   const labels = integrationLabels(all);
   // The type and its status are correlated by construction (statusFor runs
@@ -346,7 +351,7 @@ export async function getMonitorSnapshot(
   const entries = await Promise.all(
     integrations.map(
       async (i) =>
-        ({ id: i.id, type: i.type, label: labels[i.id], ...(await statusFor(i, actionsEnabled, waitMs)) }) as MonitorEntry
+        ({ id: i.id, type: i.type, label: labels[i.id], ...(await statusFor(i, actionsEnabled, waitMs, known)) }) as MonitorEntry
     )
   );
   if (entries.some((e) => isLiteType(e.type))) await loadHistory();

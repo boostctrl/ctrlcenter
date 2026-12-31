@@ -330,6 +330,35 @@ describe("a board's status line", () => {
     expect(line.querySelector(".bg-status-warning-mark")).toBeTruthy();
     expect(line.querySelector(".animate-ping, [class*='animate-ping']")).toBeNull();
   });
+
+  // #916: "All systems operational", with a drive failing.
+  it("says what's wrong with an integration, to an admin, and leads to it", async () => {
+    const sent = (down: boolean, integrations?: object) =>
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ checkedAt: Date.now(), results: [{ id: "plex", up: true, status: 200, ms: 5 }, { id: "nas", up: !down, status: null, ms: 3 }], integrations })));
+    const line = async (who: "admin" | "member" | "visitor", some = false) => {
+      const { unmount } = render(
+        <StatusProvider who={who}>
+          <StatusSummary apps={APPS} some={some} />
+        </StatusProvider>
+      );
+      const link = await screen.findByRole("link");
+      const is = { text: link.textContent!, href: link.getAttribute("href"), amber: link.querySelector(".bg-status-warning-mark") !== null };
+      unmount();
+      return is;
+    };
+    const one = { count: 1, name: "Scrutiny", broken: true };
+    sent(false, one);
+    expect(await line("admin")).toEqual({ text: "Scrutiny needs fixingIntegrations", href: "/admin/integrations?show=problems", amber: true });
+    // Under View as, which asks as the admin.
+    for (const who of ["member", "visitor"] as const) expect(await line(who)).toMatchObject({ text: expect.stringMatching(/^All systems operational/), href: "/status" });
+    // A card about some of the apps speaks of those.
+    expect((await line("admin", true)).text).toMatch(/^Both apps are up/);
+    // Beside what else there is to say, not in place of it.
+    sent(true, { count: 3, broken: true });
+    expect(await line("admin")).toEqual({ text: "Old NAS is down\u00a0· 3\u00a0integrations need fixingUptime & outages", href: "/status", amber: false });
+    sent(false);
+    expect((await line("admin")).text).toMatch(/^All systems operational/);
+  });
 });
 
 // #819's second try-out: the wall's ring couldn't tell a slow first answer

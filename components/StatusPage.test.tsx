@@ -170,6 +170,27 @@ describe("the status page with no app to show", () => {
   });
 });
 
+// #916: it said "All systems operational" with a drive failing.
+describe("the status page with something wrong with an integration", () => {
+  it("speaks of the apps alone and says what else is wrong, to an admin", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.startsWith("/api/status/history")
+          ? Response.json({ apps: [] })
+          : Response.json({ checkedAt: Date.now(), results: APPS.map((a) => ({ id: a.id, up: true, status: 200, ms: 5 })), integrations: { count: 1, name: "Scrutiny", broken: true } })
+      )
+    );
+    const { unmount } = render(<StatusPage apps={APPS} defaultRange="d1" announcements={[]} isAdmin />);
+    expect((await screen.findByRole("link", { name: "Scrutiny needs fixing" })).getAttribute("href")).toBe("/admin/integrations?show=problems");
+    screen.getByText("All 4 apps are up");
+    unmount();
+    render(<StatusPage apps={APPS} defaultRange="d1" announcements={[]} />);
+    await screen.findByText("All systems operational");
+    expect(screen.queryByText(/Scrutiny/)).toBeNull();
+  });
+});
+
 // #1332: with no answer from the start it went on saying "Checking services…".
 describe("the status page when nothing answers", () => {
   it("says it can't check, whether refused or unreachable", async () => {

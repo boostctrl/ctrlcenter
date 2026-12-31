@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { SiteLink } from "./SiteHref";
 import IconTile from "./IconTile";
@@ -33,6 +34,8 @@ import {
   type StatusRangeKey,
   type AppStatus,
   type StatusResponse,
+  type StatusTrouble,
+  troubleWords,
   type AppHistory,
   type StatusHistory,
   type UptimeWindows,
@@ -45,6 +48,7 @@ import {
   uptimeWords,
   upToDateWords,
 } from "@/lib/status";
+import { PROBLEMS_HREF } from "@/lib/admin-nav";
 import type { StatusAnnouncement } from "@/lib/schema";
 import { pastWord, STATE_WORDS, stateOf, type PageStatusStyle, type State } from "@/lib/status-style";
 import StateWord from "./StateWord";
@@ -95,6 +99,8 @@ export default function StatusPage({
   const [loading, setLoading] = useState(false);
   // The last time it was asked, /api/status didn't answer.
   const [failing, setFailing] = useState(false);
+  // What's wrong with the integrations, for an admin (#916).
+  const [trouble, setTrouble] = useState<StatusTrouble | null>(null);
   const [range, setRange] = useStatusRange(defaultRange);
   // An app's page opens over the same one.
   const over = range === defaultRange ? "" : `?range=${range}`;
@@ -139,6 +145,7 @@ export default function StatusPage({
         // admin (#1183).
         setStatuses(new Map(data.results.map((d) => [d.id, isAdmin ? d : forHousehold(d)])));
         setCheckedAt(latestCheck(data));
+        setTrouble((isAdmin && data.integrations) || null);
         // What came of the checks and when the next is due. Not checkedAt: a
         // push check is read as it stands each time, so with one it's always
         // now.
@@ -190,6 +197,7 @@ export default function StatusPage({
   // An incident in force is the headline while nothing shown is down (#767).
   const incidents = activeIncidents(announcements, now);
   const polled = checkedAt !== null && total > 0;
+  const theirs = trouble && troubleWords(trouble);
   // What the summary says, as the wall's ring and a board's status line do
   // (statusSummary): the first way of saying it that fits.
   const summary = statusSummary(
@@ -197,7 +205,11 @@ export default function StatusPage({
       const s = statuses.get(a.id);
       return s ? [{ name: a.name, status: s }] : [];
     }),
-    incidents
+    incidents,
+    Infinity,
+    // With something wrong elsewhere it speaks of the apps alone: "All 17
+    // apps are up", never "All systems operational".
+    theirs !== null
   );
   const empty = apps.length === 0 ? emptySummary(incidents) : null;
   // It said "Checking services…" for good when no answer came (#1332).
@@ -218,7 +230,7 @@ export default function StatusPage({
           <div className="flex min-w-min flex-1 items-center gap-3">
             <span
               // Round however the message wraps on a narrow phone (#645).
-              className={`h-3 w-3 shrink-0 rounded-full ${TONE_DOT[empty ? empty.tone : polled ? summary.tone : "checking"]}`}
+              className={`h-3 w-3 shrink-0 rounded-full ${TONE_DOT[empty ? empty.tone : !polled ? "checking" : theirs && summary.tone === "up" ? "warning" : summary.tone]}`}
               aria-hidden
             />
             <div>
@@ -234,6 +246,14 @@ export default function StatusPage({
                   {/* When the apps were last checked, which Refresh reads again
                       and doesn't do (#1343). On one line, its "ago" with it. */}
                   <span className="whitespace-nowrap">Checked {relativeTime(checkedAt, now)}</span>
+                </p>
+              )}
+              {/* Under what the apps' own checks say, and since when: that's theirs. */}
+              {theirs && !empty && (
+                <p className="text-sm text-ink-70">
+                  <Link href={PROBLEMS_HREF} className="accent-focus inline-flex min-h-11 items-center rounded-sm underline decoration-fg/25 underline-offset-4 outline-none hover:text-ink-90 hover:decoration-current md:not-pointer-coarse:min-h-0">
+                    {theirs}
+                  </Link>
                 </p>
               )}
               {/* Always here, so a screen reader hears it fill. */}

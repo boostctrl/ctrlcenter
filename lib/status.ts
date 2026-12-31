@@ -121,7 +121,15 @@ export type StatusResult = AppStatus & { id: string; checkedAt?: number };
 // before then (#1395); without it, none is on a schedule.
 // `planned`: the apps in a maintenance window that no check answers for, as
 // one that isn't monitored (#1527), for an account that can see them.
-export type StatusResponse = { checkedAt: number; nextCheckAt?: number; results: StatusResult[]; planned?: string[] };
+// `integrations`: what's wrong with those, for a signed-in admin (#916).
+export type StatusResponse = { checkedAt: number; nextCheckAt?: number; results: StatusResult[]; planned?: string[]; integrations?: StatusTrouble };
+
+// How many integrations have something wrong, the name where it's one, and
+// whether any is broken or they only can't be read just now
+// (lib/status-trouble.ts).
+export type StatusTrouble = { count: number; name?: string; broken: boolean };
+export const troubleWords = ({ count, name, broken }: StatusTrouble): string =>
+  `${name ?? `${count}\u00a0integrations`} ${broken ? (count === 1 ? "needs fixing" : "need fixing") : count === 1 ? "isn't answering" : "aren't answering"}`;
 
 // When anything was last checked, for a page of them all: with the oldest, an
 // outage under a minute old was on a page "Checked 3m ago" (#1403).

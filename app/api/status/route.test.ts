@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import fs from "node:fs/promises";
 import * as YAML from "js-yaml";
-import { useScratchConfig, request, adminSession, memberSession } from "@/lib/testing/routes";
+import { useScratchConfig, request, adminSession, memberSession, otherAdminSession } from "@/lib/testing/routes";
 import { checkApp, checkSignature } from "@/lib/status-check";
 import { clearLatestChecks, publishChecks } from "@/lib/status-latest";
 import { swrCache } from "@/lib/swr-cache";
@@ -135,6 +135,44 @@ describe("GET /api/status", () => {
     const body = await (await GET(request("/api/status"))).json();
     expect(body.results).toEqual([{ id: "public-app", up: false, status: null, ms: 99, answer: "Not working", downSince: went, checkedAt: at }]);
     recordResults([{ id: "public-app", up: true, status: 200, ms: 9 }], at);
+  });
+
+  // #916: an admin's status line. Nobody else is told, nor is a service asked.
+  it("says what's wrong with the integrations to an admin alone, from what was read last", async () => {
+    const { replaceIntegrations, updateAccount } = await import("@/lib/config");
+    const { integrationSchema } = await import("@/lib/schema");
+    const { getMonitorSnapshot } = await import("@/lib/monitor");
+    const asked = vi.fn(async () => Promise.reject(new TypeError("fetch failed")));
+    vi.stubGlobal("fetch", asked);
+    try {
+      const all = [integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://127.0.0.1:9", apiKey: "k" })];
+      await replaceIntegrations(all);
+      const told = async (session?: string) => (await (await GET(request("/api/status", session ? { session } : {}))).json()).integrations;
+      expect(await told(session)).toBeUndefined();
+      expect((await getMonitorSnapshot(all, false, { known: true }))[0]).toMatchObject({ data: null, error: null, at: null });
+      await getMonitorSnapshot(all, false);
+      expect(await told(session)).toEqual({ count: 1, name: "Sonarr", broken: true });
+      expect(await told(await memberSession("sam"))).toBeUndefined();
+      expect(await told()).toBeUndefined();
+      // Nor a token, with an admin's session beside it or without, nor an admin
+      // held until their second factor is set up.
+      const { POST: MAKE } = await import("../tokens/route");
+      const { token } = await (await MAKE(request("/api/tokens", { method: "POST", session, body: { name: "script", scope: "read" } }))).json();
+      expect(token).toEqual(expect.any(String));
+      for (const beside of [{ session }, {}]) {
+        const body = await (await GET(request("/api/status", { ...beside, headers: { authorization: `Bearer ${token}` } }))).json();
+        expect(body.results).toBeDefined();
+        expect(body.integrations).toBeUndefined();
+      }
+      const held = await otherAdminSession("held");
+      expect(await told(held)).toBeDefined();
+      await updateAccount("held", { requireTwoFactor: true });
+      expect(await told(held)).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubEnv("ADMIN_PASSWORD", "pw");
+      await replaceIntegrations([]);
+    }
   });
 
   it("probes on demand when the poller's round is out of date", async () => {

@@ -48,6 +48,11 @@ export function GettingAround() {
           way into the <A href="/status">status page</A>. When something is
           down it names it, and says since when, as the status page and
           the wall screen do, in the same words.
+          <ForAdmins>
+            {" "}For an admin it also says when an integration needs fixing
+            or hasn&apos;t answered for five minutes, and then leads to it.
+            So does the Status page.
+          </ForAdmins>
         </P>
       </Part>
     </>
