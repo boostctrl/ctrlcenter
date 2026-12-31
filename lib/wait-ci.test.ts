@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { codeScanning, pickRun, isSetupStep, whyFailed } from "../scripts/wait-ci.mjs";
+import { codeScanning, passesOver, pickRun, isSetupStep, whyFailed } from "../scripts/wait-ci.mjs";
 
 // scripts/wait-ci.mjs: a run waits for CI on its push in the foreground and
 // reads why it failed in a few lines (land skill, step 9).
@@ -62,5 +62,13 @@ describe("waiting for CI", () => {
     const log = Array.from({ length: 40 }, (_, i) => `2026-12-16T01:00:00.0000000Z line ${i}`).join("\n");
     const why = whyFailed(log, 5);
     expect(why).toEqual(["line 35", "line 36", "line 37", "line 38", "line 39"]);
+  });
+});
+
+// One refused request ended the wait with a 1, which says that CI failed.
+describe("passesOver", () => {
+  it("is true of GitHub having no server or the network being out, and not of a request that's wrong", () => {
+    for (const said of ["gh: No server is currently available to service your request. (HTTP 503)", "error connecting to api.github.com", "read tcp: connection reset by peer"]) expect(passesOver(said), said).toBe(true);
+    for (const said of ["gh: Not Found (HTTP 404)", "gh: Bad credentials (HTTP 401)", undefined]) expect(passesOver(said), said).toBe(false);
   });
 });

@@ -13,6 +13,8 @@
 //      npm ci, installing a browser) failing is the runner, not the code:
 //      re-run the failed jobs once before looking further.
 //   3  still running, or not started yet: run it again
+// A request that GitHub refuses for want of a server, or that never got
+// there, says nothing of CI: it's asked again, and at the end that's a 3.
 //
 // So a run waits in the foreground, a few minutes at a time, and isn't woken
 // by a background task (land skill, step 9).
@@ -65,9 +67,22 @@ export function whyFailed(log, max = 25) {
   return [...new Set(picked)].slice(0, max);
 }
 
+// Whether what `gh` said of a request that failed is about the moment, not the
+// request.
+export const passesOver = (said) => /HTTP (429|5\d\d)|error connecting|timeout|timed out|connection re(set|fused)|no such host|unexpected EOF/i.test(said ?? "");
+
 const gh = (path, json = true) => {
   const out = execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   return json ? JSON.parse(out) : out;
+};
+// Null for one to ask again.
+const ask = (path) => {
+  try {
+    return gh(path);
+  } catch (e) {
+    if (!passesOver(e.stderr)) throw e;
+    return null;
+  }
 };
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
 
@@ -118,11 +133,13 @@ async function main(args) {
   const short = sha.slice(0, 7);
   const until = Date.now() + max * 1000;
   for (;;) {
-    const run = pickRun(gh(`${REPO}/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=20`).workflow_runs, branch);
+    const answer = ask(`${REPO}/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=20`);
+    const run = answer && pickRun(answer.workflow_runs, branch);
     if (run?.status === "completed") {
       const attempt = run.run_attempt > 1 ? ` (attempt ${run.run_attempt})` : "";
       if (run.conclusion === "success") {
-        const scan = codeScanning(gh(`${REPO}/commits/${sha}/check-runs?per_page=100`).check_runs ?? []);
+        const checks = ask(`${REPO}/commits/${sha}/check-runs?per_page=100`);
+        const scan = checks ? codeScanning(checks.check_runs ?? []) : { state: "running" };
         if (scan.state === "failed") {
           console.log(`FAIL  CI passed on ${short}${attempt}, but code scanning didn't:`);
           for (const line of scan.says) console.log(`      ${line}`);
@@ -140,9 +157,11 @@ async function main(args) {
     }
     if (Date.now() >= until) {
       console.log(
-        run
-          ? `wait  ${run.status === "completed" ? "Code scanning" : "CI"} on ${short} is still running after ${max} s: run this again. ${run.html_url}`
-          : `wait  CI hasn't started on ${short} after ${max} s: run this again (was ${short} pushed?)`
+        !answer
+          ? `wait  GitHub isn't answering just now, so nothing is known of CI on ${short}: run this again.`
+          : run
+            ? `wait  ${run.status === "completed" ? "Code scanning" : "CI"} on ${short} is still running after ${max} s: run this again. ${run.html_url}`
+            : `wait  CI hasn't started on ${short} after ${max} s: run this again (was ${short} pushed?)`
       );
       return 3;
     }
