@@ -66,9 +66,13 @@ describe("the kiosk (#548)", () => {
       </Kiosk>
     );
     const said = () => screen.getByRole("status").textContent;
-    const touch = (on: Element, pointerType = "touch") => fireEvent.pointerDown(on, { clientX: 400, clientY: 300, pointerId: 1, pointerType });
+    const touch = (on: Element, pointerType = "touch", to = 400) => {
+      fireEvent.pointerDown(on, { clientX: 400, clientY: 300, pointerId: 1, pointerType });
+      fireEvent.pointerUp(on, { clientX: to, clientY: 300, pointerId: 1, pointerType });
+    };
     const board = screen.getByText("The board");
-    // Not a mouse, a link, or three in as many minutes.
+    // Not a mouse, a link, a swipe, which turns a page, or three in as many minutes.
+    for (let i = 0; i < 4; i++) touch(board, "touch", 250);
     for (let i = 0; i < 4; i++) touch(board, "mouse");
     for (let i = 0; i < 4; i++) touch(screen.getByText("Weather"));
     for (let i = 0; i < 4; i++) {

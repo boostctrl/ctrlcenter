@@ -25,8 +25,9 @@ import { AMBIENT_DAY_LISTED, columnEnds, groupColumns, inPages, nextTurn, panelC
 // at a time, an item never cut through. So does a day of the week with more
 // on than its box holds, and the row of favorites under the stage (#892).
 // Where even the week and one row of panels can't both be read, the week
-// takes its turn with them. A tap holds what's on show; reduced motion
-// swaps without moving (.ambient-turn).
+// takes its turn with them. A tap holds what's on show, and a swipe turns to
+// the next, or back, and holds that; reduced motion swaps without moving
+// (.ambient-turn).
 //
 // All of it is measured, so none of it is known until the view's script has
 // run. Until it has, and the fonts are in, the stage and the foot are kept
@@ -41,6 +42,11 @@ import { AMBIENT_DAY_LISTED, columnEnds, groupColumns, inPages, nextTurn, panelC
 export const TICK_MS = 10_000;
 const PAGE_TICKS = 2;
 export const HOLD_MS = 2 * 60_000;
+// How far a finger goes across for a swipe, more across than up or down, and how
+// near the dots a tap is one on them: they're far smaller than a fingertip.
+const SWIPE_PX = 48;
+const DOTS_NEAR_PX = 24;
+const CLICK_MS = 400;
 const HOLD_WORDS = "two minutes";
 // How long the fonts are waited for before the view is measured for good
 // and shown, and how long after that it's given to come to rest: long
@@ -84,13 +90,21 @@ type Clock = {
   // waits for a turn waits for the first one after it.
   ticks: number;
   toggle: () => void;
+  // Turns the stage by hand, one on or one back, and holds it there: the list
+  // `on` (a panel's id, or the week's), every list in turn (EVERY), or the
+  // panels. It's the stage that knows how: it says so with `byHand`, null once
+  // it has nothing that turns.
+  step: Step;
+  byHand: (turn: Step | null) => void;
   // Whatever takes turns joins with what it does at each tick, and leaves
   // with null.
   join: (id: string, tick: (() => void) | null) => void;
   // The view has been measured with its fonts in, and has come to rest.
   ready: boolean;
 };
-const ClockContext = createContext<Clock>({ held: false, turning: false, ticks: 0, toggle: () => {}, join: () => {}, ready: true });
+type Step = (by: 1 | -1, on?: string) => void;
+const EVERY = "ambient.every";
+const ClockContext = createContext<Clock>({ held: false, turning: false, ticks: 0, toggle: () => {}, step: () => {}, byHand: () => {}, join: () => {}, ready: true });
 
 // Runs `then` once the page's fonts are in, or after FONTS_MOST_MS without
 // them: text is measured for good only then. Gives what undoes it.
@@ -111,7 +125,9 @@ export function whenFontsIn(then: () => void): () => void {
 }
 
 export function Turning({ children }: { children: ReactNode }) {
-  const [held, setHeld] = useState(false);
+  // Which hold it is, 0 for none: one taken again lasts its whole time again.
+  const [hold, setHold] = useState(0);
+  const held = hold > 0;
   const turners = useRef(new Map<string, () => void>());
   const [turning, setTurning] = useState(false);
   const [ticks, setTicks] = useState(0);
@@ -131,11 +147,18 @@ export function Turning({ children }: { children: ReactNode }) {
   }, [held, turning]);
   // A hold lets go by itself.
   useEffect(() => {
-    if (!held) return;
-    const timer = setTimeout(() => setHeld(false), HOLD_MS);
+    if (hold === 0) return;
+    const timer = setTimeout(() => setHold(0), HOLD_MS);
     return () => clearTimeout(timer);
-  }, [held]);
-  const toggle = useCallback(() => setHeld((was) => !was), []);
+  }, [hold]);
+  const toggle = useCallback(() => setHold((was) => (was ? 0 : 1)), []);
+  const turn = useRef<Step | null>(null);
+  const byHand = useCallback((next: Step | null) => void (turn.current = next), []);
+  const step = useCallback<Step>((by, on) => {
+    if (!turn.current) return;
+    turn.current(by, on);
+    setHold((was) => was + 1);
+  }, []);
   // Ready a moment after the fonts are in: what's measured before that is
   // measured again with them.
   const [ready, setReady] = useState(false);
@@ -149,7 +172,7 @@ export function Turning({ children }: { children: ReactNode }) {
       clearTimeout(timer);
     };
   }, []);
-  const clock = useMemo(() => ({ held: held && turning, turning, ticks, toggle, join, ready }), [held, turning, ticks, toggle, join, ready]);
+  const clock = useMemo(() => ({ held: held && turning, turning, ticks, toggle, step, byHand, join, ready }), [held, turning, ticks, toggle, step, byHand, join, ready]);
   return <ClockContext value={clock}>{children}</ClockContext>;
 }
 
@@ -265,8 +288,28 @@ const TurnsContext = createContext<Turns>({ turn: 0, cycle: 1, report: () => {} 
 export const pageAt = (turn: number, pages: number, cycle: number): number => {
   if (pages <= 1) return 0;
   const all = Math.max(cycle, pages);
-  return Math.min(pages - 1, Math.floor(((turn % all) * pages) / all));
+  // Turned back by hand, `turn` can be under 0.
+  return Math.min(pages - 1, Math.floor((((turn % all) + all) % all) * pages / all));
 };
+
+// Turned by hand, one on (1) or one back (-1). On a list of `own` pages it's that
+// list that turns, with those beside it, the longest of which has `longest`;
+// past its last or its first, and on what has no pages of its own, it's the
+// panels, from the start of their lists. With one page of panels its lists go
+// round.
+export function turnedBy(turn: Turn, by: 1 | -1, pages: number, longest: number, own: number): Turn {
+  const alone = pages <= 1;
+  const list = own > 1 ? own : alone ? longest : 0;
+  const at = alone ? turn.tick : (turn.tick - turn.since) % longest;
+  const tick = turn.tick + by;
+  for (let n = 1; list > 1 && n <= longest; n++) {
+    const to = at + by * n;
+    if (!alone && (to < 0 || to >= longest)) break;
+    if (pageAt(to, list, longest) === pageAt(at, list, longest)) continue;
+    return alone ? { ...turn, tick: to } : { ...turn, tick, since: tick - to };
+  }
+  return alone ? { ...turn, tick } : { tick, page: ((turn.page % pages) + by + pages) % pages, since: tick };
+}
 
 // The ticks since what this is in came on show, for something with `pages`
 // of its own to turn through: the stage keeps it on show until it has.
@@ -698,6 +741,7 @@ export function Panel({
           the card's top edge); on a card without one, in its top edge, so
           they take no room from the words. */}
       <span
+        data-ambient-list-dots
         className={`absolute right-[2vmin] hidden items-center wall:flex ${
           title ? "top-[2vmin] h-[calc(1.25*max(0.72*var(--amb-text)*var(--label-size,1),0.75rem))]" : "top-[calc((2vmin-var(--amb-dot))/2)] h-[var(--amb-dot)]"
         }`}
@@ -902,25 +946,78 @@ export function Stage({
   if (shares && !held && !stays && crowded !== size && weekCrowded(weekPages, weekBusiest)) setCrowded(size);
 
   // The clock's tick reads the pages as they are when it comes.
-  const latest = useRef({ pages: pages.length, stay });
+  const latest = useRef({ pages: pages.length, stay, longest, counts, pinned });
   useEffect(() => {
-    latest.current = { pages: pages.length, stay };
+    latest.current = { pages: pages.length, stay, longest, counts, pinned };
   });
   useTicks("stage", turning, () => setTurn((was) => nextTurn(was, latest.current.pages, latest.current.stay)));
 
-  // A tap anywhere on the stage holds what's on show, and lets it go. The
-  // Hold button does the same for a keyboard.
-  const { toggle } = clock;
+  // A tap anywhere on the stage holds what's on show, and lets it go. A swipe
+  // across it turns to the next, or back, and holds that, as a tap on the dots
+  // does the next: a list wanted now was up to a minute and a half away. What
+  // turns is what's under the finger: a list that has more, else the panels.
+  // The Hold button does the same for a keyboard, with the arrows for the
+  // swipe, which go through all there is.
+  const { toggle, step, byHand } = clock;
+  useEffect(() => {
+    if (!turning) return;
+    byHand((by, on) =>
+      setTurn((was) => {
+        const { pages, longest, counts, pinned } = latest.current;
+        const own = on === undefined ? 0 : (counts.get(on) ?? 0);
+        // The week over the panels turns by the clock itself, and they stay.
+        if (on === WEEK_ID && pinned && own > 1) return { ...was, tick: was.tick + by, since: was.since + by };
+        const most = longest(pages > 0 ? was.page % pages : 0);
+        return turnedBy(was, by, pages, most, on === EVERY ? most : own);
+      })
+    );
+    return () => byHand(null);
+  }, [turning, byHand]);
   useEffect(() => {
     const el = stage.current;
     if (!el || !clock.turning) return;
-    const tap = (e: MouseEvent) => {
-      if (e.target instanceof Element && e.target.closest("a, button")) return;
-      toggle();
+    const under = (at: EventTarget | null) => {
+      if (!(at instanceof Element)) return undefined;
+      return at.closest("[data-ambient-panel]")?.getAttribute("data-ambient-panel") ?? (at.closest("[data-ambient-week]") ? WEEK_ID : undefined);
     };
+    let from: { id: number; x: number; y: number } | null = null;
+    let swiped = -Infinity;
+    const down = (e: PointerEvent) => {
+      // A second finger is a pinch.
+      from = e.pointerType === "mouse" || !e.isPrimary ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const up = (e: PointerEvent) => {
+      if (from?.id !== e.pointerId) return;
+      const [across, along] = [e.clientX - from.x, e.clientY - from.y];
+      from = null;
+      if (Math.abs(across) < SWIPE_PX || Math.abs(across) < 2 * Math.abs(along)) return;
+      swiped = e.timeStamp;
+      step(across < 0 ? 1 : -1, under(e.target));
+    };
+    const gone = () => (from = null);
+    const tap = (e: MouseEvent) => {
+      // The click some browsers still send after a swipe is no tap.
+      if (e.timeStamp - swiped < CLICK_MS) return e.preventDefault();
+      if (e.target instanceof Element && e.target.closest("a, button")) return;
+      const dots = [...el.querySelectorAll("[data-ambient-dots], [data-ambient-list-dots]")].find((d) => {
+        if (d.closest('[data-ambient-page="off"]')) return false;
+        const box = d.getBoundingClientRect();
+        return box.width > 0 && e.clientX > box.left - DOTS_NEAR_PX && e.clientX < box.right + DOTS_NEAR_PX && e.clientY > box.top - DOTS_NEAR_PX && e.clientY < box.bottom + DOTS_NEAR_PX;
+      });
+      if (dots && turning) step(1, under(dots));
+      else toggle();
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", gone);
     el.addEventListener("click", tap);
-    return () => el.removeEventListener("click", tap);
-  }, [clock.turning, toggle]);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", gone);
+      el.removeEventListener("click", tap);
+    };
+  }, [clock.turning, turning, toggle, step]);
 
   // A week of weather on a board with little else has the whole stage, on
   // a phone too (#904: it was a strip across the middle of a blank screen).
@@ -958,7 +1055,9 @@ export function Stage({
       data-held={clock.held ? "" : undefined}
       data-ambient-early={early ?? undefined}
       aria-hidden={early !== null && !scripted ? true : undefined}
-      className={`relative flex flex-col gap-[var(--amb-gap)] wall:mb-[calc(var(--amb-dots-room)-var(--amb-gap))] wall:min-h-0 wall:flex-1 ${filled ? "flex-1" : alone ? "wall:justify-center" : ""}`}
+      // Across is a swipe of the stage's own, on a wall; elsewhere the page has
+      // nothing to swipe, and scrolls.
+      className={`relative flex flex-col gap-[var(--amb-gap)] wall:touch-pan-y wall:touch-pinch-zoom wall:mb-[calc(var(--amb-dots-room)-var(--amb-gap))] wall:min-h-0 wall:flex-1 ${filled ? "flex-1" : alone ? "wall:justify-center" : ""}`}
     >
       <div ref={panelRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel)] w-[var(--amb-panel-width)] wall:block" />
       <div ref={leastRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel-least)] w-px wall:block" />
@@ -1023,7 +1122,7 @@ export function Stage({
           data-ambient-held
           className="absolute top-full left-1/2 mt-[calc((var(--amb-dots-room)+min(var(--surface-foot),0.5rem))/2)] hidden -translate-x-1/2 -translate-y-1/2 text-[length:clamp(0.75rem,1.5vmin,1rem)] leading-none font-medium whitespace-nowrap text-ink-80 wall:block"
         >
-          Held for {HOLD_WORDS} · tap to let go
+          Held for {HOLD_WORDS} · {turning && <>swipe for more, </>}tap to let go
         </p>
       ) : (
         <span className="absolute top-full left-1/2 mt-[calc((var(--amb-dots-room)-var(--amb-dot)+min(var(--surface-foot),0.5rem))/2)] hidden -translate-x-1/2 wall:flex">
@@ -1052,7 +1151,7 @@ export function useTicked(): boolean {
 // whatever has to stand clear of it or balance it, or to keep its place
 // until it's known that something turns.
 export function Hold({ ghost = false }: { ghost?: boolean }) {
-  const { held, turning, toggle } = useContext(ClockContext);
+  const { held, turning, toggle, step } = useContext(ClockContext);
   if (!turning && !ghost) return null;
   const face = `${buttonClasses(held && !ghost ? "primary" : "ghost", "wall")} min-w-[clamp(7rem,17vmin,11rem)] gap-[0.55em]`;
   const inside = (
@@ -1071,7 +1170,19 @@ export function Hold({ ghost = false }: { ghost?: boolean }) {
       {ghost ? (
         <span className={face}>{inside}</span>
       ) : (
-        <button type="button" aria-pressed={held} aria-label="Hold what's on show" onClick={toggle} className={face}>
+        <button
+          type="button"
+          aria-pressed={held}
+          aria-label="Hold what's on show"
+          aria-keyshortcuts="ArrowRight ArrowLeft"
+          onClick={toggle}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            e.preventDefault();
+            step(e.key === "ArrowRight" ? 1 : -1, EVERY);
+          }}
+          className={face}
+        >
           {inside}
         </button>
       )}

@@ -21,6 +21,8 @@ export const LATE_MS = 3_000;
 const ASKING = 3;
 const ASKING_MS = 15_000;
 const ANSWER_MS = 8_000;
+// How far a finger may slip for it to be a touch still.
+const TAP_PX = 24;
 // A touch at night lights the screen for as long as it takes to read, and it
 // goes dim again over this.
 export const LIT_MS = 60_000;
@@ -219,8 +221,14 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
   useEffect(() => {
     let touches: number[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const from = new Map<number, { x: number; y: number }>();
+    const down = (e: PointerEvent) => void from.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const touched = (e: PointerEvent) => {
+      const start = from.get(e.pointerId);
+      from.delete(e.pointerId);
       if (e.pointerType === "mouse" || (e.target instanceof Element && e.target.closest("a[href]"))) return;
+      // A swipe turns the page, which is an end.
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > TAP_PX) return;
       const now = Date.now();
       touches = [...touches.filter((at) => now - at < ASKING_MS), now];
       if (touches.length < ASKING) return;
@@ -229,9 +237,14 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
       clearTimeout(timer);
       timer = setTimeout(() => setAsked(false), ANSWER_MS);
     };
-    window.addEventListener("pointerdown", touched);
+    const gone = (e: PointerEvent) => void from.delete(e.pointerId);
+    window.addEventListener("pointerdown", down);
+    window.addEventListener("pointerup", touched);
+    window.addEventListener("pointercancel", gone);
     return () => {
-      window.removeEventListener("pointerdown", touched);
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointerup", touched);
+      window.removeEventListener("pointercancel", gone);
       clearTimeout(timer);
     };
   }, []);

@@ -31,7 +31,7 @@ vi.mock("./usePolling", () => ({ usePolling: () => {} }));
 vi.mock("./Icon", () => ({ default: () => null }));
 
 const { default: Ambient } = await import("./Ambient");
-const { Dots, TICK_MS, HOLD_MS, READY_MS, FONTS_MOST_MS, pageAt, weekCrowded } = await import("./ambient/turns");
+const { Dots, TICK_MS, HOLD_MS, READY_MS, FONTS_MOST_MS, pageAt, turnedBy, weekCrowded } = await import("./ambient/turns");
 const { SETTLE_MS, SETTLE_MOST_MS } = await import("./ambient/Favorites");
 const { FAVORITES_KEY, pinsScript } = await import("@/lib/prefs");
 
@@ -1180,7 +1180,7 @@ describe("Ambient: more panels than fit take turns (#847)", () => {
     expect(button.className.split(" ")).toContain("btn-accent");
     // And said where it was tapped, with how to let go (#819: only the
     // button, in its corner, changed).
-    expect(document.querySelector("[data-ambient-held]")!.textContent).toBe("Held for two minutes · tap to let go");
+    expect(document.querySelector("[data-ambient-held]")!.textContent).toBe("Held for two minutes · swipe for more, tap to let go");
     expect(document.querySelector('[data-ambient-dots="stage"]')).toBeNull();
     tick(6 * TICK_MS);
     expect(pages().map(([on]) => on)).toEqual(["on", "off"]);
@@ -1197,6 +1197,80 @@ describe("Ambient: more panels than fit take turns (#847)", () => {
     tick(HOLD_MS);
     expect(stage.hasAttribute("data-held")).toBe(false);
   });
+
+  // The audit's of December 31: somebody at the kitchen's wall wanted the
+  // shopping list, swiped, pressed the dots, and waited up to 80 seconds.
+  it("turns at a swipe, or a tap on the dots, and holds that", () => {
+    render(<Ambient data={four()} apps={APPS} />);
+    const stage = document.querySelector("[data-ambient-stage]")!;
+    const on = () => pages().map(([state]) => state);
+    const news = screen.getByText("Riverside park reopens");
+    const swipe = (across: number, along = 0, pointerType = "touch") => {
+      fireEvent.pointerDown(news, { clientX: 400, clientY: 300, pointerId: 1, isPrimary: true, pointerType });
+      fireEvent.pointerUp(news, { clientX: 400 + across, clientY: 300 + along, pointerId: 1, isPrimary: true, pointerType });
+      // The click some browsers send after it lets nothing go.
+      fireEvent.click(news);
+    };
+    swipe(-120, 10);
+    expect(on()).toEqual(["off", "on"]);
+    expect(stage.hasAttribute("data-held")).toBe(true);
+    tick(HOLD_MS - TICK_MS);
+    // Another, and its two minutes start again.
+    swipe(120);
+    expect(on()).toEqual(["on", "off"]);
+    tick(HOLD_MS - TICK_MS);
+    expect(stage.hasAttribute("data-held")).toBe(true);
+    tick(TICK_MS);
+    expect(stage.hasAttribute("data-held")).toBe(false);
+    // Down the page, a slip of the finger and a mouse's drag are none: the click is.
+    for (const [across, along, kind] of [[-120, 100, "touch"], [-20, 0, "touch"], [-120, 0, "mouse"]] as const) {
+      swipe(across, along, kind);
+      expect(on()).toEqual(["on", "off"]);
+      expect(stage.hasAttribute("data-held")).toBe(true);
+      fireEvent.click(news);
+      expect(stage.hasAttribute("data-held")).toBe(false);
+    }
+    // Near the dots, which are smaller than a fingertip.
+    const dots = document.querySelector('[data-ambient-dots="stage"]')!;
+    dots.getBoundingClientRect = () => new DOMRect(500, 700, 24, 8);
+    fireEvent.click(stage, { clientX: 510, clientY: 720 });
+    expect(on()).toEqual(["off", "on"]);
+    expect(stage.hasAttribute("data-held")).toBe(true);
+    // From the keyboard, the arrows on Hold.
+    const button = screen.getByRole("button", { name: "Hold what's on show" });
+    fireEvent.keyDown(button, { key: "ArrowLeft" });
+    expect(on()).toEqual(["on", "off"]);
+    fireEvent.keyDown(button, { key: "ArrowRight" });
+    expect(on()).toEqual(["off", "on"]);
+  });
+});
+
+describe("Ambient: turned by hand", () => {
+  // The page of panels, and the pages its two lists, of six and three, are on.
+  const at = (t: { tick: number; page: number; since: number }) => [t.page, pageAt(t.tick - t.since, 6, 6), pageAt(t.tick - t.since, 3, 6)];
+  const start = { tick: 4, page: 0, since: 4 };
+
+  it("turns the list it's made on, then the panels, from the start of their lists", () => {
+    let turn = start;
+    const by = (step: 1 | -1, own: number) => at((turn = turnedBy(turn, step, 2, turn.page === 0 ? 6 : 1, turn.page === 0 ? own : 0)));
+    // The longer list a page at a time, and the shorter one a page of its own.
+    expect([by(1, 6), by(1, 6), by(1, 3), by(-1, 6)]).toEqual([[0, 1, 0], [0, 2, 1], [0, 4, 2], [0, 3, 1]]);
+    // Past the last, and back.
+    expect(by(1, 3)).toEqual([0, 4, 2]);
+    expect(by(1, 3)[0]).toBe(1);
+    expect(by(-1, 0)).toEqual([0, 0, 0]);
+    // Before the first, and on what has no pages of its own.
+    expect(by(-1, 6)[0]).toBe(1);
+    expect(by(1, 6)).toEqual([0, 0, 0]);
+    expect(by(1, 0)[0]).toBe(1);
+  });
+
+  it("goes round the lists where there's one page of panels", () => {
+    const by = (tick: number, step: 1 | -1, own: number) => pageAt(turnedBy({ tick, page: 0, since: 0 }, step, 1, 4, own).tick, own || 4, 4);
+    expect([by(0, 1, 2), by(2, 1, 2), by(0, -1, 4), by(3, 1, 0)]).toEqual([1, 0, 3, 0]);
+    // Nothing but the week turns.
+    expect(turnedBy({ tick: 3, page: 0, since: 0 }, 1, 1, 1, 0)).toEqual({ tick: 4, page: 0, since: 0 });
+  });
 });
 
 // #892: each list went round by itself, so a short one slid back to its
@@ -1210,6 +1284,8 @@ describe("Ambient: lists beside each other turn together", () => {
     expect(through(2, 4)).toEqual([0, 0, 1, 1, 0, 0, 1, 1]);
     expect(Array.from({ length: 5 }, (_, turn) => pageAt(turn, 2, 5))).toEqual([0, 0, 0, 1, 1]);
     expect(through(1, 4)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    // Turned back past the first by hand.
+    expect([-1, -2, -4].map((turn) => pageAt(turn, 4, 4))).toEqual([3, 2, 0]);
     // Before it's told how long the longest is, by its own.
     expect(through(3, 1)).toEqual([0, 1, 2, 0, 1, 2, 0, 1]);
   });
