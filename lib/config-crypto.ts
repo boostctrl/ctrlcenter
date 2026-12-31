@@ -228,17 +228,23 @@ const storable = (v: string) => v !== "" && !isEnvRef(v);
 // back from a copy of it already made. Counted by value, so the founding
 // account's secret, in the file twice, is one.
 export function plaintextCredentials(config: Config): { all: number; twoFactor: number } {
-  const found = new Set<string>();
-  mapConfig(config, (v) => {
-    if (storable(v) && !isSealed(v)) found.add(v);
-    return v;
-  });
   const twoFactor = new Set(
     [config.auth.totp, ...config.auth.users.map((u) => u.totp)]
       .flatMap((t) => [t.secret, t.pendingSecret])
       .filter((v) => storable(v) && !isSealed(v))
   );
-  return { all: found.size, twoFactor: twoFactor.size };
+  return { all: plaintextIn(config).size, twoFactor: twoFactor.size };
+}
+
+// Those that are, themselves: for telling whether something else in the file
+// has one in it too.
+export function plaintextIn(config: Config): Set<string> {
+  const found = new Set<string>();
+  mapConfig(config, (v) => {
+    if (storable(v) && !isSealed(v)) found.add(v);
+    return v;
+  });
+  return found;
 }
 
 // The config as config.yaml holds it: every credential encrypted under the

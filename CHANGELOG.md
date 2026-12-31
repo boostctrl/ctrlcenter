@@ -41,6 +41,7 @@ here.
 - **Choose where a Seerr request goes** (#985): once actions are allowed, each one waiting says which Radarr or Sonarr it goes to, and *Change* picks another, or another quality profile, before it's approved. *Approve* is still one press, and the request then says where it went.
 - **What each stream takes** (#802): on *Streams*, and on Plex's, Tautulli's, Jellyfin's and Emby's own pages, a stream's quality, what it's converted to, whether in hardware or in software, and its bandwidth, as far as its server says. *Streams* adds the bandwidth up, and says how much leaves your home.
 - **Whether qBittorrent gets the VPN's forwarded port** (#802): when it listens on another one, others can't connect to it and downloads can be slower. Gluetun's card turns amber for an admin, and its page and qBittorrent's say what to set.
+- **Going back a version won't lose newer settings from here on** (#1459): a save keeps whatever this version doesn't know in `config.yaml`, where it is. *Admin → Overview* names each one, and says what a misspelled one was probably meant to be.
 
 ### Changed
 

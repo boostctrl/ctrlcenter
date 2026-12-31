@@ -4,7 +4,7 @@
 // Server only; the judgement is in ./admin-overview.ts.
 import { cache } from "react";
 import { monitoredApps, type Config } from "./schema";
-import { readConfigInternal, unreadConfigEntries } from "./config";
+import { readConfigInternal, unknownConfigKeys, unreadConfigEntries } from "./config";
 import { accountsOf } from "./accounts";
 import { currentStatuses } from "./status-current";
 import { getMonitorSnapshot } from "./monitor";
@@ -74,6 +74,7 @@ export async function gatherOverview(config: Config, now = Date.now()): Promise<
     timeZone: config.settings.timezone,
     timeFormat: config.settings.timeFormat,
     unread: await unreadConfigEntries().catch(() => []),
+    unknownKeys: await unknownConfigKeys().catch(() => []),
   });
 }
 

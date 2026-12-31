@@ -19,6 +19,7 @@ import { relativeTime } from "../../StatusTimeline";
 import { useAdmin } from "../AdminContext";
 import AdminPageFrame from "../AdminPageFrame";
 import { describeEvent } from "../SecurityActivity";
+import { useShowAll } from "../useShowAll";
 
 // The Overview (#591): where the admin opens. What needs attention across
 // the site, worst first, each with a link to where it is fixed; how the four
@@ -76,11 +77,17 @@ function Panel({ title, aside, children }: { title: string; aside?: React.ReactN
 
 const asideLink = "text-[13px] font-medium text-ink-60 underline-offset-2 hover:text-ink-90 hover:underline";
 
+// Of an item's names (#1459), how many are there before a press for the rest.
+const NAMES_SHOWN = 5;
+
 // One thing that needs attention. A fold (#603) stands for several of one
 // kind, named in its detail, and opens them in place under itself.
 function AttentionRow({ item: a, nested = false }: { item: AttentionItem; nested?: boolean }) {
   const [open, setOpen] = useState(false);
+  const { all, toggle, listRef, buttonRef } = useShowAll(NAMES_SHOWN);
   const listId = `attention-${a.id.replace(/[^a-z0-9-]/gi, "-")}`;
+  // One more than that is shown too: a press for one name saves nothing.
+  const cut = (a.names?.length ?? 0) > NAMES_SHOWN + 1;
   return (
     <li data-attention={a.id} className={`border-t border-fg/10 ${nested ? "pl-6" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-3 py-3">
@@ -92,6 +99,15 @@ function AttentionRow({ item: a, nested = false }: { item: AttentionItem; nested
             {a.title}
           </p>
           <p className="text-[13px] break-words text-ink-50">{a.detail}</p>
+          {a.names && (
+            <ul ref={listRef} id={listId} className="mt-1 list-disc pl-4 text-[13px] [overflow-wrap:anywhere] text-ink-70">
+              {(all || !cut ? a.names : a.names.slice(0, NAMES_SHOWN)).map((name, i) => (
+                <li key={i} tabIndex={i === NAMES_SHOWN ? -1 : undefined} className="accent-focus rounded-sm px-1 outline-none">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         {/* Where it is, as plain words: a pill here read as one more button
             beside the real ones (#787). */}
@@ -99,6 +115,11 @@ function AttentionRow({ item: a, nested = false }: { item: AttentionItem; nested
         {a.folded && (
           <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className={buttonClasses("ghost", "sm")}>
             {open ? "Hide them" : "Show them"}
+          </button>
+        )}
+        {cut && (
+          <button ref={buttonRef} type="button" aria-expanded={all} aria-controls={listId} onClick={toggle} className={buttonClasses("ghost", "sm")}>
+            {all ? "Show fewer" : `Show all ${a.names!.length}`}
           </button>
         )}
         {a.more && (

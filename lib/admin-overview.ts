@@ -18,11 +18,15 @@ import { GAVE_UP, TOO_MANY, type DeliveryEntry } from "./delivery-log-shape";
 import { DOCS_PLACES } from "./docs-site";
 import { checklistRowId } from "./nav";
 import { integrationPath, PROBLEMS_HREF } from "./admin-nav";
+import { unknownLine } from "./config/near";
+import type { UnknownKey } from "./config/unknown";
+import type { UnreadEntry } from "./config/unread";
 
 export type OverviewLevel = "bad" | "warn" | "info";
 // `checks`: an app whose check passes on a proxy's error (#667); `alerts`:
 // a channel whose alerts aren't getting through (#753).
-// `config`: what config.yaml holds that couldn't be read (#885).
+// `config`: what config.yaml holds that couldn't be read (#885), or that
+// this version doesn't know (#1459).
 export type OverviewArea = "apps" | "checks" | "integrations" | "alerts" | "people" | "security" | "discovery" | "config";
 
 // One thing to act on, with where it is fixed.
@@ -38,6 +42,9 @@ export type AttentionItem = {
   href: string;
   // A second place to look (#742): a down app's outage history.
   more?: { label: string; href: string };
+  // What it's about, by name, where there can be many (#1459): the page shows
+  // the first few and the rest at a press.
+  names?: string[];
   // On a fold (#603): the rows it stands for, which the page opens in place.
   folded?: AttentionItem[];
 };
@@ -83,6 +90,21 @@ const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim(
 function namesLine(names: string[]): string {
   if (names.length <= 5) return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   return `${names.slice(0, 4).join(", ")} and ${names.length - 4} more`;
+}
+
+// What an item says of the keys it's about (#1459): one in the sentence, more
+// as names of their own under it.
+function unknownWords(keys: Pick<UnknownKey, "what" | "like" | "seen">[]): Pick<AttentionItem, "detail" | "names"> {
+  if (keys.length > 1)
+    return {
+      detail: keys.every((k) => k.like)
+        ? "Each does nothing until its name is fixed in the file. Saving keeps them there as they are."
+        : "A newer version may have written them, or their names are misspelled. They do nothing here, and saving keeps them in the file.",
+      names: keys.map(unknownLine),
+    };
+  const [key] = keys;
+  if (key.seen) return { detail: `${unknownLine(key)}. Saving keeps it in the file.` };
+  return { detail: `${unknownLine(key)}${key.like ? " As written, it" : ". A newer version may have written it, or its name is misspelled. It"} does nothing here, and saving keeps it in the file.` };
 }
 
 // A kind is an area at a level: what is worth a look isn't folded in with
@@ -205,7 +227,9 @@ export type OverviewFacts = {
   timeZone: string;
   timeFormat?: TimeFormat;
   // What config.yaml holds that the read left out (#885): where, and why.
-  unread?: { what: string; why: string }[];
+  unread?: Pick<UnreadEntry, "what" | "why" | "kind">[];
+  // The keys in it this version doesn't know (#1459), by name alone.
+  unknownKeys?: Pick<UnknownKey, "what" | "like" | "first" | "seen">[];
 };
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -459,14 +483,43 @@ export function buildOverview(f: OverviewFacts): Overview {
       detail: `${unread
         .slice(0, 5)
         .map((e) => `${e.what}: ${e.why}`)
-        .join("; ")}${unread.length > 5 ? `; and ${unread.length - 5} more, in the log` : ""}. ${
-        one ? "It's" : "They're"
-      } left out of the site until fixed in the file, and saving here keeps ${one ? "it" : "them"} there as written.`,
+        .join("; ")}${unread.length > 5 ? `; and ${unread.length - 5} more, in the log` : ""}. ${one ? "It's" : "They're"} left out of the site ${
+        // A newer version's cards aren't for fixing (#1459).
+        unread.every((e) => e.kind) ? "by this version" : "until fixed in the file"
+      }, and saving here keeps ${one ? "it" : "them"} there as written.`,
       where: "config.yaml",
       action: "Open the reference",
       href: DOCS_PLACES.configFile,
     });
   }
+  // The keys in it that aren't this version's (#1459): kept at a save, so
+  // there's nothing to do unless one is a slip. Those to say first go before
+  // everything else that's worth a look.
+  const unknown = f.unknownKeys ?? [];
+  const slips = unknown.filter((k) => k.first);
+  if (slips.length > 0)
+    attention.unshift({
+      id: "config:misspelled",
+      level: "warn",
+      area: "config",
+      title: slips.length === 1 ? "A setting in config.yaml looks misspelled" : `${slips.length} settings in config.yaml look misspelled`,
+      ...unknownWords(slips),
+      where: "config.yaml",
+      action: "Open the reference",
+      href: DOCS_PLACES.configFile,
+    });
+  const others = unknown.filter((k) => !k.first);
+  if (others.length > 0)
+    attention.push({
+      id: "config:unknown",
+      level: "info",
+      area: "config",
+      title: others.length === 1 ? "A setting in config.yaml isn't one this version knows" : `${others.length} settings in config.yaml aren't ones this version knows`,
+      ...unknownWords(others),
+      where: "config.yaml",
+      action: "Open the reference",
+      href: DOCS_PLACES.configFile,
+    });
   // Services found on the admin's servers that wait in the Apps page's
   // inbox (#663): news, not a fault, so it sits below everything that is.
   // The ones ignored there aren't counted.

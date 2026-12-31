@@ -27,12 +27,15 @@ import {
 } from "../schema";
 import { unreadPermissions } from "../schema/permissions";
 import { lenientItems } from "../schema/shared";
+import { nearest } from "./near";
 
 // One thing the read left out: where in the file, and why, in a clause.
 // Never the value itself, which can be a secret. `at` is its path there, for
 // one the config read is left without: a save keeps it by that (#1286).
-// `card`: whose own look (#831) it's a part of, by the card's id.
-export type UnreadEntry = { what: string; why: string; at?: (string | number)[]; card?: string };
+// `card`: whose own look (#831) it's a part of, by the card's id. `kind`: a
+// card or an integration of a kind this version doesn't have (#1459), which
+// isn't a mistake where a newer one wrote it.
+export type UnreadEntry = { what: string; why: string; at?: (string | number)[]; card?: string; kind?: true };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -102,8 +105,8 @@ export function settleSettings(file: unknown, out: UnreadEntry[]): unknown {
 // The lists of records, by where they are in the file, what one is called,
 // the schema a row must pass, and whether the read keeps only the first
 // valid row of an id (the others keep every one).
-type List = { key: string; label: string; item: z.ZodType; firstOfId: boolean; read: (c: Config) => { id: string }[] };
-const LISTS: List[] = [
+export type List = { key: string; label: string; item: z.ZodType; firstOfId: boolean; read: (c: Config) => { id: string }[] };
+export const LISTS: List[] = [
   { key: "apps", label: "app", item: appItemSchema, firstOfId: false, read: (c) => c.apps },
   { key: "bookmarks", label: "bookmark", item: bookmarkItemSchema, firstOfId: false, read: (c) => c.bookmarks },
   { key: "groups", label: "group", item: groupSchema, firstOfId: true, read: (c) => c.groups },
@@ -122,7 +125,7 @@ function at(file: unknown, path: string): unknown {
 
 // A row of a list inside another, or of a list that isn't one of LISTS: by
 // its id, key or name, or by its place.
-function rowName(row: unknown, i: number, where: string): string {
+export function rowName(row: unknown, i: number, where: string): string {
   if (isPlainObject(row))
     for (const k of ["id", "key", "name"]) if (typeof row[k] === "string" && row[k]) return `${where} "${row[k]}"`;
   return `${where}, item ${i + 1}`;
@@ -217,6 +220,24 @@ function sensorsOf(row: unknown, name: string, path: (string | number)[], out: U
 const filled = (section: unknown): unknown =>
   isPlainObject(section) ? Object.fromEntries(Object.entries(section).filter(([, v]) => v !== null)) : section;
 
+// The kinds a list's rows come in, by their `type`, or none.
+function kindsOf(item: z.ZodType): readonly string[] {
+  if (item instanceof z.ZodUnion) return (item.options as z.ZodObject[]).flatMap((o) => (o.shape.type instanceof z.ZodLiteral ? [...o.shape.type.values].map(String) : []));
+  const type = item instanceof z.ZodObject ? peel(item.shape.type as z.ZodType) : null;
+  return type instanceof z.ZodEnum ? type.options.map(String) : [];
+}
+
+// Why a row of a kind that isn't one of `kinds` was left out, in place of the
+// schema's words, which list all there are; null for one that is.
+function unknownKind(row: unknown, label: string, kinds: readonly string[]): Pick<UnreadEntry, "why" | "kind"> | null {
+  if (kinds.length === 0 || !isPlainObject(row)) return null;
+  if (row.type === undefined || row.type === null) return { why: "type is missing" };
+  const type = String(row.type);
+  if (kinds.includes(type)) return null;
+  const like = nearest(type, kinds);
+  return like ? { why: `its type isn't one this version knows: did you mean ${like}?` } : { why: `this version doesn't know this kind of ${label}`, kind: true };
+}
+
 // The rows of each list that the read left out: one with a mistake, a second
 // with an id already used, or one past what the list holds; and those of the
 // lists inside settings, the themes and each row (#890).
@@ -244,11 +265,12 @@ export function unreadRows(file: unknown, config: Config): UnreadEntry[] {
     }
     const ids = new Set(read(config).map((r) => r.id));
     const seen = new Set<string>();
+    const kinds = kindsOf(item);
     rows.forEach((row, i) => {
       const id = isPlainObject(row) && typeof row.id === "string" && row.id ? row.id : undefined;
       const name = id !== undefined ? `${label} "${id}"` : `${label} at position ${i + 1} of ${key}`;
       const parsed = item.safeParse(row);
-      if (!parsed.success) return out.push({ what: name, why: why(parsed.error) });
+      if (!parsed.success) return out.push({ what: name, ...(unknownKind(row, label, kinds) ?? { why: why(parsed.error) }) });
       const valid = (parsed.data as { id: string }).id;
       if (firstOfId && seen.has(valid)) return out.push({ what: name, why: "another row has the same id" });
       seen.add(valid);

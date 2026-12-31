@@ -654,7 +654,56 @@ describe("what config.yaml holds that can't be read (#885)", () => {
     ]);
   });
 
+  it("doesn't ask for a newer version's card to be fixed", () => {
+    const unread = [{ what: 'card "fish"', why: "this version doesn't know this kind of card", kind: true as const }];
+    expect(buildOverview(facts({ unread })).attention[0].detail).toBe(
+      'card "fish": this version doesn\'t know this kind of card. It\'s left out of the site by this version, and saving here keeps it there as written.'
+    );
+  });
+
   it("says nothing when the file reads whole", () => {
-    expect(buildOverview(facts({ unread: [] })).attention).toEqual([]);
+    expect(buildOverview(facts({ unread: [], unknownKeys: [] })).attention).toEqual([]);
+  });
+
+  it("names the settings this version doesn't know, as news and not a fault (#1459)", () => {
+    const [item] = buildOverview(facts({ unknownKeys: [{ what: "settings.later" }] })).attention;
+    expect(item).toMatchObject({ id: "config:unknown", level: "info", title: "A setting in config.yaml isn't one this version knows" });
+    expect(item.detail).toBe("settings.later. A newer version may have written it, or its name is misspelled. It does nothing here, and saving keeps it in the file.");
+    // Each of them, however many there are.
+    const seven = ["a", "b", "c", "d", "e", "f", "g"];
+    const many = buildOverview(facts({ unknownKeys: seven.map((what) => ({ what })) })).attention[0];
+    expect(many.title).toBe("7 settings in config.yaml aren't ones this version knows");
+    expect(many.names).toEqual(seven);
+    expect(many.detail).toMatch(/^A newer version may have written them, or their names are misspelled\. They do/);
+  });
+
+  // A misspelled setting is easier to miss than one that isn't valid.
+  it("says what a misspelled setting was probably meant to be, and some before other advice (#1459)", () => {
+    const o = buildOverview(
+      facts({
+        accounts: [{ id: "sam", name: "Sam", enabled: true, requireTwoFactor: true, totp: false, passkeys: 0 }],
+        unknownKeys: [{ what: "settings.tittle", like: "title" }, { what: 'board "home".visibilty', like: "visibility", first: true }],
+      })
+    );
+    expect(o.attention.map((a) => [a.id, a.level])).toEqual([
+      ["config:misspelled", "warn"],
+      ["account:sam", "warn"],
+      ["config:unknown", "info"],
+    ]);
+    expect(o.attention[0]).toMatchObject({ title: "A setting in config.yaml looks misspelled", detail: 'board "home".visibilty: did you mean visibility? As written, it does nothing here, and saving keeps it in the file.' });
+    expect(o.attention[2].detail).toMatch(/^settings\.tittle: did you mean title\? As written, it/);
+  });
+
+  it("says who can see what a misspelled setting is on, where that's known (#1459)", () => {
+    const board = { what: 'board "home".visibilty', like: "visibility", first: true as const, seen: "everyone can see this board" };
+    const line = 'board "home".visibilty: did you mean visibility? As written it does nothing, so everyone can see this board';
+    const one = buildOverview(facts({ unknownKeys: [board] })).attention[0];
+    expect(one).toMatchObject({ detail: `${line}. Saving keeps it in the file.` });
+    expect(one.names).toBeUndefined();
+    const app = { what: 'app "nas".privat', like: "private", first: true as const };
+    expect(buildOverview(facts({ unknownKeys: [board, app] })).attention[0]).toMatchObject({
+      detail: "Each does nothing until its name is fixed in the file. Saving keeps them there as they are.",
+      names: [line, 'app "nas".privat: did you mean private?'],
+    });
   });
 });

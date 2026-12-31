@@ -7,7 +7,7 @@ import fs from "fs/promises";
 import path from "path";
 import * as YAML from "js-yaml";
 import { migrateConfig } from "../config-migrate";
-import { updateYamlText } from "../config-yaml";
+import { sharing, updateYamlText } from "../config-yaml";
 import { log, errorReason } from "../log";
 import { keepIntegrationRefs } from "./media-feeds";
 import { keepMediaWho, setMediaWho } from "../permissions";
@@ -17,9 +17,12 @@ import { noteKeptBefore, type KeptBefore } from "./kept-before";
 import { restoreImportSecrets, mergeImportedAccounts } from "./redact";
 import { withGroups } from "../account-groups";
 import { freeFontName } from "../font-use";
-import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation } from "../config-crypto";
+import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation, plaintextIn } from "../config-crypto";
 import { globalSingleton } from "../singleton";
 import { settleSettings, unreadLine, unreadRows, type UnreadEntry } from "./unread";
+import { unknownLine } from "./near";
+import { withShownTo } from "./shown-to";
+import { unknownKeys, type UnknownKey } from "./unknown";
 import { CONFIG_SCHEMA_VERSION, configSchema, configReadSchema, type Config } from "../schema";
 import { NEW_INSTALL } from "../schema/settings";
 
@@ -50,15 +53,17 @@ const CONFIG_BAK = `${CONFIG_PATH}.bak`;
 // "serialization" and let writes from different endpoints interleave. The
 // one-time shape migration's state rides along for the same reason: one
 // attempt and one warn per process, not per route bundle.
+type Read = { config: Config; changed: boolean; unread: UnreadEntry[]; unknown: UnknownKey[] };
 type ConfigWrites = {
   queue: Promise<unknown>;
   migrationTask: Promise<void> | null;
   migrationFailed: boolean;
   // The last parsed read, keyed on the file's identity — see cachedRead.
-  readCache?: { key: string; config: Config; changed: boolean; unread: UnreadEntry[] } | null;
-  // What the last read said it couldn't take, so the log says it once per
-  // change of the file rather than on every read.
+  readCache?: ({ key: string } & Read) | null;
+  // What the last read said it couldn't take, and which keys it didn't know,
+  // so the log says each once per change of the file rather than on every read.
   unreadLogged?: string;
+  unknownLogged?: string;
 };
 const writes = globalSingleton<ConfigWrites>("__ctrlcenterConfigWrites", () => ({
   queue: Promise.resolve(),
@@ -145,18 +150,13 @@ async function snapshotBak(raw: string, before: KeptBefore): Promise<void> {
 // below; `changed` tells the caller whether the file itself still carries a
 // legacy shape, and `raw` is the untouched on-disk text (for the .bak
 // snapshot a queue-internal writer takes before it rewrites a legacy file).
-async function loadMigrated(): Promise<{
-  config: Config;
-  changed: boolean;
-  raw: string;
-  unread: UnreadEntry[];
-}> {
+async function loadMigrated(): Promise<Read & { raw: string }> {
   await ensureConfigExists();
   const raw = await fs.readFile(CONFIG_PATH, "utf8");
-  const { config, changed, unread } = readText(raw);
+  const { config, changed, unread, file } = readText(raw);
   // The stored credentials are decrypted here (#370), so everything past the
   // file sees them as typed.
-  return { config: await decryptConfig(config), changed, raw, unread };
+  return { config: await decryptConfig(config), changed, raw, unread, unknown: withShownTo(unknownIn(raw, file).keys, file, config) };
 }
 
 // Lenient read: a single malformed row is dropped, and a setting that isn't
@@ -165,8 +165,9 @@ async function loadMigrated(): Promise<{
 // was left out is said in the log, once per version of the file, and on the
 // Overview (#885).
 // `asWritten` leaves in the ids that name no integration, for a save to see
-// them in the file it's changing, and take them out (#1148).
-function readText(raw: string, asWritten = false): { config: Config; changed: boolean; unread: UnreadEntry[]; waiting: (string | number)[][] } {
+// them in the file it's changing, and take them out (#1148). `file` is what
+// the config was read from.
+function readText(raw: string, asWritten = false): Omit<Read, "unknown"> & { waiting: (string | number)[][]; file: unknown } {
   const { value, changed } = migrateConfig(parseConfigYaml(raw));
   const unread: UnreadEntry[] = [];
   const settled = settleSettings(value, unread);
@@ -177,7 +178,7 @@ function readText(raw: string, asWritten = false): { config: Config; changed: bo
   // Who opens the Media page is Everyone's set to say, once there is one
   // (#1183): a save writes the setting 3.9 reads in step with it.
   if (!asWritten) keepMediaWho(config);
-  return { config, changed, unread, waiting: waitingFigures(settled, config) };
+  return { config, changed, unread, waiting: waitingFigures(settled, config), file: settled };
 }
 
 // The integrations whose row is in the file but couldn't be read (a typo in
@@ -215,6 +216,19 @@ function logUnread(unread: UnreadEntry[]): void {
     );
 }
 
+// The keys this version doesn't know (#1459), by name: never what they hold.
+// Those the Overview says first are first here too, as only so many are said.
+function logUnknown(all: UnknownKey[]): void {
+  const unknown = [...all.filter((k) => k.first), ...all.filter((k) => !k.first)];
+  const said = unknown.map(unknownLine).join("; ");
+  if (said === (writes.unknownLogged ?? "")) return;
+  writes.unknownLogged = said;
+  if (said)
+    log.info(
+      `config.yaml has ${unknown.length === 1 ? "a key" : `${unknown.length} keys`} this version of CtrlCenter doesn't know, kept in the file as written: ${unknown.slice(0, 20).map(unknownLine).join("; ")}${unknown.length > 20 ? `; and ${unknown.length - 20} more` : ""}`
+    );
+}
+
 // What config text holds, as the file has it: the read path above, minus
 // the file and minus the decryption. A write is compared and checked in this
 // form, so what lands in the file is the encrypted one.
@@ -240,25 +254,31 @@ export async function readConfigOnDisk(): Promise<Config> {
 // so either invalidates it. Callers get their own structuredClone, so one can't
 // mutate what the next one sees. Queue-internal writers keep calling
 // loadMigrated directly — they must see the file as it is right now.
-async function cachedRead(): Promise<{ config: Config; changed: boolean; unread: UnreadEntry[] }> {
+async function cachedRead(): Promise<Read> {
   await ensureConfigExists();
   const st = await fs.stat(CONFIG_PATH);
   const key = `${st.ino}:${st.size}:${st.mtimeMs}`;
   const hit = writes.readCache;
   if (hit && hit.key === key) {
-    return { config: structuredClone(hit.config), changed: hit.changed, unread: structuredClone(hit.unread) };
+    return { config: structuredClone(hit.config), changed: hit.changed, unread: structuredClone(hit.unread), unknown: structuredClone(hit.unknown) };
   }
-  const { config, changed, unread } = await loadMigrated();
+  const { config, changed, unread, unknown } = await loadMigrated();
   logUnread(unread);
+  logUnknown(unknown);
   // Stat-then-read can race a write: then this entry holds newer content under
   // the older key, and the next read's stat simply misses and reloads.
-  writes.readCache = { key, config: structuredClone(config), changed, unread: structuredClone(unread) };
-  return { config, changed, unread };
+  writes.readCache = { key, config: structuredClone(config), changed, unread: structuredClone(unread), unknown: structuredClone(unknown) };
+  return { config, changed, unread, unknown };
 }
 
 // What config.yaml holds that the read left out (#885), for the Overview.
 export async function unreadConfigEntries(): Promise<UnreadEntry[]> {
   return (await cachedRead()).unread;
+}
+
+// The keys in config.yaml this version doesn't know (#1459), likewise.
+export async function unknownConfigKeys(): Promise<UnknownKey[]> {
+  return (await cachedRead()).unknown;
 }
 
 // The raw, unfiltered config — private apps/bookmarks and the admin credential
@@ -311,10 +331,7 @@ function persistShapeMigration(): Promise<void> {
       // Out of 2.x (#306): the write-once rollback copy, a summary line, the
       // admin's notice.
       await recordUpgrade(raw, before, value);
-      await writeFileAtomic(
-        CONFIG_PATH,
-        updateYamlText(raw, value, parseConfigYaml, parseConfigYaml(raw)) ?? dump(value)
-      );
+      await writeFileAtomic(CONFIG_PATH, inThisShape(raw));
       log.info("migrated config.yaml to the current schema", {
         schemaVersion: (value as { schemaVersion?: unknown }).schemaVersion,
         backup: CONFIG_BAK,
@@ -342,6 +359,56 @@ function dump(value: unknown): string {
   return YAML.dump(value, { lineWidth: 100 });
 }
 
+// The keys in the file this version doesn't know (#1459). Not one at the top
+// that holds what's written once and used elsewhere (`x-nas: &nas { … }`): a
+// save writes that out where it's used, and has no more need of it.
+function unknownIn(raw: string, file: unknown): { keys: UnknownKey[]; holders: UnknownKey[]; shared: UnknownKey[] } {
+  const all = unknownKeys(file);
+  const how = sharing(raw, all.map((k) => k.at));
+  const holder = (k: UnknownKey, i: number) => k.at.length === 1 && how[i] === "holds";
+  return { keys: all.filter((k, i) => !holder(k, i)), holders: all.filter(holder), shared: all.filter((_, i) => how[i] !== null) };
+}
+
+const holdsAny = (v: unknown, values: ReadonlySet<string>, seen = new Set<unknown>()): boolean => {
+  if (typeof v === "string") return values.has(v);
+  if (typeof v !== "object" || v === null || seen.has(v)) return false;
+  seen.add(v);
+  return Object.values(v).some((x) => holdsAny(x, values, seen));
+};
+
+// Config text with its anchors and merges written out where they're used, for
+// an edit those can't take; its comments go. So does a key this version doesn't
+// know that only held them, or that would be left with a copy of a password
+// this save encrypts where it's known: `gone` gets the names of those. Null for
+// one that holds itself.
+function spelledOut(raw: string, gone: string[] = []): string | null {
+  const { config, file } = readText(raw, true);
+  const { holders, shared } = unknownIn(raw, file);
+  const passwords = plaintextIn(config);
+  const value = parseConfigYaml(raw);
+  for (const k of shared) {
+    const parent = k.at.slice(0, -1).reduce<unknown>((v, at) => (v as Record<string | number, unknown> | undefined)?.[at], value) as Record<string | number, unknown> | undefined;
+    const key = k.at.at(-1)!;
+    if (!parent || (!holders.includes(k) && !holdsAny(parent[key], passwords))) continue;
+    delete parent[key];
+    if (!holders.includes(k)) gone.push(k.what);
+  }
+  try {
+    return YAML.dump(value, { lineWidth: 100, noRefs: true });
+  } catch (e) {
+    if (e instanceof RangeError) return null;
+    throw e;
+  }
+}
+
+// Config text brought up to this version's shape, with nothing else in it
+// touched: as it is when a migration has nothing to do in it.
+function inThisShape(raw: string): string {
+  const before = parseConfigYaml(raw);
+  const { value, changed } = migrateConfig(before);
+  return changed ? (updateYamlText(raw, value, parseConfigYaml, before) ?? dump(value)) : raw;
+}
+
 // Write a config. Given the file it replaces (`previous`: its text), the
 // change is applied onto that file so its comments, key order and formatting
 // survive, and keys it leaves to their defaults stay out (#279;
@@ -350,7 +417,13 @@ function dump(value: unknown): string {
 // safely, a plain dump. Either way the credentials go in encrypted (#370):
 // the change is worked out between the file as it stands and the encrypted
 // config, so a plaintext value in the file is replaced too.
-async function writeConfig(config: Config, previous?: { raw: string; changed?: boolean }): Promise<void> {
+//
+// What the file holds that the read couldn't take stays in it (#885), unless
+// this write is also the file's shape migration (`changed`); and so do the
+// keys this version doesn't know (#1459), at both. Not at an import
+// (`replaced`), which replaces it all: only the accounts stay as they are,
+// with whatever a newer version keeps beside each.
+async function writeConfig(config: Config, previous?: { raw: string; changed?: boolean; replaced?: boolean }): Promise<void> {
   // Whatever version the file was read at, it's written in this build's shape.
   const validated = configSchema.parse({
     ...config,
@@ -359,27 +432,35 @@ async function writeConfig(config: Config, previous?: { raw: string; changed?: b
   const onDisk = await encryptConfig(validated);
   let text: string | null = null;
   if (previous) {
+    const { replaced = false, changed = false } = previous;
+    const keepUnread = !replaced && !changed;
+    // One in an older shape is brought up to this one first, so what a
+    // migration retires goes, and nothing else does.
+    const raw = inThisShape(previous.raw);
     // Always (re)stamp the version, even into a file that left it implicit.
-    const read = readText(previous.raw, true);
+    const read = readText(raw, true);
     const before: Partial<Config> = read.config;
     delete before.schemaVersion;
-    // What the file holds that the read couldn't take stays in it (#885),
-    // unless this write is also the file's shape migration, whose rows
-    // aren't the file's own.
-    const keep = { keepUnread: !previous.changed, unreadAt: [...read.unread.flatMap((e) => (e.at ? [e.at] : [])), ...read.waiting] };
-    text = updateYamlText(previous.raw, onDisk, readConfigText, before, keep);
-    if (text === null && keep.keepUnread && read.unread.length > 0) {
+    const unknown = unknownIn(raw, read.file).keys.filter((k) => !replaced || k.at[0] === "auth");
+    const unread = keepUnread ? read.unread : [];
+    const keep = {
+      keepUnread,
+      keysAt: [...unread.flatMap((e) => (e.at ? [e.at] : [])), ...(keepUnread ? read.waiting : []), ...unknown.map((k) => k.at)],
+    };
+    text = updateYamlText(raw, onDisk, readConfigText, before, keep);
+    if (text === null && unread.length + unknown.length > 0) {
       // The file can't be edited in place (anchors, merge keys), and a plain
       // dump would erase what couldn't be read. Its comments go, as with any
       // such file, but the entries stay: the same edit, applied to the file
       // with its anchors and merges spelled out.
-      const plain = YAML.dump(parseConfigYaml(previous.raw), { lineWidth: 100, noRefs: true });
-      text = updateYamlText(plain, onDisk, readConfigText, before, keep);
-      if (text === null) {
-        log.warn(
-          `config.yaml was saved without what CtrlCenter couldn't read in it: ${read.unread.map(unreadLine).join("; ")}. The copy before the save is in ${path.basename(CONFIG_BAK)}.`
-        );
-        await snapshotBak(previous.raw, "save");
+      const gone: string[] = [];
+      const spelled = spelledOut(raw, gone);
+      text = spelled === null ? null : updateYamlText(spelled, onDisk, readConfigText, before, keep);
+      const names = unknown.map((k) => k.what);
+      const without = (text === null ? [...unread.map(unreadLine), ...names] : gone.filter((k) => names.includes(k))).join("; ");
+      if (without) {
+        log.warn(`config.yaml was saved without what CtrlCenter couldn't read in it: ${without}. The copy before the save is in ${path.basename(CONFIG_BAK)}.`);
+        if (!replaced) await snapshotBak(previous.raw, "save");
       }
     }
   }
@@ -502,7 +583,7 @@ export async function replaceConfig(input: unknown): Promise<Config> {
     // importing the config's own export leaves it as it was, comments and
     // all, rather than every default spelled out (#1085). What the file held
     // that the read couldn't take goes, as the import replaces it all.
-    await writeConfig(restored, { raw, changed: true });
+    await writeConfig(restored, { raw, replaced: true });
     return restored;
   });
   writes.queue = result.catch(() => undefined);

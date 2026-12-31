@@ -280,4 +280,23 @@ describe("OverviewPage: a fold (#603)", () => {
     await user.click(fold.getByRole("button", { name: "Hide them" }));
     expect(fold.queryByRole("list")).toBeNull();
   });
+
+  it("names the first of many settings this version doesn't know, and all of them when asked (#1459)", async () => {
+    const user = userEvent.setup();
+    const keys = (n: number) => Array.from({ length: n }, (_, i) => ({ what: `settings.new${i + 1}` }));
+    open(buildOverview(facts({ unknownKeys: keys(12) })));
+    const row = item("config:unknown");
+    const names = () => row.getAllByRole("listitem").map((li) => li.textContent);
+    expect(names()).toHaveLength(5);
+    const all = row.getByRole("button", { name: "Show all 12" });
+    expect(all.getAttribute("aria-expanded")).toBe("false");
+    await user.click(all);
+    expect(names().at(-1)).toBe("settings.new12");
+    // The button can be a screen away now: on from the first that's new.
+    expect(document.activeElement?.textContent).toBe("settings.new6");
+    const fewer = row.getByRole("button", { name: "Show fewer" });
+    await user.click(fewer);
+    expect(names()).toHaveLength(5);
+    expect(document.activeElement).toBe(fewer);
+  });
 });

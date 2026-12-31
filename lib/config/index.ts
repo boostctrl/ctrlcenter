@@ -15,6 +15,7 @@ export {
   InvalidItemError,
   NotFoundError,
   unreadConfigEntries,
+  unknownConfigKeys,
   configFromText,
 } from "./store";
 export type { UnreadEntry } from "./unread";

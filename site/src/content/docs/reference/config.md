@@ -9,6 +9,7 @@ You never have to open this file. It's here if you'd rather keep your setup as t
 
 :::caution[Before you edit it]
 - **A mistake leaves out only what it's in.** An app, bookmark, group, card, board, integration or account with a mistake is left out of the site, and a setting that isn't valid is read as its default. The admin's **Overview** says what was left out and why, and so does the log. Saving in the admin keeps what you wrote as it is, so fixing the line in the file brings it back.
+- **A name this version doesn't know does nothing.** It may be a newer version's, or misspelled. The Overview and the log name it, and ask "did you mean …?" when it's close to a name that exists. Saving in the admin keeps it in the file. A backup you export leaves it out.
 - **Each section is in the file once.** To use an example from this page, add its lines to the section you have. A second `settings:` or `apps:` makes every page an error until you take it out.
 :::
 
