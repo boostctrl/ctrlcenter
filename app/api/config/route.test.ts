@@ -241,6 +241,15 @@ describe("/api/config", () => {
     expect(await fs.readFile(configPath, "utf8")).toContain("Before");
   });
 
+  it("doesn't take another program's file for an empty backup", async () => {
+    for (const body of [{ hello: "world" }, {}, []]) {
+      const res = await importConfig(body as object);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/^That file isn't one of CtrlCenter's backups/);
+    }
+    expect(await fs.readFile(configPath, "utf8")).toContain("Before");
+  });
+
   it("says so when the file didn't all arrive, and changes nothing", async () => {
     const whole = request("/api/config/restore", { method: "POST", body: { settings: { title: "After" } }, session });
     const cut = new NextRequest(whole.url, { method: "POST", headers: whole.headers, body: (await whole.text()).slice(0, -5) });

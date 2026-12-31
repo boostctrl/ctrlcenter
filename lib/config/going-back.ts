@@ -6,11 +6,11 @@
 // the accounts and all they sign in with, the groups and the permission sets,
 // the sign-in methods, who the Media page is open to, what lets another
 // program in (the MCP switch, the inbound webhooks and their tokens, the push
-// checks'), and whether a service takes actions. So does what the copy only
-// names, the fonts' files, and whether the first setup is done. Everything else
-// is as it was, including who each board, card, app and bookmark is for: that's
-// said before it's done. ./what-stays.ts does the same in the copy's text, for
-// what this version can't read there.
+// checks'). A service takes actions only where it did then and does now. What
+// the copy only names, the fonts' files, stays too, and whether the first setup
+// is done. Everything else is as it was, including who each board, card, app
+// and bookmark is for: that's said before it's done. ./what-stays.ts does the
+// same in the copy's text, for what this version can't read there.
 import { isDeepStrictEqual } from "node:util";
 import { accountGroups } from "../account-groups";
 import { accountNames, accountsOf } from "../accounts";
@@ -155,14 +155,15 @@ export function goingBackTo(then: Config, now: Config): { config: Config; notes:
     widgets: next.widgets.map(fill(now.widgets, (w, was) => restoreSecrets(widgetInstanceSchema, w, was, isSealed))),
     integrations: next.integrations.map(fill(now.integrations, (i, was) => mapIntegrationSecrets(i, (v, o) => (isSealed(v) && o !== undefined ? o : v), was as Integration))),
   };
-  // Actions stay on where they are on now, for a service that's still reached at
-  // the same address with the same key, as when an integration is edited
-  // (app/api/integrations): turning them on asks for a second factor.
+  // Actions that were on then stay on where they are on now, for a service that's
+  // still reached at the same address with the same key, as when an integration
+  // is edited (app/api/integrations): turning them on asks for a second factor.
+  // Off then, they're off.
   const still = (i: Integration, was: Integration | undefined) => was?.allowActions === true && was.type === i.type && (["url", "username", "password", "apiKey", "allowInsecureTls"] as const).every((k) => i[k] === was[k]);
   const quiet: string[] = [];
   filled.integrations = filled.integrations.map((i) => {
     const was = integrations.get(i.id);
-    const allowActions = still(i, was);
+    const allowActions = i.allowActions && still(i, was);
     if (!allowActions && (was ? was.allowActions : i.allowActions)) quiet.push(labels[i.id]);
     return { ...i, allowActions };
   });

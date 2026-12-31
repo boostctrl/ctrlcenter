@@ -6,6 +6,7 @@ import { requireRecentAuth } from "@/lib/reauth";
 import { migrateConfig, NewerConfigError } from "@/lib/config-migrate";
 import { bundledOutageNotesSchema, configSchema, importListError, type AuthConfig, type Settings, type WidgetInstance } from "@/lib/schema";
 import { flush, importOutageNotes, loadHistory } from "@/lib/status-history";
+import { isBackup, NOT_A_BACKUP } from "@/lib/backup-file";
 import { bundledIconsProblem, leftOutWords, sanitizeBundledFonts, sanitizeBundledIcons, writeBundledFiles } from "@/lib/uploads";
 import { accountsOf } from "@/lib/accounts";
 import { instanceLabels } from "@/lib/widgets/labels";
@@ -82,6 +83,7 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  if (!isBackup(body)) return NextResponse.json({ error: NOT_A_BACKUP }, { status: 400 });
   // Upgrade a pre-2.0 backup BEFORE validating: zod strips keys it doesn't
   // know, so parsing the raw body first would silently launder the legacy
   // fields (single feed url, width/spaceBelow rows, 12-column spans) out of

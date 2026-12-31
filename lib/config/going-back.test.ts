@@ -144,7 +144,7 @@ describe("going back to a copy", () => {
     expect(await text()).not.toContain("old-token");
   });
 
-  it("turns no actions on: they stay as they are, or go off where the service changes", async () => {
+  it("turns no actions on: they stay on where they were, or go off, as where the service changes", async () => {
     const five = (await config.readConfigInternal()).integrations.slice(0, 5).map((i) => i.id);
     const set = (c: Config, n: number, to: object) => Object.assign(c.integrations.find((i) => i.id === five[n])!, { name: `S${n}` }, to);
     await edit((c) => five.forEach((_, n) => set(c, n, { allowActions: n !== 1, url: `http://s${n}` })));
@@ -157,8 +157,8 @@ describe("going back to a copy", () => {
     });
     const { changes } = await goBackTo(await copy(then));
     const after = await config.readConfigInternal();
-    expect(five.map((id) => after.integrations.find((i) => i.id === id)!.allowActions)).toEqual([false, true, true, false, false]);
-    expect(changes.notes.find((n) => n.includes("actions"))).toBe("S3 and S4: dashboard actions come back turned off. Turn them on again under Integrations.");
+    expect(five.map((id) => after.integrations.find((i) => i.id === id)!.allowActions)).toEqual([false, false, true, false, false]);
+    expect(changes.notes.find((n) => n.includes("actions"))).toBe("S1, S3 and S4: dashboard actions come back turned off. Turn them on again under Integrations.");
   });
 
   it("says what more people would see, before it's done", async () => {

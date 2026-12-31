@@ -91,6 +91,24 @@ describe("Backup", () => {
     expect(sent).toEqual(["/api/config/restore"]);
   });
 
+  it.each([['{"hello":"world"}'], ["[]"], ["null"], ['"apps"']])("asks nothing about a file that isn't a backup, %s", async (text) => {
+    const user = userEvent.setup();
+    const send = vi.fn();
+    vi.stubGlobal("fetch", send);
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <Backup />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    send.mockClear();
+    await user.upload(screen.getByLabelText("Import configuration file"), new File([text], "c.json", { type: "application/json" }));
+    await screen.findByText(/^That file isn't one of CtrlCenter's backups/);
+    expect(screen.queryByRole("button", { name: "Replace configuration" })).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   // #960: the question said the config is saved as config.yaml.bak, not that
   // it takes the place of the copy the Security checklist may be about.
   it("says an import's copy takes the place of the one there", async () => {

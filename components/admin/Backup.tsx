@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type ComponentProps, type FormEvent } from "react";
+import { isBackup, NOT_A_BACKUP } from "@/lib/backup-file";
 import { downloadJson } from "@/lib/download";
 import { Button, Card, Hint } from "./ui";
 import { useToast } from "./Toast";
@@ -106,12 +107,16 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
       toast("Couldn't read that file", "error");
       return;
     }
+    if (!isBackup(config)) {
+      toast(NOT_A_BACKUP, "error");
+      return;
+    }
 
     // Import swaps everything at once, so confirm first with a lenient summary
     // of the picked file. The server does the real validation; this only reads
     // the file defensively to preview it, falling back gracefully on anything
     // odd (bad JSON never reaches here — it was caught above).
-    const c = (config ?? {}) as Record<string, unknown>;
+    const c = config as Record<string, unknown>;
     const appCount = Array.isArray(c.apps) ? c.apps.length : 0;
     const bookmarkCount = Array.isArray(c.bookmarks) ? c.bookmarks.length : 0;
     const settings = (c.settings ?? {}) as Record<string, unknown>;

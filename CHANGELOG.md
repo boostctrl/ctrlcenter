@@ -188,6 +188,7 @@ here.
 - **A paused monitor from Uptime Kuma** no longer comes in with a note on how often it's checked, beside the one that it isn't.
 - **An editor no longer says *Saved* under a number it won't take.** Its foot says what's wrong, and closing it says what the field was set to (#1536).
 - **An editor closes when you go back to its list**, by *Apps* in the sidebar, say. It stayed open with nothing in the address, and closing the next one opened it again.
+- **Importing a file that isn't a CtrlCenter backup** is refused before anything's asked. Any other JSON file was taken for an empty backup, and emptied the site.
 
 ### Security
 

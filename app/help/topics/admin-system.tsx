@@ -485,10 +485,10 @@ export function Backup() {
         <P>
           What decides who gets in stays as it is now, whatever the version
           says: accounts, passwords, two-factor, groups, permissions, the
-          sign-in methods, API tokens, the addresses of inbound webhooks and
-          push checks, and which services take actions. One you deleted since
-          comes back with a new push address, or its inbound webhook turned
-          off.
+          sign-in methods, API tokens, and the addresses of inbound webhooks
+          and push checks. One you deleted since comes back with a new push
+          address, or its inbound webhook turned off. A service takes actions
+          afterwards only if it did then and still does now.
         </P>
         <P>
           Who sees each board, app, bookmark and card is part of a version, so
