@@ -53,6 +53,21 @@ describe("readImport (#657)", () => {
     ]);
   });
 
+  // #1418's try-out: a red mdi-printer-#ff0000 came in gray, without a word.
+  it("says which icons come without the color Homepage gave them", () => {
+    const icons = new Map(["mdi-printer", "mdi-nas", "github"].map((n) => [n, n]));
+    const item = (name: string, icon: string) => ({ [name]: { href: `https://${name.toLowerCase()}.lan`, icon } });
+    const read = (...items: object[]) => readImport([{ name: "services.yaml", text: YAML.dump([{ Home: items }]) }], { icons }, nothing);
+    const some = read(item("Printer", "mdi-printer-#ff0000"), item("Code", "si-github-#FFF"), item("NAS", "mdi-nas"), item("Boiler", "mdi-nothing-#00ff00"));
+    expect(some.apps.map((a) => a.icon)).toEqual(["mdi-printer", "github", "mdi-nas", ""]);
+    expect(some.files[0].notes).toEqual(["An icon can't be given a color here, so 2 come without Homepage's: “Printer”, “Code”."]);
+    expect(read(item("Printer", "mdi-printer-#ff0000")).files[0].notes).toEqual(["An icon can't be given a color here, so one comes without Homepage's: “Printer”."]);
+    expect(read(item("NAS", "mdi-nas")).files[0].notes).toBeUndefined();
+    // A bookmark's too.
+    const marks = YAML.dump([{ Links: [{ Forge: [{ href: "https://forge.lan", icon: "mdi-nas-#a712a2" }] }] }]);
+    expect(readImport([{ name: "bookmarks.yaml", text: marks }], { icons }, nothing).files[0].notes?.[0]).toContain("“Forge”");
+  });
+
   it("says how many more integrations the config has room for", () => {
     const have = Array.from({ length: MAX_INTEGRATIONS - 2 }, (_, i) => ({ type: "sonarr", url: `http://s${i}` }));
     expect(readImport([{ name: "x.json", text: kuma([]) }], { icons: null }, { ...nothing, integrations: have }).integrationRoom).toBe(2);

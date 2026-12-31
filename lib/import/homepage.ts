@@ -196,13 +196,22 @@ function walk(group: string, list: unknown[], out: ImportItems, ctx: ReadContext
   for (const [name, v] of inner) walk(groupName(name, ctx), v, out, ctx, depth + 1, budget);
 }
 
+// An item's icon. An icon can't be given a color here, so the one that
+// Homepage's name for it can end with ("mdi-nas-#f0d453") is left behind
+// (#1418).
+function icon(raw: unknown, name: string, ctx: ReadContext): string {
+  const out = iconFor(raw, [name], ctx.icons);
+  if (out && /-#[0-9a-f]{3,8}$/i.test(text(raw))) ctx.plainIcons?.add(name);
+  return out;
+}
+
 function bookmark(name: string, group: string, b: Record<string, unknown>, out: ImportItems, ctx: ReadContext) {
   const url = webAddress(b.href);
   if (!url) {
     out.skipped.push({ what: `The bookmark ${name}`, why: "Its address isn't a web address." });
     return;
   }
-  out.bookmarks.push({ ref: "", name, url, icon: iconFor(b.icon, [name], ctx.icons), group: group || "Bookmarks" });
+  out.bookmarks.push({ ref: "", name, url, icon: icon(b.icon, name, ctx), group: group || "Bookmarks" });
 }
 
 function service(name: string, group: string, s: Record<string, unknown>, out: ImportItems, ctx: ReadContext) {
@@ -227,7 +236,7 @@ function service(name: string, group: string, s: Record<string, unknown>, out: I
     name,
     subtitle: text(s.description, 120),
     url,
-    icon: iconFor(s.icon, [name], ctx.icons),
+    icon: icon(s.icon, name, ctx),
     group,
     check,
     ...(note ? { note } : {}),

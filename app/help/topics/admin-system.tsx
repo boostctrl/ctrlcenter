@@ -474,7 +474,7 @@ export function Backup() {
           <em>same name here</em>: tick it to have both. What can&apos;t
           come in is listed with the reason, and icons come by the name the
           file gives them (<Code>mdi-nas</Code>, <Code>sh-plex</Code>) or by
-          the app&apos;s.
+          the app&apos;s, but without a color Homepage gave one.
         </P>
         <ul className={LIST_CLASS}>
           <li>

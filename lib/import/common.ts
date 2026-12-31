@@ -8,8 +8,9 @@ import type { ImportCheck, ImportedIntegration } from "./types";
 
 // What a reader is given beside the file: the icon set's names, to match
 // icons by. `cutGroups`: where a reader puts the groups whose names it cut
-// to fit, as they come in, for the preview to say (#900).
-export type ReadContext = { icons: IconIndex | null; cutGroups?: Set<string> };
+// to fit, as they come in, for the preview to say (#900). `plainIcons`: and
+// the things whose icon had a color that an icon doesn't take here (#1418).
+export type ReadContext = { icons: IconIndex | null; cutGroups?: Set<string>; plainIcons?: Set<string> };
 
 // A cut that lands inside a character written as two (an emoji) steps
 // back a half, or it shows as "\uFFFD" (#900).

@@ -141,13 +141,21 @@ function unreadable(name: string, text: string, json: unknown, yaml: unknown): s
   return "It isn't JSON, YAML or a bookmark file.";
 }
 
+// The first few of some names, in a note.
+const someOf = (names: string[]) => names.slice(0, 3).map((n) => `“${n}”`).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
+
 // A file's notes for the groups whose names were cut to fit (#900).
 function cutGroupsNote(cut: Set<string>): string[] {
   const names = [...cut];
   if (names.length === 0) return [];
-  const listed = names.slice(0, 3).map((n) => `“${n}”`).join(", ");
-  const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
-  return [`A group's name is ${MAX_GROUP_NAME} characters at most, so ${names.length === 1 ? "one is" : `${names.length} are`} cut short: ${listed}${more}.`];
+  return [`A group's name is ${MAX_GROUP_NAME} characters at most, so ${names.length === 1 ? "one is" : `${names.length} are`} cut short: ${someOf(names)}.`];
+}
+
+// And for the icons that come without a color they had (#1418).
+function plainIconsNote(plain: Set<string>): string[] {
+  const names = [...plain];
+  if (names.length === 0) return [];
+  return [`An icon can't be given a color here, so ${names.length === 1 ? "one comes" : `${names.length} come`} without Homepage's: ${someOf(names)}.`];
 }
 
 const isEmpty = (items: ImportItems) =>
@@ -227,8 +235,9 @@ export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing
       // whole preview (#657).
       let r: ReturnType<Reader>;
       const cutGroups = new Set<string>();
+      const plainIcons = new Set<string>();
       try {
-        r = reader(doc, { ...ctx, cutGroups }, f.text);
+        r = reader(doc, { ...ctx, cutGroups, plainIcons }, f.text);
       } catch {
         return { name: f.name, as: null, error: "Something in it couldn't be read." };
       }
@@ -237,7 +246,7 @@ export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing
       if (r.as === "Homepage services") r.items.apps.forEach((a) => homepageApps.add(a));
       // A file with nothing in it to bring in says so (#874): an empty
       // backup showed nothing but the held button.
-      const notes = [...(r.notes ?? []), ...cutGroupsNote(cutGroups), ...(isEmpty(r.items) ? ["There's nothing in it to bring in."] : [])];
+      const notes = [...(r.notes ?? []), ...cutGroupsNote(cutGroups), ...plainIconsNote(plainIcons), ...(isEmpty(r.items) ? ["There's nothing in it to bring in."] : [])];
       return { name: f.name, as: r.as, ...(notes.length ? { notes } : {}) };
     }
     return { name: f.name, as: null, error: "It isn't a file CtrlCenter can import." };
