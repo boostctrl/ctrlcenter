@@ -99,6 +99,7 @@ here.
 - **Search finds where you sign in** (#1535), for a member: *password*, *two-factor*, *recovery codes*, *passkeys* or *sessions*. The file of recovery codes says whose they are, in its name too.
 - **An alert channel says what *Security* tells of**, under *What it hears*: sign-ins from a new address, wrong passwords, changes to how somebody signs in, exports with secrets and actions turned on (#960).
 - **What's red says *Needs an admin*** to anyone who isn't one (#1535), on a board, the wall screen and the Status page, where it said *Needs fixing*. The app may work for them all the same.
+- **Integrations' *Problems* lists the red ones first** (#1539), the ones the status line counts, and says how many are only worth a look.
 
 ### Fixed
 

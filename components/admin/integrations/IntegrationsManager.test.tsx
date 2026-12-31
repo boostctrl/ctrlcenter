@@ -199,13 +199,16 @@ describe("Integrations: the cards (#586)", () => {
       label: "Sonarr",
       data: { upcoming: [], recent: [], health: [{ type: "warning", message: "Indexer Nyaa is unavailable due to failures for more than 6 hours" }] },
     } as unknown as MonitorEntry;
-    mount([sonarr, nas, hd], <IntegrationsPage snapshot={[...SNAPSHOT, warning]} />);
+    mount([hd, nas, sonarr], <IntegrationsPage snapshot={[...SNAPSHOT, warning]} />);
     const card = document.querySelector<HTMLElement>('[data-card][aria-label="Sonarr"]')!;
     expect(card.textContent).toContain("· Worth a look");
     expect(card.textContent).toContain("1 warning");
     expect(document.querySelector<HTMLElement>('[data-card][aria-label="NAS"]')!.textContent).not.toContain("Worth a look");
+    // The red one first there (#1539), though it comes after in the cards' order.
+    expect(cards().indexOf("Sonarr")).toBeLessThan(cards().indexOf("Sonarr 4K"));
     await user.click(screen.getByRole("button", { name: "Problems 2" }));
-    expect([...cards()].sort()).toEqual(["Sonarr", "Sonarr 4K"]);
+    expect(cards()).toEqual(["Sonarr 4K", "Sonarr"]);
+    expect(screen.getByRole("heading", { name: "Problems" }).parentElement!.textContent).toContain("2 of 3 · 1 only worth a look");
   });
 
   // #797: Library added up both Sonarrs and opened the first one's page.

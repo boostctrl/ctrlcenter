@@ -779,7 +779,12 @@ export default function IntegrationsManager({
   const showSums = (label: string, ids: readonly string[]) => showView({ label, ids });
   // The card last opened stays whatever the view (rule 5 of #585).
   const [pinned, setPinned] = useState<string | null>(null);
-  const shown = cards.filter((c) => inView(c) || c.integration.id === openId || c.integration.id === pinned);
+  const kept = cards.filter((c) => inView(c) || c.integration.id === openId || c.integration.id === pinned);
+  // The red ones first under Problems (#1539): the status line counts those,
+  // and its press opened a list where they stood among the amber.
+  const amber = (c: (typeof cards)[number]) => !!c.content?.warn;
+  const shown = view === "problems" ? [...kept.filter((c) => !amber(c)), ...kept.filter(amber)] : kept;
+  const looks = cards.filter((c) => c.problem && amber(c)).length;
   // The snapshot as the deck reads it: the integrations there are now, in
   // the cards' order.
   const live = ordered.flatMap((i) => byId.get(i.id) ?? []);
@@ -1613,6 +1618,7 @@ export default function IntegrationsManager({
             <>
               <span className="text-sm text-ink-50">
                 {cards.filter(inView).length} of {cards.length}
+                {view === "problems" && looks > 0 && looks < problems && ` · ${looks} only worth a look`}
               </span>
               <button
                 type="button"

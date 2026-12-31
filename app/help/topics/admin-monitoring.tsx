@@ -305,8 +305,8 @@ export function Integrations() {
           stays in use, and the form says so, with{" "}
           <strong>Put back the key before</strong> and{" "}
           <strong>Save it anyway</strong>. <strong>Problems</strong>{" "}
-          narrows the cards to the red and amber ones, under a heading
-          that says how many of how many with <strong>Show all</strong>;
+          narrows the cards to the red and amber ones, the red first, under a
+          heading that says how many of how many with <strong>Show all</strong>;
           it stays in the page&apos;s address, so a reload keeps it. The cards start
           out by kind (network, then storage and containers, then the smart
           home, then media, then downloads, then the household);
