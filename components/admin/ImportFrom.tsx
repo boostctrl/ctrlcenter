@@ -793,8 +793,10 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
             // clears them all.
             const fresh = items.filter(takes);
             const all = fresh.length > 0 ? fresh.every((i) => picked.has(i.ref)) : on === items.length;
-            // Monitors come in as checks alone (#662).
-            const offBoards = kind === "apps" ? (items as ImportPreview["apps"]).filter((a) => a.onBoards === false && !a.onto).length : 0;
+            // Monitors come in as checks alone (#662): those that would come
+            // in, not the ones here already in a file read again (#1474).
+            const asChecks = kind === "apps" ? (items as ImportPreview["apps"]).filter((a) => a.onBoards === false && !a.onto && (!isHere(a) || picked.has(a.ref))) : [];
+            const offBoards = asChecks.length;
             return (
               // min-w-0: a fieldset otherwise won't shrink below its widest
               // line, and a long name runs out of the card.
@@ -827,7 +829,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
                         : `${offBoards} of these come in as checks`}
                     , on no board: checked, alerted on and listed on the status page. An app&apos;s{" "}
                     <strong>On boards</strong> switch, under Visibility, puts it on the boards
-                    {(items as ImportPreview["apps"]).some((a) => a.onBoards === false && a.url === "") ? "; a push check needs a URL as well, to open." : "."}
+                    {asChecks.some((a) => a.url === "") ? "; a push check needs a URL as well, to open." : "."}
                   </p>
                 )}
                 <ul className={`${subCardClasses} flex flex-col p-1`}>

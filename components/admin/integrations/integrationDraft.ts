@@ -107,28 +107,35 @@ export function validateIntegration(d: IntegrationDraft, isNew: boolean): string
 
 // Where an integration opens while *Address to open* is empty, as openPlace
 // says it.
-type OpensAt = { url: string; app?: string; twins?: string } | null;
+export type OpensAt = { url: string; app?: string; twins?: string } | null;
 
-// Whether an address is one only the server's network knows: a container's
-// name.
-const inside = (address: string): boolean => {
-  const host = URL.canParse(address) ? new URL(address).hostname : "";
-  return host !== "" && host !== "localhost" && !/[.:]/.test(host);
+// An address's host, or nothing while it isn't one.
+export const nameIn = (address: string): string => (URL.canParse(address) ? new URL(address).hostname : "");
+
+// Whether an address is one only the server's network may know: a name with
+// no dot in it, as a container's is, whatever its port. `reached`: the hosts
+// this browser is known to reach, such as the one CtrlCenter is open at, so
+// its Sonarr on http://nas:8989 isn't asked about at http://nas:3000.
+const inside = (address: string, reached: readonly string[]): boolean => {
+  const host = nameIn(address);
+  return host !== "" && host !== "localhost" && !/[.:]/.test(host) && !reached.includes(host);
 };
 
 // Whether a new integration is asked where Open leads (#1474): when it would
-// open an address that a browser may not reach. Once the port is typed, as
-// http://sonarr.lan is http://sonarr half way.
-export const asksWhereItOpens = (at: OpensAt): boolean => !!at && !at.app && inside(at.url) && new URL(at.url).port !== "";
+// open an address that a browser may not reach. `typing`: it's still being
+// typed, when only a port says the name before it is whole, as http://sonarr
+// is half of http://sonarr.lan.
+export const asksWhereItOpens = (at: OpensAt, reached: readonly string[] = [], typing = false): boolean =>
+  !!at && !at.app && inside(at.url, reached) && !(typing && new URL(at.url).port === "");
 
 // What *Address to open* says of itself (#1409): which button it's for, and
 // where that leads while it's empty, with whose address it is, or why it's
 // no app's (#1474).
-export function openHint(meta: { label: string; noWebUi?: boolean }, at: OpensAt): string {
+export function openHint(meta: { label: string; noWebUi?: boolean }, at: OpensAt, reached: readonly string[] = []): string {
   const what = `Where Open ${meta.label}, on its page, leads.`;
   if (!at) return `${what} ${meta.noWebUi ? `Empty, there's no such button: ${meta.label} has no website of its own.` : "Empty opens the address above."}`;
   if (at.app) return `${what} Empty opens your app ${at.app}, ${at.url}.`;
-  const reach = inside(at.url) ? ", which your browser may not reach: give the address you open it at" : "";
+  const reach = inside(at.url, reached) ? ", which your browser may not reach: give the address you open it at" : "";
   const twins = at.twins ? ` More than one of your apps is called ${at.twins}, so it doesn't open any of them.` : "";
   return `${what} Empty opens ${at.url}${reach}.${twins}`;
 }

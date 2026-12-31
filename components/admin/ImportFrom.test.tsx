@@ -577,6 +577,29 @@ describe("Bring in Uptime Kuma's checks (#662)", () => {
     expect(within(apps).getByText("router.lan · Uptime Kuma · ping · not on boards")).toBeTruthy();
   });
 
+  // #1474: a file read again led with "9 of these come in as checks", when
+  // all nine were here and none was picked.
+  it("counts the checks that would come in, not those here already", async () => {
+    const check = (ref: string, name: string, exists: boolean) => ({ ref, name, subtitle: "", url: exists ? "" : `http://${name.toLowerCase()}.lan`, icon: "", group: "Uptime Kuma", check: { monitor: true, checkType: "icmp" as const }, onBoards: false, ...(exists ? { exists } : {}) });
+    previewed = { ...PREVIEW, files: [{ name: "kuma.json", as: "Uptime Kuma backup" }], apps: [check("app:0", "Router", true), check("app:1", "DNS", true), check("app:2", "Printer", false)], integrations: [] };
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    await user.type(screen.getByLabelText("Or paste a file"), "kuma");
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    const apps = await screen.findByRole("group", { name: /Apps/ });
+    expect(within(apps).getByText(/on no board/).textContent).toMatch(/^One of these comes in as a check, .* puts it on the boards\.$/);
+    // One ticked all the same would come in too.
+    await user.click(within(apps).getByRole("checkbox", { name: /Router/ }));
+    expect(within(apps).getByText(/on no board/).textContent).toMatch(/^2 of these come in as checks/);
+    await user.click(within(apps).getByRole("checkbox", { name: /Router/ }));
+    await user.click(within(apps).getByRole("checkbox", { name: /Printer/ }));
+    expect(within(apps).getByText(/^One of these/)).toBeTruthy();
+  });
+
   // #874: the codes a check starts with when the source named none, a
   // check's timeout and a JSON query's path weren't shown.
   it("shows the codes a check starts with, its timeout, and a JSON query", async () => {

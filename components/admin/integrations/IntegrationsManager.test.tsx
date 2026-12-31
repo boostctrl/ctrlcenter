@@ -1256,6 +1256,29 @@ describe("Integrations: connecting (#586)", () => {
     expect(opens()).toBeNull();
   });
 
+  // Its try-out: with no port typed, as Gotify's container listens on 80, it
+  // wasn't asked, and Open led to a name the browser may not reach.
+  it("asks it of a container's name with no port, once that's typed, and not of a host the browser reaches", async () => {
+    const user = userEvent.setup();
+    mount([nas], undefined, configSchema.parse({ apps: [{ id: "portainer", name: "Portainer", url: "http://tower:9000" }] }).apps);
+    await user.click(screen.getByRole("button", { name: "Connect a service" }));
+    const editor = editorOf("Connect a service");
+    const opens = () => within(editor).queryByRole("textbox", { name: /^Address to open/ });
+    const url = within(editor).getByLabelText("URL");
+    await user.selectOptions(within(editor).getByLabelText<HTMLSelectElement>(/^Service/), "gotify");
+    await user.type(url, "http://gotify");
+    expect(opens()).toBeNull();
+    await waitFor(() => expect(opens()).not.toBeNull(), { timeout: 2000 });
+    expect(within(editor).getByText(/Empty opens http:\/\/gotify, which your browser may not reach/)).toBeTruthy();
+    // Typed on into a name of the network's own, it isn't.
+    await user.type(url, ".lan");
+    expect(opens()).toBeNull();
+    // An app opens on this one.
+    await user.clear(url);
+    await user.type(url, "http://tower:8070");
+    expect(opens()).toBeNull();
+  });
+
   // #1159: Escape closed the panel only from inside it, not from the
   // button that opened it, where the keyboard stays.
   it("closes Connect a service on Escape from the button that opened it", async () => {

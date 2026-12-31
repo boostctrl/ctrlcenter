@@ -28,7 +28,6 @@ import { lowerFirst } from "@/lib/services/catalog/schema";
 import { answeredElsewhere, answeredWrong, newAddressSaid, sayError, serviceTrouble, wasAsked } from "@/lib/service-errors";
 import { integrationPath } from "@/lib/admin-nav";
 import { namesVariable, openPlace } from "@/lib/integration-open";
-import { withHttpScheme } from "@/lib/urls";
 import { moveIntegration, orderIntegrations } from "@/lib/integration-order";
 import { settingsCardId } from "@/lib/nav";
 import { buttonClasses } from "@/lib/buttons";
@@ -76,9 +75,8 @@ import {
   typedSecret,
   validateIntegration,
   type IntegrationDraft,
-  asksWhereItOpens,
-  openHint,
 } from "./integrationDraft";
+import OpensAtField from "./OpensAtField";
 import { fetchConfirming } from "@/components/admin/reauth";
 
 // The Integrations page (#586): every connected service live, as a grid of
@@ -838,7 +836,6 @@ export default function IntegrationsManager({
     const legacy = draft.id === draft.type ? meta.legacyEnv : null;
     // What this one stands guard over (Gluetun and the qBittorrent behind
     // it, #205): the candidates, and the one in effect.
-    const opensAt = placeOf({ ...draft, openUrl: undefined });
     const guardable = meta.guards ? integrations.filter((i) => i.type === meta.guards) : [];
     const guarded = guardedBy(draft, integrations);
     // Sonarr's and Radarr's inbound webhooks pass on health issues (#204),
@@ -1194,20 +1191,16 @@ export default function IntegrationsManager({
                 {legacy && <> The {legacy} variable, if set, wins over this field.</>}
               </Hint>
             )}
-            {(!isNew || !!draft.openUrl || asksWhereItOpens(opensAt)) && (
-              <TextField
-                label="Address to open"
-                inputMode="url"
-                autoCapitalize="off"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="https://"
-                hint={openHint(meta, opensAt)}
-                value={draft.openUrl ?? ""}
-                onChange={(e) => set({ ...draft, openUrl: e.target.value })}
-                onBlur={(e) => !isEnvReference(e.target.value) && set({ ...draft, openUrl: withHttpScheme(e.target.value) })}
-              />
-            )}
+            <OpensAtField
+              key={draft.id}
+              meta={meta}
+              isNew={isNew}
+              address={draft.url}
+              value={draft.openUrl ?? ""}
+              at={placeOf({ ...draft, openUrl: undefined })}
+              apps={items.apps}
+              onChange={(openUrl) => set({ ...draft, openUrl })}
+            />
           </>
         ),
       },

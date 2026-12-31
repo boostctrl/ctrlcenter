@@ -247,13 +247,22 @@ describe("an integration's address to open", () => {
     );
     expect(openHint({ label: "Docker", noWebUi: true }, null)).toBe("Where Open Docker, on its page, leads. Empty, there's no such button: Docker has no website of its own.");
   });
-  it("is asked of a new one whose address a browser may not reach, once that's typed", () => {
-    expect(asksWhereItOpens({ url: "http://sonarr:8989" })).toBe(true);
+  it("is asked of a new one whose address a browser may not reach, whatever its port", () => {
+    for (const url of ["http://sonarr:8989", "http://sonarr", "http://sonarr:80", "https://sonarr"]) expect(asksWhereItOpens({ url }), url).toBe(true);
     expect(asksWhereItOpens({ url: "http://sonarr:8989", twins: "Sonarr" })).toBe(true);
-    for (const url of ["http://sonarr", "http://sonarr.lan:8989", "http://192.168.1.9:8989", "http://localhost:8989", "http://[::1]:8989"])
+    for (const url of ["http://sonarr.lan", "http://sonarr.lan:8989", "http://192.168.1.9:8989", "http://localhost:8989", "http://[::1]:8989"])
       expect(asksWhereItOpens({ url }), url).toBe(false);
     expect(asksWhereItOpens({ url: "http://sonarr:8989", app: "TV" })).toBe(false);
     expect(asksWhereItOpens(null)).toBe(false);
+  });
+  it("isn't asked of http://sonarr on the way to http://sonarr.lan", () => {
+    expect(asksWhereItOpens({ url: "http://sonarr" }, [], true)).toBe(false);
+    expect(asksWhereItOpens({ url: "http://sonarr:8989" }, [], true)).toBe(true);
+  });
+  it("isn't asked of a name this browser reaches", () => {
+    expect(asksWhereItOpens({ url: "http://nas:8989" }, ["nas"])).toBe(false);
+    expect(asksWhereItOpens({ url: "http://sonarr:8989" }, ["nas"])).toBe(true);
+    expect(openHint({ label: "Sonarr" }, { url: "http://nas:8989" }, ["nas"])).toBe("Where Open Sonarr, on its page, leads. Empty opens http://nas:8989.");
   });
   it("has to be a web address, or name a variable", () => {
     expect(validateIntegration({ ...nas, openUrl: "ftp://nas" }, false)).toMatch(/^The address to open has to start with http/);
