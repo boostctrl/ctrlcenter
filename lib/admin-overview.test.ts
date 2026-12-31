@@ -667,8 +667,8 @@ describe("what config.yaml holds that can't be read (#885)", () => {
 
   it("names a card that isn't there and an app id used twice, with where they are (#1525)", () => {
     const app = { of: "app" as const, line: 'app "plex" is at positions 1 and 4 of apps', rows: 2 };
-    const left = { of: "card" as const, line: 'board "home" names a card "old", at position 2 of layout.sections' };
-    const slip = { of: "card" as const, line: 'board "home" names a card "wether", at position 3 of layout.sections: did you mean weather?', like: true as const };
+    const left = { of: "card" as const, card: "old", line: 'board "home" names a card "old", at position 2 of layout.sections' };
+    const slip = { of: "card" as const, card: "wether", line: 'board "home" names a card "wether", at position 3 of layout.sections: did you mean weather?', like: true as const };
     const [ids, card, ...more] = buildOverview(facts({ mismatched: [app, left] })).attention;
     expect(more).toEqual([]);
     expect(ids).toMatchObject({ id: "config:app-ids", level: "warn", title: "Two apps in config.yaml have the same id", where: "config.yaml" });
@@ -681,6 +681,23 @@ describe("what config.yaml holds that can't be read (#885)", () => {
     expect(both).toMatchObject({ level: "warn", title: "Boards in config.yaml name 2 cards that aren't there", names: [left.line, slip.line] });
     expect(buildOverview(facts({ mismatched: [slip] })).attention[0].detail).toMatch(/: did you mean weather\? Nothing shows/);
     expect(buildOverview(facts({ mismatched: [] })).attention).toEqual([]);
+    // One card on three boards is one card.
+    const boards = ["home", "wall", "phone"].map((b) => ({ ...left, line: `board "${b}" names a card "old", at position 2 of layout.sections` }));
+    expect(buildOverview(facts({ mismatched: boards })).attention[0]).toMatchObject({ title: "Boards in config.yaml name a card that isn't there", names: boards.map((b) => b.line) });
+  });
+
+  it("names cards and bookmarks that have the same id too, with what comes of it", () => {
+    const cards = { of: "widget" as const, line: 'card "clock" is at positions 2 and 9 of widgets', rows: 2 };
+    const links = { of: "bookmark" as const, line: 'bookmark "news" is at positions 1, 2 and 3 of bookmarks', rows: 3 };
+    const [a, b] = buildOverview(facts({ mismatched: [links, cards] })).attention;
+    expect(a).toMatchObject({ id: "config:bookmark-ids", level: "warn", title: "3 bookmarks in config.yaml have the same id" });
+    expect(b).toMatchObject({ id: "config:widget-ids", level: "warn", title: "Two cards in config.yaml have the same id" });
+    expect(b.detail).toBe('Card "clock" is at positions 2 and 9 of widgets. Boards show only the last with an id, and an edit is written over both. Give each an id of its own in the file, and name it on its board.');
+  });
+
+  it("asks what a kind was meant to be in one sentence", () => {
+    const unread = [{ what: 'card "list"', why: "its type isn't one this version knows: did you mean todo?" }];
+    expect(buildOverview(facts({ unread })).attention[0].detail).toMatch(/did you mean todo\? It's left out/);
   });
 
   it("says a newer version ran here before this one, with what to read (#1458)", () => {

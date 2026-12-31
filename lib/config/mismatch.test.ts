@@ -25,8 +25,19 @@ widgets:
     type: weather
   - id: clock
     type: clock
+  - id: weather
+    type: worldClocks
+  - id: agenda
+    type: calendar
   - id: fish
     type: aquarium
+bookmarks:
+  - id: news
+    name: News
+    url: http://news.lan
+  - id: news
+    name: More news
+    url: http://more.lan
 boards:
   - id: home
     name: Home
@@ -37,10 +48,12 @@ boards:
         - widget: wether
         - widget: fish
         - widget: old-notes
+        - widget: agenda
       phone:
         - widget: wether
         - widget: clock
         - widget: gone
+        - widget: agnda
   - id: home
     name: Another
     layout:
@@ -50,9 +63,14 @@ boards:
 
 const LINES = [
   'app "plex" is at positions 1 and 3 of apps',
-  'board "home" names a card "wether", at position 2 of layout.sections: did you mean weather?',
+  'bookmark "news" is at positions 1 and 2 of bookmarks',
+  'card "weather" is at positions 1 and 3 of widgets',
+  // Both places, so it's mended in one go.
+  'board "home" names a card "wether", at position 2 of layout.sections and position 1 of layout.phone: did you mean weather?',
   'board "home" names a card "old-notes", at position 4 of layout.sections',
   'board "home" names a card "gone", at position 3 of layout.phone',
+  // The board has the card meant, and its phone's list doesn't.
+  'board "home" names a card "agnda", at position 4 of layout.phone: did you mean agenda?',
 ];
 
 let home: ReturnType<typeof openHome>;
@@ -73,11 +91,11 @@ describe("what doesn't match up in config.yaml", () => {
     // Not the app or the card that couldn't be read, nor a second board of
     // one id: those are said as that.
     expect((await config.mismatchedConfig()).map((m) => m.line)).toEqual(LINES);
-    expect((await config.mismatchedConfig()).flatMap((m) => (m.of === "card" && m.like ? [m.line] : []))).toEqual([LINES[1]]);
+    expect((await config.mismatchedConfig()).flatMap((m) => (m.of === "card" && m.like ? [m.line] : []))).toEqual([LINES[3], LINES[6]]);
     expect((await config.unreadConfigEntries()).map((e) => e.what)).toEqual(['app "files"', 'card "fish"', 'board "home"']);
     const said = warn.mock.calls.map((c) => c.join(" ")).filter((l) => l.includes("to look at"));
     expect(said).toHaveLength(1);
-    expect(said[0]).toContain(`config.yaml has 4 things to look at, kept as written: ${LINES.join("; ")}`);
+    expect(said[0]).toContain(`config.yaml has 7 things to look at, kept as written: ${LINES.join("; ")}`);
   });
 
   it("changes nothing: both apps and the rows are there after a save", async () => {

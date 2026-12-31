@@ -111,8 +111,9 @@ function unknownWords(keys: Pick<UnknownKey, "what" | "like" | "seen">[]): Pick<
 // What in config.yaml doesn't match up (#1525), each kind as one item: where
 // it is in the sentence, or under it for more than one.
 function mismatchItems(all: Mismatch[]): AttentionItem[] {
-  const apps = all.flatMap((m) => (m.of === "app" ? [m] : []));
   const cards = all.flatMap((m) => (m.of === "card" ? [m] : []));
+  // One card removed by hand can be on many boards.
+  const gone = new Set(cards.map((m) => m.card)).size;
   const item = (id: string, level: OverviewLevel, title: string, lines: string[], rest: string): AttentionItem => ({
     id,
     level,
@@ -124,19 +125,26 @@ function mismatchItems(all: Mismatch[]): AttentionItem[] {
     href: DOCS_PLACES.configFile,
   });
   const out: AttentionItem[] = [];
-  if (apps.length > 0)
+  for (const [of, what] of [["app", "app"], ["bookmark", "bookmark"], ["widget", "card"]] as const) {
+    const same = all.flatMap((m) => (m.of === of ? [m] : []));
+    if (same.length === 0) continue;
+    const isPair = same.length === 1 && same[0].rows === 2;
     out.push(
       item(
-        "config:app-ids",
+        `config:${of}-ids`,
         "warn",
-        apps.length > 1 ? `${apps.length} app ids in config.yaml are used more than once` : `${apps[0].rows === 2 ? "Two" : apps[0].rows} apps in config.yaml have the same id`,
-        apps.map((m) => m.line),
-        // As lib/config/items.ts finds one by its id.
-        apps.length === 1 && apps[0].rows === 2
-          ? "Both show, but an edit changes the first, and deleting either deletes both. Give one an id of its own in the file."
-          : "They all show, but an edit changes the first, and deleting one deletes all with its id. Give each an id of its own in the file."
+        same.length > 1 ? `${same.length} ${what} ids in config.yaml are used more than once` : `${isPair ? "Two" : same[0].rows} ${what}s in config.yaml have the same id`,
+        same.map((m) => m.line),
+        // As lib/config/items.ts finds one by its id, and a board and
+        // lib/config/widgets.ts a card.
+        of === "widget"
+          ? `Boards show only the last with an id, and an edit is written over ${isPair ? "both" : "all of them"}. Give each an id of its own in the file, and name it on its board.`
+          : isPair
+            ? "Both show, but an edit changes the first, and deleting either deletes both. Give one an id of its own in the file."
+            : "They all show, but an edit changes the first, and deleting one deletes all with its id. Give each an id of its own in the file."
       )
     );
+  }
   if (cards.length > 0)
     out.push(
       item(
@@ -144,7 +152,7 @@ function mismatchItems(all: Mismatch[]): AttentionItem[] {
         // A slip away from a card there is, it was meant for that one. Any
         // other may only be left from a card that was removed.
         cards.some((m) => m.like) ? "warn" : "info",
-        cards.length === 1 ? "A board in config.yaml names a card that isn't there" : `Boards in config.yaml name ${cards.length} cards that aren't there`,
+        cards.length === 1 ? "A board in config.yaml names a card that isn't there" : `Boards in config.yaml name ${gone === 1 ? "a card that isn't there" : `${gone} cards that aren't there`}`,
         cards.map((m) => m.line),
         cards.length === 1
           ? "Nothing shows in its place. Correct the name in the file, or take the row out if the card was removed."
@@ -533,10 +541,12 @@ export function buildOverview(f: OverviewFacts): Overview {
       level: "warn",
       area: "config",
       title: one ? "An entry in config.yaml can't be read" : `${unread.length} entries in config.yaml can't be read`,
-      detail: `${unread
-        .slice(0, 5)
-        .map((e) => `${e.what}: ${e.why}`)
-        .join("; ")}${unread.length > 5 ? `; and ${unread.length - 5} more, in the log` : ""}. ${one ? "It's" : "They're"} left out of the site ${
+      detail: `${sentence(
+        `${unread
+          .slice(0, 5)
+          .map((e) => `${e.what}: ${e.why}`)
+          .join("; ")}${unread.length > 5 ? `; and ${unread.length - 5} more, in the log` : ""}`
+      )} ${one ? "It's" : "They're"} left out of the site ${
         // A newer version's cards aren't for fixing (#1459).
         unread.every((e) => e.kind) ? "by this version" : "until fixed in the file"
       }, and saving here keeps ${one ? "it" : "them"} there as written.`,
