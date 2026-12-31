@@ -147,7 +147,8 @@ export function Apps() {
             nothing new is public by accident: set it to Everyone for a wall
             tablet or kiosk that isn&apos;t signed in. A hidden app is off
             the dashboard and the status page for everyone else — it&apos;s
-            still monitored and alerted on.
+            still monitored and alerted on. A card of its service&apos;s
+            stays: that has its own <em>Who sees it</em>.
             Turn <strong>On boards</strong> off for an app that is a check
             alone, such as a router&apos;s ping or a DNS server: it&apos;s
             still checked, alerted on and listed on the status page and on

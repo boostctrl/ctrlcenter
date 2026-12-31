@@ -383,7 +383,7 @@ export default function AppsManager({
                   noun="app"
                   value={draft}
                   onChange={(v) => set({ ...draft, ...v })}
-                  note="A hidden app is still checked and alerted on. It is hidden everywhere, the status page included."
+                  note="A hidden app is still checked and alerted on. It’s off the boards and the Status page, but a card of its service’s stays: that card has its own Who sees it."
                 />
                 {/* A check alone (#662): a router's ping, a DNS server. */}
                 <ToggleRow

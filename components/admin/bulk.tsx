@@ -355,7 +355,7 @@ export function BulkBar<T extends Row>({
             legend="Who sees them"
             value={visibility}
             onChange={setVisibility}
-            note={n === 1 ? `Applies to the ${noun.one} selected.` : `Applies to each of the ${count(n, noun)} selected.`}
+            note={`Applies to ${n === 1 ? `the ${noun.one}` : `each of the ${count(n, noun)}`} selected.${kind === "apps" ? " A service’s card stays when its app is hidden: that card has its own Who sees it." : ""}`}
           />
           <div className="flex gap-2">
             <Button

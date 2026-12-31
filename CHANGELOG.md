@@ -168,6 +168,7 @@ here.
 - **What an import's preview noted is said again once it's in**: what works differently here, and what to do by hand, went with the preview. A monitor that was paused isn't counted among the checks.
 - **A passkey signs you back in when your session ends under what you're editing**: *Your session ended* asked for the password alone, which an account without one doesn't have.
 - A theme put on in *My account* while the page follows the device's mode says on its tile that it's on in light or dark mode only, with a button for the other: it was gone in the evening.
+- The app editor and *Who sees them* say that a service's card stays on a board when its app is hidden: "hidden everywhere" had left that out.
 
 ### Security
 
