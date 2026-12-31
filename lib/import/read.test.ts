@@ -207,6 +207,25 @@ describe("readImport: what's here already", () => {
     expect(note({ interval: 120, monitor: false })).toBe("It's here as Backups, which isn't checked: this puts its Push (heartbeat) check (every day) on it.");
   });
 
+  // Read by itself, Kuma's file said so; with Homepage's beside it, as the
+  // guide has it, the two came in side by side without a word.
+  it("says when a DNS check stays apart from the app at its address", () => {
+    const kuma = JSON.stringify({
+      version: "1.23.16",
+      notificationList: [],
+      monitorList: [{ id: 1, name: "DNS", type: "dns", hostname: "home.lan", dns_resolve_server: "192.0.2.2", dns_resolve_type: "A", active: 1 }],
+    });
+    const homepage = "- Infrastructure:\n    - AdGuard Home:\n        href: http://192.0.2.2\n";
+    for (const files of [
+      [{ name: "kuma.json", text: kuma }, { name: "services.yaml", text: homepage }],
+      [{ name: "services.yaml", text: homepage }, { name: "kuma.json", text: kuma }],
+    ]) {
+      const apps = new Map(readImport(files, { icons: null }, nothing).apps.map((a) => [a.name, a]));
+      expect(apps.get("DNS")).toMatchObject({ onBoards: false, note: expect.stringContaining("AdGuard Home is at its address, and this looks up home.lan there, so this comes in as a check of its own.") });
+      expect(apps.get("AdGuard Home")?.note).toBeUndefined();
+    }
+  });
+
   // #1396: with Homepage's file in first, Kuma's checks were left behind:
   // "set it on that app's Monitoring section", of five in eight.
   it("puts a monitor's check on the app that's here, when it isn't checked", () => {

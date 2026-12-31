@@ -7,6 +7,7 @@ import {
   timelineSummary,
   uptimeWords,
   barSpan,
+  barsSince,
   type StatusRangeKey,
   type AppStatus,
   type AppUptime,
@@ -209,7 +210,7 @@ export const changedBars = (points: readonly Pick<BarPoint, "changed">[]): numbe
 // every strip's tooltip labels, the aria summary, and their Intl formatters
 // for identical output.
 export const StatusTimeline = memo(function StatusTimeline({
-  points,
+  points: read,
   timeZone,
   zoneTag = "",
   range,
@@ -249,6 +250,7 @@ export const StatusTimeline = memo(function StatusTimeline({
   const { timeFormat } = useViewerZone();
   // Where the spoken worst window must end (#769).
   const now = useNow(60_000);
+  const points = barsSince(read, range, since);
   if (points.length === 0) return null;
   // Each bar covers this slice of the range's window. Passed to formatBarLabel
   // so a sub-day bucket reads as a range ("Jul 7, 5:54 – 6:42 PM") and a bar

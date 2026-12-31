@@ -289,8 +289,10 @@ export function BulkBar<T extends Row>({
               <option key={g.id} value={g.name} />
             ))}
           </datalist>
+          {/* With no group written, it takes them out of theirs, and says so
+              before it's pressed. */}
           <Button type="submit" variant="ghost" size="sm" disabled={n === 0 || (groupRequired && !group.trim())}>
-            Move
+            {groupRequired || group.trim() ? "Move" : "Take out of groups"}
           </Button>
         </form>
         {tags && (

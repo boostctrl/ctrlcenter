@@ -18,6 +18,7 @@ import {
   passingOnGateway,
   gatewayWarning,
   formatBarLabel,
+  barsSince,
   timelineSummary,
   checkQuestion,
   countsFrom,
@@ -433,6 +434,19 @@ describe("timelineSummary", () => {
     expect(timelineSummary(points, "UTC", "d1", null, "", { from: Date.UTC(2026, 6, 1), to: Date.UTC(2026, 6, 9) })).toBe(
       "24h uptime timeline: 50.0% up, worst Jul 7, 5:54 PM – Jul 8, 5:54 AM at 0.0% up"
     );
+  });
+
+  // A bar shorter than an hour takes its hour's ratio, so one was red from
+  // before anything had checked the app.
+  it("has nothing in a bar that was over before the first check", () => {
+    const strip = [bar("2026-07-07T04:28", 0), bar("2026-07-07T05:14", 0), bar("2026-07-07T06:00", 100)];
+    const first = Date.UTC(2026, 6, 7, 5, 53);
+    expect(barsSince(strip, "d1", first).map((p) => p.uptime)).toEqual([null, 0, 100]);
+    expect(barsSince(strip, "d1", null)).toBe(strip);
+    expect(barsSince(strip, "d1", Date.UTC(2026, 6, 1))).toBe(strip);
+    // A day's bar says a date, which has what was checked in it.
+    const days = [bar("2026-07-06", 0), bar("2026-07-07", 100)];
+    expect(barsSince(days, "d30", first)).toBe(days);
   });
 
   it("averages only the buckets that carry data, ignoring no-data gaps", () => {

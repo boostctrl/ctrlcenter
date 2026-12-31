@@ -466,6 +466,16 @@ export function barSpan(points: readonly Pick<BarPoint, "at">[], range: StatusRa
   return own > 0 ? own : even;
 }
 
+// A strip without the bars that were over before the app's first check. A bar
+// shorter than an hour takes its hour's ratio, so in an app's first day one
+// said it was down, or up, at a time nothing had checked it yet.
+export function barsSince(points: BarPoint[], range: StatusRangeKey, first: number | null | undefined): BarPoint[] {
+  if (!first || points.length === 0 || points[0].at.length < 16) return points;
+  const span = barSpan(points, range);
+  const over = (p: BarPoint) => Date.parse(`${p.at}:00Z`) + span <= first;
+  return over(points[0]) ? points.map((p) => (over(p) && (p.uptime !== null || p.maint) ? { at: p.at, uptime: null, ms: null } : p)) : points;
+}
+
 // Build the timeline strip's screen-reader summary from its bars, so the whole
 // heartbeat carries one spoken text alternative (an `aria-label` on the
 // `role="img"` strip) instead of thirty silent, mouse-only tooltips — see the

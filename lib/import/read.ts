@@ -461,7 +461,15 @@ function foldApps(apps: ImportedApp[]): ImportedApp[] {
     const apart = app.url ? "is at another address" : "is an app to open, and this waits for a job to call";
     out.push(named ? withNote(app, `${named.name} in the other file ${apart}, so this comes in as a check of its own.`) : app);
   }
-  return out;
+  // A check that stays apart from the app at its address says so, as one read
+  // by itself does (markApps): the two were side by side without a word.
+  return out.map((m) => {
+    if (m.onBoards !== false || !m.check.monitor || !m.url) return m;
+    const there = out.find((b) => b.onBoards !== false && !sameName(b.name, m.name) && (sameAddress(b.url, m.url) || sameAddress(at(b), at(m))));
+    if (!there) return m;
+    const why = folds(m) ? "" : `, and this looks up ${m.check.dnsName} there`;
+    return withNote(m, `${there.name} is at its address${why}, so this comes in as a check of its own.`);
+  });
 }
 
 // The same thing named in two files (a service in two groups) comes once.

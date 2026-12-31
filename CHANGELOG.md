@@ -143,6 +143,7 @@ here.
 - **A new announcement that ends before it starts isn't added**, with a word on its times. A maintenance window like it was, and held no alerts. *Post an incident*, under an outage, starts with the app's name and when it went down.
 - **A backup with secrets in it says so** in its file's name, and importing one says which kind it is: with its passwords and keys, or without. The two looked the same.
 - **The Security checklist names the calendars signed-out visitors can read**, and says HTTPS comes before a public port too. A failed test alert says what *HTTP 401* or *404* means. An account's *What they see* says where that's changed.
+- **An uptime strip's first day starts at its first check**: a bar from before it could be red, or green. An import says when a DNS check stays apart from the app at its address, and *Move*, with no group written, reads *Take out of groups*.
 
 ### Security
 
