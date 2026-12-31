@@ -142,6 +142,21 @@ jobs:
           echo "The app wrote to /config as its own user."
           docker rm -f ctrlcenter >/dev/null
 
+      # The last release's home, opened by what was built (#1462): the script
+      # says what it checks. Only something lost holds the image. When the
+      # last release can't be fetched or started, that's a warning: it says
+      # nothing about this one.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        continue-on-error: true
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Upgrade the last release's home to it
+        timeout-minutes: 10
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: node scripts/upgrade-check.mjs --from "$IMAGE:latest" --to "$IMAGE@$DIGEST" || [ $? -eq 2 ]
+
       - name: Export digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
