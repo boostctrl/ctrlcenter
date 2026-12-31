@@ -123,6 +123,22 @@ it("lists twice as many beside a month where there's room, in two columns, the s
   expect(lists(days.slice(0, 2))[1]).toMatchObject({ rows: 2, down: "2" });
 });
 
+// Its try-out: "Next" had nothing under it, and why was in small print under the
+// month, where a card too narrow for the list still has it.
+it("says why there's nothing next beside a month, where the list would be", () => {
+  const late: CalendarSource = { id: "episodes", kind: "episodes", label: "Episodes", color: 11, late: true };
+  const { rerender } = render(<CalendarWidget view="month" entries={[]} sources={[own]} now={NOW} enabled unreadable />);
+  const next = () => within(screen.getByText("Next").parentElement!);
+  const under = (words: string) => screen.getAllByText(words).filter((p) => !screen.getByText("Next").parentElement!.contains(p));
+  next().getByText("This calendar couldn't be read just now.");
+  expect(next().queryByText("No upcoming events.")).toBeNull();
+  expect(under("This calendar couldn't be read just now.")).toHaveLength(1);
+  // Over what could be read, so those days aren't taken for all there is.
+  rerender(<CalendarWidget view="month" entries={[holiday]} sources={[own, holidays, late]} now={NOW} enabled unreadable />);
+  const words = screen.getByText("Next").parentElement!.textContent!;
+  expect(["couldn't be read", "Christmas Day", "Still waiting for the episodes coming."].map((w) => words.indexOf(w)).every((at, i, all) => at > (all[i - 1] ?? 0))).toBe(true);
+});
+
 // Its try-out: the whole month was one link, to today.
 it("opens a month's day on that day, with one Tab stop for them all, and has its days read out", () => {
   const { rerender } = render(<CalendarWidget view="month" entries={[holiday, timed("a", "Dentist", "2026-12-25T15:00:00Z")]} sources={[own, holidays]} now={NOW} enabled />);

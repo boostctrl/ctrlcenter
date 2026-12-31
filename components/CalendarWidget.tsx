@@ -94,6 +94,10 @@ export default function CalendarWidget({
     </p>
   );
 
+  // Over the list, so the days in it aren't taken for free ones.
+  const unread = unreadable && <p className={`text-sm text-ink-70 ${entries.length > 0 ? "mb-4" : ""}`}>{UNREADABLE}</p>;
+  const lacks = missing && <p className={`text-sm text-ink-60 ${entries.length > 0 ? "mt-4" : unreadable ? "mt-2" : ""}`}>{missing}</p>;
+
   if (view === "month") {
     const list = { entries, sources, now, count, quiet, pageOpen };
     return (
@@ -114,15 +118,17 @@ export default function CalendarWidget({
               {/* Over the month's own link, which has the whole card. */}
               <div className="relative hidden border-l border-fg/10 pl-6 @min-[38rem]/month:block @min-[48rem]/month:pl-8">
                 <p className="mb-3 text-sm font-semibold tracking-tight text-ink-80">Next</p>
+                {unread}
                 <div className="@min-[65rem]/month:hidden">
                   <AgendaList {...list} />
                 </div>
                 <div className="hidden @min-[65rem]/month:block">
                   <AgendaList {...list} columns />
                 </div>
+                {lacks}
               </div>
             </div>
-            {!quiet && <p className="mt-3 text-xs text-ink-60">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}
+            {!quiet && <p className="mt-3 text-xs text-ink-60 @min-[38rem]/month:hidden">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}
             {unset}
             {late && <LateRedraw late={late} drawnAt={now} />}
           </CardScroll>
@@ -138,8 +144,7 @@ export default function CalendarWidget({
       )}
       <div className="glass-card @container p-6">
         <CardScroll>
-          {/* First, so the days under it aren't taken for free ones. */}
-          {unreadable && <p className={`text-sm text-ink-70 ${entries.length > 0 ? "mb-4" : ""}`}>{UNREADABLE}</p>}
+          {unread}
           {/* By the card's own width, so the board editor shows what the board
               will, whatever width it's dragged to. */}
           <div className="@2xl:hidden">
@@ -148,7 +153,7 @@ export default function CalendarWidget({
           <div className="hidden @2xl:block">
             <CalendarWeek entries={entries} sources={sources} now={now} quiet={quiet} own={own} pageOpen={pageOpen} />
           </div>
-          {missing && <p className={`text-sm text-ink-60 ${entries.length > 0 ? "mt-4" : unreadable ? "mt-2" : ""}`}>{missing}</p>}
+          {lacks}
           {unset}
           {late && <LateRedraw late={late} drawnAt={now} />}
         </CardScroll>
