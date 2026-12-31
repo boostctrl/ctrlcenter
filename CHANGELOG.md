@@ -160,6 +160,7 @@ here.
 - **"Streams", "downloads" and "requests" find their pages** in the search, for an admin: they offered a search of the web.
 - **Tautulli's history says which season and episode** was watched, as its streams do, and Gluetun's page says when no leak is seen, and that it watches qBittorrent alone.
 - **Searching for "wifi", "internet" or "down" finds Status**, and any announcement there that has the word. Help's search goes by what a question is about: "something is down" found nothing on Status.
+- Status no longer puts "Other" over its list when no app is in a group.
 
 ### Security
 

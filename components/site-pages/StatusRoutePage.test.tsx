@@ -40,3 +40,21 @@ describe("the status page with nothing to list", () => {
     expect(screen.queryByRole("link", { name: /Add an app|Monitors/ })).toBeNull();
   });
 });
+
+// A lone "Other" stood over every app when none had a group.
+describe("the groups on the status page", () => {
+  const app = (id: string, group = "") => ({ id, name: id.toUpperCase(), url: `https://${id}.lan`, group });
+  const headings = () => screen.queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+
+  it("head nothing where no app is in one", async () => {
+    await show([app("nas"), app("wiki")], false);
+    screen.getAllByText("NAS");
+    expect(headings()).not.toContain("Other");
+    expect(document.querySelector('section[aria-label=""]')).toBeNull();
+  });
+
+  it("keep Other for the apps in none beside those in one", async () => {
+    await show([app("nas"), app("plex", "media")], false);
+    expect(headings()).toContain("Other");
+  });
+});

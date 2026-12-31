@@ -637,8 +637,8 @@ function PhoneList({
   return (
     <div className="flex flex-col gap-5 sm:hidden">
       {groups.map((g) => (
-        <section key={g.name} aria-label={g.name}>
-          <h2 className="on-page mb-2 text-xs font-bold tracking-[0.16em] text-ink-70 section-label">{g.name}</h2>
+        <section key={g.name} aria-label={g.name || undefined}>
+          {g.name && <h2 className="on-page mb-2 text-xs font-bold tracking-[0.16em] text-ink-70 section-label">{g.name}</h2>}
           <ul className="glass-card divide-y divide-fg/10 overflow-hidden p-0">
             {g.apps.map((app) => {
               const s = statuses.get(app.id);

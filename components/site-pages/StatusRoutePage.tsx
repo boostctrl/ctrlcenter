@@ -21,15 +21,18 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
   const { settings } = config;
   const address = await checkAddresses(pub.isAdmin);
   // Only the apps that get checks have a row (#296); a phone lists them by
-  // group (#645).
-  const items = monitoredApps(config.apps).map((a) => ({
+  // group (#645). With none of them in one there's nothing to head: a lone
+  // "Other" stood over them all.
+  const checked = monitoredApps(config.apps);
+  const grouped = checked.some((a) => a.group);
+  const items = checked.map((a) => ({
     id: a.id,
     name: a.name,
     icon: a.icon,
     subtitle: a.subtitle,
     // Shown to the admin alone (#1190).
     url: address(a),
-    group: groupName(config.groups, a.group),
+    group: grouped ? groupName(config.groups, a.group) : "",
   }));
 
   // What there is to do about a page with no apps is an admin's (#1427): add
