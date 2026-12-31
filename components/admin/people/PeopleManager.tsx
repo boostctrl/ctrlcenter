@@ -895,6 +895,11 @@ export default function PeopleManager({
 
   const tabs = useRovingFocus({ hint: false });
   const openAccount = openId ? accounts.find((a) => a.id === openId) : undefined;
+  const newGroup = (
+    <button type="button" onClick={() => setAddingGroup(true)} className={buttonClasses("primary", "sm")}>
+      New group
+    </button>
+  );
   const editorNode = target && draft ? (isNew ? renderNew(draft) : openAccount ? renderAccount(openAccount, draft) : null) : null;
 
   return (
@@ -922,10 +927,8 @@ export default function PeopleManager({
           <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
             New account
           </button>
-        ) : view === "groups" ? (
-          <button type="button" onClick={() => setAddingGroup(true)} className={buttonClasses("primary", "sm")}>
-            New group
-          </button>
+        ) : view === "groups" && listing?.groupUsage.length !== 0 ? (
+          newGroup
         ) : null}
       </div>
 
@@ -977,7 +980,7 @@ export default function PeopleManager({
       ) : view === "groups" ? (
         <section aria-label="Groups" className="glass-card flex flex-col gap-1 p-2 [--surface-lift:0px]">
           {listing ? (
-            <GroupsPanel listing={listing} adding={addingGroup} onAdded={() => setAddingGroup(false)} reload={load} />
+            <GroupsPanel listing={listing} add={newGroup} adding={addingGroup} onAdded={() => setAddingGroup(false)} reload={load} />
           ) : (
             <Loading what="the groups" shape="rows" className="p-2" />
           )}

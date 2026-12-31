@@ -481,6 +481,19 @@ describe("Apps: adding (#585)", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "New app" }));
   });
 
+  // #1427: it said "Add your first one." with the button somewhere else.
+  it("has it in the empty card with no apps, and hands the keyboard back to it", async () => {
+    const user = userEvent.setup();
+    mount([]);
+    // One button, and it's the card's.
+    const button = screen.getByRole("button", { name: "New app" });
+    expect(screen.getByText(/^No apps yet/).parentElement!.contains(button)).toBe(true);
+    await user.click(button);
+    await user.click(close(editorOf("New app")));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "New app" })).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New app" }));
+  });
+
   it("opens it when a link on the page asks, too", () => {
     const view = mount();
     expect(screen.queryByRole("region", { name: "New app" })).toBeNull();

@@ -314,6 +314,11 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
   }
 
   const editorNode = target && draft ? renderEditor(draft) : null;
+  const newAnnouncement = (
+    <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+      New announcement
+    </button>
+  );
 
   return (
     <section aria-labelledby="announcements-title" data-editor-host className="glass-card @container flex flex-col gap-1 p-2 [--surface-lift:0px]">
@@ -326,9 +331,8 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
             The banner runs across every page. Announcements and maintenance windows are posted on the status page, with or without the status checks, and are on the calendar page and your calendar cards.
           </p>
         </div>
-        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
-          New announcement
-        </button>
+        {/* With none yet it's in the card that says so (#1427). */}
+        {statusAnnouncements.length > 0 && newAnnouncement}
       </div>
 
       {openId === BANNER_ID ? (
@@ -389,8 +393,8 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
         );
       })}
       {statusAnnouncements.length === 0 && !isNew && (
-        <EmptyState data-steps-aside inset title="Nothing on the status page yet">
-          Add an announcement to post a notice or a maintenance window there.
+        <EmptyState data-steps-aside inset title="Nothing on the status page yet" action={newAnnouncement}>
+          An announcement posts a notice or a maintenance window there.
         </EmptyState>
       )}
       {isNew && editorNode}

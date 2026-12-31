@@ -119,8 +119,17 @@ describe("ReadingList (#841)", () => {
   });
 
   it("tells an admin where the feeds are set when none can be read (#1241)", () => {
-    render(<ReadingList reading={{ feeds: [], cards: {}, items: [], notes: [{ card: "news", text: "Can't read Local news right now." }], capped: [] }} now={NOW} admin />);
-    expect(screen.getByRole("link", { name: "Boards & widgets" }).getAttribute("href")).toBe("/admin/boards");
+    const nothing = { feeds: [], cards: {}, items: [], capped: [] };
+    const { rerender } = render(<ReadingList reading={{ ...nothing, notes: [{ card: "news", text: "Can't read Local news right now." }] }} now={NOW} admin />);
+    screen.getByText("Can't read Local news right now.");
+    expect(screen.getByRole("link", { name: "Open Boards & widgets" }).getAttribute("href")).toBe("/admin/boards");
+    // Nor when they can, and have none (#1427).
+    rerender(<ReadingList reading={{ ...nothing, notes: [] }} now={NOW} admin />);
+    screen.getByText("Nothing in the feeds yet");
+    screen.getByRole("link", { name: "Open Boards & widgets" });
+    rerender(<ReadingList reading={{ ...nothing, notes: [] }} now={NOW} admin={false} />);
+    screen.getByText("A story shows here once one of its feeds has one.");
+    expect(screen.queryByRole("link", { name: /Boards/ })).toBeNull();
   });
 
   it("picks nothing by a feed that isn't on the page any more", () => {

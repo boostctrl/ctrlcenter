@@ -383,6 +383,12 @@ export default function BookmarksManager({
       />
     ) : null;
 
+  const newBookmark = (
+    <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+      New bookmark
+    </button>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       {/* Keeps the heading outline h1 → h2 → h3 for screen readers (#274). */}
@@ -420,9 +426,8 @@ export default function BookmarksManager({
         >
           Select
         </button>
-        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
-          New bookmark
-        </button>
+        {/* With none yet it's in the card that says so (#1427). */}
+        {bookmarks.length > 0 && newBookmark}
       </div>
 
       {managingGroups && (
@@ -452,7 +457,9 @@ export default function BookmarksManager({
           </div>
         )}
         {bookmarks.length === 0 && target?.kind !== "new" && (
-          <EmptyState inset title="No bookmarks yet">Add your first one.</EmptyState>
+          <EmptyState inset title="No bookmarks yet" action={newBookmark}>
+            A bookmark is a link on your boards, in a card with the others of its group.
+          </EmptyState>
         )}
         {bookmarks.length > 0 && filtering && !bookmarks.some(matches) && (
           <EmptyState inset title="No bookmarks match the filter" />

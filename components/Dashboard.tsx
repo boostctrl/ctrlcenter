@@ -1842,13 +1842,17 @@ export default function Dashboard({
           <EmptyState
             title="Nothing here yet"
             action={
-              empty === "add" && (
+              empty === "add" ? (
                 <Link href="/admin" className={buttonClasses("primary", "sm")}>
                   Add your first app or bookmark
                 </Link>
+              ) : (
+                empty === "visitor" && <SignInHere here={here} />
               )
             }
-          />
+          >
+            {empty === "add" ? null : empty === "visitor" ? "Apps and bookmarks show here once an admin adds them. If that's you, sign in to add the first." : "Apps and bookmarks show here once an admin adds them."}
+          </EmptyState>
         )
       )}
 

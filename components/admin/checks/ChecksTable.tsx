@@ -71,15 +71,17 @@ export default function ChecksTable({
         </div>
       </div>
       {apps.length === 0 ? (
-        <EmptyState inset title="No apps yet">
-          <p>
-            Add one on{" "}
-            {/* Straight to the new app's form (#735). */}
-            <Link href="/admin/apps?add=1" className="underline underline-offset-2 hover:text-fg">
-              Apps
+        <EmptyState
+          inset
+          title="No apps yet"
+          action={
+            // Straight to the new app's form (#735).
+            <Link href="/admin/apps?add=1" className={buttonClasses("primary", "sm")}>
+              New app
             </Link>
-            , and its check appears here.
-          </p>
+          }
+        >
+          Add one, and its check appears here.
         </EmptyState>
       ) : (
         // Fixed layout: the columns keep their shares of the width, so a long

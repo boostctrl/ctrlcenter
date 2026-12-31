@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { EmptyState } from "@/components/kit/states";
 import { apiErrorMessage } from "../apiError";
@@ -16,7 +16,8 @@ import { groupRemovalEffects, plural, sharedText, type GroupUsage, type Listing 
 // bookmark with a group saves naming each account.
 const json = (body: unknown) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export default function GroupsPanel({ listing, adding, onAdded, reload }: { listing: Listing; adding: boolean; onAdded: () => void; reload: () => Promise<unknown> }) {
+// `add`: the button that starts one, for when there are none.
+export default function GroupsPanel({ listing, add: newOne, adding, onAdded, reload }: { listing: Listing; add: ReactNode; adding: boolean; onAdded: () => void; reload: () => Promise<unknown> }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
@@ -125,7 +126,7 @@ export default function GroupsPanel({ listing, adding, onAdded, reload }: { list
         </form>
       )}
       {listing.groupUsage.length === 0 && !adding && (
-        <EmptyState inset title="No groups yet">
+        <EmptyState inset title="No groups yet" action={newOne}>
           Share a board, an app or a bookmark with a group instead of naming each account: add one, then put accounts in it.
         </EmptyState>
       )}

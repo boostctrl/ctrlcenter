@@ -512,7 +512,7 @@ describe("Customize's names for the cards", () => {
 // With no apps on the site, "Nothing here yet" stood under a board's real
 // cards (#1294).
 describe("Dashboard with no apps on the site yet", () => {
-  const page = (widgets: { id: string; type: "notes" | "greeting" | "headerCard" }[], empty: "add" | "plain" | "signIn") =>
+  const page = (widgets: { id: string; type: "notes" | "greeting" | "headerCard" }[], empty: "add" | "plain" | "visitor" | "signIn") =>
     render(
       <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
         <EditModeProvider isAdmin>
@@ -528,6 +528,18 @@ describe("Dashboard with no apps on the site yet", () => {
   it("asks for the first app where there's nothing but the greeting and the clock", () => {
     page(HEAD, "add");
     screen.getByRole("link", { name: "Add your first app or bookmark" });
+  });
+
+  // #1427: a bare "Nothing here yet" for everyone else, who may be the admin
+  // not signed in yet.
+  it("tells a member who adds them, and a visitor to sign in if that's them", () => {
+    page(HEAD, "plain");
+    screen.getByText("Apps and bookmarks show here once an admin adds them.");
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    cleanup();
+    page(HEAD, "visitor");
+    screen.getByText(/If that's you, sign in to add the first\./);
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toMatch(/^\/login\?next=/);
   });
 
   it("says nothing of the kind under a card", () => {

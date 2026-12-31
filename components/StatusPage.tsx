@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { SiteLink } from "./SiteHref";
 import IconTile from "./IconTile";
 import StatusAnnouncements from "./StatusAnnouncements";
@@ -73,6 +73,7 @@ export default function StatusPage({
   announcements,
   groups = [],
   isAdmin = false,
+  none = <EmptyState title={NO_APPS} />,
   style = "dot",
 }: {
   apps: StatusAppMeta[];
@@ -83,6 +84,8 @@ export default function StatusPage({
   // An admin reads each check's code and reason; everyone else plain words
   // (#803).
   isAdmin?: boolean;
+  // What's here in place of the apps when there are none to show.
+  none?: ReactNode;
   // How each app's status shows (#833).
   style?: PageStatusStyle;
 }) {
@@ -208,49 +211,54 @@ export default function StatusPage({
           with large text in a wide font, where it ran past the card's edge
           (#824): the message takes the room there is (flex-1) and is never
           narrower than its longest word (min-w-min), so the row wraps then
-          and only then. */}
-      <div className="glass-card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4">
-        <div className="flex min-w-min flex-1 items-center gap-3">
-          <span
-            // Round however the message wraps on a narrow phone (#645).
-            className={`h-3 w-3 shrink-0 rounded-full ${TONE_DOT[empty ? empty.tone : polled ? summary.tone : "checking"]}`}
-            aria-hidden
-          />
-          <div>
-            <p className="font-semibold text-ink-90">{empty ? empty.text : unanswered ? CANT_CHECK_WORDS : wordsText(summary.forms[0])}</p>
-            {checkedAt !== null && (
-              <p className="text-xs text-ink-60">
-                {since && (
-                  <>
-                    {since.charAt(0).toUpperCase() + since.slice(1)}
-                    {" · "}
-                  </>
-                )}
-                {/* When the apps were last checked, which Refresh reads again
-                    and doesn't do (#1343). On one line, its "ago" with it. */}
-                <span className="whitespace-nowrap">Checked {relativeTime(checkedAt, now)}</span>
+          and only then. With no apps there's nothing to sum up but an
+          incident, and nothing that was checked (#1427). */}
+      {(!empty || incidents.length > 0) && (
+        <div className="glass-card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4">
+          <div className="flex min-w-min flex-1 items-center gap-3">
+            <span
+              // Round however the message wraps on a narrow phone (#645).
+              className={`h-3 w-3 shrink-0 rounded-full ${TONE_DOT[empty ? empty.tone : polled ? summary.tone : "checking"]}`}
+              aria-hidden
+            />
+            <div>
+              <p className="font-semibold text-ink-90">{empty ? empty.text : unanswered ? CANT_CHECK_WORDS : wordsText(summary.forms[0])}</p>
+              {!empty && checkedAt !== null && (
+                <p className="text-xs text-ink-60">
+                  {since && (
+                    <>
+                      {since.charAt(0).toUpperCase() + since.slice(1)}
+                      {" · "}
+                    </>
+                  )}
+                  {/* When the apps were last checked, which Refresh reads again
+                      and doesn't do (#1343). On one line, its "ago" with it. */}
+                  <span className="whitespace-nowrap">Checked {relativeTime(checkedAt, now)}</span>
+                </p>
+              )}
+              {/* Always here, so a screen reader hears it fill. */}
+              <p role="status" className="text-xs text-ink-60">
+                {said}
               </p>
-            )}
-            {/* Always here, so a screen reader hears it fill. */}
-            <p role="status" className="text-xs text-ink-60">
-              {said}
-            </p>
+            </div>
           </div>
+          {!empty && (
+            <button
+              type="button"
+              onClick={() => {
+                asked.current = true;
+                // Said again even when it's the same.
+                setSaid("");
+                void refresh();
+              }}
+              disabled={loading}
+              className="min-h-11 shrink-0 rounded-[var(--control-radius)] border border-fg/10 bg-fg/5 px-3 py-1.5 text-xs text-ink-70 transition-colors hover:bg-fg/10 disabled:opacity-50 md:not-pointer-coarse:min-h-0"
+            >
+              {loading ? "Refreshing…" : "Refresh"}
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            asked.current = true;
-            // Said again even when it's the same.
-            setSaid("");
-            void refresh();
-          }}
-          disabled={loading}
-          className="min-h-11 shrink-0 rounded-[var(--control-radius)] border border-fg/10 bg-fg/5 px-3 py-1.5 text-xs text-ink-70 transition-colors hover:bg-fg/10 disabled:opacity-50 md:not-pointer-coarse:min-h-0"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
-      </div>
+      )}
 
       {/* Maintenance/upcoming-change notices sit between the summary and the
           rows (the Statuspage pattern, per #118): a planned red patch on a
@@ -259,7 +267,7 @@ export default function StatusPage({
 
       {/* Per-app rows */}
       {apps.length === 0 ? (
-        empty?.text !== NO_APPS && <EmptyState title={NO_APPS} />
+        none
       ) : (
         <>
           <div className="flex items-center justify-between gap-2">

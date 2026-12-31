@@ -186,10 +186,21 @@ export default function ReadingList({ reading, now: drawn, admin = false }: { re
     // Under a feed that's slow or can't be read, that line says it all.
     return (
       <div className="flex flex-col gap-4">
-        <EmptyState title={notes.length > 0 ? "Nothing to read just now" : "Nothing in the feeds yet"}>
-          {notes.length > 0 && notes.map((note) => <p key={note.card}>{note.text}</p>)}
+        <EmptyState
+          title={notes.length > 0 ? "Nothing to read just now" : "Nothing in the feeds yet"}
+          action={
+            admin && (
+              <Link href="/admin/boards" className={buttonClasses("primary", "sm")}>
+                Open Boards &amp; widgets
+              </Link>
+            )
+          }
+        >
+          {notes.map((note) => (
+            <p key={note.card}>{note.text}</p>
+          ))}
+          {notes.length === 0 && (admin ? "Your RSS feed cards have no stories just now. What each reads is in its settings." : "A story shows here once one of its feeds has one.")}
         </EmptyState>
-        {foot}
       </div>
     );
   }

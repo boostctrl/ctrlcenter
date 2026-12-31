@@ -217,6 +217,11 @@ export default function AlertsManager({ initialEdit, initialSection, initialAdd 
   }
 
   const editorNode = target && draft ? renderEditor(draft) : null;
+  const newChannel = (
+    <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+      New channel
+    </button>
+  );
 
   return (
     <section aria-labelledby="alert-channels-title" data-editor-host className="glass-card @container flex flex-col gap-1 p-2 [--surface-lift:0px]">
@@ -229,12 +234,11 @@ export default function AlertsManager({ initialEdit, initialSection, initialAdd 
             {alerts.enabled ? "Where alerts are sent. Each channel hears only what you choose." : "Alerts are off: nothing is sent until they are switched on above."}
           </p>
         </div>
-        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
-          New channel
-        </button>
+        {/* With none yet it's in the card that says so (#1427). */}
+        {channels.length > 0 && newChannel}
       </div>
       {channels.length === 0 && !isNew && (
-        <EmptyState data-steps-aside inset title="No channels yet">
+        <EmptyState data-steps-aside inset title="No channels yet" action={newChannel}>
           Add one to start sending: a webhook (Discord, Slack, ntfy or your own), email, Telegram, Gotify, Pushover, or an Apprise server for
           anything else.
         </EmptyState>

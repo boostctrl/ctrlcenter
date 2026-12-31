@@ -10,6 +10,7 @@ import { buttonClasses } from "@/lib/buttons";
 import { checkAddresses } from "@/lib/check-address";
 import { monitoredApps } from "@/lib/schema";
 import { groupName } from "@/lib/groups";
+import { NO_APPS } from "@/lib/status";
 import { originOf } from "@/lib/public-origin";
 
 // `bar` is the site bar, or View as's (#948) with `pub` read as the member.
@@ -31,6 +32,27 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
     group: groupName(config.groups, a.group),
   }));
 
+  // What there is to do about a page with no apps is an admin's (#1427): add
+  // one, or have the ones there are checked.
+  const none = (
+    <EmptyState
+      title={NO_APPS}
+      action={
+        pub.isAdmin && (
+          <Link href={config.apps.length > 0 ? "/admin/checks" : "/admin/apps?add=1"} className={buttonClasses("primary", "sm")}>
+            {config.apps.length > 0 ? "Open Monitors" : "Add an app"}
+          </Link>
+        )
+      }
+    >
+      {!pub.isAdmin
+        ? null
+        : config.apps.length > 0
+          ? "None of your apps has a check. One that has is listed here, with whether it's up and how much of the time it was."
+          : "Each app with a check is listed here, with whether it's up and how much of the time it was."}
+    </EmptyState>
+  );
+
   const feed = `${originOf(await headers())}/status/feed.xml`;
 
   return (
@@ -46,6 +68,7 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
           groups={config.groups.map((g) => g.name)}
           announcements={settings.statusAnnouncements}
           isAdmin={pub.isAdmin}
+          none={none}
           style={settings.statusStyle.page}
         />
       ) : (

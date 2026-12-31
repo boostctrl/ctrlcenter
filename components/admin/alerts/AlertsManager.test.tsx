@@ -105,6 +105,8 @@ describe("Alerts: the channel list (#589)", () => {
     mount([]);
     screen.getByText("No channels yet");
     screen.getByText(/^Add one to start sending/);
+    // With its button (#1427), which is the page's only one then.
+    expect(screen.getAllByRole("button", { name: "New channel" })).toHaveLength(1);
   });
 
   it("switches a channel off from its row, storing the channels at once", async () => {

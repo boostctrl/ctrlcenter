@@ -447,6 +447,12 @@ export default function AppsManager({
       />
     ) : null;
 
+  const newApp = (
+    <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+      New app
+    </button>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <FoundCard
@@ -500,9 +506,8 @@ export default function AppsManager({
         >
           Select
         </button>
-        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
-          New app
-        </button>
+        {/* With none yet it's in the card that says so (#1427). */}
+        {apps.length > 0 && newApp}
       </div>
 
       {(usedGroups.length > 0 || statusChecksEnabled) && (
@@ -584,7 +589,9 @@ export default function AppsManager({
           </div>
         )}
         {apps.length === 0 && target?.kind !== "new" && (
-          <EmptyState inset title="No apps yet">Add your first one.</EmptyState>
+          <EmptyState inset title="No apps yet" action={newApp}>
+            An app is a tile on your boards that opens something you run, and says whether it&apos;s up.
+          </EmptyState>
         )}
         {apps.length > 0 && shown.length === 0 && <EmptyState inset title="No apps match the filter" />}
         {shown.map((app) => {

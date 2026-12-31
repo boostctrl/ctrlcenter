@@ -160,6 +160,8 @@ describe("the status page with no app to show", () => {
     const { unmount } = render(<StatusPage apps={[]} defaultRange="d1" announcements={[]} />);
     screen.getByText("No apps to show here");
     expect(screen.queryByText("Checking services…")).toBeNull();
+    // Nothing was checked, so nothing says when, nor offers to (#1427).
+    expect(screen.queryByRole("button", { name: /Refresh/ })).toBeNull();
     unmount();
     const incident = statusAnnouncementSchema.parse({ id: "wifi", kind: "incident", title: "The Wi-Fi is down", body: "" });
     render(<StatusPage apps={[]} defaultRange="d1" announcements={[incident]} />);

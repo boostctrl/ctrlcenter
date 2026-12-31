@@ -697,8 +697,9 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     after.current = null;
     if (todo.focusOpener) {
       // One the address opened (a link from Monitors) goes back to the
-      // button that would have (#1359's try-out).
-      const back = opener.current ?? document.querySelector<HTMLElement>("[data-new-item]");
+      // button that would have (#1359's try-out), and so does one opened from
+      // an empty list's card, which went as the editor came (#1427).
+      const back = opener.current?.isConnected ? opener.current : document.querySelector<HTMLElement>("[data-new-item]");
       opener.current = null;
       if (back?.isConnected) {
         back.focus({ preventScroll: true });
