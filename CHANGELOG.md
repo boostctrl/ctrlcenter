@@ -92,6 +92,7 @@ here.
 - **A long text on an API card stays in its card** (#1416), beside its label, at every width, and is whole up to 300 letters, where it was cut at 80. It ran out under the next card, and a phone's page slid sideways.
 - **An API card keeps to the height you give it** (#1416), the rest a scroll away. A short one ran over the cards above and below it, and a tall one left a gap.
 - **A list on an API card says how many more it has** (#1416) than the ten it shows. An ambient wall screen counts them all, where a longer list read 10.
+- **Boards & widgets keeps the keyboard's place** (#1313) as a widget is shown, hidden or removed, and a reload stays on the board you had open. A message with *Undo* stays while the pointer or the keyboard is on it. A long name is whole on a phone.
 
 ### Security
 

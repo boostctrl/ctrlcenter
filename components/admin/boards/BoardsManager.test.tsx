@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema, newInstance, type WidgetInstance } from "@/lib/schema";
 
@@ -178,6 +178,11 @@ describe("Boards & widgets: one board at a time (#588)", () => {
 
   // On a phone every row was in as far, with the grip's room and no grip, so
   // one after a section looked part of it.
+  it("lets a long name wrap on a narrow screen at large text", () => {
+    mount();
+    expect(rowOf("notes").querySelector("[data-row-open]")!.className).not.toContain("truncate");
+  });
+
   it("has a section's rows in under its title at every width, and no others", () => {
     mount(undefined, undefined, inSection());
     const classes = (id: string) => rowOf(id).className.split(/\s+/);
@@ -244,6 +249,143 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect(await press("Move up")).toEqual(["s favorites apps greeting notes", true, "More for Greeting"]);
   });
 
+  it("moves a section's only card out by its menu, and the section goes with it", async () => {
+    const user = userEvent.setup();
+    mount(undefined, undefined, inSection(["apps"]));
+    const press = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: "More for Applications" }));
+      const item = screen.getByRole<HTMLButtonElement>("menuitem", { name });
+      if (item.disabled) await user.keyboard("{Escape}");
+      else await user.click(item);
+      return item.disabled;
+    };
+    for (const way of ["Move up", "Move down"]) {
+      expect([await press("Move to section top"), await press("Move to section end")]).toEqual([true, true]);
+      expect(await press(way)).toBe(false);
+      expect(list()).toBe("greeting favorites apps notes");
+      screen.getByText("“Yours” had no other widget, and is gone");
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      expect(list()).toBe("greeting favorites s apps notes");
+    }
+  });
+
+  it("says a section went with its only card switched off, and has both back", async () => {
+    const user = userEvent.setup();
+    mount(undefined, undefined, inSection(["apps"], true));
+    const shown = () => screen.getByRole<HTMLInputElement>("switch", { name: "Show Applications on the Home board" });
+    await user.click(shown());
+    expect(list()).toBe("greeting favorites notes");
+    screen.getByText("“Yours” had no other widget, and is gone");
+    // Another since stays where it was put.
+    await user.click(screen.getByRole("button", { name: "More for Notes" }));
+    await user.click(screen.getByRole("menuitem", { name: "Move to top" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect([list(), shown().checked]).toEqual(["notes greeting favorites s apps", true]);
+    screen.getByText("Starts closed");
+    // With another in it, there's nothing to say.
+    cleanup();
+    mount(undefined, undefined, inSection());
+    await user.click(shown());
+    expect(list()).toBe("greeting s favorites notes");
+    expect(screen.queryByText(/is gone/)).toBeNull();
+  });
+
+  it("asks before removing a section's only widget with the section named, and says it went", async () => {
+    const user = userEvent.setup();
+    respond = (_url, method) => (method === "DELETE" ? new Response(null, { status: 204 }) : Response.json({ ok: true }));
+    mount(undefined, undefined, inSection(["apps"]));
+    await user.click(screen.getByRole("button", { name: "More for Applications" }));
+    await user.click(screen.getByRole("menuitem", { name: "Remove widget" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove Applications?" });
+    expect(dialog.textContent).toContain("So does the section “Yours”, which has no other widget.");
+    await user.click(within(dialog).getByRole("button", { name: "Remove widget" }));
+    await screen.findByText("Removed Applications. “Yours” had no other widget, and is gone");
+    expect(list()).toBe("greeting favorites notes");
+  });
+
+  // Both put the row's switch or menu in the page anew, or took it away, and
+  // the keyboard was nowhere.
+  it("keeps the keyboard on a widget's switch wherever its row goes, and in its editor", async () => {
+    const user = userEvent.setup();
+    mount();
+    const on = () => document.activeElement?.getAttribute("aria-label");
+    screen.getByRole("switch", { name: "Show Favorites on the Home board" }).focus();
+    for (const now of [["greeting", "apps", "notes"], ["greeting", "favorites", "apps", "notes"]]) {
+      await user.keyboard(" ");
+      expect([blocks().toSorted(), on()]).toEqual([now.toSorted(), "Show Favorites on the Home board"]);
+    }
+    await user.click(rowOf("favorites").querySelector("[data-row-open]")!);
+    await user.click(screen.getByRole("tab", { name: /^Placement/ }));
+    screen.getByRole("switch", { name: "Shown on the Home board" }).focus();
+    await user.keyboard(" ");
+    expect([blocks(), on()]).toEqual([["greeting", "apps", "notes"], "Shown on the Home board"]);
+  });
+
+  it("leaves the keyboard on the row after a widget that's removed, or the one before", async () => {
+    const user = userEvent.setup();
+    respond = (_url, method) => (method === "DELETE" ? new Response(null, { status: 204 }) : Response.json({ ok: true }));
+    mount();
+    const remove = async (name: string, id: string) => {
+      screen.getByRole("button", { name: `More for ${name}` }).focus();
+      await user.keyboard("{Enter}");
+      screen.getByRole("menuitem", { name: "Remove widget" }).focus();
+      await user.keyboard("{Enter}");
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove widget" }).focus();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(rows()).not.toContain(id));
+      return document.activeElement;
+    };
+    expect(await remove("Favorites", "favorites")).toBe(rowOf("apps").querySelector("[data-row-open]"));
+    const [before, last] = rows().slice(-2);
+    const name = rowOf(last!).querySelector("[data-row-open]")!.textContent!;
+    expect(await remove(name, last!)).toBe(rowOf(before!).querySelector("[data-row-open]"));
+    // All those on no board, and the press that did it.
+    screen.getByRole("button", { name: /^Remove all/ }).focus();
+    await user.keyboard("{Enter}");
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Remove \d+ widgets/ }).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(rows()).toEqual(["greeting", "apps", "notes"]));
+    expect(document.activeElement).toBe(rowOf("notes").querySelector("[data-row-open]"));
+  });
+
+  // Undo was some 85 Tabs away, and gone in eight seconds.
+  it("undoes with Ctrl+Z what a message offers to, but not from a field", async () => {
+    const user = userEvent.setup();
+    mount(undefined, undefined, inSection());
+    const ungroup = async () => {
+      await user.click(screen.getByRole("button", { name: "More for the section Yours" }));
+      await user.click(screen.getByRole("menuitem", { name: "Ungroup" }));
+    };
+    await user.keyboard("{Control>}z{/Control}");
+    await ungroup();
+    expect(list()).toBe("greeting favorites apps notes");
+    await user.keyboard("{Control>}z{/Control}");
+    expect(list()).toBe("greeting s favorites apps notes");
+    expect(document.activeElement).toBe(rowOf("favorites").querySelector("[data-row-open]"));
+    expect(screen.queryByText(/^Ungrouped/)).toBeNull();
+    screen.getByText("“Yours” is back");
+    await ungroup();
+    await user.click(screen.getByRole("button", { name: "Board settings" }));
+    await user.click(screen.getByRole("textbox", { name: "Name" }));
+    await user.keyboard("{Control>}z{/Control}");
+    expect(list()).toBe("greeting favorites apps notes");
+  });
+
+  it("scrolls to a section an Undo brings back out of sight", async () => {
+    const user = userEvent.setup();
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    mount(undefined, undefined, inSection());
+    await user.click(screen.getByRole("button", { name: "More for the section Yours" }));
+    await user.click(screen.getByRole("menuitem", { name: "Ungroup" }));
+    scrolled.length = 0;
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    const menu = screen.getByRole("button", { name: "More for the section Yours" });
+    expect([document.activeElement, ...new Set(scrolled)]).toEqual([menu, menu]);
+  });
+
   // #1325: "Move to top" went to the top of the section, and nothing said
   // which start closed.
   it("says a move is within a section, and that a section starts closed", async () => {
@@ -265,9 +407,11 @@ describe("Boards & widgets: one board at a time (#588)", () => {
   // #1313: the page said which section a widget is in, and couldn't change it.
   it("puts a widget in a section, new or not, and out again, and sends the sections with it", async () => {
     const user = userEvent.setup();
-    const scrolled: Element[] = [];
-    HTMLElement.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
+    // Only as far as that takes: in the middle of the screen, the open settings
+    // leapt with it.
+    const scrolled: unknown[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: Element, how) {
+      scrolled.push(this, (how as ScrollIntoViewOptions).block);
     };
     mount();
     const layout = () => (to("/api/boards").at(-1)?.body as { upsert?: { layout?: { sections: { widget: string; area?: string }[]; areas?: unknown } }[] })?.upsert?.[0]?.layout;
@@ -286,7 +430,7 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect([...choice.options].map((o) => o.textContent)).toEqual(["None", "New section", "Make a new section"]);
     // Its title is ready to type over, and in sight.
     expect(document.activeElement).toBe(screen.getAllByRole("textbox", { name: "Section title" }).at(-1));
-    expect(scrolled).toEqual([document.activeElement]);
+    expect(scrolled).toEqual([document.activeElement, "nearest"]);
     await user.keyboard("Media");
     await waitFor(() => expect(layout()?.areas).toEqual([{ id: expect.stringMatching(/^s-/), title: "Media" }]), { timeout: 4000 });
     const { id } = (layout()!.areas as { id: string }[])[0];

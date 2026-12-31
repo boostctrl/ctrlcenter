@@ -960,7 +960,9 @@ export function Boards() {
           <strong>Placement</strong>; drag the rows to reorder, into a
           section or out of it too. A
           section&apos;s title is over its rows, to type over, with a menu
-          that moves it, has it start closed or takes it apart. A
+          that moves it, has it start closed or takes it apart. A section
+          goes with its last widget: <strong>Undo</strong> in the message, or{" "}
+          <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> while that&apos;s up, has it back. A
           widget&apos;s menu has <strong>Remove widget</strong>, which
           takes it away from every board with its content.
         </P>

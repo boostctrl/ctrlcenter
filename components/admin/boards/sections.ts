@@ -31,8 +31,10 @@ export function placeOver(shown: readonly Shown[], from: number, over: Over): Pl
 
 // The next place up or down for a row's menu, through every one it could be
 // dragged to: into a section, along it and out again. The only one its section
-// shows has none, as leaving would take the section away and move nothing.
+// shows comes out where it is, either way, and the section goes with it.
 export function placeBeside(shown: readonly Shown[], from: number, dir: 1 | -1): Place | null {
+  const its = shown[from].area;
+  if (its && shown.every((w, i) => i === from || w.area !== its)) return { at: from, area: null };
   let at = 0;
   const places = flowOf(shown.toSpliced(from, 1), (w) => w).flatMap(({ area, cards }): Place[] => {
     const start = at;
@@ -57,6 +59,9 @@ export function withPlaced(layout: Layout, shown: readonly Shown[], id: string, 
   return kept(layout, { sections: inOrder(layout.sections.map((r) => (r.widget === id ? inArea(r, area) : r)), order, new Set([id])) });
 }
 
+// The sections the board shows: those with a widget it does.
+export const sectionsShown = ({ areas, sections }: Layout): Area[] => (areas ?? []).filter((a) => sections.some((r) => r.area === a.id && !r.hidden));
+
 // A widget into a section, or, for null, into none.
 export const withSection = (layout: Layout, id: string, area: string | null): Layout =>
   kept(layout, { sections: movedToArea(layout.sections, (r) => r.widget === id, area) });
@@ -78,17 +83,19 @@ export const withoutSection = (layout: Layout, area: string): Layout =>
   kept(layout, { sections: layout.sections.map((r) => (r.area === area ? inArea(r, null) : r)) });
 
 // A section that's gone, as `was` had it, back with its widgets, after what
-// they came after there.
+// they came after there. One with only what the board doesn't show left in it
+// is still stored.
 export function withSectionBack(layout: Layout, was: Layout, area: string): Layout {
   const at = was.areas?.findIndex((a) => a.id === area) ?? -1;
-  if (at < 0 || layout.areas?.some((a) => a.id === area)) return layout;
+  if (at < 0) return layout;
+  const areas = layout.areas ?? [];
   const its = new Set(was.sections.filter((r) => r.area === area).map((r) => r.widget));
   const rest = layout.sections.filter((r) => !its.has(r.widget));
   const first = was.sections.findIndex((r) => its.has(r.widget));
   const before = was.sections.slice(0, first).findLast((r) => rest.some((x) => x.widget === r.widget));
   const back = was.sections.flatMap((r) => (its.has(r.widget) ? layout.sections.filter((x) => x.widget === r.widget) : []));
   return kept(layout, {
-    areas: (layout.areas ?? []).toSpliced(at, 0, was.areas![at]),
+    areas: areas.some((a) => a.id === area) ? areas : areas.toSpliced(at, 0, was.areas![at]),
     sections: rest.toSpliced(before ? rest.findIndex((r) => r.widget === before.widget) + 1 : 0, 0, ...back.map((r) => inArea(r, area))),
   });
 }

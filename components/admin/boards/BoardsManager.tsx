@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { boardNote, nothingOnWall } from "@/lib/board-notes";
 import { isBlank } from "@/lib/board-rows";
+import { andList } from "@/lib/format";
 import { waitsForCards } from "@/lib/nav";
 import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardApps, boardName, capReached, monitoredApps, newBoardId, placeChosen, type Board, type CardAudience, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
@@ -47,7 +48,7 @@ import { editInAddress, useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
 import { LIST_SPAN } from "@/lib/widgets/list-span";
 import { SectionHeading, SectionTitleField } from "./SectionParts";
-import { canMoveSection, placeAtEnd, placeBeside, withNewSection, withPlaced, withSection, withSectionBack, withSectionClosed, withSectionMoved, withSectionTitle, withoutSection, type Place } from "./sections";
+import { canMoveSection, placeAtEnd, placeBeside, sectionsShown, withNewSection, withPlaced, withSection, withSectionBack, withSectionClosed, withSectionMoved, withSectionTitle, withoutSection, type Place } from "./sections";
 import { useRowDrag } from "./useRowDrag";
 import { WIDTHS, boardRows, fewerThanOpen, listShows, listTooNarrow, rowLine, shownElsewhere, typeLabel, statusShows, visibilityOf, visitorsHome, weatherAhead, widthLabel, withHeading, withShown, withSpan } from "./boardView";
 
@@ -75,7 +76,10 @@ const NOTHING: Partial<Record<WidgetType, string>> = {
 const NEW_SECTION = "+";
 // The keyboard to a part of the list, once what had it has gone from there.
 const handBack = (to: string): boolean => focusLost() && handFocus(document.querySelector<HTMLElement>(to));
+const rowButton = (id: string) => `[data-row="${CSS.escape(id)}"] [data-row-open]`;
 type Layout = Board["layout"];
+// What's said of sections (their titles) left with no widget.
+const areGone = (titles: string[]) => `${andList(titles.map((t) => `“${t}”`))} had no other widget, and ${titles.length > 1 ? "are" : "is"} gone`;
 
 export default function BoardsManager({ initialEdit, initialBoard }: { initialEdit?: string; initialBoard?: string }) {
   const { draft: d, groupsState, items, themePacks, permissions } = useAdmin();
@@ -162,27 +166,40 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     }
   }, [editing]);
 
-  const setShown = (w: LayoutWidget, on: boolean) => updateBoardRows(board.id, (list) => withShown(list, w.id, w.type, on));
-  // A change to which section a widget is in. One left with none goes, with
-  // its title (#1313): said, and there to have back.
-  const regroup = (change: (l: Layout) => Layout, said = (title: string) => `“${title}” had no other widget, and is gone`) => {
+  // A change to which section a widget is in, or to whether it shows. A section
+  // left with none goes, with its title (#1313): said, and there to have back,
+  // once `undone` has what else the change did.
+  const regroup = (change: (l: Layout) => Layout, said = (title: string) => areGone([title]), undone = (l: Layout) => l) => {
     const was = board.layout;
-    const left = change(was).areas ?? [];
+    const left = sectionsShown(change(was));
     updateBoardLayout(board.id, change);
-    for (const { id, title } of was.areas ?? []) {
+    for (const { id, title } of sectionsShown(was)) {
       if (left.some((a) => a.id === id)) continue;
       const undo = () => {
-        flushSync(() => updateBoardLayout(board.id, (l) => withSectionBack(l, was, id)));
-        handBack(`[data-section="${CSS.escape(id)}"] button`);
+        flushSync(() => updateBoardLayout(board.id, (l) => withSectionBack(undone(l), was, id)));
+        // By Ctrl+Z what had the keyboard keeps it, though it may have moved,
+        // and the section may be out of sight. Undo itself is gone: to the
+        // section then, in sight however it was pressed.
+        if (!focusLost()) {
+          handFocus(document.activeElement as HTMLElement);
+          toast(`“${title}” is back`);
+        } else if (handBack(`[data-section="${CSS.escape(id)}"] button`)) document.activeElement?.scrollIntoView?.({ block: "nearest" });
       };
-      toast(said(title), "success", { label: "Undo", onClick: undo });
+      toast(said(title), "success", { label: "Undo", onClick: undo, keys: true });
     }
+  };
+  // The keyboard stays on what was pressed, wherever its row goes.
+  const setShown = (w: LayoutWidget, on: boolean) => {
+    const pressed = document.activeElement as HTMLElement | null;
+    const switched = (to: boolean) => (l: Layout): Layout => ({ ...l, sections: withShown(l.sections, w.id, w.type, to) });
+    flushSync(() => regroup(switched(on), undefined, switched(true)));
+    handFocus(pressed);
   };
   // Its menu goes with it, so the keyboard goes to the first of its rows, or
   // of the list's where its one row is open.
   const ungroup = (id: string) => {
     flushSync(() => regroup((l) => withoutSection(l, id), (title) => `Ungrouped “${title}”`));
-    const its = shown.filter((w) => w.area === id).map((w) => `[data-row="${CSS.escape(w.id)}"] [data-row-open]`);
+    const its = shown.filter((w) => w.area === id).map((w) => rowButton(w.id));
     if (!its.some(handBack)) handBack("[data-row-open]");
   };
   const place = (id: string, to: Place) => regroup((l) => withPlaced(l, shown, id, to));
@@ -202,15 +219,34 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     }
   }
 
+  // Widgets that were removed, off this page: the server took them off every
+  // board. What had the keyboard goes with one, so it's for the row after, or
+  // for the last.
+  const dropped = (gone: ReadonlySet<string>) => {
+    const all = [...shown, ...rest, ...spare].map((w) => w.id);
+    flushSync(() => {
+      for (const id of gone) editor.dropIfOpen(id);
+      adoptWidgets((list) => list.filter((w) => !gone.has(w.id)));
+      adoptBoards((list) => list.map((b) => ({ ...b, layout: withoutWidgets(b.layout, gone) })));
+    });
+    const stays = (id: string) => !gone.has(id);
+    const next = all.slice(all.findIndex((id) => gone.has(id))).find(stays) ?? all.findLast(stays);
+    if (!next || !handBack(rowButton(next))) handBack('[role="tab"][aria-selected="true"]');
+  };
+
   async function remove(id: string) {
     const label = widgetLabels[id] ?? "this widget";
     const on = boards.filter((b) => b.layout.sections.some((r) => r.widget === id && !r.hidden)).map((b) => boardName(b));
     const where =
       on.length === 0 ? "It isn't on any board right now." : `It comes off ${on.length === 1 ? `the ${on[0]} board` : `these boards: ${on.join(", ")}`}.`;
+    // Sections it's the only one in go with it. There's no Undo for this one, so
+    // that's said before.
+    const only = boards.flatMap(({ layout }) => sectionsShown(layout).filter((a) => !sectionsShown(withoutWidgets(layout, new Set([id]))).some((x) => x.id === a.id))).map((a) => a.title);
+    const sections = only.length === 0 ? "" : ` So ${only.length > 1 ? "do the sections" : "does the section"} ${andList(only.map((t) => `“${t}”`))}, which ${only.length > 1 ? "have" : "has"} no other widget.`;
     const ok = await confirm({
       title: `Remove ${label}?`,
       // Switching off Shown only where it's on a board (#1159).
-      message: `${where} Its settings and content go with it.${on.length > 0 ? " To take it off this board only, switch off Shown." : ""}`,
+      message: `${where} Its settings and content go with it.${sections}${on.length > 0 ? " To take it off this board only, switch off Shown." : ""}`,
       confirmLabel: "Remove widget",
       danger: true,
     });
@@ -221,11 +257,8 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       toast(e instanceof Error ? e.message : "Couldn't remove the widget", "error");
       return;
     }
-    editor.dropIfOpen(id);
-    adoptWidgets((list) => list.filter((w) => w.id !== id));
-    // The server took it off every board with it.
-    adoptBoards((list) => list.map((b) => ({ ...b, layout: withoutWidgets(b.layout, new Set([id])) })));
-    toast(`Removed ${label}`);
+    dropped(new Set([id]));
+    toast(`Removed ${label}${only.length > 0 ? `. ${areGone(only)}` : ""}`);
   }
 
   // All those on no board at once: a board deleted without its cards left them
@@ -250,9 +283,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
         why ||= e instanceof Error ? e.message : "Couldn't remove the widget";
       }
     }
-    for (const id of gone) editor.dropIfOpen(id);
-    adoptWidgets((list) => list.filter((w) => !gone.has(w.id)));
-    adoptBoards((list) => list.map((b) => ({ ...b, layout: withoutWidgets(b.layout, gone) })));
+    dropped(gone);
     const left = ids.length - gone.size;
     if (left > 0) toast(`${gone.size === 0 ? "None were removed" : `Removed ${gone.size}, and ${left} stayed`}: ${why}`, "error");
     else toast(`Removed ${gone.size} widgets`);
@@ -577,29 +608,63 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     );
   }
 
-  // A row of a widget this board doesn't show.
-  const offBoard = (w: LayoutWidget) =>
-    w.id === openId ? (
-      <div key={w.id}>{editorNode}</div>
-    ) : (
-      <WidgetRow
-        key={w.id}
-        w={w}
-        label={widgetLabels[w.id]}
-        line={lineOf(w)}
-        boardName={name}
-        flash={editor.flashId === w.id}
-        dragProps={{}}
-        gripProps={null}
-        indicator=""
-        onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
-        onShown={(on) => setShown(w, on)}
-        actions={[
-          { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
-          { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
-        ]}
-      />
-    );
+  // A widget in the list, and over the first of a section its title. One this
+  // board doesn't show can't be moved. All in one list with what's between them
+  // (a "+" is in no widget's id), so that a row which goes to another part of
+  // it, as Shown does, is moved there and not made anew.
+  const inList = (w: LayoutWidget, index: number) => {
+    const on = !w.hidden;
+    const section = on && w.area !== shown[index - 1]?.area ? sectionOf(w) : undefined;
+    const move = (label: string, to: Place | null) => ({ label, onSelect: () => to && place(w.id, to), disabled: editing || !to });
+    return [
+      section && (
+        <SectionHeading
+          key={`+${section.id}`}
+          section={section}
+          onTitle={nameSection(section.id)}
+          dragProps={drag.title(section.id)}
+          indicator={drag.line({ title: section.id })}
+          actions={[
+            { label: "Move up", onSelect: () => updateBoardLayout(board.id, (l) => withSectionMoved(l, shown, section.id, -1)), disabled: editing || !canMoveSection(shown, section.id, -1) },
+            { label: "Move down", onSelect: () => updateBoardLayout(board.id, (l) => withSectionMoved(l, shown, section.id, 1)), disabled: editing || !canMoveSection(shown, section.id, 1) },
+            { label: section.collapsed ? "Start open" : "Start closed", onSelect: () => updateBoardLayout(board.id, (l) => withSectionClosed(l, section.id, !section.collapsed)) },
+            { label: "Ungroup", onSelect: () => ungroup(section.id) },
+          ]}
+        />
+      ),
+      <div key={w.id} {...(on && w.id !== openId ? drag.over(index) : {})}>
+        {w.id === openId ? (
+          editorNode
+        ) : (
+          <WidgetRow
+            w={w}
+            label={widgetLabels[w.id]}
+            line={lineOf(w, on)}
+            boardName={name}
+            flash={editor.flashId === w.id}
+            dragProps={on && !editing ? drag.row(index) : {}}
+            gripProps={on && !editing ? drag.grip(index) : null}
+            // Those of a section in under its title.
+            indicator={on ? `${drag.line(index)} ${drag.from === index ? "opacity-50" : ""} ${w.area ? "ml-6" : ""}` : ""}
+            onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
+            onShown={(shows) => setShown(w, shows)}
+            actions={[
+              { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
+              ...(on
+                ? [
+                    move("Move up", placeBeside(shown, index, -1)),
+                    move("Move down", placeBeside(shown, index, 1)),
+                    move(w.area ? "Move to section top" : "Move to top", placeAtEnd(shown, index, "top")),
+                    move(w.area ? "Move to section end" : "Move to end", placeAtEnd(shown, index, "end")),
+                  ]
+                : []),
+              { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
+            ]}
+          />
+        )}
+      </div>,
+    ];
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -1005,77 +1070,32 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       </section>
 
       <section aria-label="Widgets" data-editor-host {...drag.list} className="glass-card @container flex flex-col p-2 [--surface-lift:0px]">
-        {shown.map((w, index) => {
-          const section = w.area !== shown[index - 1]?.area ? sectionOf(w) : undefined;
-          const move = (label: string, to: Place | null) => ({ label, onSelect: () => to && place(w.id, to), disabled: editing || !to });
-          return (
-            <Fragment key={w.id}>
-              {section && (
-                <SectionHeading
-                  section={section}
-                  onTitle={nameSection(section.id)}
-                  dragProps={drag.title(section.id)}
-                  indicator={drag.line({ title: section.id })}
-                  actions={[
-                    { label: "Move up", onSelect: () => updateBoardLayout(board.id, (l) => withSectionMoved(l, shown, section.id, -1)), disabled: editing || !canMoveSection(shown, section.id, -1) },
-                    { label: "Move down", onSelect: () => updateBoardLayout(board.id, (l) => withSectionMoved(l, shown, section.id, 1)), disabled: editing || !canMoveSection(shown, section.id, 1) },
-                    { label: section.collapsed ? "Start open" : "Start closed", onSelect: () => updateBoardLayout(board.id, (l) => withSectionClosed(l, section.id, !section.collapsed)) },
-                    { label: "Ungroup", onSelect: () => ungroup(section.id) },
-                  ]}
-                />
-              )}
-              {w.id === openId ? (
-                <div>{editorNode}</div>
-              ) : (
-                <div {...drag.over(index)}>
-                  <WidgetRow
-                    w={w}
-                    label={widgetLabels[w.id]}
-                    line={lineOf(w, true)}
-                    boardName={name}
-                    flash={editor.flashId === w.id}
-                    dragProps={editing ? {} : drag.row(index)}
-                    gripProps={editing ? null : drag.grip(index)}
-                    // Those of a section in under its title.
-                    indicator={`${drag.line(index)} ${drag.from === index ? "opacity-50" : ""} ${w.area ? "ml-6" : ""}`}
-                    onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
-                    onShown={(on) => setShown(w, on)}
-                    actions={[
-                      { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
-                      move("Move up", placeBeside(shown, index, -1)),
-                      move("Move down", placeBeside(shown, index, 1)),
-                      move(w.area ? "Move to section top" : "Move to top", placeAtEnd(shown, index, "top")),
-                      move(w.area ? "Move to section end" : "Move to end", placeAtEnd(shown, index, "end")),
-                      { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
-                    ]}
-                  />
-                </div>
-              )}
-            </Fragment>
-          );
-        })}
-        {/* Under a section that's last, where no row is to hold one over. */}
-        {dragging && shown.at(-1)?.area && (
-          <div data-drop-end {...drag.end} className={`flex min-h-11 items-center rounded-xl px-2 text-xs text-ink-60 ${drag.line("end")}`}>
-            Drop it here to put it after {sectionOf(shown.at(-1)!)?.title}
-          </div>
-        )}
-        {rest.length > 0 && <ListHeading>Not on this board</ListHeading>}
-        {rest.map(offBoard)}
-        {spare.length > 0 && (
-          <ListHeading
-            action={
-              spare.length > 1 && (
-                <button type="button" onClick={() => void removeSpare()} className={buttonClasses("ghost", "sm")}>
-                  Remove all {spare.length}
-                </button>
-              )
-            }
-          >
-            On no board
-          </ListHeading>
-        )}
-        {spare.map(offBoard)}
+        {[
+          ...shown.flatMap(inList),
+          // Under a section that's last, where no row is to hold one over.
+          dragging && shown.at(-1)?.area && (
+            <div key="+end" data-drop-end {...drag.end} className={`flex min-h-11 items-center rounded-xl px-2 text-xs text-ink-60 ${drag.line("end")}`}>
+              Drop it here to put it after {sectionOf(shown.at(-1)!)?.title}
+            </div>
+          ),
+          rest.length > 0 && <ListHeading key="+rest">Not on this board</ListHeading>,
+          ...rest.flatMap(inList),
+          spare.length > 0 && (
+            <ListHeading
+              key="+spare"
+              action={
+                spare.length > 1 && (
+                  <button type="button" onClick={() => void removeSpare()} className={buttonClasses("ghost", "sm")}>
+                    Remove all {spare.length}
+                  </button>
+                )
+              }
+            >
+              On no board
+            </ListHeading>
+          ),
+          ...spare.flatMap(inList),
+        ]}
       </section>
     </div>
   );
@@ -1138,7 +1158,7 @@ function WidgetRow({
               data-row-open
               aria-label={`Edit ${label}`}
               onClick={(e) => onOpen(e.currentTarget.closest("[data-row]"))}
-              className={`row-open min-w-0 truncate text-left font-medium ${w.hidden ? "text-ink-70" : ""}`}
+              className={`row-open min-w-0 text-left font-medium [overflow-wrap:anywhere] ${w.hidden ? "text-ink-70" : ""}`}
             >
               {label}
             </button>

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { configSchema, type Board } from "@/lib/schema";
 import { boardRows } from "./boardView";
-import { placeAtEnd, placeBeside, placeOver, withPlaced, withSectionBack, withSection, withoutSection, type Place } from "./sections";
+import { placeAtEnd, placeBeside, placeOver, sectionsShown, withPlaced, withSectionBack, withSection, withoutSection, type Place } from "./sections";
 
 // A board's sections as Boards & widgets changes them (#1313).
 const { widgets, boards } = configSchema.parse({});
@@ -76,10 +76,11 @@ describe("a row's place by its menu", () => {
     expect(back).toEqual(there.toReversed());
   });
 
-  // It would leave the section empty, and so gone, and be where it was.
-  it("has no step for the only one its section shows", () => {
+  // Out is the one step it has, and the section goes with it.
+  it("takes the only one its section shows out of it, either way", () => {
     const one = shownOn(board([row("greeting"), row("favorites", "s"), row("notes")], "s"));
-    expect([placeBeside(one, 1, -1), placeBeside(one, 1, 1)]).toEqual([null, null]);
+    expect([placeBeside(one, 1, -1), placeBeside(one, 1, 1)]).toEqual([{ at: 1, area: null }, { at: 1, area: null }]);
+    expect([placeAtEnd(one, 1, "top"), placeAtEnd(one, 1, "end")]).toEqual([null, null]);
   });
 
   it("goes to the top or the end, of its section for one in one", () => {
@@ -126,6 +127,13 @@ describe("withSectionBack", () => {
   it("leaves what else has changed since, and a section that's there", () => {
     const since = withSection(withoutSection(two, "s"), "greeting", "t");
     expect(read(withSectionBack(since, two, "s"))).toBe("t:notes t:greeting s:favorites s:apps clock");
-    expect(withSectionBack(two, two, "s")).toBe(two);
+    expect(withSectionBack(two, two, "s")).toEqual(two);
+  });
+
+  it("puts one back that was left with only what the board doesn't show", () => {
+    const was = board([row("greeting"), row("favorites", "s"), row("apps", "s", true), row("notes")], "s");
+    const left = withPlaced(was, shownOn(was), "favorites", { at: 0, area: null });
+    expect([read(left), sectionsShown(left).length, left.areas?.length]).toEqual(["favorites greeting notes", 0, 1]);
+    expect(read(withSectionBack(left, was, "s"))).toBe("greeting s:favorites notes");
   });
 });

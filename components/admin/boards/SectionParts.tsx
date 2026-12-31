@@ -66,7 +66,8 @@ export function SectionTitleField({ section, onTitle, made, onMade }: { section:
     onMade();
     input.current?.focus({ preventScroll: true });
     input.current?.select();
-    input.current?.scrollIntoView?.({ block: "center" });
+    // No further than that takes, so the open settings stay where they are.
+    input.current?.scrollIntoView?.({ block: "nearest" });
   }, [made, onMade]);
   return <TextField ref={input} label="Section title" hint="For every widget in it." {...field} />;
 }
