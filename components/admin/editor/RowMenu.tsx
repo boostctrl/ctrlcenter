@@ -19,12 +19,16 @@ export default function RowMenu({
   actions,
   text,
   align = "right",
+  onOpenChange,
 }: {
   label: string;
   actions: RowAction[];
   // A worded trigger ("Add widget") in place of the three dots.
   text?: string;
   align?: "left" | "right";
+  // Told as it opens and closes, for a list that mustn't move meanwhile. One
+  // function for as long as the menu's there.
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -39,6 +43,12 @@ export default function RowMenu({
   // Where it goes on below what fits, its edge fades: on a phone a theme's
   // Delete was cut off at the foot, with nothing to say so (#1371).
   useScrollFade(listRef, open);
+
+  useEffect(() => {
+    if (!open || !onOpenChange) return;
+    onOpenChange(true);
+    return () => onOpenChange(false);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;

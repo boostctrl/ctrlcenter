@@ -243,9 +243,9 @@ describe("Containers' figures", () => {
   });
 
   // Someone who had read of them hunted for them (#1445's try-out).
-  it("leave the list as it was where they're refused, and a line says why", async () => {
+  it("leave the list as it was where they're refused, and a line says why and how to have them", async () => {
     window.localStorage.setItem("ctrlcenter:container-sort", "cpu");
-    for (const [endpoint, why] of [[undefined, "The socket proxy doesn’t pass on what each container takes, so there’s no CPU or memory here."], [2, "Portainer refuses what each container takes, so there’s no CPU or memory here."]] as const) {
+    for (const [endpoint, why] of [[undefined, /^The socket proxy doesn’t pass on what each container takes\. .* CONTAINERS=1\.$/], [2, /^Portainer doesn’t let the access token’s user read what each container takes, .* That user’s role/]] as const) {
       answers({}, { none: "refused" });
       const { unmount } = render(page({ endpoint }));
       expect((await screen.findByText(why)).getAttribute("role")).toBe("status");
@@ -347,6 +347,173 @@ describe("Containers' figures", () => {
     await waitFor(() => expect(names()[0]).toBe("059"));
     expect(asked).toHaveLength(2);
     expect(asked[1]).toContain("all=1");
+  });
+
+  // #1530: with nothing in its row it looked like a stopped one.
+  it("say so of a running one whose own didn't come, once they were asked for", async () => {
+    const answered = answers({ web: three.web, cache: three.cache });
+    const { rerender } = render(page());
+    await waitFor(() => expect(takes("db")).toBe("dbUp 3 days–CPU and memory not read–"));
+    expect(takes("job")).toBe("jobExited (0) 1 hour ago");
+    // One that has only just come hasn't been asked for.
+    rerender(page({ containers: [...list, box("new")] }));
+    expect(takes("new")).not.toContain("not read");
+    await waitFor(() => expect(answered).toHaveLength(2));
+    await waitFor(() => expect(takes("new")).toContain("not read"));
+  });
+
+  // #1530: sorted by CPU, each refresh moved the rows, and the button under a
+  // resting pointer became another container's.
+  describe("while the list is in use", () => {
+    const cpu = (web: number, db: number, cache: number) => ({ web: { cpu: web, memory: MIB }, db: { cpu: db, memory: MIB }, cache: { cpu: cache, memory: MIB } });
+    const actions = { onAction: () => {}, onLogs: () => {} };
+    const held = (over: { containers?: ListedContainer[]; reading?: unknown; acting?: Parameters<typeof Containers>[0]["acting"] } = {}) => {
+      const { containers = list, reading = 1, acting = idle } = over;
+      return (
+        <>
+          <Containers containers={containers} total={containers.length} acting={acting} figuresFrom={{ integration: "box", reading }} {...actions} />
+          <button>Elsewhere</button>
+        </>
+      );
+    };
+    const elsewhere = () => screen.getByRole("button", { name: "Elsewhere" });
+    const button = (name: string) => screen.getByRole("button", { name });
+    // Moved there by the keyboard, or left there by a press.
+    const focus = (el: HTMLElement, by: "keyboard" | "press") => {
+      const spied = vi.spyOn(el, "matches").mockReturnValue(by === "keyboard");
+      act(() => el.focus());
+      spied.mockRestore();
+    };
+    beforeEach(() => window.localStorage.setItem("ctrlcenter:container-sort", "cpu"));
+
+    async function open() {
+      answers(cpu(30, 20, 10));
+      const view = render(held());
+      await waitFor(() => expect(names()).toEqual(["web", "db", "cache", "job"]));
+      return view;
+    }
+
+    it("a pointer resting on it keeps each row in its place, with its own new figures", async () => {
+      const user = userEvent.setup();
+      const { rerender } = await open();
+      await user.hover(button("Stop web"));
+      answers(cpu(1, 20, 90));
+      rerender(held({ reading: 2 }));
+      await waitFor(() => expect(takes("cache")).toContain("90% CPU"));
+      expect(names()).toEqual(["web", "db", "cache", "job"]);
+      expect(takes("web")).toContain("1.0% CPU");
+      // What the person asks for is done at once, wherever the pointer is.
+      act(() => button("Memory").click());
+      expect(names()).toEqual(["web", "db", "cache", "job"]);
+      act(() => button("CPU").click());
+      expect(names()).toEqual(["cache", "db", "web", "job"]);
+      answers(cpu(50, 20, 1));
+      rerender(held({ reading: 3 }));
+      await waitFor(() => expect(takes("web")).toContain("50% CPU"));
+      expect(names()).toEqual(["cache", "db", "web", "job"]);
+      await user.hover(elsewhere());
+      expect(names()).toEqual(["web", "db", "cache", "job"]);
+    });
+
+    it("so does a menu that's open, whose container could go from under it", async () => {
+      const user = userEvent.setup({ pointerEventsCheck: 0 });
+      const { rerender } = await open();
+      await user.pointer({ keys: "[TouchA]", target: button("More for db") });
+      expect(screen.getByRole("menu", { name: "More for db" })).toBeTruthy();
+      answers(cpu(1, 2, 90));
+      rerender(held({ reading: 2 }));
+      await waitFor(() => expect(takes("cache")).toContain("90% CPU"));
+      expect(names()).toEqual(["web", "db", "cache", "job"]);
+      await user.pointer({ keys: "[TouchA]", target: elsewhere() });
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(names()).toEqual(["cache", "db", "web", "job"]);
+    });
+
+    it("and the keyboard's focus, but not the focus a press left", async () => {
+      const user = userEvent.setup();
+      const { rerender } = await open();
+      await user.hover(elsewhere());
+      focus(button("Logs for web"), "keyboard");
+      answers(cpu(1, 2, 90));
+      rerender(held({ reading: 2 }));
+      await waitFor(() => expect(takes("cache")).toContain("90% CPU"));
+      expect(names()).toEqual(["web", "db", "cache", "job"]);
+      expect(document.activeElement).toBe(button("Logs for web"));
+      act(() => elsewhere().focus());
+      expect(names()).toEqual(["cache", "db", "web", "job"]);
+      focus(button("Logs for cache"), "press");
+      answers(cpu(90, 2, 1));
+      rerender(held({ reading: 3 }));
+      await waitFor(() => expect(names()).toEqual(["web", "db", "cache", "job"]));
+    });
+
+    it("one that's gone keeps its place without its buttons, one made anew has its old place, and a new one is last", async () => {
+      const user = userEvent.setup();
+      const { rerender } = await open();
+      await user.hover(button("Stop cache"));
+      const fresh = { ...box("web"), id: "id-web-2" };
+      rerender(held({ containers: [box("app"), fresh, box("cache"), list[3]] }));
+      expect(names()).toEqual(["web", "db", "cache", "job", "app"]);
+      expect(takes("db")).toBe("dbNo longer here");
+      expect(within(screen.getByText("web").closest("li")!).getByRole("button", { name: "Restart web" })).toBeTruthy();
+      rerender(held({ containers: [fresh, box("cache"), list[3]] }));
+      expect(takes("app")).toBe("appNo longer here");
+      await user.hover(elsewhere());
+      expect(names().sort()).toEqual(["cache", "job", "web"]);
+    });
+
+    it("and one just acted on, which said what came of it at the list's foot", async () => {
+      const { rerender } = await open();
+      const acting = { ...idle, done: { key: "id-web", did: "Restarted", said: "Restarted web" } };
+      answers({ db: { cpu: 2, memory: MIB }, cache: { cpu: 90, memory: MIB } });
+      rerender(held({ acting }));
+      rerender(held({ acting, reading: 2 }));
+      await waitFor(() => expect(takes("cache")).toContain("90% CPU"));
+      expect(names()).toEqual(["web", "db", "cache", "job"]);
+      rerender(held({ reading: 2 }));
+      expect(names()).toEqual(["cache", "db", "web", "job"]);
+    });
+
+    it("the first figures sort it all the same, but not from under a button", async () => {
+      const user = userEvent.setup();
+      let answer: (r: Response) => void;
+      const slow = () => vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+      const come = () => act(async () => answer(Response.json({ figures: { "id-web": { cpu: 1, memory: MIB }, "id-db": { cpu: 2, memory: MIB }, "id-cache": { cpu: 90, memory: MIB } }, cpus: 4, memory: null })));
+      slow();
+      const { unmount } = render(held());
+      await user.hover(screen.getByText("web"));
+      await waitFor(() => expect(answer).toBeTruthy());
+      await come();
+      expect(names()).toEqual(["cache", "db", "web", "job"]);
+      unmount();
+      slow();
+      render(held());
+      await user.hover(button("Stop web"));
+      await act(async () => new Promise((done) => setTimeout(done, 5)));
+      await come();
+      expect(takes("cache")).toContain("90% CPU");
+      expect(names()).toEqual(["web", "db", "cache", "job"]);
+      await user.hover(screen.getByText("web"));
+      expect(names()).toEqual(["cache", "db", "web", "job"]);
+    });
+
+    it("those left out before a row are still counted where they were", async () => {
+      const user = userEvent.setup();
+      const some = many(24);
+      const stopped = box("db", { state: "exited", status: "Exited (137) 1 hour ago", health: "stopped" });
+      const by = (f: (i: number) => number) => Object.fromEntries(some.map((c, i) => [c.name, { cpu: f(i), memory: MIB }]));
+      answers(by((i) => 24 - i));
+      const { rerender } = render(held({ containers: [...some, stopped] }));
+      await waitFor(() => expect(screen.getByText("And 4 more.")).toBeTruthy());
+      await user.hover(button("Stop app-001"));
+      // One of the four is the busiest now, and one is unhealthy.
+      answers(by((i) => (i === 23 ? 100 : 24 - i)));
+      const ill = some.map((c, i) => (i === 21 ? { ...c, health: "unhealthy" as const } : c));
+      rerender(held({ containers: [...ill, stopped], reading: 2 }));
+      await waitFor(() => expect(takes("app-024")).toContain("100% CPU"));
+      const rows = screen.getAllByRole("listitem").map((li) => li.querySelector("p")?.textContent ?? li.textContent);
+      expect(rows).toEqual([...some.slice(0, 20).map((c) => c.name), "And 2 more.", "db", "app-022", "app-024"]);
+    });
   });
 
   it("aren't asked for where there's nowhere to, as on an Unraid's page", () => {
