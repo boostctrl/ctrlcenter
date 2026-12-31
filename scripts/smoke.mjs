@@ -295,6 +295,10 @@ try {
   await fakeServices?.close();
   await weatherStub.close();
 }
+// The image may run as a user who can write nowhere but /config (#1524).
+if (fs.existsSync(path.join(STANDALONE, ".next", "cache"))) {
+  failures.push("the server wrote a cache beside itself, in .next/cache, which an image run as another user can't");
+}
 
 // The Chromium run: the public pages signed out, every built-in look, the
 // admin pages and editor flows signed in, then the status, setup and upgrade

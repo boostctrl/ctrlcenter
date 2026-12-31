@@ -43,6 +43,10 @@ const nextConfig: NextConfig = {
       "node_modules/next/dist/compiled/tar/**",
     ],
   },
+  // What the server keeps of the weather's answers stays in memory. Next would
+  // write them under .next too, which only the image's own user may do: run as
+  // another, the log had an error for each (#1524).
+  experimental: { isrFlushToDisk: false },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
