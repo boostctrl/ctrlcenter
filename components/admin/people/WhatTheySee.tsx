@@ -113,6 +113,21 @@ export default function WhatTheySeeSection({
       </div>
       <ByGroup title="Apps" share={seen.apps} />
       <ByGroup title="Bookmarks" share={seen.bookmarks} />
+      {/* It's changed on the things themselves, many at a time, which nothing
+          here said. */}
+      {seen.apps.total + seen.bookmarks.total > 0 && (
+        <p className="max-w-sm text-xs text-ink-50">
+          To change who sees some of them, choose Select, then <em>Who sees them</em>, under{" "}
+          <Link href="/admin/apps#your-apps" className="underline underline-offset-2 hover:text-ink-80">
+            Apps
+          </Link>{" "}
+          or{" "}
+          <Link href="/admin/bookmarks" className="underline underline-offset-2 hover:text-ink-80">
+            Bookmarks
+          </Link>
+          . A card has <em>Who sees it</em> in its own settings: a service&apos;s card stays when its app is hidden.
+        </p>
+      )}
       <div className="flex flex-col gap-1.5">
         <span className={fieldLabelClasses}>
           Permissions ({sees.length} of {PERMISSIONS.length})

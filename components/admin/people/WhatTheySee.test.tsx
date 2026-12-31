@@ -41,5 +41,8 @@ describe("What they see", () => {
     expect(screen.getByText("Not Wiki, Runbook (admins only)")).toBeTruthy();
     expect(screen.queryByText("Tools")).toBeNull();
     expect(screen.getByText("No Tools heading for them: Vaultwarden (admins only)")).toBeTruthy();
+    // Where that's changed.
+    expect(screen.getByRole("link", { name: "Apps" }).getAttribute("href")).toBe("/admin/apps#your-apps");
+    expect(screen.getByRole("link", { name: "Bookmarks" }).getAttribute("href")).toBe("/admin/bookmarks");
   });
 });

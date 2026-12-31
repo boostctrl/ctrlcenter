@@ -142,6 +142,7 @@ here.
 - **A sign-in that's refused says *Wrong username or password***, aloud to a screen reader too, with the password selected for the next try, as a wrong two-factor code is. A member's welcome no longer comes back at each sign-in once they've left it on a phone.
 - **A new announcement that ends before it starts isn't added**, with a word on its times. A maintenance window like it was, and held no alerts. *Post an incident*, under an outage, starts with the app's name and when it went down.
 - **A backup with secrets in it says so** in its file's name, and importing one says which kind it is: with its passwords and keys, or without. The two looked the same.
+- **The Security checklist names the calendars signed-out visitors can read**, and says HTTPS comes before a public port too. A failed test alert says what *HTTP 401* or *404* means. An account's *What they see* says where that's changed.
 
 ### Security
 

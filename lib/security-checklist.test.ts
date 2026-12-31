@@ -526,6 +526,32 @@ describe("securityChecklist: signed-out visitors (#785)", () => {
     expect((await collectSecurityFacts(config, { sessions: false })).everyone?.boards).toEqual([{ id: "home", name: "Home" }]);
   });
 
+  // It named the boards and not the family's calendar on one, which says when
+  // nobody's home.
+  it("names the calendars whose events they get, by their addresses", async () => {
+    const card = (id: string, url: string, visibility?: string) => ({ id, type: "calendar", url, ...(visibility ? { visibility } : {}) });
+    const config = configSchema.parse({
+      boards: [
+        { id: "home", name: "Home", visibility: "public", layout: { sections: ["family", "month", "work", "none"].map((widget) => ({ widget })) } },
+        { id: "office", name: "Office", visibility: "private", layout: { sections: [{ widget: "rota" }] } },
+      ],
+      widgets: [
+        card("family", "https://cal.lan/family.ics"),
+        card("month", "https://cal.lan/family.ics"),
+        card("work", "https://cal.lan/work.ics", "members"),
+        card("none", ""),
+        card("rota", "https://cal.lan/rota.ics"),
+      ],
+    });
+    expect((await collectSecurityFacts(config, { sessions: false })).everyone?.calendars).toBe(1);
+    expect(place({ calendars: 1 })).toEqual({
+      title: "What's on 1 calendar",
+      href: "/admin/boards",
+      detail: "On its card and the Calendar page: each event's name, time and place, so when you're away too. To keep it for members, choose Who sees it in its card's settings.",
+    });
+    expect(place({ calendars: 2, calendar: false }).detail).toMatch(/^On their cards: .* To keep one for members/);
+  });
+
   it("says how to keep each for members", () => {
     expect(place({ apps: 3 }).detail).toBe("On the status page too, if they're checked. To keep some for members, choose Select, then Who sees them.");
     expect(place({ bookmarks: 3 }).detail).toBe("To keep some for members, choose Select, then Who sees them.");

@@ -26,7 +26,7 @@ import { isPlainHttp } from "./urls";
 import { tileShownTo, visibleTo } from "./visibility";
 import { signInAddresses, type SignInAddresses } from "./security-events";
 import { integrationSettings } from "./admin-nav";
-import { boardsWithCards, settingsCardId } from "./nav";
+import { activeCalendars, boardsWithCards, settingsCardId } from "./nav";
 
 // A row's sentence starts with a capital: "The Home board is for everyone".
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -122,13 +122,14 @@ export type SecurityFacts = {
   // What a signed-out visitor sees (#785): how many apps and bookmarks are
   // for everyone, and the boards that are and have a card on them (an empty
   // one is only its editors', #1193). Left out at boot.
-  // `media`: the Media page (#840) is on, open to everyone and fed by an
+  // `calendars`: how many calendars' events they get, on a card or the calendar
+  // page. `media`: the Media page (#840) is on, open to everyone and fed by an
   // integration; `releases`: and one of those is a Sonarr or Radarr, whose
   // episodes and films the calendar page (#839) lists for them too, where
   // that's theirs to open (`calendar`). `tiles`: what a tile they get says
   // besides counts, which their permission set gives (#1183); the health is
   // on an app's card too, when its figures are for them (#1231).
-  everyone?: { apps: number; bookmarks: number; boards: { id: string; name: string }[]; media?: boolean; releases?: boolean; calendar?: boolean; tiles?: ("playing" | "health")[] };
+  everyone?: { apps: number; bookmarks: number; boards: { id: string; name: string }[]; calendars?: number; media?: boolean; releases?: boolean; calendar?: boolean; tiles?: ("playing" | "health")[] };
 };
 
 // A loopback or private-range address — one a plain-HTTP sign-in from is a
@@ -477,7 +478,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
   // A session signed in from outside the private ranges says the site is
   // reached from the internet, so the row says that too.
   if (f.everyone) {
-    const { apps, bookmarks, boards, media = false, releases = false, calendar = true, tiles = [] } = f.everyone;
+    const { apps, bookmarks, boards, calendars = 0, media = false, releases = false, calendar = true, tiles = [] } = f.everyone;
     const places: NonNullable<ChecklistRow["places"]> = [];
     // The lists open on the ones it counts: their filter finds who sees one.
     const keep = (n: number) => `To keep ${n === 1 ? "it" : "some"} for members, choose Select, then Who sees them.`;
@@ -494,6 +495,13 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
         title: boards.length === 1 ? "1 board" : `${boards.length} boards`,
         links: boards.map((b) => ({ title: b.name, href: `/admin/boards?board=${encodeURIComponent(b.id)}` })),
         detail: `Without what's for members on ${boards.length === 1 ? "it. To keep it" : "them. To keep one"} for members, choose Who can open it in its Board settings.`,
+      });
+    // Said apart from the boards: it tells whoever looks when nobody's home.
+    if (calendars > 0)
+      places.push({
+        title: calendars === 1 ? "What's on 1 calendar" : `What's on ${calendars} calendars`,
+        href: "/admin/boards",
+        detail: `On ${calendars === 1 ? "its card" : "their cards"}${calendar ? " and the Calendar page" : ""}: each event's name, time and place, so when you're away too. To keep ${calendars === 1 ? "it" : "one"} for members, choose Who sees it in its card's settings.`,
       });
     if (media)
       places.push({
@@ -744,6 +752,7 @@ export async function collectSecurityFacts(
             apps: visibleTo(config.apps, null).length,
             bookmarks: visibleTo(config.bookmarks, null).length,
             boards: visibleTo(boardsWithCards(config.boards, config.widgets, null), null).map((b) => ({ id: b.id, name: boardName(b) })),
+            calendars: new Set(activeCalendars({ settings: config.settings, widgets: config.widgets, boards: config.boards }, null).map((c) => c.url.trim())).size,
             ...publicMedia(config),
             calendar: accessOf(config, null).can.has("calendarPage"),
             tiles: beyondCounts(config.widgets, config.apps, accessOf(config, null)),

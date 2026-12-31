@@ -77,6 +77,9 @@ describe("jump to a setting (#591)", () => {
     // #968: an incident is posted, where "incident note" found only the
     // notes on past outages.
     expect(searchJump("post an incident")[0]).toMatchObject({ where: "Announcements", href: "/admin/announcements?add=incident" });
+    // In the words the window's own page uses, and someone hiding things from one person.
+    expect(labels("hold alerts")).toContain("Maintenance windows");
+    expect(labels("hide apps from someone")).toContain("Who sees an app");
     for (const q of ["incident", "incident note", "outage"]) expect(labels(q), q).toContain("Post an incident");
     // #1397: the notes came first, and only open the Status page.
     expect(labels("incident")[0]).toBe("Post an incident");
@@ -164,7 +167,7 @@ describe("the admin's own integrations and channels", () => {
   // #875: "sonarr api key" opened Sonarr's settings at their first field.
   it("open on the field the search names", () => {
     const href = (q: string) => jumpHref(first(q), q);
-    for (const q of ["sonarr api key", "sonarr key", "sonarr token", "rotate sonarr", "sonarr password"])
+    for (const q of ["sonarr api key", "sonarr key", "sonarr token", "rotate sonarr", "sonarr password", "leaked sonarr key"])
       expect(href(q), q).toBe("/admin/integrations?edit=sonarr&field=secret");
     expect(href("sonarr address")).toBe("/admin/integrations?edit=sonarr&field=address");
     expect(href("radarr url")).toBe("/admin/integrations?edit=radarr-4k&field=address");

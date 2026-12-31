@@ -59,7 +59,7 @@ const QUIET_HOURS = "Quiet hours";
 const QUIET = "quiet:";
 const SETTINGS: Row[] = [
   ["Add an app", "apps", null, "new service tile", ADD],
-  ["Who sees an app", "apps", null, "visibility hide hidden private show members everyone audience groups who sees them who sees it"],
+  ["Who sees an app", "apps", null, "visibility hide hidden private show members everyone audience groups who sees them who sees it hide apps from someone share"],
   ["Who sees a card", "boards", null, "who sees it widget visibility hide hidden private members everyone audience admins only"],
   ["Groups", "apps", null, "sections categories"],
   // In each app's own editor (#1406): "address to check" found nothing.
@@ -88,7 +88,7 @@ const SETTINGS: Row[] = [
   [QUIET_HOURS, "alerts", null, "do not disturb night mute hold back summary schedule channel"],
   ["Confirmations before down", "alerts", "Alerts", "retries flapping failures threshold"],
   ["Site-wide banner", "announcements", null, "notice message top of page"],
-  ["Maintenance windows", "announcements", null, "scheduled downtime mute alerts status page incident", "add=maintenance"],
+  ["Maintenance windows", "announcements", null, "scheduled downtime mute hold alerts pause silence status page incident", "add=maintenance"],
   // Posted as an announcement of its kind (#968): "incident note" found only
   // the notes on past outages, on the status page, where none is posted.
   ["Post an incident", "announcements", null, "outage down problem trouble note notice message announce tell visitors status page", "add=incident"],
@@ -130,7 +130,7 @@ const SETTINGS: Row[] = [
   ["Media page", "general", "Media page", "plex jellyfin sonarr radarr posters recently added coming soon household watch movies shows choose libraries library leave out home videos"],
   ["Security checklist", "security", "Checklist", "hardening https session secret safe to expose exposed internet facing public reverse proxy signed-out visitors what everyone sees"],
   ["Sessions", "security", "Sessions", "signed in devices sign out everywhere idle timeout"],
-  ["Stored credentials", "security", "Stored credentials", "encryption key secrets rotate config file"],
+  ["Stored credentials", "security", "Stored credentials", "encryption key secrets rotate leaked config file"],
   ["Recent activity", "security", "Recent activity", "security log audit sign-ins"],
   ["Export the configuration", "backup", "Export", "download backup json secrets"],
   ["Import a configuration", "backup", "Import", "restore upload"],
@@ -207,7 +207,7 @@ export const JUMP_TARGETS: JumpTarget[] = [
 // What each field of an integration's or a channel's connection is looked
 // for by. The names the form gives them differ from service to service, and
 // not each has them all.
-const SECRET = { id: "secret", words: "api key token access password credentials secret rotate" };
+const SECRET = { id: "secret", words: "api key token access password credentials secret rotate leaked" };
 const USERNAME = { id: "username", words: "username user login" };
 const ADDRESS = { id: "address", words: "address url host server ip port webhook smtp" };
 const CHAT = { id: "chat", words: "chat id" };
@@ -276,7 +276,7 @@ export function ownTargets(own: {
           id: `integration:${i.id}`,
           where: "Integration settings",
           href: edit("integrations", i.id),
-          words: `${service} ${i.type} configure api key token password credentials rotate change connection`,
+          words: `${service} ${i.type} configure api key token password credentials rotate change leaked connection`,
           fields: serviceFields(i.type),
         },
       ];

@@ -24,7 +24,7 @@ export default function SecuritySection({ me, data }: { me: { twoFactor: boolean
   const checklist = (
     <Card
       title="Checklist"
-      intro="What this deployment looks like from the app's side. Clear the red rows before putting the portal on a public port."
+      intro="What this deployment looks like from the app's side. Before putting the portal on a public port, clear the red rows and have it served over HTTPS."
     >
       {/* A copy deleted there is in Recent activity and the counts (#888's try-out). */}
       <SecurityChecklist
