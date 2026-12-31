@@ -122,6 +122,24 @@ function watchedAt(src: string): { href: string; on: string } | null {
 }
 const VIDEO_HOSTS = /(?:^|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|dailymotion\.com|twitch\.tv)$/;
 
+// A formula, in the words it was written in. A page shows it as a drawing or
+// as math of the browser's, and neither can be had here, so its source stands
+// in its place, in the line it's in: "x", or x^2 as code. `asMath` takes one
+// that says it's one: \\(x\\), $x$, or as Wikipedia has them.
+const AS_MATH = /^\s*(?:\\\(([\s\S]+)\\\)|\\\[([\s\S]+)\\\]|\$\$?([^$]+)\$?\$|\{\\(?:display|text)style ([\s\S]+)\})\s*$/;
+function asMath(said: string): string | null {
+  const found = AS_MATH.exec(said);
+  return found ? (found[1] ?? found[2] ?? found[3] ?? found[4] ?? "").trim() : null;
+}
+// What a drawing is by its address, when nothing else says.
+const isDrawing = (type: string | undefined, address: string | undefined): boolean => /^image\//i.test(type?.trim() ?? "") || /^[^?#]*\.(?:svg|png|gif|jpe?g|webp)(?:[?#]|$)/i.test(address ?? "");
+const MAX_FORMULA = 2_000;
+const MATH_CLASS = /(?:^|[\s_-])(?:math|latex|tex|equation|formula|katex|mathjax)(?:$|[\s_-])/i;
+// Math whose parts say nothing in a row: a fraction, a power, a root.
+const IN_PARTS = new Set(["mfrac", "msup", "msub", "msubsup", "munder", "mover", "munderover", "mroot", "msqrt", "mtable", "mmultiscripts"]);
+// What's written in an element that's a formula or a picture, until it ends.
+type Written = { of: Open; has: (key: string) => string | undefined; words: string; tex: string; into: "words" | "tex" | null; parts: boolean };
+
 // Where words may stand as they are, and where only in a paragraph.
 const isText = (tag: ArticleTag) => tag === "p" || tag === "h2" || tag === "h3" || tag === "h4" || tag === "pre";
 const HOLDS_WORDS = new Set<ArticleTag>(["li", "th", "td", "caption", "figcaption"]);
@@ -225,6 +243,8 @@ class Builder {
   steps = 0;
   private lastEmbed = "";
   private lastPicture = "";
+  private written: Written | null = null;
+  private wasMath = false;
   private readonly root = {};
   private readonly bottom: Place = { blocks: [], inline: [], divided: null };
 
@@ -235,14 +255,22 @@ class Builder {
     const has = (key: string): string | undefined => (Object.hasOwn(attrs, key) ? attrs[key] : undefined);
     const embed = Object.hasOwn(EMBEDS, name) ? EMBEDS[name] : null;
     // What its author doesn't show isn't shown here.
-    const hidden = has("hidden") !== undefined || /display\s{0,9}:\s{0,9}none/i.test((has("style") ?? "").slice(0, 2_000));
+    // Nor is a formula's drawing in letters, over the formula.
+    const hidden = has("hidden") !== undefined || /display\s{0,9}:\s{0,9}none/i.test((has("style") ?? "").slice(0, 2_000)) || (this.wasMath && /(?:^|\s)katex-html(?:\s|$)/.test(has("class") ?? ""));
+    const isPicture = name === "object" && isDrawing(has("type"), has("data"));
     const open: Open = { name, at: null, kind: "through", gone: GONE.has(name) || embed !== null || hidden };
     const block = own(BLOCKS, name);
     const inline = own(INLINE, name);
     if (block) [open.at, open.kind] = [block, "block"];
     else if (inline) [open.at, open.kind] = [inline, "inline"];
     else if (DIVIDES.has(name)) open.kind = "divides";
-    if (open.gone && ++this.gone === 1 && embed && !hidden) this.embed(embed, has);
+    if (open.gone && ++this.gone === 1 && !hidden) {
+      if (name === "math" || isPicture) this.written = { of: open, has, words: "", tex: "", into: "words", parts: false };
+      else if (embed) this.embed(embed, has);
+    } else if (this.written) {
+      if (IN_PARTS.has(name)) this.written.parts = true;
+      if (/^annotation/.test(name)) this.written.into = /tex/i.test(has("encoding") ?? "") ? "tex" : null;
+    }
     if (this.gone > 0) return this.enter(open);
     if (name === "a") {
       const href = webAddress(has("href"), this.base);
@@ -269,11 +297,50 @@ class Builder {
     const last = this.open.findLastIndex((o) => o.of.name === name);
     this.step(this.open.length - Math.max(last, 0));
     if (last === -1) return;
-    for (const o of this.open.splice(last)) if (o.of.gone) this.gone--;
+    const ended = this.open.splice(last);
+    for (const o of ended) if (o.of.gone) this.gone--;
+    const written = this.written;
+    if (!written) return;
+    if (name.startsWith("annotation")) written.into = "words";
+    if (!ended.some((o) => o.of === written.of)) return;
+    this.written = null;
+    if (written.of.name === "math") this.math(written);
+    else this.drawing(written);
+  }
+
+  // A formula that was math of the browser's: as it was written, or its
+  // letters where they say it, or that there was one.
+  private math({ has, words: said, tex, parts }: Written): void {
+    const source = (has("alttext") || tex).trim();
+    if (source) this.formula(asMath(source) ?? source);
+    else if (parts) this.text("[formula]");
+    else this.text(said.replace(/\s+/g, ""));
+    this.wasMath = true;
+  }
+
+  // An <object> that's a picture, with what's written in it for who can't see
+  // it. One in a line, or marked as such, is a formula.
+  private drawing({ has, words: said }: Written): void {
+    const alt = words(said) || words(has("aria-label")) || words(has("title"));
+    const math = asMath(alt) ?? (alt && MATH_CLASS.test(has("class") ?? "") ? alt : null);
+    if (math) return this.formula(math);
+    this.picture((key) => (key === "src" ? has("data") : key === "alt" ? alt : key === "srcset" ? undefined : has(key)));
+  }
+
+  private formula(source: string): void {
+    const said = clean(source).replace(/\s+/g, " ").trim();
+    if (said.length > MAX_FORMULA) return this.text("[formula]");
+    if (!/[\\^_{}]/.test(said)) return this.text(said);
+    this.enter({ name: "", at: "code", kind: "inline", gone: false });
+    this.text(said);
+    this.open.pop();
   }
 
   text(raw: string): void {
+    const written = this.written;
+    if (written?.into && written[written.into].length <= MAX_FORMULA) written[written.into] += raw;
     if (this.gone > 0 || raw === "") return;
+    this.wasMath = false;
     let text = clean(raw);
     const way = this.way("words");
     const pre = way.some((s) => s.tag === "pre");
@@ -420,6 +487,8 @@ class Builder {
     const alt = words(has("alt"));
     // An emoji a site draws as a picture is the emoji.
     if (alt.length <= 16 && /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]*$/u.test(alt)) return this.text(alt);
+    const math = asMath(alt);
+    if (math) return this.formula(math);
     const src = pickSize(has("srcset"), this.base) || webAddress(has("src"), this.base);
     // Once more for a browser without scripts, it's the same picture.
     if (!src || src === this.lastPicture || ++this.pictures > MAX_PICTURES) return;

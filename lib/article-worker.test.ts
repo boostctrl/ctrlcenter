@@ -303,6 +303,23 @@ describe("a short line between the paragraphs", () => {
   });
 });
 
+describe("a formula in an article", () => {
+  it("stays in its line, drawn by the site or left to a script", async () => {
+    const drawn = (name: string, says: string) => `<object class="${name}" type="image/svg+xml" data="https://news.example/math/${says.length}.svg" style="height: 12px;">${says}</object>`;
+    const got = await read(
+      page(`<main><article>${story(1, 5).map(p).join("")}<p>Take ${drawn("inline latex-math", "N")} boats and ${drawn("x", "M")} piers, or <script type="math/tex">k<3</script> of <span class="katex"><span class="katex-html" aria-hidden="true">each</span></span>.</p>${drawn("block latex-math", "\\[N = \\frac{M}{2}\\]")}
+        <p>With <span class="mwe-math-element"><span style="display: none;"><math alttext="{\\displaystyle n}"><mi>n</mi></math></span><img src="https://api.example/svg/1" aria-hidden="true" alt="{\\displaystyle n}"></span> of them left.</p>${story(6, 8).map(p).join("")}</article></main>`),
+    );
+    expect(got).toEqual({ none: undefined, lines: [...story(1, 5), "Take N boats and M piers, or \\(k<3\\) of each.", "N = \\frac{M}{2}", "With n of them left.", ...story(6, 8)], partial: undefined });
+  });
+
+  it("isn't a chart, which is said to be there", async () => {
+    const chart = `<figure><svg viewBox="0 0 90 60"><text>2024</text><text>2025</text><text>2026</text><path d="M0 0h9"></path></svg><figcaption>Boats a year</figcaption></figure>`;
+    const got = await read(page(`<main><article>${story(1, 4).map(p).join("")}${chart}${story(5, 8).map(p).join("")}<figure><svg><path d="M0 0h9"></path></svg></figure></article></main>`));
+    expect(got.lines).toEqual([...story(1, 4), "See what\u2019s shown here on news.example", "Boats a year", ...story(5, 8)]);
+  });
+});
+
 describe("a page that's all one form", () => {
   it("is read, with the pictures its buttons enlarge", async () => {
     const got = await read(page(`<form id="site" action="/"><main><article>${story(1, 4).map(p).join("")}<figure><button><img src="/pier.jpg" width="800" height="600"></button><figcaption>The pier</figcaption></figure>${story(5, 8).map(p).join("")}</article></main><input name="q"><button>Search</button></form>`));

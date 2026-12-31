@@ -183,6 +183,28 @@ const AGO = /\b(?:\d{1,3}|an?|a few)\s?(?:s|secs?|seconds?|m|mins?|minutes?|h|hr
 const mark = (n: number): string => `\u27e6 what plays here is number ${n} of those on this page \u27e7`;
 const MARKED = /<p[^>]{0,200}>\s{0,20}\u27e6 what plays here is number (\d{1,4}) of those on this page \u27e7\s{0,20}<\/p>/g;
 
+// Formulas and other drawings in an <object> as pictures, which is what they
+// are, and a formula left to a script as its words between \\( and \\):
+// lib/article.ts tells a formula by those, or by its element.
+const MATH_CLASS = /(?:^|[\s_-])(?:math|latex|tex|equation|formula|katex|mathjax)(?:$|[\s_-])/i;
+function plainDrawings(document: Document): void {
+  for (const el of all(document, 'script[type^="math/tex"]')) {
+    const tex = el.textContent?.trim();
+    if (tex) el.replaceWith(document.createTextNode(` \\(${tex}\\) `));
+  }
+  for (const el of all(document, "object")) {
+    const [type, src] = [el.getAttribute("type") ?? "", el.getAttribute("data") ?? ""];
+    if (!src || !(/^\s*image\//i.test(type) || IS_PICTURE.test(src))) continue;
+    const says = words(el) || (el.getAttribute("aria-label") ?? el.getAttribute("title") ?? "");
+    const isMath = says !== "" && (MATH_CLASS.test(named(el)) || (runsOn(el) > 0 && /\.svg(?:[?#]|$)|svg/i.test(type + src)));
+    const img = document.createElement("img");
+    img.setAttribute("src", src);
+    img.setAttribute("alt", isMath && !/^\\[([]/.test(says) ? `\\(${says}\\)` : says);
+    for (const name of ["width", "height"]) if (el.hasAttribute(name)) img.setAttribute(name, el.getAttribute(name)!);
+    el.replaceWith(img);
+  }
+}
+
 // How such a line begins, as `same` has it.
 const PLAYS = "whatplayshereisnumber";
 
@@ -199,6 +221,11 @@ function markPlayers(document: Document, url: string): string[] {
     if (!el.isConnected || !el.querySelector("button") || size(words(el)) > 1_000) continue;
     const asked = all(el, "[src]").find((one) => one.tagName.endsWith("IFRAME"));
     put(el, frame(asked?.getAttribute("src") ?? url));
+  }
+  // A chart that's drawn in the page, and no picture to fetch: it has words in
+  // it, where an icon has none.
+  for (const el of all(document, "figure svg,figure canvas")) {
+    if (el.isConnected && (el.tagName === "CANVAS" || all(el, "text").length > 2) && !el.closest("figure")?.querySelector("img,picture,table,video,iframe,pre")) put(el, frame(url));
   }
   // Only for a browser without scripts: a picture that's drawn by one.
   for (const el of all(document, "noscript")) if (!el.querySelector("img")) el.remove();
@@ -254,7 +281,10 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
   for (const el of all(document, "[class]")) if (READ_ALOUD.test(el.getAttribute("class") ?? "") && size(words(el)) < 200) el.remove();
   // A picture may be hidden until a script has it, and a formula's from who
   // hears it said. With paragraphs in it, it's a part of the page of its own.
-  for (const el of all(document, UNSEEN)) if (el.tagName === "IMG" ? !el.getAttribute("alt") : !el.querySelector("img,picture") || proseIn(el).length > 0) el.remove();
+  for (const el of all(document, UNSEEN)) {
+    const isFormula = el.tagName === "IMG" ? el.getAttribute("alt") : /\bkatex-html\b/.test(el.getAttribute("class") ?? "") && !el.parentElement?.querySelector("math");
+    if (!isFormula && (!el.querySelector("img,picture") || proseIn(el).length > 0)) el.remove();
+  }
   // The page's own ends, and not an article's or a quote's.
   for (const el of all(document, "header,footer")) if (!el.closest("article,main,blockquote,figure")) el.remove();
   const inMiddle = middleOf(article ?? document.body);
@@ -714,6 +744,7 @@ export function find({ html, url }: PageGiven): PageFound {
   const hasVideo = /"@type"\s{0,5}:\s{0,5}"VideoObject"/.test(html);
   const promised = lengthSaid(document);
   const goesOn = hasNextPage(document, url);
+  plainDrawings(document);
   for (const el of all(document, "script,style,template,svg title,svg desc")) el.remove();
   const players = markPlayers(document, url);
   const holder = containerOf(document);
