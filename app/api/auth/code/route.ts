@@ -9,6 +9,7 @@ import { clientKey, rateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, chargeWrongCode, codeChecksPausedFor } from "@/lib/login-throttle";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { CODES_LOCKED, notifySecurityEvent } from "@/lib/security-alerts";
+import { tooMany } from "@/lib/too-many";
 
 // The second step of a sign-in through a provider or the reverse proxy
 // (#504): it vouched for who this is but not for a second factor, and the
@@ -25,14 +26,11 @@ export async function POST(request: NextRequest) {
   const throttleKey = clientKey(request, "login");
   const perClient = rateLimit(throttleKey, PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, { escalate: true });
   if (!perClient.allowed) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(perClient.retryAfterSeconds) } }
-    );
+    return tooMany(perClient.retryAfterSeconds);
   }
   const paused = codeChecksPausedFor();
   if (paused > 0) {
-    return NextResponse.json({ error: "Too many wrong codes. Try again later." }, { status: 429, headers: { "Retry-After": String(paused) } });
+    return tooMany(paused, { what: "wrong codes" });
   }
   const { auth } = await readConfigInternal();
   const account = findAccount(auth, pending.account);

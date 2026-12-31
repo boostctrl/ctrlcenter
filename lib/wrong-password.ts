@@ -8,6 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { chargeWrongPassword, chargeWrongPasswordFor } from "./login-throttle";
 import { SESSION_GUESSING, notifySecurityEvent } from "./security-alerts";
 import { eventMeta, recordSecurityEvent } from "./security-events";
+import { tooMany } from "./too-many";
 
 // Charges it; the 429 to answer with once a budget is spent, else null.
 export async function refuseWrongPassword(request: NextRequest, account: string): Promise<NextResponse | null> {
@@ -17,8 +18,5 @@ export async function refuseWrongPassword(request: NextRequest, account: string)
   }
   const spent = own.allowed ? chargeWrongPassword() : own;
   if (spent.allowed) return null;
-  return NextResponse.json(
-    { error: "Too many attempts. Try again later." },
-    { status: 429, headers: { "Retry-After": String(spent.retryAfterSeconds) } }
-  );
+  return tooMany(spent.retryAfterSeconds);
 }

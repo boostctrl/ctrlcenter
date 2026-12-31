@@ -8,6 +8,7 @@ import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS } from "@/lib/login-throttle";
 import { markReauth } from "@/lib/sessions";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { errorReason, log } from "@/lib/log";
+import { tooMany } from "@/lib/too-many";
 
 // Confirming it's you with a passkey (#676): the browser's answer, checked
 // against the challenge this session was given, from one of this account's
@@ -25,10 +26,7 @@ export async function POST(request: NextRequest) {
   const throttleKey = clientKey(request, "reauth");
   const limited = rateLimit(throttleKey, PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, { escalate: true });
   if (!limited.allowed) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } }
-    );
+    return tooMany(limited.retryAfterSeconds);
   }
   const flow = await verifyFlow<{ challenge: string; account: string; session: string }>(
     request.cookies.get(CONFIRM_COOKIE)?.value,

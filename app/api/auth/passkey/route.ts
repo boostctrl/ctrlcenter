@@ -9,6 +9,7 @@ import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS } from "@/lib/login-throttle";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { notifySecurityEvent } from "@/lib/security-alerts";
 import { log, errorReason } from "@/lib/log";
+import { tooMany } from "@/lib/too-many";
 
 // Sign in with a passkey (#537): the browser's answer, checked against the
 // challenge the options call kept, from a passkey made on this host for an
@@ -20,10 +21,7 @@ export async function POST(request: NextRequest) {
   const throttleKey = clientKey(request, "login");
   const perClient = rateLimit(throttleKey, PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, { escalate: true });
   if (!perClient.allowed) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(perClient.retryAfterSeconds) } }
-    );
+    return tooMany(perClient.retryAfterSeconds);
   }
   const flow = await verifyFlow<{ challenge: string }>(request.cookies.get(SIGNIN_COOKIE)?.value, "passkey-signin");
   if (!flow) return NextResponse.json({ error: "That took too long. Try again." }, { status: 400 });

@@ -83,7 +83,9 @@ describe("POST /api/2fa/disable", () => {
     const send = (code: string) =>
       route.POST(request("/api/2fa/disable", { method: "POST", session: admin, body: { code }, headers: { "x-forwarded-for": "10.7.7.7" } }));
     for (let i = 0; i < 5; i++) expect((await send("000000")).status).toBe(401);
-    expect((await send(await totpCode("ORSXG5BAORUGKIDD"))).status).toBe(429);
+    const stopped = await send(await totpCode("ORSXG5BAORUGKIDD"));
+    expect(stopped.status).toBe(429);
+    expect(((await stopped.json()) as { error: string }).error).toMatch(/^Too many attempts\. Try again in \d+ minutes?\.$/);
   });
 
   it("charges nothing for what's refused with no code looked at", async () => {

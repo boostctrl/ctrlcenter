@@ -9,6 +9,7 @@ import { safeNextPath } from "@/lib/urls";
 import { buttonClasses } from "@/lib/buttons";
 import { oidcFailureMessage } from "@/lib/oidc-messages";
 import { isIpAddress } from "@/lib/passkey-obstacles";
+import { waitWords } from "@/lib/wait-words";
 
 // The sign-in name last used in this browser (#423), so it needn't be
 // retyped; until one is, `admin` while that is the only account (#450),
@@ -182,16 +183,11 @@ function PasswordForm({
     setLoading(false);
     if (!res.ok) {
       const data = await res.json().catch(() => null);
-      // A 429 carries Retry-After (seconds); turn the lockout into an
-      // instruction instead of the body's bare "try again later".
+      // A 429 carries Retry-After (seconds), a proxy's own among them, whose
+      // body says nothing of it.
       const retryAfter = Number(res.headers.get("Retry-After"));
       if (res.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0) {
-        const minutes = Math.ceil(retryAfter / 60);
-        setError(
-          `Too many attempts. Try again in ${
-            minutes === 1 ? "1 minute" : `${minutes} minutes`
-          }.`
-        );
+        setError(`Too many attempts. Try again in ${waitWords(retryAfter)}.`);
         return;
       }
       if (data?.totpRequired) {

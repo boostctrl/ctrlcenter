@@ -74,7 +74,9 @@ describe("POST /api/reauth", () => {
   it("throttles a client after five wrong attempts", async () => {
     const session = await adminSession();
     for (let i = 0; i < 5; i++) expect((await reauth(session, { password: "nope" })).status).toBe(401);
-    expect((await reauth(session, { password: "correct horse" })).status).toBe(429);
+    const stopped = await reauth(session, { password: "correct horse" });
+    expect(stopped.status).toBe(429);
+    expect(((await stopped.json()) as { error: string }).error).toMatch(/^Too many attempts\. Try again in \d+ minutes?\.$/);
   });
 });
 
@@ -250,6 +252,19 @@ describe("wrong codes from a signed-in session", () => {
     } finally {
       await config.disableTotp(FOUNDING_ACCOUNT_ID);
     }
+  });
+
+  // Back after a wait, they had forgotten it was the last.
+  it("say how many are left beside a wait too", async () => {
+    const session = await memberSession("wren");
+    await config.activateTotp("wren", SECRET.wren, []);
+    const wrong = (address: string) => from(REAUTH, "/api/reauth", session, { totp: "000000" }, address);
+    const said = async (res: Response) => [res.status, ((await res.json()) as { error: string }).error] as const;
+    for (let i = 0; i < 5; i++) await wrong("10.45.0.1");
+    expect(await said(await wrong("10.45.0.1"))).toEqual([429, expect.stringMatching(/^Too many attempts\. Try again in \d+ minutes?\.$/)]);
+    for (let i = 0; i < 4; i++) await wrong("10.45.0.2");
+    for (const [route, path, body] of [[REAUTH, "/api/reauth", { totp: "000000" }], [DISABLE, "/api/2fa/disable", { code: "000000" }]] as const)
+      expect(await said(await from(route, path, session, body, "10.45.0.1"))).toEqual([429, expect.stringMatching(/Try again in \d+ minutes?\. One more wrong code signs you out\.$/)]);
   });
 
   // A key that's missing (#886) is nobody's guessing.

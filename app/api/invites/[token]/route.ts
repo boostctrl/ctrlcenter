@@ -10,6 +10,7 @@ import { consumeInvite, findInvite } from "@/lib/invites";
 import { revokeSessions } from "@/lib/sessions";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { notifySecurityEvent } from "@/lib/security-alerts";
+import { tooMany } from "@/lib/too-many";
 
 type Params = { params: Promise<{ token: string }> };
 
@@ -37,10 +38,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const throttleKey = clientKey(request, "invite");
   const limited = rateLimit(throttleKey, MAX_ATTEMPTS, WINDOW_MS, { escalate: true });
   if (!limited.allowed) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } }
-    );
+    return tooMany(limited.retryAfterSeconds);
   }
   const { token } = await params;
   const pending = await findInvite(token);

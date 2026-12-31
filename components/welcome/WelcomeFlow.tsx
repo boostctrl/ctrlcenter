@@ -273,7 +273,7 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) {
-      setError(res ? await apiErrorMessage(res, "Couldn't change the password.") : "Couldn't reach CtrlCenter. Check the connection and try again.");
+      setError(res ? apiErrorMessage(await res.json().catch(() => null), "Couldn't change the password.") : "Couldn't reach CtrlCenter. Check the connection and try again.");
       return;
     }
     setCurrent("");

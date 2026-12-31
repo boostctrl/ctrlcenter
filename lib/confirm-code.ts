@@ -15,6 +15,11 @@ import { revokeSession } from "./sessions";
 
 export type CodeCheck = { ok: true } | { ok: false; missing: boolean; response: NextResponse };
 
+// What there is left before that, once it's close: with each wrong code, and
+// with a wait for the client's own throttle, after which it would be forgotten.
+export const lastCodes = (left: number): string | undefined =>
+  left > 3 || left < 1 ? undefined : `${left === 1 ? "One more wrong code signs" : `${left} more wrong codes sign`} you out.`;
+
 // `account` has its second factor on. The caller charges the client's own
 // throttle first, and gives it back for a right code and for none (`missing`:
 // the form's first step, not a guess).
@@ -45,7 +50,6 @@ export async function checkOwnCode(request: NextRequest, { account, session }: P
   }
   // One seen a moment ago is refused too, and nothing on the screen said so.
   const wrong = wrongCodeMessage(account, "That code didn't match, or was used already. Enter the one your app shows next.");
-  const left = tries.remaining;
-  const last = unreadable || left > 3 ? "" : ` ${left === 1 ? "One more wrong code signs" : `${left} more wrong codes sign`} you out.`;
-  return refuse(wrong + last, 401);
+  const last = unreadable ? null : lastCodes(tries.remaining);
+  return refuse(last ? `${wrong} ${last}` : wrong, 401);
 }

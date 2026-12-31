@@ -7,6 +7,7 @@ import { hashRecoveryCodes } from "@/lib/recovery-codes";
 import { totpActivateSchema } from "@/lib/schema";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { revokeSessions } from "@/lib/sessions";
+import { tooMany } from "@/lib/too-many";
 
 // Admin-only. Confirms a pending TOTP secret with a live code, then activates
 // 2FA and returns freshly generated recovery codes — shown to the admin once,
@@ -24,10 +25,7 @@ export async function POST(request: NextRequest) {
   pruneRateLimit();
   const limited = rateLimit(clientKey(request, "2fa"), MAX_ATTEMPTS, WINDOW_MS);
   if (!limited.allowed) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } }
-    );
+    return tooMany(limited.retryAfterSeconds);
   }
   const parsed = totpActivateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

@@ -54,6 +54,7 @@ export const PER_SESSION_CODE_ATTEMPTS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sessionCodesKey = (session: string) => `confirm:codes:${session}`;
 export const chargeSessionCode = (session: string): RateLimitResult => rateLimit(sessionCodesKey(session), PER_SESSION_CODE_ATTEMPTS, DAY_MS);
+export const sessionCodesLeft = (session: string): number => peekRateLimit(sessionCodesKey(session), PER_SESSION_CODE_ATTEMPTS).remaining;
 export const refundSessionCode = (session: string): void => refundRateLimit(sessionCodesKey(session));
 
 // Seconds until code checks resume; 0 while they're running.

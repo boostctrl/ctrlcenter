@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { requireRecentAuth } from "@/lib/reauth";
 import { disableTotp } from "@/lib/config";
-import { checkOwnCode } from "@/lib/confirm-code";
+import { checkOwnCode, lastCodes } from "@/lib/confirm-code";
 import { clientKey, pruneRateLimit, rateLimit, refundRateLimit } from "@/lib/rate-limit";
-import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS } from "@/lib/login-throttle";
+import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, sessionCodesLeft } from "@/lib/login-throttle";
 import { totpDisableSchema } from "@/lib/schema";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { notifySecurityEvent } from "@/lib/security-alerts";
+import { tooMany } from "@/lib/too-many";
 
 // Admin-only. Turning 2FA off requires a current authenticator code (or a
 // recovery code), like changing the password requires the current one — so a
@@ -49,10 +50,7 @@ export async function POST(request: NextRequest) {
   const throttleKey = clientKey(request, "reauth");
   const limited = rateLimit(throttleKey, PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, { escalate: true });
   if (!limited.allowed) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } }
-    );
+    return tooMany(limited.retryAfterSeconds, { note: lastCodes(sessionCodesLeft(viewer.session.id)) });
   }
   const checked = await checkOwnCode(request, viewer, parsed.data.code);
   if (!checked.ok) {

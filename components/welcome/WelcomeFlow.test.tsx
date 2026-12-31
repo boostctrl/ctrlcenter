@@ -90,15 +90,21 @@ describe("the welcome (#644)", () => {
     // when the welcome opens again after it (#1062).
     expect(stepLine()).toBe("Welcome, Sam · Before you start");
     expect(screen.queryByRole("button", { name: /Skip/ })).toBeNull();
-    await user.type(screen.getByLabelText("The password you were given"), "given-password-1");
+    await user.type(screen.getByLabelText("The password you were given"), "given-password");
     await user.type(screen.getByLabelText("Your new password"), "my-own-password-1");
+    await user.type(screen.getByLabelText("Your new password again"), "my-own-password-1");
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    // The server's words, where any refusal read "Couldn't change the password".
+    await screen.findByText("Current password is incorrect");
+    await user.type(screen.getByLabelText("The password you were given"), "-1");
+    await user.clear(screen.getByLabelText("Your new password again"));
     await user.type(screen.getByLabelText("Your new password again"), "my-own-password-2");
     await user.click(screen.getByRole("button", { name: "Save and continue" }));
     screen.getByText("The two new passwords don't match.");
     await user.clear(screen.getByLabelText("Your new password again"));
     await user.type(screen.getByLabelText("Your new password again"), "my-own-password-1");
     await user.click(screen.getByRole("button", { name: "Save and continue" }));
-    expect(sent.find((s) => s.url === "/api/password")?.body).toEqual({ current: "given-password-1", next: "my-own-password-1" });
+    expect(sent.findLast((s) => s.url === "/api/password")?.body).toEqual({ current: "given-password-1", next: "my-own-password-1" });
     expect(heading()).toBe("Pick a look");
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
     expect(stepLine()).toBe("Welcome, Sam · Step 1 of 2");

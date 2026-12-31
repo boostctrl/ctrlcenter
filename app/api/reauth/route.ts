@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { readConfigInternal } from "@/lib/config";
-import { checkOwnCode } from "@/lib/confirm-code";
+import { checkOwnCode, lastCodes } from "@/lib/confirm-code";
 import { verifyCredentials } from "@/lib/credentials";
 import { clientKey, pruneRateLimit, rateLimit, refundRateLimit } from "@/lib/rate-limit";
-import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS } from "@/lib/login-throttle";
+import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, sessionCodesLeft } from "@/lib/login-throttle";
 import { markReauth } from "@/lib/sessions";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { refuseWrongPassword } from "@/lib/wrong-password";
+import { tooMany } from "@/lib/too-many";
 
 // Step-up confirmation (#366): someone signed in re-proves the password, or
 // with an authenticator on, its code (#915), so the sensitive routes behind
@@ -29,10 +30,7 @@ export async function POST(request: NextRequest) {
   const throttleKey = clientKey(request, "reauth");
   const limited = rateLimit(throttleKey, PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, { escalate: true });
   if (!limited.allowed) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } }
-    );
+    return tooMany(limited.retryAfterSeconds, { note: account.totp.enabled ? lastCodes(sessionCodesLeft(viewer.session.id)) : undefined });
   }
   const body = await request.json().catch(() => null);
   if (account.totp.enabled) {

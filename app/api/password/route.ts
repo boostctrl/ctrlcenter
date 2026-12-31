@@ -18,6 +18,7 @@ import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS } from "@/lib/login-throttle";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { refuseWrongPassword } from "@/lib/wrong-password";
 import { notifySecurityEvent } from "@/lib/security-alerts";
+import { tooMany } from "@/lib/too-many";
 
 // Admin-only (gated by the proxy matcher and re-checked here). Changing the
 // password still requires the current one as defense-in-depth, even with a
@@ -52,10 +53,7 @@ export async function POST(request: NextRequest) {
   const throttleKey = clientKey(request, "reauth");
   const limited = rateLimit(throttleKey, PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, { escalate: true });
   if (!limited.allowed) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } }
-    );
+    return tooMany(limited.retryAfterSeconds);
   }
   // The viewer's own account (#423): its stored password, else, for the
   // founding admin, ADMIN_PASSWORD.

@@ -16,6 +16,7 @@ import {
 import { isSameOriginRequest } from "@/lib/api-auth";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { ACCOUNT_LOCKED, CODES_LOCKED, notifySecurityEvent } from "@/lib/security-alerts";
+import { tooMany } from "@/lib/too-many";
 
 // Allow a small burst of attempts per client, then lock that source out for the
 // window — the primary gate, checked before any password hashing. The shared
@@ -46,13 +47,7 @@ export async function POST(request: NextRequest) {
       setTimeout(() => lockedKeys.delete(throttleKey), WINDOW_MS).unref?.();
       notifySecurityEvent(await recordSecurityEvent("signin.locked", eventMeta(request)));
     }
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(perClient.retryAfterSeconds) },
-      }
-    );
+    return tooMany(perClient.retryAfterSeconds);
   }
 
   const body = await request.json().catch(() => null);
@@ -81,10 +76,7 @@ export async function POST(request: NextRequest) {
   if (sentCode && account?.totp.enabled) {
     const paused = codeChecksPausedFor();
     if (paused > 0) {
-      return NextResponse.json(
-        { error: "Too many wrong codes. Try again later.", totpRequired: true },
-        { status: 429, headers: { "Retry-After": String(paused) } }
-      );
+      return tooMany(paused, { what: "wrong codes", totpRequired: true });
     }
   }
   // The password, and the code when the second factor is on (#198), through
@@ -108,10 +100,7 @@ export async function POST(request: NextRequest) {
       notifySecurityEvent(await recordSecurityEvent("signin.locked", meta, ACCOUNT_LOCKED));
     }
     if (forAccount && !forAccount.allowed) {
-      return NextResponse.json(
-        { error: "Too many attempts. Try again later." },
-        { status: 429, headers: { "Retry-After": String(forAccount.retryAfterSeconds) } }
-      );
+      return tooMany(forAccount.retryAfterSeconds);
     }
     // Charge the shared wrong-password budget only here — a correct password
     // never reaches this branch, so the budget can't be used to deny the
@@ -120,13 +109,7 @@ export async function POST(request: NextRequest) {
     // regardless of source (#158).
     const global = chargeWrongPassword();
     if (!global.allowed) {
-      return NextResponse.json(
-        { error: "Too many attempts. Try again later." },
-        {
-          status: 429,
-          headers: { "Retry-After": String(global.retryAfterSeconds) },
-        }
-      );
+      return tooMany(global.retryAfterSeconds);
     }
     return NextResponse.json({ error: "Wrong username or password" }, { status: 401 });
   }
