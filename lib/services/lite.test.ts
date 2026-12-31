@@ -305,6 +305,16 @@ describe("auth styles", () => {
   });
 });
 
+describe("Test connection, with what's behind the service out", () => {
+  it("says that PeaNUT answers and its UPS server doesn't", async () => {
+    const cfg = { type: "peanut", url: "http://peanut.lan:8080", username: "admin", password: "pw", apiKey: "", insecureTls: false } as unknown as LiteConfig;
+    answer = (call) => (call.url.endsWith("/info") ? ok({ name: "peanut", version: "6.5.0" }) : new Response(null, { status: 500 }));
+    expect(await probeLite("peanut", cfg)).toEqual({ ok: false, error: expect.stringMatching(/^PeaNUT answers, but can't reach your UPS server: /) });
+    answer = () => new Response(null, { status: 500 });
+    expect(await probeLite("peanut", cfg)).toEqual({ ok: false, error: "HTTP 500" });
+  });
+});
+
 describe("requests", () => {
   it("joins paths to the saved address, or to its origin with the page's name", () => {
     expect(requestUrl("http://k.lan:3001/status/home/", "/api/status-page/heartbeat/{slug}", true, { slugAfter: "status" })).toBe(
@@ -336,6 +346,40 @@ describe("requests", () => {
     expect((await run(d)).fields.map((f) => f.value)).toEqual(["1", null]);
     answer = () => new Response("", { status: 500 });
     await expect(run(d)).rejects.toThrow("HTTP 500");
+  });
+
+  // #1503: PeaNUT with Network UPS Tools out, as 6.5.0 answered then.
+  it("tells what's behind a service being out from the service itself", async () => {
+    const d = def({
+      requests: { main: { path: "/api/list", out: "It answers, but can't reach its server" }, info: { path: "/api/info", optional: true } },
+      probe: { from: "main", expect: "$[0].n", version: "$.v", versionFrom: "info" },
+      fields: [{ label: "N", from: "main", path: "$[*].n", reduce: "max" }],
+      health: [
+        { from: "main", path: "$[*]", reduce: "count", where: ".n > 5", test: "> 0", says: "{n} are high" },
+        { from: "main.out", path: "$", test: "> 0", says: "It can't reach its server" },
+      ],
+    });
+    const list = { ok: () => ok([{ n: 9 }]), out: () => new Response(null, { status: 500 }), late: () => Promise.reject(new DOMException("aborted", "AbortError")), refused: () => new Response("", { status: 401 }), gone: () => new Response("", { status: 404 }) };
+    const with_ = (how: keyof typeof list, info: () => Response = () => ok({ v: "6.5.0" })) => (answer = (call) => (call.url.endsWith("/info") ? info() : list[how]()) as Response);
+
+    with_("ok");
+    expect((await run(d)).trouble.map((t) => t.rule)).toEqual([0]);
+    for (const how of ["out", "late"] as const) {
+      with_(how);
+      // By an address, so that no name is looked up after the wait.
+      const read = await run(d, { ...cfg, url: "http://127.0.0.1:8080" });
+      expect([read.fields[0].value, read.trouble.map((t) => t.text), read.version], how).toEqual([null, ["It can't reach its server"], "6.5.0"]);
+      // Whether some are high isn't known now, so it isn't over.
+      expect(read.unread, how).toEqual([0]);
+    }
+    // The service itself: out too, or turning it away.
+    with_("out", () => new Response("", { status: 502 }));
+    await expect(run(d)).rejects.toThrow("HTTP 500");
+    with_("refused");
+    await expect(run(d)).rejects.toThrow("Sign-in refused");
+    with_("gone");
+    await expect(run(d)).rejects.toThrow("HTTP 404");
+    expect(liteDefinitionSchema.safeParse({ ...d, probe: { from: "main", expect: "$[0].n" } }).success).toBe(false);
   });
 
   // #1131's try-out: JSON from something else at the address read as

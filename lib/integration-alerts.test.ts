@@ -1646,6 +1646,22 @@ describe("checkIntegrationAlerts, the other types", () => {
       expect(await events()).toMatchObject([{ type: "cleared", quiet: "outages" }]);
     });
 
+    // #1503: the computer that runs Network UPS Tools shuts down in a cut.
+    it("isn't said to be over because PeaNUT can't reach the UPS server any more", async () => {
+      const read = (n: number, replies: Record<string, unknown>) => checkIntegrationAlerts(site, [entry("ups", "peanut", n * MIN + 1, mapLiteSnapshot(LITE_CATALOG.peanut, replies))], n * MIN + 1);
+      await at(0, { ups: { status: "OL" } });
+      await at(1, { ups: { status: "OB DISCHRG" } });
+      expect(await events()).toMatchObject([{ type: "warning", quiet: "outages" }]);
+      const out = { info: { version: "6.5.0" }, "devices.out": 1 };
+      for (const n of [2, 3]) await read(n, out);
+      for (const n of [4, 5]) await read(n, out);
+      expect((await events()).map((e) => [e.type, e.detail])).toEqual([["warning", "PeaNUT can't reach your UPS server"]]);
+      await at(6, { ups: { status: "OL CHRG" } });
+      const over = await events();
+      expect(over.every((e) => e.type === "cleared")).toBe(true);
+      expect(over.map((e) => e.detail).join(" ")).toMatch(/ups was on battery/);
+    });
+
     it("leaves the others to a second reading, the time set and quiet hours, in a message of their own", async () => {
       const old = { office: { status: "OL RB" }, rack: { status: "OL" } };
       await at(0, old);

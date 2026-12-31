@@ -57,9 +57,10 @@ export function readPaths(def: LiteDefinition, replies: Record<string, unknown>)
 }
 
 // The readings a definition's requests must answer: a request marked
-// optional may have answered nothing, and its fields with it.
+// optional may have answered nothing, and its fields with it. Whether what's
+// behind one is out (`<request>.out`) isn't in a reply.
 export const owed = (def: LiteDefinition, replies: Record<string, unknown>, r: PathReading) =>
-  !def.requests[r.from]?.optional || replies[r.from] !== undefined;
+  !r.from.endsWith(".out") && (!def.requests[r.from]?.optional || replies[r.from] !== undefined);
 
 // Nor is what else says whose machine it was made on: the address Deluge finds
 // it has on the internet, and the hardware Netdata lists.

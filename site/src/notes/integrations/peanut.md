@@ -10,6 +10,10 @@ It only reads. Shutting your computers down as the battery runs out is Network U
 
 The battery shown is the emptiest one, the load the heaviest and the time the shortest, and an admin is told whose each is, by the name it has in Network UPS Tools. While any of them is on battery, all three are of those that are. A problem says how many it's true of, and tells an admin which. One that's switched off or doesn't answer has no figures, so they're the others', and it's said that it is.
 
+## When Network UPS Tools is out
+
+PeaNUT only passes on what Network UPS Tools says. While that can't be reached, its card says so and shows no figures, and the alert goes out once it has lasted the time you set. Word of a power cut stays as it was: the computer that runs Network UPS Tools may have shut down in it, so CtrlCenter doesn't say that the power is back until a UPS does.
+
 ## How it was checked
 
 There was no UPS to plug in, so the PeaNUT it was checked against read four sample ones from Network UPS Tools' own simulator: one on mains, one on a battery that's nearly empty, one whose battery needs replacing and one that doesn't answer. How soon a real one says that the power went depends on its driver.

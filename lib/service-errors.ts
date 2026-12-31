@@ -36,8 +36,8 @@ export type ServiceTrouble = "unreachable" | "refused" | "other";
 export const answeredWrong = (error: string): boolean => /^HTTP \d{3}$/.test(error) || error === NOT_JSON;
 
 // An answer that may be another in a minute: it's asked too often, or it, or
-// a proxy in front of it, is down for now.
-const PASSING = /\bHTTP (429|5\d\d)$|^NPM is turning sign-ins away /;
+// a proxy in front of it, is down for now, or what's behind it is (#1503).
+const PASSING = /\bHTTP (429|5\d\d)$|^NPM is turning sign-ins away |^[^,:]+ answers, but can't reach /;
 // What isn't an answer: a check that couldn't be made, or that wants
 // something the form hasn't given it.
 const UNASKED = /^(No URL set|Probe failed|Set |Add |A variable is read only )| set: give CtrlCenter's container /;

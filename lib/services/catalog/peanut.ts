@@ -3,7 +3,10 @@
 // emptiest battery, the heaviest load and the one that would run out first, in
 // a cut of those on battery. A UPS's status is several words ("OB DISCHRG LB"):
 // on battery, low, a battery to replace. One it can't read stays in the list
-// with a status that says so, and none of the figures.
+// with a status that says so, and none of the figures. With NUT itself out,
+// PeaNUT answers its list with an empty HTTP 500, or not for 8 to 20 seconds
+// where NUT's machine is gone (6.5.0, tried on December 31), and says its own
+// version all the while.
 import { defineLite, type LiteDefinitionInput } from "./schema";
 
 type Rule = NonNullable<LiteDefinitionInput["health"]>[number];
@@ -42,7 +45,7 @@ export const peanut = defineLite({
   auth: { type: "basic" },
   requests: {
     // `meta` adds each one's name in NUT.
-    devices: { path: "/api/v1/devices?meta=true" },
+    devices: { path: "/api/v1/devices?meta=true", out: "PeaNUT answers, but can't reach your UPS server: check that Network UPS Tools is running, and the address PeaNUT has for it" },
     info: { path: "/api/v1/info", optional: true },
   },
   probe: { from: "devices", expect: '$[0]["ups.status"]', emptyList: true, version: "$.version", versionFrom: "info" },
@@ -111,5 +114,7 @@ export const peanut = defineLite({
     },
     { ...UPS, where: '["ups.status"] has "OFF"', test: "> 0", says: "{n} {UPS is|UPSes are} switched off", well: "No UPS is switched off", any: "a UPS is switched off", warn: true },
     { ...UPS, where: '["ups.status"] has "RB"', test: "> 0", says: "{n} {UPS needs|UPSes need} a new battery", well: "No UPS needs a new battery", any: "a UPS needs a new battery", warn: true },
+    { ...UPS, where: '["ups.status"] has "OVER"', test: "> 0", says: "{n} {UPS is|UPSes are} overloaded", well: "No UPS is overloaded", any: "a UPS is overloaded" },
+    { from: "devices.out", path: "$", test: "> 0", says: "PeaNUT can't reach your UPS server", well: "PeaNUT reaches your UPS server", any: "PeaNUT can't reach your UPS server" },
   ],
 });

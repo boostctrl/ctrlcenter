@@ -31,6 +31,8 @@ describe("the catalogue, checked against the real services", () => {
     expect(r.date).toMatch(/^\d{4}-\d\d-\d\d$/);
     const def = LITE_CATALOG[r.service as LiteServiceId];
     for (const name of new Set([...def.fields, ...def.health].map((m) => m.from))) {
+      // Whether what's behind it is out, which is no reply.
+      if (name.endsWith(".out")) continue;
       if (!def.requests[name].optional) expect(r.replies[name], `${name} isn't in the recording`).not.toBeUndefined();
     }
     // Every path's fixed part is still where the real service put it, and

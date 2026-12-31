@@ -98,6 +98,13 @@ const request = z.object({
   // Read only when a field or rule needs it, and a failure of an optional
   // request leaves its fields empty instead of failing the tile.
   optional: z.boolean().default(false),
+  // What it answers comes from something behind the service, which can be out
+  // while the service itself is there (PeaNUT's UPS server, #1503): a failure
+  // of the server's own, or no answer in time, while the probe's `versionFrom`
+  // answers. The reading stands then, with nothing of this request in it, and
+  // a health rule reads whether it's so as `<request>.out`, 1 or 0. The words
+  // are Test connection's.
+  out: z.string().min(1).max(200).optional(),
   // What the reply is: JSON, read with paths, or Prometheus's text format
   // (a /metrics endpoint, #818), read with metric selectors.
   format: z.enum(["json", "prometheus"]).default("json"),
@@ -108,6 +115,9 @@ const request = z.object({
   // `indexerId`), rather than under it.
   named: z.object({ at: jsonPath, by: z.string().min(1).optional(), from: z.string().min(1), path: jsonPath, id: z.string().min(1), name: z.string().min(1) }).optional(),
 });
+
+// What a rule reads whether that's so from (the request's `out`).
+export const outOf = (request: string): string => `${request}.out`;
 
 // What reads a value from a reply: the request it comes from, the path (or
 // paths, the first that reaches anything: a reply whose shape changed
@@ -462,7 +472,7 @@ export const liteDefinitionSchema = z
     // for the Streams page, #1116).
     fields: z.array(field).min(1).max(5),
     playing: playing.optional(),
-    health: z.array(health).max(5).default([]),
+    health: z.array(health).max(7).default([]),
     noted: z.array(noted).max(2).default([]),
     listed: listed.optional(),
     // How many minutes a problem lasts before its alert, where a reading can
@@ -473,7 +483,10 @@ export const liteDefinitionSchema = z
     alertAfter: z.number().int().min(1).max(1440).optional(),
   })
   .superRefine((d, ctx) => {
-    const names = new Set(Object.keys(d.requests));
+    const names = new Set(Object.entries(d.requests).flatMap(([name, r]) => (r.out === undefined ? [name] : [name, outOf(name)])));
+    if (Object.values(d.requests).some((r) => r.out !== undefined) && d.probe.versionFrom === undefined) {
+      ctx.addIssue({ code: "custom", message: "a request that can be out needs a versionFrom that answers without it", path: ["probe", "versionFrom"] });
+    }
     const check = (from: string, path: (string | number)[]) => {
       if (!names.has(from)) ctx.addIssue({ code: "custom", message: `no request named "${from}"`, path });
     };

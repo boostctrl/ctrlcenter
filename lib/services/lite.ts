@@ -13,8 +13,9 @@
 import { createHash } from "node:crypto";
 import { log, hostOf, errorReason } from "../log";
 import { LITE_CATALOG, type LiteServiceId } from "./catalog";
-import { listNames, lowerFirst, sayRule, type LiteDefinition } from "./catalog/schema";
+import { listNames, lowerFirst, outOf, sayRule, type LiteDefinition } from "./catalog/schema";
 import { batteryWords, formatLiteValue, grouped } from "./lite-format";
+import { TIMED_OUT } from "../service-errors";
 import { globalSingleton } from "../singleton";
 import {
   ServiceError,
@@ -302,7 +303,9 @@ function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Pic
 // (Prowlarr's failing indexers). As it was where the other didn't answer.
 function withNames(def: LiteDefinition, replies: Record<string, unknown>): Record<string, unknown> {
   const out = { ...replies };
-  for (const [request, { named }] of Object.entries(def.requests)) {
+  for (const [request, { named, out: words }] of Object.entries(def.requests)) {
+    // Whether what's behind it is out: a rule reads that beside the replies.
+    if (words !== undefined && answered({ from: request }, replies)) out[outOf(request)] = 0;
     if (!named) continue;
     const at = parseLitePath(named.at);
     const list = parseLitePath(named.path);
@@ -1195,11 +1198,16 @@ async function readAll(type: LiteServiceId, def: LiteDefinition, cfg: LiteConfig
   const holder = sharedHolder(type, def, cfg);
   // A session is opened before the requests fan out, so they share it.
   if (!holder.current()) await holder.renew(undefined);
+  const outs = new Map<string, unknown>();
   const results = await Promise.all(
     names.map(async (name) => {
       try {
         return [name, await fetchRequest(def, cfg, name, holder)] as const;
       } catch (e) {
+        if (def.requests[name].out !== undefined && saysOut(e)) {
+          outs.set(name, e);
+          return [name, undefined] as const;
+        }
         if (!def.requests[name].optional) throw e;
         log.debug("lite integration optional read failed", { type, request: name, host: hostOf(cfg.url), reason: errorReason(e) });
         return [name, undefined] as const;
@@ -1207,9 +1215,20 @@ async function readAll(type: LiteServiceId, def: LiteDefinition, cfg: LiteConfig
     })
   );
   const replies = Object.fromEntries(results);
-  if (!isIts(def, replies[def.probe.from])) throw new ServiceError(notThis(def));
+  // The service itself is out, unless it says its version meanwhile.
+  for (const [name, e] of outs) {
+    if (!isThere(def, replies)) throw e;
+    replies[outOf(name)] = 1;
+  }
+  if (!outs.has(def.probe.from) && !isIts(def, replies[def.probe.from])) throw new ServiceError(notThis(def));
   return replies;
 }
+
+// Whether a request failed as it does with what's behind the service out (its
+// `out`): an error of the server's own, or no answer in time. Not a refusal,
+// nor a page that isn't there, which are the service's.
+const saysOut = (e: unknown): boolean => e instanceof ServiceError && (e.message === TIMED_OUT || /^HTTP 5\d\d$/.test(e.message));
+const isThere = (def: LiteDefinition, replies: Record<string, unknown>): boolean => def.probe.versionFrom !== undefined && versionOf(def, replies[def.probe.versionFrom]) !== null;
 
 // What the service answered to each request, its page's included, before the
 // fields read it: what scripts/real-service.mjs records from a real one.
@@ -1250,7 +1269,13 @@ export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<P
   let caution: string | undefined;
   try {
     const result = await runProbe(type, async () => {
-      const data = await fetchRequest(def, cfg, def.probe.from, holder);
+      const { out } = def.requests[def.probe.from];
+      const data = await fetchRequest(def, cfg, def.probe.from, holder).catch(async (e: unknown) => {
+        const from = def.probe.versionFrom;
+        if (out === undefined || from === undefined || !saysOut(e)) throw e;
+        const info = await fetchRequest(def, cfg, from, holder).catch(() => undefined);
+        throw isThere(def, { [from]: info }) ? new ServiceError(out) : e;
+      });
       if (!isIts(def, data)) {
         throw new ServiceError(notThis(def) + foundInstead(type, def, data));
       }
