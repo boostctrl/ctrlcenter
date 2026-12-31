@@ -1014,7 +1014,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   dragProps={editing ? {} : drag.row(index)}
                   gripProps={editing ? null : drag.grip(index)}
                   // Those of a section in under its title.
-                  indicator={`${drag.line(index)} ${drag.from === index ? "opacity-50" : ""} ${w.area ? "@[30rem]:ml-4" : ""}`}
+                  indicator={`${drag.line(index)} ${drag.from === index ? "opacity-50" : ""} ${w.area ? "ml-6" : ""}`}
                   onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
                   onShown={(on) => setShown(w, on)}
                   actions={[
@@ -1101,7 +1101,9 @@ function WidgetRow({
       {...dragProps}
       className={`flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-fg/[0.04] ${indicator}`}
     >
-      <span className={`flex w-5 shrink-0 justify-center ${gripProps ? "" : "invisible"}`}>
+      {/* No room for the grip on a phone, which has none: with it, a row after
+          a section was in as far as the section's own. */}
+      <span className={`flex w-5 shrink-0 justify-center max-sm:hidden ${gripProps ? "" : "invisible"}`}>
         <DragGrip {...(gripProps ?? {})} />
       </span>
       <div className="relative flex min-w-0 flex-1 items-center gap-3 py-1">

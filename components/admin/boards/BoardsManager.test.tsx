@@ -175,6 +175,15 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect(from("greeting", heading, "top")).toEqual(["greeting s favorites apps notes", "favorites apps"]);
   });
 
+  // On a phone every row was in as far, with the grip's room and no grip, so
+  // one after a section looked part of it.
+  it("has a section's rows in under its title at every width, and no others", () => {
+    mount(undefined, undefined, inSection());
+    const classes = (id: string) => rowOf(id).className.split(/\s+/);
+    expect(blocks().filter((id) => classes(id!).includes("ml-6"))).toEqual(["favorites", "apps"]);
+    for (const id of rows()) expect(rowOf(id!).firstElementChild!.className.split(/\s+/)).toContain("max-sm:hidden");
+  });
+
   it("has somewhere to let go of a row after a section that's last", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 0, height: 40 } as DOMRect);
     mount(undefined, undefined, inSection(["apps", "notes"]));
