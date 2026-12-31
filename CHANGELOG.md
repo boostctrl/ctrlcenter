@@ -50,9 +50,9 @@ here.
 - **A video among the stories is marked** (#1501), in Reading and on a feed card, where its feed says it's one.
 - ***Test feed* says where a feed's stories open** (#1501): here, in Reading, when the feed carries their text, or on their own site when it sends summaries.
 - **New recovery codes for two-factor** (#915): *My account → Sign-in* says how many are left, and makes ten new ones in their place once you've confirmed it's you. Security channels are told.
-- **The Status page says what's wrong inside an app that answers**, such as "1 download stuck", as its card on a board does and for the same people. It had the app as working, with no more than that.
-- **What's down says what it's for.** The Status page and the wall screen say *Old NAS (Backups) is down*, with the app's subtitle, where one app is down and there's room.
-- **Turn the wall screen's pages yourself.** Swipe across the ambient view, or tap its dots: a list or the favorites turn to more of themselves, anywhere else to the next panels, and it's held for two minutes. The shopping list could be over a minute away.
+- **The Status page says what's wrong inside an app that answers** (#1535), such as "1 download stuck", as its card on a board does and for the same people. It had the app as working, with no more than that.
+- **What's down says what it's for** (#1535). The Status page and the wall screen say *Old NAS (Backups) is down*, with the app's subtitle, where one app is down and there's room.
+- **Turn the wall screen's pages yourself** (#1534). Swipe across the ambient view, or tap its dots: a list or the favorites turn to more of themselves, anywhere else to the next panels, and it's held for two minutes. The shopping list could be over a minute away.
 - **Find a group by its name in the admin search.** One of apps opens *Apps* showing that group, one of bookmarks opens *Bookmarks* at it, and one of accounts opens *Accounts & groups* (#1536).
 - **An Uptime Kuma import says when an alert goes out here.** It waits for as many failures in a row as *Confirmations before down* says (#1536).
 
@@ -90,13 +90,13 @@ here.
 - **Removing a widget in *Boards & widgets* can be undone** (#1527), and so can *Remove all*: *Undo* in the message puts each back on its boards, with its settings and who sees it.
 - **An API card can count a list** (#1518), such as how many products are due: when a path reaches one, *Test* says so, and *Add .length* shows the number in place of the list's JSON. The examples under a value have it, and how to take one item.
 - **Find a service to connect by typing** (#1505) its name, or what it does, such as "dns" or "backup". For one that isn't listed, it offers a card that reads its API, or a form to ask for it. The search takes a service's name too.
-- **The Help leaves an admin's passages out of *Your account*** for everyone else: API tokens, an assistant over MCP, and what an admin confirms with a password. A member's page is about their own sign-in.
-- **Undo after *Forget the wall screen***: one tap by mistake, beside the way back, and only the address that set it up brought the wall screen back.
+- **The Help leaves an admin's passages out of *Your account*** (#1535) for everyone else: API tokens, an assistant over MCP, and what an admin confirms with a password. A member's page is about their own sign-in.
+- **Undo after *Forget the wall screen*** (#1534): one tap by mistake, beside the way back, and only the address that set it up brought the wall screen back.
 - **Confirm it's you asks for one thing, and says what for** (#915, #960): with two-factor on, a code from your authenticator, not the password and then a code. Turning two-factor off takes one code, where the second was refused. Ten wrong codes in a day sign you out.
-- **Security channels are told of a new passkey, and of an export with secrets**: either is a way back in for whoever did it.
+- **Security channels are told of a new passkey, and of an export with secrets** (#960): either is a way back in for whoever did it.
 - **An admin's status line says when an integration needs fixing** (#916), or hasn't answered for five minutes, on a board and on the Status page, where it said *All systems operational*. Nobody else is told.
-- **The wall screen says how to leave** once it's been touched a few times to no end: hold any corner for three seconds.
-- **Search finds where you sign in**, for a member: *password*, *two-factor*, *recovery codes* or *passkeys*. The file of recovery codes has the account's name in its own.
+- **The wall screen says how to leave** (#1534) once it's been touched a few times to no end: hold any corner for three seconds.
+- **Search finds where you sign in** (#1535), for a member: *password*, *two-factor*, *recovery codes* or *passkeys*. The file of recovery codes has the account's name in its own.
 
 ### Fixed
 
