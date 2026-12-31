@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { renderToString } from "react-dom/server";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TORRENT_SORT_COOKIE } from "@/lib/torrent-sort";
 import type { QbittorrentDetail as QbittorrentDetailData, QbittorrentTorrent } from "@/lib/services/qbittorrent";
@@ -117,7 +117,7 @@ describe("a refused action", () => {
 describe("an action that worked", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("is said in its row, over the list it moves down in, and to a screen reader", async () => {
+  it("is said in its row, over the list, and to a screen reader", async () => {
     const user = userEvent.setup();
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
     mount();
@@ -144,6 +144,35 @@ describe("an action that worked", () => {
     const resume = screen.getByRole("button", { name: "Resume file-0" });
     expect(resume.closest("li")!.textContent).toContain("Paused · ");
     expect(document.activeElement).toBe(resume);
+  });
+
+  // The media persona (#1402): paused on a phone, it went to the foot of the
+  // list, out of sight, and another's Delete was where its Pause had been.
+  it("leaves its row where it was while that says what was done, then puts it in its place", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
+      const three = ["a", "b", "c"].map((n, i) => torrent(n, { hash: n, progress: 0.9 - i / 10 }));
+      const page = (torrents: QbittorrentTorrent[]) => (
+        <MonitorIntegrationContext.Provider value="qbittorrent">
+          <QbittorrentDetail data={{ ...data, torrents }} actionsAllowed />
+        </MonitorIntegrationContext.Provider>
+      );
+      const order = () => screen.getAllByRole("button", { name: /^(Pause|Resume) / }).map((b) => b.getAttribute("aria-label"));
+      const { rerender } = render(page(three));
+      await user.click(screen.getByRole("button", { name: "Pause a" }));
+      await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Paused a"));
+      rerender(page([{ ...three[0], state: "paused" }, three[1], three[2]]));
+      expect(order()).toEqual(["Resume a", "Pause b", "Pause c"]);
+      // Neither the pointer nor the keyboard is in the list any more.
+      await user.hover(document.body);
+      act(() => (document.activeElement as HTMLElement).blur());
+      await act(async () => void vi.advanceTimersByTime(9000));
+      expect(order()).toEqual(["Pause b", "Pause c", "Resume a"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("is said over the list once its torrent has gone from it", async () => {

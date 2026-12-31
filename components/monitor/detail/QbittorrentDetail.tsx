@@ -35,6 +35,7 @@ import {
 import { HistoryCharts } from "../kit/timeline";
 import { useIsPhone } from "@/components/useIsLarge";
 import { useRovingFocus } from "@/components/useRovingFocus";
+import { useHeldRows, useInUse } from "./held-rows";
 
 // qBittorrent's page (#513), on the page kit (#508): transfer speeds and
 // totals, then every torrent with its progress, sortable, with pause,
@@ -340,9 +341,20 @@ export default function QbittorrentDetail({
   // One just acted on stays on show, the keyboard on it: paused, it moves
   // down a list sorted by status, past the end of a long one.
   const listed = all ? sorted : sorted.filter((t, i) => i < SHOWN || t.hash === done?.key || busy.has(t.hash));
+  // In the order it had while it's in use, and as long as one says what was
+  // done to it: paused, that one went to the end of a list by status, off a
+  // phone's screen, and another's Delete was where its Pause had been.
+  const use = useInUse<HTMLDivElement>();
+  const acted = busy.size > 0 || done !== null;
+  const keyed = (t: QbittorrentTorrent) => ({ id: t.hash, name: t.hash, torrent: t });
+  const rows = useHeldRows(
+    listed.map((t) => ({ item: keyed(t), before: [] })),
+    data.torrents.map(keyed),
+    { inUse: use.inUse || acted, pressing: true, picked: JSON.stringify([sortBy, all]), sorted: true }
+  ).filter((r) => !r.gone);
   // A failure is said in the row it was for, or here when that row isn't
   // on show. What an action did is said in both, as one deleted is gone.
-  const failedListed = listed.some((t) => t.hash === failed);
+  const failedListed = rows.some((r) => r.item.id === failed);
   // With one failing or stalled as the page opens, the torrents come before
   // the charts, which it was a screen under (#1475). Not as one starts to: the
   // page would move under the reader.
@@ -384,7 +396,7 @@ export default function QbittorrentDetail({
               })).filter((p) => p.value > 0)}
             />
           </Section>
-          <Section title="By category" description="How much each category holds on disk.">
+          <Section title="By category" description="How large each category's torrents are, once downloaded.">
             <Donut
               label="Size by category"
               center={formatBytes(sizeOf(data.categories))}
@@ -445,23 +457,25 @@ export default function QbittorrentDetail({
       <p role="status" className="sr-only">
         {done?.said}
       </p>
-      {sorted.length > 0 ? (
-        <List>
-          {listed.map((t) => (
-            // By its hash alone: with its place too, one that moved was
-            // drawn anew, and lost the keyboard's place on its button.
-            <TorrentRow
-              key={t.hash}
-              torrent={t}
-              actions={actions}
-              did={t.hash === done?.key ? done.did : undefined}
-              error={t.hash === failed ? actionError : null}
-            />
-          ))}
-        </List>
-      ) : (
-        <EmptyRow>No torrents.</EmptyRow>
-      )}
+      <div {...use.props}>
+        {sorted.length > 0 ? (
+          <List>
+            {rows.map(({ item: { torrent: t } }) => (
+              // By its hash alone: with its place too, one that moved was
+              // drawn anew, and lost the keyboard's place on its button.
+              <TorrentRow
+                key={t.hash}
+                torrent={t}
+                actions={actions}
+                did={t.hash === done?.key ? done.did : undefined}
+                error={t.hash === failed ? actionError : null}
+              />
+            ))}
+          </List>
+        ) : (
+          <EmptyRow>No torrents.</EmptyRow>
+        )}
+      </div>
       {sorted.length > SHOWN && <MoreButton expanded={all} total={sorted.length} of={c.total} onToggle={() => setAll((v) => !v)} />}
     </Section>
   );
