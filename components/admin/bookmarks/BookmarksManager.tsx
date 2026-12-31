@@ -19,6 +19,7 @@ import GroupsCard from "../GroupsCard";
 import type { GroupsState } from "../useGroups";
 import type { ItemsState } from "../useAdminData";
 import IconField from "../IconField";
+import { withOwnIcon } from "../ownIcon";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
@@ -117,7 +118,7 @@ export default function BookmarksManager({
       setBookmarks((prev) => prev.map((b) => (b.id === id ? saved : b)));
     },
     add: async (d) => {
-      const saved = await send("/api/bookmarks", "POST", d);
+      const saved = await send("/api/bookmarks", "POST", await withOwnIcon(d));
       setBookmarks((prev) => [...prev, saved]);
       setPinned(saved.id);
       toast("Bookmark added");
@@ -345,7 +346,12 @@ export default function BookmarksManager({
                   onChange={(url) => set({ ...draft, url })}
                   onBlur={(typed) => set({ ...draft, url: withHttpScheme(typed) })}
                 />
-                <IconField value={draft.icon} onChange={(icon) => set({ ...draft, icon })} name={draft.name} />
+                <IconField
+                  value={draft.icon}
+                  onChange={(icon) => set({ ...draft, icon, iconChosen: true })}
+                  name={draft.name}
+                  own={{ follows: !draft.iconChosen, onFound: (icon) => set((prev) => (prev.iconChosen ? prev : { ...prev, icon })) }}
+                />
               </>
             ),
           },

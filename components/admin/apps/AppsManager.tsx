@@ -18,6 +18,7 @@ import { fetchWithReauth } from "../reauth";
 import { useConfirm } from "../Confirm";
 import { apiErrorMessage } from "../apiError";
 import GroupsCard from "../GroupsCard";
+import { withOwnIcon } from "../ownIcon";
 import type { GroupsState } from "../useGroups";
 import type { ItemsState } from "../useAdminData";
 import InPlaceEditor from "../editor/InPlaceEditor";
@@ -148,7 +149,8 @@ export default function AppsManager({
       // (#895), so it waits for, and fetches, the new one's.
       if (before && checkSignature(before) !== checkSignature(saved)) recheck(id);
     },
-    add: async (d) => {
+    add: async (typed) => {
+      const d = await withOwnIcon(typed);
       const saved = await send("/api/apps", "POST", d);
       setApps((prev) => [...prev, saved]);
       setPinned(saved.id);
@@ -161,7 +163,7 @@ export default function AppsManager({
         // Its editor stays open on the app as stored, so the push URL the
         // server just minted is there to copy (#294).
         toast("Application added. Copy its push URL for your job to call");
-        return { id: saved.id, reopen: { section: "monitoring" } };
+        return { id: saved.id, reopen: { section: "monitoring", draft: { ...d, iconChosen: true } } };
       }
       toast("Application added");
       return { id: saved.id };

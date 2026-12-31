@@ -66,6 +66,7 @@ here.
 - **An integration's name in the search leads to its page** (#1442), with its settings next in the list. *Sonarr API key* still opens those at the key.
 - **An app that's down says so in words** (#1486): *Down*, or *Maintenance*, on its card, in place of what the app is. Your favorites on a phone have the same words, and their dots.
 - **The icon picker finds an icon by its words in any order** (#1418), together or apart: "light bulb" as well as "lightbulb". It shows each icon's whole name, and the likeliest first.
+- **A new app has the icon of its name** (#1370): add one by hand, call it Plex, and it's Plex's, unless you pick another or a letter. A bookmark's is the same. One you already have keeps its letter, and its editor offers the icon.
 
 ### Fixed
 

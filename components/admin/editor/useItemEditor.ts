@@ -75,8 +75,9 @@ export type ItemEditorOptions<D> = {
   // has to outlive the page.
   save: (id: string, draft: D, opts?: { keepalive?: boolean; leaving?: boolean }) => Promise<void>;
   // Add a new item; resolves with its id. `reopen` keeps its editor open on
-  // the item as stored (a push check's address only exists once it is).
-  add: (draft: D) => Promise<{ id: string; reopen?: { section?: string } }>;
+  // the item as stored (a push check's address only exists once it is), from
+  // `draft`, which is what was sent.
+  add: (draft: D) => Promise<{ id: string; reopen?: { section?: string; draft: D } }>;
   // What else on the page has a say before a link leaves it (#1183), asked
   // before the open editor is.
   mayLeave?: LeaveGuard;
@@ -420,7 +421,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       dispatch({ type: "added" });
       flash(added.id);
       if (added.reopen && (!pending || pending.to === "close")) {
-        seed.current = { seed: d, section: added.reopen.section };
+        seed.current = { seed: added.reopen.draft, section: added.reopen.section };
         dispatch({ type: "leave", leave: { to: "open", target: { kind: "item", id: added.id } } });
       } else if (stateRef.current.open === null) {
         after.current = { focusRow: added.id };

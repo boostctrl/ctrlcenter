@@ -12,6 +12,8 @@ export type BookmarkDraft = {
   groupName: string;
   url: string;
   icon: string;
+  // Whether its icon was chosen by hand, as an app's (#1370).
+  iconChosen: boolean;
   private: boolean;
   // Who else sees it while private (#423); null for admins only.
   audience: Audience | null;
@@ -24,6 +26,7 @@ export const blankBookmark = (group = ""): BookmarkDraft => ({
   groupName: group,
   url: "",
   icon: "",
+  iconChosen: false,
   // Every signed-in account, to start (#720).
   ...NEW_ITEM_VISIBILITY,
 });
@@ -34,6 +37,7 @@ export function draftOfBookmark(b: BookmarkItem, groups: Group[]): BookmarkDraft
     groupName: b.group ? groupName(groups, b.group) : "",
     url: b.url,
     icon: b.icon,
+    iconChosen: true,
     ...visibilityOf(b),
   };
 }

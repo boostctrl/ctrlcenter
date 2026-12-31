@@ -85,7 +85,17 @@ function HeardAfter({ d, defaultInterval, confirmations }: { d: AppDraft; defaul
   );
 }
 
-export function AppDetails({ d, set, groups, tags }: PaneProps & { groups: Group[]; tags: string[] }) {
+export function AppDetails({
+  d,
+  set,
+  groups,
+  tags,
+}: Omit<PaneProps, "set"> & {
+  // By a function of the latest draft too: an icon's name comes back late.
+  set: (next: AppDraft | ((prev: AppDraft) => AppDraft), how?: { typing?: boolean }) => void;
+  groups: Group[];
+  tags: string[];
+}) {
   return (
     <>
       <div className="grid gap-4 @[520px]:grid-cols-2">
@@ -105,7 +115,12 @@ export function AppDetails({ d, set, groups, tags }: PaneProps & { groups: Group
           set({ ...d, url: withHttpScheme(typed), checkType: d.methodChosen ? d.checkType : guessCheckType(typed) }, TYPING)
         }
       />
-      <IconField value={d.icon} onChange={(icon) => set({ ...d, icon })} name={d.name} />
+      <IconField
+        value={d.icon}
+        onChange={(icon) => set({ ...d, icon, iconChosen: true })}
+        name={d.name}
+        own={{ follows: !d.iconChosen, onFound: (icon) => set((prev) => (prev.iconChosen ? prev : { ...prev, icon })) }}
+      />
       <div className="grid gap-4 @[520px]:grid-cols-2">
         <GroupField
           optional

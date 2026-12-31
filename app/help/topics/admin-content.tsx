@@ -198,7 +198,9 @@ export function Apps() {
             printer or a router (<Code>mdi-printer</Code>, or{" "}
             <Code>mdi:printer</Code> as Home Assistant writes it).{" "}
             <strong>Browse icons</strong> shows the first set, and a search
-            there finds icons in all three, by its words in any order. The
+            there finds icons in all three, by its words in any order. A new
+            app or bookmark has the icon of its name when a set has one, till
+            you pick another, or <strong>Use a letter instead</strong>. The
             server fetches each icon once
             and keeps a copy in its data folder, so every icon in use keeps
             rendering with no internet at all — only one it hasn&apos;t

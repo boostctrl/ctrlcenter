@@ -43,6 +43,9 @@ export type AppDraft = {
   tags: string;
   url: string;
   icon: string;
+  // Whether its icon was chosen by hand, a letter among them. Until it is, a
+  // new app has the icon of its name (#1370).
+  iconChosen: boolean;
   private: boolean;
   // Who else sees it while private (#423); null for admins only.
   audience: Audience | null;
@@ -92,6 +95,7 @@ export const BLANK_APP: AppDraft = {
   tags: "",
   url: "",
   icon: "",
+  iconChosen: false,
   // Every signed-in account, to start (#720).
   ...NEW_ITEM_VISIBILITY,
   onBoards: true,
@@ -152,6 +156,7 @@ export function draftOfApp(app: AppItem, groups: Group[]): AppDraft {
     tags: app.tags.join(", "),
     url: app.url,
     icon: app.icon,
+    iconChosen: true,
     ...visibilityOf(app),
     onBoards: app.onBoards !== false,
     expectStatus: app.expectStatus ?? "",
@@ -186,6 +191,7 @@ export function draftOfFound(f: FoundService): AppDraft {
     groupName: f.group,
     url: f.url,
     icon: f.icon,
+    iconChosen: f.icon !== "",
     checkType: f.check.type,
     // A port's check was chosen for it, and stays whatever the address says.
     methodChosen: f.check.type === "tcp",

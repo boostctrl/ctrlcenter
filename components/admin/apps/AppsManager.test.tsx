@@ -87,9 +87,18 @@ const editorOf = (name: string) => screen.getByRole("region", { name });
 const rowOf = (name: string) => screen.getByRole("button", { name: `Edit ${name}` }).closest<HTMLElement>("[data-row]")!;
 const puts = () => sent.filter((s) => s.method === "PUT");
 
+// The icons the sets have, by a thing's name, and how the server answers for
+// one (#1370).
+let icons: Record<string, string> = {};
+let iconAnswer: (names: string[]) => Response | Promise<Response>;
+
 let broughtIntoView: string[];
 beforeEach(() => {
   sent = [];
+  // jsdom has no decode(): each icon loads.
+  Object.defineProperty(HTMLImageElement.prototype, "decode", { value: () => Promise.resolve(), configurable: true });
+  icons = {};
+  iconAnswer = (names) => Response.json({ icons: names.map((name) => icons[name] ?? "") });
   integrations = [];
   // jsdom scrolls nothing.
   broughtIntoView = [];
@@ -116,6 +125,7 @@ beforeEach(() => {
       if (url === "/api/status") return Response.json({ checkedAt: 0, results: checked });
       if (method === "GET") return Response.json({});
       const body = init?.body ? JSON.parse(String(init.body)) : {};
+      if (url === "/api/setup/icons") return iconAnswer(body.names);
       sent.push({ url, method, body });
       return respond(url, method, body);
     })
@@ -615,6 +625,102 @@ describe("Apps: adding (#585)", () => {
 });
 
 describe("Apps: the row menu and the list", () => {
+  // #1370: an app added by hand and named Ghost kept a letter, though the sets
+  // have its icon, and nothing offered it once the app was there. Each name is
+  // one test's: what it's told is kept while the page is open.
+  describe("the icon of its name", () => {
+    const adding = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+      mount();
+      await user.click(screen.getByRole("button", { name: "New app" }));
+      const editor = editorOf("New app");
+      await user.type(within(editor).getByRole("textbox", { name: "Name" }), name);
+      await user.type(within(editor).getByRole("textbox", { name: "URL" }), "http://new.example.com");
+      return editor;
+    };
+    const iconIn = (editor: HTMLElement) => within(editor).getByRole<HTMLInputElement>("textbox", { name: /^Icon/ });
+    const add = (user: ReturnType<typeof userEvent.setup>, editor: HTMLElement) => user.click(within(editor).getByRole("button", { name: "Add app" }));
+
+    it("is a new app's, following the name while it's typed", async () => {
+      const user = userEvent.setup();
+      icons = { Ghost: "ghost", Wireshark: "wireshark" };
+      const editor = await adding(user, "Ghost");
+      await waitFor(() => expect(iconIn(editor).value).toBe("ghost"));
+      expect(within(editor).getByText("Ghost's own icon, by its name.").getAttribute("role")).toBe("status");
+      const name = within(editor).getByRole("textbox", { name: "Name" });
+      await user.clear(name);
+      await user.type(name, "Wireshark");
+      await waitFor(() => expect(iconIn(editor).value).toBe("wireshark"));
+      await user.type(name, "ing");
+      await waitFor(() => expect(iconIn(editor).value).toBe(""));
+      await add(user, editor);
+      await waitFor(() => expect(sent[0]?.body).toMatchObject({ name: "Wiresharking", icon: "" }));
+    });
+
+    it("is there when it's added before the name was looked up", async () => {
+      const user = userEvent.setup();
+      let answer = () => {};
+      iconAnswer = (names) => new Promise((resolve) => (answer = () => resolve(Response.json({ icons: names.map(() => "organizr") }))));
+      const editor = await adding(user, "Organizr");
+      await add(user, editor);
+      expect(sent).toEqual([]);
+      answer();
+      await waitFor(() => expect(sent[0]?.body).toMatchObject({ name: "Organizr", icon: "organizr" }));
+    });
+
+    it("isn't waited for long", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      iconAnswer = () => new Promise(() => {});
+      await add(user, await adding(user, "Far away"));
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(sent[0]?.body).toMatchObject({ name: "Far away", icon: "" });
+    });
+
+    it("gives way to a letter that was chosen, and to an icon that was", async () => {
+      const user = userEvent.setup();
+      icons = { "Code Server": "code-server", "Code Server 2": "code-server", Drone: "drone" };
+      const editor = await adding(user, "Code Server");
+      const letter = await within(editor).findByRole("button", { name: "Use a letter instead" });
+      await user.click(letter);
+      expect(iconIn(editor).value).toBe("");
+      // The same button puts it back, so the keyboard is still on it.
+      expect(document.activeElement).toBe(within(editor).getByRole("button", { name: "Use Code Server's icon" }));
+      await user.type(within(editor).getByRole("textbox", { name: "Name" }), " 2");
+      await within(editor).findByRole("button", { name: "Use Code Server 2's icon" });
+      await add(user, editor);
+      await waitFor(() => expect(sent[0]?.body).toMatchObject({ name: "Code Server 2", icon: "" }));
+    });
+
+    it("isn't put on an app already there: its editor offers it, renamed or not", async () => {
+      const user = userEvent.setup();
+      icons = { Plex: "plex" };
+      mount();
+      await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+      const editor = editorOf("Edit Plex");
+      const offer = await within(editor).findByRole("button", { name: "Use Plex's icon" });
+      expect(iconIn(editor).value).toBe("");
+      expect(sent).toEqual([]);
+      await user.click(offer);
+      await waitFor(() => expect(puts().at(-1)?.body).toMatchObject({ icon: "plex" }), { timeout: 3000 });
+    });
+
+    // Its editor stays open, on what was typed: a change there took the icon
+    // off again.
+    it("stays on a push app, whose editor is open still once it's added", async () => {
+      const user = userEvent.setup();
+      let answer = () => {};
+      iconAnswer = (names) => new Promise((resolve) => (answer = () => resolve(Response.json({ icons: names.map(() => "duplicati") }))));
+      const editor = await adding(user, "Duplicati");
+      await user.click(within(editor).getByRole("tab", { name: /^Monitoring/ }));
+      await user.selectOptions(within(editor).getByLabelText(/^Check method/), "push");
+      await add(user, editor);
+      answer();
+      const open = await screen.findByRole("region", { name: "Edit Duplicati" });
+      await user.click(within(open).getByRole("tab", { name: /^Details/ }));
+      expect(iconIn(open).value).toBe("duplicati");
+    });
+  });
+
   it("moves a row to the top or the end without a drag", async () => {
     const user = userEvent.setup();
     respond = () => Response.json({ ok: true });

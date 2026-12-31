@@ -52,6 +52,8 @@ const outline = () =>
 
 beforeEach(() => {
   sent = [];
+  // jsdom has no decode(): each icon loads.
+  Object.defineProperty(HTMLImageElement.prototype, "decode", { value: () => Promise.resolve(), configurable: true });
   window.history.replaceState(null, "", "/admin/bookmarks");
   vi.stubGlobal(
     "fetch",
@@ -62,7 +64,8 @@ beforeEach(() => {
       const body = init?.body ? JSON.parse(String(init.body)) : {};
       // The icon a new name is offered (#1400) is asked for once typing
       // rests, which a busy machine reaches before the test's next step.
-      if (url !== "/api/setup/icons") sent.push({ url, method, body });
+      if (url === "/api/setup/icons") return Response.json({ icons: body.names.map((name: string) => (name === "GitHub" ? "github" : "")) });
+      sent.push({ url, method, body });
       const id = url === "/api/bookmarks" ? "new1" : url.split("/").pop()!;
       return Response.json({ id, name: body.name, url: body.url, icon: "", private: false, group: groupOf(body.groupName) });
     })
@@ -85,6 +88,22 @@ describe("Bookmarks: editing in place (#585)", () => {
     expect(outline()).toEqual(["# Shopping", "Amazon", "eBay", "# News", "BBC"]);
     screen.getByRole("button", { name: "+ Add to Shopping" });
     screen.getByRole("button", { name: "+ Add to News" });
+  });
+
+  // As a new app has (#1370).
+  it("gives a new one the icon of its name, unless a letter was chosen", async () => {
+    const user = userEvent.setup();
+    mount();
+    for (const letter of [false, true]) {
+      await user.click(screen.getByRole("button", { name: "+ Add to News" }));
+      const editor = screen.getByRole("region", { name: "New bookmark" });
+      await user.type(within(editor).getByRole("textbox", { name: "Name" }), "GitHub");
+      await user.type(within(editor).getByRole("textbox", { name: "URL" }), "https://example.com");
+      if (letter) await user.click(await within(editor).findByRole("button", { name: "Use a letter instead" }));
+      await user.click(within(editor).getByRole("button", { name: "Add bookmark" }));
+      await waitFor(() => expect(sent.at(-1)?.body.icon).toBe(letter ? "" : "github"));
+      await waitFor(() => expect(screen.queryByRole("region", { name: "New bookmark" })).toBeNull());
+    }
   });
 
   it("names its columns over the list, as Apps does (#611)", () => {

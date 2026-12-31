@@ -54,4 +54,16 @@ describe("IconField", () => {
     rerender(field("plex", "Nextcloud"));
     expect(screen.queryByRole("button", { name: "Use Nextcloud's icon" })).toBeNull();
   });
+
+  // The tab's own icon isn't a letter without one, so none is offered there.
+  it("offers a letter only to a thing that can have the icon of its name", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url === "/api/setup/icons" ? { icons: ["jellyfin"] } : {})));
+    const { rerender } = render(<IconField value="" onChange={() => {}} name="Site" />);
+    rerender(<IconField value="" onChange={() => {}} name="Jellyfin" />);
+    await screen.findByRole("button", { name: "Use Jellyfin's icon" });
+    rerender(<IconField value="jellyfin" onChange={() => {}} name="Jellyfin" />);
+    expect(screen.queryByRole("button", { name: "Use a letter instead" })).toBeNull();
+    rerender(<IconField value="jellyfin" onChange={() => {}} name="Jellyfin" own={{ follows: false, onFound: () => {} }} />);
+    screen.getByRole("button", { name: "Use a letter instead" });
+  });
 });
