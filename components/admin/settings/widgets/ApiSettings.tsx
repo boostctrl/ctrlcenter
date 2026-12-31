@@ -415,7 +415,8 @@ function ApiTest({ widget, onCount }: { widget: Api; onCount: (at: ApiListPath) 
         {busy ? "Testing…" : "Test"}
       </Button>
       {result && (
-        <div className="grid gap-3 lg:grid-cols-2">
+        // One column is as wide as the form too, not as the response's longest line.
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-ink-60">Response</span>
             {/* A stop for the keyboard, which couldn't scroll it. */}
