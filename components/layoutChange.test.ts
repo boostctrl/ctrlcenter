@@ -39,6 +39,10 @@ describe("describeChange", () => {
     // Three past one reads as the one's move, unless they're known to be selected.
     expect(describeChange(four, at([w("b"), w("c"), w("d"), w("a")]), name)).toBe("A is at position 4 of 4 again");
     expect(describeChange(four, at([w("b"), w("c"), w("d"), w("a")]), name, undefined, ["b", "c", "d"])).toBe("3 cards are where they were");
+    // Several copied at once (#1313), taken back and made again.
+    const seven = at([...four.sections, w("e"), w("f"), w("g")]);
+    expect(describeChange(seven, four, name)).toBe("3 cards are gone");
+    expect(describeChange(four, seven, name, undefined, [], true)).toBe("3 cards are back");
   });
   it("says a change to phones alone is on phones (#828)", () => {
     const on = (phone?: EditableLayout["phone"]) => at(base.sections, { phone });

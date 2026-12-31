@@ -82,6 +82,9 @@ export function describeChange(
   if (wider.length > 1) return `${wider.length} cards are as wide as they were`;
   const taller = several((old, w) => old.height !== w.height);
   if (taller.length > 1) return `${taller.length} cards are as tall as they were`;
+  // Copies of several, made or taken back in one step (#1313).
+  const came = after.sections.filter((w) => !was.has(w.id));
+  if (came.length > 1) return `${came.length} cards are back`;
   for (const w of after.sections) {
     const old = was.get(w.id);
     if (!old) return `${labelFor(w)} is back`;
@@ -90,7 +93,8 @@ export function describeChange(
     if (old.height !== w.height) return w.height === undefined ? `${labelFor(w)} has its automatic height again` : `${labelFor(w)} is ${w.height} pixels tall again`;
   }
   const now = after.sections.map((w) => w.id);
-  for (const w of before.sections) if (!now.includes(w.id)) return `${labelFor(w)} is gone`;
+  const went = before.sections.filter((w) => !now.includes(w.id));
+  if (went.length > 0) return went.length > 1 ? `${went.length} cards are gone` : `${labelFor(went[0])} is gone`;
   const moved = live.flatMap((w, i) => (liveBefore.includes(w.id) && liveBefore.indexOf(w.id) !== i ? [{ w, i, d: Math.abs(liveBefore.indexOf(w.id) - i) }] : []));
   // A whole section's place, among what the board has beside it.
   const [placesWas, places] = [before.sections.filter(onPage), live].map((l) => flowOf(l, (w) => w).map((i) => i.area ?? `/${i.cards[0].id}`));
