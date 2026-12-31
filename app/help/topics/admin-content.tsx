@@ -532,7 +532,8 @@ export function Boards() {
             it.
           </li>
           <li>
-            To leave, hold any corner for three seconds. A tap on what
+            To leave, hold any corner for three seconds: the screen says
+            so once it&apos;s been touched a few times to no end. A tap on what
             opens a page, such as the weather or the calendar, leaves too.
             Every board and page on that tablet, but the one to sign in, then says which is its wall screen, and offers{" "}
             <strong>Back to the wall screen</strong>; with nobody signed in

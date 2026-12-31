@@ -16,6 +16,11 @@ export const DIM_FADE_MS = 10 * 60_000;
 // How soon a page drawn without a source that hadn't answered yet is drawn
 // again (#883), doubling each time it still hasn't.
 export const LATE_MS = 3_000;
+// So many touches that open nothing, within so long, are somebody looking for a
+// way on; and how long the answer stays up.
+const ASKING = 3;
+const ASKING_MS = 15_000;
+const ANSWER_MS = 8_000;
 
 // A board as a kiosk (#548): on a wall tablet, as a visitor sees it, with no
 // page chrome. The pointer hides when it rests, the screen is kept awake
@@ -203,6 +208,30 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
     };
   }, [lifted]);
 
+  // Touched again and again to no end: how to leave is said, for a moment
+  // (#1402: whoever didn't set the tablet up had touched everything on it, and
+  // found the corners only by reading the page's code).
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    let touches: number[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const touched = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" || (e.target instanceof Element && e.target.closest("a[href]"))) return;
+      const now = Date.now();
+      touches = [...touches.filter((at) => now - at < ASKING_MS), now];
+      if (touches.length < ASKING) return;
+      touches = [];
+      setAsked(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setAsked(false), ANSWER_MS);
+    };
+    window.addEventListener("pointerdown", touched);
+    return () => {
+      window.removeEventListener("pointerdown", touched);
+      clearTimeout(timer);
+    };
+  }, []);
+
   // A hold in a corner, wherever on the page it starts: the corners aren't
   // laid over the board, so a tap on a tile there still opens it (#656).
   const [held, setHeld] = useState<Place | null>(null);
@@ -281,6 +310,13 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
           </p>
         )}
       </div>
+      <p
+        role="status"
+        data-kiosk-how
+        className={asked ? "pointer-events-none fixed bottom-[4vmin] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-[var(--background)] px-5 py-2.5 text-center text-[length:clamp(1rem,2.4vmin,1.5rem)] text-ink-90 shadow-lg" : "sr-only"}
+      >
+        {asked ? "To leave, hold any corner for three seconds" : ""}
+      </p>
       {/* Less than it was (0.45), with the secondary text lifted at night
           in the stylesheet: together they keep it at 4.5:1 (#819). */}
       <div

@@ -90,6 +90,7 @@ here.
 - **Confirm it's you asks for one thing, and says what for** (#915, #960): with two-factor on, a code from your authenticator, not the password and then a code. Turning two-factor off takes one code, where the second was refused. Ten wrong codes in a day sign you out.
 - **Security channels are told of a new passkey, and of an export with secrets**: either is a way back in for whoever did it.
 - **An admin's status line says when an integration needs fixing** (#916), or hasn't answered for five minutes, on a board and on the Status page, where it said *All systems operational*. Nobody else is told.
+- **The wall screen says how to leave** once it's been touched a few times to no end: hold any corner for three seconds.
 
 ### Fixed
 

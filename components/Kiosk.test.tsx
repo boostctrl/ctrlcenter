@@ -57,6 +57,32 @@ describe("the kiosk (#548)", () => {
     expect(assigned).toEqual(["/b/media"]);
   });
 
+  // The wall tablet persona (#1402): nothing on it says how to leave.
+  it("says how to leave once it's been touched a few times to no end", () => {
+    render(
+      <Kiosk exit="/b/media">
+        <p>The board</p>
+        <a href="/weather">Weather</a>
+      </Kiosk>
+    );
+    const said = () => screen.getByRole("status").textContent;
+    const touch = (on: Element, pointerType = "touch") => fireEvent.pointerDown(on, { clientX: 400, clientY: 300, pointerId: 1, pointerType });
+    const board = screen.getByText("The board");
+    // Not a mouse, a link, or three in as many minutes.
+    for (let i = 0; i < 4; i++) touch(board, "mouse");
+    for (let i = 0; i < 4; i++) touch(screen.getByText("Weather"));
+    for (let i = 0; i < 4; i++) {
+      touch(board);
+      act(() => void vi.advanceTimersByTime(10_000));
+    }
+    expect(said()).toBe("");
+    act(() => void vi.advanceTimersByTime(20_000));
+    for (let i = 0; i < 3; i++) touch(board);
+    expect(said()).toBe("To leave, hold any corner for three seconds");
+    act(() => void vi.advanceTimersByTime(8000));
+    expect(said()).toBe("");
+  });
+
   it("lets a tap through to what's in a corner, and drifts without a transform (#656)", () => {
     render(
       <Kiosk exit="/">
