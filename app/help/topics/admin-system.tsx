@@ -630,7 +630,9 @@ export function Backup() {
           What an integration still wants, such as a key the other dashboard
           did without, is said beside it in the preview and listed again
           once it&apos;s in, each with a way to its settings, until you press{" "}
-          <strong>Done with these</strong> or close the tab.
+          <strong>Done with these</strong> or close the tab. What the
+          preview noted of the rest, such as a check that works a little
+          differently here, is said once more after they&apos;re in.
         </P>
       </Part>
     </>

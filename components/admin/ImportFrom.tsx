@@ -212,13 +212,15 @@ function ShowRest({ left, firstId, onShow }: { left: number; firstId: string; on
 
 // What wasn't brought in, and why: in the preview, and after the reload.
 // `newTab`: its links open in a new tab, from a preview not yet added.
-function Skipped({ list, more = 0, open, newTab = false }: { list: ImportPreview["skipped"]; more?: number; open: boolean; newTab?: boolean }) {
+function Skipped({ title = "Not brought in", count, list, more = 0, open, newTab = false }: { title?: string; count?: number; list: ImportPreview["skipped"]; more?: number; open: boolean; newTab?: boolean }) {
   const id = useId();
   const [whole, setWhole] = useState(false);
   const shown = whole ? list : list.slice(0, FIRST_ROWS);
   return (
     <details className="text-sm" open={open}>
-      <summary className="cursor-pointer text-ink-70">Not brought in: {list.length + more}</summary>
+      <summary className="cursor-pointer text-ink-70">
+        {title}: {count ?? list.length + more}
+      </summary>
       <ul className="mt-2 flex flex-col gap-1">
         {shown.map((s, i) => (
           <li key={i} id={`${id}-${i}`} tabIndex={-1} className="text-ink-60 outline-none [overflow-wrap:anywhere]">
@@ -289,6 +291,7 @@ const forgetTodo = () => {
 // `pushes`: the push checks among them, whose jobs need their new addresses
 // (#775).
 // `left`, `leftMore`: what the files held that wasn't brought in (#914).
+// `came`: what was said of the ones that were, and of how many.
 // `todo`: the integrations among them that want something added yet, and what;
 // `kept`: that's all that's left of the note, the rest having been said.
 // `raw`: the note as stored, to forget it by.
@@ -302,6 +305,7 @@ type AddedCounts = Record<Kind, number> & {
   pushes?: { id: string; name: string }[];
   left?: ImportPreview["skipped"];
   leftMore?: number;
+  came?: { count: number; list: ImportPreview["skipped"] };
   todo?: Todo[];
   kept?: boolean;
   raw?: string;
@@ -351,6 +355,7 @@ function readAdded(): AddedCounts | null {
       pushes: Array.isArray(v.pushes) ? v.pushes : [],
       left: Array.isArray(v.left) ? v.left : [],
       leftMore: v.leftMore ?? 0,
+      came: Array.isArray(v.came?.list) ? v.came : undefined,
       todo: Array.isArray(v.todo) ? v.todo.filter((t) => typeof t?.name === "string" && typeof t.what === "string") : [],
       kept: v.kept === true,
       raw,
@@ -376,6 +381,21 @@ const addedLine = (c: AddedCounts): string => {
 function named(names: string[]): string {
   const listed = [...names.slice(0, 3), ...(names.length > 3 ? [`${names.length - 3} more`] : [])];
   return listed.length < 2 ? listed.join("") : `${listed.slice(0, -1).join(", ")} and ${listed.at(-1)}`;
+}
+
+// What the preview said of the items picked, a line for each thing said: it
+// went with the preview, what's to be done by hand among it. What an
+// integration still wants has a list of its own.
+function cameWith(chosen: Record<Kind, ImportPreview[Kind][number][]>): { count: number; list: ImportPreview["skipped"] } {
+  const by = new Map<string, string[]>();
+  let count = 0;
+  for (const { kind } of KINDS)
+    for (const item of chosen[kind]) {
+      if (!item.note || ("todo" in item && item.todo === item.note)) continue;
+      by.set(item.note, [...(by.get(item.note) ?? []), labelOf(kind, item)]);
+      count++;
+    }
+  return { count, list: [...by].map(([why, names]) => ({ what: named(names), why })) };
 }
 
 // The checks left in the files (#1396): a tick not taken goes with the
@@ -567,6 +587,7 @@ function AddedNote({ counts, checksOn, alertsOn, onDone }: { counts: AddedCounts
         </div>
       )}
       {!!counts.pushes?.length && <PushAddresses pushes={counts.pushes} />}
+      {!!counts.came?.list.length && <Skipped title="Came in with a note" count={counts.came.count} list={counts.came.list} open={counts.came.list.length <= 5} />}
       {/* What was left behind, such as a Docker socket, said again: the
           reload took the preview's list with it (#914). */}
       {!!counts.left?.length && <Skipped list={counts.left} more={counts.leftMore} open={counts.left.length <= 5} />}
@@ -700,7 +721,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true, integrati
 
   async function add() {
     if (!preview) return;
-    const chosen = Object.fromEntries(KINDS.map(({ kind }) => [kind, preview[kind].filter((i) => picked.has(i.ref))]));
+    const chosen = Object.fromEntries(KINDS.map(({ kind }) => [kind, preview[kind].filter((i) => picked.has(i.ref))])) as Record<Kind, ImportPreview[Kind][number][]>;
     // The icons that came with the files, for the picked items using them.
     const used = new Set(
       [...chosen.apps, ...chosen.bookmarks]
@@ -737,9 +758,11 @@ export default function ImportFrom({ checksOn = true, alertsOn = true, integrati
           ...todo,
           ...(chosen.integrations as ImportPreview["integrations"]).flatMap((i, at) => (i.todo ? [{ id: integrationIds?.[at], name: labelOf("integrations", i), what: i.todo, had: lacking(i) }] : [])),
         ];
+        const came = cameWith(chosen);
         const left = {
           left: preview.skipped.slice(0, LEFT_KEPT),
           leftMore: Math.max(0, preview.skipped.length - LEFT_KEPT),
+          ...(came.count > 0 ? { came: { ...came, list: came.list.slice(0, FIRST_ROWS) } } : {}),
           ...(unchecked.length > 0 ? { unchecked } : {}),
           ...(all.length > 0 ? { todo: all } : {}),
         };
@@ -889,8 +912,9 @@ export default function ImportFrom({ checksOn = true, alertsOn = true, integrati
             const fresh = items.filter(takes);
             const all = fresh.length > 0 ? fresh.every((i) => picked.has(i.ref)) : on === items.length;
             // Monitors come in as checks alone (#662): those that would come
-            // in, not the ones here already in a file read again (#1474).
-            const asChecks = kind === "apps" ? (items as ImportPreview["apps"]).filter((a) => a.onBoards === false && !a.onto && (!isHere(a) || picked.has(a.ref))) : [];
+            // in, not the ones here already in a file read again (#1474), nor
+            // a paused one, which isn't checked and says so itself.
+            const asChecks = kind === "apps" ? (items as ImportPreview["apps"]).filter((a) => a.onBoards === false && a.check.monitor && !a.onto && (!isHere(a) || picked.has(a.ref))) : [];
             const offBoards = asChecks.length;
             return (
               // min-w-0: a fieldset otherwise won't shrink below its widest

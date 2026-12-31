@@ -163,6 +163,7 @@ describe("Bring in from another dashboard (#544)", () => {
       // What was left behind, said again after it (#914).
       left: PREVIEW.skipped,
       leftMore: 0,
+      came: { count: 1, list: [{ what: "Sonarr", why: "A note." }] },
       at: expect.any(Number),
     });
     sessionStorage.clear();
@@ -378,6 +379,36 @@ describe("Bring in from another dashboard (#544)", () => {
     await user.click(screen.getByRole("button", { name: "Add 1 item" }));
     await screen.findByText(/Reloading/);
     expect(JSON.parse(sessionStorage.getItem("ctrlcenter:imported")!)).toMatchObject({ left: [left], leftMore: 0 });
+  });
+
+  // What to do by hand went with the preview.
+  it("keeps what it said of the items picked, and says it again after the reload", async () => {
+    const user = userEvent.setup();
+    const app = (ref: string, name: string, note?: string) => ({ ref, name, subtitle: "", url: `http://${name}.lan`, icon: "", group: "", check: { monitor: true, checkType: "http" as const }, ...(note ? { note } : {}) });
+    const redirect = "It followed redirects; a redirect counts as up too.";
+    previewed = { ...PREVIEW, apps: [app("app:0", "wiki", redirect), app("app:1", "plex", redirect), app("app:2", "nas"), app("app:3", "job", "It waits a week at most.")], integrations: [] };
+    const { unmount } = render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    await user.type(screen.getByLabelText("Or paste a file"), "x");
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    const apps = await screen.findByRole("group", { name: /Apps/ });
+    // One left out has nothing to say of it.
+    await user.click(within(apps).getByRole("checkbox", { name: /job/ }));
+    await user.click(screen.getByRole("button", { name: "Add 3 items" }));
+    await screen.findByText(/Reloading/);
+    unmount();
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    const came = (await screen.findByText("Came in with a note: 2")).closest("details")!;
+    expect(came.open).toBe(true);
+    expect([...came.querySelectorAll("li")].map((li) => li.textContent)).toEqual([`wiki and plex: ${redirect}`]);
+    sessionStorage.clear();
   });
 
   it("says after the reload what was left behind", async () => {
@@ -658,9 +689,9 @@ describe("Bring in Uptime Kuma's checks (#662)", () => {
 
   // #1474: a file read again led with "9 of these come in as checks", when
   // all nine were here and none was picked.
-  it("counts the checks that would come in, not those here already", async () => {
+  it("counts the checks that would come in, not those here already or paused", async () => {
     const check = (ref: string, name: string, exists: boolean) => ({ ref, name, subtitle: "", url: exists ? "" : `http://${name.toLowerCase()}.lan`, icon: "", group: "Uptime Kuma", check: { monitor: true, checkType: "icmp" as const }, onBoards: false, ...(exists ? { exists } : {}) });
-    previewed = { ...PREVIEW, files: [{ name: "kuma.json", as: "Uptime Kuma backup" }], apps: [check("app:0", "Router", true), check("app:1", "DNS", true), check("app:2", "Printer", false)], integrations: [] };
+    previewed = { ...PREVIEW, files: [{ name: "kuma.json", as: "Uptime Kuma backup" }], apps: [check("app:0", "Router", true), check("app:1", "DNS", true), check("app:2", "Printer", false), { ...check("app:3", "Paused", false), check: { monitor: false, checkType: "icmp" as const } }], integrations: [] };
     const user = userEvent.setup();
     render(
       <ToastProvider>
