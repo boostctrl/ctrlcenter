@@ -34,6 +34,15 @@ describe("runWebhookButton", () => {
     }
   });
 
+  it("isn't sent without a variable its address names, and says which", async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 200 }));
+    expect(await runWebhookButton(button({ url: "https://ha.lan/hook?k=${LIGHTS_TOKEN}" }), fetchImpl as unknown as typeof fetch)).toEqual({
+      ok: false,
+      error: "LIGHTS_TOKEN in its address isn't set: give it to CtrlCenter's container",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("sends a GET, and an empty body, with none", async () => {
     const fetchImpl = vi.fn(async () => new Response("ok"));
     await runWebhookButton(button({ method: "GET", body: "ignored" }), fetchImpl as unknown as typeof fetch);

@@ -2,7 +2,7 @@
 // address, with its body, JSON sent as JSON and anything else as text. Ten
 // seconds, then it gives up. The answer is reported by its status alone;
 // what the receiver said back stays there.
-import { expandEnvRefs } from "./secrets";
+import { expandEnvRefs, unsetEnvRefs } from "./secrets";
 import type { WebhookButton } from "./schema";
 import { errorReason } from "./log";
 
@@ -21,6 +21,9 @@ const isJson = (text: string): boolean => {
 
 export async function runWebhookButton(button: WebhookButton, fetchImpl: typeof fetch = fetch): Promise<ButtonResult> {
   let url: URL;
+  // Sent without it, the button said it was done.
+  const unset = [...new Set(unsetEnvRefs(button.url))];
+  if (unset.length > 0) return { ok: false, error: `${unset.join(" and ")} in its address isn't set: give it to CtrlCenter's container` };
   try {
     // An address given as an environment reference, ${HA_WEBHOOK} (#656),
     // as the API widget and the integrations read one.
