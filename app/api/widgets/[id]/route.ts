@@ -39,13 +39,14 @@ export async function PUT(request: NextRequest, { params }: Params) {
   }
   // Step-up (#378) when the save re-points an API widget's request or a
   // calendar's address or sign-in — where an env-held secret would go.
+  // Compared as the form has them, so a password typed again asks as any does.
   const { auth, widgets: stored } = await readConfigInternal();
-  // A placeholder the form sent back stands for the stored credential (#382).
-  const [incoming] = restoreWidgets([parsed.data as WidgetInstance], stored);
-  if (widgetsChangeTarget([incoming], stored)) {
+  if (widgetsChangeTarget([parsed.data as WidgetInstance], stored.map(widgetForAdmin))) {
     const recent = await requireRecentAuth(request, "Changing where a card reads from", auth);
     if (!recent.ok) return recent.response;
   }
+  // A placeholder the form sent back stands for the stored credential (#382).
+  const [incoming] = restoreWidgets([parsed.data as WidgetInstance], stored);
   try {
     return NextResponse.json(widgetForAdmin(await saveWidget(incoming)));
   } catch (e) {

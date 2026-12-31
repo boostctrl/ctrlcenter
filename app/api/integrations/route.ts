@@ -24,6 +24,12 @@ function changesTarget(next: Integration[], stored: Integration[]): boolean {
   });
 }
 
+// Whether a password or key was typed: the admin's page would hide it. That
+// asks whatever it is, the stored one too, so an answer never says whether
+// they're the same.
+const typesKey = (sent: Integration[]) =>
+  integrationsForAdmin(sent).some((shown, n) => shown.password !== sent[n].password || shown.apiKey !== sent[n].apiKey);
+
 // Thrown from under the lock, so nothing is written.
 class ConfirmFirst extends Error {}
 
@@ -46,6 +52,8 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: patch.error.issues[0]?.message ?? "Invalid integrations" }, { status: 400 });
   }
   const recent = await requireRecentAuth(request, "Changing what an integration signs in to, or what it may do,");
+  const sent = patch ? patch.data.upsert : integrationsUpdateSchema.safeParse(body).data;
+  if (!recent.ok && typesKey(sent ?? [])) return recent.response;
   const mayTurnOn = mayRunActions(viewer.account, viewer.session);
   const compared = (id: string) => patch?.data.was?.find((w) => w.id === id);
 

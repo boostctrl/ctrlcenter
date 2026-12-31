@@ -155,6 +155,13 @@ describe("PUT /api/widgets with the admin's placeholders (#382)", () => {
       request("/api/widgets", { method: "PUT", body: [{ ...api, headers: [{ name: "Authorization", value: SECRET_PLACEHOLDER }] }], session: stale })
     );
     expect(again.status).toBe(200);
+    // One that was typed asks, the same as the stored one too. A patch that
+    // leaves the card alone doesn't.
+    const sent = (body: unknown) => route.PUT(request("/api/widgets", { method: "PUT", body, session: stale }));
+    expect((await sent([api])).status).toBe(403);
+    expect((await sent({ upsert: [api] })).status).toBe(403);
+    expect((await sent({ upsert: [newInstance("clock", "clock-1")] })).status).toBe(200);
+    expect((await sent({ remove: ["clock-1"] })).status).toBe(200);
     const { readConfigInternal } = await import("@/lib/config");
     const stored = (await readConfigInternal()).widgets.find((w) => w.id === "secretapi");
     expect(stored?.type === "api" && stored.headers[0].value).toBe("Bearer t");

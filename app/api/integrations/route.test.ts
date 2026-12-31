@@ -139,7 +139,7 @@ describe("PUT /api/integrations", () => {
   it("turns actions off on the session alone, but asks to confirm turning them on (#366)", async () => {
     // Settings clears the opt-in from its draft when the second factor goes
     // off (#384); that save must not prompt for the password.
-    const { replaceIntegrations, readConfigInternal } = await import("@/lib/config");
+    const { integrationsForAdmin, replaceIntegrations, readConfigInternal } = await import("@/lib/config");
     const { verifySessionId } = await import("@/lib/auth");
     const { markReauth } = await import("@/lib/sessions");
     const { REAUTH_WINDOW_MS } = await import("@/lib/reauth");
@@ -150,9 +150,10 @@ describe("PUT /api/integrations", () => {
     if (!id) throw new Error("no session");
     await markReauth(id, Date.now() - REAUTH_WINDOW_MS - 1);
     const putStale = (body: unknown) => route.PUT(request("/api/integrations", { method: "PUT", body, session: stale }));
-    expect((await putStale([{ ...qb, allowActions: false }])).status).toBe(200);
+    const [shown] = integrationsForAdmin([qb]);
+    expect((await putStale([{ ...shown, allowActions: false }])).status).toBe(200);
     expect((await readConfigInternal()).integrations[0].allowActions).toBe(false);
-    expect((await putStale([qb])).status).toBe(403);
+    expect((await putStale([shown])).status).toBe(403);
   });
 });
 
@@ -161,9 +162,10 @@ describe("PUT /api/integrations", () => {
 describe("PUT /api/integrations with an address to open", () => {
   it("asks to confirm one that names a variable, when it's new or changed", async () => {
     const { readConfigInternal } = await import("@/lib/config");
-    const opens = (openUrl?: string, over = {}) => ({ ...sonarr("opens"), ...over, ...(openUrl === undefined ? {} : { openUrl }) });
+    const { SECRET_PLACEHOLDER } = await import("@/lib/schema");
+    const opens = (openUrl?: string, over = {}) => ({ ...sonarr("opens"), apiKey: SECRET_PLACEHOLDER, ...over, ...(openUrl === undefined ? {} : { openUrl }) });
     const stored = async () => (await readConfigInternal()).integrations.find((i) => i.id === "opens")?.openUrl;
-    expect((await put([opens()])).status).toBe(200);
+    expect((await put([opens(undefined, { apiKey: "secret" })])).status).toBe(200);
     const stale = await adminSession();
     await staleSession(stale);
     const putStale = (body: unknown) => route.PUT(request("/api/integrations", { method: "PUT", body, session: stale }));
@@ -229,6 +231,20 @@ describe("PUT /api/integrations with the admin's placeholders (#382)", () => {
     // A tab from before "gone" was disconnected still has it, with its key hidden.
     expect((await put([sonarr("keep"), { ...sonarr("gone"), apiKey: SECRET_PLACEHOLDER }])).status).toBe(200);
     expect((await readConfigInternal()).integrations.find((i) => i.id === "gone")).toMatchObject({ apiKey: "" });
+  });
+
+  it("asks to confirm any key that was typed, the same as the stored one too", async () => {
+    expect((await put([sonarr("typed")])).status).toBe(200);
+    const stale = await adminSession();
+    await staleSession(stale);
+    const putStale = (body: unknown) => route.PUT(request("/api/integrations", { method: "PUT", body, session: stale }));
+    for (const apiKey of ["secret", "another"]) {
+      expect((await putStale([{ ...sonarr("typed"), apiKey }])).status).toBe(403);
+      expect((await putStale({ upsert: [{ ...sonarr("typed"), apiKey }] })).status).toBe(403);
+      expect((await putStale({ upsert: [{ ...sonarr("typed"), apiKey }], was: [sonarr("typed")] })).status).toBe(403);
+    }
+    // The others in the list aren't sent, so theirs ask nothing.
+    expect((await putStale({ order: ["typed"] })).status).toBe(200);
   });
 });
 

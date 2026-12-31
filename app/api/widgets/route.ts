@@ -29,6 +29,8 @@ export async function PUT(request: NextRequest) {
   const { auth, widgets: stored } = await readConfigInternal();
   let removed: string[] = [];
   let list: unknown = body;
+  // Which of them were sent: a patch leaves the rest as stored.
+  let sent: (id: string) => boolean = () => true;
   if (body && typeof body === "object" && !Array.isArray(body)) {
     const patch = widgetInstancesPatchSchema.safeParse(body);
     if (!patch.success) {
@@ -36,6 +38,8 @@ export async function PUT(request: NextRequest) {
     }
     removed = (patch.data.remove ?? []).filter((id) => stored.some((w) => w.id === id));
     list = applyListPatch(stored, patch.data);
+    const upserted = new Set((patch.data.upsert ?? []).map((w) => (w as { id?: unknown }).id));
+    sent = (id) => upserted.has(id);
   }
   // A list already past a cap on a kind (a 2.x file upgraded with more feed
   // cards than fit, #426) saves as long as it doesn't add another of that
@@ -49,13 +53,13 @@ export async function PUT(request: NextRequest) {
   }
   // Step-up (#378) when the save re-points an API widget's request or a
   // calendar's address or sign-in — where an env-held secret would go.
-  // A placeholder the form sent back stands for the stored credential (#382).
-  const incoming = restoreWidgets(parsed.data, stored);
-  if (widgetsChangeTarget(incoming, stored)) {
+  // Compared as the form has them, so a password typed again asks as any does.
+  if (widgetsChangeTarget(parsed.data.filter((w) => sent(w.id)), stored.map(widgetForAdmin))) {
     const recent = await requireRecentAuth(request, "Changing where a card reads from", auth);
     if (!recent.ok) return recent.response;
   }
-  return NextResponse.json((await replaceWidgets(incoming, removed)).map(widgetForAdmin));
+  // A placeholder the form sent back stands for the stored credential (#382).
+  return NextResponse.json((await replaceWidgets(restoreWidgets(parsed.data, stored), removed)).map(widgetForAdmin));
 }
 
 // Admin-only: add one widget of a type, with its defaults and a fresh id —

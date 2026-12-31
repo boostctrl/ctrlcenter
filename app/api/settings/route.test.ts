@@ -155,6 +155,8 @@ describe("/api/settings", () => {
       [{ ...shown, method: "DELETE" }],
       [{ ...shown, body: '{"entity_id":"all"}' }],
       [{ ...shown, confirm: false }],
+      // An address that was typed, the same as the stored one too.
+      [button],
       [shown, leak],
     ]) {
       const res = await putAs({ webhooks: { buttons } });

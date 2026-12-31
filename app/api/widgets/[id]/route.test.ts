@@ -163,15 +163,19 @@ describe("/api/widgets/[id]", () => {
   });
 
   it("asks a stale session to confirm before re-pointing a calendar, not for other edits (#378)", async () => {
+    const { widgetForAdmin } = await import("@/lib/config");
+    const shown = widgetForAdmin(calendar);
     const stale = await adminSession();
     await staleSession(stale);
     const putAs = (body: unknown) =>
       route.PUT(request("/api/widgets/cal-1", { method: "PUT", body, session: stale }), params({ id: "cal-1" }));
-    expect((await putAs({ ...calendar, count: 9 })).status).toBe(200);
-    const moved = await putAs({ ...calendar, count: 9, url: "https://evil.example/cal" });
+    expect((await putAs({ ...shown, count: 9 })).status).toBe(200);
+    const moved = await putAs({ ...shown, count: 9, url: "https://evil.example/cal" });
     expect(moved.status).toBe(403);
     expect(await moved.json()).toMatchObject({ reauthRequired: true });
-    expect((await putAs({ ...calendar, count: 9, username: "you" })).status).toBe(403);
+    expect((await putAs({ ...shown, count: 9, username: "you" })).status).toBe(403);
+    // A password that was typed asks, the same as the stored one too.
+    expect((await putAs({ ...calendar, count: 9 })).status).toBe(403);
     const { readConfigInternal } = await import("@/lib/config");
     expect((await readConfigInternal()).widgets.find((w) => w.id === "cal-1")).toMatchObject({ url: calendar.url, count: 9 });
   });

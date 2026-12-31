@@ -42,8 +42,11 @@ export async function PUT(request: NextRequest) {
   // sends a saved channel's stored token somewhere new, or its messages to
   // someone new; and (#711) when it changes an outbound button's request,
   // whose address can name an env-held secret, or stops one asking first.
+  // Compared as the form has them where a secret counts, so one typed again
+  // asks as any does.
   const channels = patch.alerts?.channels;
-  const buttons = patch.webhooks?.buttons;
+  const seen = settingsForAdmin(stored);
+  const buttons = parsed.data.webhooks?.buttons;
   const zone = patch.timezone !== undefined && patch.timezone !== stored.timezone;
   const asks =
     zone && alertChannelsHoldSecurity(stored.alerts.channels).length > 0
@@ -52,9 +55,9 @@ export async function PUT(request: NextRequest) {
           (alertChannelsChangeTarget(channels, stored.alerts.channels) ||
             alertChannelsDropSecurity(channels, stored.alerts.channels) ||
             alertChannelsDivertSecurity(channels, stored.alerts.channels) ||
-            alertChannelsRedirect(channels, stored.alerts.channels))
+            alertChannelsRedirect(parsed.data.alerts?.channels ?? [], seen.alerts.channels))
         ? "Changing where alerts go, or whether security ones do,"
-        : buttons && webhookButtonsChangeTarget(buttons, stored.webhooks.buttons)
+        : buttons && webhookButtonsChangeTarget(buttons, seen.webhooks.buttons)
           ? "Changing what a button sends, or whether it asks first,"
           : null;
   if (asks) {
