@@ -8,7 +8,7 @@ import { useLiveForecast } from "./useLiveWeather";
 import { useMinute } from "./useMinute";
 import Foot, { offeredApps } from "./ambient/Favorites";
 import Week from "./ambient/Week";
-import { Stage, Turning, useAtTurn, useHeldAs, useReady, whenFontsIn, type StagePanel } from "./ambient/turns";
+import { Stage, Turning, useAtTurn, useHeldAs, useReady, useSwipes, whenFontsIn, type StagePanel } from "./ambient/turns";
 import { ComingUpPanel, MediaPanel, NewsPanel, NotePanel, NumbersPanel, SkyPanel, TextsPanel, TodoPanel } from "./ambient/panels";
 import {
   WEEK_NAME,
@@ -220,6 +220,8 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
   // stands across from the time, larger, so the row is the two of them.
   const lone = stage && !bare && parts.length === 0;
   const ready = useReady();
+  const view = useRef<HTMLDivElement>(null);
+  useSwipes(view);
   // Over a stage the header is spread across the top, in the rows above.
   // With no stage the clock is the page: in the middle of it, or of what
   // the favorites leave, with a row to itself on any screen and the rest
@@ -266,6 +268,7 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
     // On a wall, the screen and no more: what doesn't fit takes its turn,
     // not a scroll. On a phone it scrolls.
     <div
+      ref={view}
       data-ambient-bare={layout === "full" ? undefined : layout}
       // Measured, with its fonts in: the stage and the foot are shown from
       // now (the stylesheet keeps them out of sight until then).
@@ -275,7 +278,9 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
       data-ambient-pins={loaded ? (pinned ? "some" : "none") : undefined}
       suppressHydrationWarning
       style={sizing}
-      className="ambient flex min-h-dvh flex-col gap-[var(--amb-gap)] p-[4vmin] wall:h-dvh wall:min-h-0 wall:p-[3vmin]"
+      // Across is a swipe of its own, on a wall (useSwipes); elsewhere the
+      // page has nothing to swipe, and scrolls.
+      className="ambient flex min-h-dvh flex-col gap-[var(--amb-gap)] p-[4vmin] wall:touch-pan-y wall:touch-pinch-zoom wall:h-dvh wall:min-h-0 wall:p-[3vmin]"
     >
       <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: marking }} />
       <header className={`flex flex-col gap-y-[1.5vmin] ${stage ? "" : "flex-1 justify-center"}`}>

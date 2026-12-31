@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { OnWall } from "./useAppLink";
 import { LIVE_CARD_MS } from "./useLiveTiles";
 import { useRedraw } from "./useRedraw";
+import { dotsAt } from "./ambient/dots";
 import { AsSignedOut, useChosenZone } from "./PrefsProvider";
 import { hourIn } from "@/lib/datetime";
 import { CORNER_CLEAR_PX, CORNER_PX, EARLY_LEAVE_SCRIPT, HOLD_MS, IDLE_MS, LEFT_WALL_KEY, WALL_ATTR, driftAt, isNight, keepWall } from "@/lib/kiosk";
@@ -226,7 +227,10 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
     const touched = (e: PointerEvent) => {
       const start = from.get(e.pointerId);
       from.delete(e.pointerId);
-      if (e.pointerType === "mouse" || (e.target instanceof Element && e.target.closest("a[href]"))) return;
+      if (e.pointerType === "mouse" || (e.target instanceof Element && e.target.closest("a[href], button"))) return;
+      // Nor are the dots, which turn it (#1534's try-out: the answer came over
+      // the Hold button of somebody who was finding their way).
+      if (dotsAt(e.clientX, e.clientY)) return;
       // A swipe turns the page, which is an end.
       if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > TAP_PX) return;
       const now = Date.now();
@@ -273,6 +277,8 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
     const light = (e: PointerEvent) => {
       woke = e.pointerType !== "mouse" && asleep.current;
       if (e.pointerType === "mouse") return;
+      // A swipe's as well: the stage leaves one that's taken alone.
+      if (woke) e.preventDefault();
       clearTimeout(timer);
       setLit("lit");
       timer = setTimeout(() => {
@@ -280,10 +286,10 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
         timer = setTimeout(() => setLit(null), RELIGHT_MS);
       }, LIT_MS);
     };
-    window.addEventListener("pointerdown", light);
+    window.addEventListener("pointerdown", light, true);
     window.addEventListener("click", press, true);
     return () => {
-      window.removeEventListener("pointerdown", light);
+      window.removeEventListener("pointerdown", light, true);
       window.removeEventListener("click", press, true);
       clearTimeout(timer);
     };

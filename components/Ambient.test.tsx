@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AmbientData } from "@/lib/ambient";
 import type { AppStatus } from "@/lib/status";
 import type { AppItem } from "@/lib/schema";
@@ -1230,14 +1230,45 @@ describe("Ambient: more panels than fit take turns (#847)", () => {
       fireEvent.click(news);
       expect(stage.hasAttribute("data-held")).toBe(false);
     }
+    // From over the clock too, but not a tap there (#1534).
+    const clock = document.querySelector("[data-ambient-clock]")!;
+    const over = { clientY: 60, pointerId: 1, isPrimary: true, pointerType: "touch" };
+    const across = (taken = false) => {
+      const down = createEvent.pointerDown(clock, { clientX: 400, ...over });
+      if (taken) down.preventDefault();
+      fireEvent(clock, down);
+      fireEvent.pointerUp(clock, { clientX: 250, ...over });
+      fireEvent.click(clock, { clientX: 250 });
+    };
+    across();
+    expect(on()).toEqual(["off", "on"]);
+    across();
+    expect(on()).toEqual(["on", "off"]);
+    // The one that lit a dark screen was for the light (Kiosk).
+    across(true);
+    expect(on()).toEqual(["on", "off"]);
+    expect(stage.hasAttribute("data-held")).toBe(true);
+    tick(HOLD_MS);
+    expect(stage.hasAttribute("data-held")).toBe(false);
+    expect(on()).toEqual(["on", "off"]);
     // Near the dots, which are smaller than a fingertip.
     const dots = document.querySelector('[data-ambient-dots="stage"]')!;
     dots.getBoundingClientRect = () => new DOMRect(500, 700, 24, 8);
     fireEvent.click(stage, { clientX: 510, clientY: 720 });
     expect(on()).toEqual(["off", "on"]);
     expect(stage.hasAttribute("data-held")).toBe(true);
-    // From the keyboard, the arrows on Hold.
+    // One that starts on Hold, and the click a pen's sends after it, which is no
+    // press of it.
     const button = screen.getByRole("button", { name: "Hold what's on show" });
+    fireEvent.pointerDown(button, { clientX: 400, ...over, pointerType: "pen" });
+    fireEvent.pointerUp(button, { clientX: 250, ...over, pointerType: "pen" });
+    fireEvent.click(button, { clientX: 250 });
+    expect(on()).toEqual(["on", "off"]);
+    expect(stage.hasAttribute("data-held")).toBe(true);
+    fireEvent.pointerDown(button, { clientX: 250, ...over });
+    fireEvent.pointerUp(button, { clientX: 400, ...over });
+    expect(on()).toEqual(["off", "on"]);
+    // From the keyboard, the arrows on Hold.
     fireEvent.keyDown(button, { key: "ArrowLeft" });
     expect(on()).toEqual(["on", "off"]);
     fireEvent.keyDown(button, { key: "ArrowRight" });
@@ -1459,6 +1490,19 @@ describe("Ambient: favorites", () => {
       expect(rows().map(([on]) => on)).toEqual(["off", "on"]);
       // Turned by the clock, it fades as ever.
       expect(shownRow().style.transition).toBe("");
+      // By a finger too, over them or on their dots (#1534: they promised a
+      // second row that nothing brought).
+      const nav = screen.getByRole("navigation", { name: "Favorites" });
+      const finger = { clientY: 700, pointerId: 1, isPrimary: true, pointerType: "touch" };
+      fireEvent.pointerDown(nav, { clientX: 300, ...finger });
+      fireEvent.pointerUp(nav, { clientX: 180, ...finger });
+      expect(rows().map(([on]) => on)).toEqual(["on", "off"]);
+      act(() => void vi.advanceTimersByTime(HOLD_MS - TICK_MS));
+      expect(rows().map(([on]) => on)).toEqual(["on", "off"]);
+      const under = document.querySelector("[data-ambient-dots]")!;
+      under.getBoundingClientRect = () => new DOMRect(500, 700, 24, 8);
+      fireEvent.click(under.parentElement!, { clientX: 510, clientY: 720 });
+      expect(rows().map(([on]) => on)).toEqual(["off", "on"]);
       // A key there brings its row back.
       fireEvent.keyDown(first, { key: "Enter" });
       expect(rows().map(([on]) => on)).toEqual(["on", "off"]);

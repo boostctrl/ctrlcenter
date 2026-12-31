@@ -669,9 +669,9 @@ export function Boards() {
           or press <strong>Hold</strong>, the large button at the foot of
           the screen, and tap again to let it move on; a hold lets go by
           itself after two minutes, and says so under the panels while it
-          lasts. <strong>Swipe across them</strong> to turn to the next
+          lasts. <strong>Swipe across the screen</strong> to turn to the next
           yourself, or back, or tap the dots for the next; it&apos;s held
-          there. On a keyboard the arrows do it, from Hold. The Hold button keeps clear of the corners, so holding it
+          there. Over the favorites, it&apos;s their rows that turn. On a keyboard the arrows do it, from Hold. The Hold button keeps clear of the corners, so holding it
           never leaves the kiosk. While it&apos;s held the screen stays
           as it is, but for the clocks, the status ring and a power cut: what a calendar
           or a feed brings meanwhile joins it when the hold is let go. With

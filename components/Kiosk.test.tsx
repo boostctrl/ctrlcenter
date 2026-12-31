@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 
 // A board as a kiosk (#548): held three seconds in a corner, it leaves; the
 // pointer hides while it rests.
@@ -63,6 +63,8 @@ describe("the kiosk (#548)", () => {
       <Kiosk exit="/b/media">
         <p>The board</p>
         <a href="/weather">Weather</a>
+        <button type="button">Hold</button>
+        <i data-ambient-dots="stage" />
       </Kiosk>
     );
     const said = () => screen.getByRole("status").textContent;
@@ -75,6 +77,12 @@ describe("the kiosk (#548)", () => {
     for (let i = 0; i < 4; i++) touch(board, "touch", 250);
     for (let i = 0; i < 4; i++) touch(board, "mouse");
     for (let i = 0; i < 4; i++) touch(screen.getByText("Weather"));
+    // Nor Hold, or the dots, which do something: it came over them (#1534).
+    for (let i = 0; i < 4; i++) touch(screen.getByRole("button", { name: "Hold" }));
+    const dots = document.querySelector("[data-ambient-dots]")!;
+    dots.getBoundingClientRect = () => new DOMRect(390, 310, 24, 8);
+    for (let i = 0; i < 4; i++) touch(board);
+    dots.remove();
     for (let i = 0; i < 4; i++) {
       touch(board);
       act(() => void vi.advanceTimersByTime(10_000));
@@ -371,16 +379,22 @@ describe("the kiosk (#548)", () => {
         </button>
       </Kiosk>
     );
+    let taken = false;
     const press = (pointerType: string, detail = 1) => {
       const at = screen.getByRole("button", { name: "Hold" });
-      fireEvent.pointerDown(at, { clientX: 400, clientY: 300, pointerId: 4, pointerType });
+      const down = createEvent.pointerDown(at, { clientX: 400, clientY: 300, pointerId: 4, pointerType });
+      fireEvent(at, down);
+      // Taken, for a swipe to leave alone too.
+      taken = down.defaultPrevented;
       fireEvent.pointerUp(at, { clientX: 400, clientY: 300, pointerId: 4, pointerType });
       return fireEvent.click(at, { detail });
     };
     expect(press("touch")).toBe(false);
+    expect(taken).toBe(true);
     expect(pressed).not.toHaveBeenCalled();
     // Lit, it's pressed as ever.
     expect(press("touch")).toBe(true);
+    expect(taken).toBe(false);
     expect(pressed).toHaveBeenCalledTimes(1);
     // Dim again, one that came of no touch isn't the light's.
     act(() => void vi.advanceTimersByTime(LIT_MS + 3000));

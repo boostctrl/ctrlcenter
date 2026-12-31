@@ -7,7 +7,7 @@ import { useStatuses } from "../StatusProvider";
 import { useAppLink } from "../useAppLink";
 import { evenPages } from "@/lib/ambient";
 import { boardApps } from "@/lib/schema";
-import { Dots, HOLD_MS, Hold, useReady, useTicked, useTicks, useTurning, whenFontsIn } from "./turns";
+import { Dots, FAVORITES, HOLD_MS, Hold, useByHand, useReady, useTicked, useTicks, useTurning, whenFontsIn } from "./turns";
 import type { PublicApp } from "@/lib/widgets/public";
 
 // The foot of the ambient view (#847): the favorites pinned on this tablet,
@@ -170,6 +170,12 @@ export default function Foot({
     }
   });
   const on = Math.floor(tick / ROW_TICKS) % rows.length;
+  // A swipe over them, or a tap on their dots.
+  useByHand(FAVORITES, rows.length > 1, (by) => {
+    focused.current = false;
+    setTick((was) => ((Math.floor(was / ROW_TICKS) + by + rows.length) % rows.length) * ROW_TICKS);
+    setJumped(false);
+  });
   const press = () => {
     tapped.current = true;
     focused.current = false;

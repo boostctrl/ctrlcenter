@@ -16,6 +16,7 @@ import {
   type RefObject,
 } from "react";
 import { buttonClasses } from "@/lib/buttons";
+import { dotsAt } from "./dots";
 import { AMBIENT_DAY_LISTED, columnEnds, groupColumns, inPages, nextTurn, panelColumns, type Turn } from "@/lib/ambient";
 
 // How the ambient view's parts share the screen (#847). Under the clock is
@@ -42,10 +43,8 @@ import { AMBIENT_DAY_LISTED, columnEnds, groupColumns, inPages, nextTurn, panelC
 export const TICK_MS = 10_000;
 const PAGE_TICKS = 2;
 export const HOLD_MS = 2 * 60_000;
-// How far a finger goes across for a swipe, more across than up or down, and how
-// near the dots a tap is one on them: they're far smaller than a fingertip.
+// How far a finger goes across for a swipe, more across than up or down.
 const SWIPE_PX = 48;
-const DOTS_NEAR_PX = 24;
 const CLICK_MS = 400;
 const HOLD_WORDS = "two minutes";
 // How long the fonts are waited for before the view is measured for good
@@ -92,10 +91,11 @@ type Clock = {
   toggle: () => void;
   // Turns the stage by hand, one on or one back, and holds it there: the list
   // `on` (a panel's id, or the week's), every list in turn (EVERY), or the
-  // panels. It's the stage that knows how: it says so with `byHand`, null once
-  // it has nothing that turns.
+  // panels; or the rows of favorites (FAVORITES). They know how, the stage and
+  // the favorites: each says so with `byHand`, null once it has nothing that
+  // turns.
   step: Step;
-  byHand: (turn: Step | null) => void;
+  byHand: (whose: typeof STAGE | typeof FAVORITES, turn: Step | null) => void;
   // Whatever takes turns joins with what it does at each tick, and leaves
   // with null.
   join: (id: string, tick: (() => void) | null) => void;
@@ -104,6 +104,8 @@ type Clock = {
 };
 type Step = (by: 1 | -1, on?: string) => void;
 const EVERY = "ambient.every";
+const STAGE = "ambient.stage";
+export const FAVORITES = "ambient.favorites";
 const ClockContext = createContext<Clock>({ held: false, turning: false, ticks: 0, toggle: () => {}, step: () => {}, byHand: () => {}, join: () => {}, ready: true });
 
 // Runs `then` once the page's fonts are in, or after FONTS_MOST_MS without
@@ -152,11 +154,14 @@ export function Turning({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [hold]);
   const toggle = useCallback(() => setHold((was) => (was ? 0 : 1)), []);
-  const turn = useRef<Step | null>(null);
-  const byHand = useCallback((next: Step | null) => void (turn.current = next), []);
+  const hands = useRef(new Map<string, Step>());
+  const byHand = useCallback<Clock["byHand"]>((whose, turn) => void (turn ? hands.current.set(whose, turn) : hands.current.delete(whose)), []);
   const step = useCallback<Step>((by, on) => {
-    if (!turn.current) return;
-    turn.current(by, on);
+    // One row of favorites doesn't turn, so the panels do.
+    const own = on === FAVORITES ? hands.current.get(FAVORITES) : undefined;
+    const turn = own ?? hands.current.get(STAGE);
+    if (!turn) return;
+    turn(by, on === FAVORITES ? undefined : on);
     setHold((was) => was + 1);
   }, []);
   // Ready a moment after the fonts are in: what's measured before that is
@@ -195,6 +200,20 @@ export function useHeldAs<V extends Record<string, unknown>>(value: V): V {
   }
   if (!was.held) setWas({ held: true, value: was.value });
   return was.value;
+}
+
+// Turns by hand while `active`, as a swipe over them or a tap on their dots says.
+export function useByHand(whose: typeof FAVORITES, active: boolean, turn: (by: 1 | -1) => void): void {
+  const { byHand } = useContext(ClockContext);
+  const latest = useRef(turn);
+  useEffect(() => {
+    latest.current = turn;
+  });
+  useEffect(() => {
+    if (!active) return;
+    byHand(whose, (by) => latest.current(by));
+    return () => byHand(whose, null);
+  }, [whose, active, byHand]);
 }
 
 // Takes turns while `active`: `tick` runs every TICK_MS, unless held.
@@ -952,16 +971,11 @@ export function Stage({
   });
   useTicks("stage", turning, () => setTurn((was) => nextTurn(was, latest.current.pages, latest.current.stay)));
 
-  // A tap anywhere on the stage holds what's on show, and lets it go. A swipe
-  // across it turns to the next, or back, and holds that, as a tap on the dots
-  // does the next: a list wanted now was up to a minute and a half away. What
-  // turns is what's under the finger: a list that has more, else the panels.
-  // The Hold button does the same for a keyboard, with the arrows for the
-  // swipe, which go through all there is.
-  const { toggle, step, byHand } = clock;
+  // What a swipe or the dots turn here, and the arrows on Hold (useSwipes).
+  const { byHand } = clock;
   useEffect(() => {
     if (!turning) return;
-    byHand((by, on) =>
+    byHand(STAGE, (by, on) =>
       setTurn((was) => {
         const { pages, longest, counts, pinned } = latest.current;
         const own = on === undefined ? 0 : (counts.get(on) ?? 0);
@@ -971,53 +985,8 @@ export function Stage({
         return turnedBy(was, by, pages, most, on === EVERY ? most : own);
       })
     );
-    return () => byHand(null);
+    return () => byHand(STAGE, null);
   }, [turning, byHand]);
-  useEffect(() => {
-    const el = stage.current;
-    if (!el || !clock.turning) return;
-    const under = (at: EventTarget | null) => {
-      if (!(at instanceof Element)) return undefined;
-      return at.closest("[data-ambient-panel]")?.getAttribute("data-ambient-panel") ?? (at.closest("[data-ambient-week]") ? WEEK_ID : undefined);
-    };
-    let from: { id: number; x: number; y: number } | null = null;
-    let swiped = -Infinity;
-    const down = (e: PointerEvent) => {
-      // A second finger is a pinch.
-      from = e.pointerType === "mouse" || !e.isPrimary ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
-    };
-    const up = (e: PointerEvent) => {
-      if (from?.id !== e.pointerId) return;
-      const [across, along] = [e.clientX - from.x, e.clientY - from.y];
-      from = null;
-      if (Math.abs(across) < SWIPE_PX || Math.abs(across) < 2 * Math.abs(along)) return;
-      swiped = e.timeStamp;
-      step(across < 0 ? 1 : -1, under(e.target));
-    };
-    const gone = () => (from = null);
-    const tap = (e: MouseEvent) => {
-      // The click some browsers still send after a swipe is no tap.
-      if (e.timeStamp - swiped < CLICK_MS) return e.preventDefault();
-      if (e.target instanceof Element && e.target.closest("a, button")) return;
-      const dots = [...el.querySelectorAll("[data-ambient-dots], [data-ambient-list-dots]")].find((d) => {
-        if (d.closest('[data-ambient-page="off"]')) return false;
-        const box = d.getBoundingClientRect();
-        return box.width > 0 && e.clientX > box.left - DOTS_NEAR_PX && e.clientX < box.right + DOTS_NEAR_PX && e.clientY > box.top - DOTS_NEAR_PX && e.clientY < box.bottom + DOTS_NEAR_PX;
-      });
-      if (dots && turning) step(1, under(dots));
-      else toggle();
-    };
-    el.addEventListener("pointerdown", down);
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", gone);
-    el.addEventListener("click", tap);
-    return () => {
-      el.removeEventListener("pointerdown", down);
-      el.removeEventListener("pointerup", up);
-      el.removeEventListener("pointercancel", gone);
-      el.removeEventListener("click", tap);
-    };
-  }, [clock.turning, turning, toggle, step]);
 
   // A week of weather on a board with little else has the whole stage, on
   // a phone too (#904: it was a strip across the middle of a blank screen).
@@ -1055,9 +1024,7 @@ export function Stage({
       data-held={clock.held ? "" : undefined}
       data-ambient-early={early ?? undefined}
       aria-hidden={early !== null && !scripted ? true : undefined}
-      // Across is a swipe of the stage's own, on a wall; elsewhere the page has
-      // nothing to swipe, and scrolls.
-      className={`relative flex flex-col gap-[var(--amb-gap)] wall:touch-pan-y wall:touch-pinch-zoom wall:mb-[calc(var(--amb-dots-room)-var(--amb-gap))] wall:min-h-0 wall:flex-1 ${filled ? "flex-1" : alone ? "wall:justify-center" : ""}`}
+      className={`relative flex flex-col gap-[var(--amb-gap)] wall:mb-[calc(var(--amb-dots-room)-var(--amb-gap))] wall:min-h-0 wall:flex-1 ${filled ? "flex-1" : alone ? "wall:justify-center" : ""}`}
     >
       <div ref={panelRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel)] w-[var(--amb-panel-width)] wall:block" />
       <div ref={leastRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel-least)] w-px wall:block" />
@@ -1131,6 +1098,64 @@ export function Stage({
       )}
     </div>
   );
+}
+
+// A tap anywhere on the stage holds what's on show, and lets it go. A swipe turns
+// to the next, or back, and holds that, as a tap on the dots does the next: a
+// list wanted now was up to a minute and a half away. What turns is what's under
+// the finger: a list that has more, the favorites where they're more than a row,
+// else the panels, from over the clock and the weather too (#1534: a third of the
+// screen did nothing). The Hold button does the same for a keyboard, with the
+// arrows for the swipe, which go through all there is.
+export function useSwipes(view: RefObject<HTMLElement | null>): void {
+  const { turning, toggle, step } = useContext(ClockContext);
+  useEffect(() => {
+    const el = view.current;
+    if (!el || !turning) return;
+    const under = (at: EventTarget | null) => {
+      if (!(at instanceof Element)) return undefined;
+      if (at.closest("[data-ambient-foot]")) return FAVORITES;
+      return at.closest("[data-ambient-panel]")?.getAttribute("data-ambient-panel") ?? (at.closest("[data-ambient-week]") ? WEEK_ID : undefined);
+    };
+    let from: { id: number; x: number; y: number } | null = null;
+    let swiped = -Infinity;
+    const down = (e: PointerEvent) => {
+      // A second finger is a pinch, and the touch that lit a dark screen was for
+      // the light (Kiosk).
+      from = e.pointerType === "mouse" || !e.isPrimary || e.defaultPrevented ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const up = (e: PointerEvent) => {
+      if (from?.id !== e.pointerId) return;
+      const [across, along] = [e.clientX - from.x, e.clientY - from.y];
+      from = null;
+      if (Math.abs(across) < SWIPE_PX || Math.abs(across) < 2 * Math.abs(along)) return;
+      swiped = e.timeStamp;
+      step(across < 0 ? 1 : -1, under(e.target));
+    };
+    const gone = () => (from = null);
+    const tap = (e: MouseEvent) => {
+      // The click some browsers still send after a swipe is no tap, on Hold
+      // among the rest, which let go what the swipe held.
+      if (e.timeStamp - swiped < CLICK_MS) {
+        e.preventDefault();
+        return e.stopPropagation();
+      }
+      if (!(e.target instanceof Element) || e.target.closest("a, button")) return;
+      const dots = dotsAt(e.clientX, e.clientY, el);
+      if (dots) step(1, under(dots));
+      else if (e.target.closest("[data-ambient-stage]")) toggle();
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", gone);
+    el.addEventListener("click", tap);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", gone);
+      el.removeEventListener("click", tap);
+    };
+  }, [view, turning, toggle, step]);
 }
 
 // Whether anything on the view takes turns: there's then something to hold.
