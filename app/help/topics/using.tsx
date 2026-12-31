@@ -668,7 +668,10 @@ export function Pages() {
             &ldquo;Unreachable&rdquo; or &ldquo;Not working&rdquo;. An admin
             sees the check&apos;s own answer instead (&ldquo;Up · HTTP
             401&rdquo;, &ldquo;Down for 5m · HTTP 503&rdquo;, &ldquo;Down ·
-            Timed out after 5s&rdquo;), the clue to fixing it.
+            Timed out after 5s&rdquo;), the clue to fixing it. An app that
+            answers can have something wrong inside it all the same: where
+            its card on a board tells you so, as &ldquo;1&nbsp;download
+            stuck&rdquo;, it&apos;s beside that here too.
           </li>
           <li>
             <A href="/calendar">Calendar</A> opens on today: the date, what&apos;s
