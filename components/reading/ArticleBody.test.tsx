@@ -320,7 +320,9 @@ describe("what a story can't carry in", () => {
   it("makes a video from a site of videos a link to it there", () => {
     const on = (src: string) => /href="([^"]*)"[^>]*>([^<]*)</.exec(show(`<iframe src="${src}"></iframe>`))?.slice(1);
     expect(on("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0")).toEqual(["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "Watch the video on YouTube"]);
-    expect(on("//player.vimeo.com/video/76979871?h=8272103f6e")).toEqual(["https://vimeo.com/76979871", "Watch the video on Vimeo"]);
+    // An unlisted one has no page without the second part.
+    expect(on("//player.vimeo.com/video/76979871?h=8272103f6e&color=fff")).toEqual(["https://vimeo.com/76979871/8272103f6e", "Watch the video on Vimeo"]);
+    for (const more of ["", "?h=", "?h=../../x"]) expect(on(`https://player.vimeo.com/video/76979871${more}`)?.[0]).toBe("https://vimeo.com/76979871");
     expect(on("https://www.dailymotion.com/embed/video/x7tgad0")).toEqual(["https://www.dailymotion.com/video/x7tgad0", "Watch the video on Dailymotion"]);
     // One that isn't a video's own player, or only says it's one, is the story's.
     for (const src of ["https://www.youtube.com/embed/videoseries?list=PL1", "https://www.youtube.com/embed/../redirect?q=x", "https://youtube.com.evil.example/embed/dQw4w9WgXcQ"]) expect(on(src)?.[0]).toBe(STORY);

@@ -103,18 +103,20 @@ const GONE = new Set([
 // What plays or shows something from elsewhere.
 const EMBEDS: Record<string, "video" | "audio" | "other"> = { iframe: "other", frame: "other", object: "other", embed: "other", portal: "other", video: "video", audio: "audio" };
 // Where a video in a player's frame is watched, by its own page there: its
-// player alone says nothing, or refuses to play, in a tab of its own.
-const PLAYERS: { host: RegExp; path: RegExp; page: string; name: string }[] = [
+// player alone says nothing, or refuses to play, in a tab of its own. `key`: an
+// unlisted video's page needs what this parameter of its player's says too.
+const PLAYERS: { host: RegExp; path: RegExp; page: string; name: string; key?: string }[] = [
   { host: /(?:^|\.)youtube(?:-nocookie)?\.com$/, path: /^\/embed\/(?!videoseries)([\w-]{6,20})\/?$/, page: "https://www.youtube.com/watch?v=", name: "YouTube" },
-  { host: /^player\.vimeo\.com$/, path: /^\/video\/(\d{1,15})\/?$/, page: "https://vimeo.com/", name: "Vimeo" },
+  { host: /^player\.vimeo\.com$/, path: /^\/video\/(\d{1,15})\/?$/, page: "https://vimeo.com/", name: "Vimeo", key: "h" },
   { host: /(?:^|\.)dailymotion\.com$/, path: /^\/embed\/video\/(\w{1,20})\/?$/, page: "https://www.dailymotion.com/video/", name: "Dailymotion" },
 ];
 function watchedAt(src: string): { href: string; on: string } | null {
   if (!src) return null;
-  const { hostname, pathname } = new URL(src);
-  for (const { host, path, page, name } of PLAYERS) {
+  const { hostname, pathname, searchParams } = new URL(src);
+  for (const { host, path, page, name, key } of PLAYERS) {
     const id = host.test(hostname) && path.exec(pathname)?.[1];
-    if (id) return { href: `${page}${id}`, on: name };
+    const said = (key && searchParams.get(key)) ?? "";
+    if (id) return { href: `${page}${id}${/^\w{1,40}$/.test(said) ? `/${said}` : ""}`, on: name };
   }
   return null;
 }
