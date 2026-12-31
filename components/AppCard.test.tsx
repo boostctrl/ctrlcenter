@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { RESPONSE_FIGURE, type AppItem } from "@/lib/schema";
 import type { OpenApps } from "@/lib/open-apps";
 import type { AppMark } from "./StatusProvider";
@@ -108,8 +108,10 @@ describe("an app card's status", () => {
       expect(document.querySelectorAll(".app-dot"), style).toHaveLength(style === "dot" ? 1 : 0);
       expect(card().classList.contains(`state-${style}`), style).toBe(["border", "bar", "glow"].includes(style));
       expect(document.querySelectorAll(".icon-tile.state-ring.state-is-down"), style).toHaveLength(style === "ring" ? 1 : 0);
-      // Never by color alone: the word is on the card, or the dot is hollow.
-      expect(screen.queryAllByText("Down"), style).toHaveLength(style === "dot" ? 0 : 1);
+      // Never by color alone: the word is on the card's edge, or beside the
+      // dot in place of what the app is (#1486).
+      expect(screen.getAllByText("Down"), style).toHaveLength(1);
+      expect(screen.queryByText("Media") === null, style).toBe(style === "dot");
       // What the dot says under a pointer, the card does.
       expect(card().getAttribute("title"), style).toBe("Not responding · Timed out after 5s");
       unmount();
@@ -235,6 +237,63 @@ describe("an app card's figures", () => {
     expect(link.getAttribute("href")).toBe("/admin/integrations/plex");
     expect(link.textContent).toBe("Details");
     expect(row()).toEqual(["3 streams", "– response"]);
+  });
+});
+
+// #1486: Old NAS, down, said "Backups" beside a small red ring, and a phone's
+// favorites had neither a dot nor a word.
+describe("what a favorite says of how an app is", () => {
+  const own = (state: AppMark["state"], over: Partial<AppMark> = {}): AppMark => ({ style: "dot", state, label: "Not responding", title: "Not responding", ...over });
+  const amber = { word: "Worth a look", title: "Plex: 1 error · 1 download stuck", why: "1 error · 1 download stuck" };
+  const phone = (service?: object) => {
+    const { container, unmount } = render(<PhoneFavorites apps={[app]} services={service ? { plex: { figures: [], mark: service } as never } : {}} showTitle />);
+    const link = within(container).getByRole("link");
+    const out = { said: link.lastElementChild!.textContent, dot: /border-status-down|bg-status-[a-z-]+(?!\/)/.exec(link.querySelector(".app-dot > :last-child")?.className ?? "")?.[0], ring: link.querySelectorAll(".state-ring").length };
+    unmount();
+    return out;
+  };
+  const card = (service?: object) => {
+    const { container, unmount } = render(<AppCard app={app} figures={false} service={service ? ({ figures: [], mark: service } as never) : undefined} />);
+    const said = container.querySelector("p")!.textContent;
+    unmount();
+    return said;
+  };
+
+  it("is the same on a phone as on a larger screen: down is Down, and amber says why", () => {
+    mark = own("down");
+    expect([phone(), card()]).toEqual([{ said: "Plex Down, Not responding", dot: "border-status-down", ring: 0 }, "Down"]);
+    // Whatever its integration says, too.
+    expect([phone(amber).said, card(amber)]).toEqual(["Plex Down, Not responding. Plex: 1 error · 1 download stuck", "Down"]);
+    mark = own("maintenance", { label: "Under maintenance" });
+    expect([phone().said, card()]).toEqual(["Plex Maintenance, Under maintenance", "Maintenance"]);
+    mark = own("up", { label: "Working" });
+    expect([phone(), card()]).toEqual([{ said: "Plex Working", dot: "bg-status-up", ring: 0 }, "Media"]);
+    expect([phone(amber), card(amber)]).toEqual([{ said: "Plex 1 error · 1 download stuck", dot: "bg-status-warning-mark", ring: 0 }, "1 error · 1 download stuck"]);
+    mark = null;
+    expect([phone(), card()]).toEqual([{ said: "Plex ", dot: undefined, ring: 0 }, "Media"]);
+  });
+
+  it("is a ring around the icon where the site has rings, and nothing while customizing", () => {
+    mark = own("down", { style: "ring" });
+    expect(phone()).toMatchObject({ dot: undefined, ring: 1 });
+    mark = own("down", { style: "glow" });
+    expect(phone()).toMatchObject({ dot: "border-status-down", ring: 0 });
+    customizing = true;
+    expect([phone(amber), card(amber)]).toEqual([{ said: "Plex ", dot: undefined, ring: 0 }, "Media"]);
+  });
+
+  it("is left to the row under it where a card has one", () => {
+    mark = own("up");
+    render(<AppCard app={app} service={{ figures: [{ key: "warnings", label: "warning", value: "1", wrong: true }], mark: amber }} />);
+    expect(screen.getByText("Media")).toBeTruthy();
+    // Beside a figure that's some of it, all of it, two things on a line each.
+    expect(screen.getByText("1 error · 1 download stuck").innerHTML).toBe("1 error · <br>1 download stuck");
+  });
+
+  it("isn't said twice where the row's figures are all of it", () => {
+    mark = own("up");
+    render(<AppCard app={app} service={{ figures: [{ key: "stuck", label: "stuck", value: "1", wrong: true }], mark: { word: "Worth a look", title: "x", why: "1 download stuck", said: true } }} />);
+    expect(screen.queryByText("1 download stuck")).toBeNull();
   });
 });
 

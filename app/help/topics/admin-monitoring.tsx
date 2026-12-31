@@ -169,7 +169,8 @@ export function Checks() {
         </ul>
         <P>
           With any of them, an app that isn&apos;t simply up has that word on
-          its tile, and all but the pill are heavier when it&apos;s down, so
+          its tile, in place of what the app is where it has the dot, and all
+          but the pill are heavier when it&apos;s down, so
           you never have to go by the color. Point at a tile to read what the
           check got. A card with one line on how everything is takes the
           border, the bar or the glow; a card that lists your apps takes the

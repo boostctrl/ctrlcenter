@@ -180,7 +180,8 @@ export function Favorites() {
           <A href="/account?section=dashboard">My account</A>. On a phone,
           press <strong>Customize</strong> beside Favorites: every app shows
           its star, big enough to tap, until <strong>Done</strong>. A phone
-          shows your favorites first, four across as icons, each with a star
+          shows your favorites first, four across as icons, each with its dot
+          and, under its name, what&apos;s wrong when something is, and with a star
           to unpin it by while you customize; the apps sit two
           across, and each group of them folds to its count, and how many are
           down, the first one open. No account is needed: a visitor&apos;s favorites live in

@@ -124,6 +124,28 @@ describe("the card's own mark", () => {
     expect(await mark("visitor")).toBeUndefined();
   });
 
+  // #1486: "1 warning" beside a dot that was for "1 error · 1 download stuck",
+  // and an old "1 stuck" with no word that it's old.
+  it("counts as said in the row only where its figures are all of it", async () => {
+    const said = async (figures: string[], data: object, over: object = {}) => {
+      answer({ data: { upcoming: [], recent: [], health: [], ...data }, ...over });
+      const { mark } = (await load([app({ figures, figuresFor: "members" })], [sonarr], "member")).a;
+      return [mark?.why, mark?.said ?? false];
+    };
+    const health = (...types: string[]) => types.map((type) => ({ type, message: "No indexers available" }));
+    const stuck = { downloads: { total: 2, stuck: [{ key: "a", name: "A", failed: true }, { key: "b", name: "B", failed: false }] } };
+    const both = { health: health("error", "warning"), ...stuck };
+    expect(await said(["warnings"], both)).toEqual(["1 error · 2 downloads stuck", false]);
+    expect(await said(["stuck"], both)).toEqual(["1 error · 2 downloads stuck", false]);
+    expect(await said(["errors", "stuck"], both)).toEqual(["1 error · 2 downloads stuck", true]);
+    expect(await said(["stuck", "upcoming"], stuck)).toEqual(["2 downloads stuck", true]);
+    expect(await said(["stuck"], stuck, { error: "Couldn't connect" })).toEqual(["Figures from a while ago", false]);
+    // And of another kind, in its own words.
+    answer({ data: { ...(SNAPSHOTS.qbittorrent as object), counts: { total: 9, downloading: 0, seeding: 7, paused: 0, errored: 2, stalled: 0 }, errored: [{ hash: "a", name: "A" }, { hash: "b", name: "B" }] } });
+    const { mark } = (await load([app({ integration: "qbittorrent", figures: ["seeding", "errored"], figuresFor: "members" })], [of("qbittorrent")], "member")).a;
+    expect(mark).toMatchObject({ why: "2 errored torrents", said: true });
+  });
+
   // A pointer reads it off the card; a phone and a keyboard are led to it.
   it("leads an admin to what's wrong, and nobody else", async () => {
     answer();
@@ -144,7 +166,8 @@ describe("the card's own mark", () => {
     answer({ error: L("http://10.0.0.5 refused") });
     const out = await load([app({ figuresFor: "public" })], [sonarr], "visitor");
     expect(out.a.figures[2]).toEqual({ key: "grabbed", label: "grabbed", value: "1" });
-    expect(out.a.mark).toMatchObject({ word: "Stale" });
+    // Not "Not up to date", which read as an app to update (#1486).
+    expect(out.a.mark).toMatchObject({ word: "Old figures", why: "Figures from a while ago" });
     expect(JSON.stringify(out)).not.toContain("LEAK");
   });
 });
@@ -159,7 +182,7 @@ describe("an integration that can't say anything", () => {
       // The app's own time is still the app's (#1486).
       figures: [response],
       note: "Figures missing. Can't reach it",
-      mark: { word: "Needs fixing", title: "Sonarr: Can't reach it" },
+      mark: { word: "No figures", title: "Sonarr: Can't reach it", why: "Figures can't be read right now" },
       details: "/admin/integrations?edit=sonarr",
     });
     // The app may be fine: it's the integration that isn't.
@@ -175,7 +198,7 @@ describe("an integration that can't say anything", () => {
     // The app's own time is still the app's.
     expect(member.a.figures).toEqual([grabbed, response]);
     expect(visitor.a.figures).toEqual([grabbed]);
-    expect(member.a.mark).toMatchObject({ word: "Needs fixing", title: expect.stringMatching(/^Sonarr: ./) });
+    expect(member.a.mark).toMatchObject({ word: "No figures", title: expect.stringMatching(/^Sonarr: ./), why: "Figures can't be read right now" });
     expect(visitor.a.mark?.title).toBe("Sonarr: Not available right now");
     for (const said of [member, visitor]) {
       expect(JSON.stringify(said)).not.toMatch(/LEAK|10\.0/);

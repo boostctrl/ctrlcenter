@@ -349,7 +349,8 @@ export function Apps() {
           </li>
           <li>
             When the integration can&apos;t be read, the card says why to
-            you, and has a dash for each figure to anyone else. One
+            you, and that its figures can&apos;t be read right now, or are
+            from a while ago, to anyone else. One
             that&apos;s off leaves them an ordinary app&apos;s card. A
             favorite shows no figures, only the dot and why it&apos;s amber.
             A folded group on a phone says how many need a look.

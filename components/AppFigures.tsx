@@ -31,6 +31,20 @@ export function useAppFigures(read: AppFiguresRead | undefined): Figures | undef
   return arrived?.from === late ? arrived.figures : held;
 }
 
+// Why an app's dot is amber: two things on a line each, as "1 warning · 1
+// download" over "stuck" took the room of a figure and read as one that's
+// downloading.
+export function Reason({ says }: { says: string }) {
+  const parts = says.split(" · ");
+  if (parts.length !== 2) return says;
+  return (
+    <>
+      {parts[0]} · <br />
+      {parts[1]}
+    </>
+  );
+}
+
 // The row under an app's name: each figure over its short label, in columns of
 // one width where there's room, so they line up from card to card. As many as
 // fit on one line, in their order: the rest are under it, out of sight, and
@@ -53,10 +67,12 @@ export default function AppFigures({ app, service, faded = false }: { app: Publi
     </Link>
   );
   // For whoever has no such link, the reason itself, where a phone and the
-  // keyboard read it too (#1486). The figure it's about says it already.
-  const reason = !details && mark?.why && !service.figures.some((f) => f.wrong) ? (
+  // keyboard read it too (#1486), but where the figures say all of it.
+  const reason = !details && mark?.why && !mark.said ? (
     <span className="flex h-full max-w-[60%] shrink-0 items-end text-right text-[11px] leading-[1rem] text-ink-60">
-      <span className="line-clamp-2">{mark.why}</span>
+      <span className="line-clamp-2">
+        <Reason says={mark.why} />
+      </span>
     </span>
   ) : null;
   const figure = (f: ShownFigure, className = "") => (

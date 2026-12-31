@@ -1,5 +1,6 @@
 "use client";
 
+import { Reason } from "../AppFigures";
 import IconTile from "../IconTile";
 import { useCustomize } from "../Customize";
 import { useFavorites } from "../PrefsProvider";
@@ -7,18 +8,20 @@ import { PinStar } from "../PinStar";
 import { useEditMode } from "../EditMode";
 import { useInSection } from "../SectionTitle";
 import { pressAway } from "../handFocus";
+import { TileMark } from "../StatusProvider";
 import { useAppLink } from "../useAppLink";
+import { useAppState } from "../useAppState";
 import { nameLines } from "@/lib/name-lines";
+import type { AppFiguresRead } from "@/lib/widgets/app-figures";
 import type { PublicApp } from "@/lib/widgets/public";
 
 // Favorites on a phone (#642): first on the board, four across as icons,
 // with Customize beside the title, which puts a pin on every app (#633).
 // There even before anything is pinned, since that is where pinning starts.
-export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[]; showTitle: boolean }) {
+export default function PhoneFavorites({ apps, services = {}, showTitle }: { apps: PublicApp[]; services?: Readonly<Record<string, AppFiguresRead>>; showTitle: boolean }) {
   const { on, locked } = useCustomize();
   const { toggleFavorite } = useFavorites();
   const Heading = useInSection() ? "h3" : "h2";
-  const link = useAppLink();
   return (
     <div className="phone-favorites off-phone:hidden">
       <div className="on-page mb-1 flex min-h-11 items-center justify-between gap-3">
@@ -32,12 +35,7 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[];
         <ul className="grid grid-cols-4 gap-1">
           {apps.map((app) => (
             <li key={app.id} className="relative">
-              <a href={app.url} {...link} className="flex flex-col items-center gap-1.5 rounded-xl py-1.5 text-center text-xs font-semibold text-ink-90">
-                {/* No wider than its column on the narrowest phone. */}
-                <IconTile icon={app.icon} name={app.name} className="[--glyph:30px] [--tile-max:21vw] [--tile-radius:1rem] [--tile:calc(var(--spacing)*14)]" />
-                {/* "Home Assist…" on one line (#1102). */}
-                <span className={`on-page-plain w-full ${nameLines(app.name)}`}>{app.name}</span>
-              </a>
+              <Favorite app={app} service={services[app.id]} />
               {/* Unpinned where it is (#1392), as on a larger screen: its
                   app may be on another board, or in a folded group. */}
               {on && (
@@ -61,6 +59,39 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[];
         </ul>
       )}
     </div>
+  );
+}
+
+// One of them: its icon with how it is at its corner, its name, and under it
+// what's wrong, in the words its card has on a larger screen (#1486: an app
+// that was down looked like any other).
+function Favorite({ app, service }: { app: PublicApp; service?: AppFiguresRead }) {
+  const link = useAppLink();
+  const { mark, says, theirs } = useAppState(app.id, service);
+  const ring = mark?.style === "ring";
+  return (
+    <a href={app.url} {...link} className="flex flex-col items-center gap-1.5 rounded-xl pt-1.5 text-center text-xs font-semibold text-ink-90">
+      <span className="relative" aria-hidden>
+        {/* No wider than its column on the narrowest phone. */}
+        <IconTile
+          icon={app.icon}
+          name={app.name}
+          className={`[--glyph:30px] [--tile-max:21vw] [--tile-radius:1rem] [--tile:calc(var(--spacing)*14)] ${ring ? `state-ring state-is-${mark.state}` : ""}`}
+        />
+        {/* An icon has no edge for the other styles' (rowStyle): they have the
+            dot. */}
+        {mark && !ring && <TileMark mark={{ ...mark, style: "dot" }} />}
+      </span>
+      <span className="w-full">
+        {/* "Home Assist…" on one line (#1102). */}
+        <span className={`on-page-plain w-full ${nameLines(app.name)}`}>{app.name}</span>{" "}
+        {/* A line of its room is kept, so nothing under it moves as a check
+            says an app is down. */}
+        <span className={`on-page line-clamp-3 min-h-3.5 text-[11px] leading-3.5 ${mark?.state === "down" ? "text-status-down" : "font-normal text-ink-70"}`}>{says && <Reason says={says} />}</span>
+        {/* The check's own words, after the state's. */}
+        {mark && !theirs && <span className="sr-only">{says ? `, ${mark.label}` : mark.label}</span>}
+      </span>
+    </a>
   );
 }
 

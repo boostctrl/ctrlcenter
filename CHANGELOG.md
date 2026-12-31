@@ -64,6 +64,7 @@ here.
 - **A long board takes fewer steps to arrange** (#1313): a card's *More* sends it straight to the top or the end, and copies several at once. On an upright tablet, what phones leave out is beside the phone, in a drag's reach.
 - **More problems say what they're about** (#1442): Prowlarr's failing indexers, SABnzbd's warnings, Syncthing's errors, the disks Glances finds nearly full and why Speedtest Tracker's last test failed, on their cards and in their alerts. Only an admin is told which.
 - **An integration's name in the search leads to its page** (#1442), with its settings next in the list. *Sonarr API key* still opens those at the key.
+- **An app that's down says so in words** (#1486): *Down*, or *Maintenance*, on its card, in place of what the app is. Your favorites on a phone have the same words, and their dots.
 
 ### Fixed
 

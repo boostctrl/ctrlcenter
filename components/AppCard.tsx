@@ -1,9 +1,10 @@
 "use client";
 
 import IconTile from "./IconTile";
-import AppFigures, { useAppFigures } from "./AppFigures";
+import AppFigures from "./AppFigures";
 import { PinStar } from "./PinStar";
-import { TileMark, useAppMark, useBoardStatusStyle, withIntegration } from "./StatusProvider";
+import { TileMark } from "./StatusProvider";
+import { useAppState } from "./useAppState";
 import { stateCard } from "@/lib/status-style";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
 import { useCustomize } from "./Customize";
@@ -40,16 +41,13 @@ export default function AppCard({
   // the editor, whose board is everyone's: faded there, it read as hidden for
   // them too (#1392).
   const hidden = hideable && customizing && hiddenApps.has(app.id);
-  // How the site shows its status (#833). While customizing there's none: the
-  // pin takes the dot's corner (#642), and a dashed line is a hidden app's.
-  const checked = useAppMark(app.id);
-  const service = useAppFigures(read);
-  const status = withIntegration(checked, service?.mark, useBoardStatusStyle());
-  const mark = customizing ? null : status;
-  // Without the row that says it, a favorite's second line says why its dot is
-  // amber (#1486).
-  const why = !figures && !customizing && status?.state === "warning" && service?.mark ? (service.mark.why ?? service.mark.word) : null;
+  // How the site shows its status (#833).
+  const { service, mark, says, theirs } = useAppState(app.id, read);
   const row = figures && service && (service.note !== undefined || service.figures.length > 0) ? service : null;
+  // Its second line says so in place of what the app is (#1486): "Old NAS ·
+  // Backups" beside a small red ring read as well as any. Not what the row of
+  // figures says already, nor the word the other styles have on its edge.
+  const why = (theirs ? !row : mark?.style === "dot") ? says : null;
 
   return (
     // The whole card is clickable via a "stretched link" (the name's <a> with an
@@ -116,7 +114,7 @@ export default function AppCard({
         {/* On a phone too, smaller and on one line (#819: "Photos" was
             left off a phone's tile, and Immich was found only by searching). */}
         {(why || app.subtitle) && (
-          <p className="truncate text-sm text-ink-55 type-wrap on-phone:text-xs">{why ?? app.subtitle}</p>
+          <p className={`truncate text-sm type-wrap on-phone:text-xs ${why && mark?.state === "down" ? "text-status-down" : "text-ink-55"}`}>{why ?? app.subtitle}</p>
         )}
       </div>
       {/* Nothing to pin in a read-only View as (#786), but its room is kept,

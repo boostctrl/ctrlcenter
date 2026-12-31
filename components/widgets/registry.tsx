@@ -292,7 +292,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     // with it rather than stay, empty and named, for a screen reader (#911).
     return (
       <section data-favorites className={favoriteApps.length > 0 ? "@container" : "@container off-phone:hidden"} aria-label="Favorites">
-        <PhoneFavorites apps={favoriteApps} showTitle={!widget.hideLabel} />
+        <PhoneFavorites apps={favoriteApps} services={data.appFigures} showTitle={!widget.hideLabel} />
         {favoriteApps.length > 0 && (
           <>
             {!widget.hideLabel && (
