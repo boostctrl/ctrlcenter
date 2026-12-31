@@ -18,6 +18,7 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "smoke": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/smoke.mjs",
     "smoke:webkit": "SMOKE_BROWSER=webkit node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/smoke.mjs",
+    "smoke:firefox": "SMOKE_BROWSER=firefox node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/smoke.mjs",
     "screenshots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/screenshots.mjs",
     "look": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/look.mjs",
     "fonts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/font-specimens.mjs"

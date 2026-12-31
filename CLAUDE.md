@@ -295,8 +295,10 @@ from `develop` (`gh workflow run docs.yml --ref develop`).
   baseline and says why (#1440). It runs in shards, one
   per four cores up to four (`SMOKE_SHARDS=1` for one). `npm run
   smoke:webkit` runs the sized cards' keyboard and clip-box checks in
-  Safari's engine. They need `npx playwright-core install chromium` (or
-  `webkit`) once, or `CHROMIUM_PATH` (`WEBKIT_PATH`).
+  Safari's engine, and `npm run smoke:firefox`, which the nightly runs, opens
+  every page in Firefox. They need `npx playwright-core install chromium` (or
+  `webkit`, `firefox`) once, or `CHROMIUM_PATH` (`WEBKIT_PATH`,
+  `FIREFOX_PATH`).
 - For visual changes, also look at the pages you changed:
   `npm run look -- /admin/apps /status` serves the build with sample data and
   screenshots each page at a phone's and a desktop's width, light and dark,

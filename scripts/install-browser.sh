@@ -9,7 +9,7 @@
 # goes to Ubuntu's own mirror. What one had fetched whole is kept for the next.
 set -euo pipefail
 
-browser=${1:?which browser: chromium or webkit}
+browser=${1:?which browser: chromium, webkit or firefox}
 root=$(cd "$(dirname "$0")/.." && pwd)
 # The mirrors apt goes by there, first to last.
 mirrors=${APT_MIRRORS:-/etc/apt/apt-mirrors.txt}

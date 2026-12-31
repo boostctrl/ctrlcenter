@@ -32,8 +32,8 @@ export function ciLine(run, sha) {
   return line(run.conclusion !== "success", "CI", `${run.conclusion} on develop's ${at}: ${run.html_url}`);
 }
 
-// Most nightly runs pass having skipped their image, so a run says it built
-// one only by its image job.
+// Most nightly runs pass having skipped their image, and one whose Firefox job
+// failed has built it (#1540), so a run says it did only by its image job.
 export const builtImage = (jobs) => jobs.some((j) => /^(image|build|publish)/i.test(j.name) && j.conclusion === "success");
 
 // Release and Docs: what failed or was cancelled since `since`, or how the
@@ -63,11 +63,11 @@ export function branchLine(name, issue) {
 }
 
 function lastBuilt(now) {
-  const runs = gh(`${REPO}/actions/workflows/nightly.yml/runs?per_page=40&status=success`).workflow_runs;
+  const runs = gh(`${REPO}/actions/workflows/nightly.yml/runs?per_page=40&status=completed`).workflow_runs;
   for (const run of runs)
     if (builtImage(gh(`${REPO}/actions/runs/${run.id}/jobs?per_page=100`).jobs))
       return line(now - Date.parse(run.created_at) > 48 * HOUR, "nightly", `last built ${run.head_sha.slice(0, 7)}, ${ago(run.created_at, now)}`);
-  return line(true, "nightly", `none of its last ${runs.length} runs that passed built an image`);
+  return line(true, "nightly", `none of its last ${runs.length} runs built an image`);
 }
 
 function nightlyFailures(since, now) {

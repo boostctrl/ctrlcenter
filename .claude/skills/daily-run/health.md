@@ -19,7 +19,9 @@ For the lines of `node scripts/health.mjs` marked LOOK (daily-run skill, step
   wrong, and can hide a real fault.
 - **The nightly** builds only the day's first green `develop`, so most of its
   runs pass having skipped their image; the line names the last that built. A
-  failure gets a fix if it's quick, an issue otherwise.
+  failure gets a fix if it's quick, an issue otherwise. When only its
+  `firefox` job failed (#1540), the image is out, and the job's log says which
+  page or step: `npm run smoke:firefox` repeats it.
 - **Pull requests open to** anyone but everyone stops outside contributors at
   the door: say so at the top of the report.
 - **Dependabot.** Its minor-and-patch group merges itself. Single bumps,

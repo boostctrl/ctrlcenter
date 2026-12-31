@@ -120,6 +120,8 @@ phone user would open.
 
 `npm run smoke:webkit` repeats the sized-card keyboard checks in WebKit,
 Safari's engine (`npx playwright-core install webkit` once); CI runs it too.
+`npm run smoke:firefox` opens every page in Firefox, and tries the editors,
+dragging and the keyboard there; the nightly runs it.
 
 To see the pages you changed as people meet them, run `npm run look --
 /admin/apps /status` after `npm run build`. It serves the build with sample

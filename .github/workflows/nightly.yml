@@ -111,3 +111,38 @@ jobs:
         type=raw,value=nightly-{{date 'YYYYMMDD'}}
       flavor: latest=false
       build: ${{ needs.check.outputs.label }}
+
+  # Every page once in Firefox, and what a browser could differ in (#1540):
+  # smoke.mjs's firefoxPhases. Once a night, beside the image and not before
+  # it: it rarely finds anything, and CI would take as much longer at every
+  # landing. One that fails fails the run, which the daily run's health step
+  # reads; the image is out all the same.
+  firefox:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+      # As in ci.yml's smoke-webkit: that repository refuses the runner at times.
+      - run: sudo find /etc/apt/sources.list.d -iname '*microsoft*' -print -delete
+      - run: scripts/install-browser.sh firefox
+      - run: npm run smoke:firefox
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-screenshots-firefox
+          path: smoke-screenshots/
+          if-no-files-found: ignore

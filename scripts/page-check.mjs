@@ -14,7 +14,7 @@
 // dropping under 4.5:1 (#273) or content outside a landmark (#274) can't land.
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import { chromium, webkit } from "playwright-core";
+import { chromium, firefox, webkit } from "playwright-core";
 
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
 let axeSource;
@@ -30,11 +30,17 @@ export function axeScript() {
 // the binary at CHROMIUM_PATH when that's set — e.g. a preinstalled browser
 // whose revision doesn't match this playwright-core version. With "webkit",
 // Playwright's WebKit (`npx playwright-core install webkit`) or WEBKIT_PATH
-// the same way, for the smoke test's Safari pass (#430).
+// the same way, for the smoke test's Safari pass (#430), and "firefox" with
+// FIREFOX_PATH for its Firefox one (#1540).
 export function launchBrowser(engine = "chromium") {
   if (engine === "webkit") {
     return webkit.launch(
       process.env.WEBKIT_PATH ? { executablePath: process.env.WEBKIT_PATH } : {}
+    );
+  }
+  if (engine === "firefox") {
+    return firefox.launch(
+      process.env.FIREFOX_PATH ? { executablePath: process.env.FIREFOX_PATH } : {}
     );
   }
   return chromium.launch(
@@ -115,17 +121,19 @@ export async function checkPage(context, url, { screenshot, screen, axe = false,
   const ours = (u) => u.startsWith(origin);
   const failures = [];
   const warnings = [];
+  // /api/icons/cdn/<slug> proxies a third-party CDN: a 404 there is the
+  // CDN being unreachable (the client falls back to a letter avatar), not a
+  // broken page, so it's off-origin trouble in all but address (#338).
+  // Firefox can call the same picture a failed request.
+  const proxied = (u) => u.startsWith(origin + "/api/icons/cdn/");
   const page = await context.newPage();
   page.on("requestfailed", (r) => {
     const err = r.failure()?.errorText ?? "failed";
     // Aborted requests are routine (router prefetches cancelled on settle).
-    if (err.includes("ERR_ABORTED")) return;
-    (ours(r.url()) ? failures : warnings).push(`request failed: ${err} ${r.url()}`);
+    // Firefox calls it NS_BINDING_ABORTED.
+    if (/ERR_ABORTED|NS_BINDING_ABORTED/.test(err)) return;
+    (ours(r.url()) && !proxied(r.url()) ? failures : warnings).push(`request failed: ${err} ${r.url()}`);
   });
-  // /api/icons/cdn/<slug> proxies a third-party CDN: a 404 there is the
-  // CDN being unreachable (the client falls back to a letter avatar), not a
-  // broken page, so it's off-origin trouble in all but address (#338).
-  const proxied = (u) => u.startsWith(origin + "/api/icons/cdn/");
   page.on("response", (r) => {
     if (r.status() >= 400)
       (ours(r.url()) && !(proxied(r.url()) && r.status() < 500) ? failures : warnings).push(

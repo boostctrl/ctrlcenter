@@ -19,7 +19,12 @@
 // launches Playwright's WebKit instead — Safari's engine, `npx playwright-core
 // install webkit` or WEBKIT_PATH — and runs only what the engines differ in:
 // the sized-cell keyboard contract (#355) and clip-box geometry (#354) on the
-// seeded board (#430; see webkitSizedCells), and the place in a story (#1433).
+// seeded board (#430; see engineSizedCells), and the place in a story (#1433).
+//
+// With SMOKE_BROWSER=firefox (`npm run smoke:firefox`, in the nightly) it opens
+// each page once in Playwright's Firefox (`npx playwright-core install firefox`
+// or FIREFOX_PATH) at two widths, and does what a browser could differ in: see
+// firefoxPhases (#1540).
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import tls from "node:tls";
@@ -74,10 +79,11 @@ const utcHour = new Date().getUTCHours();
 const DAY_ZONE = zoneAt(utcHour < 9 ? 9 - utcHour : utcHour > 19 ? 19 - utcHour : 0);
 const NIGHT_ZONE = zoneAt(((23 - utcHour + 24) % 24) - ((23 - utcHour + 24) % 24 > 14 ? 24 : 0));
 const BROWSER = process.env.SMOKE_BROWSER || "chromium";
-if (BROWSER !== "chromium" && BROWSER !== "webkit") {
-  console.error(`SMOKE_BROWSER=${BROWSER}: use chromium (the default) or webkit.`);
+if (!["chromium", "webkit", "firefox"].includes(BROWSER)) {
+  console.error(`SMOKE_BROWSER=${BROWSER}: use chromium (the default), webkit or firefox.`);
   process.exit(2);
 }
+const ENGINE = { chromium: "Chromium", webkit: "WebKit", firefox: "Firefox" }[BROWSER];
 
 // Sharding (#807). The Chromium run is a list of units (chromiumUnits); a
 // shard runs its share of them, in their usual order, against a server of
@@ -178,13 +184,14 @@ if (!process.env.SMOKE_ASSEMBLED) {
 
 // A whole run starts from an empty folder of its browser's pictures (#821),
 // so a page renamed or removed leaves no stale picture behind: the WebKit
-// run's are named webkit-* (or *-webkit), and each run clears only its own. A lone
+// run's are named webkit-* (or *-webkit), Firefox's the same way, and each run
+// clears only its own. A lone
 // --shard run keeps what's there, since the other shards' pictures are
 // still current (CI's shards each start from a fresh checkout).
 if (!SHARD && fs.existsSync(OUT)) {
   for (const f of fs.readdirSync(OUT)) {
-    const webkit = f.startsWith("webkit-") || f.endsWith("-webkit.png");
-    if (f.endsWith(".png") && webkit === (BROWSER === "webkit")) fs.rmSync(path.join(OUT, f), { force: true });
+    const whose = ["webkit", "firefox"].find((b) => f.startsWith(`${b}-`) || f.endsWith(`-${b}.png`)) ?? "chromium";
+    if (f.endsWith(".png") && whose === BROWSER) fs.rmSync(path.join(OUT, f), { force: true });
   }
 }
 
@@ -260,7 +267,7 @@ try {
     await stubThirdParty(context);
     return context;
   };
-  if (BROWSER === "webkit") console.log(`ok    WebKit ${browser.version()}`);
+  if (BROWSER !== "chromium") console.log(`ok    ${ENGINE} ${browser.version()}`);
   const run = async (context, pathname, shot, before) => {
     const result = await checkPage(context, base + pathname, {
       screenshot: path.join(OUT, `${shot}.png`),
@@ -275,7 +282,7 @@ try {
 
   await addBoards();
   if (BROWSER === "webkit") {
-    await webkitSizedCells();
+    await engineSizedCells();
     await iconStyles();
     // The editor's keyboard contract in Safari's engine too (#585): focus
     // moves differently there (#430).
@@ -286,7 +293,8 @@ try {
     await storyPlace((what) => failures.push(`reading: ${what}`));
     await storyPicture((what) => failures.push(`reading: ${what}`));
     console.log("ok    a story opens where it was left, its title in focus, and its picture over all of the screen");
-  } else await chromiumPhases(run);
+  } else if (BROWSER === "firefox") await firefoxPhases();
+  else await chromiumPhases(run);
 } catch (e) {
   failures.push(`smoke run aborted: ${e instanceof Error ? e.message : e}`);
 } finally {
@@ -347,6 +355,88 @@ async function chromiumPhases(run) {
     }
     console.log(`time  ${name} ${Math.round((Date.now() - started) / 1000)}s`);
   }
+}
+
+// A theme dragged by its grip past two others, with the browser's own drag and
+// drop, which each engine starts and ends in its own way.
+async function tileDrag(ctx) {
+  const page = await ctx.newPage();
+  try {
+    await page.goto(`${base}/admin/themes`);
+    const tiles = () => page.locator("main [data-card] [data-row-open]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    const grips = page.locator("main .cursor-grab");
+    await grips.nth(2).waitFor({ timeout: 10_000 });
+    await grips.nth(0).scrollIntoViewIfNeeded();
+    const before = await tiles();
+    const from = await grips.nth(0).boundingBox();
+    const to = await grips.nth(2).boundingBox();
+    await page.mouse.move(from.x + 4, from.y + 6);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 20, from.y + 12, { steps: 4 });
+    await page.mouse.move(to.x + 60, to.y - 30, { steps: 12 });
+    await page.mouse.up();
+    const moved = await eventually(page, tiles, (now) => now.join() !== before.join(), 5_000);
+    if (!moved.ok || moved.state.indexOf(before[0]) < 1) throw new Error(`${before.slice(0, 3)} are now ${moved.state.slice(0, 3)}`);
+    console.log("ok    /admin/themes: a theme is dragged past two others");
+  } catch (e) {
+    await page.screenshot({ path: path.join(OUT, `${BROWSER}-drag-failed.png`) }).catch(() => {});
+    failures.push(`dragging a theme (${BROWSER}): ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await page.close();
+    await ctx.request.put(`${base}/api/themes`, { headers: { Origin: base }, data: [] }).catch(() => {});
+  }
+}
+
+// Firefox, each night (#1540): every page once at a desktop's width as the
+// admin, and once at a phone's signed out, failing on what any page may not
+// do, or on one wider than its window. Then what a browser could differ in:
+// the keyboard on sized cards, icons' masks, an editor that saves by itself,
+// dragging, and a story's place, picture and keys. The audit isn't repeated:
+// it reads the same page in each.
+async function firefoxPhases() {
+  const open = async (ctx, address, name, width) => {
+    const { failures: found } = await checkPage(ctx, base + address, {
+      screenshot: path.join(OUT, `firefox-${name}.png`),
+      before: async (page) => {
+        const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (spill > 0) failures.push(`${address} at ${width}px: the page scrolls ${spill}px sideways`);
+      },
+    });
+    for (const f of found) failures.push(`${address} at ${width}px: ${f}`);
+    console.log(`${found.length ? "FAIL" : "ok  "}  ${address} at ${width}px`);
+  };
+  // Four at a time.
+  const openAll = async (ctx, addresses, name, width) => {
+    const left = [...addresses];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let address; (address = left.shift()); ) await open(ctx, address, name(address), width);
+    }));
+  };
+  const named = (address) => address.slice(1).replace(/[^a-z0-9]+/gi, "-") || "home";
+  const pages = ["/", "/b/media", "/b/hall", "/b/hall?kiosk", "/status", "/weather", "/calendar", "/reading", "/help", "/help/themes", "/login"];
+
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: "dark" });
+  await openAll(phone, pages, (p) => `phone-${named(p)}`, 390);
+  await phone.close();
+
+  const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+  await signIn(desk);
+  const signedIn = pages.filter((p) => p !== "/login");
+  await openAll(desk, [...signedIn, "/account", "/?edit=1", "/admin/integrations/sonarr", "/admin/integrations/streams", ADMIN_HOME, ...ADMIN_PAGES.map((id) => `/admin/${id}`)], named, 1280);
+  await inPlaceEditor(desk);
+  await themesGallery(desk);
+  await tileDrag(desk);
+  await integrationsGrid(desk);
+  await boardsPage(desk);
+  await editorTray(desk);
+  await desk.close();
+
+  await engineSizedCells();
+  await iconStyles();
+  const say = (what) => failures.push(`reading: ${what}`);
+  await storyPlace(say);
+  await storyPicture(say);
+  await storyByKeys(say);
 }
 
 // What a signed-out phone downloads for the pages people open most (#1440),
@@ -1242,7 +1332,7 @@ async function iconStyles() {
       if (!own.ok) throw new Error(`in a card with a rose accent, the icon isn't in its tones, ${JSON.stringify(rose)}: ${JSON.stringify(own.state)}`);
       console.log(`ok    / (icon tones, ${scheme}, ${BROWSER})`);
     } catch (e) {
-      await page.screenshot({ path: path.join(OUT, BROWSER === "webkit" ? `webkit-icon-tones-${scheme}.png` : `icon-tones-${scheme}.png`) }).catch(() => {});
+      await page.screenshot({ path: path.join(OUT, `${BROWSER === "chromium" ? "" : `${BROWSER}-`}icon-tones-${scheme}.png`) }).catch(() => {});
       failures.push(`/ (icon tones, ${scheme}, ${BROWSER}): ${e instanceof Error ? e.message.split("\n")[0] : e}`);
     } finally {
       await ctx.close();
@@ -4771,8 +4861,8 @@ async function monthCard(ctx) {
   }
 }
 
-// The sized-cell contract in WebKit, Safari's engine (#430), on the infra
-// board addBoards seeded, in both schemes. WebKit, unlike Chrome 130+ and
+// The sized-cell contract in WebKit, Safari's engine (#430), and in Firefox
+// (#1540), on the infra board addBoards seeded, in both schemes. WebKit, unlike Chrome 130+ and
 // Firefox, never puts a plain overflowing scroll box in the Tab order, so the
 // tabindex SizedCell sets (#355) is all that carries the keyboard contract
 // there — a regression in it passes the Chromium run and shows only in
@@ -4800,7 +4890,7 @@ async function monthCard(ctx) {
 // its bottom, so Home goes first. Only page errors count: the browser's
 // first-visit location lookup is rate-limited (429) by repeated runs from
 // one address and merely logs to the console.
-async function webkitSizedCells() {
+async function engineSizedCells() {
   const CARD = "main .grid > .widget-sized > section > .glass-card > .card-scroll";
   for (const scheme of ["dark", "light"]) {
     const ctx = await browser.newContext({
@@ -4861,8 +4951,9 @@ async function webkitSizedCells() {
       if (!notes.sized || notes.card?.overflow !== "auto" || !notes.card.scrolls || notes.card.tabindex !== "0" || notes.card.role !== "region" || notes.card.label !== "House rules")
         throw new Error(`the overflowing notes card isn't a named Tab stop: ${JSON.stringify(notes.card)}`);
       // WebKit has no overflow-clip-margin, so a sized cell leaves the
-      // clipping to the card rather than clip at its own edge.
-      if (notes.overflow !== "visible") throw new Error(`the sized cell clips at its edge (overflow ${notes.overflow}) instead of leaving that to the card`);
+      // clipping to the card rather than clip at its own edge. Firefox has it.
+      const clips = BROWSER === "webkit" ? "visible" : "clip";
+      if (notes.overflow !== clips) throw new Error(`the sized cell's overflow is ${notes.overflow}, not ${clips}`);
       if (!parking.card || parking.card.scrolls || parking.card.tabindex !== null)
         throw new Error(`the short notes card took a Tab stop: ${JSON.stringify(parking.card)}`);
       if (!apps.tiles || apps.tiles.tabindex) throw new Error(`the tile box took a Tab stop although its tiles are focusable: ${JSON.stringify(apps.tiles)}`);
@@ -4877,7 +4968,7 @@ async function webkitSizedCells() {
       for (const [side, want] of Object.entries(clipWant))
         if (Math.abs(header.clip[side] - want) > 1) throw new Error(`the clip box's ${side} is ${header.clip[side]}, not ${want}`);
 
-      // axe's rule for an overflowing region nothing can focus, in WebKit.
+      // axe's rule for an overflowing region nothing can focus, in this engine.
       await page.addScriptTag({ content: axeScript() });
       const violations = await page.evaluate(async () => {
         const { violations } = await window.axe.run(document, { runOnly: ["scrollable-region-focusable"], resultTypes: ["violations"] });
@@ -4907,7 +4998,7 @@ async function webkitSizedCells() {
       });
       if (!ring.visible || ring.style !== "solid" || !(ring.width >= 2))
         throw new Error(`the focused card shows no ring: outline ${ring.style} ${ring.width}px, focus-visible ${ring.visible}`);
-      await page.screenshot({ path: path.join(OUT, `webkit-notes-focused-${scheme}.png`), clip: around(ring.rect, 24) });
+      await page.screenshot({ path: path.join(OUT, `${BROWSER}-notes-focused-${scheme}.png`), clip: around(ring.rect, 24) });
 
       // Scroll the card with an arrow key held through a frame (up to three
       // holds), then Home, then End.
@@ -4947,7 +5038,7 @@ async function webkitSizedCells() {
       await page.keyboard.press("End");
       const end = await eventually(page, scrolled, (s) => Math.abs(s.scrollTop - s.max) <= 1);
       if (!end.ok || end.state.pageY !== 0) throw new Error(`End didn't take the card to its bottom, or moved the page: ${JSON.stringify(end.state)}`);
-      await page.screenshot({ path: path.join(OUT, `webkit-notes-scrolled-${scheme}.png`), clip: around(ring.rect, 24) });
+      await page.screenshot({ path: path.join(OUT, `${BROWSER}-notes-scrolled-${scheme}.png`), clip: around(ring.rect, 24) });
 
       // Grown to fit its content, the card drops its stop as soon as the
       // engine delivers the resize, and a Tab sweep of the page then skips
@@ -4989,14 +5080,14 @@ async function webkitSizedCells() {
       // removed, a frame after the style's swap.
       await page.evaluate(() => window.scrollTo(0, 0));
       await untilFrame(page);
-      await page.screenshot({ path: path.join(OUT, `webkit-board-${scheme}.png`), fullPage: true });
+      await page.screenshot({ path: path.join(OUT, `${BROWSER}-board-${scheme}.png`), fullPage: true });
       const strip = {
         x: header.innerCard.left + 12,
         y: header.innerCard.bottom + 1,
         width: header.innerCard.right - header.innerCard.left - 24,
         height: Math.max(2, header.clip.bottom - header.innerCard.bottom - 2),
       };
-      const shot = (name) => page.screenshot({ path: path.join(OUT, `webkit-header-strip-${name}-${scheme}.png`), clip: strip });
+      const shot = (name) => page.screenshot({ path: path.join(OUT, `${BROWSER}-header-strip-${name}-${scheme}.png`), clip: strip });
       const asIs = await shot("asis");
       // Without its transition: a card eases its shadow over 0.3 s, so a
       // frame later the shadow was only part gone, and the difference came
@@ -5009,24 +5100,24 @@ async function webkitSizedCells() {
       if (!(vsNoShadow > 0.5))
         throw new Error(`the header card's shadow isn't drawn below the card: mean pixel difference ${vsNoShadow.toFixed(2)} with the shadow removed (strip ${JSON.stringify(strip)})`);
       console.log(
-        `ok    WebKit (${scheme}): the cut-off card is a named Tab stop (press ${presses}) that scrolls from the keyboard, ` +
+        `ok    ${ENGINE} (${scheme}): the cut-off card is a named Tab stop (press ${presses}) that scrolls from the keyboard, ` +
           `${homes > 1 ? "Home took a second press, after WebKit's scroll cut the first short; " : ""}` +
           `drops the stop grown to fit (${grown.ms} ms) and takes it back cut short (${shrunk.ms} ms; sweep of ${sweep} presses); ` +
           `the header card's shadow is drawn below it (pixel difference ${vsNoShadow.toFixed(2)} without it); ` +
           `${Math.round((Date.now() - t0) / 1000)} s`
       );
     } catch (e) {
-      failures.push(`sized cells in WebKit (${scheme}): ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+      failures.push(`sized cells in ${ENGINE} (${scheme}): ${e instanceof Error ? e.message.split("\n")[0] : e}`);
     } finally {
-      if (errors.length) failures.push(`sized cells in WebKit (${scheme}): page errors: ${errors.join(" | ").slice(0, 300)}`);
-      if (external.length) console.log(`WARN  WebKit (${scheme}): off-origin responses ignored: ${[...new Set(external)].join(", ")}`);
+      if (errors.length) failures.push(`sized cells in ${ENGINE} (${scheme}): page errors: ${errors.join(" | ").slice(0, 300)}`);
+      if (external.length) console.log(`WARN  ${ENGINE} (${scheme}): off-origin responses ignored: ${[...new Set(external)].join(", ")}`);
       await page.close();
       await ctx.close();
     }
   }
 }
 
-// Every cell of the board, as webkitSizedCells checks them: its box, whether
+// Every cell of the board, as engineSizedCells checks them: its box, whether
 // it's sized and how it overflows, its clip box and the card inside it (the
 // header), its card's stop (the notes) and its tile box's (the apps).
 function measureCells(page) {
@@ -6403,4 +6494,4 @@ if (failures.length) {
   process.exit(1);
 }
 removeTemp();
-console.log(`\nSmoke test${BROWSER === "webkit" ? " (WebKit)" : ""} passed; screenshots in ${path.relative(ROOT, OUT) || OUT}`);
+console.log(`\nSmoke test${BROWSER === "chromium" ? "" : ` (${ENGINE})`} passed; screenshots in ${path.relative(ROOT, OUT) || OUT}`);
