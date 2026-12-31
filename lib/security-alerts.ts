@@ -181,7 +181,8 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       return {
         // Which one is in the title: a phone shows that much and no more.
         title: e.detail ? `${e.detail}: dashboard actions turned on` : "Dashboard actions turned on",
-        body: `Actions from the dashboard were turned on for ${e.detail ?? "an integration"} ${where(e)}.`,
+        // Who did it, as the other notices say, where it said the title again.
+        body: `${who} turned them on ${where(e)}. If nobody expected that, turn them off under Admin → Integrations, and change that account's password.`,
       };
     case "channel.changed":
       return {

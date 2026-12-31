@@ -27,8 +27,8 @@ describe("securityNotification (#368)", () => {
     // told nobody.
     expect(securityNotification(ev({ kind: "totp.enabled", account: "sam" }))).toMatchObject({ title: "Two-factor authentication turned on", body: expect.stringMatching(/for "sam" .*takes a code/) });
     expect(securityNotification(ev({ kind: "password.changed" }))?.title).toMatch(/password changed/i);
-    const actions = securityNotification(ev({ kind: "actions.enabled", detail: "qBittorrent" }));
-    expect([actions?.title, actions?.body]).toEqual(["qBittorrent: dashboard actions turned on", expect.stringContaining("qBittorrent")]);
+    const actions = securityNotification(ev({ kind: "actions.enabled", account: "ada", detail: "qBittorrent" }));
+    expect([actions?.title, actions?.body]).toEqual(["qBittorrent: dashboard actions turned on", expect.stringMatching(/^The account "ada" turned them on from /)]);
     expect(securityNotification(ev({ kind: "channel.changed", detail: "Phone" }))?.body).toContain("Phone");
   });
 

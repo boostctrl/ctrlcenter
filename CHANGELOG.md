@@ -167,7 +167,7 @@ here.
 - Status no longer puts "Other" over its list when no app is in a group.
 - The welcome's *Continue* stays in sight on a phone, whose themes ran three screens on before it.
 - The wall screen lights up for a minute when it's touched at night: it stayed dim under the finger of whoever came to read it.
-- The security notification for actions turned on starts with the service's name, which a phone's lock screen left out.
+- The security notification for actions turned on starts with the service's name, which a phone's lock screen left out, and says who did it.
 - **What an import's preview noted is said again once it's in**: what works differently here, and what to do by hand, went with the preview. A monitor that was paused isn't counted among the checks.
 - **A passkey signs you back in when your session ends under what you're editing**: *Your session ended* asked for the password alone, which an account without one doesn't have.
 - A theme put on in *My account* while the page follows the device's mode says on its tile that it's on in light or dark mode only, with a button for the other: it was gone in the evening.
