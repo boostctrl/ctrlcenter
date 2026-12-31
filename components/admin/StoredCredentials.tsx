@@ -7,17 +7,17 @@ import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
+import type { CredentialStatus as Status } from "@/lib/config-crypto";
 
 // The stored credentials at rest (#370), in Settings → Security: where the
 // key comes from, how many are encrypted, still plaintext or unreadable, and
 // the two things to do about it — encrypt the plaintext ones now, or replace
-// the key file with a new one. `onChange` lets the checklist re-read.
-type Status = { source: "env" | "file" | "none"; encrypted: number; plaintext: number; unreadable: number };
-
+// the key file with a new one. `onChange` lets the checklist re-read. `given`:
+// where they stand as the page was drawn, till that's read again.
 const count = (n: number) => `${n} credential${n === 1 ? "" : "s"}`;
 
-export default function StoredCredentials({ onChange }: { onChange: () => void }) {
-  const [status, setStatus] = useState<Status | null>(null);
+export default function StoredCredentials({ given = null, onChange }: { given?: Status | null; onChange: () => void }) {
+  const [status, setStatus] = useState<Status | null>(given);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();

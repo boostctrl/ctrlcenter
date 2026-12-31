@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ResolvedSets } from "@/lib/permissions";
+import type { SecurityPageData } from "@/lib/security-page";
 import { configSchema, integrationSchema, type AppItem, type Integration } from "@/lib/schema";
 
 vi.mock("@/components/PrefsProvider", async (original) => ({
@@ -265,8 +266,41 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     expect(actionsSwitch().disabled).toBe(true);
   });
 
+  // Admin → Security as the server draws it.
+  const secure = (more: Partial<SecurityPageData> = {}): SecurityPageData => ({
+    checklist: [],
+    sessions: { idleHours: 12, sessions: [] },
+    credentials: { source: "file", encrypted: 0, plaintext: 0, unreadable: 0 },
+    events: [],
+    at: Date.now(),
+    ...more,
+  });
+
+  // #1527: on a phone the last cards moved 84px as each one's own came in.
+  it("draws Security with its sessions, its credentials and its activity already there", async () => {
+    const at = Date.now() - 20_000;
+    const signedIn = { id: "s1", createdAt: at - 3 * 60_000, lastSeenAt: at, ip: "192.0.2.7", userAgent: "", current: true };
+    const event = { at: at - 3 * 60_000, kind: "signin.ok" as const, ip: "192.0.2.7", userAgent: "", account: "admin" };
+    const data = secure({ at, sessions: { idleHours: 12, sessions: [signedIn] }, credentials: { source: "file", encrypted: 7, plaintext: 0, unreadable: 0 }, events: [event] });
+    const asked = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      url === "/api/sessions" ? Response.json(data.sessions) : url === "/api/security/events" ? Response.json({ events: [event] }) : url === "/api/security/credentials" ? Response.json(data.credentials) : asked(url, init)
+    );
+    admin().open(<SecurityPage data={data} />);
+    const main = screen.getByRole("main");
+    const drawn = main.textContent;
+    expect(drawn).toContain("signed in 3m ago · last seen just now");
+    expect(drawn).toContain("7 credentials encrypted.");
+    expect(drawn).toContain("admin · 192.0.2.7");
+    expect(main.querySelector("[data-loading]")).toBeNull();
+    // And as it was, once each has been read again.
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(expect.arrayContaining(["/api/sessions", "/api/security/events", "/api/security/credentials"])));
+    await act(async () => {});
+    expect(main.textContent).toBe(drawn);
+  });
+
   it("keeps Security to what is about the site, with a pointer to your own sign-in", () => {
-    const view = admin().open(<SecurityPage checklist={[]} />);
+    const view = admin().open(<SecurityPage data={secure()} />);
     const main = within(screen.getByRole("main"));
     expect(main.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Checklist",
@@ -281,7 +315,7 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     expect(within(card).getByText("Two-factor off")).toBeDefined();
     expect(within(card).getByRole("link", { name: "Open your sign-in" }).getAttribute("href")).toBe("/account?section=sign-in");
     view.unmount();
-    admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2, twoFactorRequired: false } }).open(<SecurityPage checklist={[]} />);
+    admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2, twoFactorRequired: false } }).open(<SecurityPage data={secure()} />);
     screen.getByText("Two-factor on: authenticator app, and 2 passkeys");
   });
 });

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EmptyState, Loading } from "@/components/kit/states";
 import { useToast } from "./Toast";
 import { apiErrorMessage } from "./apiError";
 import { relativeTime } from "../StatusTimeline";
 import { describeUserAgent } from "./Sessions";
+import { sameValue } from "@/lib/same-value";
 import type { SecurityEvent, SecurityEventKind } from "@/lib/security-events";
 
 // The Recent activity card's body (#368): the latest security events,
@@ -84,9 +85,12 @@ export function describeEvent(e: SecurityEvent): string {
   return `${base}${times}${spread}${targets}${detail}${fresh}`;
 }
 
-export default function SecurityActivity({ version }: { version: number }) {
-  const [events, setEvents] = useState<SecurityEvent[] | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+// `given`: the events as the page was drawn with them, and when, till they're
+// read again.
+export default function SecurityActivity({ given, version }: { given?: { events: SecurityEvent[]; at: number }; version: number }) {
+  const [events, setEvents] = useState<SecurityEvent[] | null>(given?.events ?? null);
+  const [now, setNow] = useState(() => given?.at ?? Date.now());
+  const givenRef = useRef(given);
   const toast = useToast();
 
   useEffect(() => {
@@ -100,6 +104,10 @@ export default function SecurityActivity({ version }: { version: number }) {
           toast(apiErrorMessage(data, "Couldn't load the activity"), "error");
           return;
         }
+        // As the page was just drawn: not a word of it moves (Sessions too).
+        const drawn = givenRef.current;
+        givenRef.current = undefined;
+        if (drawn && Math.abs(Date.now() - drawn.at) < 60_000 && sameValue(data.events, drawn.events)) return;
         setEvents(data.events);
         setNow(Date.now());
       } catch {

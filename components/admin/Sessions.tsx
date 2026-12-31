@@ -7,23 +7,13 @@ import { useToast } from "./Toast";
 import { apiErrorMessage } from "./apiError";
 import { relativeTime } from "../StatusTimeline";
 import { noteSignedOut } from "@/lib/sign-out";
+import { sameValue } from "@/lib/same-value";
+import type { SessionLine, SessionLines } from "@/lib/security-page";
 
 // The admin Security section's sessions card (#365): the idle timeout, the
 // sessions currently signed in (this one marked), each with a way to end it,
 // and "Sign out everywhere else". Ending this session sends the browser to
 // the login page.
-
-type Session = {
-  id: string;
-  createdAt: number;
-  lastSeenAt: number;
-  ip: string | null;
-  userAgent: string;
-  current: boolean;
-  // The account the session belongs to (#423); a record 3.0 wrote names
-  // none, which is the founding admin's.
-  account?: string;
-};
 
 const IDLE_CHOICES: { hours: number; label: string }[] = [
   { hours: 1, label: "1 hour" },
@@ -79,22 +69,26 @@ export default function Sessions({
   signIn = "/admin/login",
   own = false,
   onCount,
+  given,
 }: {
   idleControl?: boolean;
   signIn?: string;
   own?: boolean;
   // How many sessions are listed, each time the list loads (#638).
   onCount?: (n: number) => void;
+  // The list as the page was drawn with it, and when, till it's read again.
+  given?: SessionLines & { at: number };
 } = {}) {
   const scope = own ? "?own=1" : "";
-  const [sessions, setSessions] = useState<Session[] | null>(null);
-  const [idleHours, setIdleHours] = useState<number | null>(null);
+  const [sessions, setSessions] = useState<SessionLine[] | null>(given?.sessions ?? null);
+  const [idleHours, setIdleHours] = useState<number | null>(given?.idleHours ?? null);
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => given?.at ?? Date.now());
   const toast = useToast();
 
   // Read through a ref, so a caller's inline callback doesn't reload the list.
   const countRef = useRef(onCount);
+  const givenRef = useRef(given);
   useEffect(() => {
     countRef.current = onCount;
   });
@@ -107,9 +101,14 @@ export default function Sessions({
         toast(apiErrorMessage(data, "Couldn't load sessions"), "error");
         return;
       }
+      countRef.current?.(data.sessions.length);
+      // As the page was just drawn: not a word of it moves. Brought back later,
+      // by Back, it says how long ago by now.
+      const drawn = givenRef.current;
+      givenRef.current = undefined;
+      if (drawn && Math.abs(Date.now() - drawn.at) < 60_000 && sameValue(data, { idleHours: drawn.idleHours, sessions: drawn.sessions })) return;
       setSessions(data.sessions);
       setIdleHours(data.idleHours);
-      countRef.current?.(data.sessions.length);
       setNow(Date.now());
     } catch {
       toast("Couldn't load sessions", "error");
@@ -145,7 +144,7 @@ export default function Sessions({
     }
   }
 
-  async function end(session: Session) {
+  async function end(session: SessionLine) {
     setBusy(true);
     try {
       const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}`, { method: "DELETE" });

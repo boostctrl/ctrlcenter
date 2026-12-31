@@ -1648,8 +1648,6 @@ describe("readConfigInternal stays off public surfaces", () => {
     "app/admin/(portal)/integrations/[id]/page.tsx",
     // The admin's layout reads it once for every page under it (#584).
     "app/admin/(portal)/layout.tsx",
-    // Its checklist comes with the page, once requireAdminPage has let them in (#1427).
-    "app/admin/(portal)/security/page.tsx",
     "app/admin/setup/page.tsx",
     "app/api/account-groups/[id]/route.ts",
     "app/api/account-groups/route.ts",

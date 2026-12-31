@@ -1,15 +1,15 @@
 "use client";
 
-import type { ChecklistRow } from "@/lib/security-checklist";
+import type { SecurityPageData } from "@/lib/security-page";
 import { useAdmin } from "../AdminContext";
 import AdminPageFrame from "../AdminPageFrame";
 import SecuritySection from "../settings/SecuritySection";
 
-export default function SecurityPage({ checklist }: { checklist: ChecklistRow[] }) {
+export default function SecurityPage({ data }: { data: SecurityPageData }) {
   const { me } = useAdmin();
   return (
     <AdminPageFrame page="security" cards>
-      <SecuritySection me={me} checklist={checklist} />
+      <SecuritySection me={me} data={data} />
     </AdminPageFrame>
   );
 }

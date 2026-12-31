@@ -6,7 +6,7 @@ import { Card } from "../ui";
 import Sessions from "../Sessions";
 import { buttonClasses } from "@/lib/buttons";
 import { secondFactorSummary } from "@/lib/sign-in-summary";
-import type { ChecklistRow } from "@/lib/security-checklist";
+import type { SecurityPageData } from "@/lib/security-page";
 import SecurityChecklist from "../SecurityChecklist";
 import SecurityActivity from "../SecurityActivity";
 import StoredCredentials from "../StoredCredentials";
@@ -16,7 +16,7 @@ import { useAdmin } from "../AdminContext";
 // idle timeout, the stored credentials and the recent activity. An admin's
 // own password, second factor and passkeys are on its account page, like
 // everyone's; a short card here says so and where things stand.
-export default function SecuritySection({ me, checklist: rows }: { me: { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean }; checklist: ChecklistRow[] }) {
+export default function SecuritySection({ me, data }: { me: { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean }; data: SecurityPageData }) {
   // Bumped when the stored credentials change, so the checklist re-reads.
   const [version, setVersion] = useState(0);
   const { refreshOverview } = useAdmin();
@@ -28,7 +28,7 @@ export default function SecuritySection({ me, checklist: rows }: { me: { twoFact
     >
       {/* A copy deleted there is in Recent activity and the counts (#888's try-out). */}
       <SecurityChecklist
-        given={rows}
+        given={data.checklist}
         version={version}
         onChange={() => {
           setVersion((v) => v + 1);
@@ -42,7 +42,7 @@ export default function SecuritySection({ me, checklist: rows }: { me: { twoFact
       title="Sessions"
       intro="Where everyone is signed in. End a session you don't recognize, and set how long an unused one lasts."
     >
-      <Sessions />
+      <Sessions given={{ ...data.sessions, at: data.at }} />
     </Card>
   );
   const yours = (
@@ -74,7 +74,7 @@ export default function SecuritySection({ me, checklist: rows }: { me: { twoFact
         </>
       }
     >
-      <StoredCredentials onChange={() => setVersion((v) => v + 1)} />
+      <StoredCredentials given={data.credentials} onChange={() => setVersion((v) => v + 1)} />
     </Card>
   );
   const activity = (
@@ -82,7 +82,7 @@ export default function SecuritySection({ me, checklist: rows }: { me: { twoFact
       title="Recent activity"
       intro="Sign-ins and the changes that matter, with where they came from. Channels with Security on are told about a sign-in from a new address, a lockout, the second factor or password changing, and actions turned on."
     >
-      <SecurityActivity version={version} />
+      <SecurityActivity given={{ events: data.events, at: data.at }} version={version} />
     </Card>
   );
   // One to a row, like every settings page's cards (#670): two columns of
