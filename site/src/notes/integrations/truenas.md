@@ -6,7 +6,7 @@
 - **The system and its disks**: the version, the load, and each disk with its pool and temperature.
 - **The last 24 hours**, or the last hour: the load, the memory its services and ZFS's cache take, and the disks' temperatures. With more than five disks, the five that ran hottest are drawn and a line says what the others stayed between. CtrlCenter reads these once a minute, for the first 48 disks TrueNAS lists.
 
-A disk that's asleep is left asleep, so it has no temperature until something else wakes it. TrueNAS before 25.04 has no chart of its memory.
+CtrlCenter asks a TrueNAS before 25.10 to leave a sleeping disk asleep, so that disk has no temperature until something else wakes it. TrueNAS 25.10 and later takes no such request: it reads its disks itself, once every five minutes at the most. TrueNAS before 25.04 has no chart of its memory.
 
 ## If it won't connect
 
