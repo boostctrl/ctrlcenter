@@ -96,6 +96,7 @@ here.
 - **A list on an API card says how many more it has** (#1416) than the ten it shows. An ambient wall screen counts them all, where a longer list read 10, and past four figures says how many more there are.
 - **An alert about several problems says each one once** (#1419). On ntfy, Gotify, Pushover and Apprise, one with a long title had them in a line of text and again in the list under it.
 - **TrueNAS's chart of its apps no longer drops to none** when TrueNAS doesn't list them for a moment (#1444).
+- **TrueNAS 25.10's page shows its disks' temperatures at a plain http address too** (#1444), where it had none.
 
 ### Security
 

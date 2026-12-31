@@ -619,7 +619,9 @@ const degrees = (t: unknown): number | null => (typeof t === "number" && Number.
 const TEMPERATURES = { method: "disk.temperatures", rest: "/api/v2.0/disk/temperatures" };
 const posted = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 async function readTemperatures(src: Source, system: unknown): Promise<unknown> {
-  const plain: Call = { ...TEMPERATURES, params: [[]], init: posted({ names: [] }) };
+  // Over REST in no words at all, every disk's: 25.10 calls the list `name`,
+  // those before it `names`, and each refuses the other's.
+  const plain: Call = { ...TEMPERATURES, params: [[]], init: posted({}) };
   const [, year, month] = /\b(\d\d)\.(\d{1,2})\b/.exec(text((system as RawSystem | null)?.version)) ?? [];
   const version = year ? Number(year) * 100 + Number(month) : null;
   if (version !== null && version >= 2510) return src.get(plain);

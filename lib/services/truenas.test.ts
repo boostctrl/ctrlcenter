@@ -503,7 +503,8 @@ describe("over the WebSocket API (#230)", () => {
     expect(askedTemperatures(failing.calls)).toEqual([[[], { powermode: "STANDBY" }]]);
   });
 
-  // Each refuses a body with a name it doesn't have.
+  // Each kind refuses a body with a name it doesn't have, and the list's is
+  // `names` before 25.10 and `name` since.
   it("asks for them over REST in words each version takes", async () => {
     const asked = async (version: string) => {
       const fetchMock = vi.fn<typeof fetch>(async (input) => Response.json(String(input).endsWith("/system/info") ? { version } : []));
@@ -514,6 +515,7 @@ describe("over the WebSocket API (#230)", () => {
     };
     for (const version of ["TrueNAS-13.0-U6.1", "TrueNAS-SCALE-22.02.4"]) expect(await asked(version)).toEqual({ names: [], powermode: "STANDBY" });
     for (const version of ["TrueNAS-SCALE-22.12.4.2", "TrueNAS-SCALE-24.10.2"]) expect(await asked(version)).toEqual({ names: [], options: { powermode: "STANDBY" } });
+    expect(await asked("25.10.0")).toEqual({});
   });
 
   it("doesn't hold its lists up for figures that don't come", async () => {
