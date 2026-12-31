@@ -46,6 +46,46 @@ describe("useFocusTrap", () => {
     Object.defineProperty(HTMLElement.prototype, "offsetParent", drawn);
   });
 
+  // The confirmation, over the question it was asked from: its Tab went back
+  // to its first control each time, and the code field couldn't be reached.
+  it("leaves Tab to the one on top, and has it again once that's closed", async () => {
+    const drawn = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get: () => document.body });
+    function Asks({ name }: { name: string }) {
+      const ref = useFocusTrap<HTMLDivElement>(true);
+      return (
+        <div ref={ref} role="dialog" aria-label={name}>
+          {["first", "second", "third"].map((b) => (
+            <button key={b} type="button">{`${name} ${b}`}</button>
+          ))}
+        </div>
+      );
+    }
+    const user = userEvent.setup();
+    const both = (top: boolean) => (
+      <>
+        <Asks name="Under" />
+        {top && <Asks name="Top" />}
+      </>
+    );
+    const on = () => document.activeElement?.textContent;
+    const { rerender } = render(both(true));
+    screen.getByRole("button", { name: "Top first" }).focus();
+    const went = [];
+    for (let i = 0; i < 3; i++) {
+      await user.tab();
+      went.push(on());
+    }
+    expect(went).toEqual(["Top second", "Top third", "Top first"]);
+    await user.tab({ shift: true });
+    expect(on()).toBe("Top third");
+    rerender(both(false));
+    screen.getByRole("button", { name: "Under third" }).focus();
+    await user.tab();
+    expect(on()).toBe("Under first");
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", drawn);
+  });
+
   // With a field that takes the focus as the dialog opens, that field was
   // what the focus went "back" to once it had closed, so it was lost.
   it.each([["one that's drawn when it opens", true], ["one that's always there", false]])("gives the focus back to what opened %s", async (_what, mounted) => {
