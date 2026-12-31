@@ -21,6 +21,7 @@ const { default: AdminShell } = await import("../AdminShell");
 const { default: BoardsPage } = await import("../pages/BoardsPage");
 const { default: WidgetPanel } = await import("@/components/WidgetPanel");
 const { ConfirmProvider } = await import("../Confirm");
+const { controlClasses } = await import("../ui");
 
 // Boards & widgets (#588): a board at a time, each widget a row that opens
 // the shared in-place editor and is stored one at a time.
@@ -243,6 +244,10 @@ describe("Boards & widgets: one board at a time (#588)", () => {
   // #1313: the page said which section a widget is in, and couldn't change it.
   it("puts a widget in a section, new or not, and out again, and sends the sections with it", async () => {
     const user = userEvent.setup();
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
     mount();
     const layout = () => (to("/api/boards").at(-1)?.body as { upsert?: { layout?: { sections: { widget: string; area?: string }[]; areas?: unknown } }[] })?.upsert?.[0]?.layout;
     const placement = async (name: string) => {
@@ -253,12 +258,15 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     };
     const close = () => user.click(screen.getAllByRole("button", { name: "Close" })[0]);
     let choice = await placement("Applications");
-    expect([...choice.options].map((o) => o.textContent)).toEqual(["None", "New section"]);
-    await user.selectOptions(choice, "New section");
+    // One not named yet is called New section too, so making one isn't.
+    expect([...choice.options].map((o) => o.textContent)).toEqual(["None", "Make a new section"]);
+    await user.selectOptions(choice, "Make a new section");
     screen.getByRole("tab", { name: /^Placement\s*.*, in New section/ });
-    const title = screen.getAllByRole("textbox", { name: "Section title" }).at(-1)!;
-    await user.clear(title);
-    await user.type(title, "Media{Enter}");
+    expect([...choice.options].map((o) => o.textContent)).toEqual(["None", "New section", "Make a new section"]);
+    // Its title is ready to type over, and in sight.
+    expect(document.activeElement).toBe(screen.getAllByRole("textbox", { name: "Section title" }).at(-1));
+    expect(scrolled).toEqual([document.activeElement]);
+    await user.keyboard("Media");
     await waitFor(() => expect(layout()?.areas).toEqual([{ id: expect.stringMatching(/^s-/), title: "Media" }]), { timeout: 4000 });
     const { id } = (layout()!.areas as { id: string }[])[0];
     expect(layout()!.sections.find((r) => r.widget === "apps")?.area).toBe(id);
@@ -274,6 +282,39 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     await waitFor(() => expect(layout()?.areas).toBeNull(), { timeout: 4000 });
     expect(screen.queryByRole("textbox", { name: "Section title" })).toBeNull();
   }, 20_000);
+
+  // It waited for the field to be left: Save now stayed gray, and a page left
+  // before that lost it.
+  it("keeps a section's title as it's typed, and has it back on Escape or once it's emptied", async () => {
+    const user = userEvent.setup();
+    mount(undefined, undefined, inSection());
+    const title = screen.getByRole<HTMLInputElement>("textbox", { name: "Section title" });
+    const sentTitle = () => (to("/api/boards").at(-1)?.body as { upsert: { layout: { areas: { title: string }[] } }[] } | undefined)?.upsert[0].layout.areas[0].title;
+    // A space at its end is typed on after, and not kept.
+    await user.type(title, " own ");
+    expect([title.value, document.activeElement]).toEqual(["Yours own ", title]);
+    screen.getAllByText(/ · in Yours own$/);
+    await waitFor(() => expect(sentTitle()).toBe("Yours own"), { timeout: 4000 });
+    await user.keyboard("{Escape}");
+    expect(title.value).toBe("Yours");
+    await waitFor(() => expect(sentTitle()).toBe("Yours"), { timeout: 4000 });
+    // Letter by letter to nothing, it isn't left as its first letter.
+    await user.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}");
+    expect(title.value).toBe("");
+    screen.getAllByText(/ · in Y$/);
+    await user.tab();
+    expect(title.value).toBe("Yours");
+    screen.getAllByText(/ · in Yours$/);
+    // Enter keeps it: Escape then has nothing to take back.
+    await user.type(title, "!{Enter}{Escape}");
+    expect(title.value).toBe("Yours!");
+  }, 20_000);
+
+  it("draws a section's title as a field", () => {
+    mount(undefined, undefined, inSection());
+    const classes = screen.getByRole("textbox", { name: "Section title" }).className.split(/\s+/);
+    for (const c of controlClasses.split(/\s+/).filter((c) => /^(border|bg|hover:border)/.test(c))) expect(classes).toContain(c);
+  });
 
   it("names a section over its widgets, moves it whole, and has it start closed or taken apart", async () => {
     const user = userEvent.setup();

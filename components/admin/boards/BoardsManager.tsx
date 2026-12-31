@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { boardNote, nothingOnWall } from "@/lib/board-notes";
 import { isBlank } from "@/lib/board-rows";
 import { waitsForCards } from "@/lib/nav";
@@ -300,8 +300,12 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const areas = board.layout.areas ?? [];
   const sectionOf = (w: LayoutWidget) => areas.find((a) => a.id === w.area);
   const nameSection = (id: string) => (title: string) => updateBoardLayout(board.id, (l) => withSectionTitle(l, id, title));
+  // The one just made, whose title takes the keyboard.
+  const [madeSection, setMadeSection] = useState<string | null>(null);
+  const sectionNamed = useCallback(() => setMadeSection(null), []);
   const putIn = (id: string, area: string) => {
     const made = newAreaId(areas);
+    if (area === NEW_SECTION) setMadeSection(made);
     regroup((l) => (area === NEW_SECTION ? withNewSection(l, id, made) : withSection(l, id, area || null)));
   };
   // In the list, a section's own heading says that it starts closed.
@@ -543,10 +547,11 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                         {a.title}
                       </option>
                     ))}
-                    {areas.length < MAX_AREAS && <option value={NEW_SECTION}>New section</option>}
+                    {/* Not "New section", which is what one is called until it's named. */}
+                    {areas.length < MAX_AREAS && <option value={NEW_SECTION}>Make a new section</option>}
                   </SelectField>
                 )}
-                {!row.hidden && section && <SectionTitleField key={section.id} section={section} onTitle={nameSection(section.id)} />}
+                {!row.hidden && section && <SectionTitleField key={section.id} section={section} onTitle={nameSection(section.id)} made={madeSection === section.id} onMade={sectionNamed} />}
               </>
             ),
           },
