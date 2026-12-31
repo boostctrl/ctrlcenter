@@ -151,7 +151,7 @@ describe("GET /api/status", () => {
       expect(await told(session)).toBeUndefined();
       expect((await getMonitorSnapshot(all, false, { known: true }))[0]).toMatchObject({ data: null, error: null, at: null });
       await getMonitorSnapshot(all, false);
-      expect(await told(session)).toEqual({ count: 1, name: "Sonarr", broken: true });
+      expect(await told(session)).toEqual({ count: 1, name: "Sonarr", how: "silent" });
       expect(await told(await memberSession("sam"))).toBeUndefined();
       expect(await told()).toBeUndefined();
       // Nor a token, with an admin's session beside it or without, nor an admin

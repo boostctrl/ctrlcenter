@@ -125,11 +125,11 @@ export type StatusResult = AppStatus & { id: string; checkedAt?: number };
 export type StatusResponse = { checkedAt: number; nextCheckAt?: number; results: StatusResult[]; planned?: string[]; integrations?: StatusTrouble };
 
 // How many integrations have something wrong, the name where it's one, and
-// whether any is broken or they only can't be read just now
+// whether they're broken, don't answer, or are some of each
 // (lib/status-trouble.ts).
-export type StatusTrouble = { count: number; name?: string; broken: boolean };
-export const troubleWords = ({ count, name, broken }: StatusTrouble): string =>
-  `${name ?? `${count}\u00a0integrations`} ${broken ? (count === 1 ? "needs fixing" : "need fixing") : count === 1 ? "isn't answering" : "aren't answering"}`;
+export type StatusTrouble = { count: number; name?: string; how: "broken" | "silent" | "both" };
+const TROUBLE_WORDS = { broken: ["needs fixing", "need fixing"], silent: ["isn't answering", "aren't answering"], both: ["needs a look", "need a look"] };
+export const troubleWords = ({ count, name, how }: StatusTrouble): string => `${name ?? `${count}\u00a0integrations`} ${TROUBLE_WORDS[how][count === 1 ? 0 : 1]}`;
 
 // When anything was last checked, for a page of them all: with the oldest, an
 // outage under a minute old was on a page "Checked 3m ago" (#1403).

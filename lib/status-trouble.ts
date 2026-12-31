@@ -6,6 +6,7 @@
 import { integrationTrouble } from "@/components/monitor/trouble";
 import type { MonitorEntry } from "./monitor";
 import { serviceState } from "./monitor-state";
+import { COULDNT_CONNECT, noAnswer } from "./service-errors";
 import type { StatusTrouble } from "./status";
 
 // How long one that answered before goes unread before it counts: a refresh
@@ -16,9 +17,14 @@ export function statusTrouble(entries: readonly MonitorEntry[], now: number): St
   const wrong = entries.flatMap((e) => {
     // Not read yet, as just after a start: nothing's known of it.
     if (e.at === null) return [];
-    if (integrationTrouble(e, now).some((t) => t.tone === "down")) return [{ name: e.label, broken: true }];
-    return serviceState(e) === "stale" && now - (e.readAt ?? e.at) > OUT_MS ? [{ name: e.label, broken: false }] : [];
+    const red = integrationTrouble(e, now).filter((t) => t.tone === "down");
+    if (red.length === 0 && !(serviceState(e) === "stale" && now - (e.readAt ?? e.at) > OUT_MS)) return [];
+    // One that was never read, as after a restart, is on the list as red. A
+    // server that's off is nothing to fix in it, and its page says no answer; a
+    // key it turned down, or its certificate, is.
+    return [{ name: e.label, silent: red.every((t) => t.kind === "offline") && noAnswer(e.error ?? COULDNT_CONNECT) }];
   });
   if (wrong.length === 0) return null;
-  return { count: wrong.length, ...(wrong.length === 1 ? { name: wrong[0].name } : {}), broken: wrong.some((w) => w.broken) };
+  const how = wrong.every((w) => w.silent) ? "silent" : wrong.some((w) => w.silent) ? "both" : "broken";
+  return { count: wrong.length, ...(wrong.length === 1 ? { name: wrong[0].name } : {}), how };
 }

@@ -28,6 +28,12 @@ const NO_ANSWER = new Set([COULDNT_CONNECT, TIMED_OUT, CONNECTION_CLOSED, SESSIO
 const REFUSED =
   /^(Invalid API key|Invalid token|Login failed|Wrong email or password|NPM refused the sign-in|Sign-in refused|Unauthorized|This NPM user has |This TrueNAS signs a key in |The token ID isn't one |The secret isn't one |HTTP 40[13]$)/;
 
+// Whether nothing came back at all, as when it's off or restarting. A name or a
+// certificate that's wrong isn't that, though it can't be reached either: that's
+// for someone to mend.
+export const noAnswer = (error: string): boolean =>
+  NO_ANSWER.has(error) || error.startsWith(CONNECTION_LOST) || /^(Timed out|Connection (refused|dropped)|(Host|Network) unreachable)/.test(error);
+
 export type ServiceTrouble = "unreachable" | "refused" | "other";
 
 // Whether it's the service's own answer that was wrong, an error status or

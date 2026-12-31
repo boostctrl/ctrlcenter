@@ -346,7 +346,7 @@ describe("a board's status line", () => {
       unmount();
       return is;
     };
-    const one = { count: 1, name: "Scrutiny", broken: true };
+    const one = { count: 1, name: "Scrutiny", how: "broken" };
     sent(false, one);
     expect(await line("admin")).toEqual({ text: "Scrutiny needs fixingIntegrations", href: "/admin/integrations?show=problems", amber: true });
     // Under View as, which asks as the admin.
@@ -354,7 +354,7 @@ describe("a board's status line", () => {
     // A card about some of the apps speaks of those.
     expect((await line("admin", true)).text).toMatch(/^Both apps are up/);
     // Beside what else there is to say, not in place of it.
-    sent(true, { count: 3, broken: true });
+    sent(true, { count: 3, how: "broken" });
     expect(await line("admin")).toEqual({ text: "Old NAS is down\u00a0· 3\u00a0integrations need fixingUptime & outages", href: "/status", amber: false });
     sent(false);
     expect((await line("admin")).text).toMatch(/^All systems operational/);

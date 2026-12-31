@@ -188,7 +188,7 @@ describe("the status page with something wrong with an integration", () => {
       vi.fn(async (url: string) =>
         url.startsWith("/api/status/history")
           ? Response.json({ apps: [] })
-          : Response.json({ checkedAt: Date.now(), results: APPS.map((a) => ({ id: a.id, up: true, status: 200, ms: 5 })), integrations: { count: 1, name: "Scrutiny", broken: true } })
+          : Response.json({ checkedAt: Date.now(), results: APPS.map((a) => ({ id: a.id, up: true, status: 200, ms: 5 })), integrations: { count: 1, name: "Scrutiny", how: "broken" } })
       )
     );
     const { unmount } = render(<StatusPage apps={APPS} defaultRange="d1" announcements={[]} isAdmin />);
