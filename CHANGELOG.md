@@ -50,6 +50,7 @@ here.
 - **A video among the stories is marked** (#1501), in Reading and on a feed card, where its feed says it's one.
 - ***Test feed* says where a feed's stories open** (#1501): here, in Reading, when the feed carries their text, or on their own site when it sends summaries.
 - **New recovery codes for two-factor** (#915): *My account → Sign-in* says how many are left, and makes ten new ones in their place once you've confirmed it's you. Security channels are told.
+- **The Status page says what's wrong inside an app that answers**, such as "1 download stuck", as its card on a board does and for the same people. It had the app as working, with no more than that.
 
 ### Changed
 

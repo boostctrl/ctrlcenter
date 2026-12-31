@@ -64,6 +64,9 @@ export type StatusAppMeta = {
   url: string | null;
   // Its group's name, which a phone's list is grouped by (#645).
   group?: string;
+  // What its card on a board tells the same person is wrong inside it, while
+  // the app itself answers.
+  inside?: string;
 };
 
 const POLL_MS = 30_000;
@@ -447,6 +450,7 @@ export default function StatusPage({
                       {s?.up && s.warning && (
                         <p className="text-xs text-status-warning">{s.warning}</p>
                       )}
+                      {s?.up && app.inside && <p className="text-xs text-status-warning">{app.inside}</p>}
                     </>
                   );
                   // One strip element for both layouts (like `figures` above), so
@@ -683,6 +687,7 @@ function PhoneList({
                           <Answer beside={style === "pill" ? live : null} text={isAdmin ? lastAnswer(s) : inPlainWords(s)} />
                         )}
                       </span>
+                      {s?.up && app.inside && <span className="block text-xs even-figures text-status-warning">{app.inside}</span>}
                     </span>
                     {/* As wide as a theme's text size makes its figure (#824),
                         or as "since Dec 24" under it; "check changed Dec 24"

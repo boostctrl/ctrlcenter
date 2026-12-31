@@ -359,8 +359,10 @@ export function Apps() {
             figures. A few words beside them say what, such as
             &ldquo;1&nbsp;download stuck&rdquo;, and lead you to it; where a
             figure says it already, that&apos;s <strong>Details</strong>.
-            Anyone else reads the words alone. Red is still an app that&apos;s down: the status page,
-            uptime and alerts stay about the app&apos;s own check.
+            Anyone else reads the words alone. The Status page has the same
+            words under the app, for the same people. Red is still an app
+            that&apos;s down: uptime and alerts stay about the app&apos;s own
+            check.
           </li>
           <li>
             When the integration can&apos;t be read, the card says why to

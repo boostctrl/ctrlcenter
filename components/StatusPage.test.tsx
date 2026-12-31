@@ -90,6 +90,16 @@ describe("the status page on a phone (#645)", () => {
     expect(said[0].closest("a")?.getAttribute("href")).toBe("/status/plex");
   });
 
+  // The board said it needed a look, and this page that it was fine.
+  it("says what's wrong inside an app that answers, here and from sm up", async () => {
+    render(<StatusPage apps={APPS.map((a) => ({ ...a, inside: "1 download stuck" }))} defaultRange="d1" announcements={[]} groups={["Media", "Tools"]} />);
+    const said = await screen.findAllByText("1 download stuck");
+    // Not of one that's down, or in maintenance: there that's what to know.
+    const names = said.map((e) => e.closest("li, .glass-card")!.textContent);
+    expect(names).toHaveLength(4);
+    for (const name of ["Plex", "Misc"]) expect(names.filter((n) => n?.includes(name))).toHaveLength(2);
+  });
+
   it("lists a row an app, by group in the site's order, each with its last answer and uptime, to its own page", async () => {
     render(<StatusPage apps={APPS} defaultRange="d1" announcements={[]} groups={["Media", "Tools"]} isAdmin />);
     await screen.findAllByText("Up · HTTP 401");

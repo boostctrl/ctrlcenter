@@ -12,6 +12,9 @@ import { monitoredApps } from "@/lib/schema";
 import { groupName } from "@/lib/groups";
 import { NO_APPS } from "@/lib/status";
 import { originOf } from "@/lib/public-origin";
+import { loadInside } from "@/lib/widgets/app-inside";
+import DrawAgain from "@/components/DrawAgain";
+import { LIVE_TILE_MS } from "@/components/useLiveTiles";
 
 // `bar` is the site bar, or View as's (#948) with `pub` read as the member.
 export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig; bar: ReactNode }) {
@@ -25,6 +28,7 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
   // "Other" stood over them all.
   const checked = monitoredApps(config.apps);
   const grouped = checked.some((a) => a.group);
+  const { inside, live } = settings.statusChecks ? await loadInside(checked.map((a) => a.id), pub) : { inside: {}, live: false };
   const items = checked.map((a) => ({
     id: a.id,
     name: a.name,
@@ -33,6 +37,7 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
     // Shown to the admin alone (#1190).
     url: address(a),
     group: grouped ? groupName(config.groups, a.group) : "",
+    inside: inside[a.id],
   }));
 
   // What there is to do about a page with no apps is an admin's (#1427): add
@@ -61,6 +66,7 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
   return (
     <SitePage bar={bar}>
       <PageHeader title="Status" />
+      {live && <DrawAgain every={LIVE_TILE_MS} />}
 
       {settings.statusChecks ? (
         // Announcements render inside StatusPage, between its summary banner

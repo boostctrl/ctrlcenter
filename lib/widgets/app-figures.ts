@@ -51,6 +51,11 @@ type App = Pick<AppItem, "id" | "monitor" | "checkType" | "integration" | "figur
 const UNREAD = { word: "No figures", why: "Figures can't be read right now" };
 const OLD = { word: "Old figures", why: "Figures from a while ago" };
 
+// What the service itself says is wrong, in the card's few words, for its row
+// on the Status page. Not that it can't be read: that's its integration's.
+export const wrongInside = ({ mark }: AppFigures): string | null =>
+  !mark || mark.word === UNREAD.word || mark.word === OLD.word ? null : (mark.why ?? mark.word);
+
 // Whether each part of the reason is one of the row's figures: "1 error · 1
 // download stuck" isn't beside "1 warning", nor beside "1 stuck" alone (#1486).
 const inRow = (why: string, figures: readonly ShownFigure[]): boolean =>

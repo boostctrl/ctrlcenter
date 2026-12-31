@@ -497,6 +497,7 @@ export default function StatusDetail({
           >
             {liveDetail}
           </p>
+          {live?.up && app.inside && <p className="mt-0.5 text-sm text-status-warning">{app.inside}</p>}
           {ping && <PushTimes reading={ping} now={now} className="mt-0.5 flex-wrap gap-x-4" />}
           {isAdmin && downOnSignIn({ checkType: check.type }, live) && (
             <p className="mt-0.5 text-sm text-ink-60">

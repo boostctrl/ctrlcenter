@@ -7,6 +7,9 @@ import SitePage, { PageHeader } from "@/components/kit/SitePage";
 import { EmptyState } from "@/components/kit/states";
 import { buttonClasses } from "@/lib/buttons";
 import { checkAddresses } from "@/lib/check-address";
+import { loadInside } from "@/lib/widgets/app-inside";
+import DrawAgain from "@/components/DrawAgain";
+import { LIVE_TILE_MS } from "@/components/useLiveTiles";
 
 // Per-service status detail (#150): a large uptime graph, latency analytics,
 // the windowed percentages for every range, the outage log, and the check's
@@ -20,6 +23,7 @@ export default async function StatusDetailPage({ pub, app, bar }: { pub: PublicC
   const { config, isAdmin } = pub;
   const { settings } = config;
   const address = (await checkAddresses(isAdmin))(app);
+  const { inside, live } = settings.statusChecks ? await loadInside([app.id], pub) : { inside: {}, live: false };
 
   return (
     <SitePage bar={bar}>
@@ -28,6 +32,7 @@ export default async function StatusDetailPage({ pub, app, bar }: { pub: PublicC
           it stays a link and nothing is current. And a way back on the page
           itself (#917). */}
       <PageHeader title={app.name} above={<StatusBack />} />
+      {live && <DrawAgain every={LIVE_TILE_MS} />}
 
       {settings.statusChecks ? (
         <StatusDetail
@@ -38,6 +43,7 @@ export default async function StatusDetailPage({ pub, app, bar }: { pub: PublicC
             subtitle: app.subtitle,
             // For the admin's alone, as the list's (#982, #1190).
             url: address,
+            inside: inside[app.id],
           }}
           check={{
             type: app.checkType,
