@@ -46,3 +46,7 @@ export function resolveIntegration(
     allowInsecureTls: i.allowInsecureTls,
   };
 }
+
+// What it signs in with, which the server's log leaves out of a service's own
+// words (wholeReading).
+export const signInOf = (cfg: Pick<ResolvedIntegration, "username" | "password" | "apiKey">): string[] => [cfg.username, cfg.password, cfg.apiKey];

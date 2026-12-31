@@ -17,6 +17,7 @@ import {
   type Feed,
   type ParsedFeed,
 } from "./feed";
+import { log } from "./log";
 
 const RSS = `<?xml version="1.0"?>
 <rss version="2.0">
@@ -801,6 +802,7 @@ describe("feed health recording", () => {
   });
 
   it("records why a fetch failed", async () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
     const url = "https://health-bad.example/feed";
     vi.stubGlobal(
       "fetch",
@@ -808,6 +810,9 @@ describe("feed health recording", () => {
     );
     await fetchFeeds([url], 5);
     expect(getFeedHealth()[url]).toMatchObject({ ok: false, error: "HTTP 500" });
+    // And in the server's log (#1497).
+    expect(warn.mock.calls).toEqual([["feed fetch error", { host: "health-bad.example", reason: "HTTP 500" }]]);
+    warn.mockRestore();
   });
 
   it("records a non-feed body distinctly from an unreachable host", async () => {

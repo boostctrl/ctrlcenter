@@ -8,6 +8,7 @@ const HOUR = 60 * MINUTE;
 let lines: string[];
 let readFailed: typeof import("./failure-log").readFailed;
 let readAnswered: typeof import("./failure-log").readAnswered;
+let wholeReading: typeof import("./failure-log").wholeReading;
 
 const refused = () => Object.assign(new Error("fetch failed"), { cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }) });
 const off = (e: unknown = refused()) => readFailed("service", URL_AT, e);
@@ -25,7 +26,8 @@ async function load(level?: string) {
   vi.resetModules();
   delete (globalThis as Record<string, unknown>).__ctrlcenterFailureLog;
   if (level) vi.stubEnv("LOG_LEVEL", level);
-  ({ readFailed, readAnswered } = await import("./failure-log"));
+  delete (globalThis as Record<string, unknown>).__ctrlcenterFailurePlaces;
+  ({ readFailed, readAnswered, wholeReading } = await import("./failure-log"));
 }
 
 beforeEach(async () => {
@@ -136,5 +138,101 @@ describe("a server that stops answering", () => {
     every(HOUR, off);
     expect(lines).toHaveLength(120);
     expect(lines[1]).toBe("DEBUG service fetch error host=192.168.1.20:8989 reason=Connection refused");
+  });
+});
+
+// Its page said "HTTP 500" for an hour, and the log nothing (#1497).
+describe("a server that answers with an error", () => {
+  // A reading of `whose`: its requests are answered, or not, and it comes to
+  // something, or to an error in its page's words.
+  const reading = (error: string | null, { url = URL_AT, whose = { integration: "sonarr" } as Parameters<typeof wholeReading>[1], dead = false } = {}) =>
+    wholeReading(url, whose, async () => {
+      if (dead) readFailed("service", url, refused());
+      else readAnswered("service", url);
+      if (error) throw new Error(error);
+    }).catch(() => undefined);
+  const readings = async (n: number, apart: number, error: string | null, how = {}) => {
+    for (let i = 0; i < n; i++) {
+      await reading(error, how);
+      pass(apart);
+    }
+  };
+
+  it.each([
+    ["each half minute", MINUTE / 2, 120],
+    ["every five minutes", 5 * MINUTE, 12],
+  ])("is said to when it starts, once an hour, and when it's over, read %s", async (_, apart, inAnHour) => {
+    await readings(2 * inAnHour, apart, "HTTP 500");
+    await readings(5 * MINUTE / apart + 1, apart, null);
+    expect(lines).toEqual([
+      "WARN  service fetch error host=192.168.1.20:8989 integration=sonarr reason=HTTP 500",
+      `WARN  service still failing host=192.168.1.20:8989 integration=sonarr reason=HTTP 500 failures=${inAnHour} for=1h`,
+      "INFO  service answers again host=192.168.1.20:8989 integration=sonarr after=2h",
+    ]);
+    expect(lines.join("\n")).not.toContain("secret");
+  });
+
+  it("isn't said twice when nothing answers at all, and says when it answers with an error instead", async () => {
+    await readings(6, MINUTE / 2, "Connection refused", { dead: true });
+    expect(lines).toEqual(["WARN  service fetch error host=192.168.1.20:8989 reason=Connection refused"]);
+    await readings(6, MINUTE / 2, "Sign-in refused");
+    await readings(6, MINUTE / 2, null);
+    expect(lines.slice(1)).toEqual([
+      "WARN  service fetch error host=192.168.1.20:8989 integration=sonarr reason=Sign-in refused",
+      "INFO  service answers again host=192.168.1.20:8989 integration=sonarr after=6m",
+    ]);
+    // Nor when it's off again, and back.
+    lines.length = 0;
+    await readings(6, MINUTE / 2, "HTTP 500");
+    await readings(6, MINUTE / 2, "Connection refused", { dead: true });
+    await readings(6, MINUTE / 2, null);
+    expect(lines).toEqual([
+      "WARN  service fetch error host=192.168.1.20:8989 integration=sonarr reason=HTTP 500",
+      "WARN  service fetch error host=192.168.1.20:8989 reason=Connection refused",
+      "INFO  service answers again host=192.168.1.20:8989 after=6m",
+    ]);
+  });
+
+  it("says no more of an address than its host, and nothing it signs in with", async () => {
+    const said = async (error: string) => {
+      lines.length = 0;
+      await load();
+      await wholeReading(URL_AT, { integration: "nas" }, () => Promise.reject(new Error(error)), ["truenas_admin", "", "1-key"]).catch(() => undefined);
+      return lines[0].replace(/.*reason=/, "");
+    };
+    expect(await said("This address sends CtrlCenter on to http://me:pw@tower.lan/login/a1b2c3?t=9, not to Unraid's API")).toBe("This address sends CtrlCenter on to http://tower.lan, not to Unraid's API");
+    expect(await said("This address has a page's path after it (/a1b2c3/0): use Home Assistant's address alone, such as http://ha.lan:8123")).toBe(
+      "This address has a page's path after it: use Home Assistant's address alone, such as http://ha.lan:8123"
+    );
+    expect(await said("Invalid API key, or it isn't truenas_admin's")).toBe("Invalid API key, or it isn't …'s");
+    expect(await said("Unraid said: no such key 1-key")).toBe("Unraid said: no such key …");
+  });
+
+  // Behind one proxy, each at its own path.
+  it("is told from the others at its address, and isn't over because one of them is read", async () => {
+    for (let i = 0; i < 10; i++) {
+      await reading("HTTP 502");
+      await reading("HTTP 502", { whose: { widget: "nas" } });
+      pass(5 * MINUTE);
+      await reading(null, { whose: { integration: "radarr" } });
+      pass(1000);
+    }
+    expect(lines).toEqual([
+      "WARN  service fetch error host=192.168.1.20:8989 integration=sonarr reason=HTTP 502",
+      "WARN  service fetch error host=192.168.1.20:8989 widget=nas reason=HTTP 502",
+    ]);
+  });
+
+  it.each([
+    ["off", { dead: true }],
+    ["answering with an error", {}],
+  ])("is over at its new address, where the old one was %s", async (_, how) => {
+    await readings(121, MINUTE / 2, "Connection refused", how);
+    lines.length = 0;
+    await readings(6, MINUTE / 2, null, { url: "http://nas.lan:8989/?apikey=secret" });
+    expect(lines).toEqual(["INFO  service answers again host=nas.lan:8989 integration=sonarr after=1h 1m"]);
+    // Nothing's left of the old one, for whatever's read there next.
+    readFailed("service", URL_AT, refused());
+    expect(lines).toHaveLength(2);
   });
 });

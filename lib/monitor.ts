@@ -10,6 +10,7 @@
 // Everything here is admin-only data — the /api/monitor route and the
 // /admin/monitor page are the only consumers, both behind the session gate.
 
+import { wholeReading } from "./failure-log";
 import { dayLine, loadHistory, recordSnapshot } from "./monitor-history";
 import type { Integration } from "./schema";
 import {
@@ -25,7 +26,7 @@ import { alertAfterMinutes, alertConditionsOn, guardedBy, integrationLabels, isL
 import type { GuardedClient } from "./services/gluetun";
 import type { LiteSnapshot } from "./services/lite";
 import { listContainers, type PortainerContainer } from "./services/portainer";
-import { resolveIntegration } from "./services/resolve";
+import { resolveIntegration, signInOf } from "./services/resolve";
 import { ServiceError } from "./services/http";
 import { log, errorReason } from "./log";
 import { swrCache, type SwrEntry } from "./swr-cache";
@@ -127,17 +128,14 @@ export async function listedContainers(integration: Integration, environments: r
 }
 
 async function loadSnapshot(
-  id: string,
   fetcher: () => Promise<unknown>,
   prev: SwrEntry<MonitorValue> | undefined
 ): Promise<MonitorValue> {
   try {
     return { data: await fetcher(), error: null, readAt: Date.now() };
   } catch (e) {
+    // The log has it already (wholeReading).
     const reason = e instanceof ServiceError ? e.message : "Snapshot failed";
-    if (!(e instanceof ServiceError)) {
-      log.warn("monitor snapshot error", { integration: id, reason: errorReason(e) });
-    }
     // `prev` is this same key, i.e. the same config, so its data is still
     // the right service's.
     return { data: prev?.value.data ?? null, error: reason, readAt: prev?.value.data != null ? (prev.value.readAt ?? prev.at) : null };
@@ -170,7 +168,7 @@ async function serviceStatus<T>(
   const cacheKey = servicePrefix(id) + key;
   // A previous config's snapshots are the wrong target's now.
   forgetService(id, cacheKey);
-  const now = await snapshots.get(cacheKey, (prev) => loadSnapshot(id, fetcher, prev), ttlMs, waitMs);
+  const now = await snapshots.get(cacheKey, (prev) => loadSnapshot(fetcher, prev), ttlMs, waitMs);
   return {
     configured: true,
     enabled,
@@ -200,10 +198,14 @@ function statusFor(integration: Integration, actionsEnabled: boolean, waitMs: nu
     configured && integration.allowActions === true && actionsEnabled,
     serviceFingerprint(integration),
     async (): Promise<unknown> => {
-      const data = await SERVICES[integration.type].snapshot(resolveIntegration(integration));
-      // Every good snapshot is a reading for the charts (#530).
-      recordSnapshot(integration.id, integration.type, data);
-      return data;
+      const cfg = resolveIntegration(integration);
+      const show = async () => {
+        const data = await SERVICES[integration.type].snapshot(cfg);
+        // Every good snapshot is a reading for the charts (#530).
+        recordSnapshot(integration.id, integration.type, data);
+        return data;
+      };
+      return wholeReading(cfg.url, { integration: integration.id }, show, signInOf(cfg));
     },
     freshFor(SERVICE_META[integration.type].liveMs),
     waitMs

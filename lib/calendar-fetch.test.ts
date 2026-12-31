@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { fetchCalendarRange, readCalendar, readCalendarDetails } from "./calendar-fetch";
+import { log } from "./log";
 
 const ICS = [
   "BEGIN:VCALENDAR",
@@ -30,6 +31,20 @@ function stubServer() {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+// #1497: only one that didn't answer was. Asked at two addresses, it's one.
+it("puts in the log that a calendar can't be read, once", async () => {
+  const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+  stubServer();
+  await fetchCalendarRange("https://log.cal.test/private.ics?token=secret", FROM, TO);
+  expect(warn.mock.calls).toEqual([["calendar fetch error", { host: "log.cal.test", reason: "HTTP 401" }]]);
+  // One a CalDAV server gives at its second address isn't a failure.
+  warn.mockClear();
+  vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => (String(url).endsWith("?export") ? new Response(ICS) : new Response("<html>"))));
+  expect(await fetchCalendarRange("https://dav.cal.test/personal/", FROM, TO)).toHaveLength(1);
+  expect(warn).not.toHaveBeenCalled();
+  warn.mockRestore();
+});
 
 describe("calendar cache (#461)", () => {
   it("doesn't serve an authenticated feed's events to a request without credentials", async () => {

@@ -1946,6 +1946,7 @@ describe("trying failed deliveries again (#565)", () => {
 
   beforeEach(() => {
     delete (globalThis as { __ctrlcenterAlertState?: unknown }).__ctrlcenterAlertState;
+    (globalThis as { __ctrlcenterFailureLog?: Map<string, unknown> }).__ctrlcenterFailureLog?.clear();
     resetAlertState();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrl-retry-"));
     vi.stubEnv("CONFIG_PATH", path.join(dir, "config.yaml"));
@@ -2983,7 +2984,8 @@ describe("trying failed deliveries again (#565)", () => {
     await processAlerts([{ id: "a", up: false }], apps, cfg, prior);
     await retryDeliveries(cfg, 5, Date.now() + 61 * MIN);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls.at(-1)?.[0]).toBe("alert given up on after an hour its channel couldn't take it");
+    // Nothing's tried any more, so what stands is said (#1497).
+    expect(warn.mock.calls.at(-1)).toEqual(["alert channel still failing", { channel: "Webhook", host: "hook.test", reason: "HTTP 503", waiting: 1, for: "1h 1m" }]);
     expect((await deliveryLogs(["hook"])).hook.recent[0]).toMatchObject({ outcome: "failed", detail: "after an hour: HTTP 503", kept: true });
     // It isn't tried again by itself, and goes out after a test: the address
     // may be the trouble, a name nobody finds as much as a page not found.
@@ -2995,6 +2997,56 @@ describe("trying failed deliveries again (#565)", () => {
     await retryDeliveries(cfg, 5, Date.now() + 91 * MIN);
     expect(sent().at(-1)).toBe("🔴 Alpha is down");
     expect(await pendingDeliveries()).toEqual([]);
+  });
+
+  // #1497: a line for each alert that waited, and one for each given up on.
+  it("says a mail server that can't be reached once, then hourly with how many wait, then that it's over", async () => {
+    const start = Date.UTC(2026, 11, 30, 8);
+    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    const smtp = { host: "smtp.example.com", port: 587, from: "a@x.test", to: "b@y.test" };
+    const cfg = alertsSchema.parse({ enabled: true, confirmations: 1, channels: [channel({ id: "mail", type: "email", name: "Mail", smtp })] });
+    const sam = memberChannel(cfg.channels[0], "sam", "sam@example.com", { enabled: false, start: "22:00", end: "07:00" });
+    sendMailMock.mockReset().mockRejectedValue(Object.assign(new Error("connect ECONNREFUSED"), { code: "ESOCKET", originalCode: "ECONNREFUSED" }));
+    const info = vi.mocked(log.info);
+    const lines = () => [...warn.mock.calls, ...info.mock.calls].filter(([m]) => m !== "alert firing");
+    try {
+      await emailMember(sam, { title: "Movie night" }, { at: start, timeZone: "UTC", timeFormat: "12h", siteTitle: "Home" });
+      // Eighteen more in an hour and a half, tried each minute.
+      for (let min = 0; min < 90; min++) {
+        if (min % 5 === 0) await sendNotification(cfg, { title: `Event ${min}` });
+        vi.setSystemTime(start + (min + 1) * MIN);
+        await retryDeliveries(cfg, 1, Date.now(), "UTC", [sam]);
+      }
+      const reason = "Connection refused (smtp.example.com:587)";
+      expect(lines()).toEqual([
+        ["mail server failed", { host: "smtp.example.com", reason, then: "will try again for up to an hour" }],
+        ["mail server still failing", { host: "smtp.example.com", reason, waiting: 12, for: "1h" }],
+      ]);
+      sendMailMock.mockResolvedValue({});
+      for (let min = 91; min < 95; min++) {
+        vi.setSystemTime(start + min * MIN);
+        await retryDeliveries(cfg, 1, Date.now(), "UTC", [sam]);
+      }
+      expect(await pendingDeliveries()).toEqual([]);
+      expect(lines().slice(2)).toEqual([["mail server works again", { host: "smtp.example.com", after: "1h 31m" }]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says each time a channel that worked again stops, and that a fixed address is over", async () => {
+    const info = vi.mocked(log.info);
+    const said = () => [...warn.mock.calls, ...info.mock.calls].map(([m]) => m).filter((m) => String(m).startsWith("alert channel"));
+    answer(404);
+    await sendNotification(config(), { title: "One" });
+    await sendNotification(config(), { title: "Two" });
+    expect(said()).toEqual(["alert channel failed"]);
+    answer(200);
+    await sendTestAlert(config({ url: "https://moved.test" }), "hook");
+    expect(info.mock.calls.at(-1)?.[0]).toBe("alert channel works again");
+    answer(404);
+    await sendNotification(config(), { title: "Three" });
+    expect(said().filter((m) => m === "alert channel failed")).toHaveLength(2);
   });
 
   it("drops a queue whose channel has gone", async () => {

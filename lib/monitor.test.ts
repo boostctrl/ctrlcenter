@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshFor, getMonitorSnapshot, invalidateService, lastSnapshot, listedContainers, withAllowances } from "./monitor";
 import { recordSnapshot, resetHistory } from "./monitor-history";
 import type { LiteSnapshot } from "./services/registry";
+import { log } from "./log";
 import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
 import { SERVICE_IDS, type ServiceId } from "./services/ids";
@@ -88,6 +89,14 @@ afterEach(() => {
 const SONARR_READS = 7;
 
 describe("getMonitorSnapshot", () => {
+  // Its page said "HTTP 500", and the server's log nothing (#1497).
+  it("puts in the log that a service answers with an error, by its host", async () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    stubSonarr(() => 1, () => 500);
+    expect(at(await getMonitorSnapshot(sonarrOn("http://log-500.local:8989/sonarr"), true), "sonarr").error).toBe("HTTP 500");
+    expect(warn.mock.calls).toEqual([["service fetch error", { host: "log-500.local:8989", integration: "sonarr", reason: "HTTP 500" }]]);
+  });
+
   it("never fetches for services that are disabled or missing a URL", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

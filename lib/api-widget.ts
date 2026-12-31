@@ -5,12 +5,12 @@
 // (lib/swr-cache.ts) with the widget's own refresh as the TTL, and through
 // serviceRequest, so the timeout and size cap apply.
 import type { InstanceOf } from "./schema";
+import { wholeReading } from "./failure-log";
 import { apiIsMeasured, asNumber, formatApiNumber, formatApiValue, sayApiValue, type ApiClock } from "./api-format";
 import { parseJsonPath, selectPath } from "./json-query";
 import { expandEnvRefs } from "./secrets";
 import { ServiceError, parseJson, serviceRequest, throwForStatus } from "./services/http";
 import { swrCache } from "./swr-cache";
-import { log, errorReason } from "./log";
 
 type ApiWidget = InstanceOf<"api">;
 
@@ -129,9 +129,10 @@ function readCached(w: ApiWidget): Promise<Cached | undefined> {
   const key = `${w.id}|${fingerprint(w)}`;
   return cache.get(key, async (prev) => {
     try {
-      return { data: await fetchApiJson(w), error: null, at: Date.now() };
+      const data = await wholeReading(expandEnvRefs(w.url.trim()), { widget: w.id }, () => fetchApiJson(w));
+      return { data, error: null, at: Date.now() };
     } catch (e) {
-      if (!(e instanceof ServiceError)) log.warn("api widget fetch error", { widget: w.id, reason: errorReason(e) });
+      // The log has it already (wholeReading).
       return {
         data: prev?.value.data ?? null,
         error: e instanceof ServiceError ? e.message : "Fetch failed",

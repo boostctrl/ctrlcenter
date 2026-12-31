@@ -13,11 +13,12 @@
 // integration's, addressed by its id; its type picks the fetch (the
 // registry's `detail`) and the body.
 
+import { wholeReading } from "./failure-log";
 import type { Integration } from "./schema";
 import { isServiceConfigured, serviceFingerprint, SERVICES, type DetailData, type ServiceDefinition, type ServiceId } from "./services/registry";
 import { alertConditionsOn, guardedBy, integrationLabels, isLiteType, LITE_HEALTH_CONDITION } from "./services/ids";
 import { getMonitorSnapshot, guardedClient, lastSnapshot, withBackupWait, type MonitorEntry } from "./monitor";
-import { resolveIntegration } from "./services/resolve";
+import { resolveIntegration, signInOf } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
@@ -27,7 +28,6 @@ import { LITE_CATALOG, type LiteServiceId } from "./services/catalog";
 import { fieldKey } from "./services/catalog/schema";
 import { hasMoved } from "@/components/monitor/glances";
 import { historyOf, loadHistory, type HistoryRange } from "./monitor-history";
-import { log, errorReason } from "./log";
 import { globalSingleton } from "./singleton";
 
 export type { DetailData };
@@ -193,19 +193,20 @@ export async function getServiceDetail(
     return behind && isServiceConfigured(behind) ? { ...tunnel, guardingUnread: label } : tunnel;
   };
   try {
-    const data = await SERVICES[integration.type].detail(resolved);
-    // A UniFi's page counts its devices against those it allows offline
-    // (#723).
-    if (integration.type === "unifi") {
-      const d = data as DetailData["unifi"];
-      return await read({ ...d, devices: { ...d.devices, allowed: integration.offlineAllowed ?? 0 } });
-    }
-    return await read(await guarded(data));
+    const show = async (): Promise<DetailResult> => {
+      const data = await SERVICES[integration.type].detail(resolved);
+      // A UniFi's page counts its devices against those it allows offline
+      // (#723).
+      if (integration.type === "unifi") {
+        const d = data as DetailData["unifi"];
+        return read({ ...d, devices: { ...d.devices, allowed: integration.offlineAllowed ?? 0 } });
+      }
+      return read(await guarded(data));
+    };
+    return await wholeReading(resolved.url, { integration: id }, show, signInOf(resolved));
   } catch (e) {
+    // The log has it already (wholeReading).
     const reason = e instanceof ServiceError ? e.message : "Detail failed";
-    if (!(e instanceof ServiceError)) {
-      log.warn("monitor detail error", { integration: id, reason: errorReason(e) });
-    }
     // Another config's is the wrong target's now.
     const own = lastDetails.get(id);
     const last = newest(integration, own?.fingerprint === fingerprint ? own : null);

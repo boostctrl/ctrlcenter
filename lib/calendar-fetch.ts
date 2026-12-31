@@ -79,18 +79,18 @@ function cacheKey(target: string, headers: Record<string, string>): string {
   return `${target} ${createHash("sha256").update(auth).digest("hex")}`;
 }
 
+// `thrown`: what no answer at all came with, for the log.
+type IcsRead = { text: string | null; error: string | null; thrown?: unknown };
+
 // GET a URL (time-boxed, size-capped) and return its ICS body, or a short reason
 // it isn't usable — so callers can tell "served ICS" from a WebDAV collection /
 // HTTP error / oversized body, and surface that to the admin.
 async function getIcs(
   target: string,
   headers: HeadersInit
-): Promise<{ text: string | null; error: string | null }> {
-  // The calendar's address, whichever of the two it's asked at (requestIcs).
-  const calendar = target.replace(/[?&]export$/, "");
+): Promise<IcsRead> {
   try {
     const res = await fetchFollowing(target, { headers }, CAL_TIMEOUT_MS);
-    readAnswered("calendar", target, calendar);
     if (!res.ok) return { text: null, error: `HTTP ${res.status}` };
     const text = await readCapped(res, CAL_MAX_BYTES);
     if (text === null) return { text: null, error: "Response too large" };
@@ -99,8 +99,7 @@ async function getIcs(
     return { text, error: null };
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError";
-    readFailed("calendar", target, e, calendar);
-    return { text: null, error: e instanceof RedirectRefused ? REDIRECT_REFUSED : aborted ? "Timed out" : "Couldn't connect" };
+    return { text: null, error: e instanceof RedirectRefused ? REDIRECT_REFUSED : aborted ? "Timed out" : "Couldn't connect", thrown: e };
   }
 }
 
@@ -109,10 +108,14 @@ async function getIcs(
 // listing instead), retry with `?export`, which Nextcloud/ownCloud/Radicale/
 // Baikal use to emit the collection as a single ICS. Keeps the first error if
 // both attempts fail (usually the more informative one).
-async function requestIcs(
-  target: string,
-  headers: HeadersInit
-): Promise<{ text: string | null; error: string | null }> {
+async function requestIcs(target: string, headers: HeadersInit): Promise<IcsRead> {
+  const read = await readEither(target, headers);
+  if (read.text) readAnswered("calendar", target, target);
+  else readFailed("calendar", target, read.thrown ?? new Error(read.error ?? "no reason given"), target);
+  return read;
+}
+
+async function readEither(target: string, headers: HeadersInit): Promise<IcsRead> {
   const first = await getIcs(target, headers);
   if (first.text || /[?&]export(=|&|$)/i.test(target)) return first;
   const sep = target.includes("?") ? "&" : "?";

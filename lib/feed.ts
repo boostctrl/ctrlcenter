@@ -848,6 +848,15 @@ async function requestFeed(
   target: string,
   validators?: { etag?: string; lastModified?: string }
 ): Promise<FeedFetchResult> {
+  // One that answers, and not with a feed.
+  const unread = (error: string, more: Partial<FeedFetchResult> = {}): FeedFetchResult => {
+    readFailed("feed", target, new Error(error), target);
+    return { feed: null, error, ...more };
+  };
+  const read = (result: FeedFetchResult): FeedFetchResult => {
+    readAnswered("feed", target, target);
+    return result;
+  };
   try {
     const headers: Record<string, string> = {
       Accept: "application/rss+xml, application/atom+xml, application/feed+json, application/json, application/xml, text/xml, */*",
@@ -856,34 +865,29 @@ async function requestFeed(
     if (validators?.lastModified)
       headers["If-Modified-Since"] = validators.lastModified;
     const res = await fetchFollowing(target, { headers }, FEED_TIMEOUT_MS);
-    readAnswered("feed", target, target);
     if (res.status === 304)
-      return { feed: null, error: null, notModified: true };
-    if (!res.ok) return { feed: null, error: `HTTP ${res.status}` };
+      return read({ feed: null, error: null, notModified: true });
+    if (!res.ok) return unread(`HTTP ${res.status}`);
     const text = await readCapped(res, FEED_MAX_BYTES);
-    if (text === null) return { feed: null, error: "Response too large" };
+    if (text === null) return unread("Response too large");
     const json = readJsonFeed(text);
-    const read = json ?? (/<(rss|feed|rdf:RDF)[\s>]/i.test(text) ? readXmlFeed(text) : null);
-    if (!read)
-      return {
-        feed: null,
-        error: "Not an RSS, Atom, or JSON feed",
-        discovered: discoverFeedLinks(text, target),
-      };
-    const { feed, texts } = read;
+    const parsed = json ?? (/<(rss|feed|rdf:RDF)[\s>]/i.test(text) ? readXmlFeed(text) : null);
+    if (!parsed)
+      return unread("Not an RSS, Atom, or JSON feed", { discovered: discoverFeedLinks(text, target) });
+    const { feed, texts } = parsed;
     if (feed.items.length === 0)
       // One cut short before its first entry ended isn't an empty feed: it
       // couldn't be read (#1145).
       return !json && cutShort(text)
-        ? { feed: null, error: "The feed was cut short" }
-        : { feed, error: "Feed has no readable entries" };
-    return {
+        ? unread("The feed was cut short")
+        : read({ feed, error: "Feed has no readable entries" });
+    return read({
       feed,
       texts,
       error: null,
       etag: res.headers.get("etag") ?? undefined,
       lastModified: res.headers.get("last-modified") ?? undefined,
-    };
+    });
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError";
     readFailed("feed", target, e, target);

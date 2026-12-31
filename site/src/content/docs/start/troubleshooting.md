@@ -9,15 +9,17 @@ To see what CtrlCenter is doing, read its log:
 docker logs --tail 100 ctrlcenter
 ```
 
-Something CtrlCenter reads that doesn't answer, such as a service that's off, is in the log when it stops and once an hour while it lasts, not at every try:
+Something CtrlCenter reads that doesn't answer, such as a service that's off, or that answers with an error, is in the log when it starts and once an hour while it lasts, not at every try:
 
 | The line | What it means |
 | --- | --- |
-| `service fetch error host=nas.lan:8989 reason=Connection refused` | It stopped answering, or fails for another reason than before |
+| `service fetch error host=nas.lan:8989 reason=Connection refused` | It stopped answering, or fails for another reason than before. Where it answers with an error, `integration=sonarr` says whose, and the reason is the one its page gives, such as `HTTP 502` |
 | `service still failing host=nas.lan:8989 reason=Connection refused failures=118 for=3h` | It's still failing, three hours on: 118 times since its last line |
-| `service answers again host=nas.lan:8989 after=3h 12m` | It's back, after that long |
+| `service answers again host=nas.lan:8989 after=3h 12m` | It's back, after that long. With its address changed, the host is the new one |
 
-The first word says what was read: a `service` is an integration, and a `feed`, a `calendar`, the `weather` and its `forecast` are said the same way.
+The first word says what was read: a `service` is an integration or an API card, and a `feed`, a `calendar`, the `weather` and its `forecast` are said the same way.
+
+So are your alerts' channels: `alert channel failed`, or `mail server failed` when it can't be reached. While that lasts, `waiting=12` says how many alerts are waiting for it, and `works again` that it's over. What became of each alert is in its channel's **Recent deliveries**, under **Admin → Alerts**.
 
 For more detail, and a line for every try, add `LOG_LEVEL=debug` to the `environment:` list in your Compose file (putting it in `.env` alone does nothing), then run `docker compose up -d`.
 

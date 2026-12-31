@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatApiValue, sayApiValue, type ApiClock } from "./api-format";
 import { apiTone, buildApiView, fetchApiJson, getApiHeadline, getApiView } from "./api-widget";
 import { alertingWidgets } from "./alert-channels";
+import { log } from "./log";
 import { newInstance, widgetInstanceSchema, widgetInstancesUpdateSchema, type InstanceOf } from "./schema";
 import { withoutEnvSecrets } from "./secrets";
 import { swrCache } from "./swr-cache";
@@ -192,6 +193,7 @@ describe("fetching", () => {
 
   it("caches per refresh window and keeps the last good data when a fetch fails", async () => {
     swrCache("api-widget:60", 0).deleteWhere(() => true);
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
     let status = 200;
     const fetchMock = vi.fn(async () => (status === 200 ? Response.json(DATA) : new Response("no", { status })));
     vi.stubGlobal("fetch", fetchMock);
@@ -213,8 +215,11 @@ describe("fetching", () => {
       await vi.waitFor(async () =>
         expect(await getApiView(w, CLOCK)).toEqual({ view: expect.objectContaining({ value: "tank" }), error: expect.any(String) })
       );
+      // And in the server's log (#1497).
+      expect(warn.mock.calls).toEqual([["service fetch error", { host: "nas.lan", widget: "cache-test", reason: "HTTP 500" }]]);
     } finally {
       vi.useRealTimers();
+      warn.mockRestore();
     }
   });
 });
