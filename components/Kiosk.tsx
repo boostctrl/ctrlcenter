@@ -21,6 +21,10 @@ export const LATE_MS = 3_000;
 const ASKING = 3;
 const ASKING_MS = 15_000;
 const ANSWER_MS = 8_000;
+// A touch at night lights the screen for as long as it takes to read, and it
+// goes dim again over this.
+export const LIT_MS = 60_000;
+const RELIGHT_MS = 2_000;
 
 // A board as a kiosk (#548): on a wall tablet, as a visitor sees it, with no
 // page chrome. The pointer hides when it rests, the screen is kept awake
@@ -232,6 +236,28 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
     };
   }, []);
 
+  // Lit by a touch, at night: it stayed dim under the finger of whoever came
+  // to read it. "settling" while it goes dim again, at its own pace and not
+  // the evening's.
+  const [lit, setLit] = useState<"lit" | "settling" | null>(null);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const light = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      clearTimeout(timer);
+      setLit("lit");
+      timer = setTimeout(() => {
+        setLit("settling");
+        timer = setTimeout(() => setLit(null), RELIGHT_MS);
+      }, LIT_MS);
+    };
+    window.addEventListener("pointerdown", light);
+    return () => {
+      window.removeEventListener("pointerdown", light);
+      clearTimeout(timer);
+    };
+  }, []);
+
   // A hold in a corner, wherever on the page it starts: the corners aren't
   // laid over the board, so a tap on a tile there still opens it (#656).
   const [held, setHeld] = useState<Place | null>(null);
@@ -300,7 +326,7 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
             margin every board keeps, drifting with the rest (#819). The
             dimming is for the eye alone, and so is this: outside the
             page's landmarks, it isn't read out. */}
-        {dimmed && (
+        {dimmed && lit !== "lit" && (
           <p
             aria-hidden
             data-kiosk-night
@@ -323,7 +349,7 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
         aria-hidden
         data-kiosk-dim
         className="pointer-events-none fixed inset-0 z-40 bg-black"
-        style={{ opacity: night ? 0.35 : 0, transition: atOnce ? "none" : `opacity ${DIM_FADE_MS}ms ease` }}
+        style={{ opacity: night && lit !== "lit" ? 0.35 : 0, transition: lit === "lit" ? "opacity 300ms ease" : lit === "settling" ? `opacity ${RELIGHT_MS}ms ease` : atOnce ? "none" : `opacity ${DIM_FADE_MS}ms ease` }}
       />
     </>
   );

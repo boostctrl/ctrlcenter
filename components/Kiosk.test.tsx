@@ -11,7 +11,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 const chosenZone = vi.hoisted(() => ({ zone: "" }));
 vi.mock("./PrefsProvider", async (original) => ({ ...(await original<typeof import("./PrefsProvider")>()), useChosenZone: () => chosenZone.zone }));
-const { default: Kiosk, DIM_FADE_MS, LATE_MS } = await import("./Kiosk");
+const { default: Kiosk, DIM_FADE_MS, LIT_MS, LATE_MS } = await import("./Kiosk");
 const { LEFT_WALL_KEY, WALL_KEY, EARLY_LEAVE_SCRIPT } = await import("@/lib/kiosk");
 
 // The one way out a screen reader is given (#819).
@@ -329,6 +329,31 @@ describe("the kiosk (#548)", () => {
     render(<Kiosk exit="/">board</Kiosk>);
     expect(dim().style.transition).toBe("none");
     expect(screen.getByText("Dimmed for the night")).toBeTruthy();
+  });
+
+  // Whoever came to read it at night read it dim.
+  it("lights up for a minute when it's touched at night", () => {
+    vi.setSystemTime(new Date(2026, 11, 17, 23, 0));
+    render(<Kiosk exit="/">board</Kiosk>);
+    const dim = document.querySelector<HTMLElement>("[data-kiosk-dim]")!;
+    const touch = (pointerType: string) => fireEvent.pointerDown(document.body, { clientX: 400, clientY: 300, pointerId: 4, pointerType });
+    touch("mouse");
+    expect(dim.style.opacity).toBe("0.35");
+    touch("touch");
+    expect(dim.style.opacity).toBe("0");
+    expect(screen.queryByText("Dimmed for the night")).toBeNull();
+    // Touched again before the minute is up, it stays for another.
+    act(() => void vi.advanceTimersByTime(LIT_MS - 1000));
+    touch("touch");
+    act(() => void vi.advanceTimersByTime(LIT_MS - 1000));
+    expect(dim.style.opacity).toBe("0");
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(dim.style.opacity).toBe("0.35");
+    expect(dim.style.transition).toContain("2000ms");
+    expect(screen.getByText("Dimmed for the night")).toBeTruthy();
+    // And the morning's fade is its own again.
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(dim.style.transition).toBe("none");
   });
 
   it("lifts the text as the dimming starts at night, and keeps it if night comes back while it fades", () => {

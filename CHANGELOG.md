@@ -162,6 +162,7 @@ here.
 - **Searching for "wifi", "internet" or "down" finds Status**, and any announcement there that has the word. Help's search goes by what a question is about: "something is down" found nothing on Status.
 - Status no longer puts "Other" over its list when no app is in a group.
 - The welcome's *Continue* stays in sight on a phone, whose themes ran three screens on before it.
+- The wall screen lights up for a minute when it's touched at night: it stayed dim under the finger of whoever came to read it.
 
 ### Security
 
