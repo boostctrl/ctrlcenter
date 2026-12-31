@@ -730,6 +730,11 @@ export function Pages() {
             its text (or a comic&apos;s picture): its text and its pictures,
             then the stories before and after it. A wide screen has more of
             that feed&apos;s stories beside it.{" "}
+            Press a picture to see it as large as the screen allows, and turn
+            the phone for a wide one: <strong>Close</strong>,{" "}
+            <Kbd>Esc</Kbd> or the phone&apos;s Back puts it away, with the
+            story where it was. One that&apos;s a link goes where it leads,
+            and one that&apos;s at its full size already stays as it is.{" "}
             <strong>Open the original</strong> leads to its own site, and
             the link over the title goes back to where you were, on the board
             or the page you opened it from. Any other story opens on its site,

@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalS
 import { usePathname } from "next/navigation";
 import { BackLink } from "@/components/kit/SitePage";
 import { SiteLink, useSiteHref } from "@/components/SiteHref";
+import { stepsOver } from "@/components/useHeldPage";
 import OnItsWay from "./OnItsWay";
 
 // Where a story was opened from (#1431), for the link at its top to lead back
@@ -96,9 +97,10 @@ export function StoryBack() {
       // Not told of a press with a key held, whose new tab is opened at the
       // address. So is this one, when its history doesn't go that far back.
       onNavigate={(e) => {
-        if (!from || from.back >= window.history.length) return;
+        const back = from && from.back + stepsOver();
+        if (!back || back >= window.history.length) return;
         e.preventDefault();
-        window.history.go(-from.back);
+        window.history.go(-back);
       }}
     >
       {(from ?? READING).name}
@@ -112,7 +114,7 @@ export function StoryHop({ href, children, ...props }: ComponentProps<typeof Sit
   const from = useCameFrom();
   const siteHref = useSiteHref();
   return (
-    <SiteLink href={href} {...props} onNavigate={() => void (from && (going = { to: pathOf(siteHref(href)), from: { ...from, back: from.back + 1 } }))}>
+    <SiteLink href={href} {...props} onNavigate={() => void (from && (going = { to: pathOf(siteHref(href)), from: { ...from, back: from.back + stepsOver() + 1 } }))}>
       {children}
       <OnItsWay />
     </SiteLink>

@@ -33,6 +33,11 @@ function wrongs(nodes: readonly ArticleNode[]): string[] {
     if (place.children.length !== 1 || place.childNodes.length !== 1 || place.firstElementChild!.tagName !== "TABLE") out.push(`a table's place holds ${place.innerHTML}`);
     place.replaceWith(...place.childNodes);
   }
+  // And what a picture is pressed on to see it larger (#1523).
+  for (const place of holder.querySelectorAll("span[data-larger]")) {
+    if (place.childNodes.length !== 1 || place.firstElementChild!.tagName !== "IMG") out.push(`a picture's place holds ${place.innerHTML}`);
+    place.replaceWith(...place.childNodes);
+  }
   for (const img of holder.querySelectorAll("img")) img.removeAttribute("data-guess");
   const walk = (el: Element, drawn: readonly ArticleNode[], depth: number) => {
     const read = [...el.childNodes].map((n) => (n instanceof Element ? n.tagName.toLowerCase() : (n.nodeValue ?? "")));
@@ -62,9 +67,12 @@ const show = (html: string, base = STORY) => {
   return draw(nodes)
     .replaceAll(`${PLACE}<table>`, "<table>")
     .replaceAll("</table></div>", "</table>")
+    .replaceAll(LARGER, "")
+    .replaceAll("</span>", "")
     .replaceAll(' data-guess="true"', "");
 };
 const PLACE = '<div data-wide="">';
+const LARGER = '<span data-larger="" class="relative">';
 const LINK = 'target="_blank" rel="noreferrer"';
 
 describe("a story's text", () => {

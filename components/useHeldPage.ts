@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 // What Back and Forward are held by, while a page is.
@@ -80,4 +80,47 @@ export function useHeldPage(held: boolean, onLeave: (go: () => void) => void) {
       if (holding === onPop) holding = null;
     };
   }, [held, router]);
+}
+
+// An overlay that's the whole screen, as a story's picture is (#1523): on a
+// phone Back is how that's put away, and it left the story. So it has an entry
+// of its own in the browser's history, over its page's, and closing it any way
+// is a step back. The router never hears of that one, as the page is the same.
+//
+// A reload leaves the page on that entry with nothing open, and so does going
+// Forward to it. Who counts the steps back from a page adds `stepsOver`.
+const OVER = "overPage";
+export const stepsOver = (): number => ((window.history.state as Record<string, unknown> | null)?.[OVER] ? 1 : 0);
+
+export function useOverPage(): { isOpen: boolean; open: () => void; close: () => void } {
+  const [isOpen, setOpen] = useState(false);
+  // One step for one overlay, however often it's told to close.
+  const closing = useRef(false);
+  useEffect(() => {
+    if (!isOpen) return;
+    const { href } = window.location;
+    const onPop = (e: PopStateEvent) => {
+      // Further back than its page, which takes the overlay with it.
+      if (window.location.href !== href) return;
+      e.stopImmediatePropagation();
+      setOpen(false);
+    };
+    closing.current = false;
+    holding = onPop;
+    return () => {
+      if (holding === onPop) holding = null;
+    };
+  }, [isOpen]);
+  return {
+    isOpen,
+    open: useCallback(() => {
+      if (stepsOver() === 0) window.history.pushState({ ...window.history.state, [OVER]: true }, "");
+      setOpen(true);
+    }, []),
+    close: useCallback(() => {
+      if (closing.current) return;
+      closing.current = true;
+      window.history.back();
+    }, []),
+  };
 }

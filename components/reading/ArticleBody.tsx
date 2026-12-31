@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { ArticleElement, ArticleNode } from "@/lib/article";
 import { useEdgeFade } from "@/components/useEdgeFade";
+import Larger from "./Larger";
 
 // A story's text (#1429), drawn from the tree lib/article.ts makes of it, each
 // element of it as a React element and every word as text. Never as HTML:
@@ -27,12 +28,19 @@ const PICTURES = "/api/feed/picture?";
 //
 // One that can't be had is said in words, its own when it has some, where the
 // browser drew a broken one.
+//
+// Pressed, it opens as large as the screen allows (#1523), but for one that's a
+// link in the story: that goes where the story says it does.
+const Figure = createContext<ArticleElement | null>(null);
+const InLink = createContext(false);
 function StoryPicture({ node, alone }: { node: ArticleElement; alone: boolean }) {
+  const figure = useContext(Figure);
+  const isLink = useContext(InLink);
   const [here, setHere] = useState(false);
   const [lost, setLost] = useState(false);
   if (lost) return alone ? <span data-lost="">{node.alt ? `A picture that couldn\u2019t be had: ${node.alt}` : "A picture that couldn\u2019t be had"}</span> : node.alt;
   const guess = alone && !here && !(node.width && node.height);
-  return (
+  const picture = (
     // eslint-disable-next-line @next/next/no-img-element -- a story's picture through this server, not known at build time
     <img
       // One that came before the page did fired its event with nobody
@@ -60,14 +68,22 @@ function StoryPicture({ node, alone }: { node: ArticleElement; alone: boolean })
       onError={() => setLost(true)}
     />
   );
+  if (isLink) return picture;
+  const caption = figure && captionIn(figure);
+  return (
+    <Larger name={(figure && captionOf(figure)) || node.alt} alt={node.alt} caption={caption && <InLink value>{caption.children && <ArticleNodes nodes={caption.children} />}</InLink>}>
+      {picture}
+    </Larger>
+  );
 }
 
 // What a figure is called (#1433): its caption's words, so a screen reader says
 // what the picture is as it comes to it, and not only in words after it.
 const MAX_NAME = 300;
 const wordsOf = (node: ArticleNode): string => (typeof node === "string" ? node : (node.children ?? []).map(wordsOf).join(""));
+const captionIn = (figure: ArticleElement) => figure.children?.find((n): n is ArticleElement => typeof n !== "string" && n.tag === "figcaption");
 function captionOf(figure: ArticleElement): string | undefined {
-  const caption = figure.children?.find((n) => typeof n !== "string" && n.tag === "figcaption");
+  const caption = captionIn(figure);
   return (caption && wordsOf(caption).replace(/\s+/g, " ").trim().slice(0, MAX_NAME)) || undefined;
 }
 
@@ -93,7 +109,7 @@ function Element({ node, alone }: { node: ArticleElement; alone: boolean }): Rea
     case "a":
       return node.href && /^https?:\/\//.test(node.href) ? (
         <a href={node.href} title={node.title} target="_blank" rel="noreferrer">
-          {inside}
+          <InLink value>{inside}</InLink>
         </a>
       ) : (
         inside
@@ -112,7 +128,11 @@ function Element({ node, alone }: { node: ArticleElement; alone: boolean }): Rea
         </Tag>
       );
     case "figure":
-      return <Tag aria-label={captionOf(node)}>{inside}</Tag>;
+      return (
+        <Tag aria-label={captionOf(node)}>
+          <Figure value={node}>{inside}</Figure>
+        </Tag>
+      );
     case "br":
     case "hr":
       return <Tag />;

@@ -5,6 +5,7 @@ import { buttonClasses } from "@/lib/buttons";
 import type { StoryText as Text, Words } from "@/lib/story";
 import { EmptyState } from "@/components/kit/states";
 import ArticleBody from "./ArticleBody";
+import Larger from "./Larger";
 import { Picture } from "./Story";
 
 // A story's text on its page (#1430), its lead picture over it, or why there's
@@ -55,7 +56,10 @@ export default function StoryText({
   );
   const words = "article" in text ? text : null;
   const lead = picture && !(words && pictured(words.article.nodes)) && (
-    <Picture src={picture} dim={false} lead={{ big: true, from: feed }} eager className="aspect-[2/1] w-full rounded-[var(--surface-radius-inner)]" />
+    // Its frame cuts it to a banner, so all of it is a press away too (#1523).
+    <Larger as="div">
+      <Picture src={picture} dim={false} lead={{ big: true, from: feed }} eager className="aspect-[2/1] w-full rounded-[var(--surface-radius-inner)]" />
+    </Larger>
   );
   // What's under the text, or in its place: a line, and the way to the original.
   const end = (title: string, line: string, label = `Read it on ${host}`) => (

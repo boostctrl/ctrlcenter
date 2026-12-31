@@ -4095,10 +4095,25 @@ a.row-open:has(> [data-going])::after {
   aspect-ratio: 3 / 2;
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
+/* What a picture is pressed on to see it larger (#1523): as wide as it is. */
+.story-text [data-larger] {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+.story-text [data-larger]:has(> img[data-guess]) {
+  width: 100%;
+}
 /* One among words, a face say, stays in its line. */
-.story-text :is(p, li, td, th) img {
+.story-text :is(p, li, td, th) :is(img, [data-larger]) {
   display: inline-block;
   vertical-align: middle;
+}
+/* Under what's open over all of the screen, the page stays where it is. On the
+   body, whose overflow is the window's: on the root it left the body to scroll
+   by itself, and the page went to its top. */
+body:has([data-over-page]) {
+  overflow: hidden;
 }
 .story-text [data-lost] {
   display: block;

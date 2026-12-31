@@ -284,7 +284,8 @@ try {
     await inPlaceEditor(ctx);
     await ctx.close();
     await storyPlace((what) => failures.push(`reading: ${what}`));
-    console.log("ok    a story opens where it was left, its title in focus");
+    await storyPicture((what) => failures.push(`reading: ${what}`));
+    console.log("ok    a story opens where it was left, its title in focus, and its picture over all of the screen");
   } else await chromiumPhases(run);
 } catch (e) {
   failures.push(`smoke run aborted: ${e instanceof Error ? e.message : e}`);
@@ -2794,6 +2795,7 @@ async function readingPhase(run) {
     await storyPages(run, say);
     await storyTaps(say);
     await storyPlace(say);
+    await storyPicture(say);
     await storyByKeys(say);
     console.log("ok    the reading page: with no feed, with feeds, and a feed on a private board kept from a visitor, in the page and its pictures, and a story's own page");
   } catch (e) {
@@ -3033,6 +3035,43 @@ async function storyPlace(say) {
   await phone.close();
 }
 
+// A story's picture as large as the screen allows (#1523), on a phone, in each
+// engine: from edge to edge, larger still once the phone is turned, with its
+// caption and Close on the screen, passing the audit; and closed by Back, the
+// same story is where it was.
+async function storyPicture(say) {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const p = await phone.newPage();
+  await p.goto(`${base}${storyAt("hall-news", "https://example.com/news/0")}`, { waitUntil: "networkidle" });
+  const inStory = p.locator("article figure img");
+  await inStory.scrollIntoViewIfNeeded();
+  await p.getByRole("button", { name: /^See the picture larger/ }).waitFor({ timeout: 10_000 });
+  const at = () => inStory.evaluate((img) => Math.round(img.getBoundingClientRect().top));
+  const was = await at();
+  await inStory.tap();
+  const open = p.getByRole("dialog", { name: /^The new playground/ });
+  await open.waitFor({ timeout: 5_000 });
+  const parts = async () => ({ picture: await open.getByRole("img").boundingBox(), caption: await open.locator("[data-caption]").boundingBox(), close: await open.getByRole("button", { name: "Close" }).boundingBox() });
+  const upright = await parts();
+  if (Math.round(upright.picture.width) !== 390) say(`a story's picture opened on a phone is ${upright.picture.width}px wide, not the screen's 390`);
+  if (upright.caption.y < upright.picture.y + upright.picture.height || upright.close.y + upright.close.height > 844) say(`its caption or Close is out of place: ${JSON.stringify(upright)}`);
+  await p.addScriptTag({ content: axeScript() });
+  const wrong = await p.evaluate(async () => (await window.axe.run(document.querySelector("[role=dialog]"), { resultTypes: ["violations"] })).violations.map((v) => v.id));
+  if (wrong.length > 0) say(`a story's picture, opened: ${wrong.join(", ")}`);
+  await p.setViewportSize({ width: 844, height: 390 });
+  await p.waitForTimeout(300);
+  const turned = await parts();
+  if (turned.picture.width <= upright.picture.width || turned.picture.y < 0 || turned.close.y + turned.close.height > 390) say(`with the phone turned, a story's picture is ${JSON.stringify(turned)}`);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForTimeout(300);
+  await p.goBack();
+  await open.waitFor({ state: "detached", timeout: 5_000 });
+  await p.waitForTimeout(300);
+  if (!p.url().endsWith(storyAt("hall-news", "https://example.com/news/0"))) say(`Back from a story's picture left the story, for ${p.url()}`);
+  if (Math.abs((await at()) - was) > 2) say(`back from its picture, a story is ${(await at()) - was}px from where it was`);
+  await phone.close();
+}
+
 // A story by the keyboard alone (#1433), at a phone's width, where its table is
 // wider than the page: from its title through all there is to press, each with
 // a ring around it, the table and the code moved by the arrows, and on to the
@@ -3043,7 +3082,7 @@ async function storyByKeys(say) {
   const p = await ctx.newPage();
   await p.goto(`${base}${park}`, { waitUntil: "networkidle" });
   const met = [];
-  for (const [n, meant] of ["Open the original", "Mark as unread", "Riverside park", "Table", "https://example.com/parks", "Read it on example.com", "NextSnow expected"].entries()) {
+  for (const [n, meant] of ["Open the original", "Mark as unread", "Riverside park", "See the picture larger: The new playground", "Table", "https://example.com/parks", "Read it on example.com", "NextSnow expected"].entries()) {
     await p.keyboard.press("Tab");
     const at = await p.evaluate(() => {
       const e = document.activeElement;

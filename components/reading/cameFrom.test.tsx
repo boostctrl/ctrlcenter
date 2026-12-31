@@ -100,6 +100,18 @@ it("leads back to Reading as it was, and to its top from a story opened by its a
   expect(went).toHaveBeenLastCalledWith(-1);
 });
 
+// A reload while a story's picture is open leaves the page on the picture's own
+// entry in the history (#1523), a step further on.
+it("counts the step of a picture that was open over it", () => {
+  open(STORY, { storyFrom: { href: "/reading", name: "Reading", back: 1 }, overPage: true });
+  press("Reading");
+  expect(went).toHaveBeenLastCalledWith(-2);
+  press("Snow");
+  open("/reading/news/two");
+  press("Reading");
+  expect(went).toHaveBeenLastCalledWith(-3);
+});
+
 it("has the list where it was, and the keyboard on the story, when the list is drawn afresh", () => {
   const top = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 300 } as DOMRect);
   const by = vi.fn();
