@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Unreached, UNREACHED, useOnceBack } from "./unreached";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -34,7 +35,8 @@ export type SaveOptions = { keepalive?: boolean };
 //
 // `saveNow` is the manual option every autosaving page has (#585, #589): it
 // sends an edit still waiting out the pause at once, and tries a save that
-// failed again. `canSaveNow` says whether either is there to do.
+// failed again. `canSaveNow` says whether either is there to do. One that never
+// reached the server goes again by itself once it can (#1532).
 //
 // `rebase` is for a change the caller has just stored another way: it makes it
 // in every save still to go out, which would otherwise undo it (#1336). A save
@@ -117,7 +119,7 @@ export function useAutosave<T>(
           if (!cancelled && seq === latestSeq.current) {
             queued = false;
             saves.add(held);
-            show("error", e instanceof Error ? e.message : "Couldn't save");
+            show("error", e instanceof Unreached ? UNREACHED : e instanceof Error ? e.message : "Couldn't save");
             failed.current = () => {
               show("saving");
               run();
@@ -175,6 +177,7 @@ export function useAutosave<T>(
   }, []);
 
   const saveNow = () => (fire.current ?? failed.current)?.();
+  useOnceBack(status === "error" && error === UNREACHED, saveNow);
   const rebase = (change: (value: T) => T) => unsent.current.forEach((held) => (held.value = change(held.value)));
   const queue = <R,>(task: () => Promise<R>): Promise<R> => {
     const run = chain.current.catch(() => undefined).then(task);

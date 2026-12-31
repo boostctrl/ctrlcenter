@@ -79,7 +79,9 @@ export function AdminPortal() {
           settings on the right; narrower, the one sits over the other.
           Changes save automatically as you make them, and every
           page that saves this way has <strong>Save now</strong> beside its
-          status (Ctrl/⌘+S does the same) for saving at once. The{" "}
+          status (Ctrl/⌘+S does the same) for saving at once. With the server
+          away, as while it restarts, a change waits on the page and is saved
+          once it answers. The{" "}
           <strong>Backup</strong> page has <em>Export</em> and{" "}
           <em>Import</em> of the whole configuration. Import asks you to
           confirm first — showing how many apps and bookmarks the file holds,

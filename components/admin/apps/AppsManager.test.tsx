@@ -1668,7 +1668,7 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     const editor = await open(user, "NAS");
     respond = () => Promise.reject(new TypeError("Failed to fetch"));
     await type(user, editor, "Name", "Files");
-    await within(editor).findByText("Couldn't save: the server couldn't be reached.", {}, { timeout: 2000 });
+    await within(editor).findByText("Couldn't save: the server can't be reached. It's saved once it answers.", {}, { timeout: 2000 });
     const there = app({ ...nas, name: "Files", subtitle: "Attic" });
     respond = (_url, _method, body) =>
       (body.was as AppItem).name === "NAS" ? refuse(["name"], there)() : Response.json(stored("nas", { ...body, was: there }));
@@ -1680,6 +1680,22 @@ describe("Apps: an app changed elsewhere while its editor is open", () => {
     expect(within(editor).queryByRole("alert")).toBeNull();
     // What somebody else changed meanwhile is here too.
     expect(within(editor).getByLabelText<HTMLInputElement>("Subtitle").value).toBe("Attic");
+  });
+
+  // #1532: it waited for the next change, or Save now.
+  it("saves what never reached the server once it answers", async () => {
+    const user = userEvent.setup();
+    const editor = await open(user, "NAS");
+    respond = () => new Response("<html>502 Bad Gateway</html>", { status: 502 });
+    await type(user, editor, "Name", "Files");
+    await within(editor).findByText("Couldn't save: the server can't be reached. It's saved once it answers.", {}, { timeout: 2000 });
+    expect(puts()).toHaveLength(1);
+    respond = (_url, _method, body) => Response.json(stored("nas", body));
+    // As the Wi-Fi comes back.
+    window.dispatchEvent(new Event("online"));
+    await within(editor).findByText("Saved");
+    expect(puts()).toHaveLength(2);
+    expect(puts()[1].body).toMatchObject({ name: "Files", was: { name: "NAS" } });
   });
 
   // The try-out's: Undo put back this page's own copy, from before.

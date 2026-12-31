@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import { Unreached, UNREACHED } from "./unreached";
 import { useAutosave } from "./useAutosave";
 
 // The admin forms' debounced autosave (#289): what it saves, when, and in
@@ -9,6 +10,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 function setup(save: (v: string) => Promise<void>) {
@@ -120,6 +122,31 @@ describe("useAutosave's Save now", () => {
     expect(save).toHaveBeenCalledTimes(2);
     expect(save).toHaveBeenLastCalledWith("x");
     expect(result.current).toMatchObject({ status: "saved", error: null, canSaveNow: false });
+  });
+
+  it("sends one that never reached the server again once it answers", async () => {
+    let up = false;
+    vi.stubGlobal("fetch", async () => (up ? Response.json({ ok: true }) : Promise.reject(new TypeError("Failed to fetch"))));
+    const save = vi.fn(async () => {
+      if (!up) throw new Unreached("Failed to save layout");
+    });
+    const { result, rerender } = setup(save);
+    rerender({ value: "x" });
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(result.current).toMatchObject({ status: "error", error: UNREACHED, canSaveNow: true });
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(save).toHaveBeenCalledTimes(1);
+    up = true;
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith("x");
+    expect(result.current).toMatchObject({ status: "saved", error: null });
+    // One the server turned down waits to be asked for.
+    save.mockRejectedValueOnce(new Error("Too long"));
+    rerender({ value: "y" });
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(save).toHaveBeenCalledTimes(3);
+    expect(result.current).toMatchObject({ status: "error", error: "Too long" });
   });
 
   it("keeps a save it started ahead of the edit made after it", async () => {

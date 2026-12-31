@@ -5,6 +5,7 @@ import type { Group } from "@/lib/schema";
 import { apiErrorMessage } from "../apiError";
 import { fetchWithReauth } from "../reauth";
 import { useToast } from "../Toast";
+import { notOurs, Unreached } from "../unreached";
 import type { GroupsState } from "../useGroups";
 import { ChangedElsewhere, GoneElsewhere } from "./changedElsewhere";
 import { changesIn, type Base, type Shared } from "./elsewhere";
@@ -26,10 +27,11 @@ async function sendItem<T>(url: string, method: "PUT" | "POST", body: object, ke
       keepalive,
     });
   } catch {
-    throw new Error("the server couldn't be reached.");
+    throw new Unreached("the server couldn't be reached.");
   }
   const data: unknown = await res.json().catch(() => null);
   if (res.ok) return data as T;
+  if (notOurs(res.status, data)) throw new Unreached("the server couldn't be reached.");
   if (method === "PUT" && res.status === 404) throw new GoneElsewhere();
   const { changed, now } = (data ?? {}) as { changed?: string[]; now?: T };
   if (res.status === 409 && changed && now) throw new ChangedElsewhere(changed, now);

@@ -170,6 +170,7 @@ here.
 - A theme put on in *My account* while the page follows the device's mode says on its tile that it's on in light or dark mode only, with a button for the other: it was gone in the evening.
 - The app editor and *Who sees them* say that a service's card stays on a board when its app is hidden: "hidden everywhere" had left that out.
 - The Calendar page left open on a tablet stays as it is while CtrlCenter restarts, as boards do: it went to the browser's own error page.
+- **A change made while the server restarts is saved once it's back.** Admin's pages, a board's editor and a card's settings said "Couldn't save", and the change waited for the next one, or for *Save now*.
 
 ### Security
 

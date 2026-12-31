@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { OPEN_AGAIN } from "@/lib/admin-search";
 import { replaceAddress } from "@/lib/replace-address";
 import { useLeaveGuard, type LeaveGuard } from "../AdminContext";
+import { Unreached, UNREACHED, useOnceBack } from "../unreached";
 import { ChangedElsewhere, GoneElsewhere } from "./changedElsewhere";
 import { afterSave, answered, askedAbout, changedHere, ownSince, type Base, type Shared } from "./elsewhere";
 import {
@@ -156,6 +157,8 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
   const [state, setState] = useState<EditorState>(CLOSED);
   const stateRef = useRef(state);
   const [draft, setDraft] = useState<D | null>(null);
+  // Whether the last save that failed never reached the server.
+  const [away, setAway] = useState(false);
   const draftRef = useRef<D | null>(null);
   const [section, setSection] = useState("");
   const keyOf = (d: D) => JSON.stringify(opts.current.stored(d));
@@ -411,7 +414,11 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
         const waiting = stateRef.current.pending !== null;
         // A refusal can end a hold (a key turned down isn't sent again).
         const held = now ? heldOf(now) : null;
-        settle({ type: "saveFailed", message: e instanceof Error ? e.message : "", dirty, held });
+        const lost = e instanceof Unreached;
+        setAway(lost);
+        // One that waits to be asked for, or that a leave waits on, isn't said
+        // to go by itself.
+        settle({ type: "saveFailed", message: lost && !held && !waiting ? UNREACHED : e instanceof Error ? e.message : "", dirty, held });
         if (dirty && !waiting && !held && !typing.current && mounted.current && sameTarget(stateRef.current.open, target)) {
           if (timer.current) clearTimeout(timer.current);
           timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
@@ -424,6 +431,7 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
     saveNowRef.current = saveNow;
     dispatchRef.current = dispatch;
   }, [saveNow, dispatch]);
+  useOnceBack(away && state.save === "error" && state.open?.kind === "item" && !state.held, saveNow);
   useEffect(() => {
     sectionRef.current = section;
   }, [section]);

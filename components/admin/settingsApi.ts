@@ -13,6 +13,7 @@ import type { MarkedIntegration } from "@/lib/schema";
 import { apiErrorMessage } from "./apiError";
 import { ChangedElsewhere, GoneElsewhere } from "./editor/changedElsewhere";
 import { fetchWithReauth, refusedWords } from "./reauth";
+import { notOurs, Unreached } from "./unreached";
 
 // Save a partial settings update. /api/settings merges it key by key, so a
 // caller sends only the sections it owns (the Bookmarks page its category
@@ -38,13 +39,14 @@ async function sendPut(url: string, body: unknown, fallback: string, keepalive?:
       keepalive,
     });
   } catch {
-    throw new Error(fallback);
+    throw new Unreached(fallback);
   }
 }
 
 async function stored(res: Response, fallback: string): Promise<void> {
   if (!res.ok) {
     const data = await res.json().catch(() => null);
+    if (notOurs(res.status, data)) throw new Unreached(fallback);
     throw new Error(res.status === 401 ? refusedWords() : apiErrorMessage(data, fallback));
   }
 }
