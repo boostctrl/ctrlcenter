@@ -4208,6 +4208,16 @@ html[data-kiosk][data-night] [data-ambient-down] {
 html[data-kiosk][data-night] .text-status-down {
   color: color-mix(in oklab, var(--status-down) 55%, var(--fg));
 }
+/* A power cut's line is filled with it: in words of that color it was a dull
+   pink among white ones (#1419). White on it keeps 4.5:1 under the dimming,
+   and the shadow gives it its edge without moving what's under it. */
+html[data-kiosk][data-night] [data-ambient-outage] > span {
+  --cut: color-mix(in oklab, var(--status-down) 66%, black);
+  border-radius: 0.15em;
+  background: var(--cut);
+  box-shadow: 0 0 0 0.25em var(--cut);
+  color: #fff;
+}
 /* And in a card with a look of its own (#831), a heading in an accent
    (4.13:1 in light). */
 html[data-kiosk][data-night] .card-look.look-accent :is(.card-title, .card-lead) {

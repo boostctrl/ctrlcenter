@@ -332,17 +332,31 @@ function View({ data: latest, apps, nothing, nonce }: AmbientProps) {
           // 4:3 tablet it was 20px under a 16px "Overcast").
           <ul className={`flex w-full flex-wrap gap-x-[4vmin] gap-y-[0.8vmin] ${stage ? "" : "justify-center"}`}>
             {/* A power cut first, on a line of its own, in the words and the
-                red of an app that's down, and larger: it's what to act on. */}
-            {outages.map((outage) => (
+                red of an app that's down, and larger: it's what to act on. As
+                large as the date where the clock has its row to itself, and
+                filled with its red at night (globals.css), when words in it
+                went pale with the rest. */}
+            {outages.map((outage) => [outage, ...outage.split(/: (.*)/)]).map(([outage, what, how]) => (
               <li
                 key={`out ${outage}`}
                 data-ambient-outage
-                className={`flex w-full items-baseline gap-[1vmin] text-[length:clamp(1.125rem,max(calc(3.2*var(--amb-u)),calc(2.2*var(--amb-cu))),calc(1.875rem*var(--amb-most)))] leading-tight font-semibold text-status-down ${stage ? "" : "justify-center"}`}
+                className={`flex w-full py-[0.6vmin] text-[length:clamp(1.25rem,max(calc(4.2*var(--amb-u)),calc(3*var(--amb-cu))),calc(2.75rem*var(--amb-most)))] leading-tight font-semibold text-status-down ${lone && stage ? "wall-wide:text-[length:clamp(1.5rem,calc(5.2*var(--amb-u)),3.75rem)]" : ""} ${stage ? "" : "justify-center"}`}
               >
-                <span aria-hidden className="font-bold">
-                  !
+                <span className="flex items-baseline gap-[1vmin]">
+                  <span aria-hidden className="font-bold">
+                    !
+                  </span>
+                  {/* On two lines, what it is and then how it stands, not
+                      "62%" and then "full". */}
+                  <span className="text-balance">
+                    {what}
+                    {how && (
+                      <>
+                        : <span className="inline-block">{how}</span>
+                      </>
+                    )}
+                  </span>
                 </span>
-                {outage}
               </li>
             ))}
             {data.troubles.map((trouble) => (

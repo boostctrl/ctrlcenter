@@ -303,7 +303,7 @@ describe("Ambient", () => {
   // #1419: with the power out, the top of the screen named an app that was
   // down, and the UPS's number waited for its panel's turn.
   it("says a power cut in red under the clock, first, and at once", () => {
-    const cut = "1 UPS is on battery: 62% full, about 14 minutes left";
+    const cut = "On battery power: 62% full, about 14 minutes left";
     const said = () => [...document.querySelectorAll("[data-ambient-outage]")].map((li) => li.textContent);
     const { rerender } = render(<Ambient data={bare({ troubles: ["Can't read the calendar"] })} apps={APPS} />);
     expect(said()).toEqual([]);
@@ -313,6 +313,9 @@ describe("Ambient", () => {
     expect(said()).toEqual([`!${cut}`]);
     const line = document.querySelector("[data-ambient-outage]")!;
     expect(line.className).toContain("text-status-down");
+    // What the stylesheet fills at night, and how it stands on a line of its own.
+    expect(line.querySelector(":scope > span")!.textContent).toBe(`!${cut}`);
+    expect(line.querySelector(".inline-block")!.textContent).toBe("62% full, about 14 minutes left");
     expect(line.nextElementSibling?.textContent).toBe("!Can't read the calendar");
     // It has room of its own where the clock is the page.
     expect(rest()).toBeGreaterThan(before);
@@ -1561,8 +1564,8 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     const { rerender } = render(<Ambient data={data(five)} apps={APPS} />);
     fireEvent.click(screen.getByRole("button", { name: "Hold what's on show" }));
     const shown = panels();
-    rerender(<Ambient data={data({ ...five, outages: ["1 UPS is on battery: 62% full"] })} apps={APPS} />);
-    expect(document.querySelector("[data-ambient-outage]")!.textContent).toBe("!1 UPS is on battery: 62% full");
+    rerender(<Ambient data={data({ ...five, outages: ["On battery power: 62% full"] })} apps={APPS} />);
+    expect(document.querySelector("[data-ambient-outage]")!.textContent).toBe("!On battery power: 62% full");
     expect(panels()).toEqual(shown);
   });
 
