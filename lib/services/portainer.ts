@@ -24,6 +24,7 @@ import { streamCapped } from "../fetch-body";
 import { log, hostOf, errorReason } from "../log";
 import { COULDNT_CONNECT, TIMED_OUT } from "../service-errors";
 import { failureReason } from "../check-failure";
+import type { ContainerHost } from "./container-figures";
 import type { DockerListing } from "../discovery";
 
 export type PortainerConfig = { url: string; apiKey: string };
@@ -310,6 +311,20 @@ export async function listContainers(
     )
   );
 }
+
+// One environment as its containers' figures are read (#1445).
+export const portainerFigures = (cfg: PortainerConfig, integration: string, endpointId: number): ContainerHost => ({
+  key: `${integration}/${endpointId}`,
+  get: async (path, timeoutMs) => {
+    const { res, text } = await serviceRequest(
+      `${serviceBase(cfg.url)}/api/endpoints/${endpointId}/docker${path}`,
+      { headers: { "X-API-Key": cfg.apiKey } },
+      undefined,
+      timeoutMs
+    );
+    return { status: res.status, text };
+  },
+});
 
 // A container as the health alert reads it (#540): running and well,
 // stopped by something going wrong, failing its health check, or anything

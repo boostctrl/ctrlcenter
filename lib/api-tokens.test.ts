@@ -90,7 +90,7 @@ describe("where a token may be used", () => {
     for (const [m, p] of [
       ["GET", "/api/settings"], ["PUT", "/api/settings"], ["GET", "/api/accounts"], ["GET", "/api/tokens"],
       ["POST", "/api/tokens"], ["GET", "/api/config"], ["POST", "/api/config/restore"], ["POST", "/api/monitor/test"],
-      ["GET", "/api/monitor/test"], ["POST", "/api/status/history/nas/note"], ["PUT", "/api/apps"], ["GET", "/api/sign-in"],
+      ["GET", "/api/monitor/test"], ["GET", "/api/monitor/compose/figures"], ["GET", "/api/monitor/portainer/figures"], ["POST", "/api/status/history/nas/note"], ["PUT", "/api/apps"], ["GET", "/api/sign-in"],
     ] as const) {
       expect(tokenAllowed(m, p, "actions")).toBe(false);
     }

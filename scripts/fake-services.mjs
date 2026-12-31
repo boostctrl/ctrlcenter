@@ -841,6 +841,42 @@ const CONTAINER_PORTS = {
   "/tautulli": [{ IP: "0.0.0.0", PrivatePort: 8181, PublicPort: 8181, Type: "tcp" }],
   "/postgres": [{ IP: "0.0.0.0", PrivatePort: 5432, PublicPort: 5432, Type: "tcp" }],
 };
+// What each takes (#1445): its CPU, 100 for all of one, and its memory in MiB.
+const CONTAINER_TAKES = {
+  "/traefik": [0.6, 74], "/ctrlcenter": [1.4, 168], "/plex": [212, 1430], "/sonarr": [0.3, 241], "/radarr": [0.2, 268],
+  "/qbittorrent-behind-the-vpn-with-a-long-container-name": [18.4, 912], "/gluetun": [3.1, 42], "/tautulli": [0.1, 96], "/postgres": [0.8, 187],
+  "/authentik_server": [6.2, 701], "/authentik_worker": [134, 623], "/authentik_postgresql": [1.1, 143], "/authentik_redis": [0.4, 12],
+  "/homeassistant": [4.7, 612], "/mosquitto": [0.1, 7], "/zigbee2mqtt": [0.9, 118], "/pihole": [0.5, 91], "/dockge": [0.2, 133], "/socket-proxy": [0.1, 24],
+};
+// GET /containers/{id}/stats as Docker 28 answers it: counts that go up, by the
+// clock, and with `one-shot` nothing of the reading before.
+const STATS_CPUS = 16;
+const NOT_READ = { cpu_usage: { total_usage: 0, usage_in_kernelmode: 0, usage_in_usermode: 0 }, throttling_data: { periods: 0, throttled_periods: 0, throttled_time: 0 } };
+function containerStats(id, name, oneShot, now = Date.now()) {
+  const [cpu, mib] = CONTAINER_TAKES[name] ?? [0.1, 32];
+  const at = (ms) => {
+    // Since the sample's epoch, in nanoseconds, a little up and down.
+    const t = ms - Date.UTC(2026, 0, 1);
+    const used = (cpu / 100) * (t + 4_000 * Math.sin(t / 30_000 + mib)) * 1e6;
+    return { ...NOT_READ, cpu_usage: { total_usage: Math.round(used), usage_in_kernelmode: Math.round(used * 0.2), usage_in_usermode: Math.round(used * 0.8) }, system_cpu_usage: t * 1e6 * STATS_CPUS, online_cpus: STATS_CPUS };
+  };
+  const files = 61 * 1024 ** 2;
+  return {
+    id,
+    name,
+    os_type: "linux",
+    read: new Date(now).toISOString(),
+    preread: oneShot ? "0001-01-01T00:00:00Z" : new Date(now - 1000).toISOString(),
+    cpu_stats: at(now),
+    precpu_stats: oneShot ? NOT_READ : at(now - 1000),
+    memory_stats: { usage: mib * 1024 ** 2 + files, stats: { active_file: 20480, anon: mib * 1024 ** 2, inactive_file: files }, limit: 64 * GB },
+    pids_stats: { current: 11, limit: 76_000 },
+    num_procs: 0,
+    storage_stats: {},
+  };
+}
+const oneShot = (path) => /[?&]one-shot=(1|true)\b/.test(path);
+
 function portainer(path) {
   if (path === "/api/endpoints") {
     return [
@@ -875,6 +911,8 @@ function portainer(path) {
       Ports: list[1] === "1" ? (CONTAINER_PORTS[name] ?? []) : [],
     }));
   }
+  const one = /^\/api\/endpoints\/\d+\/docker\/containers\/(\d+c0*(\d+))\/stats\?/.exec(path);
+  if (one && CONTAINERS[Number(one[2])]) return containerStats(one[1], CONTAINERS[Number(one[2])][0], oneShot(path));
   if (/\/logs\?/.test(path)) return "logs";
   return undefined;
 }
@@ -928,9 +966,11 @@ function dockerProxy(method, path, actions) {
       }),
     };
   }
-  const one = /^\/containers\/([0-9a-f]{64})\/(start|stop|restart|logs)(\?|$)/.exec(path);
+  const one = /^\/containers\/([0-9a-f]{64})\/(start|stop|restart|logs|stats)(\?|$)/.exec(path);
   if (!one) return forbidden;
-  if (!DOCKER_HOST.some(([name]) => dockerId(name) === one[1])) return { status: 404, body: { message: `No such container: ${one[1]}` } };
+  const box = DOCKER_HOST.find(([name]) => dockerId(name) === one[1]);
+  if (!box) return { status: 404, body: { message: `No such container: ${one[1]}` } };
+  if (one[2] === "stats" && method === "GET") return { status: 200, body: containerStats(one[1], box[0], oneShot(path)) };
   if (one[2] === "logs" && method === "GET") return { status: 200, body: "[info] Listening on :8080\n[warn] Coordinator not answering, retrying in 30s\n" };
   if (method !== "POST" || one[2] === "stop") return forbidden;
   actions.docker.add(one[1]);

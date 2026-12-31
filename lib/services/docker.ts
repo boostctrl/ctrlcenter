@@ -30,6 +30,7 @@ import {
   readLogTail,
   type ContainerHealth,
 } from "./portainer";
+import type { ContainerHost } from "./container-figures";
 import type { DockerListing } from "../discovery";
 
 export type DockerConfig = { url: string };
@@ -192,6 +193,16 @@ export async function probeDocker(cfg: DockerConfig): Promise<ProbeResult> {
     return `Docker${version ? ` ${version}` : ""}: ${n} container${n === 1 ? "" : "s"}`;
   });
 }
+
+// The host as its containers' figures are read (#1445). A proxy passes them on
+// with the list, or says 403, which leaves the list without them.
+export const dockerFigures = (cfg: DockerConfig, integration: string): ContainerHost => ({
+  key: integration,
+  get: async (path, timeoutMs) => {
+    const { res, text } = await serviceRequest(`${serviceBase(cfg.url)}${path}`, {}, undefined, timeoutMs);
+    return { status: res.status, text };
+  },
+});
 
 // start, stop and restart. Docker answers 204 when done and 304 when the
 // container is already that way, both success. The id is checked by the
