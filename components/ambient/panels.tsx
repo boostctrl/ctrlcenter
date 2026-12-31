@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, type ReactNode } from "react";
 import { Panel } from "./turns";
-import { NUMBERS_NAME, ageOf, inDays, type AmbientHeadline, type AmbientNumber, type AmbientTitle, type ComingUp } from "@/lib/ambient";
+import { NUMBERS_NAME, ageOf, inDays, type AmbientHeadline, type AmbientNumber, type AmbientText, type AmbientTitle, type ComingUp } from "@/lib/ambient";
 import { mediaDetail, mediaWhen } from "@/components/media/when";
 import MoonGlyph from "@/components/calendar/MoonGlyph";
 import SunGlyph from "@/components/calendar/SunGlyph";
@@ -326,6 +326,35 @@ export function NotePanel({ id, label, title, content }: { id: string; label: st
   return (
     <Panel id={id} title={title || undefined} label={label} columns="18em" list={false}>
       {noteRows(blocks, title !== "")}
+    </Panel>
+  );
+}
+
+// An API card's texts (#1416): a job's last message, a log's last lines. One
+// alone is words to read down, as a note is, and runs on to the next page where
+// it must. Of several, each is whole on its page: a long one has as many lines
+// as there's room for.
+const TEXT_LINES = 12;
+export function TextsPanel({ id, label, title, items, more = 0 }: { id: string; label: string; title: string; items: AmbientText[]; more?: number }) {
+  if (items.length === 1 && more === 0) {
+    const [{ text, label: name }] = items;
+    return (
+      <Panel id={id} title={title} label={label} columns="18em" list={false}>
+        {name && <p className={`${row} mb-[0.3em] break-after-avoid font-semibold text-ink-90 [-webkit-column-break-after:avoid]`}>{name}</p>}
+        <p className={row}>{text}</p>
+      </Panel>
+    );
+  }
+  const lines = "line-clamp-[var(--amb-lines,none)] leading-snug [overflow-wrap:anywhere]";
+  return (
+    <Panel id={id} title={title} label={label} columns="18em" lines={TEXT_LINES}>
+      {items.map((t, i) => (
+        <li key={i} className={item}>
+          {t.label && <p className={`${lines} font-semibold text-ink-90`}>{t.label}</p>}
+          <p className={`${lines} text-ink-80`}>{t.text}</p>
+        </li>
+      ))}
+      {more > 0 && <li className={`${item} leading-snug text-ink-60`}>And {more.toLocaleString("en-US")} more</li>}
     </Panel>
   );
 }

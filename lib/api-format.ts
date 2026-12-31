@@ -16,8 +16,8 @@ export const asNumber = (v: unknown): number | null => {
 
 // A text is whole on its card up to this many letters: a job's last message, a
 // path. What isn't a text to read, a whole object as compact JSON, stays
-// short, and so does everything on a wall screen (./ambient.ts), which nobody
-// can scroll.
+// short, and so does a row's name beside a large number on a wall screen
+// (./ambient.ts).
 const TEXT_LETTERS = 300;
 export const SHORT_LETTERS = 80;
 

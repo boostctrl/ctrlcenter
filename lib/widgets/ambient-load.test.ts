@@ -467,6 +467,21 @@ describe("loadAmbient", () => {
     expect(JSON.stringify(data)).not.toContain("private title");
   });
 
+  // #1416: a text was cut to five words among them.
+  it("gives an API card's text a panel of its own, where the card sits, and leaves its figures with the numbers", async () => {
+    stubSources();
+    const text = "The boiler was serviced on Tuesday. ".repeat(8).trim();
+    const answers = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => (String(input) === "http://boiler.lan/last" ? Promise.resolve(Response.json({ text, degrees: 61 })) : answers(input, init)));
+    const boiler = { ...power, id: "boiler", title: "Boiler", url: "http://boiler.lan/last", display: "kv" as const, fields: [{ label: "Note", path: "$.text", unit: "" }, { label: "Water", path: "$.degrees", unit: "°C" }] };
+    const only = { ...boiler, id: "only", title: "", fields: [boiler.fields[0]] };
+    const data = await load([row("power", "api"), row("only", "api"), row("notes", "notes"), row("boiler", "api")], { instances: [power, only, notes, boiler] });
+    expect(data.panels.map((p) => p.id)).toEqual(["ambient.numbers", "only", "notes", "boiler"]);
+    expect(data.panels[1]).toEqual({ kind: "texts", id: "only", title: "API", items: [{ text, label: "Note" }] });
+    expect(data.panels[3]).toMatchObject({ kind: "texts", title: "Boiler" });
+    expect(data.panels[0]).toMatchObject({ items: [{ name: "Power" }, { name: "Boiler", value: "61 °C", detail: "Water" }] });
+  });
+
   // #1419: only where the board has the UPS's card, and in that card's words
   // for whoever is looking.
   it("says a power cut its own card has, with no UPS's name for a visitor", async () => {

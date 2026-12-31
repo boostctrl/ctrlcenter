@@ -608,9 +608,11 @@ export function Boards() {
             sun, the moon and the next holidays, the holidays left to the
             week and Coming up where a calendar on the board shows them;{" "}
             <strong>Coming up</strong>, the board&apos;s countdowns and its
-            calendars past this week, episodes aside; a notes card; and its integration
+            calendars past this week, episodes aside; a notes card; an API
+            card&apos;s long text, or its list of them; and its integration
             tiles, API cards and system stats together as large numbers with
-            their names, under <strong>At a glance</strong>. One panel
+            their names, under <strong>At a glance</strong>, where an API
+            card has its first four values and how many more there are. One panel
             fills the width, and two or three share it. A panel&apos;s text
             is set as large as fills it, so a short note is larger than a
             long list, and never smaller than reads from across a room:

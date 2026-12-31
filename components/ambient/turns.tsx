@@ -506,9 +506,9 @@ function fit(body: HTMLElement, list: HTMLElement): number {
   // last line alone on a page of its own (#892: a headline clipped
   // mid-line, then "Local news · 1 minute ago" with no headline, and eight
   // dots for six headlines). Its name gives up a line, then another, until
-  // it's whole.
+  // it's whole: from two, or from as many as the list says (a text's, #1416).
   if (items) {
-    for (const lines of [2, 1]) {
+    for (let lines = Number(list.dataset.lines ?? 2); lines > 0; lines--) {
       if (!cut(list)) break;
       list.style.setProperty("--amb-lines", String(lines));
       pages = pagesIn(list);
@@ -626,6 +626,7 @@ export function Panel({
   label,
   columns = "1",
   list = true,
+  lines,
   whole,
   pending = false,
   children,
@@ -640,6 +641,9 @@ export function Panel({
   columns?: string;
   // A list of items (the default), or blocks of text.
   list?: boolean;
+  // The lines a list's item may have where it's too tall for its box, from
+  // which it gives them up one by one (fit): two, unless it says.
+  lines?: number;
   // How many columns its lines are kept whole in: its text is set no larger
   // than leaves a column the width of a short line (--amb-line).
   whole?: string;
@@ -680,7 +684,7 @@ export function Panel({
         )}
         <div className="relative wall:min-h-0 wall:flex-1 wall:overflow-hidden">
           {list ? (
-            <ul ref={ref as RefObject<HTMLUListElement | null>} className={track} style={style}>
+            <ul ref={ref as RefObject<HTMLUListElement | null>} data-lines={lines} className={track} style={style}>
               {children}
             </ul>
           ) : (

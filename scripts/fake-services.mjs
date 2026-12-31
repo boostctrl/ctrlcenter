@@ -2833,10 +2833,16 @@ function householdReleases(now) {
 // A story's picture: a calm colour each.
 const PICTURE_COLOURS = ["5b8def", "e3a857", "6cbf84", "c46fa0", "4fb3bf", "d9735b"];
 
+// What a backup says of itself (#1416): a text longer than any figure, and a
+// list of them longer than its card.
+export const BACKUP_SAID =
+  "Finished with two warnings: the photographs were open on the laptop while they were copied, so three of them are last night's, and the disk in the shed is nine tenths full. Both are tried again tonight at two, after the films, and nothing on the old disk goes until every copy has been read back.";
+const BACKUP_JOBS = Array.from({ length: 12 }, (_, i) => ({ name: `Job ${i + 1}`, said: `${7 * (i + 1)} files copied, none of them left out, and read back from the other disk` }));
+
 function household(req, res, bare, now, zone) {
   if (bare === "/power.json") return send(res, 200, { watts: 412, today: { kwh: 8.6 } });
   if (bare === "/backup.json")
-    return send(res, 200, { size: 1_319_413_953_331, speed: 48_234_496, done_pct: 62.4183, took: 5_460, last: new Date(now - 7 * HOUR).toISOString(), next: new Date(now + 17 * HOUR).toISOString(), offsite: "never" });
+    return send(res, 200, { size: 1_319_413_953_331, speed: 48_234_496, done_pct: 62.4183, took: 5_460, last: new Date(now - 7 * HOUR).toISOString(), next: new Date(now + 17 * HOUR).toISOString(), offsite: "never", said: BACKUP_SAID, jobs: BACKUP_JOBS });
   const picture = /^\/pictures\/(\d)\.png$/.exec(bare);
   if (picture && PICTURE_COLOURS[picture[1]]) {
     res.writeHead(200, { "content-type": "image/png" });

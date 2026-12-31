@@ -38,7 +38,9 @@ import {
   COMING_UP_ID,
   NUMBERS_ID,
   ambientParts,
+  apiName,
   apiNumbers,
+  apiTexts,
   attentionNumber,
   sensorNumbers,
   statNumbers,
@@ -244,13 +246,18 @@ export async function loadAmbient({
     const w = row.hidden ? undefined : byId.get(row.id);
     return w && isNumbered(w) ? [{ row, w }] : [];
   });
-  const readNumbers = async (row: LayoutWidget, w: Numbered): Promise<AmbientNumber[]> => {
+  // An API card's texts come with its numbers, in a panel of their own.
+  type Numbers = { items: AmbientNumber[]; texts?: AmbientPanel };
+  const readNumbers = async (row: LayoutWidget, w: Numbered): Promise<Numbers> => {
+    if (w.type !== "api") return { items: await readFigures(row, w) };
+    const view = (await loadApiViews({ ...asVisitor, widgets: [row] })).apiViews?.[w.id];
+    if (!view) return { items: [] };
+    const texts = apiTexts(view);
+    return { items: apiNumbers(w.title, view), ...(texts ? { texts: { kind: "texts", id: w.id, title: apiName(w.title), ...texts } } : {}) };
+  };
+  const readFigures = async (row: LayoutWidget, w: Exclude<Numbered, InstanceOf<"api">>): Promise<AmbientNumber[]> => {
     const alone = { ...asVisitor, widgets: [row] };
     if (w.type === "systemStats") return statNumbers(w.title, (await loadSystemStats(alone)).systemStats[w.id] ?? null, settings.weather.units);
-    if (w.type === "api") {
-      const view = (await loadApiViews(alone)).apiViews?.[w.id];
-      return view ? apiNumbers(w.title, view) : [];
-    }
     if (w.type === "attention") {
       if (!cardShownTo(w, access.who)) return [];
       const site = await getSiteConfig();
@@ -307,9 +314,9 @@ export async function loadAmbient({
   const forecast = forecastRead ? (said(forecastRead)?.value ?? null) : null;
   const lists = calendarReads.map(said);
   const news = feedReads.map(said);
-  const numbersOf = new Map(numbered.map(({ w }, i) => [w.id, said(numberReads[i])?.value ?? []]));
+  const numbersOf = new Map(numbered.map(({ w }, i) => [w.id, said(numberReads[i])?.value ?? { items: [] }]));
   // Two cards of one say it once.
-  const outages = [...new Set([...numbersOf.values()].flat().flatMap((n) => n.outages ?? []))];
+  const outages = [...new Set([...numbersOf.values()].flatMap((n) => n.items).flatMap((n) => n.outages ?? []))];
 
   // The board's calendars as one, an event two of them share listed once.
   // One that hasn't answered yet is neither read nor unreadable.
@@ -426,7 +433,8 @@ export async function loadAmbient({
       if (any && !comingUp) panels.push({ kind: "comingUp", id: COMING_UP_ID });
       comingUp ||= any;
     } else if (isNumbered(w)) {
-      const items = numbersOf.get(w.id) ?? [];
+      const { items, texts }: Numbers = numbersOf.get(w.id) ?? { items: [] };
+      if (texts) panels.push(texts);
       if (items.length === 0) continue;
       if (!numbers) {
         // One card of several is called what it is on the board; a card that's

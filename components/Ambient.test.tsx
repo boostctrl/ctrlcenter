@@ -768,6 +768,22 @@ describe("Ambient: the rest of the board (#847)", () => {
     expect(within(card).getByText("Bay 3 is ours.")).toBeTruthy();
   });
 
+  // #1416: it was a large number, cut at two lines.
+  it("shows an API card's text as one, under its card's title, and a list of them with how many more there are", () => {
+    const text = "The boiler was serviced on Tuesday. ".repeat(8).trim();
+    const { unmount } = render(<Ambient data={bare({ panels: [{ kind: "texts", id: "boiler", title: "Boiler", items: [{ text, label: "Note" }] }] })} apps={APPS} />);
+    const panel = screen.getByRole("region", { name: "Boiler" });
+    expect(within(panel).getByRole("heading").textContent).toBe("Boiler");
+    // Words to read down, as a note is: no list, and no line of it cut.
+    expect(within(panel).queryByRole("list")).toBeNull();
+    expect(within(panel).getByText(text).className).not.toMatch(/clamp|truncate/);
+    unmount();
+    const items = ["Photos", "Music", "Mail"].map((label) => ({ text: `${label}: ${text}`, label }));
+    render(<Ambient data={bare({ panels: [{ kind: "texts", id: "jobs", title: "Jobs", items, more: 1_200 }] })} apps={APPS} />);
+    const rows = within(screen.getByRole("region", { name: "Jobs" })).getAllByRole("listitem");
+    expect(rows.map((li) => li.textContent)).toEqual([...items.map((i) => `${i.label}${i.text}`), "And 1,200 more"]);
+  });
+
   it("shows integrations, API cards and system stats as large numbers with their name", () => {
     const numbers = {
       kind: "numbers" as const,

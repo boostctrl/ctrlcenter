@@ -30,7 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { launchBrowser, checkPage, axeScript, pictureOf } from "./page-check.mjs";
-import { startFakeServices, fakeIntegrations, fakeSources } from "./fake-services.mjs";
+import { BACKUP_SAID, startFakeServices, fakeIntegrations, fakeSources } from "./fake-services.mjs";
 import { startWeatherStub, stubThirdParty } from "./third-party-stubs.mjs";
 import { describeWeight, outgrown, PHONE as WEIGHED_PHONE, weigh } from "./page-weight.mjs";
 
@@ -2445,6 +2445,8 @@ async function addBoards() {
       { id: "hall-quiet", name: "Hallway, quiet", visibility: "public", kiosk: "ambient" },
       { id: "hall-bare", name: "Hallway, bare", visibility: "public", kiosk: "ambient" },
       { id: "hall-down", name: "Hallway, down", visibility: "public", kiosk: "ambient" },
+      // And one of an API card's texts (#1416).
+      { id: "hall-text", name: "Hallway, texts", visibility: "public", kiosk: "ambient" },
       // And one whose feed answers seconds late (#883).
       { id: "hall-slow", name: "Hallway, slow", visibility: "public", kiosk: "ambient" },
       // And one for a calendar that does (#904), over a feed and a note.
@@ -2513,6 +2515,14 @@ async function addBoards() {
         visibility: "public",
         thresholds: { warn: null, critical: null, direction: "above" },
       },
+      // On a wall screen: its word alone, as the whole answer is a text, which
+      // has a panel of its own there (#1416); and a card with a text and a
+      // figure, and one with a list of texts.
+      ...[
+        { id: "hall-health", title: "App health", url: `${base}/api/health`, display: "kv", fields: [{ label: "Status", path: "$.status", unit: "" }], list: { path: "", label: "", value: "" } },
+        { id: "backup-said", title: "Backup", display: "kv", fields: [{ label: "Last run", path: "$.said", unit: "" }, { label: "Done", path: "$.done_pct", unit: "%" }], list: { path: "", label: "", value: "" } },
+        { id: "backup-jobs", title: "Backup jobs", display: "list", fields: [], list: { path: "$.jobs", label: "$.name", value: "$.said" } },
+      ].map((card) => ({ type: "api", url: sources.backup, method: "GET", headers: [], body: "", max: 100, refresh: 60, visibility: "public", thresholds: { warn: null, critical: null, direction: "above" }, ...card })),
       // A second notes card with content, for the sized cells below (#353);
       // the stock one stays empty for the tray check. Long enough to overflow
       // its 200px cell, so the card has to become a Tab stop (#355) — axe
@@ -2604,10 +2614,11 @@ async function addBoards() {
   // The hallway board holds one of everything the ambient view draws, and
   // what it leaves out (#847).
   const halls = {
-    hall: ["headerCard", "hall-week", "hall-news", "hall-dates", "rules", "hall-zones", "sonarr-tile", "health-api", "hall-private", "apps", "favorites"],
+    hall: ["headerCard", "hall-week", "hall-news", "hall-dates", "rules", "hall-zones", "sonarr-tile", "hall-health", "hall-private", "apps", "favorites"],
     "hall-quiet": ["headerCard", "hall-quiet-week", "hall-empty-news"],
     "hall-bare": ["clock", "hall-quiet-week"],
     "hall-down": ["headerCard", "hall-down-week"],
+    "hall-text": ["clock", "backup-said", "backup-jobs"],
     "hall-slow": ["clock", "hall-slow-news", "rules"],
     "hall-late": ["headerCard", "hall-late-week", "hall-news", "rules", "favorites"],
   };
@@ -3405,6 +3416,24 @@ async function ambientPhase(run) {
         if (size < 0.22) say(`the clock alone is ${Math.round(size * 100)}% of the screen's shorter side, no larger than on a full board`);
         if (Math.abs(x - 0.5) > 0.03 || Math.abs(y - 0.5) > 0.08) say(`the clock alone is centred ${Math.round(x * 100)}% across and ${Math.round(y * 100)}% down the screen`);
         if (across < 0.5 || across > 1) say(`the clock alone takes ${Math.round(across * 100)}% of the screen's width`);
+      },
+      // An API card's text is whole (#1416: it was a large number, cut to five
+      // words over an empty screen), its figure large among the numbers, and
+      // a list of texts says how many more there are than it has.
+      "hall-text": async (page, say) => {
+        const panels = await page.evaluate(() =>
+          Object.fromEntries(
+            [...document.querySelectorAll("[data-ambient-panel]")].map((p) => {
+              const lines = [...p.querySelectorAll(".ambient-pages p, .ambient-pages li")];
+              return [p.dataset.ambientPanel, { text: p.querySelector(".ambient-pages").textContent, last: lines.at(-1).innerText, cut: lines.filter((el) => getComputedStyle(el).overflow === "hidden" && el.scrollHeight > el.clientHeight + 2).length }];
+            })
+          )
+        );
+        const { "backup-said": said, "backup-jobs": jobs, "ambient.numbers": numbers } = panels;
+        if (!said || !jobs || !numbers) return say(`its panels are ${Object.keys(panels).join(", ")}`);
+        if (said.text !== `Last run${BACKUP_SAID}` || said.cut > 0) say(`a card's text of ${BACKUP_SAID.length} letters is cut: "${said.text.slice(0, 80)}"`);
+        if (!/62\.42/.test(numbers.text) || /Finished with/.test(numbers.text)) say(`the numbers with a card's figure are "${numbers.text.slice(0, 80)}"`);
+        if (jobs.last !== "And 2 more" || jobs.cut > 0) say(`a list of twelve texts ends "${jobs.last}", with ${jobs.cut} of its lines cut`);
       },
       // A calendar that can't be read says so.
       "hall-down": async (page, say) => {

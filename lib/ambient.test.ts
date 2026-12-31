@@ -10,6 +10,7 @@ import {
   ambientPlan,
   ambientWeek,
   apiNumbers,
+  apiTexts,
   evenPages,
   inDays,
   inPages,
@@ -602,21 +603,49 @@ describe("large numbers", () => {
     ]);
     const rows = Array.from({ length: 6 }, (_, i) => ({ label: `Row ${i + 1}`, value: String(i) }));
     expect(apiNumbers("Health", { view: { display: "kv", rows }, error: null })).toEqual(
-      rows.slice(0, 4).map((r) => ({ name: "Health", value: r.value, detail: r.label }))
+      // And how many more there are (#1416): four of nine looked like all.
+      [...rows.slice(0, 4).map((r) => ({ name: "Health", value: r.value, detail: r.label })), { name: "Health", value: "2", unit: "more" }]
     );
+    // One more has the room of the word for it.
+    expect(apiNumbers("Health", { view: { display: "kv", rows: rows.slice(0, 5) }, error: null }).map((n) => n.value)).toEqual(["0", "1", "2", "3", "4"]);
+    // Those the card itself has no row for are among them.
+    expect(apiNumbers("Health", { view: { display: "list", rows, more: 30 }, error: null }).at(-1)).toEqual({ name: "Health", value: "32", unit: "more" });
     const names = ["Ubuntu", "Debian", "Fedora", "Arch"].map((label) => ({ label, value: "" }));
     expect(apiNumbers("Downloads", { view: { display: "list", rows: names }, error: null })).toEqual([
       { name: "Downloads", value: "4", detail: "Ubuntu, Debian, Fedora…" },
     ]);
     // Those the card has no row for are counted too (#1416): 30 read 10.
     expect(apiNumbers("Downloads", { view: { display: "list", rows: names, more: 26 }, error: null })[0].value).toBe("30");
-    // A long text is short here (#1416): nobody can scroll a wall.
+    // A long name is short there, among others.
     const long = "x".repeat(300);
-    const cut = `${"x".repeat(79)}…`;
-    expect(apiNumbers("Last", { view: { display: "stat", label: "", value: long, unit: "", tone: "ok" }, error: null })[0].value).toBe(cut);
-    expect(apiNumbers("Last", { view: { display: "list", rows: [{ label: long, value: long }] }, error: null })).toEqual([{ name: "Last", value: cut, detail: cut }]);
-    expect(apiNumbers("Last", { view: { display: "list", rows: [{ label: long, value: "" }, { label: "b", value: "" }] }, error: null })[0].detail).toBe(`${cut}, b`);
+    expect(apiNumbers("Last", { view: { display: "list", rows: [{ label: long, value: "" }, { label: "b", value: "" }] }, error: null })[0].detail).toBe(`${"x".repeat(79)}…, b`);
     expect(apiNumbers("Downloads", { view: { display: "list", rows: [] }, error: null })).toEqual([{ name: "Downloads", value: "0", detail: "Nothing to list" }]);
+  });
+
+  // #1416: a job's last message was a large number cut to five words, over an
+  // empty screen, and nine of them four, with no word of the rest.
+  it("takes an API card's texts apart from its numbers, whole", () => {
+    const text = "The boiler was serviced on Tuesday. ".repeat(8).trim();
+    const stat = { view: { display: "stat" as const, label: "Note", value: text, unit: "", tone: "ok" as const }, error: null };
+    expect(apiTexts(stat)).toEqual({ items: [{ text, label: "Note" }] });
+    expect(apiNumbers("Boiler", stat)).toEqual([]);
+    expect(apiTexts({ ...stat, view: { ...stat.view, label: "", unit: "today" } })).toEqual({ items: [{ text: `${text} today` }] });
+
+    // Of a card's fields, each is what it is.
+    const fields = { view: { display: "kv" as const, rows: [{ label: "State", value: "Running" }, { label: "Last message", value: text }] }, error: null };
+    expect(apiTexts(fields)).toEqual({ items: [{ text, label: "Last message" }] });
+    expect(apiNumbers("Boiler", fields)).toEqual([{ name: "Boiler", value: "Running", detail: "State" }]);
+
+    // A list is one thing: all of it is read where one of it is a text.
+    const rows = [{ label: "Photos", value: text }, { label: "Music", value: "Done" }, { label: "Mail", value: "" }];
+    const list = { view: { display: "list" as const, rows, more: 6 }, error: null };
+    expect(apiTexts(list)).toEqual({ items: [{ text, label: "Photos" }, { text: "Done", label: "Music" }, { text: "—", label: "Mail" }], more: 6 });
+    expect(apiNumbers("Jobs", list)).toEqual([]);
+
+    // A figure, a word, and a day with its year and time stay large.
+    for (const value of ["412", "Running", "Dec 30, 2025, 10:23 PM"]) expect(apiTexts({ ...stat, view: { ...stat.view, value } })).toBeNull();
+    expect(apiTexts({ view: { display: "list", rows: [{ label: text, value: "" }] }, error: null })).toBeNull();
+    expect(apiTexts({ view: null, error: "Unavailable" })).toBeNull();
   });
 
   it("says when an API card or the system stats can't be read", () => {

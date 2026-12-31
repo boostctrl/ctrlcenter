@@ -22,7 +22,7 @@ import { cardShownTo, isTile } from "./visibility";
 import { saidWords, type Clock } from "./services/homeassistant-words";
 import type { SensorsView } from "./widgets/sensors";
 import type { AttentionIntegrations } from "./widgets/attention-shape";
-import type { ApiResult } from "./api-widget";
+import type { ApiResult, ApiRow, ApiView } from "./api-widget";
 import type { SkyData } from "./sky";
 import type { SystemStats } from "./system-stats";
 import { NO_MEDIA_CARDS, isMediaCard, type MediaCardAudience, type MediaCardAudiences, type MediaCardType } from "./media-access";
@@ -65,7 +65,7 @@ export const AMBIENT_FORMS: Record<WidgetType, { draws: string } | { leavesOut: 
   systemStats: { draws: "Each figure as a large number." },
   integration: { draws: "Its headline as a large number." },
   sensors: { draws: "Each state as a large number or word." },
-  api: { draws: "Each value as a large number." },
+  api: { draws: "Each value as a large number, and a text in a panel of its own." },
   mediaAdded: { draws: MEDIA_FORM },
   mediaEpisodes: { draws: MEDIA_FORM },
   mediaFilms: { draws: MEDIA_FORM },
@@ -253,6 +253,9 @@ export type AmbientTitle = Pick<MediaCard, "key" | "name" | "year" | "detail" | 
 // comes, which the view says under the clock (AmbientData's).
 export type AmbientNumber = { name: string; value: string; unit?: string; detail?: string; tone?: "warn" | "critical"; detailTone?: "critical"; missing?: true; outages?: string[] };
 
+// A text of an API card's (#1416), with what the card calls it.
+export type AmbientText = { text: string; label?: string };
+
 // A panel read from a source that may not have answered yet: a feed's, or a
 // card of the Media page's.
 export const isRead = (p: AmbientPanel): p is Extract<AmbientPanel, { pending?: boolean }> => p.kind === "news" || p.kind === "media";
@@ -297,6 +300,8 @@ export type AmbientPanel =
   | { kind: "note"; id: string; title: string; content: string }
   // What's still to do on a to-do list (#1438).
   | { kind: "todo"; id: string; title: string; items: string[] }
+  // An API card's texts (#1416), and how many more its list has.
+  | { kind: "texts"; id: string; title: string; items: AmbientText[]; more?: number }
   | { kind: "sky"; id: string; title: string; parts: SkyPart[]; sky: SkyData }
   // `title`: its one card's own, where all of them are from it (#1491).
   | { kind: "numbers"; id: string; title?: string; items: AmbientNumber[] };
@@ -717,20 +722,45 @@ export function tileNumber(tile: {
 
 // How many rows of an API card become numbers.
 const API_ROWS = 4;
+// Longer than this, an API card's value is a text to read, and no number: as
+// one it was cut at two lines, some five words (#1416). A day with its year and
+// time is shorter.
+const FIGURE_LETTERS = 24;
+export const apiName = (title: string): string => title.trim() || "API";
+
+// Which rows of an API card are texts. Its fields are each a thing of its own;
+// a list is one, so where one of its values is a text, all of it is.
+function textRows(view: Extract<ApiView, { rows: ApiRow[] }>): ApiRow[] {
+  const texts = view.rows.filter((r) => r.value.length > FIGURE_LETTERS);
+  return view.display === "list" && texts.length > 0 ? view.rows : texts;
+}
+
+// An API card's texts, for a panel of their own; null where it has none.
+export function apiTexts({ view }: ApiResult): { items: AmbientText[]; more?: number } | null {
+  if (!view) return null;
+  if (view.display === "stat" || view.display === "gauge")
+    return view.value.length > FIGURE_LETTERS ? { items: [{ text: [view.value, view.unit].filter(Boolean).join(" "), ...(view.label ? { label: view.label } : {}) }] } : null;
+  const rows = textRows(view);
+  if (rows.length === 0) return null;
+  return { items: rows.map((r) => ({ text: r.value || "—", label: r.label })), ...(view.display === "list" && view.more ? { more: view.more } : {}) };
+}
 const UNREAD = { value: "!", detail: "Can't read it", tone: "warn" } as const;
 
-// An API card's numbers: its stat or gauge; each row of its values; each
-// item of a list that has values, or how many items a list of names holds.
+// An API card's numbers, its texts aside (apiTexts): its stat or gauge; each
+// row of its values; each item of a list that has values, or how many items a
+// list of names holds. The first few rows, with how many more there are: four
+// of nine looked like all of them (#1416).
 export function apiNumbers(title: string, result: ApiResult): AmbientNumber[] {
-  const name = title.trim() || "API";
+  const name = apiName(title);
   const { view } = result;
   const short = (text: string) => clipText(text, SHORT_LETTERS);
   if (!view) return [{ name, ...UNREAD }];
   if (view.display === "stat" || view.display === "gauge") {
+    if (view.value.length > FIGURE_LETTERS) return [];
     return [
       {
         name,
-        value: short(view.value),
+        value: view.value,
         ...(view.unit ? { unit: view.unit } : {}),
         ...(view.label ? { detail: view.label } : {}),
         ...(view.tone === "ok" ? {} : { tone: view.tone }),
@@ -742,7 +772,12 @@ export function apiNumbers(title: string, result: ApiResult): AmbientNumber[] {
     const names = view.rows.slice(0, 3).map((r) => short(r.label));
     return [{ name, value: String(view.rows.length + (view.more ?? 0)), detail: names.join(", ") + (view.rows.length > names.length ? "…" : "") }];
   }
-  return view.rows.slice(0, API_ROWS).map((r) => ({ name, value: short(r.value) || "—", detail: short(r.label) }));
+  const texts = textRows(view);
+  const figures = view.rows.filter((r) => !texts.includes(r));
+  const over = figures.length - API_ROWS + ((texts.length === 0 && view.display === "list" && view.more) || 0);
+  // One more has the room that saying so would take.
+  const shown = over > 1 ? figures.slice(0, API_ROWS) : figures;
+  return [...shown.map((r) => ({ name, value: r.value || "—", detail: short(r.label) })), ...(over > 1 ? [{ name, value: String(over), unit: "more" }] : [])];
 }
 
 // A card of sensors' (#1233): each with what it says, and when that's from
