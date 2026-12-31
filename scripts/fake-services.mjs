@@ -307,12 +307,49 @@ const SEERR_REQUESTS = [
   [2, 5, "movie"],
   [3, 2, "movie"],
 ];
+// The ones asked for in 4K, and the seasons of a series.
+const SEERR_4K = new Set([102, 104]);
+const SEERR_SEASONS = { 101: [1, 2], 103: [3], 106: [1], 107: [1, 2, 3] };
+// The Radarrs and Sonarrs it sends them to (#985), each with its quality
+// profiles: two of each for what isn't 4K, and one that is.
+const SEERR_SERVERS = {
+  radarr: [
+    { id: 0, name: "Radarr", is4k: false, isDefault: true, activeProfileId: 4, activeDirectory: "/movies", profiles: ["HD-720p", "HD-1080p", "Any"] },
+    { id: 1, name: "Radarr for the children", is4k: false, isDefault: false, activeProfileId: 3, activeDirectory: "/movies-children", profiles: ["HD-720p", "HD-1080p"] },
+    { id: 2, name: "Radarr 4K", is4k: true, isDefault: true, activeProfileId: 3, activeDirectory: "/movies-4k", profiles: ["Ultra-HD", "Remux 2160p"] },
+  ],
+  sonarr: [
+    { id: 0, name: "Sonarr", is4k: false, isDefault: true, activeProfileId: 4, activeAnimeProfileId: 5, activeDirectory: "/tv", profiles: ["HD-720p", "HD-1080p", "Anime"] },
+    { id: 1, name: "Sonarr 4K", is4k: true, isDefault: true, activeProfileId: 3, activeDirectory: "/tv-4k", profiles: ["Ultra-HD"] },
+  ],
+};
+const seerrServers = (type) => SEERR_SERVERS[type === "tv" ? "sonarr" : "radarr"];
+const seerrProfiles = (server) => server.profiles.map((name, i) => ({ id: i + 3, name }));
 // The requests as they stand: an approved one's media is processing.
 function seerrRequests(actions) {
   return SEERR_REQUESTS.map(([status, mediaStatus, type], i) => {
     const now = actions.requests.get(100 + i) ?? status;
     return { id: 100 + i, status: now, mediaStatus: now === 2 && status === 1 ? 3 : mediaStatus, type, i };
   });
+}
+// One as Seerr's list and its own address have it: with the server chosen for
+// it, or once approved the one it's in.
+function seerrRequest({ id, status, mediaStatus, type, i }, now, actions) {
+  const is4k = SEERR_4K.has(id);
+  const chosen = actions.chosen.get(id) ?? { serverId: null, profileId: null, rootFolder: null, tags: null, languageProfileId: null };
+  const at = chosen.serverId ?? seerrServers(type).find((s) => s.is4k === is4k && s.isDefault).id;
+  const held = status === 2 ? at : null;
+  return {
+    id,
+    status,
+    type,
+    is4k,
+    createdAt: iso(now - (i * 7 + 1) * HOUR),
+    media: { tmdbId: 5000 + i, mediaType: type, status: is4k ? 1 : mediaStatus, status4k: is4k ? mediaStatus : 1, serviceId: is4k ? null : held, serviceId4k: is4k ? held : null },
+    requestedBy: { displayName: REQUESTERS[i % REQUESTERS.length] },
+    seasons: (SEERR_SEASONS[id] ?? []).map((seasonNumber) => ({ seasonNumber })),
+    ...chosen,
+  };
 }
 function seerr(path, now, actions = actionState()) {
   const requests = seerrRequests(actions);
@@ -331,15 +368,24 @@ function seerr(path, now, actions = actionState()) {
     return {
       results: requests
         .filter((r) => filter !== "pending" || r.status === 1)
-        .map(({ id, status, mediaStatus, type, i }) => ({
-          id,
-          status,
-          type,
-          createdAt: iso(now - (i * 7 + 1) * HOUR),
-          media: { tmdbId: 5000 + i, mediaType: type, status: mediaStatus },
-          requestedBy: { displayName: REQUESTERS[i % REQUESTERS.length] },
-        })),
+        .map((r) => {
+          const request = seerrRequest(r, now, actions);
+          const server = seerrServers(r.type).find((s) => s.id === request.serverId);
+          return { ...request, profileName: server && seerrProfiles(server).find((p) => p.id === request.profileId)?.name };
+        }),
     };
+  }
+  const one = /^\/api\/v1\/request\/(\d+)$/.exec(path);
+  if (one) {
+    const r = requests.find((x) => x.id === Number(one[1]));
+    return r && seerrRequest(r, now, actions);
+  }
+  const service = /^\/api\/v1\/service\/(radarr|sonarr)(?:\/(\d+))?$/.exec(path);
+  if (service) {
+    const named = (server) => ({ ...server, profiles: undefined, activeTags: [] });
+    if (service[2] === undefined) return SEERR_SERVERS[service[1]].map(named);
+    const server = SEERR_SERVERS[service[1]][Number(service[2])];
+    return server && { server: named(server), profiles: seerrProfiles(server), rootFolders: [{ id: 1, path: server.activeDirectory }], tags: [] };
   }
   const detail = /^\/api\/v1\/(movie|tv)\/(\d+)$/.exec(path);
   if (detail) {
@@ -430,9 +476,10 @@ const torrentHash = (name) => crypto.createHash("sha1").update(name).digest("hex
 
 // What the integrations' actions changed (#692), one per server, so two
 // servers in one process (a test's, the smoke run's) never share it: a
-// torrent stopped, started or removed, a Seerr request approved or declined.
+// torrent stopped, started or removed, a Seerr request approved or declined,
+// and the server chosen for one.
 function actionState() {
-  return { torrents: new Map(), removed: new Set(), requests: new Map(), docker: new Set(), unraid: new Map() };
+  return { torrents: new Map(), removed: new Set(), requests: new Map(), chosen: new Map(), docker: new Set(), unraid: new Map() };
 }
 
 // qBittorrent 5's stop, start, recheck and delete, each for the torrents
@@ -2744,6 +2791,20 @@ function readForm(req) {
     req.on("end", () => resolve(new URLSearchParams(raw)));
   });
 }
+// A JSON one; none, or one that isn't, is an empty one.
+function readJson(req) {
+  return new Promise((resolve) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        resolve({});
+      }
+    });
+  });
+}
 
 // --- What a household's own cards read (#848) ---
 //
@@ -3008,9 +3069,26 @@ function handle(req, res, actions) {
   if (decision) {
     const id = Number(decision[1]);
     if (!SEERR_REQUESTS[id - 100]) return send(res, 404, { message: "Request not found." });
+    if (seerrRequests(actions).find((x) => x.id === id).status !== 1) return send(res, 409, { message: "Only pending requests can be approved or declined." });
     actions.requests.set(id, decision[2] === "approve" ? 2 : 3);
     const r = seerrRequests(actions).find((x) => x.id === id);
     return send(res, 200, { id, status: r.status, type: r.type, media: { tmdbId: 5000 + r.i, status: r.mediaStatus } });
+  }
+
+  // A waiting request changed before it's approved (#985), as Seerr's own page
+  // does: to another server, quality profile and folder.
+  const change = service === "seerr" && req.method === "PUT" ? /^\/api\/v1\/request\/(\d+)$/.exec(bare) : null;
+  if (change) {
+    readJson(req).then((asked) => {
+      const r = seerrRequests(actions).find((x) => x.id === Number(change[1]));
+      if (!r) return send(res, 404, { message: "Request not found." });
+      if (r.status !== 1) return send(res, 409, { message: "Only pending requests can be modified." });
+      if (r.type === "tv" && !asked.seasons?.length) return send(res, 400, { message: "Missing seasons. If you want to cancel a series request, use the DELETE method." });
+      const { serverId, profileId, rootFolder, tags, languageProfileId = null } = asked;
+      actions.chosen.set(r.id, { serverId, profileId, rootFolder, tags, languageProfileId });
+      send(res, 200, seerrRequest(r, now, actions));
+    });
+    return;
   }
 
   let body;
