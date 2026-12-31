@@ -30,7 +30,7 @@ export async function gatherOverview(config: Config, now = Date.now()): Promise<
   // app inside a maintenance window marked so.
   const statuses = checksOn ? currentStatuses(monitored, config.settings, now, { waitMs: SNAPSHOT_WAIT_MS }).catch(() => null) : null;
   // Read for status alone: nothing here offers an action (#1089).
-  const reading = getMonitorSnapshot(config.integrations, false).catch(() => null);
+  const reading = getMonitorSnapshot(config.integrations, false, { ports: true }).catch(() => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const snapshot = await Promise.race([
     reading,

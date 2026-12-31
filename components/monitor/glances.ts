@@ -16,7 +16,7 @@ import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState, type ServiceState } from "@/lib/monitor-state";
 import { sinceLabel } from "./state";
 import { formatBytes, formatEta, formatSpeed, formatUnraidUse } from "@/lib/format";
-import { guardVerdict } from "@/lib/vpn-guard";
+import { guardVerdict, portReaches, portsForwarded } from "@/lib/vpn-guard";
 import { sayError, serviceTrouble, TIMED_OUT } from "@/lib/service-errors";
 import { daysBetween, localZone, weekdayBefore } from "@/lib/datetime";
 import { METHOD_LABELS, streamMethodOf, type StreamMethod } from "@/lib/stream-method";
@@ -405,6 +405,7 @@ export const GLANCES: {
     const v = guardVerdict(d);
     const up = d.tunnel === "running";
     const client = d.guarding;
+    const ports = portsForwarded(d);
     return {
       center: v.level === "bad" ? "!" : "VPN",
       caption: !up ? "tunnel down" : v.exposed ? "exposed" : "tunnel up",
@@ -425,7 +426,11 @@ export const GLANCES: {
               ),
             ]
           : []),
-        ...(up && d.forwardedPort ? [`Port ${d.forwardedPort} forwarded`] : []),
+        ...(!up || ports.length === 0
+          ? []
+          : client && portReaches(d) === false
+            ? [line(`${client.label} isn't on ${ports.length === 1 ? `port ${ports[0]}` : "its port"}`)]
+            : [`${ports.length === 1 ? "Port" : "Ports"} ${ports.join(" and ")} forwarded`]),
       ],
     };
   },

@@ -260,4 +260,14 @@ describe("QbittorrentDetail's sort", () => {
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Status" }));
   });
+
+  it("leads with the VPN's port when it isn't on it (#802), and the way to the VPN", () => {
+    const vpnPort = { id: "vpn", says: "The VPN forwards 51413, and qBittorrent listens on 6881.", fix: "Set it to 51413." };
+    const { rerender } = render(<QbittorrentDetail data={data} vpnPort={vpnPort} actionsAllowed />);
+    const notice = screen.getByRole("region", { name: "Forwarded port" });
+    expect(notice.textContent).toContain(`${vpnPort.says}${vpnPort.fix} See the VPN`);
+    expect(within(notice).getByRole("link", { name: "See the VPN" }).getAttribute("href")).toBe("/admin/integrations/vpn");
+    rerender(<QbittorrentDetail data={data} actionsAllowed />);
+    expect(screen.queryByRole("region", { name: "Forwarded port" })).toBeNull();
+  });
 });

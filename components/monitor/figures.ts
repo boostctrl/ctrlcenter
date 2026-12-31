@@ -16,6 +16,7 @@ import { LITE_CATALOG } from "@/lib/services/catalog";
 import { fieldKey, lowerFirst } from "@/lib/services/catalog/schema";
 import { isLiteType, type FullServiceId, type ServiceId } from "@/lib/services/ids";
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
+import { portsForwarded } from "@/lib/vpn-guard";
 import { clusterUse, proxmoxProblemList } from "@/lib/services/proxmox-health";
 import { RESPONSE_FIGURE } from "@/lib/schema";
 import { arrComing, arrWeek, entitiesCenter, seesHealth, type TileView } from "./glances";
@@ -152,7 +153,7 @@ const FULL: { [K in FullServiceId]: Figure<ServiceSnapshotMap[K]>[] } = {
   ],
   gluetun: [
     { key: "vpn", label: "VPN", short: "VPN", read: (d) => (d.tunnel === "running" ? "Up" : "Down") },
-    { key: "port", label: "Forwarded port", short: "port", for: "admin", read: (d) => (d.forwardedPort ? String(d.forwardedPort) : null) },
+    { key: "port", label: "Forwarded port", short: "port", for: "admin", read: (d) => portsForwarded(d).join(", ") || null },
   ],
 };
 

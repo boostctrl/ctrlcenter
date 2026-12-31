@@ -10,7 +10,7 @@ import type { LiteSnapshot } from "@/lib/services/registry";
 import { formatBytes, formatSpeed, formatUnraidUse, sizesWhole } from "@/lib/format";
 import { INTEGRATIONS_PATH, integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
 import { countedElsewhere, liteStreams } from "@/lib/streams";
-import { guardVerdict } from "@/lib/vpn-guard";
+import { guardVerdict, portReaches } from "@/lib/vpn-guard";
 import { SERVICE_LABELS } from "@/lib/services/ids";
 import { arraySetUp } from "@/lib/services/unraid-health";
 import { serviceTrouble } from "@/lib/service-errors";
@@ -373,6 +373,8 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     const verdicts = vpn.map((e) => guardVerdict(e.data!));
     const worst = verdicts.find((v) => v.level === "bad") ?? verdicts.find((v) => v.level === "warn") ?? verdicts[0];
     const first = vpn[0].data!;
+    // Up, with nothing wrong but its port.
+    const offPort = worst.level === "ok" ? vpn.find((e) => portReaches(e.data!) === false) : undefined;
     out.push({
       label: "VPN",
       value: verdicts.every((v) => v.headline === "Tunnel up") ? "Tunnel up" : "Tunnel down",
@@ -382,9 +384,11 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
           ? "Torrents not behind it"
           : worst.level === "bad"
             ? "Nothing gets out"
-            : (first.location ?? first.publicIp ?? "Connected"),
-      tone: worst.level === "bad" ? "down" : worst.level === "warn" ? "warn" : undefined,
-      href: page(vpn[verdicts.indexOf(worst)].id),
+            : offPort
+              ? `${offPort.data!.guarding!.label} isn't on its port`
+              : (first.location ?? first.publicIp ?? "Connected"),
+      tone: worst.level === "bad" ? "down" : worst.level === "warn" || offPort ? "warn" : undefined,
+      href: page((offPort ?? vpn[verdicts.indexOf(worst)]).id),
     });
   }
   // TrueNAS's pools and Unraid's arrays (#1133), together: what's free

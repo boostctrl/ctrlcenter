@@ -8,7 +8,7 @@ import type { MonitorEntry } from "@/lib/monitor";
 import type { DetailResult } from "@/lib/monitor-detail";
 import { serviceState } from "@/lib/monitor-state";
 import { troubleLine } from "@/lib/service-errors";
-import { guardVerdict } from "@/lib/vpn-guard";
+import { guardVerdict, portTrouble } from "@/lib/vpn-guard";
 import { arrHealthLine, tileContent } from "./glances";
 import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
 import { SERVICE_META } from "@/lib/services/ids";
@@ -67,6 +67,9 @@ export function integrationTrouble(e: MonitorEntry, now: number | null): Trouble
   if (e.type === "gluetun") {
     const v = guardVerdict(e.data);
     if (v.level === "bad") out.push({ kind: "guard", tone: "down", message: `${v.headline}. ${v.detail}` });
+    // Known in an admin's reading alone (lib/monitor.ts's `ports`).
+    const port = portTrouble(e.data);
+    if (port) out.push({ kind: "health", tone: "warn", message: port.says });
   }
   if (e.type === "truenas")
     for (const a of e.data.alerts) out.push({ kind: "alert", tone: a.level === "critical" ? "down" : "warn", message: a.message });
@@ -198,7 +201,7 @@ export function detailLevel(result: DetailResult, now: number | null): "down" | 
   const trouble = integrationTrouble(entry, now);
   // Or an alert of its own that's on would say so (#1443).
   const standing = result.standing ?? [];
-  return trouble.some((t) => t.tone === "down") || standing.some((s) => !s.warn) ? "down" : trouble.length + standing.length > 0 ? "warn" : null;
+  return trouble.some((t) => t.tone === "down") || standing.some((s) => !s.warn) ? "down" : trouble.length + standing.length > 0 || result.vpnPort ? "warn" : null;
 }
 
 // Amber, worth a look (#804): an integration whose every trouble is amber,

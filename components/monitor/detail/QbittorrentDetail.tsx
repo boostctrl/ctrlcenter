@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { integrationPath } from "@/lib/admin-nav";
 import type {
   QbittorrentDetail as QbittorrentDetailData,
   QbittorrentTorrent,
@@ -18,6 +20,7 @@ import {
   GlyphBubble,
   List,
   MoreButton,
+  Notices,
   Pill,
   Row,
   Section,
@@ -288,10 +291,13 @@ function DeleteTorrentModal({
 export default function QbittorrentDetail({
   data,
   sort = "status",
+  vpnPort,
   actionsAllowed,
   onActed,
 }: {
   data: QbittorrentDetailData;
+  // Said where it's put right, with the way to the Gluetun it's behind.
+  vpnPort?: { id: string; says: string; fix: string };
   sort?: TorrentSort;
   actionsAllowed: boolean;
   onActed?: () => void;
@@ -461,6 +467,27 @@ export default function QbittorrentDetail({
   );
   return (
     <div className="flex flex-col gap-6">
+      {vpnPort && (
+        <Section title="Forwarded port" flush>
+          <Notices
+            items={[
+              {
+                tone: "warn",
+                message: vpnPort.says,
+                detail: (
+                  <>
+                    {vpnPort.fix}{" "}
+                    <Link href={integrationPath(vpnPort.id)} className="underline underline-offset-2 hover:text-fg">
+                      See the VPN
+                    </Link>
+                  </>
+                ),
+              },
+            ]}
+          />
+        </Section>
+      )}
+
       <StatGrid>
         <Stat
           label="Download"

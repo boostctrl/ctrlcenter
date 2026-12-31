@@ -7,6 +7,7 @@ import { integrationSchema, type Integration } from "./schema";
 import type { GluetunSnapshot } from "./services/gluetun";
 import type { LiteSnapshot } from "./services/lite";
 import { guardVerdict } from "./vpn-guard";
+import { detailLevel } from "@/components/monitor/trouble";
 import { FAKE_KEY, PROXMOX_TOKEN, proxmoxAnswer, startFakeServices } from "../scripts/fake-services.mjs";
 
 // A Gluetun's page (#205): its own reading, with the qBittorrent it guards
@@ -84,10 +85,38 @@ describe("a Gluetun's detail (#205)", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => (String(input) === "http://qb.local:8080/api/v2/app/preferences" ? settings() : answer(input))));
     expect(await listensOn()).toBe(6881);
     expect(settings).toHaveBeenCalledTimes(1);
-    // Neither its card nor qBittorrent's own page asks.
+    // Its card asks only for an admin.
     await getMonitorSnapshot(list(), false);
-    await getServiceDetail("qb", list(), false);
     expect(settings).toHaveBeenCalledTimes(1);
+  });
+
+  // Slow downloads are looked into there.
+  it("says on qBittorrent's page too that it isn't on the VPN's port, where a Gluetun stands before it", async () => {
+    const answer = globalThis.fetch;
+    let port = 6881;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const { host, pathname } = new URL(String(input));
+        if (host.startsWith("qb") && pathname.endsWith("/app/preferences")) return Response.json({ listen_port: port });
+        return pathname === "/v1/portforward" ? Response.json({ port: 51413 }) : answer(input);
+      })
+    );
+    const page = (id: string, over?: Partial<Integration>) => {
+      swrCache("qbittorrent-port", 0).deleteWhere(() => true);
+      return getServiceDetail(id, list(over), false);
+    };
+    const said = await page("qb");
+    expect(said?.vpnPort).toMatchObject({ id: "vpn", says: expect.stringMatching(/^The VPN forwards 51413, and qBittorrent listens on 6881, so/) });
+    expect(detailLevel(said!, 0)).toBe("warn");
+    // Not on another's, nor with none behind it, nor once they're the same.
+    expect(await page("qb-2")).not.toHaveProperty("vpnPort");
+    expect(await page("qb", { guards: false })).not.toHaveProperty("vpnPort");
+    port = 51413;
+    expect(await page("qb")).not.toHaveProperty("vpnPort");
+    expect(detailLevel((await page("vpn"))!, 0)).toBeNull();
+    port = 6881;
+    expect(detailLevel((await page("vpn"))!, 0)).toBe("warn");
   });
 
   it("follows the choice of which one runs behind it, or none", async () => {

@@ -75,6 +75,15 @@ describe("Gluetun's glance", () => {
     expect(GLANCES.gluetun({ ...up, forwardedPort: null }, NOW).lines).toEqual(["203.0.113.42 · Amsterdam, Netherl…"]);
   });
 
+  it("says a port that isn't the client's in place of the one forwarded (#802)", () => {
+    const line = (listensOn: number, over = {}) => GLANCES.gluetun({ ...up, ...over, guarding: { ...client, listensOn } }, NOW).lines[2];
+    expect([line(51413), line(6881)]).toEqual(["Port 51413 forwarded", "qBittorrent isn't on port 51413"]);
+    const two = { forwardedPorts: [51413, 51414] };
+    expect([line(51414, two), line(6881, two)]).toEqual(["Ports 51413 and 51414 forwarded", "qBittorrent isn't on its port"]);
+    // To an admin alone.
+    expect(PUBLIC_GLANCES.gluetun({ ...up, guarding: { ...client, listensOn: 6881 } }, NOW).lines).toEqual(["Connected"]);
+  });
+
   it("is loud when torrents move while the tunnel is down", () => {
     const g = GLANCES.gluetun({ tunnel: "stopped", publicIp: null, location: null, forwardedPort: null, guarding: client }, NOW);
     expect(g).toMatchObject({ center: "!", caption: "tunnel down", ring: 1, alert: true });

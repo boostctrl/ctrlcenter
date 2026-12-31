@@ -53,7 +53,7 @@ function renderBody(result: DetailResult, refresh: () => void, torrentSort: Torr
     case "qbittorrent":
       return (
         result.data && (
-          <QbittorrentDetail data={result.data} sort={torrentSort} actionsAllowed={result.actionsAllowed} onActed={refresh} />
+          <QbittorrentDetail data={result.data} vpnPort={result.vpnPort} sort={torrentSort} actionsAllowed={result.actionsAllowed} onActed={refresh} />
         )
       );
     case "sonarr":

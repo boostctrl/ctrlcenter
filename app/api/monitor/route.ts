@@ -22,6 +22,6 @@ export async function GET(request: NextRequest) {
   }
   // The cards offer actions to an admin who may run them (#1089).
   return NextResponse.json(
-    await getMonitorSnapshot(config.integrations, mayRunActions(viewer.account, viewer.session))
+    await getMonitorSnapshot(config.integrations, mayRunActions(viewer.account, viewer.session), { ports: true })
   );
 }

@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: adminTitle("integrations") };
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireAdminViewer(INTEGRATIONS_PATH);
   const site = await getSiteConfig();
-  const snapshot = await getMonitorSnapshot(site.integrations, mayRunActions(viewer.account, viewer.session));
+  const snapshot = await getMonitorSnapshot(site.integrations, mayRunActions(viewer.account, viewer.session), { ports: true });
   const { edit, section, add, connect, url, name } = await searchParams;
   return (
     <IntegrationsPage

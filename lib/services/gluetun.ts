@@ -38,9 +38,9 @@ export type GuardedClient = {
   // The address the internet sees it at, as qBittorrent last detected it
   // (5.1 and later); null when it doesn't say.
   address: { v4: string | null; v6: string | null } | null;
-  // On Gluetun's page, the port it listens on for other clients (#802):
-  // "random" when it picks one each time it starts, null when it couldn't be
-  // read. Absent elsewhere, as only the page asks.
+  // The port it listens on for other clients (#802): "random" when it picks
+  // one each time it starts, null when it couldn't be read. For an admin's
+  // cards and pages: absent from what anyone else's are made of.
   listensOn?: number | "random" | null;
 };
 
@@ -57,9 +57,9 @@ export type GluetunSnapshot = {
   forwardedPort: number | null;
   // All of them, where it forwards several.
   forwardedPorts?: number[];
-  // Whether it forwards one couldn't be read: refused to the key's role, or
-  // no answer. Not the same as none forwarded (#802's try-out).
-  portUnread?: true;
+  // Whether it forwards one couldn't be read: the key's role doesn't list the
+  // route, or it didn't answer. Not the same as forwarding none.
+  portUnread?: "refused" | "failed";
   // Attached by lib/monitor.ts when a qBittorrent runs behind this tunnel
   // and its own snapshot was read.
   guarding?: GuardedClient;
@@ -93,28 +93,27 @@ async function readStatus(cfg: GluetunConfig): Promise<RawStatus> {
   return status;
 }
 
-// A read the card can do without: null when the route isn't there, undefined
-// when it isn't allowed to this key, or fails. `paths` are tried in turn while each is
-// missing (a route an older Gluetun names differently).
-async function readOptional<T>(cfg: GluetunConfig, paths: string[]): Promise<T | null | undefined> {
+// A read the card can do without: null when the route isn't there, isn't
+// allowed to this key ("refused"), or fails. `paths` are tried in turn while
+// each is missing (a route an older Gluetun names differently).
+async function readOptional<T>(cfg: GluetunConfig, paths: string[]): Promise<{ value: T | null; unread?: "refused" | "failed" }> {
   for (const path of paths) {
     try {
       const { res, text } = await gluetunRequest(cfg, path);
       if (res.status === 404) continue;
-      if (!res.ok) return undefined;
-      return parseJson<T>(text);
+      if (!res.ok) return { value: null, unread: res.status === 401 || res.status === 403 ? "refused" : "failed" };
+      return { value: parseJson<T>(text) };
     } catch {
-      return undefined;
+      break;
     }
   }
-  return null;
+  return { value: null, unread: "failed" };
 }
 
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
-// Exported for the unit tests: fold the three reads into the snapshot. A
-// `port` that's undefined couldn't be read (readOptional).
-export function mapGluetun(status: unknown, ip: unknown, port: unknown): GluetunSnapshot {
+// Exported for the unit tests: fold the three reads into the snapshot.
+export function mapGluetun(status: unknown, ip: unknown, port: unknown, portUnread?: GluetunSnapshot["portUnread"]): GluetunSnapshot {
   const s = text((status as RawStatus | null)?.status).toLowerCase();
   const tunnel: GluetunSnapshot["tunnel"] = s === "running" || s === "stopped" ? s : "unknown";
   const where = (ip ?? {}) as RawPublicIp;
@@ -131,7 +130,7 @@ export function mapGluetun(status: unknown, ip: unknown, port: unknown): Gluetun
     location: publicIp && place ? place.slice(0, 80) : null,
     forwardedPort: ports[0] ?? null,
     ...(ports.length > 1 ? { forwardedPorts: ports.slice(0, 10) } : {}),
-    ...(port === undefined ? { portUnread: true as const } : {}),
+    ...(portUnread ? { portUnread } : {}),
   };
 }
 
@@ -141,7 +140,7 @@ export async function getGluetunSnapshot(cfg: GluetunConfig): Promise<GluetunSna
     readOptional<RawPublicIp>(cfg, ["/v1/publicip/ip"]),
     readOptional<RawPort>(cfg, ["/v1/portforward", "/v1/openvpn/portforwarded"]),
   ]);
-  return mapGluetun(status, ip, port);
+  return mapGluetun(status, ip.value, port.value, port.unread);
 }
 
 // Fresh reachability check for the admin's "Test connection" button.

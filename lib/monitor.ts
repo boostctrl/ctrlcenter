@@ -26,6 +26,7 @@ import { alertAfterMinutes, alertConditionsOn, guardedBy, integrationLabels, isL
 import type { GuardedClient } from "./services/gluetun";
 import type { LiteSnapshot } from "./services/lite";
 import { listContainers, type PortainerContainer } from "./services/portainer";
+import { getQbittorrentPort } from "./services/qbittorrent";
 import { resolveIntegration, signInOf } from "./services/resolve";
 import { ServiceError } from "./services/http";
 import { log, errorReason } from "./log";
@@ -249,14 +250,35 @@ export function guardedClient(entry: MonitorEntry | undefined): GuardedClient | 
   };
 }
 
+// The port a qBittorrent listens on for others (#802), for the Gluetun it runs
+// behind, whose forwarded one it should be. Held a while, as it's one more
+// request and seldom changes; null where it couldn't be read.
+const PORT_MS = 30_000;
+const listening = swrCache<number | "random" | null>("qbittorrent-port", PORT_MS);
+export const listeningPort = async (qbittorrent: Integration): Promise<number | "random" | null> =>
+  (await listening.get(servicePrefix(qbittorrent.id) + serviceFingerprint(qbittorrent), () => getQbittorrentPort(resolveIntegration(qbittorrent)).catch(() => null))) ?? null;
+
+// Those of the clients behind a tunnel that's up and forwards a port, each
+// answering just now.
+async function listeningPorts(entries: MonitorEntry[], integrations: Integration[]): Promise<Map<string, number | "random" | null>> {
+  const asked = entries.flatMap((e) => {
+    if (e.type !== "gluetun" || e.data?.tunnel !== "running" || e.data.forwardedPort === null) return [];
+    const guard = integrations.find((i) => i.id === e.id);
+    const behind = guard && guardedBy(guard, integrations);
+    return behind && guardedClient(entries.find((x) => x.id === behind.id)) ? [behind] : [];
+  });
+  return new Map(await Promise.all(asked.map(async (i) => [i.id, await listeningPort(i)] as const)));
+}
+
 // Give each Gluetun entry the client it guards. The snapshots are cached
 // apart, so this is put together on every read, from what each cache holds.
-function withGuards(entries: MonitorEntry[], integrations: Integration[]): MonitorEntry[] {
+function withGuards(entries: MonitorEntry[], integrations: Integration[], ports: ReadonlyMap<string, GuardedClient["listensOn"]>): MonitorEntry[] {
   return entries.map((e) => {
     if (e.type !== "gluetun" || !e.data) return e;
     const guard = integrations.find((i) => i.id === e.id);
     const behind = guard && guardedBy(guard, integrations);
     const client = behind ? guardedClient(entries.find((x) => x.id === behind.id)) : null;
+    if (client && ports.has(client.id)) client.listensOn = ports.get(client.id);
     // A copy: the cached snapshot is shared with every other reader.
     const { guarding: _old, ...rest } = e.data;
     void _old;
@@ -309,10 +331,13 @@ function withDays(entries: MonitorEntry[]): MonitorEntry[] {
 // has what's at hand at once, and the new one the next time it asks.
 // `all`: every integration, for reading some of them under the names they
 // have among the rest ("Sonarr 2").
+// `ports`: the port the client behind a Gluetun listens on too, for an admin's
+// reading alone. A mismatch is worth a look, and anyone else's tile would turn
+// amber over what's the admin's to know and to put right.
 export async function getMonitorSnapshot(
   integrations: Integration[],
   actionsEnabled: boolean,
-  { waitMs = 0, all = integrations }: { waitMs?: number; all?: Integration[] } = {}
+  { waitMs = 0, all = integrations, ports = false }: { waitMs?: number; all?: Integration[]; ports?: boolean } = {}
 ): Promise<MonitorSnapshot> {
   const labels = integrationLabels(all);
   // The type and its status are correlated by construction (statusFor runs
@@ -324,5 +349,6 @@ export async function getMonitorSnapshot(
     )
   );
   if (entries.some((e) => isLiteType(e.type))) await loadHistory();
-  return withDays(withAllowances(withGuards(entries, integrations), integrations));
+  const listens = ports ? await listeningPorts(entries, integrations) : new Map<string, number | "random" | null>();
+  return withDays(withAllowances(withGuards(entries, integrations, listens), integrations));
 }

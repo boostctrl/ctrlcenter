@@ -47,7 +47,7 @@ export function attentionIntegrations(site: SiteConfig, viewer: Viewing | null, 
 export async function readForAttention(i: Integration, all: Integration[], access: Access): Promise<MonitorEntry> {
   const behind = access.who === "admin" ? guardedBy(i, all) : null;
   try {
-    return (await getMonitorSnapshot(behind ? [i, behind] : [i], false, { all }))[0];
+    return (await getMonitorSnapshot(behind ? [i, behind] : [i], false, { all, ports: behind !== null }))[0];
   } catch {
     return { id: i.id, type: i.type, label: integrationLabels(all)[i.id], configured: true, enabled: true, urlSet: true, actionsAllowed: false, data: null, error: null, at: null } as MonitorEntry;
   }

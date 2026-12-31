@@ -1033,13 +1033,15 @@ export function Integrations() {
           counts while data is moving.
         </P>
         <P>
-          Its page also compares the port the VPN forwards with the one
+          It also compares the port the VPN forwards with the one
           qBittorrent listens on. When they differ, others can&apos;t connect
-          to it, so downloads can be slower and less is shared: set{" "}
+          to it, so downloads can be slower and less is shared. Gluetun&apos;s
+          card turns amber for it, and both pages say what to do: set{" "}
           <strong>Port used for incoming connections</strong>, in
           qBittorrent&apos;s options under <strong>Connection</strong>, to the
           forwarded one. The VPN may forward another port the next time it
-          connects.
+          connects. Only admins are told, and qBittorrent is asked at most
+          every 30 seconds, while a page that shows it is open.
         </P>
         <P>
           Gluetun&apos;s control server listens on

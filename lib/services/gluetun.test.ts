@@ -50,12 +50,19 @@ describe("getGluetunSnapshot", () => {
 
   it("does without the address and the port when the key's role doesn't list them", async () => {
     stub({ "/v1/vpn/status": { status: "running" }, "/v1/publicip/ip": 401, "/v1/portforward": 403 });
-    expect(await getGluetunSnapshot(CFG)).toEqual({ tunnel: "running", publicIp: null, location: null, forwardedPort: null, portUnread: true });
-    // One that forwards none, and one with no such route, were read.
-    stub({ "/v1/vpn/status": { status: "running" }, "/v1/portforward": { port: 0 } });
-    expect(await getGluetunSnapshot(CFG)).not.toHaveProperty("portUnread");
-    stub({ "/v1/vpn/status": { status: "running" } });
-    expect(await getGluetunSnapshot(CFG)).not.toHaveProperty("portUnread");
+    expect(await getGluetunSnapshot(CFG)).toEqual({ tunnel: "running", publicIp: null, location: null, forwardedPort: null, portUnread: "refused" });
+  });
+
+  it("tells a port that couldn't be read from none that's forwarded", async () => {
+    const read = async (answer: unknown) => {
+      stub({ "/v1/vpn/status": { status: "running" }, "/v1/portforward": answer });
+      return (await getGluetunSnapshot(CFG)).portUnread;
+    };
+    expect([await read({ port: 0 }), await read(401), await read(500), await read(undefined)]).toEqual([undefined, "refused", "failed", "failed"]);
+    const fetchMock = stub({ "/v1/vpn/status": { status: "running" } });
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => (String(input).endsWith("/portforward") ? Promise.reject(new DOMException("late", "AbortError")) : answer(input, init)));
+    expect((await getGluetunSnapshot(CFG)).portUnread).toBe("failed");
   });
 
   it("falls back to the routes an older Gluetun has", async () => {

@@ -10,6 +10,8 @@ import { integrationSchema, type Integration } from "./schema";
 import { SERVICE_IDS, type ServiceId } from "./services/ids";
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { ArrSnapshot } from "./services/arr";
+import { tileContent } from "@/components/monitor/glances";
+import { integrationTrouble } from "@/components/monitor/trouble";
 
 const TTL = 30_000;
 
@@ -359,7 +361,7 @@ describe("integration instances (#300)", () => {
 // integration's own snapshot.
 describe("the VPN guard's client", () => {
   const VPN = "203.0.113.42";
-  function stubBoth(opts: { qbFails?: boolean; address?: string; down?: number } = {}) {
+  function stubBoth(opts: { qbFails?: boolean; address?: string; down?: number; port?: number; listens?: number } = {}) {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -367,10 +369,12 @@ describe("the VPN guard's client", () => {
         if (url.host === "gluetun.local:8000") {
           if (url.pathname === "/v1/vpn/status") return new Response(JSON.stringify({ status: "running" }));
           if (url.pathname === "/v1/publicip/ip") return new Response(JSON.stringify({ public_ip: VPN }));
+          if (url.pathname === "/v1/portforward" && opts.port) return new Response(JSON.stringify({ port: opts.port }));
           return new Response("{}", { status: 404 });
         }
         if (opts.qbFails) return new Response("boom", { status: 500 });
         if (url.pathname === "/api/v2/auth/login") return new Response("Ok.", { headers: { "set-cookie": "SID=abc; path=/" } });
+        if (url.pathname === "/api/v2/app/preferences" && opts.listens) return new Response(JSON.stringify({ listen_port: opts.listens }));
         if (url.pathname === "/api/v2/sync/maindata")
           return new Response(
             JSON.stringify({
@@ -408,6 +412,24 @@ describe("the VPN guard's client", () => {
       active: 2,
       address: { v4: VPN, v6: null },
     });
+  });
+
+  // #802: a mismatch is worth a look to an admin. Anyone else's card would turn
+  // amber over it, with nothing they can do.
+  it("has the port it listens on in an admin's reading alone, asked for once in a while", async () => {
+    stubBoth({ port: 51413, listens: 6881 });
+    const settings = () => vi.mocked(fetch).mock.calls.filter(([u]) => String(u).endsWith("/app/preferences")).length;
+    const trouble = (snap: MonitorSnapshot) => integrationTrouble(at(snap, "gluetun"), 0);
+    const others = await getMonitorSnapshot(pair(), false);
+    expect([guarding(others), trouble(others), settings()]).toEqual([expect.not.objectContaining({ listensOn: expect.anything() }), [], 0]);
+    const admins = await getMonitorSnapshot(pair(), false, { ports: true });
+    expect(guarding(admins)).toMatchObject({ listensOn: 6881 });
+    expect(trouble(admins)).toEqual([{ kind: "health", tone: "warn", message: "The VPN forwards 51413, and Downloads listens on 6881, so others can't connect to it, and downloads can be slower." }]);
+    expect(tileContent(at(admins, "gluetun"), 0, "admin").lines).toContain("Downloads isn't on port 51413");
+    await getMonitorSnapshot(pair(), false, { ports: true });
+    expect(settings()).toBe(1);
+    // And the next reading without them has none.
+    expect(trouble(await getMonitorSnapshot(pair(), false))).toEqual([]);
   });
 
   it("is left out when the Gluetun guards nothing, or names one that isn't there", async () => {

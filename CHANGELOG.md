@@ -40,7 +40,7 @@ here.
 - **What each container takes** (#1445): its CPU and memory, on Docker's page, and on Portainer's once actions are allowed there. *Sort by* lists the most of either first. The list doesn't wait for them, and stands without them where a socket proxy refuses them.
 - **Choose where a Seerr request goes** (#985): once actions are allowed, each one waiting says which Radarr or Sonarr it goes to, and *Change* picks another, or another quality profile, before it's approved. *Approve* is still one press, and the request then says where it went.
 - **What each stream takes** (#802): on *Streams*, and on Plex's, Tautulli's, Jellyfin's and Emby's own pages, a stream's quality, what it's converted to, whether in hardware or in software, and its bandwidth, as far as its server says. *Streams* adds the bandwidth up, and says how much leaves your home.
-- **Whether qBittorrent gets the VPN's forwarded port** (#802): Gluetun's page compares the port it forwards with the one qBittorrent listens on, and says what to set when they differ, as others can't connect to it then.
+- **Whether qBittorrent gets the VPN's forwarded port** (#802): when it listens on another one, others can't connect to it and downloads can be slower. Gluetun's card turns amber for an admin, and its page and qBittorrent's say what to set.
 
 ### Changed
 
@@ -111,6 +111,7 @@ here.
 - **Seerr's page says how many more requests wait** (#985) than the 20 it lists. On a phone, *Approve* and *Decline* are under a request's title, which had room for a few letters a line beside them (#1531).
 - **An action that isn't answered in time says it may have been done** (#985), where a page said it hadn't been.
 - **Streams counts only the servers it can read** (#802): one that stopped answering went on with its last streams, as if they were playing now. The page names it, why, and when it was last read, and has the *Live* mark its neighbours have.
+- **Gluetun's page says when it couldn't read the forwarded port** (#802), and which route its key needs, where it said that none was forwarded. It names each port when there are several.
 - **A stream's whole title shows on a phone** (#1531), an episode's name included, which came last and was cut off. Tautulli's *Plays per day* no longer draws every other day over the dates.
 - **An admin with no two-factor authentication is told a service's actions wait for that** (#985), where its page said to turn on what was on.
 

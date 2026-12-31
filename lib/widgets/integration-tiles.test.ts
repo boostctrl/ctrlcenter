@@ -429,11 +429,14 @@ describe("integrationTiles", () => {
     await integrationTiles(tiles, [vpn, qbit], { access: asWho("admin"), now: NOW });
     expect(getMonitorSnapshot.mock.lastCall![0].map((i: { id: string }) => i.id)).toEqual(["vpn", "qb"]);
     // Under the names they have among all there are: "qBittorrent 2".
-    expect(getMonitorSnapshot.mock.lastCall![2]).toEqual({ all: [vpn, qbit] });
+    expect(getMonitorSnapshot.mock.lastCall![2]).toEqual({ all: [vpn, qbit], ports: true });
     const admin = await integrationTiles(tiles, [vpn, qbit], { access: asWho("admin"), now: NOW });
     expect(Object.keys(admin)).toEqual(["g"]);
-    await integrationTiles(tiles, [vpn, qbit], { access: asWho("visitor"), now: NOW });
-    expect(getMonitorSnapshot.mock.lastCall![0].map((i: { id: string }) => i.id)).toEqual(["vpn"]);
+    for (const who of ["visitor", "member"] as const) {
+      await integrationTiles(tiles, [vpn, qbit], { access: asWho(who), now: NOW });
+      expect(getMonitorSnapshot.mock.lastCall![0].map((i: { id: string }) => i.id)).toEqual(["vpn"]);
+      expect(getMonitorSnapshot.mock.lastCall![2]).toMatchObject({ ports: false });
+    }
   });
 
   // #1169: a member or a visitor got a dashed "Off · Turned off" tile they

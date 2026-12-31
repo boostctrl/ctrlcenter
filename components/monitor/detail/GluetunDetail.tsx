@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { integrationPath } from "@/lib/admin-nav";
 import type { GluetunSnapshot } from "@/lib/services/gluetun";
-import { guardVerdict, portReaches, sameAddress } from "@/lib/vpn-guard";
+import { guardVerdict, portReaches, portsForwarded, portTrouble, sameAddress } from "@/lib/vpn-guard";
 import { List, Notices, Row, Section, Stat, StatGrid, type Tone } from "../kit";
 
 // Gluetun's page (#205), on the page kit (#508): whether the tunnel is up,
@@ -24,7 +24,26 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
   const theirs = client?.address ? (client.address.v4 ?? client.address.v6) : null;
   const reaches = portReaches(data);
   const listens = client?.listensOn;
-  const forwards = (data.forwardedPorts ?? [data.forwardedPort]).filter((p) => p !== null).join(" or ");
+  const ports = portsForwarded(data);
+  const trouble = portTrouble(data);
+  // Whether one is forwarded isn't known, which isn't the same as none.
+  const portHint = data.portUnread
+    ? data.portUnread === "refused"
+      ? "Not read: the key's role needs GET /v1/portforward"
+      : "Gluetun didn't say just now"
+    : !up
+      ? ports.length > 0
+        ? "Not open while the tunnel is down"
+        : "None while the tunnel is down"
+      : ports.length === 0
+        ? "No port is forwarded"
+        : reaches === null
+          ? "Open to the internet through the VPN"
+          : listens === "random"
+            ? `${client?.label} listens on another`
+            : reaches && ports.length === 1
+              ? `${client?.label} listens on it`
+              : `${client?.label} listens on ${listens}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -41,15 +60,7 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
                     },
                   ]
                 : []),
-              ...(reaches === false
-                ? [
-                    {
-                      tone: "warn" as const,
-                      label: "Port",
-                      message: `The VPN forwards ${forwards}, and ${client?.label} listens on ${listens === "random" ? "another port each time it starts" : listens}, so others can't connect to it. In ${client?.label}'s options, under Connection, set the port used for incoming connections to ${forwards}${listens === "random" ? ", and turn off the random one" : ""}.`,
-                    },
-                  ]
-                : []),
+              ...(trouble ? [{ tone: "warn" as const, message: trouble.says, detail: trouble.fix }] : []),
             ]}
           />
         </Section>
@@ -68,20 +79,10 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
           hint={data.publicIp ? (data.location ?? "The address the internet sees") : up ? "Not read: the key's role needs GET /v1/publicip/ip" : "No address while the tunnel is down"}
         />
         <Stat
-          label="Forwarded port"
-          value={data.forwardedPort ?? "—"}
-          tone={reaches === false ? "warn" : undefined}
-          hint={
-            !data.forwardedPort
-              ? data.portUnread && up
-                ? "Not read: the key's role needs GET /v1/portforward"
-                : "No port is forwarded"
-              : reaches === null
-                ? "Open to the internet through the VPN"
-                : reaches
-                  ? `${client?.label} listens on it`
-                  : `${client?.label} listens on ${listens === "random" ? "another" : listens}`
-          }
+          label={ports.length > 1 ? "Forwarded ports" : "Forwarded port"}
+          value={ports.length > 0 ? ports.join(", ") : data.portUnread ? "Unknown" : "—"}
+          tone={reaches === false || data.portUnread ? "warn" : undefined}
+          hint={portHint}
         />
         <Stat
           label="Guard"
@@ -149,13 +150,13 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
                     ? "Not read just now: its settings didn't come back."
                     : !up
                       ? "Not compared while the tunnel is down."
-                      : reaches === null
-                        ? data.portUnread
-                          ? "Not compared: which port the VPN forwards couldn't be read."
-                          : "The VPN forwards no port, so others can't connect to it."
-                        : reaches
-                          ? "The one the VPN forwards: others can connect to it."
-                          : `Not the one the VPN forwards, ${forwards}: others can't connect to it.`
+                      : data.portUnread
+                        ? "Not compared: the VPN's port couldn't be read."
+                        : reaches === null
+                          ? "The VPN forwards no port, so others can't connect to it, and downloads can be slower."
+                          : reaches
+                            ? `${ports.length > 1 ? "One" : "The one"} the VPN forwards: others can connect to it.`
+                            : `Not ${ports.length > 1 ? "one" : "the one"} the VPN forwards, ${ports.join(" or ")}: others can't connect to it.`
                 }
                 trailing={
                   <span className={reaches === false ? "text-status-warning" : undefined}>{listens === "random" ? "a random one" : (listens ?? "—")}</span>

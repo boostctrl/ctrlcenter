@@ -17,7 +17,7 @@ import { wholeReading } from "./failure-log";
 import type { Integration } from "./schema";
 import { isServiceConfigured, serviceFingerprint, SERVICES, type DetailData, type ServiceDefinition, type ServiceId } from "./services/registry";
 import { alertConditionsOn, guardedBy, integrationLabels, isLiteType, LITE_HEALTH_CONDITION } from "./services/ids";
-import { getMonitorSnapshot, guardedClient, lastSnapshot, withBackupWait, type MonitorEntry } from "./monitor";
+import { getMonitorSnapshot, guardedClient, lastSnapshot, listeningPort, withBackupWait, type MonitorEntry } from "./monitor";
 import { resolveIntegration, signInOf } from "./services/resolve";
 import { expandEnvRefs } from "./secrets";
 import { openAddress, type OpenableApp } from "./integration-open";
@@ -31,6 +31,7 @@ import { fieldKey } from "./services/catalog/schema";
 import { hasMoved } from "@/components/monitor/glances";
 import { historyOf, loadHistory, type HistoryRange } from "./monitor-history";
 import { globalSingleton } from "./singleton";
+import { portTrouble } from "./vpn-guard";
 
 export type { DetailData };
 
@@ -47,6 +48,9 @@ export type DetailResultFor<K extends ServiceId> = {
   actionsAllowed: boolean;
   // Its actions are on, and this admin has no second factor of their own.
   needsTwoFactor?: true;
+  // A qBittorrent that isn't on the port the Gluetun in front of it forwards
+  // (#802), and that Gluetun's id.
+  vpnPort?: { id: string; says: string; fix: string };
   // Where "Open Sonarr" leads (#522, #1409: lib/integration-open.ts); null
   // when there's nowhere a browser can go. Any credentials in it are left out.
   openUrl: string | null;
@@ -136,6 +140,15 @@ async function moved(id: string, type: LiteServiceId): Promise<boolean> {
   return lines.length === 0 || lines.some(hasMoved);
 }
 
+// What another service adds to a page, waited for this long: it's there the
+// next time.
+const SOON_MS = 1_500;
+async function soon<T extends object>(value: Promise<T>): Promise<T | Record<string, never>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Record<string, never>>((resolve) => (timer = setTimeout(() => resolve({}), SOON_MS)));
+  return Promise.race([value, late]).finally(() => clearTimeout(timer));
+}
+
 // Fetch one configured integration's detail, by id (its Monitor URL, #300).
 // Returns null when there's no such integration or it isn't configured (the
 // page 404s); an unreachable one resolves to a result carrying the error,
@@ -183,9 +196,18 @@ export async function getServiceDetail(
   };
   const alerting = async (data: DetailData[ServiceId] | null) =>
     SAYS_ALERTS.includes(integration.type) ? { alertsOn: alertConditionsOn(integration), standing: data ? await alertsStanding(integration, data) : [] } : {};
+  // Said on qBittorrent's page too, where it's put right.
+  const vpnPort = async (): Promise<Pick<DetailResult, "vpnPort">> => {
+    const guard = integration.type === "qbittorrent" ? integrations.find((i) => i.type === "gluetun" && isServiceConfigured(i) && guardedBy(i, integrations)?.id === id) : undefined;
+    if (!guard) return {};
+    const [[vpn], listensOn] = await Promise.all([getMonitorSnapshot([guard], actionsEnabled, { all: integrations }), listeningPort(integration)]);
+    if (vpn.type !== "gluetun" || !vpn.data || vpn.error !== null) return {};
+    const trouble = portTrouble({ ...vpn.data, guarding: { id, label: head.label, transferring: false, active: 0, address: null, listensOn } });
+    return trouble ? { vpnPort: { id: guard.id, ...trouble } } : {};
+  };
   const read = async (data: unknown): Promise<DetailResult> => {
     lastDetails.set(id, { fingerprint, data, at: Date.now() });
-    return { ...base, data: shown(data), error: null, ...(await alerting(data as DetailData[ServiceId])) } as DetailResult;
+    return { ...base, data: shown(data), error: null, ...(await alerting(data as DetailData[ServiceId])), ...(await soon(port)) } as DetailResult;
   };
   // A Gluetun's page shows what it guards too (#205): the qBittorrent behind
   // it, from the snapshot the Monitor's cache holds. As it is now, as on the
@@ -199,13 +221,16 @@ export async function getServiceDetail(
     const client = behind ? guardedClient((await getMonitorSnapshot([behind], actionsEnabled))[0]) : null;
     // Named as the whole list names it ("qBittorrent 2").
     const label = behind ? integrationLabels(integrations)[behind.id] : "";
-    // And the port it listens on (#802), which only this page asks it for.
+    // And the port it listens on (#802), as it is now: the cards' may be a
+    // moment old.
     if (client && behind) {
       const listensOn = await getQbittorrentPort(resolveIntegration(behind)).catch(() => null);
       return { ...tunnel, guarding: { ...client, label, listensOn } };
     }
     return behind && isServiceConfigured(behind) ? { ...tunnel, guardingUnread: label } : tunnel;
   };
+  // Read beside its own, which doesn't wait long for it.
+  const port = vpnPort().catch(() => ({}));
   try {
     const show = async (): Promise<DetailResult> => {
       const data = await SERVICES[integration.type].detail(resolved);

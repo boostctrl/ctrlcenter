@@ -40,11 +40,26 @@ export function sameAddress(d: Pick<GluetunSnapshot, "publicIp" | "guarding">): 
 // tunnel, no port forwarded, or a client that didn't say. Gluetun can send a
 // forwarded port on to another, and says not to for a torrent client, which
 // tells others the port it listens on.
-export function portReaches(d: Pick<GluetunSnapshot, "tunnel" | "forwardedPort" | "forwardedPorts" | "guarding">): boolean | null {
+type Ports = Pick<GluetunSnapshot, "tunnel" | "forwardedPort" | "forwardedPorts" | "guarding">;
+export const portsForwarded = (d: Pick<GluetunSnapshot, "forwardedPort" | "forwardedPorts">): number[] => d.forwardedPorts ?? (d.forwardedPort === null ? [] : [d.forwardedPort]);
+export function portReaches(d: Ports): boolean | null {
   const port = d.guarding?.listensOn;
-  const forwarded = d.forwardedPorts ?? (d.forwardedPort === null ? [] : [d.forwardedPort]);
+  const forwarded = portsForwarded(d);
   if (d.tunnel !== "running" || port === undefined || port === null || forwarded.length === 0) return null;
   return port !== "random" && forwarded.includes(port);
+}
+
+// The client that can't be, as an admin's cards and both pages say it, and what
+// to set, by the names its options have.
+export function portTrouble(d: Ports): { says: string; fix: string } | null {
+  if (portReaches(d) !== false) return null;
+  const { label, listensOn } = d.guarding!;
+  const ports = portsForwarded(d);
+  const random = listensOn === "random";
+  return {
+    says: `The VPN forwards ${ports.join(" and ")}, and ${label} listens on ${random ? "another port each time it starts" : listensOn}, so others can't connect to it, and downloads can be slower.`,
+    fix: `In ${label}'s options, under Connection, set "Port used for incoming connections" to ${ports.join(" or ")}${random ? `, and turn off "Use different port on each startup" if it's there` : ""}. The VPN may forward another port the next time it connects, and this says so then.`,
+  };
 }
 
 export function guardVerdict(d: GluetunSnapshot): GuardVerdict {

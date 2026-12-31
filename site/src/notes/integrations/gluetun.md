@@ -18,4 +18,4 @@ With qBittorrent connected too, CtrlCenter warns you when torrents move while th
 
 ## The forwarded port
 
-If your VPN forwards a port, others reach qBittorrent through it only when qBittorrent listens on that same port. Gluetun's page in CtrlCenter says when it doesn't. Set the port in qBittorrent's options, under *Connection*, or have Gluetun set it each time the port changes, with [the command in its own instructions](https://github.com/qdm12/gluetun-wiki/blob/HEAD/setup/advanced/vpn-port-forwarding.md#qbittorrent-example).
+If your VPN forwards a port, others reach qBittorrent through it only when qBittorrent listens on that same port. Gluetun's card and page in CtrlCenter say when it doesn't, and so does qBittorrent's page. Set the port in qBittorrent's options, under *Connection*, or have Gluetun set it each time the port changes, with [the command in its own instructions](https://github.com/qdm12/gluetun-wiki/blob/HEAD/setup/advanced/vpn-port-forwarding.md#qbittorrent-example).

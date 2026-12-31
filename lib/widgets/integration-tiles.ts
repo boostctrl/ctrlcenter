@@ -68,7 +68,7 @@ export async function readEntries(ids: Iterable<string>, integrations: Integrati
     }
   }
   const targets = integrations.filter((i) => wanted.has(i.id));
-  return targets.length > 0 ? getMonitorSnapshot(targets, false, { all: integrations }) : [];
+  return targets.length > 0 ? getMonitorSnapshot(targets, false, { all: integrations, ports: isAdmin }) : [];
 }
 
 // Which of the integrations' releases a viewer may see on the calendar: those

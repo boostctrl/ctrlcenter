@@ -713,3 +713,21 @@ describe("Seerr's total", () => {
     expect(vitalsOf([seerr], 0).find((v) => v.value === "3 waiting")).toMatchObject({ label: "Media requests", sub: "2 processing" });
   });
 });
+
+// #802: "Tunnel up" in plain ink over a qBittorrent that others can't reach.
+describe("the VPN's total", () => {
+  it("says a client that isn't on the forwarded port, once the guard itself holds", () => {
+    const vpn = (id: string, listensOn: number, over = {}) =>
+      ({
+        id,
+        type: "gluetun",
+        label: id,
+        ...status,
+        data: { tunnel: "running", publicIp: "203.0.113.42", location: "Amsterdam", forwardedPort: 51413, guarding: { id: "qb", label: "qBittorrent", transferring: false, active: 0, address: null, listensOn }, ...over },
+      }) as unknown as MonitorEntry;
+    const total = (...entries: MonitorEntry[]) => vitalsOf(entries, 0).find((v) => v.label === "VPN");
+    expect(total(vpn("a", 51413))).toMatchObject({ sub: "Amsterdam", tone: undefined });
+    expect(total(vpn("a", 51413), vpn("b", 6881))).toMatchObject({ value: "Tunnel up", sub: "qBittorrent isn't on its port", tone: "warn", href: "/admin/integrations/b" });
+    expect(total(vpn("a", 6881), vpn("b", 6881, { tunnel: "stopped" }))).toMatchObject({ sub: "Nothing gets out", tone: "down" });
+  });
+});

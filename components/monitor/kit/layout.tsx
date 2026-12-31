@@ -330,9 +330,9 @@ const NOTICE_GLYPH: Record<Tone, GlyphName> = {
 };
 
 // What a service reports about itself (health checks, alerts), most severe
-// first, each with its tone's icon and word, and a line under it where it
+// first, each with its tone's icon and a word where it says more, and a line under it where it
 // has one (when it was raised, what about: Unraid's, #1133).
-export function Notices({ items }: { items: { tone: Tone; label: string; message: string; detail?: ReactNode }[] }) {
+export function Notices({ items }: { items: { tone: Tone; label?: string; message: string; detail?: ReactNode }[] }) {
   return (
     <ul className="divide-y divide-fg/[0.07]">
       {items.map((n, i) => (
@@ -343,9 +343,11 @@ export function Notices({ items }: { items: { tone: Tone; label: string; message
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-3">
               <p className="min-w-0 flex-1 text-sm text-ink-80 [overflow-wrap:anywhere]">{n.message}</p>
-              <span className="flex shrink-0">
-                <Pill tone={n.tone}>{n.label}</Pill>
-              </span>
+              {n.label && (
+                <span className="flex shrink-0">
+                  <Pill tone={n.tone}>{n.label}</Pill>
+                </span>
+              )}
             </div>
             {/* Under the pill as well: beside it, a phone had half its width
                 for a dozen names (#1442). */}
