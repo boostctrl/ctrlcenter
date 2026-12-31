@@ -799,7 +799,9 @@ export function YourAccount() {
         <P>
           <strong>Two-factor authentication</strong>, on your account
           page, adds a time-based code from
-          an authenticator app to sign-in. Turning it on shows one-time
+          an authenticator app to sign-in. On the phone that has the app,
+          choose <strong>Open in an authenticator app</strong> under the
+          code to scan, or copy the key into it. Turning it on shows one-time
           recovery codes — keep them somewhere safe, they are the way back
           in without the app — and signs out your account everywhere else,
           so each device signs in again with a code. Turning it off asks
