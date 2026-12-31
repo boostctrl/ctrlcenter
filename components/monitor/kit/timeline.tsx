@@ -9,6 +9,7 @@ import { useCallback, useId, useState, type KeyboardEvent, type PointerEvent, ty
 import type { History, HistoryRange } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
 import { useMonitorIntegration } from "../actions";
+import { hasMoved } from "../glances";
 import { chartColor, type ChartColor } from "./charts";
 import { Section } from "./layout";
 import { clock } from "./time";
@@ -35,8 +36,8 @@ const H = 160;
 // A round top for the scale: 1, 2 or 5 times a power of ten, in the units
 // shown, so a byte rate's scale reads 10 MiB/s, not 9.5 (its units step by
 // 1024), and one of seconds goes by minutes, hours and days: "1h 23m, 41m, 0"
-// was a scale to 5,000.
-type Steps = "binary" | "time";
+// was a scale to 5,000. One of degrees starts above zero (degreesFrom).
+type Steps = "binary" | "time" | "degrees";
 const HOUR = 3_600;
 const TIMES = [60, 120, 300, 600, 1_200, 1_800, HOUR, 2 * HOUR, 4 * HOUR, 6 * HOUR, 12 * HOUR, 24 * HOUR];
 function niceMax(v: number, steps?: Steps): number {
@@ -51,6 +52,13 @@ function niceMax(v: number, steps?: Steps): number {
   return ([1, 2, 5, 10].find((k) => k * p >= m) ?? 10) * p * unit;
 }
 
+// A scale of temperatures goes by tens around what it shows, at least twenty
+// apart: from zero, disks between 33 and 47°C were one band across the middle.
+function degreesFrom(values: number[]): [number, number] {
+  const low = Math.max(0, Math.floor(Math.min(...values) / 10) * 10);
+  return [low, Math.max(low + 20, Math.ceil(Math.max(...values) / 10) * 10)];
+}
+
 // Whether a scale's middle reads as half its top, both in one unit.
 function saysHalf(middle: string, top: string): boolean {
   const [[m, unit], [t, of]] = [middle, top].map((s) => [Number.parseFloat(s.replace(/,/g, "")), s.replace(/^[\d.,]+/, "")] as const);
@@ -58,7 +66,7 @@ function saysHalf(middle: string, top: string): boolean {
 }
 
 // The line through a series, broken where nothing was recorded.
-function linePath(values: (number | null)[], max: number): string {
+function linePath(values: (number | null)[], [low, max]: [number, number]): string {
   const step = values.length > 1 ? W / (values.length - 1) : W;
   let d = "";
   let pen = false;
@@ -68,7 +76,7 @@ function linePath(values: (number | null)[], max: number): string {
       return;
     }
     const x = (i * step).toFixed(1);
-    const y = (H - (v / max) * H).toFixed(1);
+    const y = (H - ((v - low) / (max - low)) * H).toFixed(1);
     d += `${pen ? "L" : "M"}${x},${y}`;
     pen = true;
   });
@@ -105,7 +113,8 @@ export function LineChart({
   at: number[];
   series: TimeSeries[];
   format: (v: number) => string;
-  // The values are bytes, shown in 1024 steps, or seconds, shown as time.
+  // The values are bytes, shown in 1024 steps, seconds, shown as time, or
+  // degrees, whose scale starts where they do.
   steps?: Steps;
   // What the chart shows, for a screen reader.
   label: string;
@@ -117,12 +126,12 @@ export function LineChart({
   const { timezone, zoneTag, timeFormat } = useViewerZone();
   const series = given.map((s) => ({ ...s, values: endingNow(s) }));
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
-  const max = niceMax(Math.max(...all, 0), steps);
+  const [low, max] = steps === "degrees" && all.length > 0 ? degreesFrom(all) : [0, niceMax(Math.max(...all, 0), steps)];
   const points = Math.max(...series.map((s) => s.values.filter((v) => v !== null).length), 0);
   const latest = (s: TimeSeries) => s.now ?? s.values.slice(-RECENT).findLast((v) => v !== null) ?? null;
   // The middle isn't said where the format would round it: a scale to 1 read
   // "1, 1, 0", and one to 0.5% "0.5%, 0.3%, 0".
-  const middle = saysHalf(format(max / 2), format(max)) ? format(max / 2) : "";
+  const middle = low > 0 || saysHalf(format(max / 2), format(max)) ? format((low + max) / 2) : "";
   const peak = (s: TimeSeries) => Math.max(...s.values.filter((v): v is number => v !== null), s.now ?? 0, 0);
   const summary = series
     .map((s) => (latest(s) === null ? `${s.label}: ${s.values.some((v) => v !== null) ? `none now, peak ${format(peak(s))}` : "no readings"}` : `${s.label} now ${format(latest(s)!)}, peak ${format(peak(s))}`))
@@ -159,11 +168,12 @@ export function LineChart({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-3">
-        {/* The scale: the top and the middle, over a zero baseline. */}
+        {/* The scale: the top and the middle, over where it starts, which is
+            zero but for degrees. */}
         <div aria-hidden className="flex h-40 w-14 shrink-0 flex-col justify-between text-right text-[11px] tabular-nums text-ink-45">
           <span>{format(max)}</span>
           <span>{middle}</span>
-          <span>0</span>
+          <span>{low > 0 ? format(low) : "0"}</span>
         </div>
         <div className="relative h-40 min-w-0 flex-1">
           <div
@@ -181,11 +191,12 @@ export function LineChart({
               {[0, 0.5, 1].map((f) => (
                 <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="currentColor" strokeWidth="1" vectorEffect="non-scaling-stroke" className="text-fg/10" />
               ))}
-              <path d={areaPath(series[0].values, max)} fill={chartColor(series[0].color)} opacity="0.12" />
+              {/* An area is an amount, and says so only from zero. */}
+              {low === 0 && <path d={areaPath(series[0].values, max)} fill={chartColor(series[0].color)} opacity="0.12" />}
               {series.map((s) => (
                 <path
                   key={s.label}
-                  d={linePath(s.values, max)}
+                  d={linePath(s.values, [low, max])}
                   fill="none"
                   stroke={chartColor(s.color)}
                   strokeWidth="2"
@@ -208,7 +219,7 @@ export function LineChart({
                     key={s.label}
                     aria-hidden
                     className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-[var(--background)] forced-color-adjust-none"
-                    style={{ left: `${left}%`, bottom: `${(v / max) * 100}%`, background: chartColor(s.color) }}
+                    style={{ left: `${left}%`, bottom: `${((v - low) / (max - low)) * 100}%`, background: chartColor(s.color) }}
                   />
                 );
               })}
@@ -253,10 +264,17 @@ export function LineChart({
 
 export type HistoryChart = {
   title: string;
-  // `now`: the page's own figure for it, for the legend (#868).
-  metrics: { key: string; label: string; color: ChartColor; now?: number }[];
+  // `now`: the page's own figure for it, for the legend (#868). `changed`: what
+  // it did where it hardly moved, in words, or null for nothing
+  // (MovingCharts): from what to what, left out.
+  metrics: { key: string; label: string; color: ChartColor; now?: number; changed?: (values: number[]) => string | null }[];
   format: (v: number) => string;
   steps?: Steps;
+  // Drawn also when nothing on it moved, as how its lines stand to each other
+  // is what it's for.
+  always?: boolean;
+  // A line under it.
+  note?: string;
 };
 
 // The panel an integration's recorded history is shown in, for the last hour
@@ -351,6 +369,7 @@ export function ChartGrid({ charts, history, titled = false }: { charts: History
           ) : (
             <p className="flex h-40 items-center justify-center text-sm text-ink-50">Loading…</p>
           )}
+          {history && c.note && <p className="pl-[4.25rem] text-xs text-ink-60">{c.note}</p>}
         </div>
       ))}
     </div>
@@ -360,4 +379,62 @@ export function ChartGrid({ charts, history, titled = false }: { charts: History
 // An integration's recorded history as one or more charts.
 export function HistoryCharts({ charts, title }: { charts: HistoryChart[]; title?: string }) {
   return <HistoryPanel title={title}>{(history) => <ChartGrid charts={charts} history={history} />}</HistoryPanel>;
+}
+
+// The day's charts (#844). A figure that hardly moved is a line of text and
+// not a chart: most of what a service counts (films, folders, checks) stays
+// put for days, and five flat lines said nothing five times. `charts`: those
+// there could be, by what was recorded, which is null until it's here.
+export function MovingCharts({ charts }: { charts: (history: History | null) => HistoryChart[] }) {
+  return (
+    <HistoryPanel opens="day">
+      {(history, range) => {
+        const all = charts(history);
+        const values = ({ key }: Metric) => (history?.series[key] ?? []).filter((v): v is number => v !== null);
+        const recorded = all.filter((c) => c.metrics.some((m) => values(m).length > 1));
+        // None yet: one chart says they're being collected.
+        if (!history || recorded.length === 0) return <ChartGrid charts={all.slice(0, 1)} history={history} />;
+        const moving = recorded.filter((c) => c.always || c.metrics.some((m) => hasMoved(values(m))));
+        const still = recorded
+          .filter((c) => !moving.includes(c))
+          .flatMap((c) => c.metrics.filter((m) => values(m).length > 1).map((m) => ({ label: m.label, by: (m.changed ?? fromTo(c.format))(values(m)) })));
+        return (
+          <div className="flex flex-col gap-6">
+            {moving.length > 0 && <ChartGrid charts={moving} history={history} titled />}
+            <Still figures={still} range={range} alone={moving.length === 0} />
+          </div>
+        );
+      }}
+    </HistoryPanel>
+  );
+}
+type Metric = HistoryChart["metrics"][number];
+
+// "87% to 88%", or null for one that says the same all along.
+export const fromTo =
+  (format: (v: number) => string) =>
+  (values: number[]): string | null => {
+    const [low, high] = [format(Math.min(...values)), format(Math.max(...values))];
+    return low === high ? null : `${low} to ${high}`;
+  };
+
+// The figures that hardly moved, each with what little it changed by: those
+// that didn't at all are on the page above, as they are.
+function Still({ figures, range, alone }: { figures: { label: string; by: string | null }[]; range: HistoryRange; alone: boolean }) {
+  const over = range === "hour" ? "the last hour" : "the last 24 hours";
+  const changed = figures.filter((f) => f.by !== null);
+  if (changed.length === 0) return alone ? <p className="text-sm text-ink-60">Nothing moved in {over}.</p> : null;
+  return (
+    <div className={alone ? "" : "border-t border-fg/[0.07] pt-4"}>
+      <h3 className="text-sm font-medium text-ink-70">{alone ? `Nothing moved much in ${over}` : `Hardly moved in ${over}`}</h3>
+      <dl className="mt-2 flex flex-col gap-x-8 gap-y-1.5 text-sm sm:flex-row sm:flex-wrap">
+        {changed.map(({ label, by }) => (
+          <div key={label} className="flex min-w-0 items-baseline justify-between gap-3">
+            <dt className="min-w-0 text-ink-60 [overflow-wrap:anywhere]">{label}</dt>
+            <dd className="shrink-0 tabular-nums text-ink-85">{by}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
-import type { History, HistoryRange } from "@/lib/monitor-history";
 import { LITE_CATALOG, type LiteServiceId } from "@/lib/services/catalog";
 import { fieldKey, lowerFirst, sayWell, type LiteDefinition } from "@/lib/services/catalog/schema";
 import type { LiteFound, LiteNamed } from "@/lib/services/lite";
@@ -11,9 +10,9 @@ import type { LiteSnapshot } from "@/lib/services/registry";
 import { METHOD_LABELS } from "@/lib/stream-method";
 import { formatLiteValue, grouped } from "@/lib/services/lite-format";
 import { useMonitorIntegration, useMonitorLabel } from "../actions";
-import { hasMoved, overADay, saysFigure } from "../glances";
+import { overADay, saysFigure } from "../glances";
 import { EmptyRow, GlyphBubble, List, MoreButton, Notices, Pill, Row, Section, Stat, StatGrid, UsageBar, type ChartColor, type Tone } from "../kit";
-import { ChartGrid, HistoryPanel, type HistoryChart } from "../kit/timeline";
+import { MovingCharts, fromTo, type HistoryChart } from "../kit/timeline";
 
 // A lighter integration's page (#1442), the same for all of them and made from
 // the service's definition (lib/services/catalog/): every figure it reads,
@@ -32,7 +31,7 @@ export default function LiteDetail({ service, data, alerts = false, overTime = t
   const health = def.health.length > 0 ? <Health def={def} data={data} alerts={alerts} stale={stale} /> : null;
   const playing = data.playing ? <Playing titles={data.playing} streams={data.fields[0].number ?? 0} /> : null;
   const listed = data.page?.listed && def.listed ? <Listed title={def.listed.title} {...data.page.listed} /> : null;
-  const charts = overTime && def.fields.some((f) => f.format !== "since") ? <Charts def={def} data={data} /> : null;
+  const charts = overTime && def.fields.some((f) => f.format !== "since") ? <MovingCharts charts={() => chartsOf(def, data)} /> : null;
   // What's wrong is what the page was opened for: where it's one column, it
   // comes before the figures, which filled a phone's first screen.
   const first = data.trouble.length > 0 ? "max-lg:order-first" : "";
@@ -206,7 +205,7 @@ const SPEEDS = ["rate", "bits"];
 // One chart to a figure, but for what belongs on one: the parts of a whole
 // (streams, and those transcoding), and a speed down beside the one up. A
 // moment has none: how long ago it was only climbs until it's now again.
-function chartsOf(def: LiteDefinition, data: LiteSnapshot): { chart: HistoryChart; fields: Field[] }[] {
+function chartsOf(def: LiteDefinition, data: LiteSnapshot): HistoryChart[] {
   const groups: Field[][] = [];
   for (const f of def.fields) {
     if (f.format === "since") continue;
@@ -216,75 +215,21 @@ function chartsOf(def: LiteDefinition, data: LiteSnapshot): { chart: HistoryChar
   }
   const read = (f: Field) => data.fields.find((r) => r.label === f.label);
   return groups.map((fields) => ({
-    fields,
-    chart: {
-      title: fields.length > 1 && SPEEDS.includes(fields[0].format) ? "Speed" : overADay({ label: fields[0].label, value: read(fields[0])?.value ?? null }),
-      metrics: fields.map((f, i) => ({ key: fieldKey(f.label), label: f.label, color: (i + 1) as ChartColor, now: read(f)?.number ?? undefined })),
-      format: says(fields[0]),
-      steps: ["bytes", "rate"].includes(fields[0].format) ? "binary" : fields[0].format === "duration" ? "time" : undefined,
-    },
+    title: fields.length > 1 && SPEEDS.includes(fields[0].format) ? "Speed" : overADay({ label: fields[0].label, value: read(fields[0])?.value ?? null }),
+    metrics: fields.map((f, i) => ({ key: fieldKey(f.label), label: f.label, color: (i + 1) as ChartColor, now: read(f)?.number ?? undefined, changed: change(f) })),
+    format: says(fields[0]),
+    steps: ["bytes", "rate"].includes(fields[0].format) ? "binary" : fields[0].format === "duration" ? "time" : undefined,
   }));
 }
 
-// The day's charts (#844). A figure that hardly moved is a line of text and
-// not a chart: most of what these services count (films, folders, checks)
-// stays put for days, and five flat lines said nothing five times.
-function Charts({ def, data }: { def: LiteDefinition; data: LiteSnapshot }) {
-  const all = chartsOf(def, data);
-  return (
-    <HistoryPanel opens="day">
-      {(history, range) => {
-        if (!history) return <ChartGrid charts={all.slice(0, 1).map((c) => c.chart)} history={null} />;
-        const values = (f: Field) => (history.series[fieldKey(f.label)] ?? []).filter((v): v is number => v !== null);
-        const recorded = all.filter((c) => c.fields.some((f) => values(f).length > 1));
-        // None yet: one chart says they're being collected.
-        if (recorded.length === 0) return <ChartGrid charts={all.slice(0, 1).map((c) => c.chart)} history={history} />;
-        const moving = recorded.filter((c) => c.fields.some((f) => hasMoved(values(f))));
-        const still = recorded.filter((c) => !moving.includes(c)).flatMap((c) => c.fields.filter((f) => values(f).length > 1));
-        return (
-          <div className="flex flex-col gap-6">
-            {moving.length > 0 && <ChartGrid charts={moving.map((c) => c.chart)} history={history} titled />}
-            <Still fields={still} history={history} range={range} alone={moving.length === 0} />
-          </div>
-        );
-      }}
-    </HistoryPanel>
-  );
-}
-
-// The figures that hardly moved, each with what little it changed by: those
-// that didn't at all are above, as they are.
-function Still({ fields, history, range, alone }: { fields: Field[]; history: History; range: HistoryRange; alone: boolean }) {
-  const over = range === "hour" ? "the last hour" : "the last 24 hours";
-  const changed = fields.flatMap((f) => {
-    const by = change(f, (history.series[fieldKey(f.label)] ?? []).filter((v): v is number => v !== null));
-    return by === null ? [] : [{ label: f.label, by }];
-  });
-  if (changed.length === 0) return alone ? <p className="text-sm text-ink-60">Nothing moved in {over}.</p> : null;
-  return (
-    <div className={alone ? "" : "border-t border-fg/[0.07] pt-4"}>
-      <h3 className="text-sm font-medium text-ink-70">{alone ? `Nothing moved much in ${over}` : `Hardly moved in ${over}`}</h3>
-      <dl className="mt-2 flex flex-col gap-x-8 gap-y-1.5 text-sm sm:flex-row sm:flex-wrap">
-        {changed.map(({ label, by }) => (
-          <div key={label} className="flex min-w-0 items-baseline justify-between gap-3">
-            <dt className="min-w-0 text-ink-60 [overflow-wrap:anywhere]">{label}</dt>
-            <dd className="shrink-0 tabular-nums text-ink-85">{by}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-// "48k, up 49" for a count or a size; "87–88%" for anything else that moved.
+// "48k, up 49" for a count or a size; "87% to 88%" for anything else that moved.
 // Null for one that says the same as it did.
-function change(f: Field, values: number[]): string | null {
+function change(f: Field): (values: number[]) => string | null {
   const say = says(f);
-  const [first, last] = [values[0], values[values.length - 1]];
-  if (["number", "compact", "bytes"].includes(f.format)) {
+  if (!["number", "compact", "bytes"].includes(f.format)) return fromTo(say);
+  return (values) => {
+    const [first, last] = [values[0], values[values.length - 1]];
     const by = say(Math.abs(last - first));
     return last === first || by === say(0) ? null : `${say(last)}, ${last > first ? "up" : "down"} ${by}`;
-  }
-  const [low, high] = [say(Math.min(...values)), say(Math.max(...values))];
-  return low === high ? null : `${low} to ${high}`;
+  };
 }

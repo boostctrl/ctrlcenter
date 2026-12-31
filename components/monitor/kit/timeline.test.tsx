@@ -135,6 +135,23 @@ describe("LineChart's figures", () => {
   });
 });
 
+// #1444: from zero, a NAS's disks were one band across the middle.
+describe("LineChart's degrees", () => {
+  it("go by tens around what's shown, and fill nothing under them", () => {
+    const scale = (values: number[], steps?: "degrees") => {
+      const { container, unmount } = render(<LineChart label="Disks" at={at} format={(v) => `${v}°C`} steps={steps} series={[{ label: "sda", color: 1, values }]} />);
+      const said = [...container.querySelector("[aria-hidden].w-14")!.children].map((el) => el.textContent);
+      const filled = container.querySelectorAll('path[opacity="0.12"]').length;
+      unmount();
+      return [said, filled];
+    };
+    expect(scale([33, 36, 47, 52], "degrees")).toEqual([["60°C", "45°C", "30°C"], 0]);
+    expect(scale([35, 35, 36, 35], "degrees")).toEqual([["50°C", "40°C", "30°C"], 0]);
+    expect(scale([8, 9, 9, 9], "degrees")).toEqual([["20°C", "10°C", "0"], 1]);
+    expect(scale([33, 36, 47, 52])).toEqual([["100°C", "50°C", "0"], 1]);
+  });
+});
+
 describe("LineChart's times", () => {
   it("are in the viewer's zone, named once on the axis and on the readout", () => {
     zone.value = { timezone: "Asia/Tokyo", zoneTag: "Tokyo" };
