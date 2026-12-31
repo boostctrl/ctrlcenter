@@ -2399,7 +2399,12 @@ async function monitoringPages(ctx) {
     // The banner is switched on from its row.
     await page.goto(`${base}/admin/announcements`);
     const was = (await settings()).announcement.enabled;
-    await page.getByRole("switch", { name: "Show the site banner" }).evaluate((el) => el.click());
+    // Pressed by its own click(), which waits for nothing: until React has the
+    // switch (signIn), as a busy machine is slow to, a press does nothing.
+    const banner = page.getByRole("switch", { name: "Show the site banner" });
+    const live = (el) => typeof el[Object.keys(el).find((k) => k.startsWith("__reactProps$"))]?.onChange === "function";
+    if (!(await eventually(page, () => banner.evaluate(live), Boolean, 30_000)).ok) say("the banner's switch never answered a press");
+    await banner.evaluate((el) => el.click());
     const flipped = await eventually(page, async () => (await settings()).announcement.enabled, (v) => v === !was, 5_000);
     if (!flipped.ok) say("the banner's switch wasn't stored");
     await ctx.request.put(`${base}/api/settings`, { headers: { Origin: base }, data: { announcement: { ...(await settings()).announcement, enabled: was } } });
