@@ -22,7 +22,7 @@ const WHY: Record<Exclude<NoText, "canFetch"> | "failed" | "often" | "theirs", [
   notPublic: ["Its page isn't one this server fetches", "Only pages at public addresses are."],
   scripts: ["Its site wants a browser", "It gives its pages only to one that runs its scripts, which this server doesn't."],
   slowDown: ["Its site asked for fewer visits", "This server leaves it alone for a while."],
-  tooLarge: ["Its page is too large to show here", "This server reads one of two megabytes at most."],
+  tooLarge: ["Its page is too large to show here", "This server reads pages of up to two megabytes."],
   gone: ["Its page isn't there any more", "Its site has nothing at the address its feed gives."],
   unreadable: ["Its page couldn't be made readable here", "It has no text that could be told from the rest of it."],
   unreachable: ["Its site didn't answer", "It may be down for a while."],
