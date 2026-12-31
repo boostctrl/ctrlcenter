@@ -122,6 +122,7 @@ here.
 - **A key held in a variable that isn't set** (#1506) no longer reads as a missing or refused key: *Test connection*, the service's card and its page name the variable. A service found on your server can be connected with its key in one, too.
 - **A board you're editing while CtrlCenter updates stays open** (#1468): a card's settings, opened for the first time then, took the whole page to an error that *Try again* didn't clear.
 - **Closing a dialog keeps your place with the keyboard**: after *Confirm it's you*, a password's or a calendar entry's, the focus went to the top of the page.
+- **By keyboard on a phone, the row you're on stays in sight** (#1527), where a message at the foot of the page could cover it.
 
 ### Security
 

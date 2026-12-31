@@ -13,6 +13,12 @@ const stuckBars = new Set<HTMLElement>();
 // saving, not under it. Each section has one of its own. On a phone the
 // section's is there unseen, for the room it takes, and lifts nothing (#1347).
 const lifting = new Set<HTMLElement>();
+// And the messages (#1527), which stand over a phone's bottom bar for a few
+// seconds. On a larger screen they're at the top, and take no room here.
+const messages = new Set<HTMLElement>();
+function messageRoom(): number {
+  return Math.max(0, ...[...messages].map((el) => el.getBoundingClientRect()).map((box) => (box.height > 0 && box.bottom > window.innerHeight / 2 ? window.innerHeight - box.top : 0)));
+}
 function padForStuckBars() {
   const root = document.documentElement.style;
   // One that has given way to another stays where the page has it, and
@@ -23,7 +29,7 @@ function padForStuckBars() {
   else root.removeProperty("--stuck-line");
   // A section out of sight has a line of no height.
   const room = Math.max(
-    0,
+    messageRoom(),
     ...[...stuckBars].map((el) => {
       const height = gaveWay(el) ? 0 : el.getBoundingClientRect().height;
       return height > 0 ? height + (parseFloat(getComputedStyle(el).bottom) || 0) : 0;
@@ -53,4 +59,53 @@ export function useClearOfFocus(ref: { current: HTMLElement | null }, sticks: bo
       padForStuckBars();
     };
   }, [ref, sticks, lifts, givesWay]);
+}
+
+// What has the keyboard, out from under a message: one that comes up over it,
+// and what a key goes to while it's there, down to the last thing on the page,
+// which has room added under it for that. Not for a finger or a mouse, whose
+// page would move as they press.
+const END_ROOM = "--message-room";
+function clearOfMessages() {
+  padForStuckBars();
+  const room = messageRoom();
+  const at = document.activeElement;
+  if (room === 0 || !(at instanceof HTMLElement) || at === document.body || !at.matches(":focus-visible")) return;
+  // What stays put on the screen itself, as the bottom bar and a dialog do.
+  for (let el: HTMLElement | null = at; el; el = el.parentElement) if (stuckBars.has(el) || getComputedStyle(el).position === "fixed") return;
+  // Nor what there's no room to show whole.
+  if (at.offsetHeight > window.innerHeight - room - 96) return;
+  const margin = parseFloat(getComputedStyle(at).scrollMarginBottom) || 0;
+  const under = () => {
+    const box = at.getBoundingClientRect();
+    return box.top < window.innerHeight ? Math.ceil(box.bottom + margin + room - window.innerHeight) : 0;
+  };
+  if (under() <= 0) return;
+  at.scrollIntoView({ block: "nearest", behavior: "instant" });
+  const short = under();
+  if (short <= 0) return;
+  const root = document.documentElement.style;
+  root.setProperty(END_ROOM, `${(parseFloat(root.getPropertyValue(END_ROOM)) || 0) + short + 8}px`);
+  at.scrollIntoView({ block: "nearest", behavior: "instant" });
+}
+
+// `count`: how many messages are up in `ref`.
+export function useMessagesClearOfFocus(ref: { current: HTMLElement | null }, count: number) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || count === 0) return;
+    messages.add(el);
+    clearOfMessages();
+    // After the browser has scrolled to it itself.
+    const moved = () => requestAnimationFrame(clearOfMessages);
+    document.addEventListener("focusin", moved);
+    window.addEventListener("resize", clearOfMessages);
+    return () => {
+      document.removeEventListener("focusin", moved);
+      window.removeEventListener("resize", clearOfMessages);
+      messages.delete(el);
+      document.documentElement.style.removeProperty(END_ROOM);
+      padForStuckBars();
+    };
+  }, [ref, count]);
 }

@@ -2346,7 +2346,9 @@ body {
   body:has([data-bottom-bar])::after {
     content: "";
     display: block;
-    height: calc(4rem + env(safe-area-inset-bottom));
+    /* And as much more as brings the last thing on the page out from under a
+       message (components/useClearOfFocus.ts). */
+    height: calc(4rem + env(safe-area-inset-bottom) + var(--message-room, 0px));
   }
   /* And what the keyboard reaches is scrolled clear of it, not left under it
      (WCAG 2.4.11). A line that sticks above the bar sets more
@@ -3944,6 +3946,13 @@ h3,
 }
 .row-open:focus-visible {
   outline: none;
+}
+/* And on a phone the whole cell is what's scrolled clear of the bottom bar and
+   a message over it, its second line too. */
+@media (width < 48rem) {
+  .row-open {
+    scroll-margin-bottom: 2.75rem;
+  }
 }
 .row-open:focus-visible::after {
   /* The ring every control gets (#274), drawn round the cell. */

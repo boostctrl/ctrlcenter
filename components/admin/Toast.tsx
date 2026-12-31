@@ -14,6 +14,7 @@ import {
 import { flushSync } from "react-dom";
 import { focusLost, handFocus } from "../handFocus";
 import { inTextField } from "../inTextField";
+import { useMessagesClearOfFocus } from "../useClearOfFocus";
 
 type ToastType = "success" | "error";
 // An optional inline action, e.g. Undo after a delete (#307). With `keys`,
@@ -116,10 +117,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toasts, act]);
 
+  const list = useRef<HTMLDivElement>(null);
+  useMessagesClearOfFocus(list, toasts.length);
+
   return (
     <ToastContext.Provider value={push}>
       {children}
       <div
+        ref={list}
         aria-live="polite"
         data-toasts
         className="pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2 md:top-1.5 md:bottom-auto md:items-center"
