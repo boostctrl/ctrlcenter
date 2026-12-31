@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { PortainerContainer } from "@/lib/services/portainer";
+import type { SeerrChoices } from "@/lib/services/seerr";
 import { fetchWithReauth } from "@/components/admin/reauth";
 import { SERVICE_META } from "@/lib/services/ids";
 import { COULDNT_CONNECT, TIMED_OUT } from "@/lib/service-errors";
@@ -22,6 +23,9 @@ export type MonitorActionBody =
       service: "seerr";
       action: "approve" | "decline";
       id: number;
+      // Approved to these rather than where Seerr would send it (#985).
+      server?: number;
+      profile?: number;
     }
   | {
       service: "portainer";
@@ -172,6 +176,29 @@ export async function fetchDockerLogs(integration: string, container: string): P
     return { logs: data.logs ?? "" };
   } catch {
     return { error: "Network error" };
+  }
+}
+
+// What a waiting Seerr request can be approved to (#985): its servers, and the
+// quality profiles of `server`, or of the one it goes to as it stands. Why it
+// couldn't be read, in words.
+export async function fetchSeerrChoices(
+  integration: string,
+  label: string,
+  request: number,
+  server: number | undefined,
+  signal: AbortSignal
+): Promise<{ choices?: SeerrChoices; error?: string }> {
+  const failed = (reason: string | undefined) => ({ error: actionFailure(label, "say where it can go", reason) });
+  try {
+    const res = await fetch(
+      `/api/monitor/seerr/choices?integration=${encodeURIComponent(integration)}&request=${request}${server === undefined ? "" : `&server=${server}`}`,
+      { signal }
+    );
+    const data = (await res.json().catch(() => ({}))) as SeerrChoices & { error?: string };
+    return res.ok ? { choices: data } : failed(data.error ?? `HTTP ${res.status}`);
+  } catch {
+    return failed(NETWORK_ERROR);
   }
 }
 

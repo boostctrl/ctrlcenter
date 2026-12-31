@@ -105,6 +105,103 @@ describe("SeerrDetail", () => {
     expect(screen.getByRole("link", { name: "Turn on actions to approve here" }).getAttribute("href")).toBe("/admin/integrations?edit=seerr&section=dashboard");
   });
 
+  // #985: where each goes, and choosing another place for it.
+  describe("where a request goes", () => {
+    const here = { ...data.waiting[0], server: "Radarr", choose: true as const };
+    const sent = { ...data.requests[1], server: "Sonarr", profile: "HD-1080p" };
+    const placed: SeerrDetailData = { ...data, waiting: [here, { ...here, id: 9, title: "Andor", is4k: true as const, server: "Radarr 4K" }], requests: [here, sent] };
+    const choices = (server: number) => ({
+      servers: [{ id: 0, name: "Radarr", usual: true }, { id: 1, name: "Radarr 2" }],
+      server,
+      profiles: [{ id: 3 + server, name: `HD-720p of ${server}` }, { id: 5 + server, name: `Any of ${server}`, usual: true }],
+      profile: 5 + server,
+    });
+    const answers = (over: { choices?: (url: URL) => Response | Promise<Response>; action?: () => Response } = {}) => {
+      const fetchMock = vi.fn<typeof fetch>(async (input) => {
+        const url = new URL(String(input), "http://x");
+        if (url.pathname === "/api/monitor/action") return over.action?.() ?? Response.json({ ok: true });
+        return over.choices?.(url) ?? Response.json(choices(Number(url.searchParams.get("server") ?? 0)));
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      return () => fetchMock.mock.calls.filter(([url]) => url === "/api/monitor/action").map(([, init]) => JSON.parse(String(init!.body)));
+    };
+
+    it("is said before it's approved and after, and as it is", async () => {
+      const acted = answers();
+      mount(true, placed);
+      expect(screen.getByText("Radarr").parentElement!.textContent).toBe("Goes to Radarr");
+      expect(screen.getByText("Series · Sam · went to Sonarr (HD-1080p)")).toBeDefined();
+      // One press, as ever, and nothing of a server in it.
+      fireEvent.click(screen.getByRole("button", { name: "Approve Dune: Part Two" }));
+      await screen.findByText("Approved Dune: Part Two. It goes to Radarr.");
+      expect(acted()).toEqual([{ service: "seerr", action: "approve", id: 7, integration: "seerr" }]);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("can be chosen by keyboard: a server, one of its profiles, and Approve", async () => {
+      const user = userEvent.setup();
+      // The second server's profiles come when they're let.
+      let answer = () => {};
+      const second = new Promise<void>((resolve) => (answer = resolve));
+      const acted = answers({ choices: async (url) => (url.searchParams.get("server") === "1" ? (await second, Response.json(choices(1))) : Response.json(choices(0))) });
+      mount(true, placed);
+      screen.getByRole("button", { name: "Change where Dune: Part Two goes" }).focus();
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("dialog", { name: "Approve request" });
+      const profile = await within(dialog).findByRole("combobox", { name: "Quality profile" });
+      await within(dialog).findByRole("option", { name: "Any of 0 (default)" });
+      expect((profile as HTMLSelectElement).value).toBe("5");
+      await user.selectOptions(within(dialog).getByRole("combobox", { name: "Server" }), "Radarr 2");
+      // Not with the first server's profile while the second's are read.
+      expect(within(dialog).getByRole("button", { name: "Approve" }).getAttribute("aria-disabled")).toBe("true");
+      answer();
+      await within(dialog).findByRole("option", { name: "Any of 1 (default)" });
+      await user.selectOptions(within(dialog).getByRole("combobox", { name: "Quality profile" }), "HD-720p of 1");
+      within(dialog).getByRole("button", { name: "Approve" }).focus();
+      await user.keyboard("{Enter}");
+      await screen.findByText("Approved Dune: Part Two. It goes to Radarr 2 (HD-720p of 1).");
+      expect(acted()).toEqual([{ service: "seerr", action: "approve", id: 7, server: 1, profile: 4, integration: "seerr" }]);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Approve Andor" })));
+    });
+
+    it("goes back to its row on Escape, and approves nothing", async () => {
+      const user = userEvent.setup();
+      const acted = answers();
+      mount(true, placed);
+      await user.click(screen.getByRole("button", { name: "Change where Andor goes" }));
+      await screen.findByRole("dialog");
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change where Andor goes" }));
+      expect(acted()).toEqual([]);
+    });
+
+    it("says a server that doesn't answer, with another still to pick, and why an approval failed", async () => {
+      const user = userEvent.setup();
+      answers({
+        choices: (url) => Response.json(url.searchParams.get("server") === "1" ? choices(1) : { ...choices(0), profiles: null, profile: null }),
+        action: () => Response.json({ error: "that server has no such quality profile" }, { status: 502 }),
+      });
+      mount(true, placed);
+      await user.click(screen.getByRole("button", { name: "Change where Dune: Part Two goes" }));
+      const dialog = await screen.findByRole("dialog");
+      await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toBe("Seerr couldn't read the quality profiles of Radarr. Is it running?"));
+      expect(within(dialog).getByRole("button", { name: "Approve" }).getAttribute("aria-disabled")).toBe("true");
+      await user.selectOptions(within(dialog).getByRole("combobox", { name: "Server" }), "Radarr 2");
+      await within(dialog).findByRole("option", { name: "Any of 1 (default)" });
+      expect(within(dialog).getByRole("alert").textContent).toBe("");
+      await user.click(within(dialog).getByRole("button", { name: "Approve" }));
+      await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toBe("Seerr didn't approve Dune: Part Two: that server has no such quality profile"));
+    });
+
+    it("says one that goes nowhere, and nothing where Seerr doesn't", () => {
+      mount(true, { ...data, waiting: [{ ...data.waiting[0], is4k: true, nowhere: true, choose: true }] });
+      expect(screen.getByText("Goes nowhere: Seerr has no default 4K server for movies")).toBeDefined();
+      expect(screen.getByRole("button", { name: "Choose where Dune: Part Two goes" })).toBeDefined();
+    });
+  });
+
   it("words seasons briefly", () => {
     expect(seasonsLabel([2])).toBe("Season 2");
     expect(seasonsLabel([1, 2])).toBe("Seasons 1 and 2");

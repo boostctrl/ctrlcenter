@@ -960,6 +960,16 @@ export function Integrations() {
           are logged on the server. Leave the switch off and the dashboard
           can look but never touch.
         </P>
+        <P>
+          With <strong>Seerr</strong>&apos;s on, each request waiting says
+          which of its Radarrs or Sonarrs it goes to, and{" "}
+          <strong>Approve</strong> sends it there. Press{" "}
+          <strong>Change</strong> beside that to pick another server, or
+          another quality profile, and approve it from there: a 4K request
+          can go only to a 4K server, as in Seerr. One that goes nowhere has
+          no default server in Seerr. Once it&apos;s sent, its line says
+          where it went. Only the admins who can approve see any of this.
+        </P>
       </Part>
       <Part title="Gluetun, the VPN guard">
         <ol className={STEPS_CLASS}>

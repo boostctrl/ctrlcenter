@@ -402,7 +402,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     label: "Seerr",
     credentials: "apiKey",
     intro:
-      "Pending requests and their status on its page. Turn on actions to approve or decline requests. Seerr is the merged successor to Overseerr and Jellyseerr.",
+      "Pending requests and their status on its page. Turn on actions to approve or decline requests, and to choose the server and quality profile each goes to. Seerr is the merged successor to Overseerr and Jellyseerr.",
     urlLabel: "URL",
     placeholder: "http://192.168.1.10:5055",
     keyHint: "Seerr → Settings → General → API Key.",
