@@ -54,6 +54,7 @@ here.
 - **What's down says what it's for.** The Status page and the wall screen say *Old NAS (Backups) is down*, with the app's subtitle, where one app is down and there's room.
 - **Turn the wall screen's pages yourself.** Swipe across the ambient view, or tap its dots: a list turns to more of itself, anywhere else to the next panels, and it's held for two minutes. The shopping list could be over a minute away.
 - **Find a group by its name in the admin search.** One of apps opens *Apps* showing that group, one of bookmarks opens *Bookmarks* at it, and one of accounts opens *Accounts & groups* (#1536).
+- **An Uptime Kuma import says when an alert goes out here.** It waits for as many failures in a row as *Confirmations before down* says (#1536).
 
 ### Changed
 

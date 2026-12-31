@@ -63,6 +63,13 @@ export function readUptimeKuma(doc: unknown, ctx: ReadContext): Read | null {
         : `Its ${pushes} push checks get new addresses, for their jobs to call in place of Uptime Kuma's: they're shown here once they're added.`
     );
   }
+  // Kuma tells of the first check that fails, past its retries (#1536). Status
+  // has it as down from the first one here too: it's the alert that waits.
+  const others = out.apps.filter((a) => a.check.monitor && a.check.checkType !== "push").length;
+  const need = ctx.confirmations ?? 1;
+  if (others > 0 && need > 1) {
+    notes.push(`${ctx.alertsOff ? "With alerts on, one goes" : "An alert goes"} out here once ${need} checks in a row fail, each past its own retries: that's Confirmations before down, on Alerts.`);
+  }
   return { as: "Uptime Kuma backup", items: out, notes };
 }
 

@@ -39,7 +39,7 @@ export const filesSchema = z.object({
 
 export async function previewImport(files: z.infer<typeof filesSchema>["files"]): Promise<ImportPreview> {
   const [config, icons] = await Promise.all([readConfigInternal(), iconSetIndex()]);
-  const p = readImport(files, { icons }, {
+  const p = readImport(files, { icons, confirmations: config.settings.alerts.confirmations, alertsOff: !config.settings.alerts.enabled }, {
     groups: config.groups.map((g) => g.name),
     apps: config.apps,
     statusInterval: config.settings.statusInterval,

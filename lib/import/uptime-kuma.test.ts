@@ -432,6 +432,21 @@ describe("Uptime Kuma's monitors, said as they come in", () => {
     expect(p.apps.every((a) => a.note === undefined)).toBe(true);
   });
 
+  // #1536: Kuma tells of a first failure, and here it takes as many as Alerts
+  // says, of what's checked and not of a push check.
+  it("says how many failures in a row it takes here", () => {
+    const notes = (monitorList: object[], confirmations?: number, alertsOff = false) =>
+      readImport([{ name: "k.json", text: JSON.stringify({ version: "1.23.16", notificationList: [], monitorList }) }], { icons, confirmations, alertsOff }, nothing).files[0].notes;
+    const web = (id: number, active = 1) => ({ id, name: `Web ${id}`, type: "http", url: `https://w${id}.lan`, active });
+    const said = (n: number) => [`An alert goes out here once ${n} checks in a row fail, each past its own retries: that's Confirmations before down, on Alerts.`];
+    expect(notes([web(1)], 2)).toEqual(said(2));
+    expect(notes([web(1), web(2), web(3, 0)], 3)).toEqual(said(3));
+    // Off, as they are to start with, none goes out.
+    expect(notes([web(1)], 2, true)?.[0]).toMatch(/^With alerts on, one goes out here once 2 checks in a row fail,/);
+    expect(notes([web(1)], 1)).toBeUndefined();
+    expect(notes([web(1, 0)], 2)).toBeUndefined();
+  });
+
   // The persona audit (#874): Kuma's check took the place of Homepage's
   // ping, and only where it came from was said.
   it("says when Kuma's check takes the place of another file's", () => {
