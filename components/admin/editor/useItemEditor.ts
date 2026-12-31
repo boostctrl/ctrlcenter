@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { OPEN_AGAIN } from "@/lib/admin-search";
 import { replaceAddress } from "@/lib/replace-address";
 import { useLeaveGuard, type LeaveGuard } from "../AdminContext";
-import { ChangedElsewhere, GoneElsewhere, afterSave, answered, askedAbout, type Base, type Shared } from "./elsewhere";
+import { ChangedElsewhere, GoneElsewhere } from "./changedElsewhere";
+import { afterSave, answered, askedAbout, type Base, type Shared } from "./elsewhere";
 import {
   CLOSED,
   reduce,
@@ -25,11 +26,13 @@ import {
 // A save that stored part of the draft (`stored`) and refused the rest,
 // saying why: a key the service turned down, the rest saved beside the key
 // before (#1099). What's next is measured from `stored`, so what it stored
-// isn't held as new (#1167's review).
+// isn't held as new (#1167's review). `item`: the item as it's stored then,
+// where that stored anything and others can change it too.
 export class PartlySaved<D> extends Error {
   constructor(
     message: string,
-    readonly stored: D
+    readonly stored: D,
+    readonly item?: unknown
   ) {
     super(message);
   }
@@ -309,7 +312,7 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
   // `d` is saved: what's changed next is measured from it, and with `shared`,
   // from the item as it's stored (`item`), what was changed elsewhere with it.
   // Whether anything was.
-  const tookIn = (target: Target, d: D, from: Base<T, D> | undefined, item: T | void): boolean => {
+  const tookIn = (target: Target, d: D, from: Base<T, D> | undefined, item: T | void | undefined): boolean => {
     const { shared } = opts.current;
     const now = draftRef.current;
     if (!sameTarget(stateRef.current.open, target)) return false;
@@ -365,10 +368,7 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
       (e: unknown) => {
         const what = refusedFor(e, from);
         if (what) return settle({ type: "elsewhere", what });
-        if (e instanceof PartlySaved) {
-          savedKey.current = keyOf(e.stored as D);
-          savedDraft.current = e.stored as D;
-        }
+        if (e instanceof PartlySaved) tookIn(target, e.stored as D, from, e.item as T | undefined);
         // Typed on while the save was out: that's saved after its own
         // pause, as after a success, unless a leave is waiting (the
         // machine asks for it at once). The failure was the draft before's.
@@ -552,7 +552,7 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
       const item = await shared.again(open.id, d, from);
       inFlight.current = false;
       if (!still()) return;
-      madeFrom({ item, draft: d });
+      tookIn(open, d, from, item);
       const now = draftRef.current;
       const dirty = now !== null && keyOf(now) !== savedKey.current;
       dispatch({ type: "saveSucceeded", dirty, held: dirty && now ? heldOf(now) : null });
@@ -911,9 +911,11 @@ export function useItemEditor<D, T = unknown>(options: ItemEditorOptions<D, T>) 
     elsewhere = { gone: true, note: shared.againNote?.(draft) ?? null, again: () => void again(), leave: () => open?.kind === "item" && dropIfOpen(open.id) };
   } else if (shared && draft !== null && state.elsewhere === "changed" && refusal) {
     const newer = shared.draftOf(refusal.why.now);
+    const was = shared.draftOf(refusal.from.item);
     const fields = askedAbout(shared, refusal.from, draft, refusal.why).map((id) => {
       const f = shared.form[id];
-      return { id, label: f?.label ?? id, newer: f?.says(newer) ?? "", mine: f?.says(draft) ?? "", icon: f?.icon === true };
+      const label = typeof f?.label === "function" ? f.label(draft) : f?.label;
+      return { id, label: label ?? id, newer: f?.says(newer, was) ?? "", mine: f?.says(draft, was) ?? "", icon: f?.icon === true };
     });
     elsewhere = { gone: false, fields, choose };
   }

@@ -127,10 +127,10 @@ export function Apps() {
           <strong>Save now</strong> (or Ctrl/⌘+S) saves at once, and a change
           that can&apos;t be saved yet, such as a half-typed address, says
           what is missing and asks before you leave it. Two of you can edit
-          one app at once: what each changes is kept, and where you both
-          changed the same field, the second to save sees both and chooses{" "}
-          <strong>Show the newer one</strong> or <strong>Keep mine</strong>.{" "}
-          <strong>Add</strong>{" "}
+          one app at once, or a bookmark or an integration: what each changes
+          is kept, and where you both changed the same field, the second to
+          save sees both and chooses <strong>Show the newer one</strong> or{" "}
+          <strong>Keep mine</strong>. <strong>Add</strong>{" "}
           opens a blank editor at the end of the list, which is where the new
           item stays. Drag a row by its handle to reorder it, or use its{" "}
           <strong>⋯</strong> menu, which also has Move to top and Move to

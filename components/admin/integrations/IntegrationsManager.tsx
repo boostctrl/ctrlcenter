@@ -56,6 +56,8 @@ import { Hint, NumberRow, SelectField, TextField, ToggleRow, fieldLabelClasses }
 import { reorder } from "../useReorder";
 import InPlaceEditor, { type EditorSection } from "../editor/InPlaceEditor";
 import { PartlySaved, useItemEditor } from "../editor/useItemEditor";
+import { ChangedElsewhere, GoneElsewhere } from "../editor/changedElsewhere";
+import { changesIn, type Base } from "../editor/elsewhere";
 import { NOT_ADDED, type Target } from "../editor/editorMachine";
 import {
   asStored,
@@ -76,6 +78,7 @@ import {
   validateIntegration,
   type IntegrationDraft,
 } from "./integrationDraft";
+import { integrationShared } from "./integrationForm";
 import OpensAtField from "./OpensAtField";
 import { fetchConfirming } from "@/components/admin/reauth";
 
@@ -410,7 +413,41 @@ export default function IntegrationsManager({
     if (accepted.current?.id === "") accepted.current = null;
   };
 
-  const editor = useItemEditor<IntegrationDraft>({
+  // Its tiles went off every board with it, on the server.
+  const dropTiles = (id: string) => {
+    const tiles = tilesOfAny(settings.widgets, new Set([id]));
+    if (tiles.size === 0) return;
+    settings.adoptWidgets((list) => list.filter((w) => !tiles.has(w.id)));
+    settings.adoptBoards((list) => list.map((b) => ({ ...b, layout: withoutWidgets(b.layout, tiles) })));
+  };
+
+  // How an integration that others can change meanwhile is stored (#1529): the
+  // server gets what was changed here in it as it was when its editor opened,
+  // and answers with it as it's stored then, what was changed elsewhere with it.
+  // Another of its type named for it ("Audiobookshelf 2") keeps that name when a
+  // rename would renumber it (#916), here as there.
+  type From = Base<IntegrationDraft, IntegrationDraft>;
+  const shared = integrationShared(integrations);
+  const taken = (item: IntegrationDraft) => adoptIntegrations((list) => keepNumberedNames(list, list.map((i) => (i.id === item.id ? item : i))));
+  const store = async (next: Integration, from: From | undefined, opts?: { keepalive?: boolean; leaving?: boolean }): Promise<IntegrationDraft> => {
+    try {
+      const [now] = await saveIntegrations(
+        from ? { upsert: [{ ...from.item, ...changesIn(shared, next, from.draft) }], was: [from.item] } : { upsert: [next] },
+        { keepalive: opts?.keepalive }
+      );
+      const item = now ?? asStored(next);
+      taken(item);
+      return item;
+    } catch (e) {
+      const elsewhere = e instanceof ChangedElsewhere || e instanceof GoneElsewhere;
+      // With no editor left to ask in.
+      if (elsewhere && (opts?.leaving || !present.current)) toast(`Your last change to ${from?.item.name || SERVICE_META[next.type].label} isn't saved. ${e.message}`, "error");
+      if (e instanceof ChangedElsewhere) taken(e.now as IntegrationDraft);
+      throw e;
+    }
+  };
+
+  const editor = useItemEditor<IntegrationDraft, IntegrationDraft>({
     basePath: "/admin/integrations",
     initialEdit,
     initialSection,
@@ -422,6 +459,31 @@ export default function IntegrationsManager({
       return integrations.find((i) => i.id === target.id) ?? null;
     },
     stored: integrationPayload,
+    shared: {
+      ...shared,
+      itemOf: (id) => integrations.find((i) => i.id === id),
+      onGone: (id) => {
+        dropTiles(id);
+        adoptIntegrations((list) => list.filter((i) => i.id !== id));
+      },
+      againNote: (d) =>
+        [
+          SECRET_KEYS.some((k) => d[k] === SECRET_PLACEHOLDER) && `Its ${credentialWord(d.type)} went with it: once it's added again, type that in.`,
+          tilesOf(d.id, settings.widgets).length > 0 && "Its tiles are gone from your boards.",
+        ]
+          .filter(Boolean)
+          .join(" ") || null,
+      // Its stored key is gone, and its inbound webhook's address with it.
+      again: async (id, d) => {
+        const { webhook: _, ...next } = integrationPayload(d);
+        void _;
+        const [now] = await saveIntegrations({ upsert: [{ ...next, id, password: shownSecret(next.password), apiKey: shownSecret(next.apiKey) }], was: [] });
+        dropTiles(id);
+        taken(now);
+        void refresh();
+        return now;
+      },
+    },
     // Another service chosen, with nothing typed: still a blank form.
     untouched: (d) => JSON.stringify(integrationPayload(d)) === JSON.stringify(integrationPayload(blankIntegration(d.type))),
     // Past the limit, a new one says so when it's added, as the server's
@@ -487,34 +549,30 @@ export default function IntegrationsManager({
             // The editor is gone and can't say so.
             next = rest;
           } else {
-            if (!before || JSON.stringify(integrationPayload(before)) !== JSON.stringify(rest)) {
-              await saveIntegrations({ upsert: [rest] });
-              adoptIntegrations((list) => keepNumberedNames(list, list.map((i) => (i.id === id ? asStored(rest) : i))));
-            }
+            const kept = !before || JSON.stringify(integrationPayload(before)) !== JSON.stringify(rest) ? await store(rest, opts?.from) : undefined;
             setRefused({ id, field: down.field, value: next[down.field], error: down.error, asked: askedOf(next, down.field) });
             // What's stored now, for what's held next (#1167's review).
             const { url, username, allowInsecureTls } = rest;
             // One typed and stored earlier in this editor is as typed still.
-            const kept = (k: SecretKey) => (d[k] !== "" && d[k] === sent.current[id]?.[k] ? d[k] : rest[k]);
-            throw new PartlySaved(heldLine(d.type, down, false), { ...d, url, username, apiKey: kept("apiKey"), password: kept("password"), allowInsecureTls });
+            const as = (k: SecretKey) => (d[k] !== "" && d[k] === sent.current[id]?.[k] ? d[k] : rest[k]);
+            throw new PartlySaved(heldLine(d.type, down, false), { ...d, url, username, apiKey: as("apiKey"), password: as("password"), allowInsecureTls }, kept);
           }
         }
       }
+      let item: IntegrationDraft;
       try {
-        await saveIntegrations({ upsert: [next] }, { keepalive: opts?.keepalive });
+        item = await store(next, opts?.from, opts);
       } catch (e) {
         // "Save it anyway" was for this save: one that failed leaves the
         // alert saying it isn't saved, and a rename mustn't then save it.
-        accepted.current = null;
+        // Asked which to keep (#1529), it's this save still.
+        if (!(e instanceof ChangedElsewhere)) accepted.current = null;
         throw e;
       }
       sent.current[id] = { apiKey: next.apiKey, password: next.password };
       setRefused((r) => (r?.id === id ? null : r));
-      // Another of its type named for it ("Audiobookshelf 2") keeps that
-      // name when this rename would renumber it (#916). The server stores
-      // it so, from what it holds; this copy follows suit.
-      adoptIntegrations((list) => keepNumberedNames(list, list.map((i) => (i.id === id ? asStored(next) : i))));
       void refresh();
+      return item;
     },
     add: async (d) => {
       const typed = integrationPayload(d);
@@ -572,9 +630,9 @@ export default function IntegrationsManager({
         }
       }
       const next = { ...typed, id };
-      await saveIntegrations({ upsert: [next] });
+      const [now] = await saveIntegrations({ upsert: [next], was: [] });
       forgetNew();
-      adoptIntegrations((list) => [...list, asStored(next)]);
+      adoptIntegrations((list) => [...list, now ?? asStored(next)]);
       void refresh();
       toast(said ?? `${name} added`);
       return { id };
@@ -655,9 +713,7 @@ export default function IntegrationsManager({
     }
     editor.dropIfOpen(id);
     adoptIntegrations((list) => list.filter((i) => i.id !== id));
-    // The server took its tiles off every board with it.
-    settings.adoptWidgets((list) => list.filter((w) => !tiles.has(w.id)));
-    settings.adoptBoards((list) => list.map((b) => ({ ...b, layout: withoutWidgets(b.layout, tiles) })));
+    dropTiles(id);
     void refresh();
     toast(`${label} disconnected`);
   }
@@ -1434,6 +1490,7 @@ export default function IntegrationsManager({
         addLabel="Connect"
         deleteLabel="Disconnect"
         state={state}
+        elsewhere={editor.elsewhere}
         adding={editor.adding}
         section={sections.some((s) => s.id === editor.section) ? editor.section : "connection"}
         onSection={editor.setSection}

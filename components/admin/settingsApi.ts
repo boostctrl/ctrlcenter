@@ -9,7 +9,9 @@ import type { BoardTemplateId } from "@/lib/board-templates";
 import type { WidgetEditContext } from "@/lib/config/widgets";
 import type { Arrangement, PageLayout } from "@/lib/layout-merge";
 import type { ListPatch } from "@/lib/list-patch";
+import type { MarkedIntegration } from "@/lib/schema";
 import { apiErrorMessage } from "./apiError";
+import { ChangedElsewhere, GoneElsewhere } from "./editor/changedElsewhere";
 import { fetchWithReauth, refusedWords } from "./reauth";
 
 // Save a partial settings update. /api/settings merges it key by key, so a
@@ -111,12 +113,21 @@ export async function saveBoardLayout(
   return now;
 }
 
-// Save what changed in the integration list (#300, #396).
+// Save what changed in the integration list (#300, #396). `was` has the ones in
+// `upsert` as they were when this page changed them (#1529): what was changed
+// elsewhere since stays, and it answers with them as they're stored then. A
+// new one is in `upsert` alone.
 export async function saveIntegrations(
-  patch: ListPatch<unknown>,
+  patch: ListPatch<MarkedIntegration> & { was?: MarkedIntegration[] },
   { keepalive }: { keepalive?: boolean } = {}
-): Promise<void> {
-  await putJson("/api/integrations", patch, "Failed to save integrations", keepalive);
+): Promise<MarkedIntegration[]> {
+  const fallback = "Failed to save integrations";
+  const res = await sendPut("/api/integrations", patch, fallback, keepalive);
+  const answer = (await res.clone().json().catch(() => null)) as { changed?: string[]; now?: unknown } | null;
+  if (res.status === 404 && patch.was) throw new GoneElsewhere();
+  if (res.status === 409 && answer?.changed) throw new ChangedElsewhere(answer.changed, answer.now as MarkedIntegration);
+  await stored(res, fallback);
+  return Array.isArray(answer?.now) ? (answer.now as MarkedIntegration[]) : [];
 }
 
 // One widget edited in place from the layout editor (#303): the instance as

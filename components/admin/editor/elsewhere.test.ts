@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { APP_FIELDS, BOOKMARK_FIELDS } from "@/lib/item-merge";
 import { appItemSchema, type AppItem } from "@/lib/schema";
 import { appPayload, draftOfApp, type AppDraft } from "../apps/appDraft";
-import { ChangedElsewhere, afterSave, answered, askedAbout, changesIn, type Shared } from "./elsewhere";
+import { ChangedElsewhere } from "./changedElsewhere";
+import { afterSave, answered, askedAbout, changesIn, type Shared } from "./elsewhere";
 import { BOOKMARK_FORM, appForm } from "./itemForm";
 
 const GROUPS = [{ id: "media", name: "Media" }, { id: "tools", name: "Tools" }];
@@ -21,7 +22,7 @@ describe("an open editor and what was changed elsewhere", () => {
     expect(APP_FIELDS.filter((f) => !shared.form[f.id])).toEqual([]);
     expect(BOOKMARK_FIELDS.filter((f) => !BOOKMARK_FORM[f.id])).toEqual([]);
     const full = shared.draftOf(app({ integration: "plex", figures: ["streams"], figuresFor: "members", audience: { users: ["sam"], groups: ["family"] }, tags: ["tv", "home"], checkType: "tcp", port: 32400, interval: 5 }));
-    const said = Object.fromEntries(APP_FIELDS.map((f) => [f.id, shared.form[f.id].says(full)]));
+    const said = Object.fromEntries(APP_FIELDS.map((f) => [f.id, shared.form[f.id].says(full, full)]));
     expect(said).toMatchObject({ name: "Plex", group: "Media", who: "Admins, sam and the group family", tags: "tv, home", check: "TCP port · 32400", interval: "5 min", subtitle: "Empty", timeout: "The usual", monitor: "On" });
     expect(said.figures).toMatch(/^Plex: .+ · members$/);
   });

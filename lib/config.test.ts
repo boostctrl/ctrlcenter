@@ -1736,9 +1736,6 @@ describe("readConfigInternal stays off public surfaces", () => {
     // `auth`; answers with the browser's options, or ok.
     "app/api/reauth/passkey/options/route.ts",
     "app/api/reauth/passkey/route.ts",
-    // Admin-only integrations save: reads `auth` only to tie the actions
-    // opt-in to the second factor (#367). Answers with nothing but ok.
-    "app/api/integrations/route.ts",
     // The login pages (/login, /admin/login) render components/login/
     // LoginScreen.tsx, which reads `auth` only to pass two booleans (is any
     // admin password configured, #275; is there one account, #450) to the

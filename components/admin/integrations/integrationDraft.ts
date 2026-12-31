@@ -1,5 +1,5 @@
 import { fewer, type Reach } from "@/lib/permissions";
-import { SECRET_PLACEHOLDER, mapIntegrationSecrets, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
+import { SECRET_PLACEHOLDER, mapIntegrationSecrets, type Board, type Integration, type MarkedIntegration, type WidgetInstance } from "@/lib/schema";
 import { SERVICE_META, alertAfterMinutes, alertOverCount, type ServiceId } from "@/lib/services/ids";
 import { boardName } from "@/lib/schema";
 import { addressProblem, isWebAddress, withHttpScheme } from "@/lib/urls";
@@ -7,7 +7,7 @@ import { addressProblem, isWebAddress, withHttpScheme } from "@/lib/urls";
 // An integration as its in-place editor holds it (#586): the stored shape
 // itself, and what that needs around it. Plain functions, tested without a
 // browser.
-export type IntegrationDraft = Integration;
+export type IntegrationDraft = MarkedIntegration;
 
 // A new one of a type, not yet connected. Its id is settled when it is added.
 export const blankIntegration = (type: ServiceId): IntegrationDraft => ({
@@ -58,10 +58,11 @@ export function envVariableExample(
 // type's own.
 export function integrationPayload(d: IntegrationDraft): Integration {
   const alertOn = [...(d.alertOn ?? [])].sort();
-  const { alertOn: _on, alertAfter: _after, alertOver: _over, guards, offlineAllowed, portsHost, openUrl, ...rest } = d;
+  const { alertOn: _on, alertAfter: _after, alertOver: _over, marks: _marks, guards, offlineAllowed, portsHost, openUrl, ...rest } = d;
   void _on;
   void _after;
   void _over;
+  void _marks;
   const alertAfter = Object.fromEntries(
     (SERVICE_META[d.type].alertConditions ?? []).flatMap((c): [string, number][] => {
       if (!c.after || !alertOn.includes(c.id)) return [];

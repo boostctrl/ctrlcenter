@@ -116,6 +116,36 @@ describe("Inbound webhooks (#589)", () => {
     expect(saved[0].webhook!.token).not.toBe("tok-sonarr");
   });
 
+  // #1529: turning it on sent the whole integration as this page had it.
+  it("keeps what was changed elsewhere in the integration, and shows a newer webhook", async () => {
+    const user = userEvent.setup();
+    mount({ enabled: true }, {}, SONARRS);
+    const answers = [
+      (body: { upsert: object[] }) => Response.json({ ok: true, now: [{ ...body.upsert[0], name: "Anime", webhook: { enabled: true, token: "••••••••", url: "" } }] }),
+      () => Response.json({ error: "Changed elsewhere", changed: ["webhook"], now: { ...SONARRS[1], name: "Anime", webhook: { enabled: true, token: "••••••••", url: "https://anime.test" } } }, { status: 409 }),
+    ];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      integrationSaves.push(body);
+      return answers.shift()!(body);
+    });
+    const save = () => user.click(within(screen.getByRole("main")).getByRole("button", { name: "Save now" }));
+    await user.click(screen.getByRole("switch", { name: "Sonarr 4K" }));
+    await save();
+    const toggle = await screen.findByRole("switch", { name: "Anime" });
+    expect(integrationSaves[0]).toMatchObject({ upsert: [{ id: "sonarr-4k" }], was: [{ id: "sonarr-4k", name: "Sonarr 4K" }] });
+    // The address just made is still there to copy.
+    expect(within(row("sonarr-4k")).queryByRole("button", { name: /reveal|show/i })).toBeNull();
+    expect(row("sonarr-4k").innerHTML).toMatch(/token=[0-9a-f]{32}/);
+    await user.click(toggle);
+    await save();
+    await screen.findByText("Anime's inbound webhook was changed elsewhere meanwhile. This shows the newer one, and yours isn't saved.");
+    // What was stored goes as its placeholder.
+    expect(integrationSaves[1]).toMatchObject({ was: [{ name: "Anime", webhook: { enabled: true, token: "••••••••" } }] });
+    expect(screen.getByRole<HTMLInputElement>("switch", { name: "Anime" }).checked).toBe(true);
+    expect(within(row("sonarr-4k")).getByRole<HTMLInputElement>("textbox", { name: /^Address to open/ }).value).toBe("https://anime.test");
+  });
+
   it("says where to connect one when there's none", () => {
     mount({ enabled: true });
     const services = screen.getByRole("region", { name: "Services" });

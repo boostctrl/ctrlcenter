@@ -3,6 +3,9 @@
 // time. Pure, for the server, which decides under the lock it writes under,
 // and for the editor, which shows it.
 import { appItemSchema, bookmarkItemSchema } from "./schema/apps-bookmarks";
+import { SECRET_PLACEHOLDER } from "./schema/meta";
+import { integrationSchema, type KeyMarks, type MarkedIntegration } from "./schema/integrations";
+import { alertAfterMinutes, alertOverCount } from "./services/ids";
 import { valueText } from "./same-value";
 import type { Audience } from "./schema/audience";
 
@@ -50,6 +53,37 @@ export const APP_FIELDS = fieldsOf(
 );
 
 export const BOOKMARK_FIELDS = fieldsOf(Object.keys(bookmarkItemSchema.shape), [WHO], ["id"]);
+
+// An integration is compared as the admin's page has it, with a placeholder for
+// each stored credential. Only the mark beside one says whether it's the one it
+// was, and one typed in is never the stored one, whatever it says.
+const kept = (value: string | undefined, mark: string | undefined): unknown => (value === SECRET_PLACEHOLDER ? { stored: mark } : value);
+const marked = (fn: (i: MarkedIntegration, marks: KeyMarks) => unknown) => (item: Record<string, unknown>) => {
+  const i = item as MarkedIntegration;
+  return fn(i, i.marks ?? {});
+};
+
+export const INTEGRATION_FIELDS = fieldsOf(
+  Object.keys(integrationSchema.shape),
+  [
+    // Which certificates pass unchecked is a choice about one address.
+    { id: "address", keys: ["url", "allowInsecureTls"] },
+    // A key or password goes with its user.
+    {
+      id: "signIn",
+      keys: ["username", "password", "apiKey"],
+      means: marked((i, marks) => [i.username, kept(i.password, marks.password), kept(i.apiKey, marks.apiKey)]),
+    },
+    {
+      id: "alerts",
+      keys: ["alertOn", "alertAfter", "alertOver"],
+      means: marked((i) => [...(i.alertOn ?? [])].sort().map((id) => [id, alertAfterMinutes(i, id), alertOverCount(i, id)])),
+    },
+    { id: "offlineAllowed", keys: ["offlineAllowed"], means: (i) => i.offlineAllowed || undefined },
+    { id: "webhook", keys: ["webhook"], means: marked((i, marks) => i.webhook && { ...i.webhook, token: kept(i.webhook.token, marks.webhook) }) },
+  ],
+  ["id"]
+);
 
 // Nothing, however it's written: left out, null, "" or an empty list. A form
 // sends one where the file has another.

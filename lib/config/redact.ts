@@ -1,6 +1,7 @@
 // What may leave the server (#290 split): the config minus the admin
 // credential, and minus every field the schemas mark secret.
 import { accountsOf } from "../accounts";
+import { keyMark } from "./key-marks";
 import { FOUNDING_ACCOUNT_ID, userSchema, type User } from "../schema/auth";
 import {
   appItemSchema,
@@ -16,6 +17,8 @@ import {
   type AppItem,
   type Config,
   type Integration,
+  type KeyMarks,
+  type MarkedIntegration,
   type Settings,
   type SettingsInput,
   type WidgetInstance,
@@ -160,9 +163,22 @@ export function settingsForAdmin(settings: Settings): Settings {
 export function widgetForAdmin(widget: WidgetInstance): WidgetInstance {
   return redactForAdmin(widgetInstanceSchema, widget);
 }
-export function integrationsForAdmin(list: Integration[]): Integration[] {
-  const hide = (v: string) => (v !== "" && !isEnvRef(v) ? SECRET_PLACEHOLDER : v);
-  return list.map((i) => mapIntegrationSecrets(i, hide));
+export function integrationsForAdmin(list: Integration[]): MarkedIntegration[] {
+  return list.map((i) => {
+    const marks: KeyMarks = {};
+    const hide = (field: keyof KeyMarks, v: string) => {
+      if (v === "" || isEnvRef(v)) return v;
+      marks[field] = keyMark(i.id, field, v);
+      return SECRET_PLACEHOLDER;
+    };
+    return {
+      ...i,
+      password: hide("password", i.password),
+      apiKey: hide("apiKey", i.apiKey),
+      ...(i.webhook ? { webhook: { ...i.webhook, token: hide("webhook", i.webhook.token) } } : {}),
+      marks,
+    };
+  });
 }
 
 // A settings patch, widget list or integrations list from the admin's forms

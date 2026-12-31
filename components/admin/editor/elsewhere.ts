@@ -4,31 +4,14 @@
 // changed here. Plain functions, tested without a browser.
 import { sameField, type Fields, type ItemField } from "@/lib/item-merge";
 import { valueText } from "@/lib/same-value";
-
-// A save refused as a field it changes was changed elsewhere too: which, and
-// the item as it's stored.
-export class ChangedElsewhere<T> extends Error {
-  constructor(
-    readonly fields: readonly string[],
-    readonly now: T
-  ) {
-    super("It was changed elsewhere meanwhile.");
-  }
-}
-
-// A save of an item that has been deleted.
-export class GoneElsewhere extends Error {
-  constructor() {
-    super("It was deleted elsewhere meanwhile.");
-  }
-}
+import type { ChangedElsewhere } from "./changedElsewhere";
 
 // A field as the form has it: what it's called there, what of the draft it is,
-// and its value in words.
+// and its value in words, `was` being the item as the editor opened on it.
 export type FormField<D> = {
-  label: string;
+  label: string | ((d: D) => string);
   holds: readonly (keyof D)[];
-  says: (d: D) => string;
+  says: (d: D, was: D) => string;
   // The value is an icon's, to be drawn too.
   icon?: true;
 };

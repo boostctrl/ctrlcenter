@@ -6,7 +6,8 @@ import { apiErrorMessage } from "../apiError";
 import { fetchWithReauth } from "../reauth";
 import { useToast } from "../Toast";
 import type { GroupsState } from "../useGroups";
-import { ChangedElsewhere, GoneElsewhere, changesIn, type Base, type Shared } from "./elsewhere";
+import { ChangedElsewhere, GoneElsewhere } from "./changedElsewhere";
+import { changesIn, type Base, type Shared } from "./elsewhere";
 
 // How an app's and a bookmark's editor stores one that somebody else may be
 // changing too (#1529): only what was changed here is sent, with the item as it

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Audience, AlertType, Board, BoardVisibility, Integration, KioskView, Settings, SettingsInput, WidgetInstance } from "@/lib/schema";
+import type { Audience, AlertType, Board, BoardVisibility, Integration, KioskView, MarkedIntegration, Settings, SettingsInput, WidgetInstance } from "@/lib/schema";
 import {
   type WebhookService,
   feedUrls,
@@ -15,17 +15,20 @@ import { OWN_TYPE_KEYS, editedOwnType, recordOwnType, siteOwnTypeFrom } from "@/
 import { newThemeId } from "@/lib/prefs";
 import { instanceLabels } from "@/lib/widgets/labels";
 import { useConfirm } from "../Confirm";
+import { useToast } from "../Toast";
+import { ChangedElsewhere, GoneElsewhere } from "../editor/changedElsewhere";
+import { asStored } from "../integrations/integrationDraft";
 import { useAutosave, type SaveOptions, type SaveState } from "../useAutosave";
 import { settingsPatch } from "../settingsPatch";
 import { deleteBoardAndCards, fetchWidgetForEditing, saveBoards, saveIntegrations, saveSettingsPatch } from "../settingsApi";
 import { CARDS_GO_TOO, alsoTheirCards, boardsNow, deleteBoardTitle, onlyOn } from "../boards/boardView";
-import { diffList } from "@/lib/list-patch";
+import { applyListPatch, diffList } from "@/lib/list-patch";
 import { withoutWidgets } from "@/lib/layout";
 import { sameValue } from "@/lib/same-value";
 import { remapWidgetGroups } from "@/lib/groups";
 import type { GalleryChange } from "../useAdminData";
 import type { GroupMerges } from "../useGroups";
-import type { ServiceId } from "@/lib/services/ids";
+import { integrationLabels, type ServiceId } from "@/lib/services/ids";
 import { reorder } from "../useReorder";
 import { useKeyedRows } from "./useKeyedRows";
 
@@ -182,13 +185,44 @@ export function useSettingsDraft(
         // It's kept where it is (inOrder), and shows after a reload.
         .catch(() => undefined);
   });
+  const toast = useToast();
   const [integrations, setIntegrations] = useState<Integration[]>(initialIntegrations);
   const savedIntegrations = useRef<Integration[]>(initialIntegrations);
+  // adoptIntegrations, below, which is made of this save.
+  const takeIn = useRef<(change: (list: Integration[]) => Integration[]) => void>(() => {});
   const integrationsSave = useAutosave(integrations, async (next, opts) => {
     const patch = diffList(savedIntegrations.current, next);
     if (!patch) return;
-    await saveIntegrations(patch, { keepalive: opts?.keepalive });
-    savedIntegrations.current = next;
+    const { upsert = [], ...rest } = patch;
+    // One at a time, as each can have been changed elsewhere (#1529): what this
+    // page changed goes in, its inbound webhook, and the rest comes in as it's
+    // stored. A webhook changed there too is shown as it is there.
+    for (const i of upsert) {
+      const was = savedIntegrations.current.find((o) => o.id === i.id);
+      let now: MarkedIntegration | undefined;
+      try {
+        [now] = await saveIntegrations({ upsert: [i], was: was ? [asStored(was)] : [] }, { keepalive: opts?.keepalive });
+      } catch (e) {
+        const newer = e instanceof ChangedElsewhere ? (e.now as MarkedIntegration) : null;
+        if (!newer && !(e instanceof GoneElsewhere)) throw e;
+        takeIn.current((list) => (newer ? list.map((o) => (o.id === i.id ? newer : o)) : list.filter((o) => o.id !== i.id)));
+        const label = integrationLabels(next)[i.id];
+        toast(
+          newer
+            ? `${label}'s inbound webhook was changed elsewhere meanwhile. This shows the newer one, and yours isn't saved.`
+            : `${label} was deleted elsewhere meanwhile, and its inbound webhook with it.`,
+          "error"
+        );
+        continue;
+      }
+      savedIntegrations.current = applyListPatch(savedIntegrations.current, { upsert: [i] });
+      // An address just made stays in sight.
+      const stored = now;
+      if (stored) takeIn.current((list) => list.map((o) => (o.id === i.id ? { ...stored, webhook: o.webhook } : o)));
+    }
+    if (Object.keys(rest).length === 0) return;
+    await saveIntegrations(rest, { keepalive: opts?.keepalive });
+    savedIntegrations.current = applyListPatch(savedIntegrations.current, rest);
   });
   // One status for the header: saving while any is, else the latest error.
   const saves = [settingsSave, boardsSave, integrationsSave];
@@ -289,6 +323,9 @@ export function useSettingsDraft(
     setIntegrations(change);
     keepFeeds(savedIntegrations.current);
   };
+  useEffect(() => {
+    takeIn.current = adoptIntegrations;
+  });
   const removeIntegration = async (id: string, label: string) => {
     const ok = await confirm({
       title: `Remove ${label}?`,

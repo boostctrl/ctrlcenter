@@ -94,6 +94,11 @@ export const integrationSchema = z.object({
 });
 export type Integration = z.infer<typeof integrationSchema>;
 
+// As an admin's page has it: placeholders for the stored credentials, and which
+// ones those stand for (lib/config/key-marks.ts), by the credential.
+export type KeyMarks = { password?: string; apiKey?: string; webhook?: string };
+export type MarkedIntegration = Integration & { marks?: KeyMarks };
+
 // Whether an integration's type takes inbound webhooks, and which route it
 // posts to.
 export const webhookServiceOf = (i: Pick<Integration, "type">): WebhookService | null =>
@@ -168,5 +173,9 @@ export const integrationsUpdateSchema = z
     });
   });
 
-// The patch form (#396): see widgetInstancesPatchSchema.
-export const integrationsPatchSchema = listPatchOf(wholeOf(integrationSchema));
+// The patch form (#396): see widgetInstancesPatchSchema. `was` (#1529) has the
+// ones in `upsert` as the admin's page had them when their editors opened, so
+// each keeps what was changed elsewhere since. They're only compared with.
+export const integrationsPatchSchema = listPatchOf(wholeOf(integrationSchema)).extend({
+  was: z.array(z.looseObject({ id: integrationId })).max(MAX_INTEGRATIONS).optional(),
+});

@@ -4,7 +4,7 @@ import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SECRET_PLACEHOLDER, configSchema, integrationSchema, type AppItem, type Integration } from "@/lib/schema";
+import { SECRET_PLACEHOLDER, configSchema, integrationSchema, type AppItem, type Integration, type MarkedIntegration } from "@/lib/schema";
 import { INTEGRATIONS_FULL, MAX_INTEGRATIONS } from "@/lib/schema/integrations";
 
 vi.mock("@/components/PrefsProvider", async (original) => ({
@@ -320,7 +320,7 @@ describe("Integrations: configuring (#586)", () => {
     await user.click(within(editorOf("Configure NAS")).getByRole("button", { name: "Save now" }));
     await waitFor(() => expect(saves).toHaveLength(1), { timeout: 2000 });
     // Only this integration goes out, with the key that was typed.
-    expect(saves[0]).toEqual({ upsert: [expect.objectContaining({ id: "nas", apiKey: "new-key" })] });
+    expect(saves[0]).toEqual({ upsert: [expect.objectContaining({ id: "nas", apiKey: "new-key" })], was: [expect.objectContaining({ id: "nas", apiKey: SECRET_PLACEHOLDER })] });
     await user.clear(key);
     await waitFor(() => expect(saves).toHaveLength(2), { timeout: 2000 });
     expect(saves[1].upsert![0].apiKey).toBe(SECRET_PLACEHOLDER);
@@ -1182,6 +1182,113 @@ describe("Integrations: configuring (#586)", () => {
   });
 });
 
+// #1529. The service is asked about a key as ever; these are the save's answers.
+describe("Integrations: one changed elsewhere while its editor is open", () => {
+  const marked = (over: Partial<MarkedIntegration>, mark = "a"): MarkedIntegration => ({ ...nas, ...over, marks: { apiKey: mark } });
+  let respond: (body: { upsert: MarkedIntegration[]; was: MarkedIntegration[] }) => Response;
+  // Kept as the server would, a key by its placeholder.
+  const keep = (over: Partial<MarkedIntegration> = {}, mark = "a") => (body: { upsert: MarkedIntegration[] }) => Response.json({ ok: true, now: [marked({ ...body.upsert[0], apiKey: body.upsert[0].apiKey && SECRET_PLACEHOLDER, ...over }, mark)] });
+  const open = async () => {
+    const user = userEvent.setup();
+    mount([sonarr, marked({})]);
+    const fetched = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const res = await fetched(url, init);
+      return url === "/api/integrations" ? respond(JSON.parse(String(init?.body))) : url === "/api/monitor/test" ? Response.json({ ok: true }) : res;
+    });
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    return { user, editor: editorOf("Configure NAS") };
+  };
+  const field = (editor: HTMLElement, label: string | RegExp) => within(editor).getByLabelText<HTMLInputElement>(label);
+  const save = (user: ReturnType<typeof userEvent.setup>, editor: HTMLElement) => user.click(within(editor).getByRole("button", { name: "Save now" }));
+  const sent = () => saves as { upsert: MarkedIntegration[]; was: MarkedIntegration[] }[];
+
+  it("takes in what was changed there with a save, and sends a key typed here once", async () => {
+    respond = keep({ url: "https://nas.example" }, "b");
+    const { user, editor } = await open();
+    await user.type(field(editor, /^API key/), "new-key");
+    await save(user, editor);
+    await within(editor).findByText("Saved. This was changed elsewhere too, and that change is here now");
+    expect(editor.querySelector<HTMLInputElement>('[data-field="address"]')!.value).toBe("https://nas.example");
+    respond = keep({}, "b");
+    await user.type(field(editor, "Name"), " box");
+    await waitFor(() => expect(saves).toHaveLength(2), { timeout: 2000 });
+    expect(sent()[1]).toMatchObject({ upsert: [{ name: "NAS box", url: "https://nas.example", apiKey: SECRET_PLACEHOLDER }], was: [{ name: "NAS", url: "https://nas.example", marks: { apiKey: "b" } }] });
+    expect(JSON.stringify(sent()[1])).not.toContain("new-key");
+  });
+
+  it("says a key was changed there and here, and no more of either", async () => {
+    const theirs = marked({ name: "Storage" }, "b");
+    respond = () => Response.json({ error: "Changed elsewhere", changed: ["signIn"], now: theirs }, { status: 409 });
+    const { user, editor } = await open();
+    await user.type(field(editor, /^API key/), "new-key");
+    await save(user, editor);
+    const alert = await within(editor).findByRole("alert");
+    expect(alert.textContent).toBe("Storage was changed elsewhere meanwhile, and both changes can't be kept. Yours isn't saved yet.Sign-inNewer:No user · a new key, saved thereYours:No user · the key typed here");
+    respond = keep({ name: "Storage" }, "c");
+    await user.click(within(editor).getByRole("button", { name: "Keep mine" }));
+    await waitFor(() => expect(saves).toHaveLength(2));
+    expect(sent()[1]).toMatchObject({ upsert: [{ name: "Storage", apiKey: "new-key" }], was: [{ name: "Storage", apiKey: SECRET_PLACEHOLDER, marks: { apiKey: "b" } }] });
+    await within(editor).findByText("Saved");
+    expect(cards()).toContain("Storage");
+  });
+
+  it("asks once about a key the service refused, saved anyway", async () => {
+    respond = () => Response.json({ error: "Changed elsewhere", changed: ["signIn"], now: marked({}, "b") }, { status: 409 });
+    const { user, editor } = await open();
+    const fetched = globalThis.fetch;
+    const checks: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url !== "/api/monitor/test") return fetched(url, init);
+      checks.push(url);
+      return Response.json({ ok: false, error: "Sign-in refused" });
+    });
+    await user.type(field(editor, /^API key/), "new-key");
+    await save(user, editor);
+    await user.click(await within(editor).findByRole("button", { name: "Save it anyway" }));
+    respond = keep({}, "c");
+    await user.click(await within(editor).findByRole("button", { name: "Keep mine" }));
+    await within(editor).findByText("Saved");
+    expect([checks.length, sent().at(-1)?.upsert[0].apiKey]).toEqual([1, "new-key"]);
+    expect(within(editor).queryByRole("alert")).toBeNull();
+  });
+
+  it("goes back to the key there when that's shown", async () => {
+    respond = () => Response.json({ error: "Changed elsewhere", changed: ["signIn"], now: marked({}, "b") }, { status: 409 });
+    const { user, editor } = await open();
+    await user.type(field(editor, /^API key/), "new-key");
+    await save(user, editor);
+    await user.click(await within(editor).findByRole("button", { name: "Show the newer one" }));
+    expect([field(editor, /^API key/).value, field(editor, /^API key/).placeholder]).toEqual(["", "Stored. Type to replace it"]);
+    await user.click(editor.querySelector("[data-editor-leave]")!);
+    expect(saves).toHaveLength(1);
+  });
+
+  it("offers to add one that was deleted again, and says its key is gone", async () => {
+    respond = () => Response.json({ error: "Not found" }, { status: 404 });
+    const { user, editor } = await open();
+    await user.type(field(editor, "Name"), " box");
+    const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
+    expect(alert.textContent).toBe("NAS was deleted elsewhere meanwhile, so your change isn't saved. Its key went with it: once it's added again, type that in.");
+    respond = (body) => Response.json({ ok: true, now: [{ ...body.upsert[0], marks: {} }] });
+    await user.click(within(editor).getByRole("button", { name: "Add it again" }));
+    await within(editor).findByText("Saved");
+    expect(sent()[1]).toMatchObject({ upsert: [{ id: "nas", name: "NAS box", url: "https://nas.lan", apiKey: "" }], was: [] });
+    // Nothing's stored any more, and the field says so.
+    expect(field(editor, /^API key/).placeholder).toBe("");
+    expect(cards()).toContain("NAS box");
+  });
+
+  it("takes its card away when it's left deleted", async () => {
+    respond = () => Response.json({ error: "Not found" }, { status: 404 });
+    const { user, editor } = await open();
+    await user.type(field(editor, "Name"), " box");
+    await user.click(await within(editor).findByRole("button", { name: "Leave it deleted" }, { timeout: 2000 }));
+    expect(cards()).toEqual(["Sonarr 4K"]);
+    expect(saves).toHaveLength(1);
+  });
+});
+
 describe("Integrations: connecting (#586)", () => {
   it("opens a new service's editor at the end of the grid, with the suggested service chosen", async () => {
     const user = userEvent.setup();
@@ -1202,7 +1309,7 @@ describe("Integrations: connecting (#586)", () => {
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
     await screen.findByText("Portainer connected");
     // Its id is its type's while that is free.
-    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", type: "portainer", url: "https://portainer.lan:9443", apiKey: "ptr_123" })] }]);
+    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", type: "portainer", url: "https://portainer.lan:9443", apiKey: "ptr_123" })], was: [] }]);
     expect(cards()).toEqual(["NAS", "Portainer", "Sonarr 4K"]);
   });
 
@@ -1433,7 +1540,7 @@ describe("Integrations: connecting a service found on a server (#543)", () => {
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
     await screen.findByText("Radarr connected");
     expect(probes.at(-1)).toMatchObject({ service: "radarr", url: "http://docker.lan:7878", apiKey: "rad_123" });
-    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "radarr", type: "radarr", url: "http://docker.lan:7878" })] }]);
+    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "radarr", type: "radarr", url: "http://docker.lan:7878" })], was: [] }]);
   });
 
   // #658: the check refusing says nothing of the service.
@@ -1563,7 +1670,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     expect(screen.queryByText("Portainer connected")).toBeNull();
     // Not asked again: the admin has answered for it.
     expect(checks).toHaveLength(1);
-    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", apiKey: "typo" })] }]);
+    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", apiKey: "typo" })], was: [] }]);
     expect(screen.queryByRole("region", { name: "Connect a service" })).toBeNull();
   });
 
@@ -1645,7 +1752,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
     await screen.findByText("Portainer connected");
     expect(checks).toHaveLength(3);
-    expect(saves).toEqual([{ upsert: [expect.objectContaining({ apiKey: "newkey" })] }]);
+    expect(saves).toEqual([{ upsert: [expect.objectContaining({ apiKey: "newkey" })], was: [] }]);
   });
 
   // #651's review and second try-out: typed over during a slow Test
@@ -1763,7 +1870,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
     await screen.findByText("Portainer connected");
     expect(checks.map((c) => c.apiKey)).toEqual(["typo", "ptr_123"]);
-    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", apiKey: "ptr_123" })] }]);
+    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", apiKey: "ptr_123" })], was: [] }]);
   });
 
   it("adds one whose service can't be reached, and says it can't be", async () => {
