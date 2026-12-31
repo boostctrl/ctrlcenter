@@ -138,7 +138,7 @@ const SETTINGS: Row[] = [
   ["Go back to an earlier version", "backup", "Earlier versions", "undo revert roll back rollback history copies restore previous config yesterday mistake"],
   ["Bring in from another dashboard", "backup", "Bring in from another dashboard", "import migrate move from homepage dashy homer heimdall flame uptime kuma browser bookmarks"],
   ["Your password", "account", null, "change password"],
-  ["Two-factor authentication", "account", null, "2fa totp authenticator app codes"],
+  ["Two-factor authentication", "account", null, "2fa totp authenticator app recovery codes backup codes"],
   ["Passkeys", "account", null, "webauthn fingerprint face security key"],
   ["Your API tokens", "account", null, "personal access token script"],
 ];

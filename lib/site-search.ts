@@ -72,6 +72,15 @@ export const DASHBOARD_PLACE: SearchPlace = {
   asked: ["start board", "own board", "personal board", "my own board"],
 };
 
+// How they sign in, for a member: an admin's search has each of these by name
+// (lib/admin-search.ts), and theirs found none of them.
+export const SIGN_IN_PLACE: SearchPlace = {
+  id: "your-sign-in",
+  name: "Your password and sign-in",
+  href: "/account?section=sign-in",
+  words: "change my password two-factor two factor authentication authenticator app 2fa totp recovery backup codes passkeys sign in",
+};
+
 // Status, by what people look for when something doesn't work: "wifi" and
 // "down" were offered a search of the web alone. By the whole of one, as
 // "down" is the start of "downloads".

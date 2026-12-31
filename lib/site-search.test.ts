@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DASHBOARD_PLACE, PREFERENCES_PLACE, STATUS_PLACE, lookPlace, siteSearch, type SearchIndex } from "./site-search";
+import { DASHBOARD_PLACE, PREFERENCES_PLACE, SIGN_IN_PLACE, STATUS_PLACE, lookPlace, siteSearch, type SearchIndex } from "./site-search";
 import { ownTargets } from "./admin-search";
 
 // The site bar's search (#640).
@@ -97,6 +97,12 @@ describe("siteSearch", () => {
   });
 
   // #937: none of these found the theme builder.
+  it("finds where a member signs in, by what's done there", () => {
+    const go = (q: string) => siteSearch(q, { ...index, pages: [...index.pages, SIGN_IN_PLACE] }).find((g) => g.name === "Go to")?.results.find((r) => r.id === "page:your-sign-in")?.href;
+    for (const q of ["recovery codes", "password", "change password", "two-factor", "two factor", "two-factor authentication", "authenticator app", "change my password", "backup codes", "sign in", "2fa", "passkeys"]) expect(go(q), q).toBe("/account?section=sign-in");
+    expect(go("weather")).toBeUndefined();
+  });
+
   it("finds your look by what it's called, and by a palette's name", () => {
     const go = (q: string, all = true) =>
       siteSearch(q, { ...index, pages: [...index.pages, lookPlace(all)] })

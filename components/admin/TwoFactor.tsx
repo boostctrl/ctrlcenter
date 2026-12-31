@@ -10,6 +10,7 @@ import { useFocusTrap } from "./useFocusTrap";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
 import { BACKDROP, onBackdrop } from "@/components/backdrop";
+import { useSignedInAs } from "@/components/PrefsProvider";
 
 // The admin Security section's two-factor card (#198). Opt-in TOTP: enroll by
 // scanning a QR (or entering the secret) and confirming a code, which then
@@ -51,6 +52,8 @@ export default function TwoFactor({
   // known.
   codesLeft?: number;
 }) {
+  // Named in the codes' file: two people's looked alike.
+  const signedIn = useSignedInAs();
   const [step, setStep] = useState<Step | null>(null);
   const [setup, setSetup] = useState<SetupData | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
@@ -130,7 +133,7 @@ export default function TwoFactor({
     }
   }
   function downloadCodes() {
-    downloadText(`ctrlcenter-recovery-codes-${window.location.hostname}.txt`, codesText());
+    downloadText(`ctrlcenter-recovery-codes-${signedIn ? `${signedIn.id}-` : ""}${window.location.hostname}.txt`, codesText());
     setCodesSaved({ ok: true, text: "Downloaded as a text file. Keep it somewhere safe." });
   }
 
