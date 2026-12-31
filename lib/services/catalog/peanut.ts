@@ -1,15 +1,17 @@
 // PeaNUT: what Network UPS Tools (NUT) says of each UPS, through its web page's
 // API, with that page's sign-in unless it's turned off. Of several, the
-// emptiest battery, the heaviest load and the one that would run out first. A
-// UPS's status is several words ("OB DISCHRG LB"): on battery, low, a battery
-// to replace. One it can't read stays in the list with a status that says so,
-// and none of the figures.
+// emptiest battery, the heaviest load and the one that would run out first, in
+// a cut of those on battery. A UPS's status is several words ("OB DISCHRG LB"):
+// on battery, low, a battery to replace. One it can't read stays in the list
+// with a status that says so, and none of the figures.
 import { defineLite, type LiteDefinitionInput } from "./schema";
 
 type Rule = NonNullable<LiteDefinitionInput["health"]>[number];
 type Field = LiteDefinitionInput["fields"][number];
 
 const NAMES = ["{peanut.device_id}", "{device.model}"];
+const ON_BATTERY = '["ups.status"] has "OB"';
+const LOW = '["ups.status"] has "LB"';
 // What a figure reads, but for a UPS that's switched off, whose battery and time
 // are at 0, or that doesn't answer.
 const FIGURE = {
@@ -18,6 +20,7 @@ const FIGURE = {
     { where: '["ups.status"] has "OFF"', says: "Switched off" },
     { where: '["ups.status"] == "Device Unreachable"', says: "It doesn't answer" },
   ],
+  among: { where: ON_BATTERY, is: "on battery" },
 } satisfies Partial<Field>;
 // What a rule reads and names each by, and where each says how its battery is.
 const UPS = { from: "devices", path: "$[*]", reduce: "count", names: NAMES } satisfies Partial<Rule>;
@@ -64,25 +67,39 @@ export const peanut = defineLite({
   health: [
     {
       ...UPS,
-      where: '["ups.status"] has "OB"',
+      where: ON_BATTERY,
       test: "> 0",
       says: "{n} {UPS is|UPSes are} on battery",
       well: "No UPS is on battery",
       any: "a UPS is on battery",
       pressing: true,
       outage: true,
-      each: { as: "On battery power", one: "{name} is on battery", ...BATTERY },
+      each: {
+        as: "On battery power",
+        short: "On battery",
+        one: "{name} is on battery",
+        ...BATTERY,
+        // Never that the power is out: a UPS that tests itself reads the same.
+        wall: { all: "On battery power", some: "{n} of {all} UPSes {is|are} on battery power", worse: { where: LOW, says: "nearly empty" }, full: "Battery", left: "Battery time" },
+      },
     },
     {
       ...UPS,
-      where: '["ups.status"] has "LB"',
+      where: LOW,
       test: "> 0",
       says: "{n} UPS {battery is|batteries are} nearly empty",
       well: "No UPS battery is nearly empty",
       any: "a UPS's battery is nearly empty",
       pressing: true,
       outage: true,
-      each: { as: "Battery nearly empty", one: "{name} is nearly empty", ...BATTERY },
+      each: {
+        as: "Battery nearly empty",
+        short: "Nearly empty",
+        one: "{name} is nearly empty",
+        ...BATTERY,
+        // Once the power's back, and so not how long it has.
+        wall: { all: "UPS {battery|batteries} nearly empty", some: "{n} of {all} UPS batteries {is|are} nearly empty", but: ON_BATTERY },
+      },
     },
     {
       ...UPS,

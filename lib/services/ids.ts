@@ -47,6 +47,10 @@ export { LITE_IDS, type LiteServiceId };
 // any other type's members see its public view.
 export const PLAYING_IDS: readonly ServiceId[] = ["plex", "jellyfin", "tautulli", ...LITE_IDS.filter((id) => LITE_CATALOG[id].playing)];
 
+// The kinds whose card has a power cut said under a wall screen's clock
+// (#1419).
+export const CUT_IDS: readonly ServiceId[] = LITE_IDS.filter((id) => LITE_CATALOG[id].health.some((h) => h.each?.wall));
+
 // The kinds whose card can be a list (#1232): what's playing, what's coming
 // up, or the machines, disks and containers its page lists.
 export const LISTING_IDS: readonly ServiceId[] = [...PLAYING_IDS, "sonarr", "radarr", "proxmox", "unraid", "docker", "portainer"];

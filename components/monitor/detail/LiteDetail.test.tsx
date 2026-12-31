@@ -106,6 +106,10 @@ describe("LiteDetail", () => {
     };
     expect(said(ups("rack", "OL CHRG", 40, 8, 840), ups("office", "OL", 100, 12, 2_940)).all).toEqual(["Battery40%Emptiest: rack, charging", "Load12%Most loaded: office", "Battery time14mShortest: rack"]);
     expect(said(ups("rack", "OL CHRG", 40, 8, 840)).all).toEqual(["Battery40%Charging", "Load8%", "Battery time14m"]);
+    // In a cut, of those on battery.
+    expect(said(ups("rack", "OB DISCHRG", 82, 8, 1_620), ups("office", "OL CHRG", 46, 30, 1_080)).all).toEqual(["Battery82%On battery: rack", "Load8%On battery: rack", "Battery time27mOn battery: rack"]);
+    expect(said(ups("rack", "OB", 82, 8, 1_620), ups("office", "OL", 46, 30, 1_080), ups("attic", "OB", 60, 5, 3_000)).all).toEqual(["Battery60%Emptiest on battery: attic", "Load8%Most loaded on battery: rack", "Battery time27mShortest on battery: rack"]);
+    expect(said(ups("rack", "OB", 82, 8, 1_620), ups("attic", "OB", 60, 5, 3_000)).all[0]).toBe("Battery60%Emptiest: attic");
     const off = said(ups("rack", "OFF", 0, 0, 0));
     expect(off.all).toEqual(["Battery—Switched off", "Load—Switched off", "Battery time—Switched off"]);
     expect(off.health).toEqual(expect.arrayContaining(["1 UPS is switched offWorth a lookrack"]));

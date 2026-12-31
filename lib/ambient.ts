@@ -162,8 +162,9 @@ export function ambientPlan(
   // `status`: the checked apps a visitor sees, none with checks off.
   // `media`: who the Media page's cards are for (#1202). `holidays`: whether
   // a country is chosen for them (#1229). `counts`: whether a visitor has
-  // what a service's tile takes to see (#1183).
-  site: { weather: boolean; status: readonly Pick<AppItem, "id" | "group" | "tags">[]; media?: MediaCardAudiences; holidays?: boolean; counts?: boolean },
+  // what a service's tile takes to see (#1183). `cuts`: the integrations whose
+  // tile has a power cut said under the clock (#1419).
+  site: { weather: boolean; status: readonly Pick<AppItem, "id" | "group" | "tags">[]; media?: MediaCardAudiences; holidays?: boolean; counts?: boolean; cuts?: readonly string[] },
   // Each integration's name by its id: a tile goes by its service's
   // ("Sonarr 4K"), as it does on the view, not by "Integration" (#892).
   integrations: Readonly<Record<string, string>> = {}
@@ -224,6 +225,8 @@ export function ambientPlan(
       plan.shows.push({ id: r.id, label, how: beside ? `The clock, large, with ${beside} beside it.` : "The clock and the date, large." });
     } else if (w.type === "sky" && w.parts.includes("holidays") && w.parts.length > 1 && holidaysSaid) {
       plan.shows.push({ id: r.id, label, how: "Sunrise and sunset and the moon, large, in a panel of their own, with the holidays while the board's calendar has none coming up." });
+    } else if (w.type === "integration" && site.cuts?.includes(w.integration)) {
+      plan.shows.push({ id: r.id, label, how: "Its headline as a large number, and a power cut in red under the clock." });
     } else plan.shows.push({ id: r.id, label, how: form.draws });
   }
   plan.clockUnsaid = !plan.shows.some((s) => ["clock", "headerCard"].includes(byId.get(s.id)!.type));

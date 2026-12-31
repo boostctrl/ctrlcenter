@@ -36,7 +36,7 @@ import type { DayLine } from "../monitor-history";
 // look. `value` is null when the service didn't say (an optional request
 // that failed, a field it doesn't report). `share` is the headline field's
 // proportion, 0 to 1, when it is a percentage: the tile's ring.
-export type LiteFound = { rule: number; text: string; names?: string; found?: string[]; known?: string[]; own?: true; warn?: true; alerts?: false; level?: number; pressing?: true; outage?: true; one?: string; figures?: string[]; as?: string };
+export type LiteFound = { rule: number; text: string; names?: string; found?: string[]; known?: string[]; own?: true; warn?: true; alerts?: false; level?: number; pressing?: true; outage?: true; one?: string; figures?: string[]; as?: string; short?: string; wall?: string };
 export type LiteSnapshot = {
   // `one`: the label for one of it, where that differs; `of`, the field
   // it's a part of (the definition's). `note`: what's said where there's none
@@ -64,6 +64,8 @@ export type LiteSnapshot = {
   // `one`, `figures` and `as`, for an alert alone (the definition's `each`):
   // the sentence for one alone by its name, what each says of itself, beside
   // `found` and "" for one that says nothing, and what its report calls it.
+  // `short`: what stands before its names on a card, where there's little room.
+  // `wall`: what a wall screen says of an outage, with no name in it.
   // `alerts: false`: shown, and never sent (#1081).
   trouble: LiteFound[];
   // What a rule found that's no problem (the definition's `news`): a
@@ -355,14 +357,15 @@ function readFound(rule: Measure & { test?: string }, replies: Record<string, un
   return found;
 }
 
-// The one of several things a figure is of (a field's `whose`, `state` and
-// `unless`), and its value: the emptiest UPS's charge, of those that say one.
+// The one of several things a figure is of (a field's `whose`, `state`,
+// `unless` and `among`), and its value: the emptiest UPS's charge, of those
+// that say one.
 // `note`: what's said where none of them counts.
 type Field = LiteDefinition["fields"][number];
-const isOfAThing = (f: Field) => (f.whose ?? f.state ?? f.unless) !== undefined;
+const so = (where: string | string[] | undefined, thing: unknown) => (testsOf({ where }) ?? []).every((t) => passes(t, thing));
+const isOfAThing = (f: Field) => (f.whose ?? f.state ?? f.unless ?? f.among) !== undefined;
 function readThing(f: Field, replies: Record<string, unknown>): { value?: unknown; whose?: { name: string; most: string }; state?: string; note?: string } {
   if (!answered(f, replies)) return {};
-  const so = (where: string | string[], thing: unknown) => (testsOf({ where }) ?? []).every((t) => passes(t, thing));
   for (const path of [f.path ?? []].flat()) {
     const steps = parseLitePath(path);
     if ("error" in steps) continue;
@@ -373,21 +376,45 @@ function readThing(f: Field, replies: Record<string, unknown>): { value?: unknow
       const state = stateOf(things[0]);
       return { value: readPath(things[0], steps.slice(-1))[0], ...(state ? { state } : {}) };
     }
-    const why = things.map((t) => f.unless?.find((u) => so(u.where, t))?.says);
-    const said = things.flatMap((thing, i) => {
+    const some = f.among ? things.filter((t) => so(f.among!.where, t)) : [];
+    const those = some.length > 0 ? some : things;
+    const why = those.map((t) => f.unless?.find((u) => so(u.where, t))?.says);
+    const said = those.flatMap((thing, i) => {
       const n = why[i] === undefined ? asNumber(readPath(thing, steps.slice(-1))[0]) : null;
       return n === null ? [] : [{ thing, n }];
     });
     if (said.length === 0) return why.every((w) => w !== undefined) ? { note: why[0] } : {};
     const most = said.reduce((a, b) => ((f.reduce === "max" ? b.n > a.n : b.n < a.n) ? b : a));
     const state = stateOf(most.thing);
+    // Of some of them, that's said of it: it may not be the emptiest of all.
+    const of = (every: string) => (those.length === things.length ? every : those.length === 1 ? f.among!.is.charAt(0).toUpperCase() + f.among!.is.slice(1) : `${every} ${f.among!.is}`);
     return {
       value: most.n,
-      ...(f.whose && things.length > 1 ? { whose: { name: nameOf([f.whose.names].flat(), partOf(most.thing)) ?? "", most: f.whose.most } } : {}),
+      ...(f.whose && things.length > 1 ? { whose: { name: nameOf([f.whose.names].flat(), partOf(most.thing)) ?? "", most: of(f.whose.most) } } : {}),
       ...(state ? { state } : {}),
     };
   }
   return {};
+}
+
+// What a wall screen says of an outage (a rule's `each.wall`): "1 of 3 UPSes is
+// on battery power: 62% full, about 14 minutes left", in the figures the card
+// has. Nothing where another rule's line says it of all of them.
+type Health = LiteDefinition["health"][number];
+function wallWords(rule: Health, replies: Record<string, unknown>, fields: LiteSnapshot["fields"]): string | undefined {
+  const wall = rule.each?.wall;
+  if (!wall) return undefined;
+  const all = [rule.path ?? []].flat().map((path) => {
+    const steps = parseLitePath(path);
+    return "error" in steps ? [] : readPath(replies[rule.from], steps);
+  }).find((things) => things.length > 0) ?? [];
+  const those = all.filter((t) => so(rule.where, t) && !(wall.but && so(wall.but, t)));
+  if (those.length === 0) return undefined;
+  const lead = sayRule(those.length === all.length ? wall.all : wall.some.replace("{all}", grouped.format(all.length)), those.length);
+  const figure = (label: string | undefined) => fields.find((f) => f.label === label)?.number;
+  const worse = wall.worse && those.some((t) => so(wall.worse!.where, t)) ? wall.worse.says : "";
+  const said = [worse, batteryWords(figure(wall.full), figure(wall.left))].filter(Boolean).join(", ");
+  return said ? `${lead}: ${said}` : lead;
 }
 
 // Fold the replies (by request name; undefined for an optional one that
@@ -446,6 +473,7 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
     const listed = names !== undefined && names !== "" && found.length <= FOUND_MAX;
     const { each } = rule;
     const figures = each ? readFound(rule, replies, (part) => batteryWords(part(each.full), part(each.left))) : [];
+    const wall = wallWords(rule, replies, fields);
     (rule.news ? news : trouble).push({
       rule: index,
       text: sayRule(rule.says, n !== null ? grouped.format(n) : String(value)),
@@ -457,7 +485,8 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
       ...(rule.alerts ? {} : { alerts: false as const }),
       ...(rule.pressing ? { pressing: true as const } : {}),
       ...(rule.outage ? { outage: true as const } : {}),
-      ...(each ? { as: each.as } : {}),
+      ...(each ? { as: each.as, short: each.short } : {}),
+      ...(wall ? { wall } : {}),
       ...(each && found.length === 1 && found[0] ? { one: each.one.replace("{name}", () => found[0]) } : {}),
       ...(figures.some(Boolean) && figures.length <= FOUND_MAX ? { figures } : {}),
       ...(rule.reduce === "count" && n !== null ? { level: n } : {}),

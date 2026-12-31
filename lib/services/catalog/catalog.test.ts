@@ -6,7 +6,7 @@ import { liteDefinitionSchema, sayRule, sayWell } from "./schema";
 import { mapLiteSnapshot } from "../lite";
 import { parseLitePath, parseTest } from "../lite-path";
 import { parseSelector } from "../prometheus";
-import { SERVICE_IDS, SERVICE_META, serviceOfImage, FULL_SERVICE_IDS, type LiteServiceId } from "../ids";
+import { CUT_IDS, SERVICE_IDS, SERVICE_META, serviceOfImage, FULL_SERVICE_IDS, type LiteServiceId } from "../ids";
 import { MAX_INTEGRATIONS } from "../../schema/integrations";
 import { MAX_IMPORT_INTEGRATIONS } from "../../import/types";
 
@@ -81,6 +81,7 @@ describe("the catalogue of lite integrations", () => {
     );
     // The others' that can't wait stay as they are.
     expect(LITE_IDS.filter((id) => LITE_CATALOG[id].health.some((h) => h.outage))).toEqual(["peanut"]);
+    expect(CUT_IDS).toEqual(["peanut"]);
     expect(LITE_CATALOG.peanut.health.map(sayWell)).toEqual(["No UPS is on battery", "No UPS battery is nearly empty", "Every UPS answers", "No UPS is switched off", "No UPS needs a new battery"]);
   });
 
@@ -191,6 +192,8 @@ describe("the catalogue of lite integrations", () => {
     expect(liteDefinitionSchema.safeParse(LITE_CATALOG.peanut).success).toBe(true);
     expect(liteDefinitionSchema.safeParse({ ...LITE_CATALOG.peanut, fields: [{ ...battery, reduce: "sum" }, ...others] }).success).toBe(false);
     expect(liteDefinitionSchema.safeParse({ ...LITE_CATALOG.peanut, fields: [{ ...battery, path: "$[*]" }, ...others] }).success).toBe(false);
+    // Nor of some of them, where it's of one thing alone.
+    expect(liteDefinitionSchema.safeParse({ ...LITE_CATALOG.peanut, fields: [{ label: "Battery", from: "devices", path: '$[0]["battery.charge"]', among: battery.among }, ...others] }).success).toBe(false);
   });
 
   it("is listed in README, all of it and in order", () => {

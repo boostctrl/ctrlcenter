@@ -671,8 +671,9 @@ export function Boards() {
         </P>
         <P>
           A power cut is said in red under the clock too, on a board with a
-          card of the PeaNUT that reads the UPS, and says no more than that
-          card does. It waits for neither a turn nor a hold.
+          card of the PeaNUT that reads the UPS: that it&apos;s on battery
+          power, how full the battery is and how long that would last, and
+          never a UPS&apos;s name. It waits for neither a turn nor a hold.
         </P>
         <P>
           The clock is on the screen at once, and on a tablet on its side

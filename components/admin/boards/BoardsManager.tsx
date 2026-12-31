@@ -20,7 +20,7 @@ import { isMediaCard, mediaCardAudiences, mediaKinds } from "@/lib/media-access"
 import { othersOf } from "@/lib/permissions";
 import { boardOpeners } from "@/lib/visibility";
 import { instanceLabels, shownFirst } from "@/lib/widgets/labels";
-import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
+import { CUT_IDS, SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
 import { EmptyState } from "@/components/kit/states";
 import Icon from "@/components/Icon";
 import { focusLost, handFocus } from "@/components/handFocus";
@@ -402,6 +402,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
             media: mediaCards,
             holidays: d.settings.calendarPage.holidays !== "",
             counts: permissions?.everyone.includes("counts"),
+            cuts: d.integrations.filter((i) => CUT_IDS.includes(i.type)).map((i) => i.id),
           },
           // A tile by its service's name, as the view has it.
           labels

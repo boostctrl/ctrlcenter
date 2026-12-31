@@ -156,10 +156,15 @@ const names = z.union([nameParts, z.array(nameParts).min(1).max(3)]);
 //            "Scanning now". An admin's alone, as the name is.
 //   unless — those whose figure is none, and what's said where that's all of
 //            them: a UPS that's switched off isn't one whose battery is at 0%
+//   among  — those it's of alone while there are any, and what they are: with
+//            one UPS on battery, the least of the others' says nothing of the
+//            cut. Whose it is then says so: "On battery: rack", or of several
+//            "Emptiest on battery: rack"
 const thing = {
   whose: z.object({ names, most: z.string().min(1).max(16) }).optional(),
   state: z.array(z.object({ where, says: z.string().min(1).max(24) })).min(1).max(3).optional(),
   unless: z.array(z.object({ where: whereTest, says: z.string().min(1).max(24) })).min(1).max(3).optional(),
+  among: z.object({ where: whereTest, is: z.string().min(1).max(16) }).optional(),
 };
 
 const field = z.object({
@@ -232,7 +237,21 @@ const field = z.object({
 // sentence for one alone, by its name; `full` and `left` are the keys in it of
 // how full it is, as a percentage, and how long it has, in seconds, each left
 // out where it doesn't say. `as`: what a report calls it in place of "Warning".
-const each = z.object({ as: z.string().min(1).max(30), one: z.string().regex(/^\{name\} \S/), full: z.string().min(1), left: z.string().min(1) });
+// `short`: what stands before their names on a card, where its whole sentence
+// and those don't fit on a line: "On battery: rack, office". `wall`: what a
+// wall screen says of it, for a guest and with no name: `all` while it's so of
+// every one, else `some`, and beside either how the worst of them is
+// (`worse`), then how full and how long, by the labels of the card's own
+// figures. `but`: those another rule's line has said.
+const wall = z.object({
+  all: z.string().min(1).max(40),
+  some: z.string().min(1).max(60),
+  worse: z.object({ where: whereTest, says: z.string().min(1).max(24) }).optional(),
+  but: whereTest.optional(),
+  full: z.string().optional(),
+  left: z.string().optional(),
+});
+const each = z.object({ as: z.string().min(1).max(30), short: z.string().min(1).max(14), wall: wall.optional(), one: z.string().regex(/^\{name\} \S/), full: z.string().min(1), left: z.string().min(1) });
 const which = z.object({ from: z.string().min(1), path: jsonPath, where: where.optional(), names });
 const health = z.object({
   ...measure,
@@ -471,12 +490,18 @@ export const liteDefinitionSchema = z
         ctx.addIssue({ code: "custom", message: `no other field labelled "${f.given}"`, path: ["fields", i, "given"] });
       }
       const ofMany = f.reduce === "min" || f.reduce === "max";
-      const ofOne = f.reduce === undefined && (f.whose ?? f.unless) === undefined;
-      if ((f.whose ?? f.state ?? f.unless) !== undefined && (!(ofMany || ofOne) || (f.where ?? f.rate ?? f.per ?? f.complement) !== undefined || ![f.path ?? []].flat().every(endsInName))) {
+      const ofOne = f.reduce === undefined && (f.whose ?? f.unless ?? f.among) === undefined;
+      if ((f.whose ?? f.state ?? f.unless ?? f.among) !== undefined && (!(ofMany || ofOne) || (f.where ?? f.rate ?? f.per ?? f.complement) !== undefined || ![f.path ?? []].flat().every(endsInName))) {
         ctx.addIssue({ code: "custom", message: "what's said of the one a figure is of takes the least or the most, or the only one, of what's at a path that ends in a name", path: ["fields", i] });
       }
     });
     d.health.forEach((h, i) => check(h.from, ["health", i, "from"]));
+    d.health.forEach((h, i) => {
+      for (const label of [h.each?.wall?.full, h.each?.wall?.left]) {
+        if (label !== undefined && !d.fields.some((f) => f.label === label)) ctx.addIssue({ code: "custom", message: `no field labelled "${label}"`, path: ["health", i, "each", "wall"] });
+      }
+      if (h.each?.wall && (h.reduce !== "count" || h.path === undefined || !h.outage)) ctx.addIssue({ code: "custom", message: "a wall's words are for an outage that counts things at a path", path: ["health", i, "each", "wall"] });
+    });
     d.noted.forEach((h, i) => check(h.from, ["noted", i, "from"]));
     [...d.health, ...d.noted].forEach((h) => h.which && check(h.which.from, ["which", "from"]));
     if (d.listed) check(d.listed.from, ["listed", "from"]);

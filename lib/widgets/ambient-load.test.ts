@@ -496,13 +496,13 @@ describe("loadAmbient", () => {
 
     answers(ups("ups-cellar", "OB DISCHRG", 62, 860));
     const seen = await read([card("public"), card("public", "again")]);
-    expect(seen.outages).toEqual(["1 UPS is on battery: 62% full, about 14 minutes left"]);
+    expect(seen.outages).toEqual(["On battery power: 62% full, about 14 minutes left"]);
     expect(JSON.stringify(seen)).not.toContain("cellar");
     // Its number is as it was, and carries nothing of it besides.
     expect(seen.panels).toEqual([{ kind: "numbers", id: "ambient.numbers", items: [expect.not.objectContaining({ outages: expect.anything() }), expect.anything()] }]);
-    // An admin's wall says which, as an admin's card does.
+    // Nor on an admin's, which hangs where anyone reads it.
     const admin = { access: { who: "admin" as const, can: new Set<Permission>() } };
-    expect((await read([card("public", "named")], admin)).outages).toEqual(["ups-cellar is on battery: 62% full, about 14 minutes left"]);
+    expect((await read([card("public", "named")], admin)).outages).toEqual(seen.outages);
     // Nor for a card that isn't theirs, nor where the board has none.
     expect((await read([card("admin", "own")])).outages).toBeUndefined();
     expect((await load([row("notes", "notes")])).outages).toBeUndefined();

@@ -183,6 +183,17 @@ describe("what the board's settings say it shows (#847)", () => {
     expect(plan.leavesOut.find((o) => o.id === "mine")?.label).toBe("Radarr");
   });
 
+  // #1419: a board without the UPS's card says nothing of a cut, and nothing
+  // said that it was the card.
+  it("says of a UPS's tile that a power cut is under the clock", () => {
+    const tiles = ["ups", "tv"].map((id) => ({ ...newInstance("integration", `${id}-card`), integration: id, visibility: "public" as const }));
+    const plan = ambientPlan(tiles.map((w) => ({ id: w.id, type: "integration", hidden: false })), tiles, instanceLabels(tiles), { weather: true, status: [], cuts: ["ups"] }, { ups: "PeaNUT", tv: "Sonarr" });
+    expect(plan.shows.map((s) => [s.label, s.how])).toEqual([
+      ["PeaNUT", "Its headline as a large number, and a power cut in red under the clock."],
+      ["Sonarr", "Its headline as a large number."],
+    ]);
+  });
+
   // #1165: a tile for members isn't on a kiosk either, and says so.
   it("leaves out a members' tile, saying who sees it", () => {
     const media: WidgetInstance[] = [{ ...newInstance("integration", "media"), integration: "plex", visibility: "members" as const }];
@@ -568,10 +579,10 @@ describe("large numbers", () => {
   it("draws a low battery in its color, and passes on what can't wait for its turn", () => {
     const ups = { label: "PeaNUT", center: "12%", caption: "battery", lines: ["Load 8%"], low: true };
     expect(tileNumber(ups)).toMatchObject({ value: "12%", tone: "warn" });
-    expect(tileNumber({ ...ups, alert: true, calm: true, wrong: "1 UPS is on battery", outages: ["1 UPS is on battery: 12% full"] })).toMatchObject({
+    expect(tileNumber({ ...ups, alert: true, calm: true, wrong: "1 UPS is on battery", outages: ["On battery power: 12% full"] })).toMatchObject({
       tone: "critical",
       detail: "1 UPS is on battery",
-      outages: ["1 UPS is on battery: 12% full"],
+      outages: ["On battery power: 12% full"],
     });
     expect(tileNumber({ ...ups, low: undefined, alert: true, calm: true }).tone).toBeUndefined();
   });

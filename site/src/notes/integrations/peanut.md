@@ -8,7 +8,7 @@ It only reads. Shutting your computers down as the battery runs out is Network U
 
 ## With more than one UPS
 
-The battery shown is the emptiest one, the load the heaviest and the time the shortest, and an admin is told whose each is, by the name it has in Network UPS Tools. A problem says how many it's true of, and tells an admin which. One that's switched off or doesn't answer has no figures, so they're the others', and it's said that it is.
+The battery shown is the emptiest one, the load the heaviest and the time the shortest, and an admin is told whose each is, by the name it has in Network UPS Tools. While any of them is on battery, all three are of those that are. A problem says how many it's true of, and tells an admin which. One that's switched off or doesn't answer has no figures, so they're the others', and it's said that it is.
 
 ## How it was checked
 

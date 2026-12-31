@@ -85,8 +85,8 @@ export function seerrParts(d: Pick<ServiceSnapshotMap["seerr"], "pending" | "pro
 //             same view, which has room for one of them (#1138: "5 guests
 //             running" with "5 problems" in grey)
 //   outages — of what's wrong, what can't keep until morning (a power cut,
-//             #1419), each as this tile's viewer may be told it, for a wall
-//             screen to say under its clock
+//             #1419), with no name in it, for a wall screen to say under its
+//             clock
 //   low     — a ring that's low (a battery's), not drawn as a full one is
 //   unsure  — the service doesn't say what the headline is, so nothing here is
 //             known to be well: no green dot
@@ -528,7 +528,7 @@ function namesLine(t: LiteSnapshot["trouble"][number], lead = ""): string {
   // One name that's too long by itself gives way to the count.
   const [first] = found.filter(Boolean);
   const more = listNames(found, 1)!.slice(first.length);
-  return `${lead}${first.slice(0, 33 - lead.length - more.length)}…${more}`;
+  return `${lead}${first.slice(0, 33 - lead.length - more.length).trimEnd()}…${more}`;
 }
 
 // A lite integration's tile (#755): its first field as the headline, with a
@@ -616,8 +616,16 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   // Under a problem's names, said to be news: they'd read as more of those.
   const news = (d.news ?? []).flatMap((t) => (admin && t.names ? [namesLine(t, told.length > 0 ? "New: " : "")] : isHead(t.text) ? [] : [line(t.text)]));
   let room = 3 - said.length;
+  // While something can't keep until morning, each problem has a line and two
+  // of them the card, so that the figures keep the last: a cut's names took
+  // the time left off it (#1419's second try-out).
+  const cut = told.some((t) => t.outage);
   const problems = told.flatMap((t) => {
     const own = isHead(t.text) ? [] : [line(t.text)];
+    if (cut) {
+      const whole = admin ? namedRule(t) : t.text;
+      return [admin && t.names && t.short && whole !== line(whole) ? namesLine(t, `${t.short}: `) : line(whole)];
+    }
     if (!admin || !t.names) return own;
     const together = namedRule(t);
     if (own.length > 0 && together === line(together)) return [together];
@@ -628,13 +636,13 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     if (own.length > 0 || room <= 0) return [...own, namesLine(t)];
     room -= 1;
     return [line(t.text), namesLine(t)];
-  }).slice(0, 3);
+  }).slice(0, cut ? 2 : 3);
   const first = [...problems, ...playing, ...news].slice(0, 3);
   const left = Math.max(playing.length > 0 ? 1 : 0, 3 - first.length);
   const under = withFigures([...none, ...(told.length === 0 ? about : [])], left);
   // Beside what's wrong, only where there's a line for it.
   const lines = [...first, ...under, ...(told.length > 0 && under.length < left ? about : [])];
-  const outages = outagesOf(d, admin);
+  const outages = d.trouble.flatMap((t) => t.wall ?? []);
   const status = {
     ...(trouble ? { alert: true, ...(red.some(isHead) ? {} : { calm: true }), trouble, ...(wrong ? { wrong: line(wrong) } : {}) } : {}),
     ...(outages.length > 0 ? { outages } : {}),
@@ -670,19 +678,6 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     lines: lines.length > 0 ? lines : ["Connected"],
     ...(visual ? { visual } : {}),
   };
-}
-
-// What of it can't keep until morning (a rule's `outage`), as a wall screen
-// says it: "1 UPS is on battery: 62% full, about 14 minutes left". Its figures
-// are the card's own where there's one it reads, and of several they aren't
-// said: that would be another's than the card has.
-function outagesOf(d: LiteSnapshot, admin: boolean): string[] {
-  const all = d.trouble.filter((t) => t.outage);
-  const alone = !d.fields.some((f) => f.whose);
-  return all.map((t, i) => {
-    const figures = alone && i === all.length - 1 && t.figures?.length === 1 ? t.figures[0] : "";
-    return `${admin ? (t.one ?? namedRule(t)) : t.text}${figures ? `: ${figures}` : ""}`;
-  });
 }
 
 // The headline's line over the last day (#1441), or as much of one as has

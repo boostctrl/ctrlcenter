@@ -280,10 +280,41 @@ describe("PeaNUT's card", () => {
     expect(card({ rack }).lines).toEqual(["Load 8%", "Battery time 27m"]);
     // What's wrong comes first, and then the figures, names or not.
     const cut = { ...rack, status: "OB DISCHRG" };
-    expect(card({ rack: cut, office: full }).lines).toEqual(["1 UPS is on battery: rack", "Load 12% (office)", "Battery time 27m (rack)"]);
-    expect(card({ rack: cut, office: { ...full, status: "OB" } }).lines).toEqual(["2 UPSes are on battery", "rack, office", "Load 12% · Battery time 27m"]);
+    expect(card({ rack: cut, office: full }).lines).toEqual(["1 UPS is on battery: rack", "Load 8% (rack)", "Battery time 27m (rack)"]);
     // The others' are still theirs while one says nothing.
     expect(card({ rack, cellar: { status: "Device Unreachable" } }).lines).toEqual(["1 UPS doesn't answer: cellar", "Load 8% (rack)", "Battery time 27m (rack)"]);
+  });
+
+  // Its second try-out: 46% and 18m of the office's, which was charging, beside
+  // "1 UPS is on battery: rack" at 82% with 27.
+  it("has the figures of those on battery in a cut, and not the others'", () => {
+    const cut = { ...rack, status: "OB DISCHRG" };
+    const office = { status: "OL CHRG", charge: 46, load: 30, left: 1_080 };
+    const half = card({ rack: cut, office });
+    expect(half).toMatchObject({ center: "82%", ring: 0.82, lines: ["1 UPS is on battery: rack", "Load 8% (rack)", "Battery time 27m (rack)"] });
+    expect(half).not.toHaveProperty("low");
+    for (const who of ["member", "public"] as const) expect(card({ rack: cut, office }, who)).toMatchObject({ center: "82%", lines: ["1 UPS is on battery", "Load 8%", "Battery time 27m"] });
+    // Of several of them, the emptiest and the first to run out.
+    expect(card({ rack: cut, office, attic: { ...cut, charge: 60, left: 3_000 } }, "public")).toMatchObject({ center: "60%", lines: ["2 UPSes are on battery", "Load 8%", "Battery time 27m"] });
+    // One that doesn't say has none, and not another's.
+    expect(card({ rack: { status: "OB" }, office })).toMatchObject({ center: "–", lines: ["1 UPS is on battery: rack"] });
+    expect(card({ rack, office })).toMatchObject({ center: "46%" });
+  });
+
+  // And an admin's lost the time left to the names, and never said which one
+  // was nearly empty.
+  it("keeps the time left in a cut, whatever it names, and says which is nearly empty", () => {
+    const cut = { ...rack, status: "OB DISCHRG" };
+    const low = { status: "OB DISCHRG LB", charge: 9, load: 34, left: 200 };
+    expect(card({ rack: cut, office: { ...full, status: "OB" } }).lines).toEqual(["On battery: rack, office", "Load 12% (office)", "Battery time 27m (rack)"]);
+    expect(card({ rack: cut, office: low, attic: cut }).lines).toEqual(["On battery: rack, office, attic", "Nearly empty: office", "Load 34% · Battery time 3m"]);
+    expect(card({ ups: low }).lines).toEqual(["1 UPS is on battery: ups", "1 UPS battery is nearly empty: ups", "Load 34% · Battery time 3m"]);
+    expect(card({ "Eaton 5E 850i in the cellar": low }).lines).toEqual(["On battery: Eaton 5E 850i in the…", "Nearly empty: Eaton 5E 850i in th…", "Load 34% · Battery time 3m"]);
+    // A third thing to say waits, for whoever it is: the deck has it.
+    const gone = { status: "Device Unreachable" };
+    expect(card({ rack: cut, office: low, attic: gone }).lines).toEqual(["On battery: rack, office", "Nearly empty: office", "Load 34% · Battery time 3m"]);
+    expect(card({ rack: cut, office: low, attic: gone }).trouble).toContain("2 UPSes are on battery: rack, office");
+    expect(card({ rack: cut, office: low, attic: gone }, "public").lines).toEqual(["2 UPSes are on battery", "1 UPS battery is nearly empty", "Load 34% · Battery time 3m"]);
   });
 
   it("says when it's charging, until it's full", () => {
@@ -319,13 +350,28 @@ describe("PeaNUT's card", () => {
     expect(card({ ups: { ...rack, status: "OB LB", charge: 12 } })).toMatchObject({ low: true, alert: true });
   });
 
-  // For the wall screen, which has it under its clock.
-  it("says a power cut apart, with the figures where they're one UPS's, and no name to anyone else", () => {
+  // For the wall screen, which has it under its clock: "1 UPS is on battery"
+  // meant nothing to a guest, and of two it never said how long was left.
+  it("says a power cut apart, for anyone at the wall, with the card's own figures and no name", () => {
     const cut = { status: "OB DISCHRG", charge: 62, load: 18, left: 870 };
-    expect(card({ ups: cut }, "public").outages).toEqual(["1 UPS is on battery: 62% full, about 14 minutes left"]);
-    expect(card({ ups: { ...cut, status: "OB LB", charge: 8, left: 130 } }, "public").outages).toEqual(["1 UPS is on battery", "1 UPS battery is nearly empty: 8% full, about 2 minutes left"]);
-    // Whose they are isn't theirs to know.
-    expect(card({ ups: cut, rack }, "public").outages).toEqual(["1 UPS is on battery"]);
+    const low = { status: "OB LB", charge: 8, load: 18, left: 130 };
+    const wall = (all: Parameters<typeof card>[0]) => {
+      const said = card(all, "public").outages;
+      for (const who of ["member", "admin"] as const) expect(card(all, who).outages).toEqual(said);
+      return said;
+    };
+    expect(wall({ ups: cut })).toEqual(["On battery power: 62% full, about 14 minutes left"]);
+    expect(wall({ ups: low })).toEqual(["On battery power: nearly empty, 8% full, about 2 minutes left"]);
+    // Of several, the emptiest of those on battery, and the first to run out.
+    expect(wall({ ups: cut, rack, attic: rack })).toEqual(["1 of 3 UPSes is on battery power: 62% full, about 14 minutes left"]);
+    expect(wall({ ups: { ...cut, left: 3_600 }, rack: { ...cut, charge: 90 }, attic: rack })).toEqual(["2 of 3 UPSes are on battery power: 62% full, about 14 minutes left"]);
+    expect(wall({ ups: cut, rack: low })).toEqual(["On battery power: nearly empty, 8% full, about 2 minutes left"]);
+    // As far as they say.
+    expect(wall({ ups: { status: "OB" } })).toEqual(["On battery power"]);
+    expect(wall({ ups: { status: "OB LB", left: 130 } })).toEqual(["On battery power: nearly empty, about 2 minutes left"]);
+    // Back on, and still nearly empty: nothing is running out.
+    expect(wall({ ups: { ...low, status: "OL CHRG LB" } })).toEqual(["UPS battery nearly empty"]);
+    expect(wall({ ups: { ...low, status: "OL CHRG LB" }, rack: cut, attic: rack })).toEqual(["1 of 3 UPSes is on battery power: 62% full, about 14 minutes left", "1 of 3 UPS batteries is nearly empty"]);
     expect(card({ ups: rack }, "public")).not.toHaveProperty("outages");
     for (const audience of ["public", "member"] as const) expect(JSON.stringify(card({ attic: cut, cellar: { ...cut, status: "OFF" } }, audience))).not.toMatch(/attic|cellar/);
   });
