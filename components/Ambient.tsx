@@ -567,7 +567,7 @@ function StatusRing({ apps, only, now, timezone, timeFormat }: { apps: PublicApp
   // all's well, each named whole, the ways of saying it that fit, the
   // fullest first.
   const summary = statusSummary(
-    monitored.map((a) => ({ name: a.name, status: statuses!.get(a.id)! })),
+    monitored.map((a) => ({ name: a.name, what: a.subtitle, status: statuses!.get(a.id)! })),
     incidents,
     // What two lines under the ring hold; a board's line and the Status
     // page have the room for the whole list.

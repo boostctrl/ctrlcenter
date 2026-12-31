@@ -149,6 +149,17 @@ describe("statusSummary", () => {
     const seven = ["Living room Plex Media Server", "Jellyfin", "Seerr", "Sonarr", "Radarr", "Prowlarr", "Bazarr"];
     expect(said(statusSummary([...seven.map((n) => downApp(n)), upApp("NAS")]).forms)[0]).toBe("Living room Plex Media Server, Jellyfin and 5 more are down");
   });
+  // The audit's of December 31: "Old NAS is down" didn't tell the household
+  // what it had to do with them.
+  it("says what one app that's down is for, where there's room", () => {
+    const nas = { ...downApp("Old NAS"), what: "Backups" };
+    expect(said(statusSummary([nas, upApp("Plex")], [], STATUS_WORDS_MOST).forms).slice(0, 2)).toEqual(["Old NAS (Backups) is down", "Old NAS is down"]);
+    for (const what of [undefined, "", "  ", "Every photo since 2009, and the laptops' backups"]) expect(said(statusSummary([{ ...nas, what }, upApp("Plex")]).forms)[0]).toBe("Old NAS is down");
+    expect(said(statusSummary([{ ...downApp("Paperless-ngx"), what: "Documents" }, upApp("Plex")], [], STATUS_WORDS_MOST).forms)[0]).toBe("Paperless-ngx is down");
+    // Several are named alone, and so is one that only needs a look.
+    expect(said(statusSummary([nas, { ...downApp("Plex"), what: "Films" }, upApp("Wiki")]).forms)[0]).toBe("Old NAS and Plex are down");
+    expect(said(statusSummary([{ ...upApp("Wiki", { warning: "502" }), what: "Notes" }, upApp("Plex")]).forms)[0]).toBe("Wiki needs a look");
+  });
 
   // #1227: a status card about some of the apps doesn't speak for the rest.
   it("says it of some of the apps alone", () => {

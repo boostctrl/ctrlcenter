@@ -698,6 +698,8 @@ export type StatusWords = { names: string; verb: string; cut?: boolean };
 // characters; less, for a wider one and a name that breaks badly.
 export const STATUS_WORDS_MOST = 30;
 export const wordsText = (w: StatusWords): string => `${w.names} ${w.verb}`.trim();
+// How long what an app is for may be, to be said beside its name.
+const WHAT_MOST = 32;
 export function namedWords(
   names: readonly string[],
   total: number,
@@ -727,7 +729,10 @@ export const emptySummary = (incidents: readonly string[]): { tone: StatusTone; 
 // its words. "checking" before anything is known.
 export type StatusTone = "checking" | "down" | "incident" | "maintenance" | "warning" | "up";
 export function statusSummary(
-  apps: readonly { name: string; status: AppStatus }[],
+  // `what`: what it's for, as its tile says under the name, for a summary away
+  // from the tiles. Said of one app down alone, where there's room: whoever
+  // reads "Old NAS is down" off the kitchen's wall may not know what that is.
+  apps: readonly { name: string; what?: string; status: AppStatus }[],
   incidents: readonly string[] = [],
   most = Infinity,
   // These are some of the apps the viewer could see (a status card's filter,
@@ -741,7 +746,12 @@ export function statusSummary(
   if (total === 0) return { tone: "checking", forms: said(CHECKING_WORDS) };
   const named = (pick: (s: AppStatus) => boolean) => apps.filter((a) => pick(a.status)).map((a) => a.name);
   const down = named(isOutage);
-  if (down.length > 0) return { tone: "down", forms: namedWords(down, total, { one: "is down", many: "are down", every: some ? `${all} are down` : "Everything is down" }, most) };
+  if (down.length > 0) {
+    const forms = namedWords(down, total, { one: "is down", many: "are down", every: some ? `${all} are down` : "Everything is down" }, most);
+    const what = down.length === 1 ? (apps.find((a) => isOutage(a.status))?.what?.trim() ?? "") : "";
+    const whole = { names: `${down[0]} (${what})`, verb: "is down" };
+    return { tone: "down", forms: what && what.length <= WHAT_MOST && wordsText(whole).length <= most ? [whole, ...forms] : forms };
+  }
   if (incidents.length > 0) return { tone: "incident", forms: said(incidentWords(incidents)) };
   // What isn't down is said smaller on the wall (0.8em), so more of it fits.
   const smaller = Math.floor(most / 0.8);

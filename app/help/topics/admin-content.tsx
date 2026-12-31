@@ -578,7 +578,8 @@ export function Boards() {
             where it has a status card or the header card. When something
             is down, the ring counts what&apos;s down in red, and names it
             in red under it, with since when where one app is down, or
-            several went down together; a long
+            several went down together, and what one app is for (its
+            subtitle) where that fits; a long
             list is its first name and how many more, or how many, and a
             name too long for its two lines is cut short on a line of its
             own. Until the first answer the ring says it&apos;s checking,

@@ -206,7 +206,7 @@ export default function StatusPage({
   const summary = statusSummary(
     apps.flatMap((a) => {
       const s = statuses.get(a.id);
-      return s ? [{ name: a.name, status: s }] : [];
+      return s ? [{ name: a.name, what: a.subtitle, status: s }] : [];
     }),
     incidents,
     Infinity,
