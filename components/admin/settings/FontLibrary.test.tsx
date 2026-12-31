@@ -127,7 +127,7 @@ describe("the uploaded fonts card", () => {
     await user.click(await screen.findByRole("button", { name: "Add font" }));
     expect((await screen.findByRole("alert")).textContent).toBe(refuse);
     // The button pressed was off meanwhile; the focus isn't left on the page.
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" })));
     expect(screen.getByRole("form", { name: "The font to upload" })).toBeTruthy();
     await user.click(screen.getByRole("textbox", { name: "Name" }));
     await user.keyboard("{Escape}");
@@ -185,7 +185,7 @@ describe("the uploaded fonts card", () => {
     refuse = "Couldn't delete it.";
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     expect((await screen.findByRole("alert")).textContent).toBe(refuse);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Delete Grand Hotel" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Delete Grand Hotel" })));
     calls = [];
     refuse = null;
     await user.click(screen.getByRole("button", { name: "Delete Grand Hotel" }));

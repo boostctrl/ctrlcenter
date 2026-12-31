@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "./Toast";
 
@@ -57,7 +57,7 @@ describe("TwoFactor setup", () => {
     await user.click(screen.getByRole("button", { name: "Activate" }));
     // The focus goes to them, not to the page, saying what they are (#915).
     const heading = await screen.findByRole("heading", { name: "Save your recovery codes" });
-    expect(document.activeElement).toBe(heading);
+    await waitFor(() => expect(document.activeElement).toBe(heading));
     // The account's other sessions ended with it (#1112), and it says so.
     screen.getByText(/Your 2 other sessions were signed out\. Sign in there again, with a code from now on\./);
     expect(heading.getAttribute("aria-describedby")).toBeTruthy();
@@ -122,7 +122,7 @@ describe("the recovery codes there are", () => {
     screen.getByText(/the ones you have stop working/);
     await user.click(screen.getByRole("button", { name: "Make new codes" }));
     const heading = await screen.findByRole("heading", { name: "Save your new recovery codes" });
-    expect(document.activeElement).toBe(heading);
+    await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(asked.mock.calls[0]).toEqual(["/api/2fa/recovery-codes", { method: "POST" }]);
     screen.getByText(/The ones you had no longer work\./);
     expect(screen.getByRole("list", { name: "Your 2 recovery codes" }).children).toHaveLength(2);

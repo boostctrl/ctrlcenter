@@ -1032,7 +1032,7 @@ describe("Themes: adding and the rest (#587)", () => {
       await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Reset" }));
       await screen.findByText("Reset “Mariana Deep”");
       await waitFor(() => expect(within(editorOf("Edit Mariana")).queryByRole("button", { name: "Reset to original" })).toBeNull());
-      expect(document.activeElement).toBe(editorOf("Edit Mariana"));
+      await waitFor(() => expect(document.activeElement).toBe(editorOf("Edit Mariana")));
     } finally {
       frame.mockRestore();
     }

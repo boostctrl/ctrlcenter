@@ -329,7 +329,7 @@ describe("ReauthDialog when a request is refused as signed out", () => {
       });
       webAuthn.startAuthentication.mockResolvedValueOnce({ id: "cred-1" });
       await screen.findByRole("dialog", { name: "Your session ended" });
-      expect(document.activeElement).toBe(screen.getByLabelText("Password"));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Password")));
       fireEvent.click(screen.getByRole("button", { name: "Sign in with a passkey" }));
       if (ok) expect(await settled).toBe(true);
       else {

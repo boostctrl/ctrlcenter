@@ -40,7 +40,7 @@ describe("LoginForm", () => {
     window.localStorage.setItem("ctrlcenter:signin-name", "sam");
     render(<LoginForm passwordConfigured singleAccount={false} />);
     await waitFor(() => expect((screen.getByLabelText(/^Username/) as HTMLInputElement).value).toBe("sam"));
-    expect(document.activeElement).toBe(screen.getByLabelText(/^Password/));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/^Password/)));
   });
 
   // #763: a name typed on a slow first load, before the page came alive,
@@ -78,7 +78,7 @@ describe("LoginForm", () => {
       fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "pw" } });
       fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
       const code = await screen.findByLabelText("Authentication code");
-      expect(document.activeElement).toBe(code);
+      await waitFor(() => expect(document.activeElement).toBe(code));
     } finally {
       vi.unstubAllGlobals();
     }
@@ -96,7 +96,7 @@ describe("LoginForm", () => {
       send.focus();
       fireEvent.click(send);
       expect((await screen.findByRole("alert")).textContent).toBe("Wrong username or password");
-      expect(document.activeElement).toBe(password);
+      await waitFor(() => expect(document.activeElement).toBe(password));
       expect([password.selectionStart, password.selectionEnd]).toEqual([0, 5]);
     } finally {
       vi.unstubAllGlobals();
@@ -116,7 +116,7 @@ describe("LoginForm", () => {
       send.focus();
       fireEvent.click(send);
       await screen.findByText("Invalid code");
-      expect(document.activeElement).toBe(code);
+      await waitFor(() => expect(document.activeElement).toBe(code));
       expect([code.selectionStart, code.selectionEnd]).toEqual([0, 6]);
     } finally {
       vi.unstubAllGlobals();

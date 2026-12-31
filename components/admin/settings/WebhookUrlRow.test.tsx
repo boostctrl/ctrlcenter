@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SECRET_PLACEHOLDER } from "@/lib/schema";
 import { ToastProvider } from "../Toast";
@@ -55,7 +55,7 @@ describe("WebhookUrlRow reveal", () => {
     const user = setup(new Response(JSON.stringify({ token: "tok-abc" }), { status: 200 }));
     await user.click(screen.getByRole("button", { name: "Reveal" }));
     await screen.findByDisplayValue(/token=tok-abc$/);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Copy" })));
   });
 });
 

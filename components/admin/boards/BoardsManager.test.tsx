@@ -346,7 +346,7 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Remove \d+ widgets/ }).focus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(rows()).toEqual(["greeting", "apps", "notes"]));
-    expect(document.activeElement).toBe(rowOf("notes").querySelector("[data-row-open]"));
+    await waitFor(() => expect(document.activeElement).toBe(rowOf("notes").querySelector("[data-row-open]")));
   });
 
   // Undo was some 85 Tabs away, and gone in eight seconds.

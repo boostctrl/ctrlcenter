@@ -173,7 +173,7 @@ describe("EarlierVersions", () => {
     await user.click(await screen.findByRole("button", { name: "Go back to this version" }));
     const said = await screen.findByText(/changed meanwhile/);
     screen.getByText(/Added meanwhile/);
-    expect(document.activeElement).toBe(said);
+    await waitFor(() => expect(document.activeElement).toBe(said));
     // What would change is next, and the way back after it.
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Go back to this version" }));
@@ -190,7 +190,7 @@ describe("EarlierVersions", () => {
     await user.click(await screen.findByRole("button", { name: /^See what changes: Tue/ }));
     await user.click(await screen.findByRole("button", { name: "Go back to this version" }));
     const said = await screen.findByText(/isn't there any more/);
-    expect(document.activeElement).toBe(said);
+    await waitFor(() => expect(document.activeElement).toBe(said));
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
@@ -201,13 +201,13 @@ describe("EarlierVersions", () => {
     await user.click(await screen.findByRole("button", { name: "Go back to this version" }));
     const busy = await screen.findByRole("button", { name: "Going back…" });
     expect(busy.getAttribute("aria-disabled")).toBe("true");
-    expect(document.activeElement).toBe(busy);
+    await waitFor(() => expect(document.activeElement).toBe(busy));
     await user.click(busy);
     await user.click(screen.getByRole("button", { name: /^Hide changes/ }));
     expect(sent.filter((s) => s.method === "POST")).toHaveLength(1);
     answer(Response.json({ error: "There's no room on the server's disk, so nothing was changed." }, { status: 507 }));
     const said = await screen.findByText(/no room on the server's disk/);
-    expect(document.activeElement).toBe(said);
+    await waitFor(() => expect(document.activeElement).toBe(said));
     screen.getByRole("button", { name: "Go back to this version" });
   });
 });

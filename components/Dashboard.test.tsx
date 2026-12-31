@@ -1034,7 +1034,7 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Your last changes couldn't be saved. Leaving now loses them.");
     // The keyboard goes to what's asked, and back to where it was (#1392).
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep editing" })));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Done" }));

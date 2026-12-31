@@ -648,7 +648,7 @@ describe("Permissions", () => {
     kept = { everyone: { give: ["health"] } };
     render(page(undefined, "permissions"));
     const look = await screen.findByRole("button", { name: "View as Sam" });
-    expect(document.activeElement).toBe(look);
+    await waitFor(() => expect(document.activeElement).toBe(look));
     expect(window.scrollTo).toHaveBeenCalledWith(0, 420);
     await user.keyboard("{Shift}");
     expect(window.location.search).toBe("?view=permissions");

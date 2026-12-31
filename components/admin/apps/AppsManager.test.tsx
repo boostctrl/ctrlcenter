@@ -494,7 +494,7 @@ describe("Apps: adding (#585)", () => {
     await user.click(button);
     await user.click(close(editorOf("New app")));
     await waitFor(() => expect(screen.queryByRole("region", { name: "New app" })).toBeNull());
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New app" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "New app" })));
   });
 
   it("opens it when a link on the page asks, too", () => {
