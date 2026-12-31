@@ -417,7 +417,7 @@ describe("Bring in from another dashboard (#544)", () => {
     const user = userEvent.setup();
     const app = (ref: string, name: string, note?: string) => ({ ref, name, subtitle: "", url: `http://${name}.lan`, icon: "", group: "", check: { monitor: true, checkType: "http" as const }, ...(note ? { note } : {}) });
     const redirect = "It followed redirects; a redirect counts as up too.";
-    previewed = { ...PREVIEW, apps: [app("app:0", "wiki", redirect), app("app:1", "plex", redirect), app("app:2", "nas"), app("app:3", "job", "It waits a week at most.")], integrations: [] };
+    previewed = { ...PREVIEW, apps: [app("app:0", "wiki", redirect), app("app:1", "plex", redirect), app("app:2", "nas"), app("app:3", "job", "It waits a week at most."), { ...app("app:4", "films", "films here is at films.org: tick it to add this one as well."), exists: true, elsewhere: true }], integrations: [] };
     const { unmount } = render(
       <ToastProvider>
         <ImportFrom />
@@ -428,7 +428,9 @@ describe("Bring in from another dashboard (#544)", () => {
     const apps = await screen.findByRole("group", { name: /Apps/ });
     // One left out has nothing to say of it.
     await user.click(within(apps).getByRole("checkbox", { name: /job/ }));
-    await user.click(screen.getByRole("button", { name: "Add 3 items" }));
+    // Nor has one ticked anything left of being told it could be.
+    await user.click(within(apps).getByRole("checkbox", { name: /films/ }));
+    await user.click(screen.getByRole("button", { name: "Add 4 items" }));
     await screen.findByText(/Reloading/);
     unmount();
     render(

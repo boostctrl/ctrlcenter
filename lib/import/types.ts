@@ -28,6 +28,9 @@ export type ImportCheck = {
   certWarnDays?: number;
 };
 
+// How a note for one of the same name elsewhere ends, before what else it says.
+export const TICK_TO_ADD = "tick it to add this one as well.";
+
 // Every item has `ref`, its place in this preview, by which the admin's
 // picks come back, and `exists` when something like it is there already
 // (it starts unpicked). `elsewhere`: only its name is there, at another

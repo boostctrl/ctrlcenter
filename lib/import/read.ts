@@ -21,6 +21,7 @@ import {
   emptyItems,
   cardGroups,
   IMPORTED_ICON,
+  TICK_TO_ADD,
   MAX_IMPORT_BINARY_BYTES,
   type ImportFile,
   type ImportFileRead,
@@ -542,7 +543,7 @@ function markApps(read: ImportedApp[], have: Existing): ImportedApp[] {
     if (here.length === 0) {
       const x = like[0];
       const place = x.url ? `is at ${placeOf(x.url) || "another address"}` : "waits for a job to call";
-      const note = `${x.name} here ${place}: tick it to add this one as well.`;
+      const note = `${x.name} here ${place}: ${TICK_TO_ADD}`;
       // Why it wouldn't do well here still counts once it's ticked.
       return { ...a, note: a.held ? add(note) : note, ref, exists: true as const, elsewhere: true as const };
     }

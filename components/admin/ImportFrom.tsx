@@ -9,7 +9,7 @@ import { namesVariable } from "@/lib/integration-open";
 import { CHANNEL_LABELS } from "@/lib/alert-channels";
 import type { CheckType } from "@/lib/status";
 import type { AlertType } from "@/lib/schema/alerts";
-import { BINARY_IMPORT, IMPORTED_ICON, IMPORT_UP_OK, MAX_IMPORT_BINARY_BYTES, MAX_IMPORT_FILES, type ImportFile, type ImportPreview } from "@/lib/import/types";
+import { BINARY_IMPORT, IMPORTED_ICON, IMPORT_UP_OK, MAX_IMPORT_BINARY_BYTES, MAX_IMPORT_FILES, TICK_TO_ADD, type ImportFile, type ImportPreview } from "@/lib/import/types";
 import { MAX_INTEGRATIONS } from "@/lib/schema/integrations";
 import { Button, Card, TextArea, subCardClasses } from "./ui";
 import { CopyUrlField, useOrigin } from "./CopyUrlField";
@@ -391,8 +391,10 @@ function cameWith(chosen: Record<Kind, ImportPreview[Kind][number][]>): { count:
   let count = 0;
   for (const { kind } of KINDS)
     for (const item of chosen[kind]) {
-      if (!item.note || ("todo" in item && item.todo === item.note)) continue;
-      by.set(item.note, [...(by.get(item.note) ?? []), labelOf(kind, item)]);
+      // It was ticked, so only what's said after that still counts.
+      const note = item.note?.split(TICK_TO_ADD).at(-1)?.trim();
+      if (!note || ("todo" in item && item.todo === note)) continue;
+      by.set(note, [...(by.get(note) ?? []), labelOf(kind, item)]);
       count++;
     }
   return { count, list: [...by].map(([why, names]) => ({ what: named(names), why })) };
