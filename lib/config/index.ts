@@ -16,6 +16,7 @@ export {
   NotFoundError,
   unreadConfigEntries,
   unknownConfigKeys,
+  mismatchedConfig,
   configFromText,
   listConfigCopies,
   previewCopy,

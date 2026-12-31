@@ -4,7 +4,7 @@
 // Server only; the judgement is in ./admin-overview.ts.
 import { cache } from "react";
 import { monitoredApps, type Config } from "./schema";
-import { readConfigInternal, unknownConfigKeys, unreadConfigEntries } from "./config";
+import { mismatchedConfig, readConfigInternal, unknownConfigKeys, unreadConfigEntries } from "./config";
 import { wentBackFrom } from "./config/last-version";
 import { accountsOf } from "./accounts";
 import { currentStatuses } from "./status-current";
@@ -76,6 +76,7 @@ export async function gatherOverview(config: Config, now = Date.now()): Promise<
     timeFormat: config.settings.timeFormat,
     unread: await unreadConfigEntries().catch(() => []),
     unknownKeys: await unknownConfigKeys().catch(() => []),
+    mismatched: await mismatchedConfig().catch(() => []),
     wentBack: await wentBackFrom(undefined, now),
   });
 }

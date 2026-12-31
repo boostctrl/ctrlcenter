@@ -665,6 +665,24 @@ describe("what config.yaml holds that can't be read (#885)", () => {
     expect(buildOverview(facts({ unread: [], unknownKeys: [] })).attention).toEqual([]);
   });
 
+  it("names a card that isn't there and an app id used twice, with where they are (#1525)", () => {
+    const app = { of: "app" as const, line: 'app "plex" is at positions 1 and 4 of apps', rows: 2 };
+    const left = { of: "card" as const, line: 'board "home" names a card "old", at position 2 of layout.sections' };
+    const slip = { of: "card" as const, line: 'board "home" names a card "wether", at position 3 of layout.sections: did you mean weather?', like: true as const };
+    const [ids, card, ...more] = buildOverview(facts({ mismatched: [app, left] })).attention;
+    expect(more).toEqual([]);
+    expect(ids).toMatchObject({ id: "config:app-ids", level: "warn", title: "Two apps in config.yaml have the same id", where: "config.yaml" });
+    expect(ids.detail).toBe('App "plex" is at positions 1 and 4 of apps. Both show, but an edit changes the first, and deleting either deletes both. Give one an id of its own in the file.');
+    // It may only be left from a card that was removed.
+    expect(card).toMatchObject({ id: "config:no-card", level: "info", title: "A board in config.yaml names a card that isn't there" });
+    expect(card.detail).toBe('Board "home" names a card "old", at position 2 of layout.sections. Nothing shows in its place. Correct the name in the file, or take the row out if the card was removed.');
+    // One that's a slip away from a card there is was meant for it.
+    const both = buildOverview(facts({ mismatched: [left, slip] })).attention[0];
+    expect(both).toMatchObject({ level: "warn", title: "Boards in config.yaml name 2 cards that aren't there", names: [left.line, slip.line] });
+    expect(buildOverview(facts({ mismatched: [slip] })).attention[0].detail).toMatch(/: did you mean weather\? Nothing shows/);
+    expect(buildOverview(facts({ mismatched: [] })).attention).toEqual([]);
+  });
+
   it("says a newer version ran here before this one, with what to read (#1458)", () => {
     const [item, ...more] = buildOverview(facts({ wentBack: { newer: "3.11.0", here: "3.10.0" }, unknownKeys: [{ what: "settings.later" }] })).attention;
     expect(item).toMatchObject({ id: "config:newer", level: "warn", title: "A newer CtrlCenter ran here before this one", href: expect.stringMatching(/start\/upgrading\/#going-back$/) });

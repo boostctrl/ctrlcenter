@@ -19,6 +19,7 @@ import { DOCS_PLACES } from "./docs-site";
 import { checklistRowId } from "./nav";
 import { integrationPath, PROBLEMS_HREF } from "./admin-nav";
 import { unknownLine } from "./config/near";
+import type { Mismatch } from "./config/mismatch";
 import type { UnknownKey } from "./config/unknown";
 import type { UnreadEntry } from "./config/unread";
 
@@ -105,6 +106,52 @@ function unknownWords(keys: Pick<UnknownKey, "what" | "like" | "seen">[]): Pick<
   const [key] = keys;
   if (key.seen) return { detail: `${unknownLine(key)}. Saving keeps it in the file.` };
   return { detail: `${unknownLine(key)}${key.like ? " As written, it" : ". A newer version may have written it, or its name is misspelled. It"} does nothing here, and saving keeps it in the file.` };
+}
+
+// What in config.yaml doesn't match up (#1525), each kind as one item: where
+// it is in the sentence, or under it for more than one.
+function mismatchItems(all: Mismatch[]): AttentionItem[] {
+  const apps = all.flatMap((m) => (m.of === "app" ? [m] : []));
+  const cards = all.flatMap((m) => (m.of === "card" ? [m] : []));
+  const item = (id: string, level: OverviewLevel, title: string, lines: string[], rest: string): AttentionItem => ({
+    id,
+    level,
+    area: "config",
+    title,
+    ...(lines.length === 1 ? { detail: `${lines[0].charAt(0).toUpperCase()}${sentence(lines[0].slice(1))} ${rest}` } : { detail: rest, names: lines }),
+    where: "config.yaml",
+    action: "Open the reference",
+    href: DOCS_PLACES.configFile,
+  });
+  const out: AttentionItem[] = [];
+  if (apps.length > 0)
+    out.push(
+      item(
+        "config:app-ids",
+        "warn",
+        apps.length > 1 ? `${apps.length} app ids in config.yaml are used more than once` : `${apps[0].rows === 2 ? "Two" : apps[0].rows} apps in config.yaml have the same id`,
+        apps.map((m) => m.line),
+        // As lib/config/items.ts finds one by its id.
+        apps.length === 1 && apps[0].rows === 2
+          ? "Both show, but an edit changes the first, and deleting either deletes both. Give one an id of its own in the file."
+          : "They all show, but an edit changes the first, and deleting one deletes all with its id. Give each an id of its own in the file."
+      )
+    );
+  if (cards.length > 0)
+    out.push(
+      item(
+        "config:no-card",
+        // A slip away from a card there is, it was meant for that one. Any
+        // other may only be left from a card that was removed.
+        cards.some((m) => m.like) ? "warn" : "info",
+        cards.length === 1 ? "A board in config.yaml names a card that isn't there" : `Boards in config.yaml name ${cards.length} cards that aren't there`,
+        cards.map((m) => m.line),
+        cards.length === 1
+          ? "Nothing shows in its place. Correct the name in the file, or take the row out if the card was removed."
+          : "Nothing shows in their places. Correct the names in the file, or take out the rows of cards that were removed."
+      )
+    );
+  return out;
 }
 
 // A kind is an area at a level: what is worth a look isn't folded in with
@@ -230,6 +277,9 @@ export type OverviewFacts = {
   unread?: Pick<UnreadEntry, "what" | "why" | "kind">[];
   // The keys in it this version doesn't know (#1459), by name alone.
   unknownKeys?: Pick<UnknownKey, "what" | "like" | "first" | "seen">[];
+  // What in it doesn't match up (#1525): a card that isn't there, an app id
+  // used twice.
+  mismatched?: Mismatch[];
   // The newer version that ran on this config folder before this one (#1458),
   // and this one, by name.
   wentBack?: { newer: string; here: string } | null;
@@ -540,6 +590,7 @@ export function buildOverview(f: OverviewFacts): Overview {
       action: "Open the reference",
       href: DOCS_PLACES.configFile,
     });
+  attention.push(...mismatchItems(f.mismatched ?? []));
   // Services found on the admin's servers that wait in the Apps page's
   // inbox (#663): news, not a fault, so it sits below everything that is.
   // The ones ignored there aren't counted.

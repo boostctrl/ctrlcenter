@@ -30,6 +30,7 @@ import { settleSettings, unreadLine, unreadRows, type UnreadEntry } from "./unre
 import { unknownLine } from "./near";
 import { withShownTo } from "./shown-to";
 import { unknownKeys, type UnknownKey } from "./unknown";
+import { mismatches, type Mismatch } from "./mismatch";
 import { CONFIG_SCHEMA_VERSION, configSchema, configReadSchema, type Config } from "../schema";
 import { NEW_INSTALL } from "../schema/settings";
 
@@ -60,17 +61,19 @@ const CONFIG_BAK = `${CONFIG_PATH}.bak`;
 // "serialization" and let writes from different endpoints interleave. The
 // one-time shape migration's state rides along for the same reason: one
 // attempt and one warn per process, not per route bundle.
-type Read = { config: Config; changed: boolean; unread: UnreadEntry[]; unknown: UnknownKey[] };
+type Read = { config: Config; changed: boolean; unread: UnreadEntry[]; unknown: UnknownKey[]; mismatched: Mismatch[] };
 type ConfigWrites = {
   queue: Promise<unknown>;
   migrationTask: Promise<void> | null;
   migrationFailed: boolean;
   // The last parsed read, keyed on the file's identity — see cachedRead.
   readCache?: ({ key: string } & Read) | null;
-  // What the last read said it couldn't take, and which keys it didn't know,
-  // so the log says each once per change of the file rather than on every read.
+  // What the last read said it couldn't take, which keys it didn't know and
+  // what didn't match up, so the log says each once per change of the file
+  // rather than on every read.
   unreadLogged?: string;
   unknownLogged?: string;
+  mismatchedLogged?: string;
 };
 const writes = globalSingleton<ConfigWrites>("__ctrlcenterConfigWrites", () => ({
   queue: Promise.resolve(),
@@ -163,7 +166,7 @@ async function loadMigrated(): Promise<Read & { raw: string }> {
   const { config, changed, unread, file } = readText(raw);
   // The stored credentials are decrypted here (#370), so everything past the
   // file sees them as typed.
-  return { config: await decryptConfig(config), changed, raw, unread, unknown: withShownTo(unknownIn(raw, file).keys, file, config) };
+  return { config: await decryptConfig(config), changed, raw, unread, unknown: withShownTo(unknownIn(raw, file).keys, file, config), mismatched: mismatches(file, config) };
 }
 
 // Lenient read: a single malformed row is dropped, and a setting that isn't
@@ -174,7 +177,7 @@ async function loadMigrated(): Promise<Read & { raw: string }> {
 // `asWritten` leaves in the ids that name no integration, for a save to see
 // them in the file it's changing, and take them out (#1148). `file` is what
 // the config was read from.
-function readText(raw: string, asWritten = false): Omit<Read, "unknown"> & { waiting: (string | number)[][]; file: unknown } {
+function readText(raw: string, asWritten = false): Omit<Read, "unknown" | "mismatched"> & { waiting: (string | number)[][]; file: unknown } {
   const { value, changed } = migrateConfig(parseConfigYaml(raw));
   const unread: UnreadEntry[] = [];
   const settled = settleSettings(value, unread);
@@ -236,6 +239,17 @@ function logUnknown(all: UnknownKey[]): void {
     );
 }
 
+// A card or an app id that doesn't match up with the rest (#1525).
+function logMismatched(mismatched: Mismatch[]): void {
+  const said = mismatched.map((m) => m.line).join("; ");
+  if (said === (writes.mismatchedLogged ?? "")) return;
+  writes.mismatchedLogged = said;
+  if (said)
+    log.warn(
+      `config.yaml has ${mismatched.length === 1 ? "something" : `${mismatched.length} things`} to look at, kept as written: ${mismatched.slice(0, 20).map((m) => m.line).join("; ")}${mismatched.length > 20 ? `; and ${mismatched.length - 20} more` : ""}`
+    );
+}
+
 // What config text holds, as the file has it: the read path above, minus
 // the file and minus the decryption. A write is compared and checked in this
 // form, so what lands in the file is the encrypted one.
@@ -267,15 +281,16 @@ async function cachedRead(): Promise<Read> {
   const key = `${st.ino}:${st.size}:${st.mtimeMs}`;
   const hit = writes.readCache;
   if (hit && hit.key === key) {
-    return { config: structuredClone(hit.config), changed: hit.changed, unread: structuredClone(hit.unread), unknown: structuredClone(hit.unknown) };
+    return { config: structuredClone(hit.config), changed: hit.changed, unread: structuredClone(hit.unread), unknown: structuredClone(hit.unknown), mismatched: structuredClone(hit.mismatched) };
   }
-  const { config, changed, unread, unknown } = await loadMigrated();
+  const { config, changed, unread, unknown, mismatched } = await loadMigrated();
   logUnread(unread);
   logUnknown(unknown);
+  logMismatched(mismatched);
   // Stat-then-read can race a write: then this entry holds newer content under
   // the older key, and the next read's stat simply misses and reloads.
-  writes.readCache = { key, config: structuredClone(config), changed, unread: structuredClone(unread), unknown: structuredClone(unknown) };
-  return { config, changed, unread, unknown };
+  writes.readCache = { key, config: structuredClone(config), changed, unread: structuredClone(unread), unknown: structuredClone(unknown), mismatched: structuredClone(mismatched) };
+  return { config, changed, unread, unknown, mismatched };
 }
 
 // What config.yaml holds that the read left out (#885), for the Overview.
@@ -286,6 +301,12 @@ export async function unreadConfigEntries(): Promise<UnreadEntry[]> {
 // The keys in config.yaml this version doesn't know (#1459), likewise.
 export async function unknownConfigKeys(): Promise<UnknownKey[]> {
   return (await cachedRead()).unknown;
+}
+
+// What in it doesn't match up (#1525): a board that names a card that isn't
+// there, and an app id used twice.
+export async function mismatchedConfig(): Promise<Mismatch[]> {
+  return (await cachedRead()).mismatched;
 }
 
 // The raw, unfiltered config — private apps/bookmarks and the admin credential
