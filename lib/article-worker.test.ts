@@ -94,6 +94,12 @@ describe("an article that isn't all there", () => {
     expect(await read(page(`<main><article>${body}</article></main>`))).toEqual({ none: undefined, lines: story(1, 10), partial: undefined });
   });
 
+  it("doesn't say so where only a line over its first sentence went", async () => {
+    const over = '<header><div class="no-ads"><p>Long awaited, the longer ramp at the pier is on its way, and the board has said who is to pay for all of it</p><h1>Ferry back by spring</h1></div></header>';
+    const got = await read(page(`<main><article>${over}${story(1, 4).map(p).join("")}</article></main>`));
+    expect(got).toMatchObject({ lines: story(1, 4), partial: undefined });
+  });
+
   it("doesn't say so of one that's all in one box, its paragraphs told apart by lines' ends", async () => {
     const text = `${story(1, 20).join("<br><br>")}<blockquote>We said it would be back.</blockquote>${story(21, 40).join("<br><br>")}`;
     const got = await read(`<!doctype html><html><head><title>Ferry back by spring</title></head><body><table><tr><td><a href="/">Home</a></td><td><font size="2">${text}</font></td></tr></table></body></html>`);
@@ -215,6 +221,17 @@ describe("what isn't an article's words", () => {
     expect(got.partial).toBeUndefined();
   });
 
+  it("isn't a heading as large as a title's, well into the article", async () => {
+    const got = await read(page(`<main><article>${story(1, 5).map(p).join("")}<h1>Quote of the week</h1>${story(6, 8).map(p).join("")}</article></main>`));
+    expect(got.lines).toEqual([...story(1, 5), "Quote of the week", ...story(6, 8)]);
+  });
+
+  it("is what readers wrote under it, and an article in a box named for them stays", async () => {
+    const comments = '<details class="CommentBox" open><summary><h3>Which pier?</h3></summary><div>It would help to know which of the two piers this is about, as mine is the other one.</div></details>';
+    expect((await read(page(`<main><article>${story(1, 6).map(p).join("")}${comments}</article></main>`))).lines).toEqual(story(1, 6));
+    expect((await read(page(`<main><article class="comments-area">${story(1, 6).map(p).join("")}</article></main>`))).lines).toEqual(story(1, 6));
+  });
+
   it("isn't a heading or a quote that says something of its own", async () => {
     const got = await read(page(`<main><article><h1>Ferry back by spring</h1>${story(1, 4).map(p).join("")}<h2>Ferry times</h2>${rest}<blockquote><p>We said it would be back.</p></blockquote><p>A short last line.</p></article></main>`));
     expect(got.lines).toEqual([...story(1, 4), "Ferry times", ...story(3, 9), "We said it would be back.", "A short last line."]);
@@ -320,6 +337,27 @@ describe("a formula in an article", () => {
   });
 });
 
+describe("a picture in an article", () => {
+  const withIn = (what: string) => page(`<main><article>${story(1, 4).map(p).join("")}${what}${story(5, 8).map(p).join("")}</article></main>`);
+  it.each([
+    ["its <picture> has its address", '<picture><source data-srcset="/pier.jpg?w=570, /pier.jpg?w=1140 2x"><img class="lazyload" width="570" height="320"></picture>'],
+    ["it has it itself", '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-lazy-src="/pier?id=7" width="570" height="320">'],
+  ])("is there where a script would fetch it once it's scrolled to: %s", async (_, picture) => {
+    const got = await read(withIn(`<figure>${picture}<figcaption>The pier</figcaption></figure>`));
+    expect(got.lines).toEqual([...story(1, 4), "[picture]", "The pier", ...story(5, 8)]);
+  });
+
+  it("is said to be there where it's drawn in the page, between two paragraphs", async () => {
+    const see = "See what\u2019s shown here on news.example";
+    const drawing = '<svg viewBox="0 0 90 60"><text>low</text><text>high</text><text>ebb</text><path d="M0 0h9"></path></svg>';
+    for (const what of [`<div>${drawing}</div>`, '<section><canvas width="440" height="420">The tide, by the hour.</canvas><label for="hour">Hour</label><input id="hour" type="range"></section>'])
+      expect((await read(withIn(what))).lines).toEqual([...story(1, 4), see, ...story(5, 8)]);
+    // One that's beside the article, or an icon, isn't its own.
+    const beside = page(`<div>${drawing}<canvas></canvas></div><main><article>${story(1, 4).map(p).join("")}<svg viewBox="0 0 9 9"><path d="M0 0h9"></path></svg>${story(5, 8).map(p).join("")}</article></main>`);
+    expect((await read(beside)).lines).toEqual(story(1, 8));
+  });
+});
+
 describe("a page that's all one form", () => {
   it("is read, with the pictures its buttons enlarge", async () => {
     const got = await read(page(`<form id="site" action="/"><main><article>${story(1, 4).map(p).join("")}<figure><button><img src="/pier.jpg" width="800" height="600"></button><figcaption>The pier</figcaption></figure>${story(5, 8).map(p).join("")}</article></main><input name="q"><button>Search</button></form>`));
@@ -345,10 +383,17 @@ describe("a video in an article", () => {
     ["a player a script fills", '<div data-component="video-block"><div class="media-player"><div class="placeholder"></div></div></div>', watch],
     ["a <video>", '<figure><video src="/v.mp4" poster="/v.jpg"></video></figure>', watch],
     ["a <video> with no address", '<div class="x"><video></video></div>', watch],
+    ["a video that's a picture and a number", '<figure class="video" data-video="watch,640,360,5051"><picture><img src="/v.jpg"></picture><span class="play-button">play</span><figcaption><div>1:06</div></figcaption></figure>', watch],
+    ["a player that waits to be pressed", '<p><lite-youtube videoid="dQw4w9WgXcQ" playlabel="Play: The pier"></lite-youtube></p>', "Watch the video on YouTube"],
     ["another site's player", '<div><iframe src="https://play.example/embed/1" width="640" height="360"></iframe></div>', "See what’s shown here on news.example"],
   ])("says so where it was, with a way to it: %s", async (_, what, line) => {
     const got = await read(withIn(what));
     expect(got.lines).toEqual([...story(1, 3), line, ...story(4, 8)]);
+  });
+
+  it("keeps what it says of a video under it", async () => {
+    const got = await read(withIn('<figure data-video-id="5051"><img src="/v.jpg"><figcaption>The first ferry leaves the pier</figcaption></figure>'));
+    expect(got.lines).toEqual([...story(1, 3), watch, "The first ferry leaves the pier", ...story(4, 8)]);
   });
 
   it("isn't a counter's pixel, or a picture", async () => {

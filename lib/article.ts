@@ -101,7 +101,7 @@ const GONE = new Set([
   "button", "select", "option", "optgroup", "datalist", "textarea", "output", "progress", "meter", "rt", "rp",
 ]);
 // What plays or shows something from elsewhere.
-const EMBEDS: Record<string, "video" | "audio" | "other"> = { iframe: "other", frame: "other", object: "other", embed: "other", portal: "other", video: "video", audio: "audio" };
+const EMBEDS: Record<string, "video" | "audio" | "other"> = { iframe: "other", frame: "other", object: "other", embed: "other", portal: "other", video: "video", audio: "audio", "lite-youtube": "video", "amp-youtube": "video", "lite-vimeo": "video", "amp-vimeo": "video" };
 // Where a video in a player's frame is watched, by its own page there: its
 // player alone says nothing, or refuses to play, in a tab of its own. `key`: an
 // unlisted video's page needs what this parameter of its player's says too.
@@ -120,6 +120,10 @@ function watchedAt(src: string): { href: string; on: string } | null {
   }
   return null;
 }
+// Elements that stand for one of those players until a script or a press on
+// them has it: whose, from the video's number alone.
+const LITE = /^(?:lite|amp)-(youtube|vimeo)$/;
+const LITE_AT: Record<string, string> = { youtube: "https://www.youtube.com/embed/", vimeo: "https://player.vimeo.com/video/" };
 const VIDEO_HOSTS = /(?:^|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|dailymotion\.com|twitch\.tv)$/;
 
 // A formula, in the words it was written in. A page shows it as a drawing or
@@ -239,6 +243,8 @@ class Builder {
   private elements = 0;
   private chars = 0;
   private pictures = 0;
+  // More pictures than are kept, though all of its words are here.
+  isShort = false;
   private tags = 0;
   steps = 0;
   private lastEmbed = "";
@@ -266,7 +272,7 @@ class Builder {
     else if (DIVIDES.has(name)) open.kind = "divides";
     if (open.gone && ++this.gone === 1 && !hidden) {
       if (name === "math" || isPicture) this.written = { of: open, has, words: "", tex: "", into: "words", parts: false };
-      else if (embed) this.embed(embed, has);
+      else if (embed) this.embed(embed, name, has);
     } else if (this.written) {
       if (IN_PARTS.has(name)) this.written.parts = true;
       if (/^annotation/.test(name)) this.written.into = /tex/i.test(has("encoding") ?? "") ? "tex" : null;
@@ -491,16 +497,21 @@ class Builder {
     if (math) return this.formula(math);
     const src = pickSize(has("srcset"), this.base) || webAddress(has("src"), this.base);
     // Once more for a browser without scripts, it's the same picture.
-    if (!src || src === this.lastPicture || ++this.pictures > MAX_PICTURES) return;
+    if (!src || src === this.lastPicture) return;
     this.lastPicture = src;
+    if (++this.pictures > MAX_PICTURES) {
+      this.isShort = true;
+      return;
+    }
     const title = words(has("title"));
     this.put(this.way("picture"), { tag: "img", src, alt, ...(width ? { width } : {}), ...(height ? { height } : {}), ...(title && title !== alt ? { title } : {}) });
   }
 
   // A frame or a player: a line that leads to the story where it can be seen.
-  private embed(kind: "video" | "audio" | "other", has: (key: string) => string | undefined): void {
+  private embed(kind: "video" | "audio" | "other", name: string, has: (key: string) => string | undefined): void {
     if ([has("width"), has("height")].some((v) => /^\s*[0-2](?:px)?\s*$/i.test(v ?? ""))) return;
-    const src = webAddress(has("src") ?? has("data"), this.base);
+    const lite = LITE.exec(name)?.[1];
+    const src = webAddress(lite ? LITE_AT[lite] + encodeURIComponent(has("videoid") ?? has("data-videoid") ?? "") : (has("src") ?? has("data")), this.base);
     if (kind === "other" && !src) return;
     const watched = watchedAt(src);
     const href = watched?.href ?? webAddress(this.base, "");
@@ -593,6 +604,7 @@ export function buildArticle(html: string, base: string): { article: Article; st
     if (!(e instanceof Full)) throw e;
     cut = true;
   }
+  cut ||= builder.isShort;
   const nodes = builder.finish();
   markHeaders(nodes);
   return { article: { nodes, ...(cut ? { cut } : {}) }, steps: builder.steps };

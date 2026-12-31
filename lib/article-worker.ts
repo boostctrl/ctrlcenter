@@ -176,7 +176,10 @@ const NOT_WORDS =
 // the rest may be the article's own subject ("related-work").
 const PLAINLY_BESIDE = /(?:^|[\s_-])(?:disqus|newsletter|cookie|consent|breadcrumbs?|share|sharing|promo|sponsored|ads?|advert(?:isement)?|read(?:ing)?-?time)(?:$|[\s_-])/i;
 const BESIDE = new RegExp(`${PLAINLY_BESIDE.source}|(?:^|[\\s_-])(?:comments?|respond|social|related|recirc)(?:$|[\\s_-])`, "i");
+// What readers wrote under it.
+const COMMENTS = /(?:^|[\s_-])comments?[-_]?(?:box|list|section|area|thread)(?:$|[\s_-])/i;
 const PLAYER = /(?:video|media|audio|movie)[-_ ]?(?:js[-_ ]?)?player|(?:video|audio)[-_ ]?(?:embed|block)|player[-_ ]?(?:container|wrapper|embed)|jw-?player|brightcove|video-js/i;
+const VIDEO_IDS = ["data-video", "data-video-id", "data-videoid"];
 // Where another site's player or post would be, once a reader lets it be.
 const ASKS = /(?:^|[\s_-])(?:opt-?in|(?:embed|media|video|content)[-_]?consent|consent[-_]?(?:embed|placeholder|overlay))(?:$|[\s_-])/i;
 const AUTHOR = '[rel~="author"],[itemprop~="author"]';
@@ -210,6 +213,21 @@ function plainDrawings(document: Document): void {
   }
 }
 
+// A picture whose address a script puts in its place once it's scrolled to:
+// where the page keeps it until then.
+const LAZY = ["data-srcset", "data-lazy-srcset", "data-src", "data-lazy-src", "data-original"];
+function plainPictures(document: Document): void {
+  for (const img of all(document, "img")) {
+    const src = img.getAttribute("src")?.trim() ?? "";
+    if ((src && !src.startsWith("data:")) || img.getAttribute("srcset")?.trim()) continue;
+    const name = LAZY.find((one) => img.getAttribute(one)?.trim());
+    const picture = name ? null : img.closest("picture");
+    const [found] = (picture ? all(picture, "source") : []).map((one) => one.getAttribute("srcset")?.trim() || one.getAttribute("data-srcset")?.trim() || "").filter(Boolean);
+    if (name) img.setAttribute(name.endsWith("srcset") ? "srcset" : "src", img.getAttribute(name)!);
+    else if (found) img.setAttribute("srcset", found);
+  }
+}
+
 // How such a line begins, as `same` has it.
 const PLAYS = "whatplayshereisnumber";
 
@@ -227,11 +245,26 @@ function markPlayers(document: Document, url: string): string[] {
     const asked = all(el, "[src]").find((one) => one.tagName.endsWith("IFRAME"));
     put(el, frame(asked?.getAttribute("src") ?? url));
   }
-  // A chart that's drawn in the page, and no picture to fetch: it has words in
-  // it, where an icon has none.
-  for (const el of all(document, "figure svg,figure canvas")) {
-    if (el.isConnected && (el.tagName === "CANVAS" || all(el, "text").length > 2) && !el.closest("figure")?.querySelector("img,picture,table,video,iframe,pre")) put(el, frame(url));
+  // A player that's only a number and a picture until it's pressed.
+  for (const el of all(document, "lite-youtube,lite-vimeo,amp-youtube,amp-vimeo")) {
+    const tag = el.tagName.toLowerCase();
+    put(el, `<${tag} videoid="${quoted(el.getAttribute("videoid") ?? el.getAttribute("data-videoid") ?? "")}"></${tag}>`);
   }
+  for (const el of all(document, "figure,div")) {
+    if (!el.isConnected || !VIDEO_IDS.some((name) => el.getAttribute(name)?.trim()) || !el.querySelector("img,picture") || el.querySelector("p,li,h2,h3,video,iframe") || size(words(el)) > 200) continue;
+    // What it's of is said under it. How long it is, on its own, says nothing.
+    const caption = el.querySelector("figcaption");
+    const kept = caption && !/^(?:\d{1,2}:){1,2}\d{2}$/.test(words(caption)) ? [caption] : [];
+    const place = document.createElement("div");
+    el.replaceChildren(place, ...kept);
+    put(place, "<video></video>");
+  }
+  // A chart that's drawn in the page, and no picture to fetch: it has words in
+  // it, where an icon has none. Outside a figure it's between the paragraphs.
+  const drawn = all(document, "svg,canvas").filter((el) => el.tagName === "CANVAS" || (all(el, "text").length > 2 && runsOn(el) === 0));
+  const inMiddle = drawn.length > 0 ? middleOf(containerOf(document)?.el ?? document.body) : () => false;
+  const charts = drawn.filter((el) => (el.closest("figure") ? !el.closest("figure")?.querySelector("img,picture,table,video,iframe,pre") : inMiddle(el)));
+  for (const el of charts) if (el.isConnected) put(el, frame(url));
   // Only for a browser without scripts: a picture that's drawn by one.
   for (const el of all(document, "noscript")) if (!el.querySelector("img")) el.remove();
   // A page's own player is some empty boxes for a script to fill.
@@ -279,7 +312,11 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
   const signUps = new Set(all(document, "[class],[id]").filter((el) => PLAINLY_BESIDE.test(`${el.getAttribute("class") ?? ""} ${el.id}`) && el.querySelector("form,input,textarea")));
   for (const el of all(document, NOT_WORDS)) {
     // One in a sentence is a word of it: "Press Save and wait".
-    const isWord = el.tagName === "LABEL" || (runsOn(el) > 0 && !el.matches("select,textarea,datalist"));
+    // The name of something to set goes with it, unless a sentence has it.
+    let line: Element = el;
+    while (!isBlock(line) && line.parentElement) line = line.parentElement;
+    const isName = el.tagName === "LABEL" && (el.hasAttribute("for") || el.querySelector("input,select,textarea") !== null) && !isSentence(words(line));
+    const isWord = !isName && (el.tagName === "LABEL" || (runsOn(el) > 0 && !el.matches("select,textarea,datalist")));
     if (isWord && !el.closest("form")) el.replaceWith(...el.childNodes);
     else el.remove();
   }
@@ -290,6 +327,8 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
     const isFormula = el.tagName === "IMG" ? el.getAttribute("alt") : /\bkatex-html\b/.test(el.getAttribute("class") ?? "") && !el.parentElement?.querySelector("math");
     if (!isFormula && (!el.querySelector("img,picture") || proseIn(el).length > 0)) el.remove();
   }
+  const theirs = all(document, "[class],[id]").filter((el) => COMMENTS.test(`${el.getAttribute("class") ?? ""} ${el.id}`));
+  if (theirs.length > 0 && document.body && total(proseIn(document.body).filter((p) => !theirs.some((one) => one.contains(p.el)))) >= MIN_WORDS) for (const el of theirs) el.remove();
   // The page's own ends, and not an article's or a quote's.
   for (const el of all(document, "header,footer")) if (!el.closest("article,main,blockquote,figure")) el.remove();
   const inMiddle = middleOf(article ?? document.body);
@@ -745,11 +784,15 @@ export function find({ html, url }: PageGiven): PageFound {
   }
   for (const el of document.querySelectorAll("base")) el.remove();
 
-  const titles = new Set([words(document.querySelector("title")), words(document.querySelector("h1")), document.querySelector('meta[property="og:title"]')?.getAttribute("content") ?? ""].map(same).filter(Boolean));
+  // Its first <h1> is its title, unless the article is well under way by then.
+  const h1 = document.querySelector("h1");
+  const isTitle = h1 !== null && !middleOf(containerOf(document)?.el ?? document.body)(h1);
+  const titles = new Set([words(document.querySelector("title")), isTitle ? words(h1) : "", document.querySelector('meta[property="og:title"]')?.getAttribute("content") ?? ""].map(same).filter(Boolean));
   const hasVideo = /"@type"\s{0,5}:\s{0,5}"VideoObject"/.test(html);
   const promised = lengthSaid(document);
   const goesOn = hasNextPage(document, url);
   plainDrawings(document);
+  plainPictures(document);
   for (const el of all(document, "script,style,template,svg title,svg desc")) el.remove();
   // Why there's none, if there is none.
   const shown = words(document.body);
@@ -760,7 +803,11 @@ export function find({ html, url }: PageGiven): PageFound {
   // Counted before what's hidden goes: an article may be folded away.
   const before = containerOf(document);
   const asWritten = (before?.el.cloneNode(true) as Element | undefined) ?? null;
-  const written = before ? proseIn(before.el).filter((p) => nearest(p.el, before.el) && !p.el.closest(`aside,nav,footer,form,dialog,${NOT_WORDS}`)) : [];
+  const inIt = before ? proseIn(before.el).filter((p) => nearest(p.el, before.el) && !p.el.closest(`aside,nav,footer,form,dialog,${NOT_WORDS}`)) : [];
+  // A line over its first sentence or under its last is its title's, or says
+  // who wrote it, or what there is to press.
+  const isSaid = inIt.map((p) => isSentence(p.text));
+  const written = isSaid.includes(true) ? inIt.slice(isSaid.indexOf(true), isSaid.lastIndexOf(true) + 1) : inIt;
   const taken = tidy(document, titles, containerOf(document)?.el ?? null);
 
   const marked = containerOf(document);
@@ -794,7 +841,7 @@ export function find({ html, url }: PageGiven): PageFound {
   const lost = new Set(taken.map(same).filter((line) => line && !line.startsWith(PLAYS) && !has.includes(line))).size > MAX_TAKEN;
   const short = goesOn || lost || missing(written, words(took), true).share > MISSED || (!own && left.share > MISSED_UNSURE) || prose < promised * 0.6 || lostPart(asWritten, took);
   const content = (hasVideo && players.length === 0 ? "<video></video>" : "") + took.innerHTML.replace(MARKED, (_, n: string) => players[Number(n)] ?? "");
-  const unplaced = players.length > 0 && !/<(?:video|audio|iframe)/.test(content) ? players[0] : "";
+  const unplaced = players.length > 0 && !/<(?:video|audio|iframe|lite-|amp-)/.test(content) ? players[0] : "";
   return {
     html: (unplaced + content).slice(0, MAX_FOUND),
     cut: content.length > MAX_FOUND,

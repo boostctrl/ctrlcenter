@@ -386,6 +386,7 @@ describe("a story's size", () => {
     expect([chars(long.nodes), long.cut]).toEqual([MAX_CHARS, true]);
     const album = readArticle(Array.from({ length: MAX_PICTURES + 50 }, (_, n) => `<img src="/${n}.png">`).join(""), STORY);
     expect(JSON.stringify(album.nodes).match(/"img"/g)).toHaveLength(MAX_PICTURES);
+    expect(album.cut).toBe(true);
   });
 
   it("is only so deep, with its words still there", () => {
