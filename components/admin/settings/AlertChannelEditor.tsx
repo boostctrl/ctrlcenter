@@ -140,6 +140,10 @@ export function ChannelEvents({
           selected={EVENTS.filter((e) => ch[e.value]).map((e) => e.value)}
           onChange={(on) => onChange(Object.fromEntries(EVENTS.map((e) => [e.value, on.includes(e.value)])))}
         />
+        <span className="text-xs text-ink-40">
+          Security tells of a sign-in from a new address, repeated wrong passwords, a change to how somebody signs in, an account added or removed, an
+          export with secrets, and actions turned on.
+        </span>
       </div>
 
       <ControlRow label={filter.label} hint={filter.hint}>

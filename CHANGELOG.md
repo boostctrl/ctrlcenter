@@ -97,6 +97,7 @@ here.
 - **An admin's status line says when an integration needs fixing** (#916), or hasn't answered for five minutes, on a board and on the Status page, where it said *All systems operational*. Nobody else is told.
 - **The wall screen says how to leave** (#1534) once it's been touched a few times to no end, or a corner's been let go too soon: hold any corner for three seconds.
 - **Search finds where you sign in** (#1535), for a member: *password*, *two-factor*, *recovery codes*, *passkeys* or *sessions*. The file of recovery codes says whose they are, in its name too.
+- **An alert channel says what *Security* tells of**, under *What it hears*: sign-ins from a new address, wrong passwords, changes to how somebody signs in, exports with secrets and actions turned on (#960).
 
 ### Fixed
 
