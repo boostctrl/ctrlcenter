@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SAID, goingBack, told } from "../scripts/going-back.mjs";
 import { compare, fewerRows, homeFor } from "../scripts/upgrade-check.mjs";
 
 // How the image workflow's upgrade check tells a loss (#1462). The check
@@ -45,5 +46,21 @@ describe("the home an upgrade starts from", () => {
 
   it("is the newest for a build that isn't a release", () => {
     expect(homeFor("nightly-20261230", releases)).toBe("3.10");
+  });
+});
+
+describe("what going back drops (#1467)", () => {
+  it("is in the site's Going back notes, in the words the check looks for", () => {
+    const notes = goingBack();
+    expect(SAID.map(([, words]) => words).filter((words) => !notes.includes(words))).toEqual([]);
+  });
+
+  it("is told from what the notes leave out, or don't say any more", () => {
+    const table: [RegExp, string][] = [[/^settings\.weekStart:/, "Weeks start on Sunday"], [/^settings\.openApps:/, "in a new tab"]];
+    const dropped = ['settings.weekStart: it was "monday"', 'settings.openApps: it was "same-tab"', 'settings.fresh: it was "new"'];
+    expect(told(dropped, "Weeks start on Sunday, as before.", table)).toEqual({
+      said: ['settings.weekStart ("Weeks start on Sunday")'],
+      unsaid: ['settings.openApps: it was "same-tab" (the notes don\'t say "in a new tab")', 'settings.fresh: it was "new"'],
+    });
   });
 });

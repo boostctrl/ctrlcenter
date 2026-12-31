@@ -36,6 +36,14 @@ A release that changes `lib/schema/` needs its own, and
    It takes six minutes, needs Docker and Playwright's Chromium, and keeps
    nothing if the release didn't take all it was given.
 3. `npx vitest run releases` runs the tests on every home here.
+4. See what the last release drops of it, for someone who goes back:
+
+   ```bash
+   node scripts/upgrade-check.mjs --back --to ghcr.io/boostctrl/ctrlcenter:nightly
+   ```
+
+   What it names goes in the site's Going back notes, and in
+   `scripts/going-back.mjs` with the notes' words for it (#1467).
 
 Don't edit one by hand, or make an old release's again to get a test to pass:
 people's files are as that release wrote them.

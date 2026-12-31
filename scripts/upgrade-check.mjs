@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // An upgrade, as someone's home goes through it (#1462):
 //
-//   node scripts/upgrade-check.mjs --to <image> [--from <image>]
+//   node scripts/upgrade-check.mjs --to <image> [--from <image>] [--back]
 //
 // starts the last release's image on a home that release wrote
 // (lib/__fixtures__), signs in, and notes what it has; stops it, starts the
@@ -9,6 +9,10 @@
 // the sign-ins and API tokens from before still work, everything in the
 // config is there and read, no history is gone, nobody's own choices have
 // changed, and the config from before is kept when a step rewrote it.
+//
+// With --back it goes the other way (#1467): the last release on a home the new
+// one wrote. What it drops is wrong only when the site's Going back notes don't
+// tell people of it (going-back.mjs).
 //
 // The image workflow runs it on each image before anything is tagged
 // (.github/workflows/image.yml), with nothing installed: it asks for Docker
@@ -21,6 +25,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
+import { goingBack, told } from "./going-back.mjs";
 import { IMAGE, PEOPLE, docker, pastChecks, person, signIn, start, totpCode } from "./running-release.mjs";
 
 const FIXTURES = path.resolve(import.meta.dirname, "../lib/__fixtures__");
@@ -245,20 +250,40 @@ async function upgrade(from, to, dir) {
   });
 }
 
+// The other way: the last release on what the new one wrote. What it drops is
+// something the site's Going back notes tell people before they do it.
+async function goBack(from, to, dir) {
+  const { had, config, nextCode } = await leave(to, dir);
+  // A setting nobody has chosen is its default, and not in the file.
+  const chosen = (line) => config.includes(`${/(\w+)(\[[^\]]*\])*:/.exec(line)[1]}:`);
+  return open(from, dir, async (app) => {
+    const has = await holds(app, await signIn(app.base, PEOPLE.admin, nextCode()));
+    console.log(`After: ${counts(has)}.`);
+    const { lost, changed } = compare(had.config, has.config);
+    const dropped = [...notMeant([...lost, ...changed]).filter(chosen), ...fewerRows(had.rows, has.rows), ...compare(had.outages, has.outages, "outages").lost];
+    const { said, unsaid } = told(dropped, goingBack());
+    if (said.length) console.log("  Dropped, as the Going back notes say:");
+    list(said);
+    console.log(`${unsaid.length ? "✋ Not so:" : "✓"} Nothing is dropped that the Going back notes don't tell of`);
+    list(unsaid);
+    return unsaid;
+  });
+}
+
 async function main() {
-  const { values } = parseArgs({ options: { from: { type: "string", default: `${IMAGE}:latest` }, to: { type: "string" } } });
-  const { from, to } = values;
+  const { values } = parseArgs({ options: { from: { type: "string", default: `${IMAGE}:latest` }, to: { type: "string" }, back: { type: "boolean", default: false } } });
+  const { from, to, back } = values;
   if (!to) {
-    console.error("Usage: node scripts/upgrade-check.mjs --to <image> [--from <image>]");
+    console.error("Usage: node scripts/upgrade-check.mjs --to <image> [--from <image>] [--back]");
     return 2;
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrlcenter-upgrade-"));
   const say = (level, text) => console.log(process.env.GITHUB_ACTIONS ? `::${level}::${text.replaceAll("\n", "%0A")}` : text);
-  const what = `Upgrading from ${from}`;
+  const what = back ? `Going back to ${from}` : `Upgrading from ${from}`;
   try {
-    const wrong = await upgrade(from, to, dir);
+    const wrong = await (back ? goBack : upgrade)(from, to, dir);
     if (wrong.length === 0) return 0;
-    say("error", `${what} didn't keep everything:\n${wrong.slice(0, 10).join("\n")}`);
+    say("error", `${what} ${back ? "drops what the Going back notes don't tell of" : "didn't keep everything"}:\n${wrong.slice(0, 10).join("\n")}`);
     return 1;
   } catch (e) {
     if (!(e instanceof CantTell)) {
