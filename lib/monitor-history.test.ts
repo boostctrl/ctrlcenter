@@ -37,6 +37,8 @@ describe("metricsOf", () => {
       used: 0.9,
       apps: 1,
     });
+    // Nor its apps where TrueNAS didn't list them: that isn't none running.
+    expect(metricsOf("truenas", { pools: [{ usedRatio: 0.4 }], apps: [], unread: ["apps"] })).toEqual({ used: 0.4 });
     // Unraid's array and its containers (#1133); a stopped array has no
     // space to chart.
     const unraid = (started: boolean) => ({ array: { started, usedRatio: started ? 0.72 : null }, containerTotals: { running: 8 } });

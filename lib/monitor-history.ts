@@ -94,7 +94,8 @@ export function metricsOf(type: ServiceId, data: unknown): Record<string, number
       const apps = Array.isArray(d.apps) ? (d.apps as Record<string, unknown>[]) : [];
       return pick({
         used: ratios.length ? Math.max(...ratios) : undefined,
-        apps: apps.filter((a) => a.running === true).length,
+        // An app list that didn't come back isn't every app stopped.
+        apps: Array.isArray(d.unread) && d.unread.includes("apps") ? undefined : apps.filter((a) => a.running === true).length,
       });
     }
     case "unraid": {
