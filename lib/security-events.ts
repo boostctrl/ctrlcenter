@@ -27,6 +27,8 @@ export const SECURITY_EVENT_KINDS = [
   "password.changed",
   "totp.enabled",
   "totp.disabled",
+  // New recovery codes in place of the old ones (#915).
+  "totp.codes",
   "reauth.ok",
   "reauth.fail",
   "password.fail",

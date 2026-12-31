@@ -797,8 +797,9 @@ export function YourAccount() {
           recovery codes — keep them somewhere safe, they are the way back
           in without the app — and signs out your account everywhere else,
           so each device signs in again with a code. Turning it off asks
-          for a current code. If you didn&apos;t save the recovery codes, turn
-          it off and on again for new ones.
+          for a current code. The same line says how many recovery codes
+          are left, and <strong>New recovery codes</strong> there gives you ten
+          new ones in their place, once you&apos;ve confirmed it&apos;s you.
           <ForAdmins>
             {" "}It is optional for signing in, but an admin runs dashboard
             actions on integrations only with it on their own account, or

@@ -95,6 +95,7 @@ const ROUTES: Record<string, Case> = {
   "POST /api/account/welcome": own(200),
   "POST /api/2fa/activate": own(400, { body: { code: "000000" } }),
   "POST /api/2fa/disable": own(200, { body: { code: "000000" } }),
+  "POST /api/2fa/recovery-codes": own(409),
   "POST /api/2fa/setup": own(200),
   "GET /api/passkeys": own(200),
   "POST /api/passkeys": own(400, { body: {} }),

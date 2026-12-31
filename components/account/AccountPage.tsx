@@ -45,6 +45,7 @@ export type AccountView = {
   groups: string[];
   isAdmin: boolean;
   twoFactorEnabled: boolean;
+  recoveryCodesLeft?: number;
   twoFactorRequired: boolean;
   passkeyCount: number;
   // How many API tokens it has. Making one is an admin's (#718); a member
@@ -365,6 +366,7 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
               <SignInSection
                 twoFactor={twoFactor}
                 setTwoFactor={setTwoFactor}
+                codesLeft={account.recoveryCodesLeft}
                 passkeys={passkeys}
                 setPasskeys={setPasskeys}
                 required={account.twoFactorRequired}

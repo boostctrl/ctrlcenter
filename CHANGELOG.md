@@ -49,6 +49,7 @@ here.
 - **See a story's picture larger** (#1523): press one in a story and it's as large as the screen allows, with its caption. Turn the phone for a wide comic strip. *Close*, Esc or the phone's Back is back at the same place.
 - **A video among the stories is marked** (#1501), in Reading and on a feed card, where its feed says it's one.
 - ***Test feed* says where a feed's stories open** (#1501): here, in Reading, when the feed carries their text, or on their own site when it sends summaries.
+- **New recovery codes for two-factor** (#915): *My account → Sign-in* says how many are left, and makes ten new ones in their place once you've confirmed it's you. Security channels are told.
 
 ### Changed
 

@@ -55,6 +55,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
       groups: a.groups,
       isAdmin: viewer.isAdmin,
       twoFactorEnabled: a.totp.enabled,
+      recoveryCodesLeft: a.totp.recoveryCodes.length,
       twoFactorRequired: a.requireTwoFactor,
       passkeyCount: a.passkeys.length,
       tokens: (await listTokens(a.id)).length,

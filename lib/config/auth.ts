@@ -275,6 +275,16 @@ export async function confirmTotpEnrollment(
   });
 }
 
+// New recovery codes in place of the ones there are (#915), while it's on.
+export async function replaceRecoveryCodes(id: string, recoveryCodes: TotpAuth["recoveryCodes"]): Promise<void> {
+  await mutateAccount(id, (account) => {
+    if (!account.totp.enabled) {
+      throw new TotpStateError("Two-factor authentication is off, so there are no recovery codes to replace.", 409);
+    }
+    account.totp = { ...account.totp, recoveryCodes };
+  });
+}
+
 // Turn 2FA off and clear every trace of it.
 export async function disableTotp(id: string): Promise<void> {
   await mutateAccount(id, (account) => {

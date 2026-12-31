@@ -118,4 +118,10 @@ describe("the account in a notification (#423)", () => {
     const off = securityNotification({ ...base, kind: "totp.disabled" });
     expect(off?.body).toMatch(/second factor of the admin was turned off/);
   });
+  // #915: they get past the second factor, so making them is worth a word.
+  it("says new recovery codes were made, and what to do if nobody expected it", () => {
+    const made = securityNotification({ ...base, kind: "totp.codes" });
+    expect(made?.title).toBe("New recovery codes made");
+    expect(made?.body).toMatch(/old ones no longer work.*sign it out everywhere/);
+  });
 });

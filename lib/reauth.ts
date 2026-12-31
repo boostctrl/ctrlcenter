@@ -17,6 +17,9 @@ import type { AuthConfig } from "./schema/auth";
 // admin UI answers the 403 below with a "Confirm it's you" dialog and
 // retries.
 export const REAUTH_WINDOW_MS = 10 * 60 * 1000;
+// For what gives a way past the second factor (#915), a confirmation made for
+// it: long enough for the retry the dialog sends, and no more.
+export const FRESH_AUTH_MS = 60 * 1000;
 
 export type RecentAuth =
   | { ok: true; sessionId: string }
@@ -31,7 +34,8 @@ export type RecentAuth =
 export async function requireRecentAuth(
   request: NextRequest,
   auth?: AuthConfig,
-  now = Date.now()
+  now = Date.now(),
+  within = REAUTH_WINDOW_MS
 ): Promise<RecentAuth> {
   const viewer = await viewerOf(request, auth);
   if (!viewer) {
@@ -47,7 +51,7 @@ export async function requireRecentAuth(
       ? { ok: true, sessionId }
       : { ok: false, response: NextResponse.json({ error: "A token can't confirm this" }, { status: 403 }) };
   }
-  if (now - session.reauthAt > REAUTH_WINDOW_MS) {
+  if (now - session.reauthAt > within) {
     // A session from a provider (#504) can confirm there instead: the
     // dialog offers it by name. An account with a passkey for this address
     // can confirm with it (#676). With either on offer, the password is

@@ -55,7 +55,7 @@ If you're the only admin, clear the stored password so the one in `.env` works a
 
 ### I lost my authenticator
 
-Use one of the recovery codes you saved. (If you're still signed in somewhere and have the app but not the codes, turn two-factor off and on again under **My account → Sign-in** for new ones.) Without one, another admin can turn it off from your account's **Sign-in** section.
+Use one of the recovery codes you saved. (If you're still signed in somewhere and have the app but not the codes, press **New recovery codes** under **My account → Sign-in**.) Without one, another admin can turn it off from your account's **Sign-in** section.
 
 If you're the only admin, follow the steps above, but in step 4 set `enabled: false` under `totp:` in both places instead.
 

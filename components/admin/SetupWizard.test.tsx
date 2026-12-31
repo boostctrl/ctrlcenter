@@ -425,7 +425,7 @@ describe("SetupWizard", () => {
   // Two-factor on from an earlier visit, its codes may have gone unsaved.
   it("says how to get recovery codes again when two-factor was on already", () => {
     render(<SetupWizard settings={{ ...settings, setupStep: 3 }} packs={[]} twoFactorEnabled />, { wrapper: Page });
-    screen.getByText(/didn't save its recovery codes, disable it and enable it again/);
+    screen.getByText(/didn't save its recovery codes, make new ones/);
   });
 
   it("offers Discord, Slack and ntfy before a plain webhook", async () => {

@@ -105,7 +105,12 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
     case "totp.disabled":
       return {
         title: "Two-factor authentication turned off",
-        body: `The second factor of ${whose} was turned off ${where(e)}. Dashboard actions were turned off with it.`,
+        body: `The second factor of ${whose} was turned off ${where(e)}.`,
+      };
+    case "totp.codes":
+      return {
+        title: "New recovery codes made",
+        body: `New two-factor recovery codes for ${whose} were made ${where(e)}. The old ones no longer work. If nobody expected that, change that account's password and sign it out everywhere.`,
       };
     case "password.changed":
       return {

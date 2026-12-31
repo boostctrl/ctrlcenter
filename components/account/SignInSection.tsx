@@ -19,6 +19,7 @@ const NOTE = "rounded-xl border border-status-warning/40 bg-status-warning/10 px
 export default function SignInSection({
   twoFactor,
   setTwoFactor,
+  codesLeft,
   passkeys,
   setPasskeys,
   required,
@@ -30,6 +31,7 @@ export default function SignInSection({
 }: {
   twoFactor: boolean;
   setTwoFactor: (on: boolean) => void;
+  codesLeft?: number;
   passkeys: number;
   setPasskeys: (n: number) => void;
   required: boolean;
@@ -96,7 +98,7 @@ export default function SignInSection({
         <ChangePassword envPassword={envPassword} onChanged={() => setOwnPassword(true)} />
       </Row>
       <Row>
-        <TwoFactor enabled={twoFactor} onChange={setTwoFactor} required={required} />
+        <TwoFactor enabled={twoFactor} onChange={setTwoFactor} required={required} codesLeft={codesLeft} />
       </Row>
       <Row
         label="Passkeys"

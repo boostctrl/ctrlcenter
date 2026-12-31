@@ -637,7 +637,7 @@ function SecurityStep({
       {enabled && (
         <Hint>
           {atFirst
-            ? "It's on. If you didn't save its recovery codes, disable it and enable it again, with a code from your app, for new ones."
+            ? "It's on. If you didn't save its recovery codes, make new ones."
             : "Done — keep the recovery codes somewhere safe."}
         </Hint>
       )}

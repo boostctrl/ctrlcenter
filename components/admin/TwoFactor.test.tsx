@@ -100,3 +100,54 @@ describe("TwoFactor setup", () => {
     expect([code.selectionStart, code.selectionEnd]).toEqual([0, 6]);
   });
 });
+
+// #915: the only way to new ones was to turn the factor off and on again.
+describe("the recovery codes there are", () => {
+  const show = (left: number | undefined, over: { enabled?: boolean; required?: boolean } = {}) =>
+    render(
+      <ToastProvider>
+        <TwoFactor enabled onChange={() => {}} codesLeft={left} {...over} />
+      </ToastProvider>
+    );
+
+  it("says how many are left, and makes new ones in their place", async () => {
+    const user = userEvent.setup();
+    const asked = vi.fn<typeof fetch>(async () => Response.json({ ok: true, recoveryCodes: ["cccc-3333", "dddd-4444"] }));
+    vi.stubGlobal("fetch", asked);
+    show(1);
+    screen.getByText("1 recovery code left.");
+    await user.click(screen.getByRole("button", { name: "New recovery codes" }));
+    // Nothing's done until it's said what it does.
+    expect(asked).not.toHaveBeenCalled();
+    screen.getByText(/the ones you have stop working/);
+    await user.click(screen.getByRole("button", { name: "Make new codes" }));
+    const heading = await screen.findByRole("heading", { name: "Save your new recovery codes" });
+    expect(document.activeElement).toBe(heading);
+    expect(asked.mock.calls[0]).toEqual(["/api/2fa/recovery-codes", { method: "POST" }]);
+    screen.getByText(/The ones you had no longer work\./);
+    expect(screen.getByRole("list", { name: "Your 2 recovery codes" }).children).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: /I've saved/ }));
+    screen.getByText("2 recovery codes left.");
+  });
+
+  it("says so where it couldn't, and leaves the count", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Too many attempts. Try again later." }, { status: 429 })));
+    show(7);
+    await user.click(screen.getByRole("button", { name: "New recovery codes" }));
+    await user.click(screen.getByRole("button", { name: "Make new codes" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Too many attempts. Try again later.");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    screen.getByText("7 recovery codes left.");
+  });
+
+  it("has them where an admin requires the factor, and not while it's off", () => {
+    const { unmount } = show(0, { required: true });
+    screen.getByText(/^No recovery codes left: make new ones/);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["New recovery codes"]);
+    unmount();
+    show(0, { enabled: false });
+    expect(screen.queryByText(/recovery codes left/i)).toBeNull();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Enable"]);
+  });
+});
