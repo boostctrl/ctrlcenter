@@ -37,8 +37,8 @@ export default function AgendaList({
   const { timezone, timeFormat } = useLocalePrefs();
   const by = new Map(sources.map((s) => [s.id, s]));
   const ahead = aheadRows(entries, now, timezone);
-  const { rows, more, moreFrom } = listPicks(ahead, count);
-  const unlisted = more === 1 ? "1 episode or film in between isn't listed." : `${more} episodes and films in between aren't listed.`;
+  const { rows, more, moreOf, moreFrom } = listPicks(ahead, count);
+  const unlisted = `And ${more} more ${moreOf} in between.`;
   if (rows.length === 0) return <NothingUpcoming quiet={quiet} />;
   return (
     <>

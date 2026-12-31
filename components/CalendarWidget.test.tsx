@@ -140,11 +140,11 @@ describe("the card's list", () => {
     const titles = () => screen.getAllByRole("listitem").map((li) => li.querySelector("p")?.textContent);
     const { rerender } = render(<AgendaList entries={[...shows, film, ...own4]} sources={[own]} now={NOW} count={5} />);
     expect(titles()).toEqual(["Show 5", "Show 6", "Dentist", "Choir", "Parents' evening"]);
-    screen.getByText("3 episodes and films in between aren't listed.");
+    screen.getByText("And 3 more episodes and films in between.");
     // Where the page is theirs, it leads to the first one's day there (#1476).
     expect(screen.queryByRole("link")).toBeNull();
     rerender(<AgendaList entries={[...shows, film, ...own4]} sources={[own]} now={NOW} count={5} pageOpen />);
-    expect(screen.getByRole("link", { name: "3 episodes and films in between aren't listed." }).getAttribute("href")).toBe("/calendar?day=2026-12-22");
+    expect(screen.getByRole("link", { name: "And 3 more episodes and films in between." }).getAttribute("href")).toBe("/calendar?day=2026-12-22");
     // With little else they fill it, and nothing's passed over.
     rerender(<AgendaList entries={[...shows, film, own4[0]]} sources={[own]} now={NOW} count={5} />);
     expect(titles()).toEqual(["Show 5", "Show 6", "Show 7", "Show 8", "Dentist"]);

@@ -5,7 +5,8 @@
 // numbered one, so "Notes", "Notes", "Notes 2" are told apart as "Notes",
 // "Notes 3", "Notes 2" (#484). Pure.
 import { WIDGET_LABELS } from "../layout";
-import type { WidgetInstance } from "../schema";
+import { andList } from "../format";
+import type { CalendarExtra, WidgetInstance } from "../schema";
 import { skyTitle } from "../sky";
 
 // The instance's own title; a calendar's is the name its card is headed with
@@ -62,14 +63,29 @@ export function cardNames(
   const name = (w: WidgetInstance) => ownTitle(w) || heading(w) || WIDGET_LABELS[w.type];
   // Several with one name and not one thing on them (#1479): "Weather" and
   // "Weather 2" were the weather now and a week of it, and nothing said which.
-  const kinds = new Map<string, Set<string>>();
-  for (const w of instances) kinds.set(name(w), (kinds.get(name(w)) ?? new Set()).add(shows(w)));
-  return numbered(instances, (w) => (kinds.get(name(w))!.size > 1 && shows(w) ? `${name(w)}, ${shows(w)}` : name(w)));
+  const alike = new Map<string, WidgetInstance[]>();
+  for (const w of instances) alike.set(name(w), [...(alike.get(name(w)) ?? []), w]);
+  return numbered(instances, (w) => {
+    const others = alike.get(name(w))!;
+    const has = shows(w, others);
+    return has && others.some((o) => shows(o, others) !== has) ? `${name(w)}, ${has}` : name(w);
+  });
 }
 
-// What a card has on it that another of its name may not, or nothing.
-function shows(w: WidgetInstance): string {
+// What a calendar has beside its own events, in words.
+const BESIDE: Record<CalendarExtra, string> = { holidays: "holidays", notices: "announcements", countdowns: "countdowns", episodes: "episodes", movies: "films" };
+
+// What a card has on it that another of its name (`others`) may not, or nothing.
+function shows(w: WidgetInstance, others: readonly WidgetInstance[]): string {
   switch (w.type) {
+    // A list, where another is the tile of figures.
+    case "integration":
+      return w.view === "list" ? "as a list" : "";
+    // What not every one of them has.
+    case "calendar": {
+      const only = w.sources.filter((s) => others.some((o) => o.type === "calendar" && !o.sources.includes(s)));
+      return only.length > 0 ? `with ${andList(only.map((s) => BESIDE[s]))}` : "";
+    }
     case "weather":
       return w.show === "now" ? "now" : w.show === "hours" ? "by the hour" : `${w.days} days`;
     case "status":

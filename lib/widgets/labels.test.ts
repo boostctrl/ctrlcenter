@@ -131,6 +131,20 @@ describe("cardNames", () => {
     expect(cardNames([weather("a"), weather("b")], none)).toEqual({ a: "Weather", b: "Weather 2" });
   });
 
+  // "Sonarr" and "Sonarr 2" were its figures and a list of what's coming, and
+  // "Upcoming 2" the one with the episodes.
+  it("tells an integration's list from its tile, and calendars by what they have that another hasn't", () => {
+    const sonarr = (id: string, view: "glance" | "list") => ({ ...newInstance("integration", id), integration: "sonarr", view }) as WidgetInstance;
+    const cal = (id: string, sources: string[], over: object = {}) => ({ ...newInstance("calendar", id), sources, ...over }) as WidgetInstance;
+    const tile = () => "Sonarr";
+    expect(cardNames([sonarr("a", "glance"), sonarr("b", "list")], { ...none, tile })).toEqual({ a: "Sonarr", b: "Sonarr, as a list" });
+    expect(cardNames([sonarr("a", "list")], { ...none, tile })).toEqual({ a: "Sonarr" });
+    expect(
+      cardNames([cal("a", ["holidays", "notices"]), cal("b", ["holidays", "notices", "episodes", "movies"]), cal("c", ["holidays", "notices"], { homeView: "month" }), cal("d", ["holidays", "episodes", "movies"])], none)
+    ).toEqual({ a: "Upcoming, with announcements", b: "Upcoming, with announcements, episodes and films", c: "Calendar", d: "Upcoming, with episodes and films" });
+    expect(cardNames([cal("a", ["holidays"]), cal("b", ["holidays", "episodes"]), cal("c", ["holidays"])], none)).toEqual({ a: "Upcoming", b: "Upcoming, with episodes", c: "Upcoming 2" });
+  });
+
   it("calls a card for the sky what's on it (#1229)", () => {
     const sky = (parts: ("sun" | "moon" | "holidays")[], holidays: boolean) => cardNames([{ ...newInstance("sky", "s"), parts }], { ...none, holidays }).s;
     expect([sky(["sun", "moon", "holidays"], true), sky(["sun", "moon", "holidays"], false), sky(["moon"], true)]).toEqual(["Sun, moon & holidays", "Sun & moon", "Moon"]);

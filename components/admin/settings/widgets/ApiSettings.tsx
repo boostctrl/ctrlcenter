@@ -55,8 +55,11 @@ const FORMAT_LABELS: Record<ApiFormat, string> = {
 const READ_FROM: Partial<Record<ApiFormat, string>> = {
   bytes: "A size is read from bytes",
   rate: "A speed is read from bytes a second",
+  percent: "A percentage is read from 0 to 100, so 0.62 is under 1%",
   duration: "A duration is read from seconds",
 };
+// And so what a threshold is typed in.
+const TYPED_IN: Partial<Record<ApiFormat, string>> = { bytes: " (bytes)", rate: " (bytes a second)", percent: " (%)", duration: " (seconds)" };
 const formatOptions = [
   <option key="" value="">
     As it comes
@@ -95,6 +98,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
   const readFrom = [...new Set(formats)].flatMap((f) => (f && READ_FROM[f]) || []);
   const measured = apiIsMeasured(api);
   // A threshold is typed as the number comes, and says how it reads.
+  const typedIn = (fields[0].format && TYPED_IN[fields[0].format]) || "";
   const reads = (n: number | null) => (n !== null && fields[0].format ? `Reads as ${formatApiNumber(n, fields[0].format)}` : undefined);
   return (
     <>
@@ -275,7 +279,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
         <div className="grid gap-4 @sm:grid-cols-2 @xl:grid-cols-3">
           {api.display === "gauge" && (
             <NumberField
-              label="Full at"
+              label={`Full at${typedIn}`}
               decimal
               positive
               value={api.max}
@@ -284,7 +288,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
             />
           )}
           <NumberField
-            label="Warn at"
+            label={`Warn at${typedIn}`}
             decimal
             optional
             placeholder="None"
@@ -293,7 +297,7 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
             onChange={(warn) => setThreshold("warn", warn)}
           />
           <NumberField
-            label="Critical at"
+            label={`Critical at${typedIn}`}
             decimal
             optional
             placeholder="None"

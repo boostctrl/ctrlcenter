@@ -156,10 +156,22 @@ describe("API widget formats", () => {
     expect(field("Field 1 unit").value).toBe("GB");
   });
 
+  // Nothing said that 0.62 isn't 62%, nor that a size's threshold is in bytes.
+  it("says what each format is read from, and what a threshold is typed in", async () => {
+    const { user } = setup({ display: "gauge" });
+    expect(field("Warn at")).toBeTruthy();
+    for (const [format, unit] of [["bytes", "bytes"], ["rate", "bytes a second"], ["percent", "%"], ["duration", "seconds"]]) {
+      await user.selectOptions(field("Field 1 reads as"), format);
+      for (const name of ["Full at", "Warn at", "Critical at"]) expect(field(`${name} (${unit})`)).toBeTruthy();
+    }
+    await user.selectOptions(field("Field 1 reads as"), "percent");
+    expect(screen.getByText(/A percentage is read from 0 to 100, so 0\.62 is under 1%\./)).toBeTruthy();
+  });
+
   it("has no thresholds or alerts for a moment", async () => {
     const { user } = setup();
     await user.selectOptions(field("Field 1 reads as"), "since");
-    expect(screen.queryByLabelText("Warn at")).toBeNull();
+    expect(screen.queryByLabelText(/^Warn at/)).toBeNull();
     expect(screen.queryByRole("switch", { name: "Send alerts" })).toBeNull();
   });
 

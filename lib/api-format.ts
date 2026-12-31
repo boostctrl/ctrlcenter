@@ -24,6 +24,14 @@ export function formatApiValue(v: unknown): string {
   return text.length > 80 ? `${text.slice(0, 79)}…` : text;
 }
 
+// A few seconds to the tenth, and less than one to the hundredth: an answer
+// that took half a second read as 0s.
+function sayDuration(seconds: number): string {
+  if (seconds >= 10) return formatDuration(seconds);
+  const step = seconds < 1 ? 100 : 10;
+  return `${Math.round(seconds * step) / step}s`;
+}
+
 // A number in a field's format, a threshold's too.
 export function formatApiNumber(n: number, format?: ApiFormat): string {
   const signed = (say: (n: number) => string) => (n < 0 ? `-${say(-n)}` : say(n));
@@ -33,7 +41,7 @@ export function formatApiNumber(n: number, format?: ApiFormat): string {
     case "rate":
       return signed(formatSpeed);
     case "duration":
-      return signed(formatDuration);
+      return signed(sayDuration);
     case "percent":
       return `${Math.round(n * 10) / 10}%`;
     default:

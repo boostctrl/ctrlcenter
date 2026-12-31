@@ -330,15 +330,17 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     // Customize's Hide for the whole group (#643), beside its title.
     const hide = editing ? null : <GroupHide id={widget.id} name={title} />;
     // Said of a hidden one as of a hidden card (#1481): folded on a phone, it
-    // looked the same as any other.
-    const hideHere = groupHidden ? (
-      <span className="flex shrink-0 items-center gap-1">
-        <span className="text-sm font-normal tracking-normal text-ink-55 normal-case">hidden</span>
-        {hide}
-      </span>
-    ) : (
-      hide
-    );
+    // looked the same as any other. In one box either way, or the button would be
+    // another one once it's pressed, and the keyboard's place lost.
+    const hideHere =
+      customizing && hide ? (
+        <span className="flex shrink-0 items-center gap-1">
+          {groupHidden && <span className="text-sm font-normal tracking-normal text-ink-55 normal-case">hidden</span>}
+          {hide}
+        </span>
+      ) : (
+        hide
+      );
     const grid = (box: { id?: string; className?: string } = {}) => (
       <TilesBox id={box.id} className={`${box.className ?? ""} ${groupHidden ? "opacity-50" : ""}`}>
         <div className={appGridClass(widget, customizing)} data-rows>

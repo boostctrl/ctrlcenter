@@ -4,6 +4,7 @@ import { createContext, useContext, type MouseEvent, type ReactNode } from "reac
 import { flushSync } from "react-dom";
 import { clock, entryOver, headerEntries, entryTimeOn, sunClock, type CalendarEntry, type CalendarPageData, type CalendarSource } from "@/lib/calendar-page";
 import { type TimeFormat } from "@/lib/datetime";
+import { andList } from "@/lib/format";
 import { MOON_PHASES } from "@/lib/moon";
 import { footPadding } from "@/components/inSight";
 import RainChance from "@/components/RainChance";
@@ -75,7 +76,7 @@ export function LeftOut({ day, listed, className = "" }: { day: string; listed: 
   return (
     <p className={`flex flex-wrap items-center gap-x-3 text-sm text-ink-60 ${className}`}>
       <span className="min-w-0 [overflow-wrap:anywhere]">
-        {listed ? `${out.length} more` : out.length === 1 ? "1 thing" : `${out.length} things`} from {names.length < 2 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}, which{" "}
+        {listed ? `${out.length} more` : out.length === 1 ? "1 thing" : `${out.length} things`} from {andList(names)}, which{" "}
         {names.length === 1 ? "is" : "are"} switched off here.
       </span>
       <button type="button" onClick={press} className="font-medium text-ink-90 underline underline-offset-2 hover:text-ink-70 on-phone:min-h-11 pointer-coarse:min-h-11">

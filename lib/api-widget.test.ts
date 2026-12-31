@@ -105,6 +105,8 @@ describe("formats", () => {
     expect(say(91.256, "percent")).toBe("91.3%");
     expect(say(92, "percent")).toBe("92%");
     expect(say(273_600, "duration")).toBe("3d 4h");
+    // Half a second read as 0s.
+    expect([0, 0.5, 0.0234, 0.999, 1.26, 9.97, 12.8].map((s) => say(s, "duration"))).toEqual(["0s", "0.5s", "0.02s", "1s", "1.3s", "10s", "12s"]);
     expect(say(-5 * 1024 ** 3, "bytes")).toBe("-5.0 GiB");
   });
 

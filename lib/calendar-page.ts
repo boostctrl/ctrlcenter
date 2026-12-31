@@ -415,9 +415,9 @@ export function dayPicks(entries: readonly CalendarEntry[], count: number): Cale
 
 // The `count` a list shows of what's ahead, soonest first: the next ones,
 // with episodes and films at most half while there's enough else. `more` is
-// how many of those it passed over before the last it lists, to be said, and
-// `moreFrom` the first one's day, where the page has them.
-export function listPicks(rows: readonly AheadRow[], count: number): { rows: AheadRow[]; more: number; moreFrom?: string } {
+// how many of those it passed over before the last it lists, to be said, with
+// what they are, and `moreFrom` the first one's day, where the page has them.
+export function listPicks(rows: readonly AheadRow[], count: number): { rows: AheadRow[]; more: number; moreOf: string; moreFrom?: string } {
   const releases = rows.filter((r) => isRelease(r.entry));
   const others = rows.length - releases.length;
   let room = Math.max(Math.floor(count / 2), count - others);
@@ -432,7 +432,11 @@ export function listPicks(rows: readonly AheadRow[], count: number): { rows: Ahe
       lastAt = i;
     }
   });
-  return { rows: picked, more: passed.filter((i) => i < lastAt).length, moreFrom: rows[passed[0]]?.iso };
+  const between = passed.filter((i) => i < lastAt);
+  const kinds = new Set(between.map((i) => rows[i].entry.source));
+  const s = between.length === 1 ? "" : "s";
+  const moreOf = kinds.size > 1 ? "episodes and films" : kinds.has("movies") ? `film${s}` : `episode${s}`;
+  return { rows: picked, more: between.length, moreOf, moreFrom: rows[passed[0]]?.iso };
 }
 
 // The seven days a wide card shows, from the reader's today: what each lists

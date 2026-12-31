@@ -2,6 +2,11 @@
 // System Stats, the Monitor tiles, and the board tiles built on the server,
 // #301). No React, no "use client", so a server module can call these.
 
+// "a, b and c".
+export function andList(items: readonly string[]): string {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
 // A figure in the largest unit it's at least one of, once rounded (999.6 GB
 // is 1.0 TB, not 1000 GB), one decimal under 10 (9.96 is 10, not 10.0).
 function inUnits(bytes: number, step: number, units: readonly string[]): string {

@@ -933,6 +933,8 @@ describe("My account: one page for your own settings (#638)", () => {
     expect(within(add).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose an app", "Wiki"]);
     within(dash.getByRole("list", { name: "Hidden from your dashboard" })).getByText("NAS");
     expect(tab(/^Your dashboard/).textContent).toBe("Your dashboard1 favorite · 1 hidden");
+    // Its pin isn't gone, which nothing said.
+    expect(dash.getByText("Hidden, and still pinned: NAS. It has its place back once you show it.")).toBeTruthy();
   });
 
   // As the Help says: the pin stays, out of sight, and the app is a

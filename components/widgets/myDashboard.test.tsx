@@ -227,6 +227,25 @@ describe("hiding from your dashboard (#643)", () => {
   });
 
   // #716: any card, on the account's own home board, for them alone.
+  // The button was another one once it was pressed, and the keyboard was at the
+  // top of the page (#1481).
+  it("keeps the keyboard on a group's Hide as it turns to Show", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(customize());
+    // Beside the title as a desktop has it, and as a phone does.
+    for (const i of [0, 1]) {
+      const press = async (name: string) => {
+        group("tools").getAllByRole("button", { name })[i].focus();
+        await user.keyboard("{Enter}");
+      };
+      await press("Hide Tools");
+      expect(document.activeElement).toBe(group("tools").getAllByRole("button", { name: "Show Tools" })[i]);
+      await press("Show Tools");
+      expect(document.activeElement).toBe(group("tools").getAllByRole("button", { name: "Hide Tools" })[i]);
+    }
+  });
+
   it("hides any other card from the home board, and counts it", async () => {
     const user = userEvent.setup();
     mount();

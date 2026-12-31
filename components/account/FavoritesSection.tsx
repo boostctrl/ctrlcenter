@@ -5,6 +5,7 @@ import { pressAway } from "@/components/handFocus";
 import { useFavorites, useMyDashboard } from "@/components/PrefsProvider";
 import Icon from "@/components/Icon";
 import { buttonClasses } from "@/lib/buttons";
+import { andList } from "@/lib/format";
 import { Row } from "./Row";
 
 export type AccountApp = { id: string; name: string; subtitle: string; icon: string };
@@ -36,8 +37,10 @@ export default function FavoritesSection({ apps, label = "Favorites" }: { apps: 
   // from them stays stored, out of the way. Nor one they hid, which is
   // under Hidden (#1056: one pinned on another device as it was hidden here
   // was listed in both): its pin stays stored, out of sight, and it's a
-  // favorite again once it's shown. Nor is one offered to add till then.
+  // favorite again once it's shown, which a line under the list says. Nor is one
+  // offered to add till then.
   const pinned = favorites.filter((id) => byId.has(id) && !hiddenApps.has(id));
+  const away = favorites.flatMap((id) => (hiddenApps.has(id) && byId.get(id)?.name) || []);
   const rest = apps.filter((a) => !favorites.includes(a.id) && !hiddenApps.has(a.id));
   const move = (i: number, by: number) => {
     const next = [...pinned];
@@ -51,7 +54,7 @@ export default function FavoritesSection({ apps, label = "Favorites" }: { apps: 
     <>
       <Row label={label} hint="Shown in this order in each board's Favorites card. Pin one from its card on your dashboard, or add it here." stacked>
         {pinned.length === 0 ? (
-          <p className="text-sm text-ink-60">No favorites pinned.</p>
+          <p className="text-sm text-ink-60">{away.length > 0 ? "None of the apps you pinned are on show." : "No favorites pinned."}</p>
         ) : (
           <ol className="flex flex-col gap-2" aria-label="Your favorites">
             {pinned.map((id, i) => {
@@ -85,6 +88,11 @@ export default function FavoritesSection({ apps, label = "Favorites" }: { apps: 
               );
             })}
           </ol>
+        )}
+        {away.length > 0 && (
+          <p className="mt-2 text-sm text-ink-60 [overflow-wrap:anywhere]">
+            Hidden, and still pinned: {andList(away)}. {away.length === 1 ? "It has its" : "Each has its"} place back once you show it.
+          </p>
         )}
       </Row>
       {rest.length > 0 && (
