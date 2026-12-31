@@ -958,3 +958,16 @@ describe("Nginx Proxy Manager's tile", () => {
     expect(PUBLIC_GLANCES.npm(npm(0, 0), NOW).alert).toBeUndefined();
   });
 });
+
+// #1484: a visitor's TrueNAS said "3 pools", and an Unraid beside it "25 TB free".
+describe("a TrueNAS tile", () => {
+  const data = (free: number | null) => ({ pools: [{ name: "tank", usedRatio: 0.5, free }, { name: "backup", usedRatio: 0.2, free }], apps: [], alerts: [] }) as never;
+
+  it("says what's free to whoever sees it, as a number with no pool's name", () => {
+    for (const g of [GLANCES, PUBLIC_GLANCES]) {
+      expect(g.truenas(data(2 * 1024 ** 4), NOW).lines[0]).toBe("2 pools · 4.0 TiB free");
+      expect(g.truenas(data(null), NOW).lines[0]).toBe("2 pools");
+    }
+    expect(JSON.stringify(PUBLIC_GLANCES.truenas(data(5), NOW))).not.toMatch(/tank|backup/);
+  });
+});

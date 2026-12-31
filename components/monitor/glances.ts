@@ -438,15 +438,12 @@ export const GLANCES: {
   truenas: (d) => {
     const ratios = d.pools.map((p) => p.usedRatio ?? 0);
     const fullest = ratios.length > 0 ? Math.max(...ratios) : null;
-    const totalFree = d.pools.reduce((sum, p) => sum + (p.free ?? 0), 0);
     const running = d.apps.filter((a) => a.running).length;
     const down = d.apps.length - running;
     const upgrades = d.apps.filter((a) => a.upgradeAvailable).length;
     const containers = d.apps.reduce((sum, a) => sum + (a.containers ?? 0), 0);
     const critical = d.alerts.some((a) => a.level === "critical");
-    const lines = [
-      `${plural(d.pools.length, "pool")}${totalFree > 0 ? ` · ${formatBytes(totalFree)} free` : ""}`,
-    ];
+    const lines = [poolsLine(d)];
     if (d.apps.length > 0)
       lines.push(
         `${running}/${d.apps.length} apps up${down > 0 ? ` · ${down} down` : ""}`
@@ -719,6 +716,13 @@ function liteGlances(audience: "admin" | "member" | "public"): { [K in LiteServi
 // A media server's streams over the last day say when someone was watching,
 // which its count now doesn't: an admin's alone.
 const withoutHours = ({ day: _day, ...d }: LiteSnapshot): LiteSnapshot => (void _day, d);
+
+// A TrueNAS's pools and what's free in them all, as Unraid's array says its own,
+// for whoever sees the tile (#1484): a number, and no pool's name.
+function poolsLine(d: ServiceSnapshotMap["truenas"]): string {
+  const free = d.pools.reduce((sum, p) => sum + (p.free ?? 0), 0);
+  return `${plural(d.pools.length, "pool")}${free > 0 ? ` · ${formatBytes(free)} free` : ""}`;
+}
 
 // An Unraid (#1133): how full the array is, its lines led by what's wrong
 // when anything is (a red card says why), then its space, a parity check
@@ -1149,7 +1153,7 @@ export const PUBLIC_GLANCES: {
       alert: (fullest ?? 0) >= 0.9 || d.alerts.some((a) => a.level === "critical"),
       ...(d.alerts.some((a) => a.level === "critical") ? { wrong: plural(d.alerts.length, "alert") } : {}),
       lines: [
-        plural(d.pools.length, "pool"),
+        poolsLine(d),
         ...(d.apps.length > 0 ? [`${running}/${d.apps.length} apps up`] : []),
         ...(d.alerts.length > 0 ? [plural(d.alerts.length, "alert")] : []),
       ],
