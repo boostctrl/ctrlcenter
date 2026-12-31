@@ -156,6 +156,16 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: node scripts/upgrade-check.mjs --from "$IMAGE:latest" --to "$IMAGE@$DIGEST" || [ $? -eq 2 ]
+      # And back (#1467). It says when the last release drops something the
+      # Going back notes don't tell of, and holds nothing: the notes are put
+      # right when a release's home is made (lib/__fixtures__/README.md).
+      - name: Go back to the last release from it
+        if: matrix.platform == 'linux/amd64'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: node scripts/upgrade-check.mjs --back --from "$IMAGE:latest" --to "$IMAGE@$DIGEST" || [ $? -eq 2 ]
 
       - name: Export digest
         env:
