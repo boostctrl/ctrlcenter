@@ -12,7 +12,7 @@ import { paletteTheme } from "@/lib/site-theme";
 import { resolveThemeGallery } from "@/lib/theme";
 import { inlineText } from "@/lib/markdown";
 import { visibleAnnouncements } from "@/lib/status-announcements";
-import { DASHBOARD_PLACE, PREFERENCES_PLACE, SIGN_IN_PLACE, STATUS_PLACE, lookPlace } from "@/lib/site-search";
+import { DASHBOARD_PLACE, PREFERENCES_PLACE, SESSIONS_PLACE, SIGN_IN_PLACE, STATUS_PLACE, lookPlace } from "@/lib/site-search";
 import { PAGE_COLUMN } from "../kit/SitePage";
 import WallScreen from "../WallScreen";
 import { visibleBoards } from "@/lib/nav";
@@ -114,7 +114,7 @@ export default async function SiteBar({
         apps: boardApps(config.apps).map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, url: a.url, icon: a.icon, tags: a.tags })),
         bookmarks: config.bookmarks.map((b) => ({ id: b.id, name: b.name, url: b.url, icon: b.icon, group: groupName(config.groups, b.group) })),
         boards: boards.map(({ id, name, href, icon }) => ({ id, name, href, icon })),
-        pages: [...pages.map(({ id, name, href }) => (id === STATUS_PLACE.id ? STATUS_PLACE : { id, name, href })), { id: "account", name: account ? "My account" : "Settings", href: "/account" }, ...(account ? [DASHBOARD_PLACE] : []), ...(account && !isAdmin ? [SIGN_IN_PLACE] : []), PREFERENCES_PLACE, ...(theming === "none" ? [] : [lookPlace(theming === "all")])],
+        pages: [...pages.map(({ id, name, href }) => (id === STATUS_PLACE.id ? STATUS_PLACE : { id, name, href })), { id: "account", name: account ? "My account" : "Settings", href: "/account" }, ...(account ? [DASHBOARD_PLACE] : []), ...(account && !isAdmin ? [SIGN_IN_PLACE, SESSIONS_PLACE] : []), PREFERENCES_PLACE, ...(theming === "none" ? [] : [lookPlace(theming === "all")])],
         // For whoever can open Status, where they are.
         notices: nav.status && current !== null ? await noticesOf(settings.statusAnnouncements) : [],
         search: { engine: settings.search.engine, customUrl: settings.search.customUrl, bangs: settings.search.bangs },

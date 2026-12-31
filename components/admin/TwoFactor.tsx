@@ -117,9 +117,9 @@ export default function TwoFactor({
 
   // The recovery codes as a file or the clipboard holds them: one a line,
   // under a line saying what they are.
-  // Which site they're for, and when, so a saved file says (#790).
+  // Whose they are, for which site and from when, so a saved file says (#790).
   const codesText = () =>
-    `CtrlCenter two-factor recovery codes for ${window.location.host}, made ${new Date().toLocaleDateString("en-US", { dateStyle: "medium" })}. Each works once.\n\n${recoveryCodes.join("\n")}\n`;
+    `CtrlCenter two-factor recovery codes for ${signedIn ? `${signedIn.id} on ` : ""}${window.location.host}, made ${new Date().toLocaleDateString("en-US", { dateStyle: "medium" })}. Each works once.\n\n${recoveryCodes.join("\n")}\n`;
   async function copyCodes() {
     try {
       await navigator.clipboard.writeText(codesText());

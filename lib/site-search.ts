@@ -81,6 +81,14 @@ export const SIGN_IN_PLACE: SearchPlace = {
   words: "change my password two-factor two factor authentication authenticator app 2fa totp recovery backup codes passkeys fingerprint face security key sign in",
 };
 
+// And where they're signed in, which an admin's search has too.
+export const SESSIONS_PLACE: SearchPlace = {
+  id: "your-sessions",
+  name: "Where you're signed in",
+  href: "/account?section=sessions",
+  words: "my sessions devices signed in sign out everywhere else log out other devices lost phone",
+};
+
 // Status, by what people look for when something doesn't work: "wifi" and
 // "down" were offered a search of the web alone. By the whole of one, as
 // "down" is the start of "downloads".
