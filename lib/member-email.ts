@@ -180,7 +180,7 @@ export async function startMemberEmail(account: string, address: string, now = D
   if (!result.ok) {
     log.warn("a member's email code couldn't be sent", { reason: result.detail });
     await updateMemberNotifications(account, (m) => ({ ...m, email: { ...m.email, code: undefined, tries: undefined } }));
-    return { ok: false, status: 502, error: `The code couldn't be sent: ${result.detail}. Check the address, or ask an admin.` };
+    return { ok: false, status: 502, error: "The code couldn't be sent. Check the address, or ask an admin: the server's log says why." };
   }
   return { ok: true, n: await readMemberNotifications(account) };
 }

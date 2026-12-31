@@ -207,6 +207,7 @@ here.
 ### Security
 
 - **An admin's browser no longer asks jsDelivr for the icon picker's list** (#1370): the server does, as it does for the icons, and a page may no longer connect there.
+- **A member whose email code can't be sent is told to ask an admin**, and the reason is in the server's log.
 - **A webhook button follows a redirect only on its own host**, as an integration does, and says so when it's sent to another.
 - **`${CONFIG_KEY}` and `${CONFIG_KEY_PREVIOUS}` read as nothing** in an integration, an API card and a webhook button, as `${ADMIN_PASSWORD}` and `${SESSION_SECRET}` do.
 - **An app or bookmark marked `private: yes` in `config.yaml` is private**, as is one with a value CtrlCenter can't read: a board already was. Only `false`, `no`, `off` or no `private` at all shows it to everyone.

@@ -111,7 +111,12 @@ describe("confirming an address", () => {
 
   it("says so when the server turns the code down, and keeps none", async () => {
     refuse = true;
-    expect(await m.startMemberEmail("bo", "bo@example.com", NOW)).toMatchObject({ ok: false, status: 502, error: expect.stringMatching(/550/) });
+    expect(await m.startMemberEmail("bo", "bo@example.com", NOW)).toEqual({
+      ok: false,
+      status: 502,
+      // Not what the mail server answered, which names it.
+      error: "The code couldn't be sent. Check the address, or ask an admin: the server's log says why.",
+    });
     expect(await m.confirmMemberEmail("bo", "123456", NOW + 1000)).toMatchObject({ ok: false, error: "Ask for a code first." });
   });
 });
