@@ -320,6 +320,11 @@ describe("WidgetFrame", () => {
     fireEvent.keyDown(card, { key: "ArrowDown", shiftKey: true });
     expect(props.onHeight).not.toHaveBeenCalled();
     cleanup();
+    // A phone's view has the name on a line of its own at any width (#1313): on
+    // a narrow one at large text, the bar had "Hide" and not what it hides.
+    frame({ selected: true, onPhone: true });
+    expect(within(screen.getByRole("toolbar", { name: "Notes controls" })).getByText("Notes").className).not.toContain("hidden");
+    cleanup();
     bar.remove();
     window.matchMedia = wide;
     frame({ selected: true, sizedOnPhones: false });
@@ -700,6 +705,9 @@ describe("WidgetFrame", () => {
     expect(hint.getAttribute("aria-hidden")).toBe("true");
     expect(hint.className).toMatch(/(^|\s)hidden(\s|$)/);
     expect(hint.className).toContain("group-focus-visible/frame:flex");
+    // Not after a press, which the board says of itself (#1313).
+    expect(hint.className).not.toMatch(/(^|\s)group-focus-visible\/frame:flex/);
+    expect(hint.className).toContain("not-in-data-pressed:");
     expect(hint.textContent).toBe("Enter selectsShift+Enter selects severalEsc leaves the editor");
     cleanup();
     const selected = frame({ selected: true }).card.querySelector("[data-key-hint]")!;

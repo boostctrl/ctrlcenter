@@ -847,6 +847,16 @@ export default function Dashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
+  // Whether a press came last, or a key, for the cards to say what the keys do.
+  useEffect(() => {
+    if (!editing) return;
+    const came = (e: Event) => gridRef.current?.toggleAttribute("data-pressed", e.type === "pointerdown");
+    for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, came, true);
+    return () => {
+      for (const type of ["pointerdown", "keydown"]) window.removeEventListener(type, came, true);
+    };
+  }, [editing]);
+
   const panelWidget = panelId ? layout.sections.find((w) => w.id === panelId) : undefined;
   // Something set up in one just added makes it a card like any other, which
   // Undo leaves in the tray (useCopies).
@@ -1253,7 +1263,7 @@ export default function Dashboard({
     return (
       <div role="group" aria-label="Section" className="flex flex-col gap-1.5">
         <span className="text-[10px] tracking-wide text-ink-60 section-label">Section</span>
-        {phoneView && <p className="text-xs text-ink-70">Sections are the same on every screen, so they&apos;re made under Wide screen.</p>}
+        {phoneView && <p className="text-xs text-ink-70">Sections are the same on every screen. Making one takes you to Wide screen.</p>}
         <div className="flex flex-wrap gap-1.5">
           {(phoneView ? [] : [{ id: null, title: "None" }, ...areas]).map((a) => (
             <button key={a.id} type="button" aria-pressed={allIn(a.id)} onClick={() => sendTo(ids, a.id)} className={`max-w-full truncate aria-pressed:bg-fg/10 aria-pressed:text-fg ${toolBtn}`}>

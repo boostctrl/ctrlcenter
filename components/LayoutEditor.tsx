@@ -999,13 +999,15 @@ export function WidgetFrame({
           hung under the card's edge rather than over its content (#1207):
           it was said only to a screen reader, which has it from the card's
           description, so this one is hidden from it. Not for a press or a
-          tap, which focus-visible leaves out. Over the next card's name tag,
+          tap, which focus-visible leaves out but for a card focused after
+          one, as by a finger's drag: the board says when that came last
+          (data-pressed). Over the next card's name tag,
           which covered the end of it on a narrow screen (#1313). */}
       {!placeholder && (
         <span
           aria-hidden
           data-key-hint
-          className="pointer-events-none absolute top-full left-3 z-[21] mt-1.5 hidden max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-violet-600 px-2 py-1 text-[11px] leading-4 text-white shadow-sm group-focus-visible/frame:flex"
+          className="pointer-events-none absolute top-full left-3 z-[21] mt-1.5 hidden max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-violet-600 px-2 py-1 text-[11px] leading-4 text-white shadow-sm not-in-data-pressed:group-focus-visible/frame:flex"
         >
           {drag ? (
             <span>
@@ -1392,7 +1394,7 @@ function FrameToolbar({
           Skip these controls
         </button>
       )}
-      {docked && named && nameOver && <span className="truncate px-1 font-medium text-ink-80 max-[374px]:hidden">{label}</span>}
+      {docked && named && nameOver && <span className="truncate px-1 font-medium text-ink-80">{label}</span>}
       {/* As wide as the controls and no wider, wrapping within that: on one
           line it pushed the bar past the window's edge. */}
       {note && <div className="flex w-0 min-w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-ink-70">{note}</div>}

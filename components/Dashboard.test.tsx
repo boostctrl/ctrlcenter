@@ -2638,6 +2638,18 @@ describe("sections (#829)", () => {
       expect(read()).toBe("a[bc]d");
     });
 
+    // A card focused after a finger's drag had the browser take it for the
+    // keyboard's, and what the keys do lay over the next one.
+    it("says whether a press or a key came last, for what the keys do", () => {
+      render(ui({ editing: true }));
+      const pressed = () => document.querySelector("[style*='--cell-bleed']")!.hasAttribute("data-pressed");
+      expect(pressed()).toBe(false);
+      fireEvent.pointerDown(document.body);
+      expect(pressed()).toBe(true);
+      fireEvent.keyDown(document.body, { key: "Tab" });
+      expect(pressed()).toBe(false);
+    });
+
     it("is made from the Phone view, under Wide screen", () => {
       render(ui({ editing: true, areas: [], inIt: "", phone: [{ widget: "d" }] }));
       fireEvent.click(screen.getByRole("button", { name: "Phone" }));
@@ -2675,7 +2687,7 @@ describe("sections (#829)", () => {
       // Wide screen, where its title is typed.
       pick("a");
       expect(sections().getAllByRole("button").map((b) => b.textContent)).toEqual(["New section"]);
-      expect(sections().getByText(/made under Wide screen/)).toBeTruthy();
+      expect(sections().getByText("Sections are the same on every screen. Making one takes you to Wide screen.")).toBeTruthy();
       fireEvent.click(frame().getByRole("button", { name: "Hide on phones" }));
       expect(read()).toBe("ad");
       expect(said()).toBe("Films hidden on phones and most upright tablets, with its 2 cards");
