@@ -55,7 +55,7 @@ here.
 - **Turn the wall screen's pages yourself** (#1534). Swipe across the ambient view, or tap its dots: a list or the favorites turn to more of themselves, anywhere else to the next panels, and it's held for two minutes. The shopping list could be over a minute away.
 - **Find a group by its name in the admin search.** One of apps opens *Apps* showing that group, one of bookmarks opens *Bookmarks* at it, and one of accounts opens *Accounts & groups* (#1536).
 - **An Uptime Kuma import says when an alert goes out here.** It waits for as many failures in a row as *Confirmations before down* says (#1536).
-- **Another page on a board** (#1439): *Embedded page* shows a graph, a map or a page of your wiki in a frame, as tall as you like. Admins set it up and tick what the page may do, and a page that won't be framed says so.
+- **Another page on a board** (#1439): *Embedded page* shows a graph, a map or a page of your wiki in a frame, as tall as you set it. Admins set it up and tick what the page may do, and a page that won't be framed says so.
 
 ### Changed
 
@@ -206,6 +206,7 @@ here.
 - **An address with a name and password in it** is said to be that, where an integration, a calendar, a feed, an app's check, an alert channel or a webhook button can't use it. It said only that nothing answered.
 - **Importing a backup without secrets** fills a stored password in only where the file has the service at the address it's at now, and names those to enter again.
 - **A new group's name isn't lost when you reload as you type it** (#1532), in an app's or a bookmark's editor.
+- **Customize says what My board does** (#1439): you choose its cards and their order there. It said you could resize them.
 
 ### Security
 

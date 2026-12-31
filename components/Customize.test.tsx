@@ -58,7 +58,7 @@ describe("Just for me's bar (#1392)", () => {
     at.canHide = canHide;
     render(ui(board));
     await open();
-    expect(said()).toBe(`Customizing. ${words}${canHide ? " To move or resize cards, make My board on My account." : ""}`);
+    expect(said()).toBe(`Customizing. ${words}${canHide ? " To choose cards and their order, make My board on My account." : ""}`);
   });
 
   it("leads to the home board's own Customize, and to the My board they have", async () => {
@@ -66,7 +66,7 @@ describe("Just for me's bar (#1392)", () => {
     render(ui({ apps: false, cards: false, home: false }));
     await open();
     expect(screen.getByRole("link", { name: "your home board" }).getAttribute("href")).toBe("/?customize=1");
-    expect(said()).toContain("To move or resize cards, arrange My board on My account.");
+    expect(said()).toContain("To choose cards and their order, arrange My board on My account.");
   });
 
   // Back to where the search opened it: Next puts the page back as it came,

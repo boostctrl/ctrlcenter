@@ -773,7 +773,7 @@ describe("Dashboard's editor, by keyboard", () => {
 
 // #1218: a member on a phone looked in Customize for a way to move a card.
 describe("Customize's banner, signed in", () => {
-  it("points to My board for moving and resizing cards", async () => {
+  it("points to My board for cards of one's own", async () => {
     const user = userEvent.setup();
     render(
       <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} account={{ id: "sam", name: "Sam" }}>
@@ -789,7 +789,7 @@ describe("Customize's banner, signed in", () => {
     );
     await choose(user, "Customize");
     const banner = bar();
-    expect(banner.textContent).toContain("To move or resize cards, make My board on My account.");
+    expect(banner.textContent).toContain("To choose cards and their order, make My board on My account.");
     expect(within(banner).getByRole("link", { name: "My board" }).getAttribute("href")).toBe("/account?section=dashboard");
     // Theirs alone: no For everyone (#1389), wherever an admin was last.
     expect(screen.queryByRole("group", { name: "Who sees your changes" })).toBeNull();

@@ -368,7 +368,7 @@ export function CustomizeBanner({
               ) : (
                 canHide && (
                   <>
-                    {" "}To move or resize cards, {mine ? "arrange" : "make"}{" "}
+                    {" "}To choose cards and their order, {mine ? "arrange" : "make"}{" "}
                     <Link href={accountHref({}, "dashboard")} className="underline underline-offset-2 hover:text-ink-90">
                       My board
                     </Link>{" "}
