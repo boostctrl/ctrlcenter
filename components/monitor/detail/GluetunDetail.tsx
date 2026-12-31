@@ -88,7 +88,7 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
           label="Guard"
           value={!client ? (data.guardingUnread ? "Unknown" : "Off") : verdict.level === "ok" ? "Holding" : verdict.level === "warn" ? "Check" : "Broken"}
           tone={!client ? (data.guardingUnread ? "warn" : "muted") : LEVEL_TONE[verdict.level]}
-          hint={client ? `Watching ${client.label}` : data.guardingUnread ? `${data.guardingUnread} can't be read just now` : "No qBittorrent is set to run behind it"}
+          hint={client ? (verdict.level === "ok" && same ? `No leak seen from ${client.label}` : `Watching ${client.label}`) : data.guardingUnread ? `${data.guardingUnread} can't be read just now` : "No qBittorrent is set to run behind it"}
         />
       </StatGrid>
 
@@ -96,7 +96,7 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
         title="What it guards"
         description={
           client
-            ? "The qBittorrent set to run behind this tunnel, and whether it reaches the internet through it."
+            ? "The qBittorrent set to run behind this tunnel, and whether it reaches the internet through it. No other download client is watched."
             : data.guardingUnread
               ? `${data.guardingUnread} is set to run behind this tunnel, and can't be read just now, so nothing here says whether it's moving data or from where.`
             : "Set the qBittorrent that runs behind this tunnel in its settings (Configure, on the Integrations page) and this page says when it moves data without the VPN."

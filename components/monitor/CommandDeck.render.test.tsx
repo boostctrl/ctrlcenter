@@ -61,13 +61,13 @@ describe("the deck's ring", () => {
 });
 
 
-// #878, #936: Library's "grabbed or imported this week" was cut short at a
+// #878, #936: Library's "grabs and imports this week" was cut short at a
 // desktop's width, four totals across.
 describe("the deck's totals", () => {
   it("let a total's second line run to three lines at any width", () => {
     const sonarr = { ...offline(1), id: "sonarr", label: "Sonarr", error: null, data: { upcoming: [], recent: [], health: [] } } as unknown as MonitorEntry;
     render(<CommandDeck snapshot={[sonarr]} now={0} />);
-    const sub = screen.getByText("grabbed or imported this week");
+    const sub = screen.getByText("grabs and imports this week");
     expect(sub.className).toContain("line-clamp-3");
     expect(sub.className).not.toMatch(/\btruncate\b/);
   });

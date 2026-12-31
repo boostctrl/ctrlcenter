@@ -484,7 +484,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       // Empty until mounted: the week is counted in the viewer's zone.
       value: counted.length === 0 || now === null ? "–" : String(week(now)),
       sub: counted.length
-        ? `grabbed or imported this week${unanswered(unreadArrs.length)}${uncounted.length ? ` · ${uncounted.length} not counted` : ""}`
+        ? `grabs and imports this week${unanswered(unreadArrs.length)}${uncounted.length ? ` · ${uncounted.length} not counted` : ""}`
         : uncounted.length
           ? "Couldn't read this week"
           : "Not answering",

@@ -206,6 +206,8 @@ describe("mapTautulliHistory", () => {
 
   it("tolerates a missing/blank date", () => {
     expect(mapTautulliHistory({ data: [{ full_title: "X" }] })[0].at).toBeNull();
+    // The media persona (#1402): "Severance - Episode 1" was of no season.
+    expect(mapTautulliHistory({ data: [{ full_title: "Severance - Half Loop", media_type: "episode", title: "Half Loop", grandparent_title: "Severance", parent_media_index: "1", media_index: "2" }] })[0].title).toBe("Severance · S01E02 · Half Loop");
   });
 });
 

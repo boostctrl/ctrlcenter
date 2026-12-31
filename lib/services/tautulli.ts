@@ -129,10 +129,9 @@ type RawSession = {
   location?: string;
 };
 type RawHistory = { data?: RawHistoryRow[] };
-type RawHistoryRow = {
+type RawHistoryRow = Pick<RawSession, "full_title" | "media_type" | "title" | "grandparent_title" | "parent_media_index" | "media_index" | "year"> & {
   friendly_name?: string;
   user?: string;
-  full_title?: string;
   // Tautulli returns the watch time as a unix timestamp in seconds.
   date?: unknown;
   transcode_decision?: string;
@@ -144,7 +143,7 @@ const num = (v: unknown): number | null => {
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 };
 
-// What's playing, worded as Plex words it (#1170: Plex said "Severance ·
+// What's playing, or was, worded as Plex words it (#1170: Plex said "Severance ·
 // S02E10 · Cold Harbor" where Tautulli's full_title says "Severance - Cold
 // Harbor", and "Dune: Part Two (2024)" without the year): an episode by its
 // series and number, a film by its year, a song by its artist. Anything
@@ -221,7 +220,7 @@ export function mapTautulliHistory(raw: unknown, base?: string): TautulliHistory
     const secs = num(r.date);
     return {
       user: r.friendly_name?.trim() || r.user?.trim() || "(unknown)",
-      title: r.full_title?.trim() || "(unknown)",
+      title: sessionTitle(r),
       at: secs !== null ? secs * 1000 : null,
       playback: r.transcode_decision === "transcode" ? "transcode" : "direct",
       ...infoLink(base, r.rating_key),

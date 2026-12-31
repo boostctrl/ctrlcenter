@@ -504,19 +504,19 @@ describe("where a total leads", () => {
   it("says how many it couldn't count, and that none answered when none did", () => {
     const down = (id: string) => ({ ...arr(id, "radarr"), data: null, error: "Couldn't connect" }) as MonitorEntry;
     expect(library([arr("sonarr", "sonarr"), down("radarr"), down("radarr-4k")])).toMatchObject({
-      sub: "grabbed or imported this week · 2 not answering",
+      sub: "grabs and imports this week · 2 not answering",
       href: "/admin/integrations/sonarr",
     });
     expect(library([down("radarr")])).toMatchObject({ value: "–", sub: "Not answering", href: "/admin/integrations/radarr" });
     // Turned off, it isn't counted or missed.
     const off = { ...down("radarr-old"), configured: false, enabled: false, error: null } as MonitorEntry;
-    expect(library([arr("sonarr", "sonarr"), off])!.sub).toBe("grabbed or imported this week");
+    expect(library([arr("sonarr", "sonarr"), off])!.sub).toBe("grabs and imports this week");
     expect(library([off])).toBeUndefined();
   });
 
   it("says one that answered, but not for its week, isn't counted", () => {
     const unsaid = { ...arr("radarr", "radarr"), data: { upcoming: [], recent: [], health: [], unread: ["history"] } } as unknown as MonitorEntry;
-    expect(library([arr("sonarr", "sonarr"), unsaid])).toMatchObject({ value: "0", sub: "grabbed or imported this week · 1 not counted", href: "/admin/integrations/sonarr" });
+    expect(library([arr("sonarr", "sonarr"), unsaid])).toMatchObject({ value: "0", sub: "grabs and imports this week · 1 not counted", href: "/admin/integrations/sonarr" });
     expect(library([unsaid])).toMatchObject({ value: "–", sub: "Couldn't read this week", href: "/admin/integrations/radarr" });
   });
 
@@ -528,11 +528,11 @@ describe("where a total leads", () => {
     };
     const grabbed = { ...arr("sonarr", "sonarr"), data: { upcoming: [], recent: [], health: [], week: [{ event: "grabbed", at: 0 }] } } as unknown as MonitorEntry;
     expect(library([grabbed, lidarr(2, 3)])).toMatchObject({ value: "6", sums: ["sonarr", "lidarr"] });
-    expect(library([lidarr(2, 3)])).toMatchObject({ value: "5", href: "/admin/integrations/lidarr", sub: "grabbed or imported this week" });
-    expect(library([lidarr(0, 0)])).toMatchObject({ value: "0", sub: "grabbed or imported this week" });
+    expect(library([lidarr(2, 3)])).toMatchObject({ value: "5", href: "/admin/integrations/lidarr", sub: "grabs and imports this week" });
+    expect(library([lidarr(0, 0)])).toMatchObject({ value: "0", sub: "grabs and imports this week" });
     // One that answered, but not for its week, isn't left out without a word.
     for (const unsaid of [lidarr(null, null), lidarr(2, null), lidarr(null, 3)]) {
-      expect(library([grabbed, unsaid])).toMatchObject({ value: "1", sub: "grabbed or imported this week · 1 not counted", href: "/admin/integrations/sonarr" });
+      expect(library([grabbed, unsaid])).toMatchObject({ value: "1", sub: "grabs and imports this week · 1 not counted", href: "/admin/integrations/sonarr" });
     }
     expect(library([lidarr(null, null)])).toMatchObject({ value: "–", sub: "Couldn't read this week", href: "/admin/integrations/lidarr" });
   });
