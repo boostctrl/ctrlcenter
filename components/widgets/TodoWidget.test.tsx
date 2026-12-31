@@ -223,7 +223,7 @@ describe("a to-do list", () => {
     try {
       render(card(start));
       await userEvent.click(screen.getByRole("checkbox", { name: "Milk" }));
-      expect(await screen.findByText("Milk: CtrlCenter didn't answer, so that wasn't saved. Try again.")).toBeTruthy();
+      expect(await screen.findByText("Milk: CtrlCenter didn't answer, so that wasn't saved.")).toBeTruthy();
       s.refuse(null);
       await userEvent.click(screen.getByRole("button", { name: "Try again" }));
       await waitFor(() => expect((screen.getByRole("checkbox", { name: "Milk" }) as HTMLInputElement).checked).toBe(true));
@@ -275,7 +275,8 @@ describe("a to-do list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remove Milk" }));
     s.refuse(() => Promise.reject(new TypeError("offline")));
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await screen.findByRole("alert");
+    // The button says to try again, and says it once.
+    expect((await screen.findByRole("alert")).textContent).toBe("CtrlCenter didn't answer, so that wasn't saved.Try again");
     expect(rows()).toEqual(["Eggs"]);
     s.refuse(null);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));

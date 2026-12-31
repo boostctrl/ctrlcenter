@@ -164,14 +164,24 @@ export function SkyPanel({ id, label, title, parts, sky, now, timezone, timeForm
     </Panel>
   );
 }
-// What there is of a line's parts, with a dot between, each part kept whole.
-const listed = (parts: string[]) =>
-  parts.filter(Boolean).map((part, i) => (
-    <Fragment key={part}>
-      {i > 0 && " · "}
-      <span className="inline-block">{part}</span>
-    </Fragment>
-  ));
+// What there is of a line's parts, each part kept whole, with a dot between two
+// on one line. Each has its dot before it, and what starts a line has it out of
+// sight, past the line's start: "50% lit ·" ended one, with the rest under it.
+const listed = (parts: string[]) => (
+  <span className="block overflow-x-clip">
+    <span className="-ml-[0.5em] block">
+      {parts.filter(Boolean).map((part, i) => (
+        <Fragment key={part}>
+          {i > 0 && " "}
+          <span className="relative inline-block pl-[0.5em]">
+            {i > 0 && <span className="absolute left-0">· </span>}
+            {part}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  </span>
+);
 
 // What's coming up: each with how far off it is, and its date. With
 // nothing in it, it's on show only while its calendar is read and for the

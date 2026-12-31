@@ -108,7 +108,9 @@ export default function TodoWidget({
     const { change, undo } = sent;
     const row = rowOf(change);
     let list: TodoList | null = null;
-    let why = "CtrlCenter didn't answer, so that wasn't saved. Try again.";
+    let why = "CtrlCenter didn't answer, so that wasn't saved.";
+    // Said where there's no button by it that says so.
+    let tryAgain = " Try again.";
     let again = true;
     try {
       const res = await fetch(`/api/todo/${encodeURIComponent(id)}`, {
@@ -125,7 +127,12 @@ export default function TodoWidget({
       else if (res.status === 401) {
         why = "You're signed out, so that wasn't saved. Sign in to change the list.";
         again = false;
-      } else why = apiErrorMessage(data, "That wasn't saved. Try again.");
+        tryAgain = "";
+      } else {
+        const said = apiErrorMessage(data, "");
+        why = said || "That wasn't saved.";
+        if (said) tryAgain = "";
+      }
     } catch {
       // Said above.
     }
@@ -139,15 +146,18 @@ export default function TodoWidget({
       if (undo) toast(undo.words, "success", { label: "Undo", onClick: () => make(undo.by) });
       return;
     }
+    const retry = () => make(sent);
+    const byIt = again && row === null && change.do !== "add" && change.do !== "clear";
     flushSync(() => {
-      setFailed((f) => [...f, { change, why, retry: again && row === null && change.do !== "add" && change.do !== "clear" ? () => make(sent) : undefined }]);
+      setFailed((f) => [...f, byIt ? { change, why, retry } : { change, why: why + tryAgain }]);
       // Back to where it was typed, unless something else is being typed there.
       if (change.do === "add") setDraft((d) => (d.text.trim() === "" ? { text: change.text, as: change.id } : d));
     });
     // Said on the row it's about, or by the field; over the page as well where
     // that's out of sight, a list's length away or on a board since left.
     if (inSight(card.current?.querySelector(`[data-failed="${row ?? ""}"]`))) return;
-    toast(sent.about ? `${sent.about}: ${why}` : why, "error", again && change.do !== "add" ? { label: "Try again", onClick: () => make(sent) } : undefined);
+    const over = again && change.do !== "add";
+    toast(`${sent.about ? `${sent.about}: ` : ""}${why}${over ? "" : tryAgain}`, "error", over ? { label: "Try again", onClick: retry } : undefined);
   };
   const make = (sent: Sent) => {
     // What it failed at before, on that row or by the field.

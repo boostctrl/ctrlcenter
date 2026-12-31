@@ -767,10 +767,11 @@ export function attentionNumber(title: string, { lines, beyond, of }: Pick<Atten
 // The system stats' numbers: the CPU, the memory and each disk as a share
 // in use, with how much that is of under the name; for the CPU, "in use"
 // (#905: it alone said its card's title there, "This server", as if the
-// memory and the disks beside it were some other machine's). Not its cores: a signed-out kiosk would be told the server's size, which no other
-// public card says. The rest (#1234) each as itself: the load's last minute,
-// and what comes in and goes out as two. The temperature is in the site's
-// units, as the sensors' are.
+// memory and the disks beside it were some other machine's). Not its cores: a
+// signed-out kiosk would be told the server's size, which no other public card
+// says. The rest (#1234) each as itself: the load's last minute, and what comes
+// in and goes out as two. The temperature is in the site's units, as the
+// sensors' are.
 export function statNumbers(title: string, stats: SystemStats | null, units: Units): AmbientNumber[] {
   const card = title.trim() || "System stats";
   if (!stats) return [{ name: card, ...UNREAD }];
