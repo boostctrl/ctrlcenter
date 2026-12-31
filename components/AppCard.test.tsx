@@ -27,6 +27,7 @@ let locked = false;
 vi.mock("./Customize", () => ({ useCustomize: () => ({ on: customizing, set: () => {}, locked }) }));
 
 const { default: AppCard } = await import("./AppCard");
+const { Reason } = await import("./AppFigures");
 const { default: BookmarkGroup } = await import("./BookmarkGroup");
 const { default: PhoneFavorites } = await import("./widgets/PhoneFavorites");
 const { OnWall } = await import("./useAppLink");
@@ -292,6 +293,51 @@ describe("what a favorite says of how an app is", () => {
     expect(screen.getByText("Media")).toBeTruthy();
     // Beside a figure that's some of it, all of it, two things on a line each.
     expect(screen.getByText("1 error · 1 download stuck").innerHTML).toBe("1 error · <br>1 download stuck");
+  });
+
+  // A phone's card cut "1 warning · 1 download stuck" to "1 download", and
+  // the figure beside it to "importec".
+  it("is whole beside the figures: they give way to it, and it takes the lines it needs", () => {
+    mark = own("up");
+    const figures = [{ key: "imported", label: "imported", value: "10" }];
+    for (const details of [undefined, "/admin/integrations/sonarr"]) {
+      const { container, unmount } = render(<AppCard app={app} service={{ figures, mark: amber, details }} />);
+      const words = screen.getByText("1 error · 1 download stuck");
+      const beside = words.parentElement!;
+      // Whatever has a height or a share of its own cuts it.
+      expect(beside.className).not.toMatch(/(^| )(shrink-0|h-|max-w-\[)/);
+      expect(beside.parentElement!.className).toMatch(/(^| )min-h-\[2\.25rem\]/);
+      expect(words.className).not.toMatch(/line-clamp-2/);
+      // A figure that doesn't fit whole goes under the row, out of sight: with
+      // nothing before it on the line, the first stayed there and was cut.
+      expect(container.querySelector("dl")!.className).toContain("before:h-full");
+      unmount();
+    }
+  });
+
+  // "Figures missing. It…", with Settings in the room for the rest.
+  it("says why there are no figures whole on a phone too, and is itself the way to put it right", () => {
+    render(<AppCard app={app} service={{ figures: [], note: "Figures missing. It didn't answer in time", details: "/admin/integrations?edit=plex" }} />);
+    const link = screen.getByRole("link", { name: /^Settings: / });
+    expect(within(link).getByText("Settings").className).toContain("on-phone:hidden");
+    // Its reach is then the row's, not its own.
+    expect(link.className).toContain("on-phone:static");
+    expect(link.parentElement!.className).toMatch(/(^| )relative .*(^| )min-h-/);
+    expect(screen.getByText(/^Figures missing/).parentElement!.className).toContain("on-phone:underline");
+  });
+
+  it("is in two lines of about one length, so more fits beside it", () => {
+    const lines = (says: string) => {
+      const { container, unmount } = render(<Reason says={says} even />);
+      const out = container.innerHTML.split(" <br>");
+      unmount();
+      return out;
+    };
+    expect(lines("1 warning · 1 download stuck")).toEqual(["1 warning ·", "1 download stuck"]);
+    expect(lines("Figures can't be read right now")).toEqual(["Figures can't be", "read right now"]);
+    expect(lines("1 alert · 1 repair · 2 notifications")).toEqual(["1 alert · 1 repair ·", "2 notifications"]);
+    expect(lines("1 download stuck")).toEqual(["1 download stuck"]);
+    expect(lines("Unreachable-since-Tuesday")).toEqual(["Unreachable-since-Tuesday"]);
   });
 
   it("isn't said twice where the row's figures are all of it", () => {

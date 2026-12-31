@@ -87,7 +87,7 @@ function Favorite({ app, service }: { app: PublicApp; service?: AppFiguresRead }
         <span className={`on-page-plain w-full ${nameLines(app.name)}`}>{app.name}</span>{" "}
         {/* A line of its room is kept, so nothing under it moves as a check
             says an app is down. */}
-        <span className={`on-page line-clamp-3 min-h-3.5 text-[11px] leading-3.5 ${mark?.state === "down" ? "text-status-down" : "font-normal text-ink-70"}`}>{says && <Reason says={says} />}</span>
+        <span className={`on-page line-clamp-4 min-h-3.5 text-[11px] leading-3.5 ${mark?.state === "down" ? "text-status-down" : "font-normal text-ink-70"}`}>{says && <Reason says={says} />}</span>
         {/* The check's own words, after the state's. */}
         {mark && !theirs && <span className="sr-only">{says ? `, ${mark.label}` : mark.label}</span>}
       </span>
