@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "./Toast";
 import { ConfirmProvider } from "./Confirm";
@@ -11,6 +11,11 @@ const downloaded: string[] = [];
 vi.mock("@/lib/download", () => ({ downloadJson: (name: string) => downloaded.push(name) }));
 
 const { default: Backup, backupName } = await import("./Backup");
+
+// What the server answers: what the file would bring back, asked first, then
+// the import itself.
+const PREVIEW = "/api/config/restore/preview";
+const answers = (imported: () => Response, brings: string[] = []) => vi.fn(async (url: string, init?: RequestInit) => (void init, url === PREVIEW ? Response.json({ brings }) : imported()));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -75,7 +80,7 @@ describe("Backup", () => {
       "fetch",
       vi.fn(async (url: string) => {
         sent.push(url);
-        return new Response("<html>413 Request Entity Too Large</html>", { status: 413 });
+        return url === PREVIEW ? Response.json({ brings: [] }) : new Response("<html>413 Request Entity Too Large</html>", { status: 413 });
       })
     );
     render(
@@ -88,7 +93,7 @@ describe("Backup", () => {
     await user.upload(screen.getByLabelText("Import configuration file"), new File([JSON.stringify({ apps: [] })], "c.json", { type: "application/json" }));
     await user.click(await screen.findByRole("button", { name: "Replace configuration" }));
     await screen.findByText(/^The reverse proxy in front of CtrlCenter refused the file as too large\./);
-    expect(sent).toEqual(["/api/config/restore"]);
+    expect(sent).toEqual([PREVIEW, "/api/config/restore"]);
   });
 
   it.each([['{"hello":"world"}'], ["[]"], ["null"], ['"apps"']])("asks nothing about a file that isn't a backup, %s", async (text) => {
@@ -113,7 +118,7 @@ describe("Backup", () => {
   // it takes the place of the copy the Security checklist may be about.
   it("says an import's copy takes the place of the one there", async () => {
     const user = userEvent.setup();
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    vi.stubGlobal("fetch", answers(() => Response.json({})));
     render(
       <ToastProvider>
         <ConfirmProvider>
@@ -131,7 +136,7 @@ describe("Backup", () => {
   // lists, once they had been replaced.
   it("says an import replaces what's on the to-do lists, and where they were kept", async () => {
     const user = userEvent.setup();
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keptLists: true })));
+    vi.stubGlobal("fetch", answers(() => Response.json({ keptLists: true })));
     render(
       <ToastProvider>
         <ConfirmProvider>
@@ -149,6 +154,50 @@ describe("Backup", () => {
       expect(window.sessionStorage.getItem("ctrlcenter:config-imported")).toMatch(/What was here before, where the file changed it, is at the top of Earlier versions, and in config\.yaml\.bak, with its to-do lists in todo\.bak\.$/)
     );
     window.sessionStorage.clear();
+  });
+
+  it("lists who'd get in and what they could do before the yes, asked without the pictures", async () => {
+    const user = userEvent.setup();
+    const fetched = answers(() => Response.json({}), ["An account comes back: Ana. It can sign in with the password it had.", "Actions are turned on for Sonarr."]);
+    vi.stubGlobal("fetch", fetched);
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <Backup />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    const file = { apps: [], uploads: { "a.png": "AAAA" }, fontFiles: { f: "BBBB" }, todoLists: { chores: [] } };
+    await user.upload(screen.getByLabelText("Import configuration file"), new File([JSON.stringify(file)], "c.json", { type: "application/json" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "An account comes back: Ana. It can sign in with the password it had.",
+      "Actions are turned on for Sonarr.",
+    ]);
+    // Read out with the question, as its description.
+    const described = dialog.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)!.textContent);
+    expect(described).toEqual([expect.stringContaining("config.yaml.bak"), expect.stringMatching(/Actions are turned on for Sonarr\.$/)]);
+    expect(fetched.mock.calls).toHaveLength(1);
+    expect(JSON.parse(String(fetched.mock.calls[0][1]?.body))).toEqual({ apps: [] });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(fetched.mock.calls).toHaveLength(1);
+  });
+
+  it("says what's wrong with a file before asking about it", async () => {
+    const user = userEvent.setup();
+    const fetched = vi.fn(async (url: string) => (void url, Response.json({ error: "That doesn't look like a valid ctrlcenter config file." }, { status: 400 })));
+    vi.stubGlobal("fetch", fetched);
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <Backup />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    await user.upload(screen.getByLabelText("Import configuration file"), new File([JSON.stringify({ apps: 4 })], "c.json", { type: "application/json" }));
+    await screen.findByText("That doesn't look like a valid ctrlcenter config file.");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual([PREVIEW]);
   });
 
   // #1400: "Config imported" was gone within a second, and the page that

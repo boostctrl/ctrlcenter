@@ -226,6 +226,7 @@ const ROUTES: Record<string, Case> = {
   "POST /api/config/import": admins(200, { body: { files: [{ name: "services.yaml", text: "- Lab:\n    - Router:\n        href: http://zz-secret-router.test" }] } }),
   "POST /api/config/import/preview": admins(200, { body: { files: [{ name: "services.yaml", text: "- Lab:\n    - Router:\n        href: http://zz-secret-router.test" }] } }),
   "POST /api/config/restore": admins(400, { body: { schemaVersion: 99 } }),
+  "POST /api/config/restore/preview": admins(200, { body: { settings: {} } }),
   "GET /api/settings": admins(200),
   "PUT /api/settings": admins(200, { body: { title: "Renamed" } }),
   "POST /api/setup/icons": admins(200, { body: { names: ["Plex"] } }),

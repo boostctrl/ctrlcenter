@@ -76,6 +76,9 @@ export const SECURITY_EVENT_KINDS = [
   "copy.deleted",
   // The config put back as a dated copy has it (#1413); `detail` names it.
   "copy.restored",
+  // The config replaced with an imported backup; `detail` says what that
+  // changed of who gets in and what they may do, when anything.
+  "config.imported",
 ] as const;
 export type SecurityEventKind = (typeof SECURITY_EVENT_KINDS)[number];
 

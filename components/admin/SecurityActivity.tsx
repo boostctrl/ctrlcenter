@@ -53,6 +53,7 @@ const LABEL: Record<SecurityEventKind, string> = {
   "invite.used": "Password chosen from a one-time link",
   "copy.deleted": "Old config copy deleted",
   "copy.restored": "Went back to an earlier version of the config",
+  "config.imported": "Config replaced with an imported file",
 };
 
 // The entries that mean something went wrong, or that reshape the account.
@@ -71,6 +72,7 @@ const NOTABLE: ReadonlySet<SecurityEventKind> = new Set([
   "password.reset",
   "actions.enabled",
   "export.secrets",
+  "config.imported",
   "invite.created",
   "invite.used",
 ]);

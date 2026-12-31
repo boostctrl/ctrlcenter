@@ -11,15 +11,15 @@ import { createHash } from "node:crypto";
 import { mapYamlStrings, sameYaml, sharing, updateYamlText } from "../config-yaml";
 import { log, errorReason } from "../log";
 import { keepIntegrationRefs } from "./media-feeds";
-import { keepMediaWho, setMediaWho } from "../permissions";
+import { keepMediaWho } from "../permissions";
 import { recordUpgrade } from "./upgrade";
 import { writeFileAtomic } from "./files";
 import { noteKeptBefore, type KeptBefore } from "./kept-before";
 import { configCopies, dropCopy, keepCopy, pruneCopies, readCopy, rewriteCopies, type ConfigCopy, type CopyReason } from "./copies";
 import { addUnlisted, changesOf, goingBackTo, type CopyChanges } from "./going-back";
 import { withWhatStays } from "./what-stays";
-import { restoreImportSecrets, mergeImportedAccounts } from "./redact";
-import { withGroups } from "../account-groups";
+import { withImportedAuth } from "./import-brings";
+import { restoreImportSecrets } from "./redact";
 import { freeFontName } from "../font-use";
 import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation, opener, plaintextIn, resealer } from "../config-crypto";
 import { localZone } from "../datetime";
@@ -613,7 +613,6 @@ export async function rotateConfigKey(): Promise<void> {
 export async function replaceConfig(input: unknown, moved: string[] = []): Promise<Config> {
   const validated = configSchema.parse(migrateConfig(input).value);
   keepIntegrationRefs(validated);
-  const sets = validated.auth.permissions;
   const result = writes.queue.then(async () => {
     // Preserve the admin credential across an import. A backup file must not be
     // able to change or wipe the password: an older or hand-made config carries
@@ -631,19 +630,7 @@ export async function replaceConfig(input: unknown, moved: string[] = []): Promi
     // the only thing standing between a bad import and lost state, so a crash
     // mid-write must not leave it torn.
     await snapshotBak(raw, "import");
-    // The instance's own accounts stay (the admin's credential among them);
-    // the file may add accounts it lacks (#423), and groups (#505).
-    validated.auth = {
-      ...current.auth,
-      users: mergeImportedAccounts(current.auth, validated.auth.users),
-      groups: withGroups(current.auth.groups, validated.auth.groups),
-      // The permission sets (#1183) are part of who sees what, which an
-      // import replaces, with none where the file says each is its default;
-      // a file from before them has only the Media page's.
-      permissions: sets ? (Object.keys(sets).length > 0 ? sets : undefined) : current.auth.permissions,
-    };
-    if (sets) keepMediaWho(validated);
-    else setMediaWho(validated, validated.settings.media.who);
+    withImportedAuth(validated, current.auth);
     // The fonts uploaded here (#825) stay beside the ones it brings, as
     // uploaded icons and wallpapers do: their files are still here, and only
     // this list has them on a page and lets an admin delete them.

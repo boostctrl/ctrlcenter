@@ -17,6 +17,8 @@ import { BACKDROP, onBackdrop } from "@/components/backdrop";
 type ConfirmOptions = {
   title: string;
   message?: string;
+  // Things to know one by one before a yes, under the message.
+  points?: string[];
   confirmLabel?: string;
   danger?: boolean;
   // It comes by itself, from an address that was opened, and not from a press
@@ -53,6 +55,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const messageId = useId();
+  const pointsId = useId();
 
   const confirm = useCallback(
     (opts: ConfirmOptions) =>
@@ -133,8 +136,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               role="alertdialog"
               aria-modal="true"
               aria-labelledby={titleId}
-              aria-describedby={pending.message ? messageId : undefined}
-              className={`glass-card space-y-4 p-5 [--surface-lift:0px] ${pending.picture ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : ""}`}
+              aria-describedby={[pending.message && messageId, pending.points?.length && pointsId].filter(Boolean).join(" ") || undefined}
+              className={`glass-card space-y-4 p-5 [--surface-lift:0px] ${pending.picture || pending.points?.length ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : ""}`}
               onMouseDown={(e) => e.stopPropagation()}
             >
               <h2 id={titleId} className="font-semibold [overflow-wrap:anywhere]">
@@ -149,6 +152,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 <p id={messageId} className="text-sm [overflow-wrap:anywhere] text-ink-75">
                   {(alsoOn && pending.also?.message) || pending.message}
                 </p>
+              )}
+              {pending.points && pending.points.length > 0 && (
+                <ul id={pointsId} className="list-disc space-y-1.5 pl-4 text-sm font-medium [overflow-wrap:anywhere] text-ink-90">
+                  {pending.points.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
               )}
               {pending.also && (
                 <label className="flex min-h-11 items-center gap-3 text-sm text-ink-75">

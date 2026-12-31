@@ -3,10 +3,10 @@ import { viewerOf } from "@/lib/api-auth";
 import { noteChannelChanges } from "@/lib/channel-changes";
 import { readConfigInternal, replaceConfig } from "@/lib/config";
 import { requireRecentAuth } from "@/lib/reauth";
-import { migrateConfig, NewerConfigError } from "@/lib/config-migrate";
-import { bundledOutageNotesSchema, configSchema, importListError, type AuthConfig, type Settings, type WidgetInstance } from "@/lib/schema";
+import { readBackup } from "@/lib/config/backup-file";
+import { bringsLine, importBrings } from "@/lib/config/import-brings";
+import { bundledOutageNotesSchema, type Config, type WidgetInstance } from "@/lib/schema";
 import { flush, importOutageNotes, loadHistory } from "@/lib/status-history";
-import { isBackup, NOT_A_BACKUP } from "@/lib/backup-file";
 import { bundledIconsProblem, leftOutWords, sanitizeBundledFonts, sanitizeBundledIcons, writeBundledFiles } from "@/lib/uploads";
 import { accountsOf } from "@/lib/accounts";
 import { instanceLabels } from "@/lib/widgets/labels";
@@ -16,6 +16,7 @@ import { parseBundledIgnored, replaceIgnored } from "@/lib/discovery-server";
 import { importTodoLists, keepTodoLists, parseBundledTodoLists, pruneTodoLists } from "@/lib/todo-lists";
 import { andList } from "@/lib/format";
 import { errorReason, log } from "@/lib/log";
+import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { noteUnreadable } from "@/lib/unreadable-config";
 
 // Puts a backup back: the file ../route.ts exports replaces the config, once
@@ -60,15 +61,15 @@ async function letFinish(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let auth: AuthConfig;
-  let before: Settings;
+  let before: Config;
   try {
-    ({ auth, settings: before } = await readConfigInternal());
+    before = await readConfigInternal();
   } catch (e) {
     // What the proxy would have said, and as seldom in the log (#264).
     await noteUnreadable(e);
     return NextResponse.json({ error: "The configuration couldn't be read" }, { status: 503 });
   }
+  const { auth } = before;
   const viewer = await viewerOf(request, auth);
   if (!viewer?.isAdmin) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -89,35 +90,8 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
-  if (!isBackup(body)) return NextResponse.json({ error: NOT_A_BACKUP }, { status: 400 });
-  // Upgrade a pre-2.0 backup BEFORE validating: zod strips keys it doesn't
-  // know, so parsing the raw body first would silently launder the legacy
-  // fields (single feed url, width/spaceBelow rows, 12-column spans) out of
-  // the file instead of migrating them.
-  let migrated: unknown;
-  try {
-    migrated = migrateConfig(body).value;
-  } catch (error) {
-    // A backup from a newer release (#288): say so rather than "invalid".
-    if (error instanceof NewerConfigError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-    throw error;
-  }
-  const parsed = configSchema.safeParse(migrated);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "That doesn't look like a valid ctrlcenter config file." },
-      { status: 400 }
-    );
-  }
-  // The lists the schema reads leniently (#403): a row this file would lose,
-  // or a list past a cap, is refused with the reason rather than imported
-  // without it.
-  const listError = importListError(migrated);
-  if (listError) {
-    return NextResponse.json({ error: listError }, { status: 400 });
-  }
+  const file = readBackup(body);
+  if ("error" in file) return NextResponse.json({ error: file.error }, { status: 400 });
   // Bundled icons ride beside the config fields (the schema ignores the extra
   // key). Validate them before replacing anything so a bad file is rejected
   // whole instead of half-applied.
@@ -132,7 +106,7 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
-  const fontFiles = await sanitizeBundledFonts((body as Record<string, unknown>).fontFiles, parsed.data.fonts);
+  const fontFiles = await sanitizeBundledFonts((body as Record<string, unknown>).fontFiles, file.config.fonts);
   if ("error" in fontFiles) return NextResponse.json({ error: fontFiles.error }, { status: 400 });
   const rawNotes = (body as Record<string, unknown>).outageNotes;
   const notes = bundledOutageNotesSchema.safeParse(rawNotes ?? []);
@@ -179,7 +153,7 @@ export async function POST(request: NextRequest) {
       // As they are, before the ones it brings: replaceConfig keeps the
       // config's own copy.
       keptLists = await keepTodoLists();
-      config = await replaceConfig(parsed.data, moved);
+      config = await replaceConfig(file.config, moved);
     } catch (e) {
       await undo();
       throw e;
@@ -189,8 +163,9 @@ export async function POST(request: NextRequest) {
     log.error(`A backup wasn't restored, as the disk is full: ${errorReason(e)}`);
     return NextResponse.json({ error: "There's no room on the server's disk for that backup, so nothing was changed. Free some space, then import it again." }, { status: 507 });
   }
+  await recordSecurityEvent("config.imported", eventMeta(request, viewer.account.id), bringsLine(importBrings(file.config, before)));
   // The channels as they were are told what the file changed about them.
-  await noteChannelChanges(request, viewer.account.id, config.settings, before);
+  await noteChannelChanges(request, viewer.account.id, config.settings, before.settings);
   const ids = accountsOf(config.auth).map((u) => u.id);
   await importAccountPrefs(prefs, ids);
   // An account the file doesn't have takes its preferences with it (#654).

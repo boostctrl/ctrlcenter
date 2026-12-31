@@ -103,6 +103,7 @@ here.
 - **Integrations' *Problems* lists the red ones first** (#1539), the ones the status line counts, and says how many are only worth a look.
 - **A wall tablet keeps *Back to the wall screen* in sight** down a page (#1534), such as the day a calendar entry opened, where it went off the top.
 - **An app that's down leads to its status page from its tile** (#1535): press *Down* there for since when, and its past outages. The rest of the tile still opens the app.
+- **An import says what it brings back before you confirm**: the accounts, what changes in who sees what, and the services whose actions it turns on. Each import is in *Recent activity* on the Security page.
 
 ### Fixed
 

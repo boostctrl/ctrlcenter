@@ -144,11 +144,12 @@ function viewers(now: Config, next: Config): Asked[] {
   ];
 }
 
-export function moreSeen(now: Config, next: Config, at = Date.now()): MoreSeen[] {
+// `hereAlone`: of what's on the site already, as an import can bring a whole one.
+export function moreSeen(now: Config, next: Config, at = Date.now(), hereAlone = false): MoreSeen[] {
   const libraries = [...now.settings.media.leaveOut, ...next.settings.media.leaveOut];
   // Today's boards and apps as if each were open to anyone: what is on them.
   const opened: Config = { ...now, boards: now.boards.map((b) => ({ ...b, visibility: "public" })), apps: now.apps.map((a) => ({ ...a, private: false })) };
-  const here = new Set([...now.boards.map((b) => `board ${b.id}`), ...now.widgets.map((w) => `card ${w.id}`), ...now.apps.map((a) => `app ${a.id}`)]);
+  const here = new Set([...now.boards.map((b) => `board ${b.id}`), ...now.widgets.map((w) => `card ${w.id}`), ...now.apps.map((a) => `app ${a.id}`), ...now.bookmarks.map((b) => `bookmark ${b.id}`)]);
   const found = new Map<string, { what: Thing["what"]; name: string; parts: Set<string>; wide?: boolean; who: string[] }>();
   for (const { viewer, called, wide, groups = [] } of viewers(now, next)) {
     const [has, gets, open] = [now, next, opened].map((c) => givenTo(c, viewer, libraries, at));
@@ -160,7 +161,7 @@ export function moreSeen(now: Config, next: Config, at = Date.now()): MoreSeen[]
       // from them, is said by itself. So are an app's figures. What was on a
       // card is said with the card alone: it may be on another board as well.
       const within = (o: string) => (what !== "What was on cards" || o === id) && more.has(o) && ((what !== "Cards" && what !== "App figures") || open.get(key)?.on.includes(o) || (!here.has(id) && !here.has(o)));
-      if (on.some(within)) continue;
+      if (on.some(within) || (hereAlone && !here.has(id))) continue;
       const one = found.get(`${what} ${id}`) ?? { what, name, parts: new Set<string>(), who: [] };
       found.set(`${what} ${id}`, one);
       if (part) one.parts.add(part);

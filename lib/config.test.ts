@@ -1671,6 +1671,9 @@ describe("readConfigInternal stays off public surfaces", () => {
     // Putting a backup back (#1338): admin-only, read once for the session
     // and the step-up, before any of the file.
     "app/api/config/restore/route.ts",
+    // What a backup would change of who gets in: admin-only, read once for the
+    // session and to compare; answers with sentences.
+    "app/api/config/restore/preview/route.ts",
     // Going back to a dated copy (#1413): admin-only, read once for the session
     // and the step-up.
     "app/api/config/copies/[name]/route.ts",

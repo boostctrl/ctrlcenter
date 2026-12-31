@@ -64,6 +64,27 @@ describe("/api/config", () => {
     expect(body.auth.users[0].totp).toMatchObject({ enabled: false, secret: "", recoveryCodes: [] });
   });
 
+  it("says what an import brings back before it, and keeps that in the security log", async () => {
+    const preview = await import("./restore/preview/route");
+    const ask = (body: unknown, who: string | undefined = session) => preview.POST(request("/api/config/restore/preview", { method: "POST", body, session: who }));
+    const file = {
+      settings: { title: "After" },
+      auth: { users: [{ id: "rae", name: "Rae", role: "member", passwordHash: "scrypt$x", enabled: true }] },
+      integrations: [{ id: "s", type: "sonarr", url: "http://s", apiKey: "k", allowActions: true }],
+    };
+    expect((await preview.POST(request("/api/config/restore/preview", { method: "POST", body: file }))).status).toBe(401);
+    expect((await ask(null)).status).toBe(400);
+    const wrong = await ask({ integrations: 4 });
+    expect([wrong.status, (await wrong.json()).error]).toEqual([400, "\"integrations\" in that file isn't a list."]);
+    const was = await fs.readFile(configPath, "utf8");
+    const res = await ask(file);
+    expect(await res.json()).toEqual({ brings: ["An account comes back: Rae. It can sign in with the password it had.", "Actions are turned on for Sonarr."] });
+    // Asking changed nothing.
+    expect(await fs.readFile(configPath, "utf8")).toBe(was);
+    expect((await importConfig(file)).status).toBe(200);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "config.imported", account: "admin", detail: "added Rae; actions turned on for Sonarr" });
+  });
+
   it("leaves secrets out of the export unless asked (#366)", async () => {
     await fs.writeFile(
       configPath,
@@ -636,9 +657,8 @@ describe("a restore that changes the alert channels", () => {
     const chat = { id: "chat", type: "webhook", name: "Chat", url: "https://chat.example/a" };
     const alerts = (channels: unknown[]) => ({ settings: { alerts: { channels } } });
     await fs.writeFile(configPath, YAML.dump(alerts([chat])), "utf8");
-    const before = await latestAuditEntry();
     expect((await importConfig(alerts([chat]))).status).toBe(200);
-    expect(await latestAuditEntry()).toEqual(before);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "config.imported" });
     expect((await importConfig(alerts([{ ...chat, url: "https://elsewhere.example" }]))).status).toBe(200);
     expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Chat (address or credentials)" });
     expect((await importConfig(alerts([]))).status).toBe(200);

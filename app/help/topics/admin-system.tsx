@@ -426,7 +426,11 @@ export function Backup() {
           included in the export, and importing a file can&apos;t change or
           clear it. A password changes only on its account&apos;s own page,
           or from a link an admin sends (see{" "}
-          <A href="/help/accounts">Accounts and sign-in</A>).
+          <A href="/help/accounts">Accounts and sign-in</A>). Before you
+          confirm, it lists the accounts the file would bring back, what it
+          changes in who sees what, and the services it turns actions on for.
+          Each import is in <strong>Recent activity</strong>, in Admin → Security,
+          with the same.
         </P>
         <P>
           <strong>Treat a backup file as a secret.</strong> A default export

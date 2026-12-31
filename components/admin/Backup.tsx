@@ -134,8 +134,21 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
       c.withSecrets === true
         ? " It has its passwords and keys in it."
         : c.withSecrets === false
-          ? " It was exported without its passwords and keys: the ones stored here are kept, and what it has that isn't here will need its own entered again."
+          ? " It was exported without its passwords and keys: the ones stored here are kept for what's at the same address, and anything else will need its own entered again."
           : "";
+    // Who'd get in and what they could do after it, which the server knows,
+    // asked without the pictures and fonts, which can be large.
+    let brings: string[] = [];
+    try {
+      const { uploads: _u, fontFiles: _f, outageNotes: _o, accountPrefs: _a, memberNotifications: _m, discoveryIgnored: _d, todoLists: _t, ...rest } = c;
+      void [_u, _f, _o, _a, _m, _d, _t];
+      const res = await fetch("/api/config/restore/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rest) });
+      const data = (await res.json().catch(() => null)) as { brings?: string[] } | null;
+      if (!res.ok || !data?.brings) return void toast(apiErrorMessage(data, "Couldn't check what that file changes, so nothing was imported. Try again."), "error");
+      brings = data.brings;
+    } catch {
+      return void toast("Couldn't reach CtrlCenter to import the file", "error");
+    }
     const ok = await confirm({
       title: "Replace the entire configuration?",
       message:
@@ -148,6 +161,7 @@ export default function Backup({ checksOn = true, alertsOn = true, integrations 
         // (#960), which the question didn't say.
         "the config file as config.yaml.bak, with what's on your to-do lists as todo.bak, in place of any copies kept there before." +
         backClause,
+      points: brings,
       confirmLabel: "Replace configuration",
       danger: true,
     });
