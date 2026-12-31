@@ -65,6 +65,17 @@ describe("POST /api/widgets/test", () => {
     expect(out.view).toMatchObject({ display: "stat", value: "42" });
   });
 
+  // #1518: whether or not the card can be shown.
+  it("says which paths reach a list, and how many it has", async () => {
+    stubFetch({ users: [1, 2], teams: [] });
+    const list = { of: 0, path: "$.users", count: 2 };
+    expect(await (await test(saved)).json()).toMatchObject({ ok: true, lists: [list] });
+    const rows = { ...saved, display: "kv", fields: [saved.fields[0], { label: "", path: "$.teams.length()", unit: "" }] };
+    expect(await (await test(rows)).json()).toMatchObject({ ok: false, lists: [list], error: expect.stringContaining("Leave out the brackets") });
+    stubFetch();
+    expect((await (await test(saved)).json()).lists).toEqual([]);
+  });
+
   it("expands nothing for a typed URL, or another widget's", async () => {
     vi.stubEnv("API_TOKEN", "t0k");
     let sent = stubFetch();

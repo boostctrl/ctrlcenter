@@ -117,12 +117,13 @@ export const API_FORMATS = ["bytes", "rate", "percent", "duration", "date", "sin
 export type ApiFormat = (typeof API_FORMATS)[number];
 export const MAX_API_FIELDS = 8;
 export const MAX_API_HEADERS = 8;
+export const MAX_API_PATH = 200;
 export const MIN_API_REFRESH = 15;
 export const MAX_API_REFRESH = 3600;
 const apiFormat = z.enum(API_FORMATS).optional().catch(undefined);
 const apiField = z.object({
   label: z.string().max(40).catch("").default(""),
-  path: z.string().max(200).catch("").default(""),
+  path: z.string().max(MAX_API_PATH).catch("").default(""),
   // Shown after a value as it comes: a format has its own.
   unit: z.string().max(12).catch("").default(""),
   format: apiFormat,
@@ -158,9 +159,9 @@ const apiContent = {
   // item, so `$.name`).
   list: z
     .object({
-      path: z.string().max(200).catch("").default(""),
-      label: z.string().max(200).catch("").default(""),
-      value: z.string().max(200).catch("").default(""),
+      path: z.string().max(MAX_API_PATH).catch("").default(""),
+      label: z.string().max(MAX_API_PATH).catch("").default(""),
+      value: z.string().max(MAX_API_PATH).catch("").default(""),
       format: apiFormat,
     })
     .catch({ path: "", label: "", value: "" })

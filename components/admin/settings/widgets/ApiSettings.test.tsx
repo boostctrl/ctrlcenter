@@ -208,3 +208,79 @@ describe("API widget formats", () => {
     }
   });
 });
+
+// #1518: a list came as its JSON, and nothing said it could be counted.
+describe("API widget paths that reach a list", () => {
+  const answering = async (lists: unknown[], run: () => Promise<void>, over = {}) => {
+    const fetching = vi.fn(async () => Response.json({ ok: true, raw: "{}", view: { display: "kv", rows: [] }, lists, ...over }));
+    vi.stubGlobal("fetch", fetching);
+    try {
+      await run();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    return fetching;
+  };
+  const path = (p: string) => ({ label: "", path: p, unit: "" });
+  const pressTest = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Test" }));
+
+  it("says so, and counts it at a press, asking the service nothing", async () => {
+    const fetching = await answering([{ of: 0, path: "$.due_products", count: 3 }], async () => {
+      const { user, stored } = setup({ url: "http://nas.lan/api", fields: [path("$.due_products")] });
+      await pressTest(user);
+      const add = await screen.findByRole("button", { name: "Add .length" });
+      expect(document.getElementById(add.getAttribute("aria-describedby")!)!.textContent).toBe("$.due_products is a list, with 3 in it now. To show how many it has, end the path with .length.");
+      await user.click(add);
+      expect(stored().fields).toEqual([path("$.due_products.length")]);
+      expect(screen.queryByRole("button", { name: "Add .length" })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Test" }));
+      expect(screen.getByText(/Changed since/)).toBeTruthy();
+    });
+    expect(fetching).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts one row's and leaves the others, beside an error too", async () => {
+    await answering(
+      [{ of: 0, path: "$.a", count: 1 }, { of: 2, path: "$.c", count: 0 }],
+      async () => {
+        const { user, stored } = setup({ url: "http://nas.lan/api", display: "kv", fields: [path("$.a"), path("$.b"), path("$.c")] });
+        await pressTest(user);
+        await user.click((await screen.findAllByRole("button", { name: "Add .length" }))[1]);
+        expect(stored().fields.map((f) => f.path)).toEqual(["$.a", "$.b", "$.c.length"]);
+        expect(screen.getAllByRole("button", { name: "Add .length" })).toHaveLength(1);
+      },
+      { ok: false, view: undefined, error: "Field 2: no" }
+    );
+  });
+
+  it("counts the whole response on a card with no path yet", async () => {
+    await answering([{ of: 0, path: "$", count: 12 }], async () => {
+      const { user, stored } = setup({ url: "http://nas.lan/api" });
+      await pressTest(user);
+      expect(await screen.findByText(/The whole response is a list, with 12 in it now\./)).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Add .length" }));
+      expect(stored().fields).toEqual([path("$.length")]);
+    });
+  });
+
+  it("counts an item's on a list, until its path is another or the card shows something else", async () => {
+    await answering([{ of: "value", path: "$.tags", count: null }], async () => {
+      const { user, stored } = setup({ url: "http://nas.lan/api", display: "list", list: { path: "$.items", label: "$.name", value: "$.tags" } });
+      await pressTest(user);
+      await user.click(await screen.findByRole("button", { name: "Add .length" }));
+      expect(stored().list).toEqual({ path: "$.items", label: "$.name", value: "$.tags.length" });
+      await pressTest(user);
+      await user.clear(field("Each item's value (optional)"));
+      await user.type(field("Each item's value (optional)"), "$.tags");
+      expect(await screen.findByText(/\$\.tags/, { selector: "code" })).toBeTruthy();
+      await user.selectOptions(field("Show it as"), "stat");
+      expect(screen.queryByRole("button", { name: "Add .length" })).toBeNull();
+    });
+  });
+
+  it("has an example of counting one and of taking an item from it", () => {
+    setup();
+    expect(screen.getByText("$.pools.length")).toBeTruthy();
+    expect(screen.getByText("$.pools[0].used")).toBeTruthy();
+  });
+});

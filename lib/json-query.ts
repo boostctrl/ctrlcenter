@@ -49,6 +49,8 @@ export function parseJsonQuery(source: string): JsonQuery | { error: string } {
   }
   const tail = src.slice(i).trim();
   if (tail === "") return { path, op: null };
+  // As it's written in code: `$.items.length()`, `$.items.count()` (#1518).
+  if (tail.startsWith("(")) return { error: "Leave out the brackets: .length on its own counts a list, as in $.items.length" };
   const op = OPS.find((o) => tail.startsWith(o));
   if (!op) return { error: `Expected a comparison (==, !=, <, >, <=, >=) after the path` };
   const raw = tail.slice(op.length).trim();

@@ -424,6 +424,15 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           widget would show, so you can get the paths right before saving.
         </P>
         <P>
+          Many services answer with a list, and the figure you want is how many
+          it has: end the path with <code>.length</code>, as in{" "}
+          <code>$.due_products.length</code>. When a path reaches a list,{" "}
+          <strong>Test</strong> says so, and <strong>Add .length</strong> does it
+          for you. A number in brackets takes one item from a list instead,
+          counting from 0: <code>$.due_products[0].name</code> is the first
+          one&apos;s name.
+        </P>
+        <P>
           A value shows as it comes unless you say what it is: a size, a speed,
           a percentage, a duration, a date, or the time since one. So{" "}
           <code>1288490188800</code> reads as 1.2 TiB, and a backup&apos;s last

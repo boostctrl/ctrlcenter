@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatApiValue, sayApiValue, type ApiClock } from "./api-format";
-import { apiTone, buildApiView, fetchApiJson, getApiHeadline, getApiView } from "./api-widget";
+import { apiListPaths, apiTone, buildApiView, fetchApiJson, getApiHeadline, getApiView } from "./api-widget";
 import { alertingWidgets } from "./alert-channels";
 import { log } from "./log";
-import { newInstance, widgetInstanceSchema, widgetInstancesUpdateSchema, type InstanceOf } from "./schema";
+import { MAX_API_PATH, newInstance, widgetInstanceSchema, widgetInstancesUpdateSchema, type InstanceOf } from "./schema";
 import { withoutEnvSecrets } from "./secrets";
 import { swrCache } from "./swr-cache";
 
@@ -111,6 +111,66 @@ describe("mapping", () => {
 });
 
 // #1416: a value as it comes, or in the format its field names.
+// What Test offers to count (#1518). Each offer is held to its word: the path
+// with `.length` on it has to show the number.
+describe("a path that reaches a list", () => {
+  const SHOP = {
+    due_products: [{ id: 1, tags: ["milk", "cold"] }, { id: 2, tags: [] }, { id: 3, tags: ["bread"] }],
+    "past due": [],
+    shelf: { bins: [[1, 2], [3]] },
+    name: "Pantry",
+  };
+  const field = (path: string, label = "") => ({ label, path, unit: "" });
+
+  it("is named with how many it has, on a number, a gauge and rows", () => {
+    for (const display of ["stat", "gauge"] as const) {
+      expect(apiListPaths(api({ display, fields: [field(" $.due_products "), field("$.shelf.bins")] }), SHOP)).toEqual([{ of: 0, path: "$.due_products", count: 3 }]);
+    }
+    const rows = ["$.name", "$.due_products", '$["past due"]', "$.shelf.bins[0]", "$.due_products[0].tags", "$.due_products.length", "$.nothing", "$.shelf", "$.due_products.length()"];
+    expect(apiListPaths(api({ display: "kv", fields: rows.map((p) => field(p)) }), SHOP)).toEqual([
+      { of: 1, path: "$.due_products", count: 3 },
+      { of: 2, path: '$["past due"]', count: 0 },
+      { of: 3, path: "$.shelf.bins[0]", count: 2 },
+      { of: 4, path: "$.due_products[0].tags", count: 2 },
+    ]);
+  });
+
+  it("is the whole response where that's a list, for a card with no path yet too", () => {
+    for (const fields of [[], [field("")], [field("$")]]) expect(apiListPaths(api({ fields }), SHOP.due_products)).toEqual([{ of: 0, path: "$", count: 3 }]);
+  });
+
+  it("is an item's, on a list, which isn't offered to be counted itself", () => {
+    const list = { path: "$.due_products", label: "$.id", value: "$.tags" };
+    expect(apiListPaths(api({ display: "list", list }), SHOP)).toEqual([{ of: "value", path: "$.tags", count: null }]);
+    expect(apiListPaths(api({ display: "list", list: { ...list, value: "" } }), SHOP)).toEqual([]);
+    expect(apiListPaths(api({ display: "list", list: { path: "$.shelf.bins", label: "", value: "" } }), SHOP)).toEqual([{ of: "label", path: "$", count: null }]);
+    expect(apiListPaths(api({ display: "list", list: { ...list, path: "$.name" } }), SHOP)).toEqual([]);
+  });
+
+  it("shows the number once .length is on it, on every display", () => {
+    const rows = ["$.due_products", '$["past due"]', "$.shelf.bins[0]", "$.due_products[0].tags"];
+    const counted = rows.map((p) => field(`${p}.length`, p));
+    expect(buildApiView(api({ display: "kv", fields: counted }), SHOP, CLOCK)).toMatchObject({ rows: ["3", "0", "2", "2"].map((value) => ({ value })) });
+    expect(buildApiView(api({ fields: [field("$.length")] }), SHOP.due_products, CLOCK)).toMatchObject({ value: "3" });
+    const thresholds = { warn: 2, critical: null, direction: "above" as const };
+    expect(buildApiView(api({ display: "gauge", max: 6, fields: counted, thresholds }), SHOP, CLOCK)).toMatchObject({ value: "3", ratio: 0.5, tone: "warn" });
+    expect(buildApiView(api({ display: "list", list: { path: "$.due_products", label: "$.tags.length", value: "$.tags.length" } }), SHOP, CLOCK)).toMatchObject({
+      rows: ["2", "0", "1"].map((n) => ({ label: n, value: n })),
+    });
+    expect(buildApiView(api({ display: "list", list: { path: "$.shelf.bins", label: "$.length", value: "" } }), SHOP, CLOCK)).toMatchObject({ rows: [{ label: "2" }, { label: "1" }] });
+  });
+
+  // A path past the limit is dropped as it's saved.
+  it("isn't offered where .length wouldn't fit", () => {
+    const key = "k".repeat(MAX_API_PATH - 8);
+    expect(apiListPaths(api({ fields: [field(`$.${key}`)] }), { [key]: [1] })).toEqual([]);
+  });
+
+  it("says to leave out the brackets of length()", () => {
+    expect(() => buildApiView(api({ fields: [field("$.due_products.length()")] }), SHOP, CLOCK)).toThrow("Field: Leave out the brackets: .length on its own counts a list");
+  });
+});
+
 describe("formats", () => {
   const say = (v: unknown, format?: Parameters<typeof sayApiValue>[1], clock = CLOCK) => sayApiValue(v, format, clock);
 

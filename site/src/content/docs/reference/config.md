@@ -324,6 +324,20 @@ A `title` can be 60 characters on `sky`, `status`, `attention`, `todo`, `sensors
 
 A `format` on an `api` card's value is `bytes`, `rate` (bytes a second), `percent`, `duration` (seconds), `date` or `since` (how long ago a date was). Leave it out and the value shows as it comes, as does one that isn't of that kind. `thresholds` and `max` go by the number as it comes, and a `date` or `since` has none.
 
+A `path` on an `api` card starts at the whole response, `$`, and follows its names: `$.pool.used_pct`, or `$["disk usage"]` where a name has a space in it. `$.due_products.length` counts a list. `$.due_products[0].name` takes a value from the first item in one, counting from 0. In a `list`, an item's `label` and `value` start from the item, so `$.tags.length` counts the tags of each.
+
+```yaml title="config.yaml"
+widgets:
+  - id: pantry
+    type: api
+    title: Pantry
+    url: "http://pantry.example.com/api/stock"
+    display: kv
+    fields:
+      - { label: Due soon, path: $.due_products.length }
+      - { label: First, path: "$.due_products[0].name" }   # in quotes, for its brackets
+```
+
 ### An integration's list
 
 With `view: list`, an `integration` card at least 8 columns wide (a third of the board) is a list under a heading. A narrower one is its tile, and the list on a phone; another kind of integration's is its tile.

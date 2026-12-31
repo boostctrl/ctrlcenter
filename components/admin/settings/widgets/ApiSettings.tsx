@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   API_DISPLAYS,
   API_FORMATS,
@@ -11,7 +11,7 @@ import {
   type ApiFormat,
   type InstanceOf,
 } from "@/lib/schema";
-import type { ApiView } from "@/lib/api-widget";
+import type { ApiListPath, ApiView } from "@/lib/api-widget";
 import { apiIsMeasured, formatApiNumber } from "@/lib/api-format";
 import {
   AddButton,
@@ -82,6 +82,18 @@ const addField = (prev: Api): Partial<Api> => {
 };
 const addHeader = (prev: Api): Partial<Api> =>
   prev.headers.length < MAX_API_HEADERS ? { headers: [...prev.headers, { name: "", value: "" }] } : {};
+
+// Counts the list a path reaches (#1518).
+const countList =
+  ({ of, path }: ApiListPath) =>
+  (prev: Api): Partial<Api> => {
+    const counted = `${path}.length`;
+    if (typeof of !== "number") return { list: { ...prev.list, [of]: counted } };
+    const fields = prev.fields.length > 0 ? prev.fields : [BLANK_FIELD];
+    return { fields: fields.map((f, i) => (i === of ? { ...f, path: counted } : f)) };
+  };
+// Where a path of the form's is now, to tell whether it's still the one tested.
+const pathAt = (w: Api, of: ApiListPath["of"]): string => (typeof of === "number" ? w.fields[of]?.path : w.list[of])?.trim() || "$";
 
 // An API widget's fields in its editor (Admin → Boards & widgets) (#302): where to fetch,
 // what to pick out with JSONPath, how to show it and who sees it — and a Test
@@ -270,8 +282,9 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
       )}
       <Hint>
         Paths pick a field out of the JSON: <code>$.status</code>,{" "}
-        <code>$.pools[0].used</code>, <code>{`$["disk usage"]`}</code>. In a
-        list, an item&apos;s paths start from the item.
+        <code>{`$["disk usage"]`}</code>. <code>$.pools.length</code> counts a
+        list, and <code>$.pools[0].used</code> takes from the first item in it.
+        {api.display === "list" && " An item's paths start from the item."}
         {readFrom.length > 0 && ` ${readFrom.join(". ")}. A value that isn't a number shows as it comes.`}
       </Hint>
 
@@ -362,20 +375,21 @@ export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps
         value={api.refresh}
         onChange={(refresh) => onChange({ refresh })}
       />
-      <ApiTest widget={api} />
+      <ApiTest widget={api} onCount={(at) => onChange(countList(at))} />
     </>
   );
 }
 
-type TestResult = { ok: boolean; raw?: string; view?: ApiView; error?: string };
+type TestResult = { ok: boolean; raw?: string; view?: ApiView; lists?: ApiListPath[]; error?: string };
 
 // What the answer of a test depends on.
 const shapeOf = (w: Api | null) =>
   w && JSON.stringify([w.url, w.method, w.headers, w.body, w.display, w.fields, w.list, w.thresholds, w.max]);
 
 // Fetch with the form's values and show the raw response and what the paths
-// picked out of it.
-function ApiTest({ widget }: { widget: Api }) {
+// picked out of it. A path that reached a list has a button that counts it.
+function ApiTest({ widget, onCount }: { widget: Api; onCount: (at: ApiListPath) => void }) {
+  const testButton = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
   const [tested, setTested] = useState<Api | null>(null);
@@ -397,7 +411,7 @@ function ApiTest({ widget }: { widget: Api }) {
   };
   return (
     <div className="flex flex-col gap-2">
-      <Button type="button" variant="ghost" size="sm" className="self-start" disabled={busy || !widget.url.trim()} onClick={run}>
+      <Button ref={testButton} type="button" variant="ghost" size="sm" className="self-start" disabled={busy || !widget.url.trim()} onClick={run}>
         {busy ? "Testing…" : "Test"}
       </Button>
       {result && (
@@ -432,9 +446,41 @@ function ApiTest({ widget }: { widget: Api }) {
               <span className="text-xs text-status-down">✗ {result.error}</span>
             )}
             {result.view && <ApiMore view={result.view} />}
+            {tested?.display === widget.display &&
+              result.lists
+                ?.filter((at) => pathAt(widget, at.of) === at.path)
+                .map((at) => (
+                  <ReachedList
+                    key={at.of}
+                    at={at}
+                    onCount={() => {
+                      onCount(at);
+                      // The button goes, and the keyboard's next press is Test.
+                      testButton.current?.focus();
+                    }}
+                  />
+                ))}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ReachedList({ at, onCount }: { at: ApiListPath; onCount: () => void }) {
+  const id = useId();
+  const whole = at.path === "$";
+  const inItem = at.count === null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-60">
+      <p id={id} className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
+        {!whole ? <code>{at.path}</code> : inItem ? "An item" : "The whole response"} is a list
+        {!inItem ? `, with ${at.count} in it now` : whole ? "" : " in an item"}. To show how many it has, end the path with{" "}
+        <code>.length</code>.
+      </p>
+      <Button type="button" variant="ghost" size="sm" aria-describedby={id} onClick={onCount}>
+        Add .length
+      </Button>
     </div>
   );
 }

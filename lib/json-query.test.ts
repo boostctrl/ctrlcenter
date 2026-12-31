@@ -32,6 +32,12 @@ describe("parseJsonQuery", () => {
     expect(parseJsonQuery("$.a ~ 3")).toHaveProperty("error");
     expect(parseJsonQuery("$.a ==")).toHaveProperty("error");
   });
+
+  // It said a comparison was expected (#1518).
+  it("says to leave the brackets out of .length()", () => {
+    for (const src of ["$.items.length()", "$.items.length() > 3", "$.items.length ()", "$.items.count()"])
+      expect(parseJsonQuery(src), src).toEqual({ error: "Leave out the brackets: .length on its own counts a list, as in $.items.length" });
+  });
 });
 
 describe("evaluateJsonQuery", () => {
@@ -42,6 +48,13 @@ describe("evaluateJsonQuery", () => {
     expect(evaluateJsonQuery(q("$.queue.depth >= 8"), data)).toBe(false);
     expect(evaluateJsonQuery(q("$.count > 3"), data)).toBe(true);
     expect(evaluateJsonQuery(q("$.count == 12"), data)).toBe(true);
+  });
+
+  it("counts a list with .length, wherever the list is", () => {
+    expect(evaluateJsonQuery(q("$.queue.workers.length == 2"), data)).toBe(true);
+    expect(evaluateJsonQuery(q('$["queue"]["workers"].length > 2'), data)).toBe(false);
+    expect(evaluateJsonQuery(q("$.length == 3"), [1, 2, 3])).toBe(true);
+    expect(evaluateJsonQuery(q("$[1].length == 1"), [[], ["a"]])).toBe(true);
   });
 
   it("checks presence and truthiness without a comparison", () => {

@@ -7,6 +7,7 @@
 import type { InstanceOf } from "./schema";
 import { wholeReading } from "./failure-log";
 import { apiIsMeasured, asNumber, formatApiNumber, formatApiValue, sayApiValue, type ApiClock } from "./api-format";
+import { MAX_API_PATH } from "./schema";
 import { parseJsonPath, selectPath } from "./json-query";
 import { expandEnvRefs } from "./secrets";
 import { ServiceError, parseJson, serviceRequest, throwForStatus } from "./services/http";
@@ -91,6 +92,39 @@ export function buildApiView(w: ApiWidget, data: unknown, clock: ApiClock): ApiV
     };
   }
   return { display: "stat", label: field.label, value, unit: unitOf(field), tone };
+}
+
+// A path of a card that reaches a list, which shows as its JSON (#1518): the
+// field's place, or which of an item's two paths, and how many the list has. An
+// item's are read from each, so theirs has no one number.
+export type ApiListPath = { of: number | "label" | "value"; path: string; count: number | null };
+const COUNTED = ".length";
+
+// What Test offers to count: `.length` on the end of any of these paths is
+// the number. One too long to take it isn't offered, as it would be dropped.
+export function apiListPaths(w: ApiWidget, data: unknown): ApiListPath[] {
+  const reached = (from: unknown, source: string): { path: string; list: unknown[] } | null => {
+    const path = source.trim() || "$";
+    const parsed = parseJsonPath(path);
+    if (!Array.isArray(parsed) || path.length + COUNTED.length > MAX_API_PATH) return null;
+    const { value } = selectPath(from, parsed);
+    return Array.isArray(value) ? { path, list: value } : null;
+  };
+  if (w.display === "list") {
+    const listed = parseJsonPath(w.list.path.trim() || "$");
+    const items = Array.isArray(listed) ? selectPath(data, listed).value : null;
+    if (!Array.isArray(items)) return [];
+    return (["label", "value"] as const).flatMap((of) => {
+      if (of === "value" && !w.list.value.trim()) return [];
+      const at = items.slice(0, LIST_CAP).map((item) => reached(item, w.list[of])).find((r) => r !== null);
+      return at ? [{ of, path: at.path, count: null }] : [];
+    });
+  }
+  const fields = w.display === "kv" ? w.fields : [w.fields[0] ?? WHOLE];
+  return fields.flatMap((f, of) => {
+    const at = reached(data, f.path);
+    return at ? [{ of, path: at.path, count: at.list.length }] : [];
+  });
 }
 
 // Fetch and parse the endpoint. Header values have their `${ENV}`

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { isAdminRequest } from "@/lib/api-auth";
 import { requireRecentAuth } from "@/lib/reauth";
 import { getSiteConfig } from "@/lib/config";
-import { buildApiView, fetchApiJson } from "@/lib/api-widget";
+import { apiListPaths, buildApiView, fetchApiJson } from "@/lib/api-widget";
 import { ServiceError } from "@/lib/services/http";
 import { isSavedUrl, withoutEnvSecrets } from "@/lib/secrets";
 import { SECRET_PLACEHOLDER, widgetInstanceSchema, type InstanceOf } from "@/lib/schema";
@@ -12,7 +12,7 @@ import { SECRET_PLACEHOLDER, widgetInstanceSchema, type InstanceOf } from "@/lib
 // Admin-only "Test" for an API widget (#302): fetch the endpoint with the
 // values in the form (before saving) and answer with the raw response
 // (clipped) beside the mapped view, so the admin can see what their paths
-// pick out. `${ENV}` references only expand for the widget's own saved
+// pick out, and which of them reach a list (#1518). `${ENV}` references only expand for the widget's own saved
 // request — the same URL, method, headers and body (#378); anything typed
 // differently gets them as nothing, so a probe can't carry a secret to a new
 // host, or into a header the saved request doesn't send.
@@ -60,10 +60,11 @@ export async function POST(request: NextRequest) {
     const data = await (own ? fetchApiJson(w) : withoutEnvSecrets(() => fetchApiJson(w)));
     const pretty = JSON.stringify(data, null, 2);
     const raw = pretty.length > RAW_CAP ? `${pretty.slice(0, RAW_CAP)}\n…` : pretty;
+    const lists = apiListPaths(w, data);
     try {
-      return NextResponse.json({ ok: true, raw, view: buildApiView(w, data, { now: Date.now(), timeZone: settings.timezone || "UTC", timeFormat: settings.timeFormat }) });
+      return NextResponse.json({ ok: true, raw, lists, view: buildApiView(w, data, { now: Date.now(), timeZone: settings.timezone || "UTC", timeFormat: settings.timeFormat }) });
     } catch (e) {
-      return NextResponse.json({ ok: false, raw, error: e instanceof ServiceError ? e.message : "Couldn't map it" });
+      return NextResponse.json({ ok: false, raw, lists, error: e instanceof ServiceError ? e.message : "Couldn't map it" });
     }
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof ServiceError ? e.message : "Fetch failed" });
