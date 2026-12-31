@@ -1,7 +1,7 @@
 // Using CtrlCenter: the help topics for everyone who opens the dashboard. Moved from the one long
 // help page (#277) into its topics; each Part is a section with its own
 // heading and anchor (app/help/ui.tsx).
-import { A, Code, Kbd, LIST_CLASS, P, Part } from "../ui";
+import { A, Code, ForAdmins, Kbd, LIST_CLASS, P, Part } from "../ui";
 import { BUILTIN_BANGS } from "@/lib/search";
 import { BASE_THEMES, DESIGNS, PALETTE_GROUPS, SCENES } from "@/lib/theme";
 import { FONTS } from "@/lib/fonts";
@@ -781,9 +781,12 @@ export function YourAccount() {
           works at the address it was added at. The password stays as the
           way back in, and signs in by itself unless the authenticator app
           is on as well. Browsers offer passkeys only over HTTPS at a domain name, not
-          over plain http or at an IP address; behind a reverse proxy, it
-          must pass on <Code>X-Forwarded-Proto</Code> and{" "}
-          <Code>X-Forwarded-Host</Code>.
+          over plain http or at an IP address.
+          <ForAdmins>
+            {" "}Behind a reverse proxy, it
+            must pass on <Code>X-Forwarded-Proto</Code> and{" "}
+            <Code>X-Forwarded-Host</Code>.
+          </ForAdmins>
         </P>
       </Part>
       <Part title="Two-factor authentication">
@@ -796,22 +799,28 @@ export function YourAccount() {
           so each device signs in again with a code. Turning it off asks
           for a current code. If you didn&apos;t save the recovery codes, turn
           it off and on again for new ones.
-          It is optional for signing in, but an admin runs dashboard
-          actions on integrations only with it on their own account, or
-          after signing in with a passkey: without either, actions can be
-          turned off but not on, and aren&apos;t offered.
+          <ForAdmins>
+            {" "}It is optional for signing in, but an admin runs dashboard
+            actions on integrations only with it on their own account, or
+            after signing in with a passkey: without either, actions can be
+            turned off but not on, and aren&apos;t offered.
+          </ForAdmins>
         </P>
       </Part>
       <Part title="Confirming it's you">
         <P>
           Some changes ask for your password again, and the authenticator
-          code when the second factor is on: turning two-factor authentication on or off, editing an integration&apos;s
-          address, credentials or self-signed certificate setting or
-          turning its actions on, testing a saved
-          key, password or header anywhere but where it&apos;s saved,
-          exporting with
-          secrets, restoring a backup, and the destructive dashboard
-          actions. Signing in counts for ten minutes; after that a{" "}
+          code when the second factor is on, such as turning two-factor authentication on or off.
+          <ForAdmins>
+            {" "}For an admin they&apos;re also editing an integration&apos;s
+            address, credentials or self-signed certificate setting or
+            turning its actions on, testing a saved
+            key, password or header anywhere but where it&apos;s saved,
+            exporting with
+            secrets, restoring a backup, and the destructive dashboard
+            actions.
+          </ForAdmins>{" "}
+          Signing in counts for ten minutes; after that a{" "}
           <strong>Confirm it&apos;s you</strong> dialog asks once. If your
           account has a passkey for the address you&apos;re at,{" "}
           <strong>Confirm with a passkey</strong> does it in one step, in
@@ -828,14 +837,17 @@ export function YourAccount() {
           <strong>Sessions</strong>, under{" "}
           <A href="/account?section=sessions">My account</A>, lists the
           browsers you are signed in on and lets you end any of them, or
-          sign out everywhere else after using a shared device.{" "}
-          <strong>Admin → Security</strong> lists everyone&apos;s.
-          A session unused for a day ends on its own (<em>Sign out
-          after</em> sets how long), and every session ends seven days after
+          sign out everywhere else after using a shared device.
+          <ForAdmins>
+            {" "}<strong>Admin → Security</strong> lists everyone&apos;s, and its{" "}
+            <em>Sign out after</em> sets how long one can go unused.
+          </ForAdmins>{" "}
+          A session unused for a day ends on its own, unless an admin has set
+          another time, and every session ends seven days after
           it signed in.
         </P>
       </Part>
-      <Part title="API tokens">
+      <Part title="API tokens" forAdmins>
         <P>
           <strong>API tokens</strong>, on an admin&apos;s account page,
           let a script, Home Assistant or an assistant read CtrlCenter as
@@ -849,7 +861,7 @@ export function YourAccount() {
           to revoke.
         </P>
       </Part>
-      <Part title="An assistant, over MCP">
+      <Part title="An assistant, over MCP" forAdmins>
         <P>
           With the <strong>MCP endpoint</strong> turned on (an admin does
           that, on <strong>Admin → API tokens</strong>), an assistant such as

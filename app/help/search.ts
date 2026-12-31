@@ -4,7 +4,7 @@
 // browser runs no script for it. A viewer searches only the topics it sees.
 import { visibleTopics, type HelpTopic } from "@/lib/help-topics";
 import { TOPIC_BODIES } from "./topics";
-import { partsOf } from "./ui";
+import { forReader, partsOf } from "./ui";
 
 export type HelpHit = {
   topic: HelpTopic;
@@ -43,7 +43,7 @@ export function searchHelp(query: string, isAdmin: boolean): HelpHit[] {
   const scored: { hit: HelpHit; score: number }[] = [];
   for (const topic of visibleTopics(isAdmin)) {
     const head = `${topic.title} ${topic.line}`.toLowerCase();
-    const parts = partsOf(TOPIC_BODIES[topic.id]());
+    const parts = partsOf(forReader(TOPIC_BODIES[topic.id](), isAdmin));
     const matching = parts
       .map((p) => {
         const title = p.title.toLowerCase();

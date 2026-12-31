@@ -6,7 +6,7 @@ import { buttonClasses } from "@/lib/buttons";
 import { helpGroup, helpHref, helpTopic, topicVisible, visibleTopics } from "@/lib/help-topics";
 import { TOPIC_BODIES } from "../topics";
 import { navPages } from "@/lib/nav";
-import { partsOf, withoutLinks } from "../ui";
+import { forReader, partsOf, withoutLinks } from "../ui";
 import { AdminGuideNote, HelpSearch, TopicList } from "../HelpChrome";
 import SiteBar from "@/components/site-bar/SiteBar";
 import SitePage, { Crumbs, PageHeader, PrevNext } from "@/components/kit/SitePage";
@@ -34,7 +34,7 @@ export default async function HelpTopicPage({ params }: Params) {
   // The pages this reader can't open are named without a link.
   const nav = navPages(pub.config, viewer, pub.access);
   const closed = new Set((["weather", "status", "calendar", "media", "reading"] as const).filter((page) => !nav[page]).map((page) => `/${page}`));
-  const tree = visible ? withoutLinks(TOPIC_BODIES[topic.id](), closed) : null;
+  const tree = visible ? withoutLinks(forReader(TOPIC_BODIES[topic.id](), isAdmin), closed) : null;
   const parts = visible ? partsOf(tree) : [];
   const topics = visibleTopics(isAdmin);
   const at = topics.findIndex((t) => t.id === topic.id);

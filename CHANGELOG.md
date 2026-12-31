@@ -84,6 +84,7 @@ here.
 - **Removing a widget in *Boards & widgets* can be undone** (#1527), and so can *Remove all*: *Undo* in the message puts each back on its boards, with its settings and who sees it.
 - **An API card can count a list** (#1518), such as how many products are due: when a path reaches one, *Test* says so, and *Add .length* shows the number in place of the list's JSON. The examples under a value have it, and how to take one item.
 - **Find a service to connect by typing** (#1505) its name, or what it does, such as "dns" or "backup". For one that isn't listed, it offers a card that reads its API, or a form to ask for it. The search takes a service's name too.
+- **The Help leaves an admin's passages out of *Your account*** for everyone else: API tokens, an assistant over MCP, and what an admin confirms with a password. A member's page is about their own sign-in.
 
 ### Fixed
 

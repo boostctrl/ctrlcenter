@@ -48,7 +48,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   { id: "favorites", title: "Favorites", line: "Pin the apps you open most to a row at the top, in this browser or with your account.", group: "using" },
   { id: "settings", title: "Your settings and themes", line: "Light or dark, your name, time zone, weather place, and a whole theme of your own.", group: "using" },
   { id: "pages", title: "Weather, status, calendar and more", line: "What the weather, status, calendar, Media and Reading pages show, and how to read an outage on the status page.", group: "using" },
-  { id: "your-account", title: "Your account", line: "Your password, two-factor, passkeys, sessions and tokens, once you can sign in.", group: "using" },
+  { id: "your-account", title: "Your account", line: "Your password, two-factor, passkeys and sessions, once you can sign in.", group: "using" },
   { id: "privacy", title: "Privacy and installing", line: "What stays in your browser, and adding CtrlCenter to your home screen.", group: "using" },
 
   // Running CtrlCenter.

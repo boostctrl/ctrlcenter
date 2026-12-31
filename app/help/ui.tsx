@@ -58,7 +58,9 @@ export function helpAnchor(title: string): string {
 }
 
 // One section of a topic, with its heading and anchor.
-export function Part({ title, children }: { title: string; children: ReactNode }) {
+// `forAdmins`: what's in it is an admin's to do, so it's left out for anyone
+// else (forReader).
+export function Part({ title, children }: { title: string; forAdmins?: boolean; children: ReactNode }) {
   const id = helpAnchor(title);
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-8 flex-col gap-4">
@@ -86,6 +88,24 @@ export function partsOf(tree: ReactNode): { id: string; title: string; text: str
   };
   visit(tree);
   return out;
+}
+
+// Words in a topic for everyone that only an admin can act on.
+export function ForAdmins({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}
+
+// A topic's tree as this reader gets it: a member's Your account was mostly
+// API tokens, restoring backups and Admin's own pages.
+export function forReader(tree: ReactNode, isAdmin: boolean): ReactNode {
+  if (isAdmin) return tree;
+  const visit = (node: ReactNode): ReactNode => {
+    if (Array.isArray(node)) return React.Children.map(node, visit);
+    if (!React.isValidElement<{ forAdmins?: boolean; children?: ReactNode }>(node)) return node;
+    if (node.type === ForAdmins || (node.type === Part && node.props.forAdmins)) return null;
+    return node.props.children === undefined ? node : React.cloneElement(node, undefined, visit(node.props.children));
+  };
+  return visit(tree);
 }
 
 // A topic's tree with the links to `closed` pages as plain words (#1403):

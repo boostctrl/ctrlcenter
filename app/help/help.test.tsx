@@ -13,7 +13,7 @@ import { ADMIN_NAV, ADMIN_OVERVIEW } from "@/lib/admin-nav";
 import { CARD_TARGETS } from "@/lib/card-search";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { TOPIC_BODIES } from "./topics";
-import { partsOf, withoutLinks } from "./ui";
+import { forReader, partsOf, textOf, withoutLinks } from "./ui";
 import { searchHelp } from "./search";
 import { AdminGuideNote, ProjectLinks } from "./HelpChrome";
 
@@ -57,6 +57,17 @@ describe("the help center's topics", () => {
     const alerts = HELP_TOPICS.find((t) => t.id === "alerts")!;
     expect(topicVisible(alerts, false)).toBe(false);
     expect(topicVisible(alerts, true)).toBe(true);
+  });
+
+  // A member's Your account was mostly an admin's: tokens, backups, Admin's pages.
+  it("leaves an admin's passages out of a member's topic, and of their search", () => {
+    const words = (isAdmin: boolean) => textOf(forReader(TOPIC_BODIES["your-account"](), isAdmin));
+    expect(words(true)).toBe(textOf(TOPIC_BODIES["your-account"]()));
+    expect(words(false)).not.toMatch(/API token|MCP|restoring a backup|X-Forwarded|Admin →/);
+    expect(words(false)).toMatch(/recovery codes.*Signing in counts for ten minutes.*every session ends seven days after/);
+    expect(partsOf(forReader(TOPIC_BODIES["your-account"](), false)).map((p) => p.id)).toEqual(["passkeys", "two-factor-authentication", "confirming-it-s-you", "sessions"]);
+    expect(searchHelp("mcp endpoint", false).map((h) => h.topic.id)).not.toContain("your-account");
+    expect(searchHelp("mcp endpoint", true).map((h) => h.topic.id)).toContain("your-account");
   });
 
   // #1256: an admin's search finds a kind of card, and leads to its part.
