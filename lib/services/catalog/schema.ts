@@ -236,7 +236,7 @@ const listed = z.object({
 });
 
 // What a media server is playing (#1177): each thing at `path` that passes
-// `where`, by its `title` alone, and whether it's paused. Its tile says the
+// `where`, by its `title` alone, and whether it's paused or transcoded. Its tile says the
 // first two and how many more, as Plex's does: what's playing, never who.
 // Nothing else about a stream is read, so nothing else can be shown.
 const playing = z.object({
@@ -245,6 +245,8 @@ const playing = z.object({
   where: where.optional(),
   title: z.array(nameParts).min(1).max(5),
   paused: whereTest.optional(),
+  // And whether it's being converted, for an admin's page and list.
+  transcoding: whereTest.optional(),
   // What a stream passes that says how it plays: one that doesn't isn't
   // counted as played direct (#1482).
   how: whereTest.optional(),

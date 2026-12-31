@@ -7,8 +7,9 @@ import { INTEGRATIONS_PATH, integrationPath } from "@/lib/admin-nav";
 import { buttonClasses } from "@/lib/buttons";
 import { SERVICE_META } from "@/lib/services/ids";
 import { combinedStreams, COUNTED_STREAM_SERVICES, STREAM_SERVICES, type StreamsView, type UnreadTrouble } from "@/lib/streams";
+import { METHOD_LABELS } from "@/lib/stream-method";
 import { usePolling } from "@/components/usePolling";
-import { EmptyRow, Glyph, GlyphBubble, List, Row, Section, Stat, StatGrid } from "./kit";
+import { EmptyRow, Glyph, GlyphBubble, List, Pill, Row, Section, Stat, StatGrid } from "./kit";
 import StreamRow from "./detail/StreamRow";
 
 // The Streams page (#721): every stream playing now across Plex, Tautulli
@@ -54,15 +55,22 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
   }, []);
   usePolling(load, LIVE_MS, { immediate: false });
 
-  const { streams, total, transcoding, unsaid, unread, counted, same, any } = view;
+  const { streams, total, transcoding, unsaid, unread, counted, more, same, any } = view;
   // Emby's paused among them, as its count says (#1116's try-out: "All
   // playing" with three of Emby's paused).
   const playing = counted.filter((c) => c.streams > 0);
   const paused = streams.filter((s) => s.paused).length + playing.reduce((n, c) => n + c.paused, 0);
   const servers = new Set([...streams.map((s) => s.source.id), ...playing.map((c) => c.id)]).size;
-  // Each lists its first few.
-  const titles = playing.flatMap((c) => c.playing.map((p) => ({ ...p, source: c.label })));
-  const unlisted = total - titles.length - streams.length;
+  // A server lists its first few, and then says how many more it plays.
+  const lists = (id: string) => playing.some((c) => c.id === id && c.playing.length > 0) || streams.some((s) => s.source.id === id);
+  const rest = (of: (id: string) => boolean) =>
+    more
+      .filter((m) => of(m.id))
+      .map((m) => (
+        <li key={`${m.id}-more`} className="px-5 py-3 text-sm text-ink-55">
+          {m.streams} {lists(m.id) ? "more on" : "on"} {m.label}, not listed.
+        </li>
+      ));
   return (
     <>
       <div className="flex flex-col gap-5">
@@ -152,43 +160,44 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
                     opening it, with what it plays. */}
                 {playing.length > 0 && (
                   <p className="border-b border-fg/10 px-5 py-3 text-sm text-ink-70">
-                    By title alone, as who&apos;s watching isn&apos;t read from Emby:{" "}
                     {playing.map((c, i) => (
-                      <span key={c.id} className="whitespace-nowrap">
+                      <span key={c.id}>
+                        {i > 0 && " · "}
                         <Link
                           href={integrationPath(c.id)}
                           className="font-medium text-ink-90 underline decoration-fg/30 underline-offset-2 hover:decoration-fg/60"
                         >
                           {c.label}
-                        </Link>{" "}
-                        {c.streams}
-                        {[c.transcoding > 0 ? `${c.transcoding} transcoding` : null, c.paused > 0 ? `${c.paused} paused` : null]
+                        </Link>
+                        {": "}
+                        {[`${c.streams} ${c.streams === 1 ? "stream" : "streams"}`, c.transcoding > 0 ? `${c.transcoding} transcoding` : null, c.paused > 0 ? `${c.paused} paused` : null]
                           .filter(Boolean)
-                          .map((x) => `, ${x}`)
-                          .join("")}
-                        {i < playing.length - 1 ? " · " : "."}
+                          .join(", ")}
                       </span>
                     ))}
+                    . Listed by title, as who&apos;s watching isn&apos;t read from {playing.length === 1 ? "it" : "them"}.
                   </p>
                 )}
-                {streams.length + titles.length > 0 && (
-                  <List>
-                    {titles.map((t, i) => (
+                <List>
+                  {playing.flatMap((c) => [
+                    ...c.playing.map((t, i) => (
                       <Row
-                        key={`${t.source}-${i}`}
+                        key={`${c.id}-${i}`}
                         leading={<GlyphBubble name={t.paused ? "pause" : "play"} tone={t.paused ? "muted" : "up"} />}
                         primary={t.title}
                         title={t.title}
-                        secondary={`${t.source} · ${t.paused ? "Paused" : "Playing"}`}
+                        secondary={`${c.label} · ${t.paused ? "Paused" : "Playing"}`}
+                        trailing={t.method && <Pill tone="info">{METHOD_LABELS[t.method]}</Pill>}
                       />
-                    ))}
-                    {streams.map((s, i) => (
-                      <StreamRow key={`${s.source.id}-${s.user}-${s.title}-${i}`} s={{ ...s, source: s.source.label }} />
-                    ))}
-                  </List>
-                )}
-                {/* Each service lists its first few; the count is every stream. */}
-                {unlisted > 0 && <p className="px-5 py-3 text-sm text-ink-55">{unlisted} more not listed.</p>}
+                    )),
+                    ...(lists(c.id) ? rest((id) => id === c.id) : []),
+                  ])}
+                  {streams.flatMap((s, i) => [
+                    <StreamRow key={`${s.source.id}-${s.user}-${s.title}-${i}`} s={{ ...s, source: s.source.label }} />,
+                    ...(s.source.id === streams[i + 1]?.source.id ? [] : rest((id) => id === s.source.id)),
+                  ])}
+                  {rest((id) => !lists(id))}
+                </List>
               </>
             ) : (
               <EmptyRow>{unread.length > 0 ? "Nothing playing on the servers that could be read." : "Nobody is watching right now."}</EmptyRow>

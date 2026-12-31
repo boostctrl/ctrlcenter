@@ -456,12 +456,12 @@ export function Integrations() {
       <Part title="Streams">
         <P>
           The deck&apos;s <strong>Streams</strong> number opens one page of
-          everything playing now on Plex, Tautulli and Jellyfin together:
+          everything playing now on Plex, Tautulli, Jellyfin and Emby together:
           what&apos;s on, who&apos;s watching, from which server, on which
           player and how far in. A server that two integrations read, such as
           Plex and the Tautulli watching it, counts once. Emby&apos;s streams
-          count too, but aren&apos;t listed, as who&apos;s watching isn&apos;t
-          read from it: its card says what&apos;s playing. Each stream says
+          are listed by title, with the ones it transcodes, as who&apos;s
+          watching isn&apos;t read from it. Each of the others says
           how it plays, here and on its service&apos;s own page: <strong>Direct Play</strong> sends the
           file as it is; <strong>Direct Stream</strong> copies its video and
           audio into a container the player takes; <strong>Transcode</strong>{" "}
@@ -578,12 +578,11 @@ export function Integrations() {
         <P>
           Its card shows how full the array is, and turns red, saying why,
           when the array isn&apos;t started, a disk is disabled, the wrong
-          one or reports errors, the parity check finds errors, or Unraid
-          raises an alert you haven&apos;t read; a warning you haven&apos;t
-          read is worth a look. Archive a notification in Unraid once
+          one or reports errors, the parity check finds errors, a VM
+          crashed, or Unraid raises an alert you haven&apos;t read; a warning
+          you haven&apos;t read is worth a look. Archive a notification in Unraid once
           it&apos;s dealt with, and the card lets it go. A server with no
-          array set up yet isn&apos;t red. A VM that crashed is raised at
-          the top of the page alone, as the card doesn&apos;t read the VMs. The deck&apos;s{" "}
+          array set up yet isn&apos;t red. The deck&apos;s{" "}
           <strong>Storage</strong> and <strong>Containers</strong> totals
           count its free space and its containers.
         </P>
@@ -660,8 +659,9 @@ export function Integrations() {
           Its card shows how many guests are running, and turns red, saying
           why, when the cluster loses quorum, a node goes offline, a guest
           is in the HA manager&apos;s error state, a storage is over 90%
-          full, or a backup task failed in the last day. A backup that
-          failed stays red for a day, whatever runs after it: Proxmox VE
+          full, or a backup task failed in the last day. With the alert
+          for a day that passes with no backup on, it&apos;s worth a look
+          then, too. A backup that failed stays red for a day, whatever runs after it: Proxmox VE
           doesn&apos;t say which job a backup ran for, so CtrlCenter
           doesn&apos;t guess whether a later one that succeeded was the
           same. A guest you&apos;ve stopped isn&apos;t a problem. Its page
@@ -768,8 +768,9 @@ export function Integrations() {
           a Plex, Jellyfin, Emby, Tautulli, Audiobookshelf or Navidrome tile
           also says what&apos;s playing, without who&apos;s watching or listening, or
           the server&apos;s name, a Sonarr
-          or Radarr tile how many health problems it has, and an amber one
-          how many things are worth a look, naming none; you, all of it.
+          or Radarr tile how many health problems it has and how many
+          downloads are stuck, and an amber one how many things are worth a
+          look, naming none; you, all of it.
           What visitors and members see of that is yours to change, under{" "}
           <A href="/admin/people?view=permissions">Permissions</A>.
           For anyone but an admin, it doesn&apos;t lead anywhere. A board

@@ -57,7 +57,7 @@ describe("LiteDetail", () => {
     expect(screen.getByText("Transcoding").parentElement!.textContent).toBe("Transcoding1of 1 stream");
     // A card says 48k.
     expect(screen.getByText("Movies").parentElement!.textContent).toBe("Movies48k48,302");
-    expect(rows("Playing now")).toEqual(["DunePaused"]);
+    expect(rows("Playing now")).toEqual(["DunePausedTranscode"]);
     await screen.findByText(/Collecting readings/);
   });
 

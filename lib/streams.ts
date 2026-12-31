@@ -102,6 +102,10 @@ export type StreamsView = {
   // Those listed by title alone (Emby's), each with how many it plays,
   // transcodes and has paused, and the first of what's playing.
   counted: { id: string; label: string; streams: number; transcoding: number; paused: number; playing: NonNullable<LiteSnapshot["playing"]> }[];
+  // The servers that play more than they list, each with how many, to be said
+  // after those it does: "22 more not listed" of Emby's was at the end of
+  // Plex's (#1482).
+  more: { id: string; label: string; streams: number }[];
   // Those whose streams another counts, by label, as both read one server
   // (#1482): nothing said why two cards with 2 streams each were 2 here.
   same: { label: string; as: string }[];
@@ -117,6 +121,10 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   let unsaid = 0;
   const unread: StreamsView["unread"] = [];
   const counted: StreamsView["counted"] = [];
+  const more: StreamsView["more"] = [];
+  const listed = ({ id, label }: MonitorEntry, n: number, of: number) => {
+    if (of > n) more.push({ id, label, streams: of - n });
+  };
   const elsewhere = countedElsewhere(snapshot);
   const lighter = snapshot.filter((e) => (COUNTED_STREAM_SERVICES as readonly string[]).includes(e.type) && !elsewhere.has(e.id));
   for (const e of lighter) {
@@ -128,7 +136,9 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
     total += n.streams;
     transcoding += n.transcoding;
     unsaid += n.unsaid;
-    counted.push({ id: e.id, label: e.label, streams: n.streams, transcoding: n.transcoding, paused: n.paused, playing: (e.data as LiteSnapshot).playing ?? [] });
+    const playing = (e.data as LiteSnapshot).playing ?? [];
+    counted.push({ id: e.id, label: e.label, streams: n.streams, transcoding: n.transcoding, paused: n.paused, playing });
+    listed(e, playing.length, n.streams);
   }
   for (const e of sources) {
     if (!e.data) {
@@ -138,6 +148,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
     const source = { id: e.id, label: e.label, type: e.type };
     total += e.data.streamCount;
     transcoding += e.data.transcodeCount;
+    listed(e, e.data.sessions.length, e.data.streamCount);
     if (e.type === "tautulli") {
       for (const s of e.data.sessions)
         streams.push({ ...s, source, paused: s.state === "paused", state: STATE[s.state] });
@@ -148,5 +159,5 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   }
   const labels = new Map(snapshot.map((e) => [e.id, e.label]));
   const same = [...elsewhere].map(([id, as]) => ({ label: labels.get(id) ?? id, as: labels.get(as) ?? as }));
-  return { streams, total, transcoding, unsaid, unread, counted, same, any: sources.length + lighter.length > 0 };
+  return { streams, total, transcoding, unsaid, unread, counted, more, same, any: sources.length + lighter.length > 0 };
 }

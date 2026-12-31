@@ -8,6 +8,7 @@ import { LITE_CATALOG, type LiteServiceId } from "@/lib/services/catalog";
 import { fieldKey, lowerFirst, sayWell, type LiteDefinition } from "@/lib/services/catalog/schema";
 import type { LiteFound, LiteNamed } from "@/lib/services/lite";
 import type { LiteSnapshot } from "@/lib/services/registry";
+import { METHOD_LABELS } from "@/lib/stream-method";
 import { formatLiteValue, grouped } from "@/lib/services/lite-format";
 import { useMonitorIntegration, useMonitorLabel } from "../actions";
 import { hasMoved, overADay, saysFigure } from "../glances";
@@ -99,7 +100,7 @@ function Playing({ titles, streams }: { titles: NonNullable<LiteSnapshot["playin
       ) : (
         <List>
           {titles.map((t, i) => (
-            <Row key={i} leading={<GlyphBubble name={t.paused ? "pause" : "play"} tone={t.paused ? "muted" : "up"} />} primary={t.title} title={t.title} secondary={t.paused ? "Paused" : "Playing"} />
+            <Row key={i} leading={<GlyphBubble name={t.paused ? "pause" : "play"} tone={t.paused ? "muted" : "up"} />} primary={t.title} title={t.title} secondary={t.paused ? "Paused" : "Playing"} trailing={t.method && <Pill tone="info">{METHOD_LABELS[t.method]}</Pill>} />
           ))}
         </List>
       )}

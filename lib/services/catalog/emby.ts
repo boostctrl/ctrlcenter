@@ -36,6 +36,7 @@ export const emby = defineLite({
       "{NowPlayingItem.Name}",
     ],
     paused: ".PlayState.IsPaused == true",
+    transcoding: '.PlayState.PlayMethod == "Transcode"',
     how: ".PlayState.PlayMethod != null",
   },
   fields: [

@@ -103,12 +103,13 @@ describe("combinedStreams", () => {
     const view = combinedStreams([plex("p", "abc", [session("Ana")], 9)]);
     expect(view.streams).toHaveLength(1);
     expect(view.total).toBe(9);
+    expect(view.more).toEqual([{ id: "p", label: "Plex p", streams: 8 }]);
   });
 
   it("names a server it couldn't read, and leaves out the other integrations", () => {
     const down: MonitorEntry = { ...(plex("p", "abc", []) as Extract<MonitorEntry, { type: "plex" }>), data: null, error: "Couldn't connect" };
     const qbit = { id: "q", type: "qbittorrent", label: "q", ...status, data: null } as MonitorEntry;
-    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [{ label: "Plex p", trouble: "unreachable" }], counted: [], same: [], any: true });
+    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [{ label: "Plex p", trouble: "unreachable" }], counted: [], more: [], same: [], any: true });
     expect(combinedStreams([qbit]).any).toBe(false);
     // And why (#1159): a refused key won't come right by itself.
     const why = (error: string) => combinedStreams([{ ...down, error } as MonitorEntry]).unread[0]?.trouble;

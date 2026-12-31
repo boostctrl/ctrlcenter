@@ -5,14 +5,14 @@ import type { StreamsView } from "@/lib/streams";
 
 // #1116: Emby, a lighter integration, says what it plays and not to whom,
 // so its streams are listed by title alone, first, and said to be.
-const view = (over: Partial<StreamsView>): StreamsView => ({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [], counted: [], same: [], any: true, ...over });
+const view = (over: Partial<StreamsView>): StreamsView => ({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [], counted: [], more: [], same: [], any: true, ...over });
 const emby = (id: string, label: string, streams: number, transcoding = 0, paused = 0) => ({
   id,
   label,
   streams,
   transcoding,
   paused,
-  playing: Array.from({ length: streams }, (_, i) => ({ title: `${label} film ${i + 1}`, ...(i < paused ? { paused: true as const } : {}) })),
+  playing: Array.from({ length: streams }, (_, i) => ({ title: `${label} film ${i + 1}`, ...(i < paused ? { paused: true as const } : {}), ...(i < transcoding ? { method: "transcode" as const } : {}) })),
 });
 const ana = {
   source: { id: "jf", label: "Jellyfin", type: "jellyfin" as const },
@@ -29,10 +29,10 @@ const LEGEND = /^Direct Play sends the file as it is/;
 describe("the Streams page with Emby", () => {
   it("says what each Emby plays, transcodes and has paused, and opens it, when it alone plays", () => {
     render(<StreamsPage initial={view({ total: 4, transcoding: 1, counted: [emby("emby", "Emby", 3, 1, 3), emby("den", "Den Emby", 1)] })} />);
-    const note = screen.getByText(/^By title alone, as who's watching isn't read from Emby:/);
-    expect(note.textContent).toBe(
-      "By title alone, as who's watching isn't read from Emby: Emby 3, 1 transcoding, 3 paused · Den Emby 1."
-    );
+    const note = screen.getByText(/Listed by title/);
+    expect(note.textContent).toBe("Emby: 3 streams, 1 transcoding, 3 paused · Den Emby: 1 stream. Listed by title, as who's watching isn't read from them.");
+    // And which is the one (its try-out).
+    expect(screen.getByText("Transcode").closest("li")!.textContent).toMatch(/^Emby film 1/);
     const link = screen.getByRole("link", { name: "Emby" });
     expect(link.getAttribute("href")).toBe("/admin/integrations/emby");
     // Its page is here (#1442), so it opens in this tab.
@@ -69,9 +69,21 @@ describe("the Streams page with Emby", () => {
   });
 
   it("says how many of Emby's it doesn't list", () => {
-    const many = { ...emby("emby", "Emby", 12), playing: [{ title: "Arrival" }] };
-    render(<StreamsPage initial={view({ streams: [ana], total: 14, counted: [many] })} />);
-    screen.getByText("12 more not listed.");
+    const many = { ...emby("emby", "Emby", 12), playing: [{ title: "Heat" }] };
+    const more = [
+      { id: "emby", label: "Emby", streams: 11 },
+      { id: "jf", label: "Jellyfin", streams: 2 },
+      { id: "t", label: "Tautulli", streams: 3 },
+    ];
+    render(<StreamsPage initial={view({ streams: [ana], total: 18, counted: [many], more })} />);
+    // Each after its own server's: Emby's were at the end, under the others'.
+    expect(screen.getAllByRole("listitem").map((l) => l.textContent!.replace(/(Heat|Arrival).*/, "$1"))).toEqual([
+      "Heat",
+      "11 more on Emby, not listed.",
+      "Arrival",
+      "2 more on Jellyfin, not listed.",
+      "3 on Tautulli, not listed.",
+    ]);
   });
 
   it("says nobody is watching when none plays, and doesn't when a server couldn't be read", () => {

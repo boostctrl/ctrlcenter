@@ -63,7 +63,7 @@ export type LiteSnapshot = {
   news?: LiteFound[];
   // What a media server is playing (#1177), by title; absent when it didn't
   // say. Only an admin and those with What's playing are told it.
-  playing?: { title: string; paused?: true }[];
+  playing?: { title: string; paused?: true; method?: "transcode" }[];
   // How many of its streams don't say how they play, when any don't.
   unsaid?: number;
   // The server's own id, where the definition reads one (#1357).
@@ -251,14 +251,21 @@ function playingNow(def: LiteDefinition, replies: Record<string, unknown>): unkn
 function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): Pick<LiteSnapshot, "playing" | "unsaid"> {
   const all = playingNow(def, replies);
   if (!def.playing || !all) return {};
-  const { title, paused: pausedTest, how: howTest } = def.playing;
-  const paused = pausedTest === undefined ? null : parseTest(pausedTest);
-  const how = howTest === undefined ? null : parseTest(howTest);
-  const unsaid = how && !("error" in how) ? all.filter((v) => !passes(how, v)).length : 0;
+  const { title, how } = def.playing;
+  const says = (test: string | undefined) => {
+    const parsed = test === undefined ? null : parseTest(test);
+    return (v: unknown) => parsed !== null && !("error" in parsed) && passes(parsed, v);
+  };
+  const [paused, transcoding] = [says(def.playing.paused), says(def.playing.transcoding)];
+  const unsaid = how ? all.filter((v) => !says(how)(v)).length : 0;
   return {
     playing: all
       .slice(0, PLAYING_MAX)
-      .map((v) => ({ title: nameOf(title, partOf(v)) ?? "(untitled)", ...(paused && !("error" in paused) && passes(paused, v) ? { paused: true as const } : {}) })),
+      .map((v) => ({
+        title: nameOf(title, partOf(v)) ?? "(untitled)",
+        ...(paused(v) ? { paused: true as const } : {}),
+        ...(transcoding(v) ? { method: "transcode" as const } : {}),
+      })),
     ...(unsaid > 0 ? { unsaid } : {}),
   };
 }
