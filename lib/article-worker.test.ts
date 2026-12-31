@@ -156,7 +156,7 @@ describe("a list, a table or a picture among the paragraphs", () => {
   });
 
   it.each([
-    ["a heading is left with nothing under it", '<h2>What it costs</h2><div id="chart"></div><h2>Who pays</h2>'],
+    ["a heading is left with nothing under it", '<h2>What it costs</h2><div id="r1"></div><h2>Who pays</h2>'],
     ["what's under one is folded away", `<h2>The timetable</h2><div hidden>${links("Morning", "Noon", "Evening")}</div><h2>Who pays</h2>`],
     ["most of a table is", `<table><tr><td>Monday</td><td>09:10</td></tr>${["Tuesday", "Wednesday", "Thursday"].map((d, n) => `<tr style="display:none"><td>${d}</td><td>1${n}:25</td></tr>`).join("")}</table>`],
   ])("says the article may not be whole when %s", async (_, what) => {
@@ -401,6 +401,11 @@ describe("a video in an article", () => {
     ["a <video>", '<figure><video src="/v.mp4" poster="/v.jpg"></video></figure>', watch],
     ["a <video> with no address", '<div class="x"><video></video></div>', watch],
     ["a video that's a picture and a number", '<figure class="video" data-video="watch,640,360,5051"><picture><img src="/v.jpg"></picture><span class="play-button">play</span><figcaption><div>1:06</div></figcaption></figure>', watch],
+    ["a frame that waits for consent", '<div><iframe src="about:blank" data-cmp-src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0" width="640" height="360"></iframe></div>', "Watch the video on YouTube"],
+    ["a player in a box beside the text", '<aside class="module-iframe"><iframe src="https://play.example/embed/1" height="152" width="100%"></iframe></aside>', "See what\u2019s shown here on news.example"],
+    ["a quiz's frame, filled by a script", '<div data-block="quiz"><div><iframe title="quiz" style="height:0"></iframe></div></div>', "See what\u2019s shown here on news.example"],
+    ["an empty box for a chart", '<div class="chart-embed" data-src="visualisation/1"></div><script src="/embed.js"></script>', "See what\u2019s shown here on news.example"],
+    ["code a script writes in its place", '<script src="https://gist.github.com/harbor/1f2e3d.js"></script>', "See what\u2019s shown here on news.example"],
     ["a player that waits to be pressed", '<p><lite-youtube videoid="dQw4w9WgXcQ" playlabel="Play: The pier"></lite-youtube></p>', "Watch the video on YouTube"],
     ["another site's player", '<div><iframe src="https://play.example/embed/1" width="640" height="360"></iframe></div>', "See what’s shown here on news.example"],
   ])("says so where it was, with a way to it: %s", async (_, what, line) => {
@@ -411,6 +416,8 @@ describe("a video in an article", () => {
   it("keeps what it says of a video under it", async () => {
     const got = await read(withIn('<figure data-video-id="5051"><img src="/v.jpg"><figcaption>The first ferry leaves the pier</figcaption></figure>'));
     expect(got.lines).toEqual([...story(1, 3), watch, "The first ferry leaves the pier", ...story(4, 8)]);
+    const cover = await read(withIn('<figure><div><div id="youtube-dQw4w9WgXcQ" class="hidden"></div><button title="Play"></button><img src="/v.jpg" width="900" height="600"></div><figcaption>The first ferry leaves the pier</figcaption></figure>'));
+    expect(cover.lines).toEqual([...story(1, 3), "Watch the video on YouTube", "[picture]", "The first ferry leaves the pier", ...story(4, 8)]);
   });
 
   it("isn't a counter's pixel, a button to like the page with, or a picture", async () => {

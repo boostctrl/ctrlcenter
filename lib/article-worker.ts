@@ -186,7 +186,8 @@ function middleOf(from: Element | null | undefined, besideToo = false): (el: Ele
 // --- 1. What isn't the article's words ---
 
 // What the markup itself says a browser doesn't show, or only reads aloud.
-const UNSEEN = '[hidden],[popover],[aria-hidden="true"],[style*="display:none"],[style*="display: none"],[style*="visibility:hidden"],[style*="visibility: hidden"]';
+const HIDDEN = '[hidden],[popover],[style*="display:none"],[style*="display: none"],[style*="visibility:hidden"],[style*="visibility: hidden"]';
+const UNSEEN = `${HIDDEN},[aria-hidden="true"]`;
 const READ_ALOUD = /(?:^|[\s_-])(?:visually-?hidden|sr-?only|screen-?reader(?:-?(?:text|only))?|assistive-text|a11y-hidden|offscreen)(?:$|[\s_-])/i;
 const NOT_WORDS =
   "link,meta,nav,menu,dialog,select,textarea,input,label,datalist,progress," +
@@ -200,6 +201,10 @@ const COMMENTS = /(?:^|[\s_-])comments?[-_]?(?:box|list|section|area|thread)(?:$
 const JUST_COMMENTS = /(?:^|\s)comments(?:$|\s)/i;
 const PLAYER = /(?:video|media|audio|movie)[-_ ]?(?:js[-_ ]?)?player|(?:video|audio)[-_ ]?(?:embed|block)|player[-_ ]?(?:container|wrapper|embed)|jw-?player|brightcove|video-js/i;
 const VIDEO_IDS = ["data-video", "data-video-id", "data-videoid"];
+// What a script puts something in the place of itself with, and the names of
+// an empty box that one fills: code, a chart, a quiz.
+const FILLS = /\/\/(?:gist\.github\.com|datawrapper\.dwcdn\.net|e\.infogram\.com)\/\w/i;
+const FILLED = /(?:^|[\s_-])(?:embed(?:ded)?|flourish|infogram|datawrapper|interactive|quiz|poll|chart|graphic)(?:$|[\s_-])/i;
 // A frame with nothing in it but a button to like or to follow.
 const LIKES = /\/\/(?:www\.)?facebook\.com\/plugins\/(?:like|share|follow|page)|\/\/platform\.(?:twitter|x)\.com\/widgets\/(?:tweet|follow)_button/i;
 // Where another site's player or post would be, once a reader lets it be.
@@ -272,6 +277,10 @@ function markPlayers(document: Document, url: string): string[] {
     const tag = el.tagName.toLowerCase();
     put(el, `<${tag} videoid="${quoted(el.getAttribute("videoid") ?? el.getAttribute("data-videoid") ?? "")}"></${tag}>`);
   }
+  for (const el of all(document, 'div[id^="youtube-"]')) {
+    const id = /^youtube-([\w-]{11})$/.exec(el.id)?.[1];
+    if (id && words(el) === "") put(el, `<lite-youtube videoid="${id}"></lite-youtube>`);
+  }
   for (const el of all(document, "figure,div")) {
     if (!el.isConnected || !VIDEO_IDS.some((name) => el.getAttribute(name)?.trim()) || !el.querySelector("img,picture") || el.querySelector("p,li,h2,h3,video,iframe") || size(words(el)) > 200) continue;
     // What it's of is said under it. How long it is, on its own, says nothing.
@@ -287,8 +296,8 @@ function markPlayers(document: Document, url: string): string[] {
   const inMiddle = drawn.length > 0 ? middleOf(containerOf(document)?.el ?? document.body, true) : () => false;
   const charts = drawn.filter((el) => (el.closest("figure") ? !el.closest("figure")?.querySelector("img,picture,table,video,iframe,pre") : inMiddle(el)));
   for (const el of charts) if (el.isConnected) put(el, frame(url));
-  // Only for a browser without scripts: a picture that's drawn by one.
-  for (const el of all(document, "noscript")) if (!el.querySelector("img")) el.remove();
+  // Only for a browser without scripts: a picture or a video that one puts there.
+  for (const el of all(document, "noscript")) if (!el.querySelector("img,video")) el.remove();
   // A page's own player is some empty boxes for a script to fill.
   for (const el of all(document, "[class],[id],[data-component],[data-testid],[data-block],[data-type]")) {
     if (!el.isConnected || !isBlock(el) || !PLAYER.test(named(el)) || el.querySelector("p,li,h2,h3") || size(words(el)) > 200) continue;
@@ -296,13 +305,20 @@ function markPlayers(document: Document, url: string): string[] {
   }
   for (const el of all(document, "video,audio,iframe,object,embed")) {
     if (!el.isConnected) continue;
-    const src = el.getAttribute("src") ?? el.getAttribute("data-src") ?? el.getAttribute("data") ?? "";
     const tag = el.tagName.toLowerCase();
+    // One that waits to be asked for keeps its address by, and one a script
+    // makes has only its name.
+    const kept = ["src", "data-src", "data", ...el.getAttributeNames().filter((name) => /^data-.*src$/.test(name))].map((name) => el.getAttribute(name) ?? "");
+    const src = kept.find((one) => /^(?:https?:)?\/\//i.test(one.trim())) ?? (tag === "iframe" && el.getAttribute("title") && !el.getAttribute("src") ? url : "");
     if (tag === "video" || tag === "audio") put(el, `<${tag}></${tag}>`);
     // A counter's pixel, or an advert's frame, has no place kept.
     else if (/^(?:https?:)?\/\//i.test(src) && !LIKES.test(src) && !["width", "height"].some((d) => /^\s*[0-2](?:px)?\s*$/.test(el.getAttribute(d) ?? ""))) put(el, frame(src));
     else el.remove();
   }
+  const isFilled = (el: Element): boolean => FILLED.test(named(el)) && !PLAINLY_BESIDE.test(named(el)) && words(el) === "" && !el.querySelector(SHOWS) && !el.closest(UNSEEN);
+  const empty = all(document, "div,figure,section").filter(isFilled);
+  const between = empty.length > 0 ? middleOf(containerOf(document)?.el ?? document.body, true) : () => false;
+  for (const el of empty) if (el.isConnected && between(el)) put(el, frame(url));
   return players;
 }
 
@@ -346,6 +362,8 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
   // A picture may be hidden until a script has it, and a formula's from who
   // hears it said. With paragraphs in it, it's a part of the page of its own.
   for (const el of all(document, UNSEEN)) {
+    // Not said aloud, and seen.
+    if (el.getAttribute("aria-hidden") === "true" && words(el).startsWith("\u27e6") && !el.matches(HIDDEN)) continue;
     const isFormula = el.tagName === "IMG" ? el.getAttribute("alt") : /\bkatex-html\b/.test(el.getAttribute("class") ?? "") && !el.parentElement?.querySelector("math");
     if (!isFormula && (!el.querySelector("img,picture") || proseIn(el).length > 0)) el.remove();
   }
@@ -410,7 +428,7 @@ function tidy(document: Document, titles: ReadonlySet<string>, article: Element 
   // Whose picture it is, where a figure says it beside its caption.
   for (const figure of all(document, "figure")) {
     if (!figure.querySelector("img,picture") || !words(figure.querySelector("figcaption"))) continue;
-    for (const { el, text } of pieces(figure)) if (size(text) <= 120 && !el.closest("figcaption,blockquote,pre,table")) dropWords(el);
+    for (const { el, text } of pieces(figure)) if (size(text) <= 120 && !text.startsWith("\u27e6") && !el.closest("figcaption,blockquote,pre,table")) dropWords(el);
   }
 
   // Its title, which is over the story too.
@@ -616,10 +634,10 @@ function passedOver(document: Document, pick: Element): Element | null {
 
 // Whether a box beside the paragraphs, or named as one, is a note of the
 // article's own, and not more to read or something to sign up to: it has
-// sentences, or a table or a picture, and few links.
+// sentences, or a table, a picture or a player, and few links.
 function isNote(el: Element): boolean {
   const parts = pieces(el);
-  const says = parts.some((p) => isSentence(p.text)) || all(el, "table,figure img").some((one) => !one.closest("a"));
+  const says = parts.some((p) => isSentence(p.text) || p.text.startsWith("\u27e6")) || all(el, "table,figure img").some((one) => !one.closest("a"));
   return el.tagName !== "FOOTER" && !PLAINLY_BESIDE.test(named(el)) && !el.querySelector("form,article") && says && parts.reduce((n, p) => n + p.links, 0) <= words(el).length * 0.4;
 }
 
@@ -823,6 +841,12 @@ export function find({ html, url }: PageGiven): PageFound {
   const goesOn = hasNextPage(document, url);
   plainDrawings(document);
   plainPictures(document);
+  for (const el of all(document, "script[src]")) {
+    if (!FILLS.test(el.getAttribute("src") ?? "") || el.parentElement?.querySelector("noscript img")) continue;
+    const place = document.createElement("iframe");
+    place.setAttribute("src", el.getAttribute("src")!);
+    el.replaceWith(place);
+  }
   for (const el of all(document, "script,style,template,svg title,svg desc")) el.remove();
   dropComments(document);
   // Why there's none, if there is none.
