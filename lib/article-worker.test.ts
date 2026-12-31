@@ -135,6 +135,16 @@ describe("a list, a table or a picture among the paragraphs", () => {
   });
 });
 
+// A page that doesn't mark its article, and has more lines beside it.
+describe("a short post beside a longer column", () => {
+  it("is what's read, and not the column", async () => {
+    const column = Array.from({ length: 9 }, (_, n) => `<p>Sponsor me, for $${n}, by card, in May</p>`).join("");
+    const got = await read(`<!doctype html><html lang="en"><head><title>Ferry back by spring</title></head><body><div id="wrapper"><div id="primary"><div class="entry"><p class="eyebrow">5 March</p><div>${p(said(1))}${p(said(2))}${p(said(3))}</div></div>
+      <div class="recent"><h2>Recent articles</h2><ul><li><a href="/a">What the storm left behind</a></li><li><a href="/b">A year of the harbor</a></li></ul></div></div><div id="secondary"><div class="box">${column}</div></div></div></body></html>`);
+    expect(got).toEqual({ none: undefined, lines: story(1, 3), partial: undefined });
+  });
+});
+
 describe("a page that's mostly links", () => {
   const entries = (n: number) => Array.from({ length: n }, (_, i) => `<li><a href="/e/${i}">Episode ${i}: the harbor through the year, with guests from the pier and the board</a></li>`).join("");
   it.each([

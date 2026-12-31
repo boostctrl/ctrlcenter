@@ -445,6 +445,30 @@ function nearest(el: Element, holder: Element): boolean {
   return !article || article === holder || article.contains(holder);
 }
 
+// The box a pick should have been of, on a page that doesn't say which is its
+// article's, or null where it's right. A short post may lose to the longer
+// column beside it: "Sponsor me", "Part of a series". So a pick without most of
+// what the box with the most paragraphs says, and that says less than it, isn't
+// the article. The box is widened as long as that adds paragraphs, and none of
+// the pick's.
+function passedOver(document: Document, pick: Element): Element | null {
+  const boxes = new Map<Element, Piece[]>();
+  for (const p of proseIn(document.body)) {
+    const box = holdsBlocks(p.el) ? p.el : p.el.parentElement;
+    if (box && !p.el.closest("aside,nav,footer,header")) boxes.set(box, [...(boxes.get(box) ?? []), p]);
+  }
+  const [box, prose] = [...boxes].reduce<[Element | null, Piece[]]>((most, one) => (total(one[1]) > total(most[1]) ? one : most), [null, []]);
+  const picked = proseIn(pick).map((p) => same(p.text));
+  if (!box || missing(prose, words(pick)).share < 0.5 || total(prose) < total(proseIn(pick)) * 1.5) return null;
+  let wide = box;
+  for (let up = box.parentElement; up && up !== document.body; up = up.parentElement) {
+    const has = same(words(up));
+    if (picked.some((text) => has.includes(text))) break;
+    if (total(proseIn(up)) > total(proseIn(wide))) wide = up;
+  }
+  return wide;
+}
+
 // Whether a box beside the paragraphs, or named as one, is a note of the
 // article's own, and not more to read or something to sign up to: it has
 // sentences, or a table or a picture, and few links.
@@ -627,14 +651,17 @@ export function find({ html, url }: PageGiven): PageFound {
   const players = markPlayers(document);
   const taken = tidy(document, titles, containerOf(document)?.el ?? null);
 
-  const container = containerOf(document);
-  const kept = container && ownWords(container.el, url);
+  const marked = containerOf(document);
+  let kept = marked && ownWords(marked.el, url);
+  // Readability changes what it reads.
+  const picked = new Readability((marked ? document : document.cloneNode(true)) as unknown as Document).parse();
+  const pick = picked?.content ? parseHTML(`<!doctype html><html><body><div>${picked.content}</div></body></html>`).document.body : null;
+  const better = !marked && pick && document.body ? passedOver(document, pick) : null;
+  if (better) kept = ownWords(better, url);
   const own = kept?.el;
   // Its paragraphs, its headings and rows, and its short lines where they're
   // sentences.
   const list = own ? pieces(own).filter((p) => isProse(p) || p.el.closest(`${ROW},${HEADINGS}`) || (p.links < p.text.length / 2 && (isSentence(p.text) || p.el.closest("blockquote,figcaption")))) : document.body ? proseIn(document.body) : [];
-  const picked = new Readability(document as unknown as Document).parse();
-  const pick = picked?.content ? parseHTML(`<!doctype html><html><body><div>${picked.content}</div></body></html>`).document.body : null;
   if (pick) dropLinks(pick, url);
   const left = missing(list, words(pick));
   // Its pick is as good as the page's own where it has all of that, and tidier.
@@ -648,7 +675,7 @@ export function find({ html, url }: PageGiven): PageFound {
   // Those that lead around its own site, as a menu's do. A roundup's don't.
   const links = all(took, "a").reduce((n, a) => n + (leadsHome(a, url) ? words(a).length : 0), 0);
   const prose = total(parts.filter((p) => isProse(p) && !p.text.startsWith("\u27e6")));
-  if (text < MIN_WORDS || links > text * (own && container?.el.tagName === "ARTICLE" ? MOSTLY : 0.5) || prose < MIN_WORDS / 2) return { none: "unreadable" };
+  if (text < MIN_WORDS || links > text * (own?.tagName === "ARTICLE" ? MOSTLY : 0.5) || prose < MIN_WORDS / 2) return { none: "unreadable" };
 
   const has = same(words(took));
   const lost = taken.filter((line) => !has.includes(same(line))).length > MAX_TAKEN;
@@ -658,7 +685,7 @@ export function find({ html, url }: PageGiven): PageFound {
   return {
     html: (unplaced + content).slice(0, MAX_FOUND),
     cut: content.length > MAX_FOUND,
-    partial: short || (container?.others ?? false),
+    partial: short || (marked?.others ?? false),
     base,
     lang: picked?.lang ?? document.documentElement?.getAttribute("lang") ?? "",
     dir: picked?.dir ?? document.documentElement?.getAttribute("dir") ?? "",
