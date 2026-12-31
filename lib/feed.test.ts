@@ -352,7 +352,7 @@ describe("a story's full text (#1428)", () => {
     const escaped = html.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     for (const body of [`<![CDATA[${html}]]>`, escaped]) {
       const read = readXmlFeed(rss(story(`<description>A summary.</description><content:encoded>${body}</content:encoded>`)));
-      expect(textOf(read)).toEqual({ body: html, html: true });
+      expect(textOf(read)).toEqual({ body: html, html: true, start: "maybe" });
       expect(read.feed.items).toEqual([{ title: "Story", url: "https://x.example/a", publishedAt: null, summary: "A summary.", full: true }]);
     }
   });
@@ -360,10 +360,10 @@ describe("a story's full text (#1428)", () => {
   it("keeps Atom's content before its summary, whatever type it is", () => {
     const summary = "<summary>A summary.</summary>";
     const of = (content: string) => textOf(readXmlFeed(atom(summary + content)));
-    expect(of(`<content type="html">&lt;p&gt;${LONG}&lt;/p&gt;</content>`)).toEqual({ body: `<p>${LONG}</p>`, html: true });
+    expect(of(`<content type="html">&lt;p&gt;${LONG}&lt;/p&gt;</content>`)).toEqual({ body: `<p>${LONG}</p>`, html: true, start: "maybe" });
     const xhtml = `<div xmlns="http://www.w3.org/1999/xhtml"><p>${LONG}<br/>5 &lt; 6</p></div>`;
-    expect(of(`<content type="xhtml">${xhtml}</content>`)).toEqual({ body: xhtml, html: true });
-    expect(of(`<content type="text">${LONG} 5 &lt; 6 &amp; 7</content>`)).toEqual({ body: `${LONG} 5 < 6 & 7`, html: false });
+    expect(of(`<content type="xhtml">${xhtml}</content>`)).toEqual({ body: xhtml, html: true, start: "maybe" });
+    expect(of(`<content type="text">${LONG} 5 &lt; 6 &amp; 7</content>`)).toEqual({ body: `${LONG} 5 < 6 & 7`, html: false, start: "maybe" });
     // Markup its feed calls text, or says nothing of.
     expect(of(`<content>&lt;p&gt;${LONG}&lt;/p&gt;</content>`)?.html).toBe(true);
     // Its words are elsewhere, or it isn't words.
@@ -374,8 +374,8 @@ describe("a story's full text (#1428)", () => {
 
   it("keeps a JSON feed's content_html, else its content_text", () => {
     const of = (item: object) => textOf(readJsonFeed(JSON.stringify({ version: "https://jsonfeed.org/version/1.1", items: [{ title: "Story", url: "https://x.example/a", ...item }] })));
-    expect(of({ content_html: `<p>${LONG}</p>`, content_text: LONG })).toEqual({ body: `<p>${LONG}</p>`, html: true });
-    expect(of({ content_text: `${LONG}\n\nMore.` })).toEqual({ body: `${LONG}\n\nMore.`, html: false });
+    expect(of({ content_html: `<p>${LONG}</p>`, content_text: LONG })).toEqual({ body: `<p>${LONG}</p>`, html: true, start: "maybe" });
+    expect(of({ content_text: `${LONG}\n\nMore.` })).toEqual({ body: `${LONG}\n\nMore.`, html: false, start: "maybe" });
     expect(of({ summary: LONG })).toBeUndefined();
     expect(of({ content_html: 7 })).toBeUndefined();
   });
@@ -396,9 +396,23 @@ describe("a story's full text (#1428)", () => {
     none(`<content:encoded><![CDATA[<p>${LONG}... <a href="https://x.example/a">Read more on the site</a></p>]]></content:encoded>`);
   });
 
-  it("takes RSS's description for the text when it's as long as one", () => {
+  it("takes RSS's description, or Atom's summary, for the text when it's as long as one", () => {
     const html = `<p>${LONG}</p>`.repeat(3);
-    expect(textOf(readXmlFeed(rss(story(`<description><![CDATA[${html}]]></description>`))))).toEqual({ body: html, html: true });
+    const summary = `<summary type="html"><![CDATA[${html}]]></summary>`;
+    for (const read of [readXmlFeed(rss(story(`<description><![CDATA[${html}]]></description>`))), readXmlFeed(atom(summary)), readXmlFeed(atom(`${summary}<content type="html">A note on it.</content>`))]) {
+      expect(textOf(read)).toEqual({ body: html, html: true, start: "maybe" });
+    }
+    const json = readJsonFeed(JSON.stringify({ version: "https://jsonfeed.org/version/1.1", items: [{ title: "Story", url: "https://x.example/a", summary: LONG.repeat(3) }] }));
+    expect(textOf(json)).toEqual({ body: LONG.repeat(3), html: false, start: "maybe" });
+  });
+
+  it("takes the one of its bodies that's plainly whole, or the longest", () => {
+    const of = (encoded: number, description: number) => textOf(readXmlFeed(rss(story(`<description><![CDATA[${"<p>d</p>".concat(`<p>${LONG}</p>`.repeat(description))}]]></description><content:encoded><![CDATA[${"<p>e</p>".concat(`<p>${LONG}</p>`.repeat(encoded))}]]></content:encoded>`))));
+    expect(of(8, 9)?.body.startsWith("<p>e")).toBe(true);
+    expect(of(8, 9)).not.toHaveProperty("start");
+    expect(of(1, 9)?.body.startsWith("<p>d")).toBe(true);
+    expect(of(3, 2)?.body.startsWith("<p>e")).toBe(true);
+    expect(of(2, 3)?.body.startsWith("<p>d")).toBe(true);
   });
 
   // As a comic's feed has it (#1430).
@@ -433,6 +447,16 @@ describe("a story's full text (#1428)", () => {
       expect(read?.texts.size).toBe(0);
       expect(read?.feed.items[0]).not.toHaveProperty("full");
     }
+  });
+
+  it("doesn't take such a picture for all of it in a feed whose others have words", () => {
+    const strip = "<description><![CDATA[<img src='/strip.png'>]]></description>";
+    const feed = (words: number, pictures: number) => {
+      const items = [...Array.from({ length: words }, () => "<description>A summary.</description>"), ...Array.from({ length: pictures }, () => strip)];
+      return [...readXmlFeed(rss(items.map((body, n) => `<item><title>${n}</title><link>https://x.example/${n}</link>${body}</item>`).join(""))).texts.values()].map((t) => t.start);
+    };
+    expect(feed(3, 1)).toEqual(["maybe"]);
+    expect(feed(1, 4)).toEqual([undefined, undefined, undefined, undefined]);
   });
 
   it("cuts a story at its cap, never inside a character", () => {

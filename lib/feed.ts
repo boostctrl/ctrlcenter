@@ -1,4 +1,4 @@
-import { isExcerpt } from "./feed-excerpt";
+import { carriedAs, sendsSummaries, type Carried } from "./feed-excerpt";
 import { readCapped } from "./fetch-body";
 import { fetchFollowing, REDIRECT_REFUSED, RedirectRefused } from "./outside-fetch";
 import { readAnswered, readFailed } from "./failure-log";
@@ -58,7 +58,8 @@ export type Feed = {
 // it's as large as it says and holds on to nothing of the feed it was cut
 // from. `cut`: there was more of it than MAX_TEXT_BYTES. `picture`: it's a
 // picture with no words. `lang` is the language the feed says it's in ("en-GB").
-export type FeedText = { body: Buffer; html: boolean; cut?: true; picture?: true; lang?: string };
+// `start`: it's only the start of the story, or may be (lib/feed-excerpt.ts).
+export type FeedText = { body: Buffer; html: boolean; cut?: true; picture?: true; lang?: string; start?: "surely" | "maybe" };
 // A feed as read, and its stories' texts by the key each is known by
 // (lib/reading.ts's readingKey).
 export type ParsedFeed = { feed: Feed; texts: Map<string, FeedText> };
@@ -416,17 +417,16 @@ function clipSummary(text: string): string {
 export const MAX_TEXT_BYTES = 100 * 1024;
 export const MAX_FEED_TEXT_BYTES = 1024 * 1024;
 
-// When a body is a whole story and not a snippet of one, by the length of its
-// words. An element that's there for the full text (content:encoded, Atom's
-// content) is once it says more than the card's own snippet does. RSS's
-// description is more often a summary, so it has to be as long as an article.
-// One that ends in a way to the rest is a summary however it's carried,
-// unless there's a good deal of it (lib/feed-excerpt.ts).
+// What a body has of its story. An element that's there for the full text
+// (content:encoded, Atom's content) is no snippet once it says more than the
+// card's own does. RSS's description and Atom's summary are more often one, so
+// they have to be as long as an article. How it ends tells the rest
+// (lib/feed-excerpt.ts).
 type Body = { text: string; html: boolean; only: boolean };
 const wordsOf = (body: Body): string => (body.html ? htmlText(body.text) : body.text.trim());
-function isWhole(body: Body, link: string): boolean {
+function carried(body: Body, link: string): { as: Carried; length: number } {
   const words = wordsOf(body);
-  return words.length > (body.only ? SUMMARY_MAX_CHARS : 1_000) && !isExcerpt(body, words, link, htmlText);
+  return { as: words.length > (body.only ? SUMMARY_MAX_CHARS : 1_000) ? carriedAs(body, words, link, htmlText) : "excerpt", length: words.length };
 }
 
 // A comic's feed often has its picture and not a word, and that's all of it
@@ -451,26 +451,54 @@ function pictureAlone(bodies: readonly (Body | null)[], link: string): Body | nu
   return all.find(isOne) ?? null;
 }
 
-// The first of an entry's bodies that's the whole story, as it's kept, or
-// null when none is or the feed has no room left for it. `summary`: one that's
-// never the whole story, unless it's a picture alone.
-function keepText(bodies: (Body | null)[], summary: Body | null, link: string, room: number, lang: string): FeedText | null {
-  for (const body of bodies) {
-    if (!body) continue;
+// The entry's body that has the most of its story, as it's kept: the first
+// that's plainly whole, or the longest of those that may be. Null when all are
+// excerpts or the feed has no room left. `said`: how long what's in the element
+// for the full text is, when it has one.
+function keepText(bodies: (Body | null)[], link: string, room: number, lang: string): { text: FeedText | null; said?: number } {
+  const all = bodies
+    .filter((b) => b !== null)
     // A character is a byte at least, so no more than this can be kept.
-    const clipped = { ...body, text: body.text.slice(0, MAX_TEXT_BYTES) };
-    if (!isWhole(clipped, link)) continue;
-    const bytes = Buffer.from(clipped.text);
-    let end = Math.min(bytes.length, MAX_TEXT_BYTES);
-    // Not in the middle of a character.
-    while (end < bytes.length && (bytes[end] & 0xc0) === 0x80) end--;
-    if (end > room) return null;
-    const cut = end < bytes.length || clipped.text.length < body.text.length;
-    return { body: cut ? Buffer.from(bytes.subarray(0, end)) : bytes, html: body.html, ...(cut ? { cut } : {}), ...(lang ? { lang } : {}) };
+    .map((b) => ({ ...b, whole: b.text.length, text: b.text.slice(0, MAX_TEXT_BYTES) }))
+    .map((b) => ({ ...b, ...carried(b, link) }));
+  const lengths = all.filter((b) => b.only && b.length > 0).map((b) => b.length);
+  const said = lengths.length > 0 ? { said: Math.max(...lengths) } : {};
+  const worth = all.filter((b) => b.as !== "excerpt");
+  const body = worth.find((b) => b.as === "whole") ?? worth.sort((a, b) => b.length - a.length)[0];
+  const says = lang ? { lang } : {};
+  if (!body) {
+    const alone = pictureAlone(bodies, link);
+    const kept = alone && Buffer.from(alone.text);
+    return { text: kept && kept.length <= Math.min(room, MAX_TEXT_BYTES) ? { body: kept, html: true, picture: true, ...says } : null, ...said };
   }
-  const alone = pictureAlone([...bodies, summary], link);
-  const body = alone && Buffer.from(alone.text);
-  return body && body.length <= Math.min(room, MAX_TEXT_BYTES) ? { body, html: true, picture: true, ...(lang ? { lang } : {}) } : null;
+  const bytes = Buffer.from(body.text);
+  let end = Math.min(bytes.length, MAX_TEXT_BYTES);
+  // Not in the middle of a character.
+  while (end < bytes.length && (bytes[end] & 0xc0) === 0x80) end--;
+  if (end > room) return { text: null, ...said };
+  const cut = end < bytes.length || body.text.length < body.whole;
+  const start = body.as === "whole" ? {} : { start: body.as === "start" ? ("surely" as const) : ("maybe" as const) };
+  return { text: { body: cut ? Buffer.from(bytes.subarray(0, end)) : bytes, html: body.html, ...(cut ? { cut } : {}), ...says, ...start }, ...said };
+}
+
+// What only shows across a feed's stories. A feed that has nothing but
+// summaries where whole texts go carries none. And a picture with no words is
+// all of it in a comic's feed, where every story is one; in another it may be
+// what's left of an article.
+function compared({ feed, texts }: ParsedFeed, lengths: readonly number[]): ParsedFeed {
+  const summaries = sendsSummaries(lengths);
+  // Those looked at for a text, that is.
+  const looked = feed.items.slice(0, READING_PER_FEED);
+  const isComic = looked.filter((i) => i.full === "picture").length >= looked.length * 0.8;
+  for (const item of looked) {
+    const text = texts.get(readingKey(item));
+    if (!text || !item.full) continue;
+    if (text.picture && !isComic) text.start = "maybe";
+    if (text.picture || !summaries) continue;
+    delete item.full;
+    texts.delete(readingKey(item));
+  }
+  return { feed, texts };
 }
 
 // Markup a feed carries: in CDATA or as it is, or escaped once more for the
@@ -522,6 +550,7 @@ export function readXmlFeed(xml: string): ParsedFeed {
   const lower = asciiLower(xml);
   const items: FeedItem[] = [];
   const texts = new Map<string, FeedText>();
+  const lengths: number[] = [];
   let room = MAX_FEED_TEXT_BYTES;
   let firstEntryIndex = xml.length;
   // One forward scan for each entry tag, so a feed of one kind never rescans
@@ -583,11 +612,13 @@ export function readXmlFeed(xml: string): ParsedFeed {
     );
     // The full text comes first from what's meant for it, where the snippet
     // comes from what's meant for that.
+    const short = isAtom ? atomBody(firstElement(body, bodyLower, "summary")) : null;
     const bodies = isAtom
-      ? [atomBody(content)]
+      ? [atomBody(content), short && { ...short, only: false }]
       : [encoded, bodyHtml].map((b, n): Body | null => (b === null ? null : { text: carriedHtml(b), html: true, only: n === 0 }));
     const saidIn = langOf(attrOf(content?.attrs ?? "", "xml:lang")) || lang;
-    const text = items.length < READING_PER_FEED ? keepText(bodies, isAtom ? atomBody(firstElement(body, bodyLower, "summary")) : null, url, room, saidIn) : null;
+    const { text = null, said = 0 } = items.length < READING_PER_FEED ? keepText(bodies, url, room, saidIn) : {};
+    if (said) lengths.push(said);
     const author = isAtom
       ? atomAuthor(body, bodyLower)
       : authorName(titleText(firstTag(body, bodyLower, "dc:creator") ?? "")) || authorName(titleText(firstTag(body, bodyLower, "author") ?? ""));
@@ -620,7 +651,7 @@ export function readXmlFeed(xml: string): ParsedFeed {
   // An Atom feed's own author is each entry's that names none.
   const everyones = atomAuthor(head, headLower);
   if (everyones) for (const item of items) item.author ??= everyones;
-  return { feed: { title, items }, texts };
+  return compared({ feed: { title, items }, texts }, lengths);
 }
 
 export const parseFeed = (xml: string): Feed => readXmlFeed(xml).feed;
@@ -667,6 +698,7 @@ export function readJsonFeed(body: string): ParsedFeed | null {
   const everyones = authorOf(d);
   const items: FeedItem[] = [];
   const texts = new Map<string, FeedText>();
+  const lengths: number[] = [];
   let room = MAX_FEED_TEXT_BYTES;
   const list = Array.isArray(d.items) ? d.items.slice(0, MAX_FEED_ENTRIES) : [];
   for (const raw of list) {
@@ -705,7 +737,8 @@ export function readJsonFeed(body: string): ParsedFeed | null {
       (typeof it.content_html === "string" ? firstImg(it.content_html, url) : "");
     const bodies = [it.content_html, it.content_text].map((b, n): Body | null => (typeof b === "string" ? { text: b, html: n === 0, only: true } : null));
     const saidIn = langOf(plain(it.language)) || langOf(plain(d.language));
-    const text = items.length < READING_PER_FEED ? keepText(bodies, { text: plain(it.summary), html: false, only: false }, url, room, saidIn) : null;
+    const { text = null, said = 0 } = items.length < READING_PER_FEED ? keepText([...bodies, { text: plain(it.summary), html: false, only: false }], url, room, saidIn) : {};
+    if (said) lengths.push(said);
     const author = authorOf(it) || everyones;
     const item: FeedItem = {
       title,
@@ -724,7 +757,7 @@ export function readJsonFeed(body: string): ParsedFeed | null {
       room -= text.body.length;
     }
   }
-  return { feed: { title: plain(d.title), items }, texts };
+  return compared({ feed: { title: plain(d.title), items }, texts }, lengths);
 }
 
 // The MIME types a feed autodiscovery <link> advertises.

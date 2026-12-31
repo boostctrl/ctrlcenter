@@ -56,8 +56,11 @@ const pageOf = (card: FeedCard, item: FeedItem, fetches: boolean): string | unde
 //   POST /api/feed/article (app/api/feed/article/route.ts);
 // - or what came of fetching it lately (lib/article-page.ts's NoPage).
 export type NoText = "summaryOnly" | "canFetch" | NoPage;
-// `dir`: which way it's written, when its page or its language says.
-export type StoryText = { article: Article; lang?: string; dir?: "ltr" | "rtl" } | { none: NoText };
+// `dir`: which way it's written, when its page or its language says. `start`:
+// it's its feed's, and only the start of the story, or may be: the page says so.
+export type Words = { article: Article; lang?: string; dir?: "ltr" | "rtl"; start?: "surely" | "maybe" };
+// `own`: what its feed has of it, for when the article can't be had just now.
+export type StoryText = Words | { none: NoText; own?: Words };
 
 export type Story = {
   id: string;
@@ -150,9 +153,7 @@ export async function fetchStory(card: FeedCard, id: string): Promise<StoryText 
   if ("missing" in found) return null;
   const item = found.feed.items[found.at];
   const text = textOf(card, item, id, true);
-  if (!("none" in text) || text.none !== "canFetch") return text;
-  const page = await articlePage(item.url);
-  return noArticle(page) ? textOf(card, item, id, true) : shown(card, id, page);
+  return "none" in text && text.none === "canFetch" ? textWith(card, item, id, await articlePage(item.url)) : text;
 }
 
 // The address of the picture `picture` names in a story's text, for the
@@ -168,7 +169,7 @@ export async function storyPicture(card: FeedCard, id: string, picture: string, 
   const carried = articleIn(item);
   const inFeed = named(carried);
   if (inFeed) return { address: inFeed, feeds: feedUrls(card) };
-  const page = fetches && (!carried || item.full === "picture") ? keptPage(item.url) : null;
+  const page = fetches && asksPage(item) ? keptPage(item.url) : null;
   const onPage = named(page && "article" in page ? page.article : null);
   return onPage ? { address: onPage, feeds: [] } : null;
 }
@@ -210,26 +211,68 @@ function captioned({ nodes }: Article, title: string): Article {
   };
 }
 
-// A page that was had, and has no article in it.
-const noArticle = (page: PageAnswer): boolean => "none" in page && page.none === "unreadable";
+// Whether a story's page has more to say than its feed, or may have: where the
+// feed has no text of it, or one that may be only its start, or a picture
+// alone, which may be a comic or all that a feed has of an article.
+const asksPage = (item: FeedItem): boolean => item.url !== "" && (!item.full || item.full === "picture" || storyText(item)?.start !== undefined);
 
 // A story's text from what's here already, asking nothing of anyone.
 function textOf(card: FeedCard, item: FeedItem, id: string, fetches: boolean): StoryText {
-  const carried = articleIn(item);
-  let own: StoryText | null = null;
-  if (carried) {
-    const lang = storyText(item)?.lang;
-    const alone = item.full === "picture";
-    own = shown(card, id, { article: alone ? captioned(carried, item.title) : carried, ...(lang ? { lang, dir: RIGHT_TO_LEFT.test(lang) ? "rtl" : "ltr" } : {}) });
-    if (!alone) return own;
-  }
   // A story with no address has no page to fetch.
-  if (!fetches || !card.fullArticles || item.url === "") return own ?? { none: "summaryOnly" };
-  // A picture alone may be a comic, or all that a feed has of an article: the
-  // page tells, on a card that asks for it.
-  const page = keptPage(item.url);
-  if (!page) return { none: "canFetch" };
-  return own && noArticle(page) ? own : shown(card, id, page);
+  if (!fetches || !card.fullArticles || !asksPage(item)) return ownText(card, item, id) ?? { none: "summaryOnly" };
+  return textWith(card, item, id, keptPage(item.url));
+}
+
+// The text its feed carries, or null.
+function ownText(card: FeedCard, item: FeedItem, id: string): Words | null {
+  const carried = articleIn(item);
+  if (!carried) return null;
+  const { lang, start } = storyText(item) ?? {};
+  const own = shown(card, id, { article: item.full === "picture" ? captioned(carried, item.title) : carried, ...(lang ? { lang, dir: RIGHT_TO_LEFT.test(lang) ? "rtl" : "ltr" } : {}) });
+  return "none" in own ? null : { ...own, ...(start ? { start } : {}) };
+}
+
+// The same, with what came of asking for its page, or null for one not asked
+// for lately. The page's article is shown where it has what the feed says and
+// more. With no more than that, the feed had all of it. An article without it
+// is something else on the page, and a page that can't be had says nothing: then
+// it's the feed's, with what the feed's `start` has to be said of it.
+function textWith(card: FeedCard, item: FeedItem, id: string, page: PageAnswer | null): StoryText {
+  const own = ownText(card, item, id);
+  const kept = own ? { own } : {};
+  if (!page) return { none: "canFetch", ...kept };
+  if ("none" in page) return own && page.none !== "busy" ? own : { ...page, ...kept };
+  if (!own || item.full === "picture") return shown(card, id, page);
+  const more = compared(own.article, page.article);
+  if (more === "more") return shown(card, id, page);
+  if (more === "other" || own.start === "surely" || page.article.partial || page.article.cut) return own;
+  const { article, lang, dir } = own;
+  return { article, ...(lang ? { lang } : {}), ...(dir ? { dir } : {}) };
+}
+
+// What a page's article is beside a feed's text: something other than it, the
+// same and no more, or more. The feed's paragraphs are looked for by how each
+// begins or ends, as either may have lost a word or a link on the way.
+const A_PARAGRAPH = 40;
+const letters = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+function compared(own: Article, page: Article): "other" | "same" | "more" {
+  const [ours, all] = [blocksOf(own.nodes), letters(blocksOf(page.nodes).join(" "))];
+  const paragraphs = ours.filter((t) => t.length >= A_PARAGRAPH).map(letters).filter(Boolean);
+  const size = (list: string[]) => list.reduce((n, t) => n + t.length, 0);
+  const found = paragraphs.filter((t) => all.includes(t.slice(0, 30)) || all.includes(t.slice(-30)));
+  if (paragraphs.length === 0 || size(found) < size(paragraphs) * 0.6) return "other";
+  return all.length > letters(ours.join(" ")).length * 1.1 ? "more" : "same";
+}
+// The words of each block, in order.
+const INLINE = new Set(["a", "strong", "em", "s", "code", "sub", "sup", "q", "br"]);
+function blocksOf(nodes: readonly ArticleNode[]): string[] {
+  const blocks = [""];
+  for (const n of nodes) {
+    if (typeof n === "string") blocks[blocks.length - 1] += n;
+    else if (INLINE.has(n.tag)) blocks[blocks.length - 1] += blocksOf(n.children ?? []).join(" ");
+    else if (n.children) blocks.push(...blocksOf(n.children), "");
+  }
+  return blocks.map((t) => t.trim()).filter(Boolean);
 }
 const RIGHT_TO_LEFT = /^(?:ar|arc|ckb|dv|fa|he|iw|ks|ps|sd|syr|ug|ur|yi)(?:-|$)/i;
 

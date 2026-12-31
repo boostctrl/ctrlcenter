@@ -6,7 +6,7 @@ import type { Story } from "@/lib/story";
 import { ToastProvider, useToast } from "@/components/admin/Toast";
 import { useViewingAs } from "@/components/SiteHref";
 import StoryHeader from "./StoryHeader";
-import StoryText, { useStoryText } from "./StoryText";
+import StoryText, { useStoryText, wordsIn } from "./StoryText";
 import { useStoryPlace } from "./useStoryPlace";
 
 type Props = {
@@ -35,12 +35,14 @@ function View({ card, story, host, now }: Props) {
   const [text, again] = useStoryText(card, story.id, story.text);
   const heading = useRef<HTMLHeadingElement>(null);
   const article = useRef<HTMLElement>(null);
-  const here = text && "article" in text ? text : null;
-  // A comic has no words to take time over.
-  const minutes = here && here.article.nodes.some((n) => n.tag !== "figure") ? readingMinutes(here.article.nodes) : undefined;
+  const here = wordsIn(text);
+  // How long a part of a story takes says nothing of the story, and passes the
+  // part off as all of it. A comic has no words to take time over.
+  const isWhole = here && !here.start && !here.article.cut && !here.article.partial;
+  const minutes = isWhole && here.article.nodes.some((n) => n.tag !== "figure") ? readingMinutes(here.article.nodes) : undefined;
   // With no text here the way to the original is under what there is, and one
   // such button is enough. But for a page that's gone.
-  const below = text !== null && "none" in text && text.none !== "gone";
+  const below = here === null && text !== null && "none" in text && text.none !== "gone";
   const onBack = useCallback(() => {
     toast("Back where you left off", "success", {
       label: "Start from the top",

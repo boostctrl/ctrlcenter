@@ -156,7 +156,8 @@ keep the surrounding deployment safe.
   fetched for a visitor.
 - **A story's article.** With *Fetch full articles* on a feed card (off
   until an admin turns it on), opening a story whose feed has only a
-  summary has the server fetch the story's page and show the article in it.
+  summary, or what may be only its start, has the server fetch the story's
+  page and show the article in it.
   It does that when someone opens the story, never ahead of time, and only
   for people *Permissions* gives *Full articles*: members, unless you change
   it. A browser names the story, never an address, and each address people

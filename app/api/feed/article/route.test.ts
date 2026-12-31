@@ -25,11 +25,17 @@ const WORDS = "The council agreed on Tuesday to keep the footbridge open while t
 const PAGE = `<!doctype html><html lang="en"><head><title>Bridge</title></head><body><nav><a href="/">Home</a></nav><article><h1>Bridge stays open</h1><p>${WORDS.repeat(3)}</p><p><img src="/bridge.png" width="800" height="600"></p><p>${WORDS.repeat(3)}</p></article></body></html>`;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const item = (path: string, more = "<description>A summary.</description>") => `<item><title>${path}</title><link>https://news.example/${path}</link>${more}</item>`;
+const carries = (html: string) => `<description>A summary.</description><content:encoded><![CDATA[${html}]]></content:encoded>`;
 const feed = (items: string) => `<rss><channel><title>The Courier</title>${items}</channel></rss>`;
 const FEEDS: Record<string, string> = {
-  "https://feeds.example/town.xml": feed([item("bridge"), item("shut"), item("whole", `<content:encoded><![CDATA[<p>${WORDS.repeat(4)}</p>]]></content:encoded>`), "<item><title>No page</title><description>A summary.</description></item>", ...Array.from({ length: 26 }, (_, n) => item(`n${n}`))].join("")),
+  "https://feeds.example/town.xml": feed([item("bridge"), item("shut"), item("whole", carries(`<p>${WORDS.repeat(8)}</p>`.repeat(5))), "<item><title>No page</title><description>A summary.</description></item>", ...Array.from({ length: 26 }, (_, n) => item(`n${n}`))].join("")),
   "https://feeds.example/more.xml": feed(Array.from({ length: 30 }, (_, n) => item(`m${n}`)).join("")),
   "https://feeds.example/lab.xml": feed(item("secret")),
+  // What a feed may have of a story: its start, all of it, words its page
+  // hasn't, and the start of one whose site turns this server away.
+  "https://feeds.example/starts.xml": feed(
+    [item("bridge", carries(`<p>${WORDS.repeat(3)}</p>`)), item("brief", carries(`<p>${WORDS.repeat(4)}</p>`)), item("other", carries(`<p>${"She has written every day since, and says why she won't stop. ".repeat(5)}</p>`)), item("shut", carries(`<p>${WORDS.repeat(3)}</p>`)), item("long", carries(`<p>${WORDS.repeat(4)}</p>`.repeat(6) + '<p><a href="https://news.example/long">Continue reading</a></p>'))].join("")
+  ),
   "https://feeds.example/strips.xml": feed(["bridge", "strip"].map((path) => item(path, `<description><![CDATA[<img src="/${path}-small.png">]]></description>`)).join("")),
 };
 const idOf = (path: string) => story.storyId({ url: `https://news.example/${path}`, title: path, publishedAt: null });
@@ -70,6 +76,7 @@ beforeAll(async () => {
     if (req.url === "/bridge.png") return void res.writeHead(200, { "content-type": "image/png" }).end(PNG);
     if (req.url === "/strip") return void res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>Strip</title><img src='/strip.png'>");
     if (req.url === "/shut") return void res.writeHead(403, { "content-type": "text/html" }).end("No");
+    if (req.url === "/brief") return void res.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><title>Brief</title><article><p>${WORDS.repeat(4)}</p></article>`);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(PAGE);
   };
   world = await outsideWorld({ "news.example": { at: "93.184.216.34", answer } });
@@ -158,6 +165,32 @@ describe("a story's article, for someone who opened it (#1437)", () => {
     const none = story.storyId({ url: "", title: "No page", publishedAt: null });
     expect(await (await ask("", { session: kim, body: { feed: "town", story: none } })).json()).toEqual({ none: "summaryOnly" });
     expect(world.asked).toEqual([]);
+  });
+
+  // A feed's own text that may be only the start of its story.
+  it("is asked for when its feed may have only its start, which is shown when the page has no more of it", async () => {
+    await write({ town: { urls: ["https://feeds.example/starts.xml"] } });
+    const card = (await readPublicConfig(request("/", { session: kim }))).config.widgets.find((w) => w.id === "town") as Parameters<typeof story.readStory>[0];
+    // Until then there's what the feed has, for when it can't be had.
+    expect(await story.readStory(card, idOf("bridge"), true)).toMatchObject({ story: { text: { none: "canFetch", own: { start: "maybe" } } } });
+    expect(await story.readStory(card, idOf("bridge"))).toMatchObject({ story: { text: { start: "maybe" } } });
+    const of = async (path: string) => {
+      const text = await (await ask(path, { session: kim })).json();
+      return { nodes: text.article.nodes.length, start: text.start, said: JSON.stringify(text) };
+    };
+    // The page has the feed's words and more: a picture and another paragraph.
+    expect(await of("bridge")).toMatchObject({ nodes: 3, start: undefined });
+    // It has the same and no more, so that was all of it.
+    expect(await of("brief")).toMatchObject({ nodes: 1, start: undefined });
+    // What it has is something else, or it can't be had.
+    const other = await of("other");
+    expect(other).toMatchObject({ nodes: 1, start: "maybe" });
+    expect(other.said).toContain("since, and says why");
+    expect(await of("shut")).toMatchObject({ nodes: 1, start: "maybe" });
+    expect(await of("long")).toMatchObject({ start: "surely" });
+    expect(world.asked.map((a) => a.path)).toEqual(["/bridge", "/brief", "/other", "/shut", "/long"]);
+    // Its page's pictures are had as any fetched article's are.
+    expect(await story.storyPicture(card, idOf("bridge"), pictureId("https://news.example/bridge.png"), true)).toEqual({ address: "https://news.example/bridge.png", feeds: [] });
   });
 
   // A comic (#1430), or an article whose feed has only its picture.

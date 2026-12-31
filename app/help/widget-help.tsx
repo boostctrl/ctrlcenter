@@ -276,7 +276,10 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           isn&apos;t fetched.
         </P>
         <P>
-          Many feeds carry only a summary of each story. With{" "}
+          Many feeds carry only a summary of each story, or its first
+          paragraphs. Where a feed doesn&apos;t say whether that&apos;s all
+          of one, the story says that this is all its feed has, over the way
+          to its site. With{" "}
           <strong>Fetch full articles</strong> on, opening one on Reading
           has CtrlCenter fetch the story&apos;s page from its site and show
           the article, for people who have <strong>Full articles</strong>{" "}

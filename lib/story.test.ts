@@ -42,6 +42,8 @@ describe("readStory", () => {
       text: {
         lang: "en-gb",
         dir: "ltr",
+        // Nothing tells whether that's all of it.
+        start: "maybe",
         article: {
           nodes: [
             { tag: "h2", children: ["Up"] },
@@ -105,7 +107,7 @@ describe("readStory", () => {
 
   it("says when a story was cut short", async () => {
     const text = story(await readStory(card(["https://long.example/feed"]), idOf(1)))?.text;
-    expect(text && "article" in text && text.article.cut).toBe(true);
+    expect(text && "article" in text && [text.article.cut, text.start]).toEqual([true, undefined]);
   });
 });
 

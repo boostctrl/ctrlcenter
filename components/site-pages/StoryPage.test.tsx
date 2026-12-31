@@ -102,6 +102,24 @@ describe("a story's page", () => {
     expect(screen.getByText("This isn't the whole story. The original has the rest.")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "There's more of this story" })).toBeTruthy();
   });
+
+  it("says when its feed has only its start, or may have, and not how long that takes to read", () => {
+    const { rerender } = render(page({ text: { article: { nodes: [words("A")] }, start: "maybe" } }));
+    expect(screen.getByRole("heading", { level: 2, name: "This is all its feed has" })).toBeTruthy();
+    expect(screen.getByText("There may be more of it on its site.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Read it on news.example" }).getAttribute("href")).toBe(story.url);
+    expect(document.querySelector("[data-missing]")).toBeNull();
+    expect(screen.queryByText(/min read/)).toBeNull();
+    rerender(page({ text: { article: { nodes: [words("A")] }, start: "surely" } }));
+    expect(screen.getByText("This isn't the whole story. The original has the rest.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Read the rest on news.example" })).toBeTruthy();
+    for (const part of [{ cut: true }, { partial: true }] as const) {
+      rerender(page({ text: { article: { nodes: [words("A")], ...part } } }));
+      expect(screen.queryByText(/min read/)).toBeNull();
+    }
+    rerender(page());
+    expect(screen.getByText("1 min read")).toBeTruthy();
+  });
 });
 
 // #1433. jsdom lays nothing out, so the page here is what this says it is: a
@@ -260,6 +278,20 @@ describe("a story with no text in its feed", () => {
     expect((await screen.findByRole("article")).textContent).toBe("The whole of it.");
   });
 
+  it("has what its feed says when the article can't be fetched just now, and can ask again", async () => {
+    const user = userEvent.setup();
+    asked.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    asked.mockResolvedValueOnce(Response.json(fetched));
+    render(page({ text: { none: "canFetch", own: { article: { nodes: [words("The start of it.")] }, start: "maybe" } } }));
+    expect(screen.queryByRole("article")).toBeNull();
+    expect((await screen.findByRole("article")).textContent).toBe("The start of it.");
+    expect(screen.getByRole("heading", { level: 2, name: "This is all its feed has" })).toBeTruthy();
+    expect(screen.getByText(/couldn't be fetched just now\. A lot of stories/)).toBeTruthy();
+    expect(screen.queryByText(/min read/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByRole("article").textContent).toBe("The whole of it."));
+  });
+
   it("says why once the answer is that it can't be had", async () => {
     asked.mockResolvedValue(Response.json({ none: "paywalled" }));
     render(none("canFetch"));
@@ -282,6 +314,10 @@ describe("a story under View as", () => {
     theirs(none("canFetch"));
     expect(asked).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { level: 2, name: "Its text is fetched when they open it" })).toBeTruthy();
+    cleanup();
+    theirs(page({ text: { none: "canFetch", own: { article: { nodes: [words("The start of it.")] }, start: "maybe" } } }));
+    expect(asked).not.toHaveBeenCalled();
+    expect(screen.getByRole("article").textContent).toBe("The start of it.");
   });
 });
 

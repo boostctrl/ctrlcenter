@@ -3021,7 +3021,7 @@ async function storyByKeys(say) {
   const p = await ctx.newPage();
   await p.goto(`${base}${park}`, { waitUntil: "networkidle" });
   const met = [];
-  for (const [n, meant] of ["Open the original", "Mark as unread", "Riverside park", "Table", "https://example.com/parks", "NextSnow expected"].entries()) {
+  for (const [n, meant] of ["Open the original", "Mark as unread", "Riverside park", "Table", "https://example.com/parks", "Read it on example.com", "NextSnow expected"].entries()) {
     await p.keyboard.press("Tab");
     const at = await p.evaluate(() => {
       const e = document.activeElement;

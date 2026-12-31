@@ -310,7 +310,7 @@ widgets:
 | `calendar` | `url`, `name` (the card's heading, and what the calendar page calls it), `count` (how many the list has; a wide card is the next seven days), `homeView` (`agenda` or `month`), `sources` (what it shows beside its events: any of `holidays`, `notices`, `countdowns`, `episodes` and `movies`; the first two unless you say), `hideWhenEmpty`, `username`, `password` |
 | `notes` | `title`, `content` |
 | `todo` (a to-do list, filled in on the board) | `title`. What's on it is kept beside the file, in [`todo/`](/reference/files/#whats-in-it). |
-| `feed` | `title`, `urls`, `count`, `summaries`, `pictures`, `reading` (on the Reading page: `shown`, `noPictures` or `hidden`), `fullArticles` (`true` fetches the article of a story opened there when its feed has only a summary, for whoever [has the permission](#what-they-see-on-it); off unless you say) |
+| `feed` | `title`, `urls`, `count`, `summaries`, `pictures`, `reading` (on the Reading page: `shown`, `noPictures` or `hidden`), `fullArticles` (`true` fetches the article of a story opened there when its feed has only a summary or its start, for whoever [has the permission](#what-they-see-on-it); off unless you say) |
 | `countdown` | `title`, `items` with a `label` and a `date` |
 | `worldClocks` | `title`, `items` with a `label` and a `timeZone`, `seconds` |
 | `systemStats` | `title`, `parts` (any of `cpu`, `load`, `temperature`, `memory`, `disks`, `network` and `uptime`; `cpu`, `memory` and `disks` unless you say), `disks` with a `label` and a `path`. The temperature is in the viewer's own units |

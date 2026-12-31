@@ -119,7 +119,7 @@ export function FeedCardEditor({
       {feed.reading !== "hidden" && (
         <ToggleRow
           label="Fetch full articles"
-          hint="When a feed has only a summary, opening a story on Reading fetches its page from its site, once a day at most, and shows the article. Some sites don't allow it: their stories open there. Permissions, in Accounts & groups, says for whom."
+          hint="When a feed has only a summary or the start of a story, opening it on Reading fetches its page from its site, once a day at most, and shows the article. Some sites don't allow it: their stories open there. Permissions, in Accounts & groups, says for whom."
           checked={feed.fullArticles}
           onChange={(fullArticles) => onChange({ fullArticles })}
         />
