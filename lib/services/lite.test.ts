@@ -195,6 +195,9 @@ describe("auth styles", () => {
     await expect(run(d)).rejects.toThrow("Its API is off");
     answer = () => new Response("Unauthorized!", { status: 401 });
     await expect(run(d)).rejects.toThrow("check the username and password");
+    // One that has a password of its own for this (FreshRSS's), by its name.
+    await expect(run({ ...d, passwordLabel: "API password" })).rejects.toThrow("Sign-in refused — check the username and API password");
+    await expect(run({ ...d, passwordLabel: "API password" }, { ...cfg, username: "", password: "" })).rejects.toThrow("It asks for a sign-in: add its username and API password");
     // Another app's sign-in page, answered to anything.
     answer = () => new Response("<!doctype html>\n<title>Sign in</title>");
     await expect(run(d)).rejects.toThrow("Is the URL a Test?");

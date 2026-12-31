@@ -151,7 +151,9 @@ const names = z.union([nameParts, z.array(nameParts).min(1).max(3)]);
 // what's said of the one it is of:
 //   whose  — its name, for an admin, where there's more than one: "Emptiest:
 //            rack" (`most`)
-//   state  — how it is, the first that's so: "Charging"
+//   state  — how it is, the first that's so: "Charging". Of a figure that's
+//            of one thing alone too, by what's beside it: a last scan's
+//            "Scanning now". An admin's alone, as the name is.
 //   unless — those whose figure is none, and what's said where that's all of
 //            them: a UPS that's switched off isn't one whose battery is at 0%
 const thing = {
@@ -184,6 +186,9 @@ const field = z.object({
   // A share that's low from here down: its ring and bar aren't drawn in the
   // color of a full one (a battery's, #1419).
   low: z.number().positive().optional(),
+  // The field that must count something for this to mean anything, by its
+  // label: with no feeds, there's no last article (FreshRSS, #1419).
+  given: z.string().optional(),
 });
 
 // A health rule: when its test passes, the service needs a look, and `says`
@@ -370,6 +375,9 @@ export const liteDefinitionSchema = z
     // false (Nextcloud reads nothing without its admin).
     keyOptional: z.boolean().optional(),
     usernameLabel: z.string().optional(),
+    // What the password is called, where it isn't the one the user signs in
+    // with (FreshRSS's API password).
+    passwordLabel: z.string().optional(),
     signInHint: z.string().optional(),
     // The saved address is a page under the service rather than the
     // service itself (an Uptime Kuma status page): what the field is called.
@@ -459,8 +467,13 @@ export const liteDefinitionSchema = z
       if (f.of !== undefined && !d.fields.some((w) => w !== f && w.label === f.of)) {
         ctx.addIssue({ code: "custom", message: `no other field labelled "${f.of}"`, path: ["fields", i, "of"] });
       }
-      if ((f.whose ?? f.state ?? f.unless) !== undefined && ((f.reduce !== "min" && f.reduce !== "max") || (f.where ?? f.rate ?? f.per ?? f.complement) !== undefined || ![f.path ?? []].flat().every(endsInName))) {
-        ctx.addIssue({ code: "custom", message: "what's said of the one a figure is of takes the least or the most of what's at a path that ends in a name", path: ["fields", i] });
+      if (f.given !== undefined && !d.fields.some((w) => w !== f && w.label === f.given)) {
+        ctx.addIssue({ code: "custom", message: `no other field labelled "${f.given}"`, path: ["fields", i, "given"] });
+      }
+      const ofMany = f.reduce === "min" || f.reduce === "max";
+      const ofOne = f.reduce === undefined && (f.whose ?? f.unless) === undefined;
+      if ((f.whose ?? f.state ?? f.unless) !== undefined && (!(ofMany || ofOne) || (f.where ?? f.rate ?? f.per ?? f.complement) !== undefined || ![f.path ?? []].flat().every(endsInName))) {
+        ctx.addIssue({ code: "custom", message: "what's said of the one a figure is of takes the least or the most, or the only one, of what's at a path that ends in a name", path: ["fields", i] });
       }
     });
     d.health.forEach((h, i) => check(h.from, ["health", i, "from"]));

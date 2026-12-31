@@ -126,6 +126,16 @@ describe("the catalogue, checked against the real services", () => {
     expect(JSON.stringify(snapshot)).not.toMatch(/admin|a player/);
   });
 
+  // #1419: where a real one says whether it's scanning.
+  it("reads whether Navidrome is scanning", () => {
+    const { replies } = recordings.find((r) => r.service === "navidrome");
+    const answer = replies.scan["subsonic-response"];
+    expect(answer.scanStatus.scanning).toBe(false);
+    const last = (scan: object) => mapLiteSnapshot(LITE_CATALOG.navidrome, { ...replies, scan: { "subsonic-response": { ...answer, scanStatus: scan } } }).fields[2];
+    expect(last(answer.scanStatus).state).toBeUndefined();
+    expect(last({ ...answer.scanStatus, scanning: true })).toMatchObject({ label: "Last scan", state: "Scanning now" });
+  });
+
   // #1419: its feeds' articles are from 2019, and came in when it was checked.
   it("reads when FreshRSS's last article came in, not when it was written", () => {
     const r = recordings.find((x) => x.service === "freshrss");

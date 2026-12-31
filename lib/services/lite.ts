@@ -368,6 +368,11 @@ function readThing(f: Field, replies: Record<string, unknown>): { value?: unknow
     if ("error" in steps) continue;
     const things = readPath(replies[f.from], steps.slice(0, -1));
     if (things.length === 0) continue;
+    const stateOf = (thing: unknown) => f.state?.find((s) => so(s.where, thing))?.says;
+    if (f.reduce === undefined) {
+      const state = stateOf(things[0]);
+      return { value: readPath(things[0], steps.slice(-1))[0], ...(state ? { state } : {}) };
+    }
     const why = things.map((t) => f.unless?.find((u) => so(u.where, t))?.says);
     const said = things.flatMap((thing, i) => {
       const n = why[i] === undefined ? asNumber(readPath(thing, steps.slice(-1))[0]) : null;
@@ -375,7 +380,7 @@ function readThing(f: Field, replies: Record<string, unknown>): { value?: unknow
     });
     if (said.length === 0) return why.every((w) => w !== undefined) ? { note: why[0] } : {};
     const most = said.reduce((a, b) => ((f.reduce === "max" ? b.n > a.n : b.n < a.n) ? b : a));
-    const state = f.state?.find((s) => so(s.where, most.thing))?.says;
+    const state = stateOf(most.thing);
     return {
       value: most.n,
       ...(f.whose && things.length > 1 ? { whose: { name: nameOf([f.whose.names].flat(), partOf(most.thing)) ?? "", most: f.whose.most } } : {}),
@@ -394,11 +399,12 @@ export function mapLiteSnapshot(def: LiteDefinition, answers: Record<string, unk
   const missing = (f: LiteDefinition["fields"][number]) => (answered(f, replies) ? f.missing : undefined);
   const fields = def.fields.map((f): LiteSnapshot["fields"][number] => {
     const thing = isOfAThing(f) ? readThing(f, replies) : undefined;
-    const value = thing ? thing.value : readMeasure(f, replies, rates);
+    const given = f.given && def.fields.find((g) => g.label === f.given);
+    const value = given && readMeasure(given, replies) === 0 ? undefined : thing ? thing.value : readMeasure(f, replies, rates);
     if (f.format === "since") {
       const said = formatLiteValue(value, "since", undefined, undefined, now);
       const note = said === null ? missing(f) : undefined;
-      return { label: f.label, value: said, number: null, since: true, ...(note ? { note } : {}) };
+      return { label: f.label, value: said, number: null, since: true, ...(note ? { note } : {}), ...(thing?.state ? { state: thing.state } : {}) };
     }
     const number = asNumber(value);
     const note = number === 0 ? f.none : number === null ? (thing?.note ?? missing(f)) : undefined;
@@ -804,7 +810,8 @@ export function setLiteSignOutGrace(ms: number) {
 const signInRefused = (def: LiteDefinition, cfg: LiteConfig) => {
   const key = lowerFirst(def.keyLabel ?? "API key");
   if (def.credentials === "apiKey") return cfg.apiKey ? `Sign-in refused — check the ${key}` : `It asks for ${/^[aeiou]/i.test(key) ? "an" : "a"} ${key}: add one`;
-  return cfg.username || cfg.password ? "Sign-in refused — check the username and password" : "It asks for a sign-in: add its username and password";
+  const both = `username and ${lowerFirst(def.passwordLabel ?? "password")}`;
+  return cfg.username || cfg.password ? `Sign-in refused — check the ${both}` : `It asks for a sign-in: add its ${both}`;
 };
 
 const cookiePairs = (setCookie: string[]) =>

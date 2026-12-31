@@ -32,6 +32,7 @@ export const navidrome = defineLite({
   fields: [
     { label: "Listening", from: "playing", path: '$["subsonic-response"].nowPlaying.entry[*]', reduce: "count" },
     { label: "Songs", one: "Song", from: "scan", path: '$["subsonic-response"].scanStatus.count' },
-    { label: "Last scan", from: "scan", path: '$["subsonic-response"].scanStatus.lastScan', format: "since", missing: "Not scanned yet" },
+    // While it scans, what it has counted is of the songs found so far.
+    { label: "Last scan", from: "scan", path: '$["subsonic-response"].scanStatus.lastScan', format: "since", missing: "Not scanned yet", state: [{ where: ".scanning == true", says: "Scanning now" }] },
   ],
 });

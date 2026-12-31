@@ -77,6 +77,10 @@ describe("members' views", () => {
     expect(stale.state).toBe("stale");
     expect(stale.lines).toEqual(["Can’t reach · last reading", ...fresh.lines].slice(0, 3));
     expect(tileContent(entry("sonarr", SNAPSHOTS.sonarr, "HTTP 401"), NOW, "admin").lines[0]).toBe("Key refused · last reading");
+    // By what it signs in with (#1419: "Key refused", of Navidrome, which has
+    // a username and a password).
+    expect(tileContent(entry("navidrome", SNAPSHOTS.navidrome, "Sign-in refused — check the username and password"), NOW, "admin").lines[0]).toBe("Sign-in refused · last reading");
+    expect(tileContent(entry("plex", SNAPSHOTS.plex, "HTTP 401"), NOW, "admin").lines[0]).toBe("Token refused · last reading");
     // And how old it is, once mounted (#1136: STALE never said since when).
     const read = { ...entry("sonarr", SNAPSHOTS.sonarr, "Couldn't connect"), readAt: NOW - 12 * 60_000 } as MonitorEntry;
     expect(tileContent(read, NOW, "admin").lines[0]).toBe("Can’t reach · last reading 12m ago");

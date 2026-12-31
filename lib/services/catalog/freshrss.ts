@@ -15,6 +15,7 @@ export const freshrss = defineLite({
   intro: "How many articles are unread, how many feeds it follows, and how long ago the last article came in. Never what an article or a feed is.",
   placeholder: "http://192.168.1.10:8080",
   credentials: "userPass",
+  passwordLabel: "API password",
   signInHint: "Your FreshRSS username, and the API password from its Settings → Profile, which isn't the one you sign in with. Allow API access first, under Administration → Authentication.",
   images: ["freshrss/freshrss", "freshrss"],
   webPorts: [80],
@@ -40,6 +41,6 @@ export const freshrss = defineLite({
     { label: "Feeds", one: "Feed", from: "feeds", path: "$.subscriptions[*]", reduce: "count" },
     // The last count is for them all: read or not, by when it came in rather
     // than the date it was written.
-    { label: "Last article", from: "unread", path: "$.unreadcounts[-1].newestItemTimestampUsec", format: "since", missing: "Nothing fetched yet" },
+    { label: "Last article", from: "unread", path: "$.unreadcounts[-1].newestItemTimestampUsec", format: "since", missing: "Nothing fetched yet", given: "Feeds" },
   ],
 });

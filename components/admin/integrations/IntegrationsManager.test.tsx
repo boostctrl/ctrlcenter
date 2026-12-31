@@ -1821,6 +1821,17 @@ describe("Integrations: a key typed into a new one by hand", () => {
     expect(saves).toHaveLength(2);
   });
 
+  // #1419: its API password isn't the one people sign in to FreshRSS with.
+  it("asks for FreshRSS's password by the name it has there", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Connect a service" }));
+    const editor = editorOf("Connect a service");
+    await user.selectOptions(within(editor).getByLabelText(/^Service/), "freshrss");
+    expect(within(editor).getByLabelText("API password")).toBeTruthy();
+    expect(within(editor).queryByLabelText("Password")).toBeNull();
+  });
+
   it("asks a password's service too, and says it's the password", async () => {
     const user = userEvent.setup();
     answering(() => ({ ok: false, error: "Login failed" }));

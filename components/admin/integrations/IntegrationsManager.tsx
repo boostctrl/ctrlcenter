@@ -999,7 +999,7 @@ export default function IntegrationsManager({
                 />
                 <SecretField
                   ref={secretInput}
-                  label="Password"
+                  label={meta.passwordLabel ?? "Password"}
                   value={draft.password}
                   stored={stored?.password === SECRET_PLACEHOLDER}
                   onChange={(password) => set({ ...draft, password })}

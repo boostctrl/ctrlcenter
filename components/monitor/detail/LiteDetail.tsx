@@ -88,7 +88,7 @@ function Figure({ field, read, data, def }: { field: Field; read: Read; data: Li
       value={shown}
       unit={unit.length > 0 ? unit.join(" ") : undefined}
       tone={tone}
-      hint={note ?? of ?? (value === null ? "Not reported this time" : whole?.value ? `of ${whole.value} ${lowerFirst((whole.number === 1 && whole.one) || whole.label)}` : exact)}
+      hint={of ?? note ?? (value === null ? "Not reported this time" : whole?.value ? `of ${whole.value} ${lowerFirst((whole.number === 1 && whole.one) || whole.label)}` : exact)}
       visual={share !== null ? <UsageBar ratio={share} tone={tone} /> : undefined}
     />
   );

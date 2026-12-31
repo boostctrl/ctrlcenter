@@ -219,6 +219,46 @@ it("names what's news to an admin, and holds nothing against the service for it"
   expect(liteGlance(mapLiteSnapshot(LITE_CATALOG.wud, mixed), "admin").lines[2].length).toBeLessThanOrEqual(34);
 });
 
+// #1419: during a first scan its card said "Songs 312" and "Last scan 3d ago",
+// as if the music had gone.
+describe("Navidrome's card", () => {
+  const HOUR = 3_600_000;
+  const card = (scan: object, audience: "admin" | "member" | "public" = "admin") =>
+    liteGlance(
+      mapLiteSnapshot(LITE_CATALOG.navidrome, {
+        scan: { "subsonic-response": { scanStatus: { count: 312, ...scan } } },
+        playing: { "subsonic-response": { nowPlaying: {} } },
+      }),
+      audience
+    );
+  const lastScan = new Date(Date.now() - 72 * HOUR).toISOString();
+
+  it("says it's scanning while it is, to an admin", () => {
+    expect(card({ scanning: false, lastScan }).lines).toEqual(["Songs 312", "Last scan 3d ago"]);
+    expect(card({ scanning: true, lastScan }).lines).toEqual(["Songs 312", "Scanning now"]);
+    // Its first, which was "Not scanned yet".
+    expect(card({ scanning: true }).lines).toEqual(["Songs 312", "Scanning now"]);
+    expect(card({ scanning: false }).lines).toEqual(["Songs 312", "Not scanned yet"]);
+    for (const who of ["member", "public"] as const) expect(card({ scanning: true, lastScan }, who).lines).toEqual(["Songs 312", "Last scan 3d ago"]);
+  });
+});
+
+describe("FreshRSS's card", () => {
+  it("has no last article where it follows no feed", () => {
+    const newest = `${Date.now() - 120_000}000`;
+    const card = (feeds: number) =>
+      liteGlance(
+        mapLiteSnapshot(LITE_CATALOG.freshrss, {
+          unread: { max: 0, unreadcounts: [{ id: "user/-/state/com.google/reading-list", count: 0, newestItemTimestampUsec: newest }] },
+          feeds: { subscriptions: Array.from({ length: feeds }, (_, i) => ({ id: `feed/${i}` })) },
+        }),
+        "admin"
+      ).lines;
+    expect(card(1)).toEqual(["All read", "Feeds 1", "Last article 2m ago"]);
+    expect(card(0)).toEqual(["All read", "Feeds 0", "Nothing fetched yet"]);
+  });
+});
+
 // #1419: what a UPS's card says of a power cut, and of one that's charging, off
 // or silent; and of several, whose the figures are.
 describe("PeaNUT's card", () => {
@@ -249,7 +289,8 @@ describe("PeaNUT's card", () => {
   it("says when it's charging, until it's full", () => {
     const back = { status: "OL CHRG", charge: 40, load: 18, left: 840 };
     expect(card({ ups: back }).lines).toEqual(["Charging", "Load 18%", "Battery time 14m"]);
-    expect(card({ ups: back }, "public").lines).toEqual(["Charging", "Load 18%", "Battery time 14m"]);
+    // Nor is it anyone else's to know, as it wasn't.
+    for (const who of ["member", "public"] as const) expect(card({ ups: back }, who).lines).toEqual(["Load 18%", "Battery time 14m"]);
     expect(card({ ups: { ...back, charge: 100 } }).lines).toEqual(["Load 18%", "Battery time 14m"]);
     expect(card({ ups: back, office: full }).lines[0]).toBe("Emptiest: ups, charging");
     expect(card({ ups: { ...back, status: "OB DISCHRG" } }).lines).toEqual(["1 UPS is on battery: ups", "Load 18%", "Battery time 14m"]);

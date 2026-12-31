@@ -8,7 +8,7 @@
 
 import { formatCount } from "./kit/format";
 import { devicesDown } from "@/lib/services/unifi-devices";
-import { PLAYING_IDS, isLiteType, type ServiceId } from "@/lib/services/ids";
+import { PLAYING_IDS, credentialWord, isLiteType, type ServiceId } from "@/lib/services/ids";
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
 import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
 import { NAMED, listNames, lowerFirst, namedRule } from "@/lib/services/catalog/schema";
@@ -574,6 +574,9 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   const unknown = head?.note !== undefined && head.value === null && !head.since;
   const none = head?.note && (head.number === 0 || head.since || (unknown && admin && told.length === 0)) ? [head.note] : [];
   const figures = rest.slice(0, 3).flatMap((f) => {
+    // How it is, in place of what it was: "Scanning now", not "Last scan 3d
+    // ago". An admin's, as nobody else was told it.
+    if (admin && f.state) return [f.state];
     if (f.value === null) return admin && f.note && !unknown ? [f.note] : [];
     // Not a second time: "Down 1" under "1 monitor is down", "Servers down
     // 1" under "1 server is down behind it" (#1159).
@@ -599,7 +602,7 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   };
   // And whose the headline is, and how that one is.
   const of = admin ? head?.whose : undefined;
-  const state = head?.state;
+  const state = admin ? head?.state : undefined;
   const about = of ? [line([of.name ? `${of.most}: ${of.name}` : `${of.most} of several`, ...(state ? [lowerFirst(state)] : [])].join(", "))] : state ? [state] : [];
   // Which ones, for an admin: beside what's wrong where that fits, else on a
   // line under it, as long as every problem has its own. The deck and the
@@ -1311,6 +1314,10 @@ export type TileView = "admin" | "member" | "playing" | "health" | "public";
 export const seesPlaying = (view: TileView): boolean => view === "member" || view === "playing";
 export const seesHealth = (view: TileView): boolean => view === "member" || view === "health";
 
+// What a service turned down, by what it signs in with: "Key refused" was
+// said of a username and a password too (#1419).
+const REFUSED_WORDS = { key: "Key refused", token: "Token refused", password: "Sign-in refused" };
+
 // One integration's tile for an audience: "admin" gets the Monitor's glance
 // (and an error message when it can't connect), "public" the type's public
 // view and nothing that came from the service itself when it fails, and
@@ -1352,7 +1359,7 @@ export function tileContent(entry: MonitorEntry, now: number | null, audience: T
   // why comes first.
   if (state === "stale" && audience === "admin" && entry.error !== null) {
     const trouble = serviceTrouble(entry.error);
-    const why = entry.error === TIMED_OUT ? "No answer" : trouble === "unreachable" ? "Can’t reach" : trouble === "refused" ? "Key refused" : "Not working";
+    const why = entry.error === TIMED_OUT ? "No answer" : trouble === "unreachable" ? "Can’t reach" : trouble === "refused" ? REFUSED_WORDS[credentialWord(entry.type)] : "Not working";
     // And how old it is (#1136: STALE never said since when), once mounted.
     const age = entry.readAt != null && now !== null ? ` ${sinceLabel(now - entry.readAt)}` : "";
     return { state, ...glance, lines: [`${why} · last reading${age}`, ...glance.lines].slice(0, 3) };

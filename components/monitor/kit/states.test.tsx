@@ -26,6 +26,9 @@ describe("OfflineState", () => {
   it("says either could be wrong of a service signed in to with both", () => {
     render(<OfflineState error="Sign-in refused — check the username and password" service="adguard" label="AdGuard Home" settingsHref="/x" />);
     expect(screen.getByText(/turned down the username or password: check it in its settings/)).toBeTruthy();
+    // FreshRSS's isn't the one people sign in to it with (#1419).
+    render(<OfflineState error="Sign-in refused — check the username and API password" service="freshrss" label="FreshRSS" settingsHref="/x" />);
+    expect(screen.getByText(/turned down the username or API password: check it in its settings/)).toBeTruthy();
   });
 
   it("says a key or password where it doesn't know which service", () => {

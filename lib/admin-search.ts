@@ -211,7 +211,7 @@ const TO = { id: "to", words: "to recipient" };
 function serviceFields(type: ServiceId): JumpField[] {
   const m = SERVICE_META[type];
   const signsIn = m?.credentials === "userPass";
-  const secret = signsIn ? "Password" : m?.credentials === "apiKey" ? (m.keyLabel ?? "API key") : undefined;
+  const secret = signsIn ? (m.passwordLabel ?? "Password") : m?.credentials === "apiKey" ? (m.keyLabel ?? "API key") : undefined;
   const user = signsIn ? (m.usernameLabel ?? "Username") : m?.keyUserHint ? (m.keyUserLabel ?? "Key's user") : undefined;
   return [
     { ...SECRET, label: secret },

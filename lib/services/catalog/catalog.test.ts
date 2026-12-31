@@ -184,6 +184,8 @@ describe("the catalogue of lite integrations", () => {
     expect(liteDefinitionSchema.safeParse({ ...base, fields: [{ ...base.fields[0], of: "Nope" }] }).success).toBe(false);
     expect(liteDefinitionSchema.safeParse({ ...base, fields: [{ ...base.fields[0], of: base.fields[0].label }] }).success).toBe(false);
     expect(liteDefinitionSchema.safeParse(LITE_CATALOG.emby).success).toBe(true);
+    // A figure that means something only where another counts something.
+    expect(liteDefinitionSchema.safeParse({ ...base, fields: [{ ...base.fields[0], given: "Nope" }] }).success).toBe(false);
     // Whose a figure is, of one that adds them up (#1419).
     const [battery, ...others] = LITE_CATALOG.peanut.fields;
     expect(liteDefinitionSchema.safeParse(LITE_CATALOG.peanut).success).toBe(true);

@@ -93,6 +93,9 @@ export type ServiceMeta = {
   // Manager signs in by email), and a line under the sign-in.
   usernameLabel?: string;
   signInHint?: string;
+  // What its password is called, when it isn't the one people sign in to it
+  // with (FreshRSS's API password).
+  passwordLabel?: string;
   // Shown beside an http:// address, when sending the credentials over
   // plain http costs more than their privacy (TrueNAS, #560).
   httpWarning?: string;
@@ -749,6 +752,7 @@ function liteMeta(id: LiteServiceId): ServiceMeta {
     keyLabel: d.keyLabel,
     usernameLabel: d.usernameLabel,
     signInHint: d.signInHint,
+    passwordLabel: d.passwordLabel,
     // Basic auth is sent only with a username, so a sign-in may be left
     // blank, unless the definition says it's needed (Nextcloud's admin).
     keyOptional: d.keyOptional ?? (d.auth.type === "basic" || undefined),

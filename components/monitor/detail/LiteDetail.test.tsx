@@ -112,6 +112,19 @@ describe("LiteDetail", () => {
     expect(said(ups("rack", "OL")).all).toEqual(["Battery—Your UPS doesn't say how full", "Load—Your UPS doesn't say its load", "Battery time—Your UPS doesn't say how long"]);
   });
 
+  it("says that Navidrome is scanning, beside when it last had", () => {
+    answers();
+    const last = (scan: object) => {
+      const { unmount } = show("navidrome", reading("navidrome", { scan: { "subsonic-response": { scanStatus: { count: 312, ...scan } } } }));
+      const said = screen.getAllByText("Last scan")[0].parentElement!.textContent;
+      unmount();
+      return said;
+    };
+    expect(last({ scanning: false })).toBe("Last scan—Not scanned yet");
+    expect(last({ scanning: true })).toBe("Last scan—Scanning now");
+    expect(last({ scanning: true, lastScan: new Date(Date.now() - 3 * 86_400_000).toISOString() })).toMatch(/^Last scan3d\s?ago ?Scanning now$/);
+  });
+
   it("draws a low battery's bar in amber, or in red where something's wrong", () => {
     answers();
     const bar = (charge: number, status: string) => {

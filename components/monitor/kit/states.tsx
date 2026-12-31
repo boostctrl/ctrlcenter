@@ -33,7 +33,7 @@ export function OfflineState({
   const again = `This page tries again every ${every(service ? SERVICE_META[service].liveMs : 30_000)}.`;
   const trouble = error ? serviceTrouble(error) : "unreachable";
   // Which of a user and a password was wrong, the service doesn't say.
-  const word = !service ? "key or password" : SERVICE_META[service].credentials === "apiKey" ? credentialWord(service) : "username or password";
+  const word = !service ? "key or password" : SERVICE_META[service].credentials === "apiKey" ? credentialWord(service) : `username or ${SERVICE_META[service].passwordLabel ?? "password"}`;
   return (
     <section className="glass-card flex flex-col items-center gap-5 px-6 py-16 text-center [--surface-lift:0px]">
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-status-down/12 text-status-down">
