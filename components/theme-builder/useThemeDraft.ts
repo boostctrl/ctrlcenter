@@ -1005,6 +1005,7 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     readPasted,
     hostsNote,
     takeTheme,
+    waiting: look.waiting,
     autoPair,
     fileInputRef,
     accentStyle,

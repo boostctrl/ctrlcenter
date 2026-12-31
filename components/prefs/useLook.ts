@@ -63,6 +63,7 @@ import {
   saveIcons,
   loadStatusColors,
   saveStatusColors,
+  loadWaitingLooks,
   loadWallpaper,
   saveWallpaper,
   loadPackChoice,
@@ -301,6 +302,9 @@ export type LookValue = {
   // The saved theme each mode's colors were put on from, by name, where that
   // theme may be kept only in another browser (#1051).
   lookNames: LookNames;
+  // The reader's own look that each mode has kept and isn't wearing, by its
+  // theme's name, where only the site's themes may be picked (#1371).
+  waiting: LookNames;
   // The theme last put on each mode, by its ref: which one it is, where
   // several have its look (#1197).
   putOn: PutOn;
@@ -689,6 +693,7 @@ export function useLook(
     wallpapers,
     activeLook,
     lookNames,
+    waiting,
     putOn,
     accentOverride,
     under,
@@ -1381,6 +1386,7 @@ export function useLook(
     update({
       activeLook: null,
       lookNames: {},
+      waiting: {},
       putOn: {},
       accentOverride: NO_ACCENT_OVERRIDES,
       under: {},
@@ -1676,6 +1682,7 @@ export function useLook(
       wallpapers: storedWallpapers,
       activeLook: active,
       lookNames: gated ? {} : loadActiveThemeNames(),
+      waiting: policy === "packs" ? loadWaitingLooks() : {},
       putOn: gated ? { ...(dp ? { dark: packRef(packKey(dp)) } : {}), ...(lp ? { light: packRef(packKey(lp)) } : {}) } : loadPutOn(),
       under: gated ? {} : loadUnderPalettes(),
       along: gated ? NO_ALONG : loadAlong(),
@@ -1858,6 +1865,7 @@ export function useLook(
       customThemes,
       activeLook,
       lookNames,
+      waiting,
       putOn,
       activeColors,
       accentOverride,
@@ -1940,6 +1948,7 @@ export function useLook(
     customThemes,
     activeLook,
     lookNames,
+    waiting,
     putOn,
     accentOverride,
     under,

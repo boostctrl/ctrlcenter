@@ -780,3 +780,23 @@ describe("a site theme's light accent (#725)", () => {
     expect(result.current.settings.theme.accentFromLight).toBe(observatory.light.accentFrom);
   });
 });
+
+// #1371: "Themes only" took a line more to say what it does than the others,
+// so the cards under it moved 16px as it was chosen.
+describe("what visitors can change", () => {
+  it("keeps the room of the longest of what's said of a choice, and says the one chosen", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const Look = () => {
+      const d = useSettingsDraft({ ...settingsSchema.parse({}), visitorTheming: "packs" }, [], [], [], [plain]);
+      return <GeneralSection d={d} themePacks={[plain]} only="look" />;
+    };
+    render(
+      <ConfirmProvider>
+        <Look />
+      </ConfirmProvider>
+    );
+    const said = [/^The whole theme builder/, /^Pick from the site's themes/, /^The site theme is final/].map((words) => screen.getByText(words));
+    expect(new Set(said.map((el) => el.parentElement)).size).toBe(1);
+    expect(said.map((el) => el.classList.contains("invisible"))).toEqual([true, false, true]);
+  });
+});

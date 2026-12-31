@@ -1759,6 +1759,36 @@ describe("ThemeBuilder: what a code brings and doesn't", () => {
     expect(localStorage.getItem(THEMES_KEY)).toBeNull();
   });
 
+  // #1371: back on the site's look, with no word of why.
+  it("says a visitor's own look is kept where only the site's may be picked, until they pick one", async () => {
+    const user = userEvent.setup();
+    const show = () =>
+      render(
+        <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} visitorTheming="packs" packs={THEME_PACKS}>
+          <ConfirmProvider>
+            <ThemeBuilder packs={THEME_PACKS} policy="packs" />
+          </ConfirmProvider>
+        </PrefsProvider>
+      );
+    const first = show();
+    screen.getByText(/Making one of your own is off on this site\.$/);
+    first.unmount();
+    // Put on while everything was theirs to change.
+    const all = mount();
+    await paste(user, code({}));
+    all.unmount();
+    const themed = show();
+    screen.getByText(/ is off on this site\. “Reef”, which you had on, is kept, and comes back if that's on again\.$/);
+    await user.click(screen.getByRole("button", { name: /^Ledger/ }));
+    screen.getByText(/Making one of your own is off on this site\.$/);
+    themed.unmount();
+    // One that never had a name.
+    localStorage.clear();
+    localStorage.setItem("ctrlcenter:activeTheme", JSON.stringify({ dark: THEME_PACKS[1].dark, light: THEME_PACKS[1].light }));
+    show();
+    screen.getByText(/The look you made is kept, and comes back if that's on again\.$/);
+  });
+
   // "Themes only" says a density of theirs waits (#1308): the question named
   // the worn theme's as theirs, and the button took the one that waited.
   it.each([null, "spacious"])("leaves a density of %s waiting where only the site's may be picked", async (own) => {

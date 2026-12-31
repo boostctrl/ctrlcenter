@@ -60,6 +60,9 @@ export type LookState = {
   activeLook: ModeColors | null;
   // The saved theme each mode's colors came from, by name (#1051).
   lookNames: LookNames;
+  // The look of the reader's own that waits while they may pick only from the
+  // site's themes, by its theme's name (#1371).
+  waiting: LookNames;
   // The theme last put on each mode, of any that have its look (#1197).
   putOn: PutOn;
   accentOverride: AccentOverrides;
@@ -99,6 +102,7 @@ export function initialLookState(mode: Theme, first: FirstLook = {}): LookState 
     wallpapers: NO_CHOICE,
     activeLook: null,
     lookNames: {},
+    waiting: {},
     putOn: {},
     accentOverride: NO_ACCENT_OVERRIDES,
     under: {},

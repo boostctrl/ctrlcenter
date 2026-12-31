@@ -332,7 +332,17 @@ export default function GeneralSection({
         {/* What visitors may change (#335); signed-in admins always may. */}
         <ControlRow
           label="Visitors can change"
-          hint={VISITOR_THEMING.find((v) => v.id === settings.visitorTheming)?.description}
+          // As tall as the longest of them, so the cards under it stay where
+          // they are as one is chosen (#1371).
+          hint={
+            <span className="grid">
+              {VISITOR_THEMING.map((v) => (
+                <span key={v.id} className={`[grid-area:1/1] ${v.id === settings.visitorTheming ? "" : "invisible"}`}>
+                  {v.description}
+                </span>
+              ))}
+            </span>
+          }
         >
           <ChipGroup
             label="What visitors can change about the theme"

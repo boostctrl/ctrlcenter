@@ -326,6 +326,10 @@ export default function ThemeBuilder({
   const names = inDark === inLight ? `Dark and light: ${inDark}` : `Dark: ${inDark} · Light: ${inLight}`;
   // A name 3.8.0 cut ends the sentence with its own "…".
   const line = names.endsWith("…") ? names : `${names}.`;
+  // Theirs, where the admin has since kept visitors to the site's themes: it
+  // had gone, back to the site's look, with no word of why (#1371).
+  const mine = packsOnly && !d.chosenFor(editMode) ? d.waiting[editMode] : undefined;
+  const kept = mine === undefined ? "" : ` ${mine ? `“${mine}”, which you had on,` : "The look you made"} is kept, and comes back if that's on again.`;
   // Where the site's look is on, it can change by itself (#1371).
   const changes = themeSchedule?.follow && (bothLooks || (d.hydrated && !BOTH.every(d.chosenFor)));
   // What Edit is for: the theme whose editor is open, else the one the look
@@ -471,7 +475,7 @@ export default function ThemeBuilder({
                 {changes && "This site changes its theme by day and night, until you choose one. "}
                 Press a theme to use it, in light and dark alike. My account can give each its own.
               </>
-            ) : <>{line} {changes && `The site's changes by day and night: this is its ${themeSchedule.phase === "day" ? "daytime" : "night"} one. `}{before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look. Making one of your own is off on this site.` : "Press a theme to use it, Edit to change it, or New theme to start one from blank."}</>}
+            ) : <>{line} {changes && `The site's changes by day and night: this is its ${themeSchedule.phase === "day" ? "daytime" : "night"} one. `}{before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look. Making one of your own is off on this site.${kept}` : "Press a theme to use it, Edit to change it, or New theme to start one from blank."}</>}
           </p>
           {earlier && (
             <button
