@@ -27,7 +27,8 @@ const POLL_SLACK_MS = 60_000;
 
 export type CurrentStatuses = {
   // Each app's result, by id; a down app inside a maintenance window reads
-  // as under maintenance (#293). An app with no answer yet has none.
+  // as under maintenance (#293), and one that's up as in it (#1486). An app
+  // with no answer yet has none.
   results: Map<string, StatusResult>;
   // When each result that came from the poller was checked.
   checkedAt: Map<string, number>;
@@ -100,9 +101,10 @@ export async function currentStatuses(
     if (probe) probedAt = probe.at;
   }
 
-  // A down app inside a maintenance window reads as under maintenance (#293).
+  // A down app inside a maintenance window reads as under maintenance (#293);
+  // one that still answers is up, and its card says it's in one (#1486).
   const maintenance = maintenanceApps(settings.statusAnnouncements, now);
   const results = new Map<string, StatusResult>();
-  for (const [id, r] of byId) results.set(id, !r.up && maintenance.has(id) ? { ...r, maintenance: true } : r);
+  for (const [id, r] of byId) results.set(id, maintenance.has(id) ? { ...r, ...(r.up ? { planned: true } : { maintenance: true }) } : r);
   return { results, checkedAt, probedAt };
 }

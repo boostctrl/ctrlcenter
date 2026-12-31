@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { useStatuses } from "./StatusProvider";
-import { stateOf } from "@/lib/status-style";
+import { cardState } from "@/lib/status-style";
 import type { AppFiguresRead } from "@/lib/widgets/app-figures";
 
 // What the board's apps have of their integrations (#1231), by app id, for a
@@ -38,7 +38,7 @@ export function useFoldedApps(ids: readonly string[], named = true): { state: "d
   const all = [...new Set(ids)];
   const amber = useNeedALook(all);
   const states = all.map((id) => {
-    const own = stateOf(statuses?.get(id));
+    const own = cardState(statuses?.get(id));
     return own === "down" || own === "maintenance" ? own : amber.has(id) ? "warning" : null;
   });
   const say = (state: "down" | "maintenance" | "warning", one: string, more = one) => {

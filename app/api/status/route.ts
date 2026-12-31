@@ -5,7 +5,7 @@ import { visibleTo } from "@/lib/visibility";
 import { currentStatuses } from "@/lib/status-current";
 import { loadHistory } from "@/lib/status-history";
 import { currentOutageStart } from "@/lib/status-history/store";
-import { forHousehold, isOutage, type StatusResponse } from "@/lib/status";
+import { forHousehold, forVisitor, isOutage, type StatusResponse } from "@/lib/status";
 import { checkMinutes, monitoredApps } from "@/lib/schema";
 
 // Public endpoint (not behind the admin proxy) the dashboard polls to render
@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
       const at = a.checkType === "push" ? null : (current.checkedAt.get(a.id) ?? current.probedAt);
       const full = { ...r, ...(at !== null ? { checkedAt: at } : {}), ...(since !== null ? { downSince: since } : {}) };
       // The code and the reason are an admin's; anyone else gets words (#1183).
-      return [viewer?.isAdmin ? full : forHousehold(full)];
+      return [viewer?.isAdmin ? full : viewer ? forHousehold(full) : forVisitor(full)];
     }),
   };
   return NextResponse.json(body, { headers: NO_SHARED_CACHE });

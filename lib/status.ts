@@ -22,6 +22,9 @@ export type AppStatus = {
   // Down, but inside a maintenance window for this app (#293): shown as "Under
   // maintenance" in a neutral colour, not as an outage.
   maintenance?: boolean;
+  // Up, inside such a window (#1486): its card says so, and everything that
+  // counts has it up. Not sent to a visitor (forVisitor).
+  planned?: boolean;
   // Down with no answer, and why (#666): "Name not found", "Connection
   // refused", "Timed out after 5s". Only ever from the fixed list in
   // check-failure.ts, so it is safe on a public page and in an alert.
@@ -886,6 +889,16 @@ export function forHousehold<T extends AppStatus>(s: T): T {
   const sent: T = { ...s, status: null, answer: inPlainWords(s) };
   delete sent.reason;
   if (sent.warning) sent.warning = warningInPlainWords(sent.warning);
+  return sent;
+}
+
+// And as a visitor is. Which apps a maintenance window holds is told to an
+// account that can see them (its notifications, its API token); a visitor
+// reads the window's own words on the Status page, and sees which app it was
+// once that's down.
+export function forVisitor<T extends AppStatus>(s: T): T {
+  const sent = { ...forHousehold(s) };
+  delete sent.planned;
   return sent;
 }
 

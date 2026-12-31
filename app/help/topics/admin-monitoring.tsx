@@ -1582,8 +1582,9 @@ export function Announcements() {
           apps&apos; alerts are held, and if they go down they show as{" "}
           <em>Under maintenance</em> in blue rather than as an outage: the
           timeline marks the time in blue too, and it doesn&apos;t count
-          against uptime. An app still down when the window closes alerts as
-          usual. With no apps chosen it only tells people: no alerts are held.
+          against uptime. One that still answers counts as up, and its card on
+          a board says <em>Maintenance</em> to anyone signed in. An app still
+          down when the window closes alerts as usual. With no apps chosen it only tells people: no alerts are held.
           An integration&apos;s own alerts, such as a full pool on TrueNAS,
           still go out during a window. A window whose end comes before its
           start, or can&apos;t be read, counts as over, so a typo can&apos;t

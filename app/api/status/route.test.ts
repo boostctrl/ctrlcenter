@@ -227,6 +227,23 @@ describe("GET /api/status", () => {
     }
   });
 
+  // Which apps a window holds is told to an account that can see them (its
+  // notifications, its API token), and to a visitor only once one is down.
+  it("tells an account, and not a visitor, that an app that still answers is in one (#1486)", async () => {
+    const configPath = process.env.CONFIG_PATH!;
+    const original = await fs.readFile(configPath, "utf8");
+    const raw = YAML.load(original) as { settings: Record<string, unknown> };
+    raw.settings.statusAnnouncements = [{ id: "m", kind: "maintenance", title: "Works", apps: configured.map((a) => a.id) }];
+    await fs.writeFile(configPath, YAML.dump(raw), "utf8");
+    try {
+      const planned = async (r: Response) => (await r.json()).results.map((x: { planned?: boolean }) => x.planned ?? "not said");
+      expect(await planned(await GET(request("/api/status", { session })))).toEqual([true, true]);
+      expect(await planned(await GET(request("/api/status")))).toEqual(["not said"]);
+    } finally {
+      await fs.writeFile(configPath, original, "utf8");
+    }
+  });
+
   it("leaves out apps with monitoring off (#296)", async () => {
     const configPath = process.env.CONFIG_PATH!;
     const raw = YAML.load(await fs.readFile(configPath, "utf8")) as { apps: Record<string, unknown>[] };

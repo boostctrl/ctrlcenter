@@ -62,6 +62,18 @@ describe("currentStatuses", () => {
     expect(checkApp).not.toHaveBeenCalled();
   });
 
+  it("says an app that still answers is in its window too, and that it's up (#1486)", async () => {
+    const up = (id: string) => ({ id, up: true, status: 200, ms: 9 });
+    publishChecks(
+      config.apps.map((a) => ({ result: up(a.id), at: Date.now() - 30_000, signature: checkSignature(a) })),
+      config.apps.map((a) => a.id)
+    );
+    const { results } = await currentStatuses(config.apps, config.settings);
+    expect(results.get("plex")).toEqual(up("plex"));
+    // Not `maintenance`, which is an app that's down: it counts as up.
+    expect(results.get("nas")).toEqual({ ...up("nas"), planned: true });
+  });
+
   it("probes what the poller has nothing current for, once for callers in the window", async () => {
     // Plex was checked; the NAS's address has changed since its check.
     publishChecks(

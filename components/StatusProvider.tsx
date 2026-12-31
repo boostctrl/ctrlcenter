@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { CANT_CHECK_WORDS, downSince, emptySummary, forHousehold, inPlainWords, isOutage, statusSummary, tookWords, waitingWords, wordsText, type AppStatus, type StatusResponse, type StatusTone } from "@/lib/status";
+import { CANT_CHECK_WORDS, downSince, emptySummary, forHousehold, forVisitor, inPlainWords, isOutage, statusSummary, tookWords, waitingWords, wordsText, type AppStatus, type StatusResponse, type StatusTone } from "@/lib/status";
 import { activeIncidents } from "@/lib/status-announcements";
 import type { StatusAnnouncement } from "@/lib/schema";
 import { useNow } from "./useNow";
@@ -17,7 +17,7 @@ import { STATE_DOT, TONE_DOT, downSinceLine } from "./StatusTimeline";
 import { usePolling } from "./usePolling";
 import type { Who } from "@/lib/visibility";
 import StateWord from "./StateWord";
-import { pastWord, STATE_WORDS, stateCard, stateOf, type BoardStatusStyle, type State } from "@/lib/status-style";
+import { cardState, pastWord, STATE_WORDS, stateCard, type BoardStatusStyle, type State } from "@/lib/status-style";
 
 const StatusContext = createContext<Map<string, AppStatus> | null>(null);
 // Who's looking, for how much a dot's tooltip says (#1191).
@@ -104,7 +104,7 @@ export function StatusProvider({
       const data: StatusResponse = await res.json();
       if (own.aborted) return failed();
       // As they're sent it already, but under View as, which asks as the admin.
-      setStatuses(new Map(data.results.map((d) => [d.id, who === "admin" ? d : forHousehold(d)])));
+      setStatuses(new Map(data.results.map((d) => [d.id, who === "admin" ? d : who === "member" ? forHousehold(d) : forVisitor(d)])));
       setHealth({ at: Date.now(), failing: false });
     } catch {
       // Network hiccups leave the previous statuses in place, and say so.
@@ -166,10 +166,12 @@ export function useAppMark(id: string): AppMark | null {
   const who = useContext(WhoContext);
   const style = useContext(StyleContext);
   const status = statuses?.get(id);
-  const state = stateOf(status);
+  const state = cardState(status);
   if (!status || !state) return null;
 
-  const words = inPlainWords(status);
+  // One that still answers during its maintenance says both (#1486).
+  const plain = inPlainWords(status);
+  const words = state === "maintenance" && status.up ? `Under maintenance, ${plain[0].toLowerCase()}${plain.slice(1)}` : plain;
   const signedIn = who !== "visitor";
   const { warning } = status;
   // The time it took is for anyone signed in; a visitor reads the Status
@@ -187,11 +189,11 @@ export function useAppMark(id: string): AppMark | null {
     : status.maintenance || !signedIn
       ? words
       : `${words}${why}`;
-  if (style === "dot") return { style, state, label: state === "warning" ? `${words}, ${warning}` : words, title };
+  if (style === "dot") return { style, state, label: warning ? `${words}, ${warning}` : words, title };
   // The other styles have a word of their own for it, so what's heard and what's
   // said under a pointer start with that one, not another for the same thing.
   const word = STATE_WORDS[state];
-  const more = state === "warning" ? warning : pastWord(words);
+  const more = state === "warning" ? warning : [pastWord(words), warning].filter(Boolean).join(", ");
   const rest = pastWord(title);
   return { style, state, label: more ? `${word}: ${more}` : word, title: rest ? `${word} · ${rest}` : word };
 }

@@ -212,7 +212,7 @@ describe("the dashboard on a phone (#642)", () => {
     const plex = { id: "plex", up: true, status: 200, ms: 20 };
     const show = () =>
       render(
-        <StatusProvider>
+        <StatusProvider who="member">
           <CustomizeProvider>{WIDGET_RENDERERS.apps(widget("tools", "apps"), ctx())}</CustomizeProvider>
         </StatusProvider>
       );
@@ -226,10 +226,13 @@ describe("the dashboard on a phone (#642)", () => {
       expect(said()).toBe("Tools3 apps · 1 down");
       one.unmount();
 
-      answer([{ ...plex, up: false }, { ...nas, maintenance: true }]);
-      const two = show();
-      await waitFor(() => expect(said()).toBe("Tools3 apps · 1 down · 1 in maintenance"));
-      two.unmount();
+      // The NAS is in maintenance down, and up (#1486), as its card says.
+      for (const its of [{ maintenance: true }, { up: true, planned: true }]) {
+        answer([{ ...plex, up: false }, { ...nas, ...its }]);
+        const two = show();
+        await waitFor(() => expect(said()).toBe("Tools3 apps · 1 down · 1 in maintenance"));
+        two.unmount();
+      }
 
       // One whose integration needs a look, which its own check says nothing
       // of (#1486): once it's in, where that was slow to answer.

@@ -83,6 +83,51 @@ it("any style but the dot says one word for a state, to see, to hear and to poin
   screen.getByText("Maintenance | Maintenance");
 });
 
+// The try-out of #1486: an app under maintenance that still answered had a
+// green dot and no word of it.
+describe("an app that still answers during its maintenance", () => {
+  const show = async (who: "admin" | "member" | "visitor", style?: "border") => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          checkedAt: Date.now(),
+          results: [
+            { id: "plex", up: true, status: 200, ms: 20, planned: true },
+            { id: "db", up: true, status: 200, ms: 9, planned: true, warning: "Certificate expires in 5 days" },
+          ],
+        })
+      )
+    );
+    const { container, unmount } = render(
+      <StatusProvider who={who} style={style}>
+        <Said id="plex" />
+        <Said id="db" />
+      </StatusProvider>
+    );
+    await screen.findAllByText(/\|/);
+    const said = [...container.querySelectorAll("p")].map((p) => p.textContent);
+    unmount();
+    return said;
+  };
+
+  it("says so as when it's down, and that it's working", async () => {
+    expect(await show("admin")).toEqual([
+      "Under maintenance, working | Under maintenance, working · HTTP 200 · 20ms",
+      "Under maintenance, working, Certificate expires in 5 days | Under maintenance, working · Certificate expires in 5 days",
+    ]);
+    expect(await show("member", "border")).toEqual([
+      "Maintenance: Working | Maintenance · Working · 20ms",
+      "Maintenance: Working, Certificate expires in 5 days | Maintenance · Working · Certificate expires in 5 days",
+    ]);
+  });
+
+  // Under View as, too, which asks as the admin.
+  it("says nothing of it to a visitor, who isn't told which apps a window holds", async () => {
+    expect(await show("visitor")).toEqual(["Working | Working", "Working, Certificate expires in 5 days | Working · Certificate expires in 5 days"]);
+  });
+});
+
 // #1071 put a keyword or JSON check's miss in the dot's tooltip, over the
 // code, for everyone: what the household sees there is #1075's question.
 describe("a down dot's tooltip", () => {

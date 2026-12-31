@@ -35,6 +35,15 @@ export function stateOf(s: Pick<AppStatus, "up" | "warning" | "maintenance" | "p
   return s.maintenance ? "maintenance" : "down";
 }
 
+// And on a board's card, and a phone's favorite (#1486): one that still
+// answers during its maintenance has the maintenance's mark and word too. The
+// Status page, which has the window's own words, and all that counts what's
+// up go by stateOf.
+export function cardState(s: Pick<AppStatus, "up" | "warning" | "maintenance" | "planned" | "pending"> | undefined): State | null {
+  const state = stateOf(s);
+  return state && s?.planned ? "maintenance" : state;
+}
+
 export const STATE_WORDS: Record<State, string> = { up: "Up", warning: "Needs a look", maintenance: "Maintenance", down: "Down" };
 
 // What a check's answer says past the word that's there already: "Up · HTTP
