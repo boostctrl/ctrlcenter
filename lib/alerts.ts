@@ -91,6 +91,8 @@ export type AlertEvent = {
   quiet?: QuietKind;
   // What its report calls it in place of "Warning": "On battery power".
   as?: string;
+  // Its words open with a thing's own name, which stays as it's written.
+  named?: boolean;
   // A channel's Send test (#291): a down alert, so it arrives as an outage
   // would, in words that say it's a test (#875: "🔴 CtrlCenter test alert
   // is down" under "Service down" read as a real one).
@@ -229,7 +231,7 @@ export function describeAlert(
     case "warning":
       return {
         title: detailed || `${app.name}: warning`,
-        emoji: "🟠",
+        emoji: urgencyOf(event) === "down" ? "🔴" : "🟠",
         status: "warning",
         label: event.as ?? "Warning",
       };
@@ -270,11 +272,13 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function alertSheet(event: AlertEvent, app: AlertApp): ReportSheet {
   const { title, label } = describeAlert(event, app);
   const url = app.url.trim();
+  const headline = event.headline ?? event.detail ?? title;
+  const urgency = urgencyOf(event);
   return {
     app: app.name,
     event: label,
-    level: event.type === "down" ? "error" : event.type === "warning" ? "warning" : "success",
-    headline: sentence(event.headline ?? event.detail ?? title),
+    level: urgency === "down" ? "error" : urgency === "warning" ? "warning" : "success",
+    headline: event.named ? headline : sentence(headline),
     summary: title,
     facts: event.facts ?? [],
     link: url

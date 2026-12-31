@@ -209,7 +209,8 @@ const LOCK_SCREEN = 40;
 
 // What an alert's body says under a title of its own. The title says what
 // happened, so the body opens on how it stands, and says what happened once
-// more only where the title had to cut it short, or where a lock screen may
+// more only where the title had to cut it short and no list under it has all
+// of it (one message about several, #1419), or where a lock screen may
 // and nothing else under it says what the alert is about (#1475: a cleared
 // warning's had only its link).
 export function alertOpening(c: WebhookNotification, ctx: NotificationContext): { status: string; said?: string } {
@@ -217,9 +218,10 @@ export function alertOpening(c: WebhookNotification, ctx: NotificationContext): 
   const prefix = ctx.options?.subjectPrefix;
   const whole = cleanHeader(`${cleanHeader(prefix ?? "")} ${r.summary}`);
   const bare = ctx.options?.facts === false || r.facts.length === 0;
+  const listed = !bare && r.facts.some(({ value }) => value.includes("\n") && r.summary.includes(value.split("\n").slice(0, 3).join("; ")));
   return {
     status: r.event,
-    ...(buildSubject(c, prefix) !== whole ? { said: r.summary } : bare && size(whole) > LOCK_SCREEN ? { said: r.headline } : {}),
+    ...(buildSubject(c, prefix) !== whole ? (listed ? {} : { said: r.summary }) : bare && size(whole) > LOCK_SCREEN ? { said: r.headline } : {}),
   };
 }
 

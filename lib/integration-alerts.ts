@@ -68,6 +68,8 @@ import { log, errorReason } from "./log";
 // `outage`: one that goes out at the first reading that has it, and is an
 // outage to a channel's quiet hours, with its clearing (#1419).
 // `warn`: on its own page it's worth a look, in amber, and not red (#1443).
+// `about`: the name of the one thing it's about, which its text opens with, so
+// that two things said of one UPS are one sentence (#1419).
 export type ItemReading =
   | {
       bad: boolean;
@@ -82,6 +84,7 @@ export type ItemReading =
       holdMs?: number;
       outage?: true;
       warn?: true;
+      about?: string;
     }
   | "hold";
 
@@ -109,6 +112,8 @@ export type ConditionReading = {
   // several are merged into one message.
   goneLead?: string;
   goneTail?: string;
+  // And what one of them was about, as an item's `about` is.
+  goneAbout?: (item: string, told?: readonly string[]) => string | undefined;
   // How a message about several warnings opens, over their names alone:
   // "9 downloads are stuck: A; B" (#1398), where each one's reason, often the
   // same, left no room for how many. What's wrong with each is in the report.
@@ -314,23 +319,28 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
   // All it told of, those that were over before the last among them: "resolved:
   // 1 target was down: b" left an a, that had been told of too, down as far as
   // anyone knew. Null where they aren't known by their names (tellApart).
+  const ruleOf = (item: string) => (ctx && SERVICE_META[ctx.integration.type].lite ? LITE_CATALOG[ctx.integration.type as LiteServiceId].health[Number(item.slice("rule-".length))] : undefined);
+  const namesOf = (told: readonly string[]) => told.map((key) => key.replace(/#\d+$/, ""));
+  const goneAbout = (item: string, told: readonly string[] = []) => (ruleOf(item)?.each && told.length === 1 ? namesOf(told)[0] || undefined : undefined);
   const allBack = (item = "", told: readonly string[] = []): string | null => {
-    const rule = ctx && SERVICE_META[ctx.integration.type].lite ? LITE_CATALOG[ctx.integration.type as LiteServiceId].health[Number(item.slice("rule-".length))] : undefined;
+    const rule = ruleOf(item);
     if (!rule || rule.reduce !== "count" || rule.known || rule.own || told.length === 0) return null;
-    const names = told.map((key) => key.replace(/#\d+$/, ""));
-    if (rule.each && names.length === 1 && names[0]) return inPast(rule.each.one).replace("{name}", () => names[0]);
+    const alone = goneAbout(item, told);
+    if (alone) return inPast(rule.each!.one).replace("{name}", () => alone);
+    const names = namesOf(told);
     return namedRule({ text: inPast(sayRule(rule.says, grouped(names.length))), names: listNames(names) });
   };
   return {
     items: new Map(
       d.trouble.filter((t) => t.alerts !== false).map((t): [string, ItemReading] => [
         `rule-${t.rule}`,
-        { bad: true, text: toldRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing || t.outage ? { holdMs: 0 } : {}), ...(t.outage ? { outage: true as const } : {}), ...(t.as ? { as: t.as } : {}) },
+        { bad: true, text: toldRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...whichOf(t), ...(t.pressing || t.outage ? { holdMs: 0 } : {}), ...(t.outage ? { outage: true as const } : {}), ...(t.as ? { as: t.as } : {}), ...(t.one && t.found?.[0] ? { about: t.found[0] } : {}) },
       ])
     ),
     gone: (warned, item, told) => `${RESOLVED}${wellNow(ctx?.integration.type, item, d.trouble) ?? allBack(item, told) ?? wasSo(warned)}${though}`,
     goneLead: RESOLVED,
     ...(though ? { goneTail: though } : {}),
+    goneAbout,
     ...(unread.size > 0 ? { unread: (item: string) => unread.has(item) } : {}),
     holdMs: (ctx ? alertAfterMinutes(ctx.integration, LITE_HEALTH_CONDITION) : 0) * 60_000,
   };
@@ -1128,6 +1138,8 @@ export type HealthEvent = {
   // report calls it (`as`).
   quiet?: "outages";
   as?: string;
+  // The one thing it's about (its reading's `about`).
+  about?: string;
   // Its item's rank, the worst first in one message.
   rank?: number;
   // The keys of the items one message about several names.
@@ -1245,7 +1257,7 @@ export function evaluateHealth(
         const grewSince = above ? (cur.grewSince ?? now) : undefined;
         const grew = each ? each.due.size > 0 : grewSince !== undefined && lasted(grewSince, now, holdMs);
         if ((warned && !cur?.warned) || grew)
-          events.push({ key, integration, condition, type: "warning", detail: (each && r.saying?.(each.due, cur?.warned === true)) ?? r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}), ...(r.tail ? { tail: r.tail } : {}), ...quietOf(r), ...(r.as ? { as: r.as } : {}) });
+          events.push({ key, integration, condition, type: "warning", detail: (each && r.saying?.(each.due, cur?.warned === true)) ?? r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}), ...(r.tail ? { tail: r.tail } : {}), ...quietOf(r), ...(r.as ? { as: r.as } : {}), ...(r.about ? { about: r.about } : {}) });
         const growing = grewSince !== undefined && !grew;
         const peak = warned && r.level !== undefined ? (growing || each?.due.size === 0 ? cur?.peak : Math.max(r.level, cur?.peak ?? r.level)) : undefined;
         next.set(key, {
@@ -1280,6 +1292,7 @@ export function evaluateHealth(
         }
       }
       const said = cur.warned && reading.gone ? reading.gone(cur.text, item, cur.told) : null;
+      const about = reading.goneAbout?.(item, cur.told);
       if (said)
         events.push({
           key,
@@ -1290,6 +1303,7 @@ export function evaluateHealth(
           ...(reading.goneLead && said.startsWith(reading.goneLead) ? { lead: reading.goneLead } : {}),
           ...(reading.goneTail && said.endsWith(reading.goneTail) ? { tail: reading.goneTail } : {}),
           ...quietOf(cur),
+          ...(about ? { about } : {}),
         });
       next.delete(key);
     }
@@ -1304,6 +1318,14 @@ export function evaluateHealth(
 function headed(first: string, more: number, names: boolean): string {
   const said = first.replace(/[\s.,;:!?]+$/, "");
   return names && said.includes(": ") ? `${said}; and ${more} other problem${more === 1 ? "" : "s"}` : `${said} and ${more} more`;
+}
+
+// Several things said of one and the same: "ups is on battery" and "ups is
+// nearly empty" are "ups is on battery and nearly empty", as "ups is on battery
+// and 1 more" read as another UPS to whoever has one (#1419).
+function ofOne(about: string | undefined, said: string[]): string | undefined {
+  const opens = about && [`${about} is `, `${about} was `].find((o) => said.every((s) => s.startsWith(o)));
+  return opens ? `${opens}${said.map((s) => s.slice(opens.length)).join(" and ")}` : undefined;
 }
 
 // How many problems one message names before it counts the rest, and how
@@ -1337,6 +1359,9 @@ export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
     // How many there are, over their names alone, where the reading says how.
     const many = group.every((e) => e.type === "warning" && e.facts?.length) ? group[0].many?.(group.length) : undefined;
     const bare = (e: HealthEvent) => (many ? e.facts![0].label : e.detail.slice(lead.length, e.detail.length - tail.length));
+    const merged = { ...group[0], key: healthKey(group[0].integration, group[0].condition, ""), covers: group.map((e) => e.key) };
+    const one = group.every((e) => e.about === group[0].about) ? ofOne(group[0].about, group.map(bare)) : undefined;
+    if (one) return { ...merged, detail: lead + one + tail };
     const named = group.slice(0, MERGE_NAMED).map(bare);
     const rest = group.length - named.length;
     // The report (#534): each item a row when every one has one, else what
@@ -1352,9 +1377,7 @@ export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
           },
         ];
     return {
-      ...group[0],
-      key: healthKey(group[0].integration, group[0].condition, ""),
-      covers: group.map((e) => e.key),
+      ...merged,
       detail: (many ? `${many}: ` : lead) + [...named, ...(rest > 0 ? [`and ${rest} more`] : [])].join("; ") + tail,
       facts,
       headline: many ?? lead + headed(bare(group[0]), group.length - 1, group[0].condition === LITE_HEALTH_CONDITION) + tail,
@@ -1611,6 +1634,7 @@ export async function checkIntegrationAlerts(
             ...(ev.covers ? { covers: ev.covers } : {}),
             ...(ev.quiet ? { quiet: ev.quiet } : {}),
             ...(ev.as ? { as: ev.as } : {}),
+            ...(ev.about && (ev.headline ?? ev.detail).startsWith(ev.about) ? { named: true } : {}),
           },
           subject: {
             kind: "integration" as const,

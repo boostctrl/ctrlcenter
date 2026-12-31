@@ -1672,13 +1672,27 @@ describe("checkIntegrationAlerts, the other types", () => {
       expect(await said(4, { ups: { status: "OL CHRG LB", charge: 9 } })).toEqual([[undefined, "resolved: ups was on battery, though ups is nearly empty"]]);
       expect(await said(5, { ups: { status: "OL CHRG", charge: 40 } })).toEqual([[undefined, "resolved: ups was nearly empty"]]);
       // Both at once: how it is, once.
-      expect(await said(6, { ups: { status: "OB LB", charge: 5, left: 60 } })).toEqual([["On battery power", "ups is on battery; ups is nearly empty: 5% full, about 1 minute left"]]);
-      expect(await said(7, { ups: { status: "OL", charge: 100 } })).toEqual([[undefined, "resolved: ups was on battery; ups was nearly empty"]]);
+      expect(await said(6, { ups: { status: "OB LB", charge: 5, left: 60 } })).toEqual([["On battery power", "ups is on battery and nearly empty: 5% full, about 1 minute left"]]);
+      expect(await said(7, { ups: { status: "OL", charge: 100 } })).toEqual([[undefined, "resolved: ups was on battery and nearly empty"]]);
       expect(await said(8, { ups: { status: "OB", left: 4_800 } })).toEqual([["On battery power", "ups is on battery: about 1 hour 20 minutes left"]]);
       expect(await said(9, { ups: { status: "OL" } })).toHaveLength(1);
       expect(await said(10, { ups: { status: "OB", charge: 100, left: 3_600 } })).toEqual([["On battery power", "ups is on battery: 100% full, about 1 hour left"]]);
       expect(await said(11, { ups: { status: "OL" } })).toHaveLength(1);
       expect(await said(12, { ups: { status: "OB" } })).toEqual([["On battery power", "ups is on battery"]]);
+    });
+
+    // Its second try-out: "Ups is on battery and 1 more", of someone's only UPS,
+    // which the title of its clearing said too.
+    it("says both of one UPS in one sentence, under its name as it's written", async () => {
+      const { alertSheet } = await import("./alerts");
+      const heads = async (n: number, all: Record<string, Ups>) => {
+        await at(n, all);
+        return (await events()).map((e) => [alertSheet(e, { name: "PeaNUT", url: "" }).headline, e.facts]);
+      };
+      const low = { status: "OB LB", charge: 5, left: 200 };
+      expect(await heads(1, { ups: low, rack: { status: "OL" } })).toEqual([["ups is on battery and nearly empty: 5% full, about 3 minutes left", undefined]]);
+      expect(await heads(2, { ups: { status: "OL" }, rack: { status: "OL" } })).toEqual([["Resolved: ups was on battery and nearly empty", undefined]]);
+      expect(await heads(3, { ups: { status: "OB" }, rack: { status: "OL" } })).toEqual([["ups is on battery", undefined]]);
     });
 
     // Its try-out: "Resolved: 1 UPS was on battery: rack, and ups before it and

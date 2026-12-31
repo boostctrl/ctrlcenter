@@ -353,5 +353,14 @@ describe("pushoverReport", () => {
     const long = "TrueNAS: " + "a pool with a very long name is degraded; ".repeat(4).trim();
     const said = pushoverReport({ ...alert, sheet: { ...alert.sheet!, summary: long, facts: [] } }, ctx);
     expect(said).toBe(`🟠 <b>Warning</b>\n${long}\n\n<i>CtrlCenter · Home</i>`);
+    // But not where the list under it has every line of it (#1419: with three
+    // UPSes on battery it was all there twice).
+    const [one, two] = ["3 UPSes are on battery: rack (9% full, about 3 minutes left); office; attic", "rack is nearly empty: 9% full, about 3 minutes left"];
+    const listed = { ...alert, sheet: { ...alert.sheet!, summary: `PeaNUT: ${one}; ${two}`, facts: [{ label: "Problems", value: `${one}\n${two}` }] } };
+    expect(pushoverReport(listed, ctx)).toBe(`🟠 <b>Warning</b>\n\n<b>Problems:</b>\n${one}\n${two}\n\n<i>CtrlCenter · Home</i>`);
+    expect(pushoverReport(listed, { ...ctx, options: { facts: false } })).toContain(`${one}; ${two}`);
+    // Nor is what only the title had left out.
+    const other = { ...listed, sheet: { ...listed.sheet, facts: [{ label: "Problems", value: "Something else\nand another" }] } };
+    expect(pushoverReport(other, ctx)).toContain(`${one}; ${two}`);
   });
 });

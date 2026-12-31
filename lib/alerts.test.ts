@@ -1871,8 +1871,12 @@ describe("Quiet hours (#541)", () => {
     // Which channels it's for is still a warning's to say.
     expect(got().map(([host, body]) => [host, body.status])).toEqual([["phone.test", "warning"], ["phone.test", "cleared"]]);
     expect(pendingHeld()).toMatchObject([{ channel: "asleep", events: 2 }]);
-    // Its report says what it is.
-    expect(alertNotification({ ...cut, as: "On battery power" }, ups).sheet).toMatchObject({ event: "On battery power", level: "warning", headline: "Ups is on battery" });
+    // Its report says what it is, in the red of its priority: ntfy had a red
+    // circle by the title and an orange one under it. And in the UPS's own name.
+    const said = alertNotification({ ...cut, as: "On battery power", named: true }, ups);
+    expect(said).toMatchObject({ title: "🔴 PeaNUT: ups is on battery", sheet: { event: "On battery power", level: "error", headline: "ups is on battery" } });
+    expect(alertNotification({ ...cut, type: "cleared" }, ups)).toMatchObject({ title: "🟢 PeaNUT: ups is on battery", sheet: { level: "success" } });
+    expect(alertNotification({ ...cut, quiet: undefined }, ups)).toMatchObject({ title: "🟠 PeaNUT: ups is on battery", sheet: { level: "warning", headline: "Ups is on battery" } });
   });
 
   // And it came as quietly as any other warning, to be found in the morning.
