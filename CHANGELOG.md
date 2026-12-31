@@ -59,7 +59,7 @@ here.
 
 ### Changed
 
-- **API tokens read what the API page lists, and no more.** An app's push address stays on the site's own pages, and restoring a backup answers with what it left out. An integration whose id is `portainer` can be read too.
+- **API tokens read what the API page lists, and no more** (#1436). An app's push address stays on the site's own pages, and restoring a backup answers with what it left out. An integration whose id is `portainer` can be read too.
 - **Members can have what's coming up on Sonarr and Radarr as a list** (#1487), on a card an admin has opened to them: those who may see the same episodes and films on the calendar. A visitor gets the card's figures. An episode has its name there too.
 - **Every page starts in the same place** (#1426): Status, Weather, the calendar, Reading, Media, My account, Notifications and the Help share their margins and the size of their title, on a phone and on a wide screen.
 - **Some 800 more icons to pick from** (#1370): those the icon set has only as a PNG, such as Ghost, Code Server, Organizr and Wireshark. An app named after one gets it, in setup, an import and discovery too.
@@ -104,7 +104,7 @@ here.
 - **Integrations' *Problems* lists the red ones first** (#1539), the ones the status line counts, and says how many are only worth a look.
 - **A wall tablet keeps *Back to the wall screen* in sight** down a page (#1534), such as the day a calendar entry opened, where it went off the top.
 - **An app that's down leads to its status page from its tile** (#1535): press *Down* there for since when, and its past outages. The rest of the tile still opens the app.
-- **An import says what it brings back before you confirm**: the accounts, what changes in who sees what, and the services whose actions it turns on. Each import is in *Recent activity* on the Security page.
+- **An import says what it brings back before you confirm** (#1413): the accounts, what changes in who sees what, and the services whose actions it turns on. Each import is in *Recent activity* on the Security page.
 - **TrueNAS's tile says how much is free to whoever sees it** (#1484), as Unraid's does. Set to *Everyone*, it gave a visitor only the number of pools.
 
 ### Fixed
