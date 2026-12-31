@@ -12,11 +12,13 @@ import {
   upcomingEvents,
   type CalendarEvent,
 } from "./calendar";
+import { failureReason } from "./check-failure";
 import { readCapped } from "./fetch-body";
 import { fetchFollowing, REDIRECT_REFUSED, RedirectRefused } from "./outside-fetch";
 import { readAnswered, readFailed } from "./failure-log";
 import { log, hostOf, errorReason } from "./log";
 import { resolveSecret, withoutEnvSecrets } from "./secrets";
+import { COULDNT_CONNECT } from "./service-errors";
 import { globalSingleton } from "./singleton";
 import { swrCache } from "./swr-cache";
 
@@ -98,8 +100,7 @@ async function getIcs(
       return { text: null, error: "Not an iCalendar feed" };
     return { text, error: null };
   } catch (e) {
-    const aborted = e instanceof Error && e.name === "AbortError";
-    return { text: null, error: e instanceof RedirectRefused ? REDIRECT_REFUSED : aborted ? "Timed out" : "Couldn't connect", thrown: e };
+    return { text: null, error: e instanceof RedirectRefused ? REDIRECT_REFUSED : (failureReason(e) ?? COULDNT_CONNECT), thrown: e };
   }
 }
 

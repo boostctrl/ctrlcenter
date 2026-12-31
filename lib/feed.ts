@@ -1,10 +1,12 @@
 import { carriedAs, sendsSummaries, type Carried } from "./feed-excerpt";
+import { failureReason } from "./check-failure";
 import { readCapped } from "./fetch-body";
 import { fetchFollowing, REDIRECT_REFUSED, RedirectRefused } from "./outside-fetch";
 import { readAnswered, readFailed } from "./failure-log";
 import { hostOf } from "./log";
 import { READING_PER_FEED, readingKey } from "./reading";
 import { MAX_FEED_URLS } from "./schema";
+import { COULDNT_CONNECT } from "./service-errors";
 import { globalSingleton } from "./singleton";
 import { swrCache, type SwrEntry } from "./swr-cache";
 import { isVideoPage } from "./video-page";
@@ -939,9 +941,8 @@ async function requestFeed(
       lastModified: res.headers.get("last-modified") ?? undefined,
     });
   } catch (e) {
-    const aborted = e instanceof Error && e.name === "AbortError";
     readFailed("feed", target, e, target);
-    return { feed: null, error: e instanceof RedirectRefused ? REDIRECT_REFUSED : aborted ? "Timed out" : "Couldn't connect" };
+    return { feed: null, error: e instanceof RedirectRefused ? REDIRECT_REFUSED : (failureReason(e) ?? COULDNT_CONNECT) };
   }
 }
 

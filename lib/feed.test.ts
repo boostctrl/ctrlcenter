@@ -1112,6 +1112,16 @@ describe("a feed with no entries is read, and empty", () => {
 describe("probeFeed", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("says why it couldn't connect, as an app's check does", async () => {
+    const failed = (e: unknown) => (vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(e))), probeFeed("https://probe.test/feed.xml").then((r) => r.error));
+    const because = (code: string) => new TypeError("fetch failed", { cause: Object.assign(new Error("getaddrinfo at 10.0.0.9"), { code }) });
+    expect(await failed(because("ENOTFOUND"))).toBe("Name not found");
+    expect(await failed(because("DEPTH_ZERO_SELF_SIGNED_CERT"))).toBe("Certificate not trusted");
+    expect(await failed(new DOMException("This operation was aborted", "AbortError"))).toBe("Timed out");
+    // Never in the error's own words.
+    expect(await failed(because("ESOMETHING"))).toBe("Couldn't connect");
+  });
+
   it("says how many of a feed's stories open here (#1501)", async () => {
     const item = (n: number, body: string) => `<item><title>Story ${n}</title><link>https://probe.test/${n}</link>${body}</item>`;
     const whole = `<content:encoded><![CDATA[<p>${"Every word of it is here. ".repeat(200)}</p>]]></content:encoded>`;

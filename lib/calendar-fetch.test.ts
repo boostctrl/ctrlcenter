@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { fetchCalendarRange, readCalendar, readCalendarDetails } from "./calendar-fetch";
+import { fetchCalendarRange, probeCalendar, readCalendar, readCalendarDetails } from "./calendar-fetch";
 import { log } from "./log";
 
 const ICS = [
@@ -134,6 +134,16 @@ describe("readCalendarDetails (#839)", () => {
 // A calendar that's down, or hangs, was asked again on every page view,
 // twelve seconds each when it hung (#839, as a feed's #393).
 describe("a calendar that can't be read", () => {
+  it("says why it couldn't connect, as an app's check does", async () => {
+    const failed = (e: unknown) => (vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(e))), probeCalendar("https://cal.test/private.ics").then((r) => r.error));
+    const because = (code: string) => new TypeError("fetch failed", { cause: Object.assign(new Error("getaddrinfo at 10.0.0.9"), { code }) });
+    expect(await failed(because("ENOTFOUND"))).toBe("Name not found");
+    expect(await failed(because("DEPTH_ZERO_SELF_SIGNED_CERT"))).toBe("Certificate not trusted");
+    expect(await failed(new DOMException("This operation was aborted", "AbortError"))).toBe("Timed out");
+    // Never in the error's own words.
+    expect(await failed(because("ESOMETHING"))).toBe("Couldn't connect");
+  });
+
   it("isn't asked again for a minute", async () => {
     vi.useFakeTimers({ now: FROM, toFake: ["Date"] });
     try {
