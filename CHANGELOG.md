@@ -102,6 +102,7 @@ here.
 - **TrueNAS 25.10's page shows its disks' temperatures at a plain http address too** (#1444), where it had none.
 - **An image run as another user** (`user:` in Compose) no longer logs an error about its cache as the weather is first read (#1524).
 - **An open Portainer environment's containers keep up with the page** (#1445): one stopped elsewhere stayed "Up 2 hours", with its *Stop*, until the environment was opened again.
+- **Removing a group says what's shared with it and with others too**. With only that, it said nothing was shared.
 
 ### Security
 

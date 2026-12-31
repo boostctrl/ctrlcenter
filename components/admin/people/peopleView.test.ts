@@ -138,11 +138,13 @@ describe("groups and links", () => {
   });
 
   it("says what removing a group does", () => {
-    expect(groupRemovalEffects(group)).toBe("1 account leaves it. 1 item shared with this group alone becomes visible to admins only.");
+    expect(groupRemovalEffects(group)).toBe("1 account leaves it. 1 item shared with this group alone becomes visible to admins only. 2 items shared with others too stay with them.");
     expect(groupRemovalEffects({ ...group, members: ["a", "b"], only: 3 })).toBe(
       "2 accounts leave it. 3 items shared with this group alone become visible to admins only."
     );
-    expect(groupRemovalEffects({ ...group, members: [], only: 0 })).toBe("Nobody is in it and nothing is shared with it.");
+    // One board, shared with somebody else too: it said nothing was.
+    expect(groupRemovalEffects({ ...group, members: [], apps: 0, only: 0 })).toBe("1 item shared with others too stays with them.");
+    expect(groupRemovalEffects({ ...group, members: [], boards: 0, apps: 0, only: 0 })).toBe("Nobody is in it and nothing is shared with it.");
   });
 
   it("says how long a link has left", () => {
