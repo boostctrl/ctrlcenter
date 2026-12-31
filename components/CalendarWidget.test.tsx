@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import CalendarWidget from "./CalendarWidget";
 import AgendaList from "./AgendaList";
 import CalendarWeek from "./CalendarWeek";
@@ -191,6 +191,32 @@ describe("the card's list", () => {
   it("says nothing is upcoming when all it was sent is over", () => {
     render(<AgendaList entries={[timed("a", "Breakfast", "2026-12-22T08:00:00Z")]} sources={[own]} now={NOW} count={5} />);
     screen.getByText("No upcoming events.");
+  });
+});
+
+// #1535: Saturday's was told of only when it was among the next five things.
+describe("an announcement on the card's list", () => {
+  const five = ["Bins", "Dentist", "Choir", "Skating", "Dinner", "Library"].map((t, i) => timed(`a${i}`, t, `2026-12-2${3 + Math.floor(i / 2)}T1${i}:00:00Z`));
+  const notice = (id: string, title: string, start: string) => timed(id, title, start, { source: "notices" });
+  const titles = () => screen.getAllByRole("listitem").map((li) => li.querySelector("p")?.textContent);
+  const list = (entries: CalendarEntry[], count = 5) => render(<AgendaList entries={entries} sources={[own]} now={NOW} count={count} pageOpen />);
+
+  it("is there when it's in the coming week, with how many come before it", () => {
+    list([...five, notice("n", "Router swap", "2026-12-26T09:00:00Z")]);
+    expect(titles()).toEqual(["Bins", "Dentist", "Choir", "Skating", "Router swap"]);
+    expect(screen.getByRole("link", { name: "And 2 more in between." }).getAttribute("href")).toBe("/calendar?day=2026-12-25");
+  });
+
+  it("takes no place on a shorter list, from another, or when it's further off", () => {
+    list([...five, notice("n", "Router swap", "2026-12-26T09:00:00Z")], 2);
+    expect(titles()).toEqual(["Bins", "Dentist"]);
+    cleanup();
+    list([...five, notice("n", "Router swap", "2026-12-29T09:00:00Z")]);
+    expect(titles()).toEqual(["Bins", "Dentist", "Choir", "Skating", "Dinner"]);
+    expect(screen.queryByText(/in between/)).toBeNull();
+    cleanup();
+    list([...five.slice(0, 4), notice("m", "Guests", "2026-12-25T08:00:00Z"), notice("n", "Router swap", "2026-12-26T09:00:00Z")]);
+    expect(titles()).toEqual(["Bins", "Dentist", "Choir", "Skating", "Guests"]);
   });
 });
 

@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { useLocalePrefs } from "./PrefsProvider";
+import { dayKeyAt } from "@/lib/calendar";
 import { CARD_CALENDAR, aheadRows, dayHref, listPicks, rowWords, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
 import { SourceDot } from "./calendar/SourceDot";
 import { SiteLink } from "./SiteHref";
@@ -41,8 +42,8 @@ export default function AgendaList({
   const { timezone, timeFormat } = useLocalePrefs();
   const by = new Map(sources.map((s) => [s.id, s]));
   const ahead = aheadRows(entries, now, timezone);
-  const { rows, more, moreOf, moreFrom } = listPicks(ahead, columns ? 2 * count : count);
-  const unlisted = `And ${more} more ${moreOf} in between.`;
+  const { rows, more, moreOf, moreFrom } = listPicks(ahead, columns ? 2 * count : count, dayKeyAt(now, timezone));
+  const unlisted = `And ${more} more${moreOf && ` ${moreOf}`} in between.`;
   if (rows.length === 0) return <NothingUpcoming quiet={quiet} />;
   return (
     <>
@@ -94,7 +95,8 @@ export default function AgendaList({
           );
         })}
       </ul>
-      {/* Those passed over for the calendar's own: see listPicks. */}
+      {/* Those passed over for the calendar's own, or for an announcement: see
+          listPicks. */}
       {more > 0 && (
         <p className="mt-3 text-xs text-ink-60" suppressHydrationWarning>
           {pageOpen && moreFrom ? (

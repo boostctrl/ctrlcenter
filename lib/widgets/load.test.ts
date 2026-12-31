@@ -255,14 +255,20 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
     const shown = Object.fromEntries(widgets.map(({ id }) => [id, (props(nodes[id])?.entries as unknown[]).length]));
     expect(shown).toEqual({ month: 1, work: 0, family: 1, bins: 0 });
     // A busy one with no room for it leaves it to the next: it was on neither.
+    // One in the coming week has a place on the first, however busy (#1535).
     const busy = Array.from({ length: 6 }, (_, i) => ["BEGIN:VEVENT", `UID:b${i}`, `SUMMARY:Call ${i}`, `DTSTART:${at(0.1 + i / 100).replace(/[-:]|\.\d+/g, "")}`, "END:VEVENT"]).flat();
     const BUSY = "https://calendar.busy.test/basic.ics";
     await replaceWidgets([cal("busy", { url: BUSY }), cal("family")]);
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => new Response(["BEGIN:VCALENDAR", ...(String(input).startsWith(BUSY) ? busy : []), "END:VCALENDAR"].join("\r\n"))));
-    const again = stripSecrets(await readConfigInternal());
     const pair = ["busy", "family"].map((id) => ({ id, type: "calendar" as const, span: 12, hidden: false }));
-    const next = await loadHomeData({ settings: again.settings, instances: again.widgets, apps: [], bookmarks: [], groups: [], widgets: pair, isAdmin: false, access: asWho("visitor"), now: new Date() });
-    expect((props(next.nodes.family)?.entries as { title: string }[]).map((e) => e.title)).toEqual(["Router swap"]);
+    const onNext = async (from: number) => {
+      await updateSettings({ statusAnnouncements: [swap(from)] });
+      const again = stripSecrets(await readConfigInternal());
+      const next = await loadHomeData({ settings: again.settings, instances: again.widgets, apps: [], bookmarks: [], groups: [], widgets: pair, isAdmin: false, access: asWho("visitor"), now: new Date() });
+      return (props(next.nodes.family)?.entries as { title: string }[]).map((e) => e.title);
+    };
+    expect(await onNext(9)).toEqual(["Router swap"]);
+    expect(await onNext(2)).toEqual([]);
   });
 
   it("leaves out the kinds it isn't set to show, and itself when that leaves nothing", async () => {
@@ -333,6 +339,7 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
     expect(props((await load(true)).calendar)?.entries).toHaveLength(1);
     // Set to show something more, and with some of it to show, it has what the
     // other had no room for too.
+    await updateSettings({ statusAnnouncements: [swap(9)] });
     const busy = Array.from({ length: 6 }, (_, i) => ["BEGIN:VEVENT", `UID:n${i}`, `SUMMARY:Call ${i}`, `DTSTART:${at(0.1 + i / 100).replace(/[-:]|\.\d+/g, "")}`, "END:VEVENT"]).flat();
     const list = async (events: string[], url: string, dates = [{ label: "Trip", date: at(3).slice(0, 10) }]) => {
       await replaceWidgets([{ ...newInstance("calendar", "more"), sources: ["holidays", "notices", "countdowns"] }, { ...newInstance("calendar", "family"), url }, { ...newInstance("countdown", "dates"), items: dates }]);
@@ -343,7 +350,7 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
       const { nodes } = await loadHomeData({ settings: now.settings, instances: now.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: true, access: asWho("admin"), now: new Date() });
       return nodes.more === undefined ? null : (props(nodes.more)?.entries as { title: string }[]).map((e) => e.title);
     };
-    expect(await list(busy, "https://calendar.full.test/basic.ics")).toEqual(["Router swap", "Trip"]);
+    expect(await list(busy, "https://calendar.full.test/basic.ics")).toEqual(["Trip", "Router swap"]);
     expect(await list([], "https://calendar.free.test/basic.ics")).toEqual(["Trip"]);
     expect(await list(busy, "https://calendar.again.test/basic.ics", [])).toBeNull();
   });

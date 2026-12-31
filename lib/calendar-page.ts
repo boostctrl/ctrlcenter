@@ -414,29 +414,28 @@ export function dayPicks(entries: readonly CalendarEntry[], count: number): Cale
 }
 
 // The `count` a list shows of what's ahead, soonest first: the next ones,
-// with episodes and films at most half while there's enough else. `more` is
-// how many of those it passed over before the last it lists, to be said, with
-// what they are, and `moreFrom` the first one's day, where the page has them.
-export function listPicks(rows: readonly AheadRow[], count: number): { rows: AheadRow[]; more: number; moreOf: string; moreFrom?: string } {
+// with episodes and films at most half while there's enough else, and an
+// announcement in the seven days from `today` in place of the last, where the
+// list ends before it (#1535). `more` is how many it passed over before the
+// last it lists, to be said, with what they are where they're all episodes or
+// films, and `moreFrom` the first one's day, where the page has them.
+export function listPicks(rows: readonly AheadRow[], count: number, today: string): { rows: AheadRow[]; more: number; moreOf: string; moreFrom?: string } {
   const releases = rows.filter((r) => isRelease(r.entry));
   const others = rows.length - releases.length;
   let room = Math.max(Math.floor(count / 2), count - others);
-  const picked: AheadRow[] = [];
-  const passed: number[] = [];
-  let lastAt = 0;
+  const picked: number[] = [];
   rows.forEach((r, i) => {
-    if (picked.length >= count) return;
-    if (isRelease(r.entry) && room-- <= 0) passed.push(i);
-    else {
-      picked.push(r);
-      lastAt = i;
-    }
+    if (picked.length < count && !(isRelease(r.entry) && room-- <= 0)) picked.push(i);
   });
-  const between = passed.filter((i) => i < lastAt);
+  const isNotice = (i: number) => rows[i].entry.source === "notices";
+  const until = addDays(today, 6);
+  const notice = rows.findIndex((r, i) => isNotice(i) && r.iso <= until && !picked.includes(i));
+  if (notice >= 0 && count > 2 && !isNotice(picked[count - 1])) picked[count - 1] = notice;
+  const between = rows.map((_, i) => i).filter((i) => i < (picked.at(-1) ?? 0) && !picked.includes(i));
   const kinds = new Set(between.map((i) => rows[i].entry.source));
   const s = between.length === 1 ? "" : "s";
-  const moreOf = kinds.size > 1 ? "episodes and films" : kinds.has("movies") ? `film${s}` : `episode${s}`;
-  return { rows: picked, more: between.length, moreOf, moreFrom: rows[passed[0]]?.iso };
+  const moreOf = between.some((i) => !isRelease(rows[i].entry)) ? "" : kinds.size > 1 ? "episodes and films" : kinds.has("movies") ? `film${s}` : `episode${s}`;
+  return { rows: picked.map((i) => rows[i]), more: between.length, moreOf, moreFrom: rows[between[0]]?.iso };
 }
 
 // The seven days a wide card shows, from the reader's today: what each lists

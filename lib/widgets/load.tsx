@@ -166,7 +166,7 @@ function cardEntries(entries: CalendarEntry[], now: number, count: number): Cale
 // events isn't on the next calendar's card as well.
 const WIDE_SPAN = 16;
 function cardShows(entries: CalendarEntry[], sources: CalendarSource[], now: number, zone: string, count: number, span: number): CalendarEntry[] {
-  if (span < WIDE_SPAN) return listPicks(aheadRows(entries, now, zone), count).rows.map((r) => r.entry);
+  if (span < WIDE_SPAN) return listPicks(aheadRows(entries, now, zone), count, dayKeyAt(now, zone)).rows.map((r) => r.entry);
   const { days, later } = weekPicks(entries, sources, now, zone);
   return [...days.flatMap((d) => d.picks), ...later.map((r) => r.entry)];
 }

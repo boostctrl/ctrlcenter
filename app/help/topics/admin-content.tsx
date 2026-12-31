@@ -1163,7 +1163,8 @@ export function CalendarFeeds() {
         <P>
           A card about half the board&apos;s width is a list of what&apos;s
           next, episodes and films at most half of it while there&apos;s
-          enough else. From about two thirds it&apos;s the next seven days,
+          enough else, and an announcement for the coming week always on
+          it. From about two thirds it&apos;s the next seven days,
           in two rows or, on a wide screen, side by side: four things to a
           day, or more where a card you made taller has room, episodes and
           films the first left out, then the next three things after them.
