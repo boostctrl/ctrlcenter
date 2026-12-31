@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { BookmarkItem, Group, WidgetInstance } from "@/lib/schema";
+import type { Board, BookmarkItem, Group, WidgetInstance } from "@/lib/schema";
 import { findGroupByName, groupBookmarks, groupName } from "@/lib/groups";
 import { EmptyState } from "@/components/kit/states";
 import Icon from "@/components/Icon";
@@ -9,7 +9,7 @@ import { RenameButton, RenameField } from "@/components/InlineRename";
 import { focusWhereLost } from "@/components/focusWhereLost";
 import { buttonClasses } from "@/lib/buttons";
 import { withHttpScheme } from "@/lib/urls";
-import { DragGrip, MoveButtons, TextField, controlClasses } from "../ui";
+import { DragGrip, MoveButtons, NoCardChip, TextField, controlClasses } from "../ui";
 import { useReorder, dropIndicatorClass, reorder } from "../useReorder";
 import { useToast } from "../Toast";
 import { fetchWithReauth } from "../reauth";
@@ -23,6 +23,7 @@ import { withOwnIcon } from "../ownIcon";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
+import { useOnBoards } from "../editor/useOnBoards";
 import { AddressField, GroupField, VisibilityFields } from "../editor/fields";
 import { finds, visibilityOf, visibilitySummary } from "../editor/visibility";
 import type { Target } from "../editor/editorMachine";
@@ -43,6 +44,7 @@ export default function BookmarksManager({
   items,
   groupsState,
   widgets = [],
+  boards = [],
   initialEdit,
   initialAdd,
   initialFilter = "",
@@ -54,6 +56,8 @@ export default function BookmarksManager({
   groupsState: GroupsState;
   // For the groups' usage counts under Manage groups (#398).
   widgets?: WidgetInstance[];
+  // The boards those are on, for a bookmark none of them shows (#1521).
+  boards?: Board[];
   // The bookmark the address named (?edit=<id>).
   initialEdit?: string;
   // ?add= (#735): the editor of a new one opens.
@@ -67,6 +71,7 @@ export default function BookmarksManager({
   const [renamingGroup, setRenamingGroup] = useState<string | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
+  const placement = useOnBoards("bookmarks", { boards, widgets, groups });
 
   async function send(url: string, method: "PUT" | "POST", d: BookmarkDraft, keepalive?: boolean): Promise<BookmarkItem> {
     let res: Response;
@@ -121,7 +126,7 @@ export default function BookmarksManager({
       const saved = await send("/api/bookmarks", "POST", await withOwnIcon(d));
       setBookmarks((prev) => [...prev, saved]);
       setPinned(saved.id);
-      toast("Bookmark added");
+      placement.added("Bookmark added", saved, d.groupName.trim());
       return { id: saved.id };
     },
   });
@@ -339,7 +344,12 @@ export default function BookmarksManager({
               <>
                 <div className="grid gap-4 @[520px]:grid-cols-2">
                   <TextField label="Name" required value={draft.name} onChange={(e) => set({ ...draft, name: e.target.value })} />
-                  <GroupField groups={groups} value={draft.groupName} onChange={(name) => set({ ...draft, groupName: name })} />
+                  <GroupField
+                    groups={groups}
+                    value={draft.groupName}
+                    onChange={(name) => set({ ...draft, groupName: name })}
+                    note={draft.groupName.trim() ? placement.note(draft) : null}
+                  />
                 </div>
                 <AddressField
                   value={draft.url}
@@ -511,6 +521,7 @@ export default function BookmarksManager({
                 isSelected={bulk.isSelected}
                 onToggle={bulk.toggle}
                 onReorder={commitGroup}
+                noCard={placement.chip}
                 onOpen={open}
                 onDelete={handleDelete}
               />
@@ -556,6 +567,7 @@ function GroupRows({
   isSelected,
   onToggle,
   onReorder,
+  noCard,
   onOpen,
   onDelete,
 }: {
@@ -573,6 +585,8 @@ function GroupRows({
   isSelected: (id: string) => boolean;
   onToggle: (id: string) => void;
   onReorder: (groupId: string, next: BookmarkItem[]) => void;
+  // What a row says when no card shows its bookmark (#1521), or null.
+  noCard: (b: BookmarkItem) => string | null;
   onOpen: (target: Target, anchor?: Element | null) => void;
   onDelete: (id: string) => void;
 }) {
@@ -587,6 +601,7 @@ function GroupRows({
       {shown.map((bookmark) => {
         const index = all.indexOf(bookmark);
         if (bookmark.id === openId) return <div key={bookmark.id}>{editorNode}</div>;
+        const lone = noCard(bookmark);
         return (
           <div
             key={bookmark.id}
@@ -615,19 +630,22 @@ function GroupRows({
             <div className="relative flex min-w-0 flex-1 items-center gap-3 py-1">
               <Icon icon={bookmark.icon} name={bookmark.name} size={24} className="shrink-0" />
               <span className="min-w-0">
-                <span className="flex items-center gap-2 font-medium">
+                {/* Wraps, as an app's row does. */}
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
                   <button
                     type="button"
                     data-row-open
                     aria-label={selecting ? `Select ${bookmark.name}` : `Edit ${bookmark.name}`}
                     aria-pressed={selecting ? isSelected(bookmark.id) : undefined}
+                    aria-describedby={lone ? `no-card-${bookmark.id}` : undefined}
                     onClick={(e) =>
                       selecting ? onToggle(bookmark.id) : onOpen({ kind: "item", id: bookmark.id }, e.currentTarget.closest("[data-row]"))
                     }
-                    className="row-open min-w-0 truncate text-left font-medium"
+                    className="row-open max-w-full min-w-0 truncate text-left font-medium"
                   >
                     {bookmark.name}
                   </button>
+                  {lone && <NoCardChip id={`no-card-${bookmark.id}`} title={lone} />}
                   {flashId === bookmark.id && (
                     <span role="status" className="saved-tag shrink-0 text-xs font-semibold text-status-up">
                       Saved

@@ -161,6 +161,10 @@ export function Apps() {
             don&apos;t see) or show only them, so a board can have separate
             Media and Infra cards, or a{" "}
             <strong>Private Applications</strong> card visitors never see.
+            An app that none of your cards shows says so: as you add it, under
+            its <strong>Group</strong> and on its row, as{" "}
+            <em>No card shows it</em>. Give it a group that has a card, or add
+            a card for it. A bookmark does the same.
           </li>
           <li>
             <strong>Bookmarks</strong> are listed under their groups, and

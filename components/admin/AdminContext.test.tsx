@@ -21,7 +21,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 const { default: AdminShell } = await import("./AdminShell");
-const { useAdmin } = await import("./AdminContext");
+const { useAdmin, useFollow, useLeaveGuard } = await import("./AdminContext");
 const { useStoredSiteBar } = await import("../site-bar/stored");
 const { default: AppsPage } = await import("./pages/AppsPage");
 const { default: BookmarksPage } = await import("./pages/BookmarksPage");
@@ -353,5 +353,31 @@ describe("a settings page's cards (#670)", () => {
       expect(card.parentElement?.className).toContain("flex-col");
       expect(card.parentElement?.className).not.toContain("grid");
     }
+  });
+});
+
+// A message's button leads somewhere from code (#1521), with an editor open.
+describe("useFollow", () => {
+  it("asks the open editor first, as a link does", async () => {
+    const user = userEvent.setup();
+    const push = vi.spyOn(router, "push");
+    let lets = false;
+    const asked: string[] = [];
+    function Page() {
+      const follow = useFollow();
+      useLeaveGuard((href) => {
+        asked.push(href);
+        return lets;
+      });
+      return <button onClick={() => follow("/admin/boards")}>Go</button>;
+    }
+    admin().open(<Page />);
+    await user.click(screen.getByRole("button", { name: "Go" }));
+    expect(asked).toEqual(["/admin/boards"]);
+    expect(push).not.toHaveBeenCalled();
+    lets = true;
+    await user.click(screen.getByRole("button", { name: "Go" }));
+    expect(push).toHaveBeenCalledWith("/admin/boards");
+    push.mockRestore();
   });
 });

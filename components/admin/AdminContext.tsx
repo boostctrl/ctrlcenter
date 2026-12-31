@@ -126,6 +126,16 @@ export function useLeaveGuard(guard: LeaveGuard) {
   }, [leaveGuardRef]);
 }
 
+// Go to an address from code, as a link to it would: past the open editor's
+// leave guard, which saves or asks first.
+export function useFollow(): (href: string) => void {
+  const router = useRouter();
+  const { leaveGuardRef } = useAdmin();
+  return (href) => {
+    if (leaveGuardRef.current?.(href) ?? true) router.push(href);
+  };
+}
+
 // Each copy of what the layout read that has been on the page. Back into Admin
 // brings one of them again, out of Next's history and without a word to the
 // server: every form had the values from before the last edits, the page went

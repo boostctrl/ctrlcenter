@@ -23,7 +23,7 @@ import type { Target } from "../editor/editorMachine";
 import GroupsPanel from "./GroupsPanel";
 import PermissionsPanel, { Held } from "./PermissionsPanel";
 import { changeOf, comesTo, rebased, withChange, type SetsDraft, type SetsEdit } from "./permissionsView";
-import { useAdmin } from "../AdminContext";
+import { useAdmin, useFollow } from "../AdminContext";
 import WhatTheySeeSection, { seesSummary, useSeenSource } from "./WhatTheySee";
 import { replaceAddress } from "@/lib/replace-address";
 import {
@@ -99,12 +99,10 @@ export default function PeopleManager({
   const confirm = useConfirm();
   const router = useRouter();
   const seenSource = useSeenSource();
-  const { leaveGuardRef, adoptPermissions, readPermissions, draft: site } = useAdmin();
+  const { adoptPermissions, readPermissions, draft: site } = useAdmin();
   // View as from a row's menu (#786): away from the page as a link would
   // go, past the open editor's leave guard (#585).
-  const follow = (href: string) => {
-    if (leaveGuardRef.current?.(href) ?? true) router.push(href);
-  };
+  const follow = useFollow();
   const viewAs = (id: string) => {
     forgetViewAsFrom();
     follow(viewAsHref(id));

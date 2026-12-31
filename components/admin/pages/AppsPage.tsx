@@ -16,6 +16,7 @@ export default function AppsPage({ edit, section, add, filter }: { edit?: string
         // Members' notifications wait for the same checks as the channels'.
         confirmations={draft.alerts.enabled || draft.alerts.members.enabled ? draft.alerts.confirmations : null}
         widgets={draft.widgets}
+        boards={draft.boards}
         integrations={draft.integrations}
         permissions={permissions}
         initialEdit={edit}

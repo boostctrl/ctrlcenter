@@ -215,6 +215,13 @@ const applies = {
   attempts: (d: AppDraft) => d.checkType !== "push",
 };
 
+// The tags typed, one by one.
+export const tagsOf = (d: Pick<AppDraft, "tags">): string[] =>
+  d.tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+
 // What is sent to store the draft. Only the fields the chosen check method
 // uses go; the others are cleared, so switching method doesn't leave a stale
 // keyword or status list applying. Optional numbers go as numbers when
@@ -222,15 +229,11 @@ const applies = {
 // default (an omitted field would keep the stored value).
 export function appPayload(d: AppDraft, editing: boolean) {
   const optional = (v: string, on = true) => (on && v.trim() ? Number(v) : editing ? null : undefined);
-  const tags = d.tags
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
   return {
     name: d.name.trim(),
     subtitle: d.subtitle.trim(),
     groupName: d.groupName.trim(),
-    tags,
+    tags: tagsOf(d),
     url: withHttpScheme(d.url),
     icon: d.icon.trim(),
     private: d.private,

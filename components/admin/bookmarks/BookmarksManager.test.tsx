@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { bookmarkItemSchema, type BookmarkItem, type Group } from "@/lib/schema";
+import { bookmarkItemSchema, boardSchema, widgetInstanceSchema, type BookmarkItem, type Board, type Group, type WidgetInstance } from "@/lib/schema";
 import { ToastProvider } from "../Toast";
 import { ConfirmProvider } from "../Confirm";
 import { useItems } from "../useAdminData";
@@ -15,7 +15,8 @@ vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
 }));
-vi.mock("../AdminContext", () => ({ useLeaveGuard: () => {} }));
+const followed: string[] = [];
+vi.mock("../AdminContext", () => ({ useLeaveGuard: () => {}, useFollow: () => (href: string) => void followed.push(href) }));
 
 const { default: BookmarksManager } = await import("./BookmarksManager");
 
@@ -28,12 +29,13 @@ const mark = (id: string, name: string, group: string): BookmarkItem =>
   bookmarkItemSchema.parse({ id, name, group, url: `https://${id}.example.com` });
 const START = [mark("amz", "Amazon", "g_shop"), mark("ebay", "eBay", "g_shop"), mark("bbc", "BBC", "g_news")];
 
-function Harness({ start = START, filter }: { start?: BookmarkItem[]; filter?: string }) {
+type Props = { start?: BookmarkItem[]; filter?: string; boards?: Board[]; widgets?: WidgetInstance[] };
+function Harness({ start = START, filter, boards, widgets }: Props) {
   const items = useItems([], start);
   const groupsState = useGroups(GROUPS);
-  return <BookmarksManager items={items} groupsState={groupsState} initialFilter={filter} />;
+  return <BookmarksManager items={items} groupsState={groupsState} initialFilter={filter} boards={boards} widgets={widgets} />;
 }
-const mount = (props: { start?: BookmarkItem[]; filter?: string } = {}) =>
+const mount = (props: Props = {}) =>
   render(
     <ToastProvider>
       <ConfirmProvider>
@@ -301,5 +303,29 @@ describe("Bookmarks: Select mode (#594)", () => {
     await user.keyboard("News{Enter}");
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Merge" }));
     await focused("Rename group News");
+  });
+});
+
+// As an app's (#1521).
+describe("Bookmarks: one no card shows", () => {
+  const shopping = widgetInstanceSchema.parse({ id: "shop", type: "bookmarks", filter: { group: "g_shop" } });
+  const home = boardSchema.parse({ id: "home", layout: { sections: [{ widget: "shop" }] } });
+
+  it("says so as it's added, by its group in the editor and on its row", async () => {
+    const user = userEvent.setup();
+    mount({ boards: [home], widgets: [shopping] });
+    expect(screen.getAllByText("No card shows it").map((c) => c.closest<HTMLElement>("[data-row]")?.dataset.row)).toEqual(["bbc"]);
+    await user.click(screen.getByRole("button", { name: "New bookmark" }));
+    const editor = screen.getByRole("region", { name: "New bookmark" });
+    // Nothing to say of a group that's still to be chosen.
+    expect(within(editor).queryByText(/^On no board/)).toBeNull();
+    await user.type(within(editor).getByRole("textbox", { name: "Name" }), "Reuters");
+    await user.type(within(editor).getByRole("textbox", { name: "URL" }), "https://example.com");
+    await user.selectOptions(within(editor).getByLabelText("Group"), "News");
+    within(editor).getByText("On no board: no card shows the group News.");
+    await user.click(within(editor).getByRole("button", { name: "Add bookmark" }));
+    const toast = (await screen.findByText("Bookmark added, on no board: no card shows the group News")).closest<HTMLElement>("div")!;
+    await user.click(within(toast).getByRole("button", { name: "Boards & widgets" }));
+    expect(followed).toEqual(["/admin/boards"]);
   });
 });

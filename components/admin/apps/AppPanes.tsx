@@ -90,11 +90,13 @@ export function AppDetails({
   set,
   groups,
   tags,
+  groupNote,
 }: Omit<PaneProps, "set"> & {
   // By a function of the latest draft too: an icon's name comes back late.
   set: (next: AppDraft | ((prev: AppDraft) => AppDraft), how?: { typing?: boolean }) => void;
   groups: Group[];
   tags: string[];
+  groupNote: ReactNode;
 }) {
   return (
     <>
@@ -128,6 +130,7 @@ export function AppDetails({
           value={d.groupName}
           onChange={(groupName) => set({ ...d, groupName })}
           hint="An apps widget can show one group."
+          note={groupNote}
         />
         <TextField
           label="Tags"

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { appItemSchema, integrationSchema, type AppItem, type Integration } from "@/lib/schema";
+import { appItemSchema, boardSchema, integrationSchema, widgetInstanceSchema, type AppItem, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
 import { ToastProvider } from "../Toast";
 import { ConfirmProvider } from "../Confirm";
 import { useItems } from "../useAdminData";
@@ -19,7 +19,9 @@ vi.mock("next/navigation", async (original) => ({
 }));
 // The page asks the admin frame to hold a link while an editor has work in
 // it; on its own there is no frame.
-vi.mock("../AdminContext", () => ({ useLeaveGuard: () => {} }));
+// Where a message's button leads, which there is the router's to follow.
+const followed: string[] = [];
+vi.mock("../AdminContext", () => ({ useLeaveGuard: () => {}, useFollow: () => (href: string) => void followed.push(href) }));
 
 const { default: AppsManager } = await import("./AppsManager");
 
@@ -40,6 +42,8 @@ let checked: object[] = [];
 // them.
 let groupsThere: { id: string; name: string }[] = [];
 let checksOn = false;
+// The boards and their cards, for an app that's on none (#1521).
+let site: { boards: Board[]; widgets: WidgetInstance[] } = { boards: [], widgets: [] };
 function Harness({ apps, edit, section, add, checks = checksOn }: { apps: AppItem[]; edit?: string; section?: string; add?: string; checks?: boolean }) {
   const items = useItems(apps, []);
   const groupsState = useGroups(groupsThere);
@@ -51,6 +55,7 @@ function Harness({ apps, edit, section, add, checks = checksOn }: { apps: AppIte
       statusInterval={5}
       confirmations={2}
       integrations={integrations}
+      {...site}
       initialEdit={edit}
       initialSection={section}
       initialAdd={add}
@@ -1330,5 +1335,126 @@ describe("Apps: the figures on its card", () => {
     await waitFor(() => expect(last()).toMatchObject({ integration: "pve", figures: ["guests", "nodes", "cpu", "response"] }));
     await user.selectOptions(within(editor).getByLabelText("Integration"), "sonarr");
     await waitFor(() => expect(last()).toMatchObject({ integration: "sonarr", figures: ["imported", "upcoming", "grabbed", "response"] }));
+  });
+});
+
+// #1521: "Application added", and it was on no board.
+describe("Apps: one no card shows", () => {
+  const cardsFor = (...groups: string[]) => {
+    const widgets = groups.map((group) => widgetInstanceSchema.parse({ id: `apps-${group || "all"}`, type: "apps", filter: { group } }));
+    site = { boards: [boardSchema.parse({ id: "home", layout: { sections: widgets.map((w) => ({ widget: w.id })) } })], widgets };
+  };
+  beforeEach(() => {
+    followed.length = 0;
+    groupsThere = [
+      { id: "media", name: "Media" },
+      { id: "lab", name: "Lab" },
+    ];
+    cardsFor("media");
+    respond = (url, _method, body) => {
+      const group = groupsThere.find((g) => g.name === body.groupName)?.id ?? (body.groupName as string);
+      return Response.json(stored(url === "/api/apps" ? "new1" : url.split("/").pop()!, { ...body, group }));
+    };
+  });
+  afterEach(() => {
+    groupsThere = [];
+    site = { boards: [], widgets: [] };
+  });
+
+  const start = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: "New app" }));
+    const editor = editorOf("New app");
+    await user.type(within(editor).getByLabelText("Name"), "Grocy");
+    await user.type(within(editor).getByLabelText(/^URL/), "https://grocy.example.com");
+    return editor;
+  };
+  const toastOf = async (words: string) => (await screen.findByText(words)).closest<HTMLElement>("div")!;
+
+  it("says so as it's added, with a button to its group", async () => {
+    const user = userEvent.setup();
+    mount([]);
+    await user.click(within(await start(user)).getByRole("button", { name: "Add app" }));
+    const toast = await toastOf("Application added, on no board: no card shows apps in no group");
+    await user.click(within(toast).getByRole("button", { name: "Choose a group" }));
+    expect(followed).toEqual(["/admin/apps?edit=new1&section=details&field=group"]);
+  });
+
+  it("leads to Boards & widgets where another group isn't what it needs", async () => {
+    const user = userEvent.setup();
+    mount([]);
+    const editor = await start(user);
+    await user.selectOptions(within(editor).getByLabelText("Group"), "Lab");
+    await user.click(within(editor).getByRole("button", { name: "Add app" }));
+    const toast = await toastOf("Application added, on no board: no card shows the group Lab");
+    await user.click(within(toast).getByRole("button", { name: "Boards & widgets" }));
+    expect(followed).toEqual(["/admin/boards"]);
+  });
+
+  it("only says it's added when a card shows it", async () => {
+    const user = userEvent.setup();
+    mount([]);
+    const editor = await start(user);
+    await user.selectOptions(within(editor).getByLabelText("Group"), "Media");
+    await user.click(within(editor).getByRole("button", { name: "Add app" }));
+    expect(within(await toastOf("Application added")).queryByRole("button")).toBeNull();
+    expect(screen.queryByText("No card shows it")).toBeNull();
+  });
+
+  // There from the start: coming with the first letter of its address, it was
+  // read out over the typing.
+  it("says it in a new app's editor before anything's typed", async () => {
+    const user = userEvent.setup();
+    mount([]);
+    await user.click(screen.getByRole("button", { name: "New app" }));
+    within(editorOf("New app")).getByText("On no board: no card shows apps in no group.");
+  });
+
+  // The message goes by itself.
+  it("keeps it by the group in the editor, for as long as it's so", async () => {
+    const user = userEvent.setup();
+    mount([app({ id: "plex", name: "Plex", group: "media" })]);
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    const editor = editorOf("Edit Plex");
+    const group = within(editor).getByLabelText("Group");
+    const note = () => within(editor).queryByText(/^On no board/)?.closest("[role=status]");
+    expect(note()).toBeUndefined();
+    await user.selectOptions(group, "Lab");
+    expect(note()?.textContent).toBe("On no board: no card shows the group Lab. Add one under Boards & widgets.");
+    within(editor).getByRole("link", { name: "Boards & widgets" });
+    // Told on the field itself too.
+    expect(group.getAttribute("aria-describedby")?.split(" ")).toContain(note()?.id);
+    await user.selectOptions(group, "None");
+    expect(note()?.textContent).toBe("On no board: no card shows apps in no group. Choose a group that has one, or add a card under Boards & widgets.");
+    // A group of its own, which no card can be for yet.
+    await user.selectOptions(group, "New group…");
+    await user.type(within(editor).getByLabelText("New group's name"), "Kitchen{Enter}");
+    expect(note()?.textContent).toContain("no card shows the group Kitchen");
+    await user.selectOptions(group, "Media");
+    expect(note()).toBeUndefined();
+  });
+
+  it("says it on the row, to a screen reader as well", () => {
+    mount([app({ id: "plex", name: "Plex", group: "media" }), nas, app({ id: "ping", name: "Router", onBoards: false })]);
+    const chip = within(rowOf("NAS")).getByText("No card shows it");
+    expect(chip.title).toBe("On no board: no card shows apps in no group");
+    expect(screen.getByRole("button", { name: "Edit NAS" }).getAttribute("aria-describedby")).toBe(chip.id);
+    // One has a card, and the other is off the boards by choice.
+    for (const name of ["Plex", "Router"]) {
+      expect(within(rowOf(name)).queryByText("No card shows it")).toBeNull();
+      expect(screen.getByRole("button", { name: `Edit ${name}` }).hasAttribute("aria-describedby")).toBe(false);
+    }
+  });
+
+  it("doesn't mark every row where no board has an Applications card", () => {
+    cardsFor();
+    mount([nas]);
+    expect(screen.queryByText("No card shows it")).toBeNull();
+  });
+
+  it("says nothing of one that's off the boards by choice", async () => {
+    const user = userEvent.setup();
+    mount([app({ id: "ping", name: "Router", onBoards: false })]);
+    await user.click(screen.getByRole("button", { name: "Edit Router" }));
+    expect(within(editorOf("Edit Router")).queryByText(/^On no board/)).toBeNull();
   });
 });

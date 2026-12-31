@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { Group } from "@/lib/schema";
 import AudiencePicker from "../AudiencePicker";
 import { visibilityLevel, withLevel, type Visibility } from "./visibility";
@@ -21,6 +21,7 @@ export function GroupField({
   groups,
   optional = false,
   hint,
+  note,
 }: {
   value: string;
   onChange: (name: string) => void;
@@ -28,6 +29,8 @@ export function GroupField({
   // Whether "None" is offered (an app needn't be in a group; a bookmark is).
   optional?: boolean;
   hint?: string;
+  // What the group chosen means for it (#1521), said as it changes.
+  note?: ReactNode;
 }) {
   const id = useId();
   const known = groups.some((g) => g.name === value);
@@ -47,6 +50,8 @@ export function GroupField({
       </label>
       <select
         id={id}
+        data-field="group"
+        aria-describedby={[hint && `${id}-hint`, note && `${id}-note`].filter(Boolean).join(" ") || undefined}
         className={controlClasses}
         value={showNew ? NEW_GROUP : value}
         onChange={(e) => {
@@ -86,7 +91,10 @@ export function GroupField({
           }}
         />
       )}
-      {hint && <Hint>{hint}</Hint>}
+      {hint && <Hint id={`${id}-hint`}>{hint}</Hint>}
+      <div id={`${id}-note`} role="status" className="empty:-mt-1.5">
+        {note}
+      </div>
     </div>
   );
 }

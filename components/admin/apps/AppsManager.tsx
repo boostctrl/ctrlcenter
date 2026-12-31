@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { onABoard, type AppItem, type Group, type Integration, type WidgetInstance } from "@/lib/schema";
+import { onABoard, type AppItem, type Board, type Group, type Integration, type WidgetInstance } from "@/lib/schema";
 import type { ResolvedSets } from "@/lib/permissions";
 import { tileChoices } from "@/lib/services/ids";
 import { checkSignature, tookWords } from "@/lib/status";
@@ -11,7 +11,7 @@ import Icon from "@/components/Icon";
 import { StateDot } from "@/components/StatusTimeline";
 import { buttonClasses } from "@/lib/buttons";
 import { allTags, groupName } from "@/lib/groups";
-import { DragGrip, OffBoardsChip, RowChip, ToggleRow, UnmonitoredChip, controlClasses } from "../ui";
+import { DragGrip, NoCardChip, OffBoardsChip, RowChip, ToggleRow, UnmonitoredChip, controlClasses } from "../ui";
 import { useReorder, dropIndicatorClass, reorder } from "../useReorder";
 import { useToast } from "../Toast";
 import { fetchWithReauth } from "../reauth";
@@ -24,6 +24,7 @@ import type { ItemsState } from "../useAdminData";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
+import { useOnBoards } from "../editor/useOnBoards";
 import { useLiveAppStatuses } from "./useAppStatuses";
 import { BulkBar, useBulkSelect } from "../bulk";
 import { VisibilityFields } from "../editor/fields";
@@ -31,7 +32,7 @@ import { finds, visibilityOf, visibilitySummary } from "../editor/visibility";
 import type { Target } from "../editor/editorMachine";
 import { AppDetails, AppMonitoring, AppWake } from "./AppPanes";
 import AppFiguresPane from "./AppFiguresPane";
-import { BLANK_APP, appPayload, appSummaries, draftOfApp, draftOfFound, isBare, stateWord, validateApp, whereabouts, type AppDraft } from "./appDraft";
+import { BLANK_APP, appPayload, appSummaries, draftOfApp, draftOfFound, isBare, stateWord, tagsOf, validateApp, whereabouts, type AppDraft } from "./appDraft";
 import FoundCard from "./FoundCard";
 import { useRovingFocus } from "@/components/useRovingFocus";
 import { isAdded, type FoundService } from "@/lib/discovery";
@@ -56,6 +57,7 @@ export default function AppsManager({
   statusInterval,
   confirmations,
   widgets = [],
+  boards = [],
   integrations = [],
   permissions,
   initialEdit,
@@ -74,6 +76,8 @@ export default function AppsManager({
   confirmations: number | null;
   // For the groups' usage counts under Manage groups (#398).
   widgets?: WidgetInstance[];
+  // The boards those are on, for an app none of them shows (#1521).
+  boards?: Board[];
   // The integrations set up, so the services found aren't offered one twice
   // (#543).
   integrations?: Integration[];
@@ -94,6 +98,7 @@ export default function AppsManager({
   const { groups, setGroups, refresh: refreshGroups } = groupsState;
   const toast = useToast();
   const confirm = useConfirm();
+  const placement = useOnBoards("apps", { boards, widgets, groups });
 
   // Each app's live state, for its row and its editor.
   const { statuses, loaded: statusesLoaded, recheck } = useLiveAppStatuses(statusChecksEnabled, apps.some((a) => a.monitor && a.checkType === "push"));
@@ -162,10 +167,10 @@ export default function AppsManager({
       if (saved.checkType === "push") {
         // Its editor stays open on the app as stored, so the push URL the
         // server just minted is there to copy (#294).
-        toast("Application added. Copy its push URL for your job to call");
+        placement.added("Application added", saved, d.groupName.trim(), "Copy its push URL for your job to call");
         return { id: saved.id, reopen: { section: "monitoring", draft: { ...d, iconChosen: true } } };
       }
-      toast("Application added");
+      placement.added("Application added", saved, d.groupName.trim());
       return { id: saved.id };
     },
   });
@@ -184,10 +189,11 @@ export default function AppsManager({
   // A service found on a server (#542), added as it was found.
   async function addFound(f: FoundService) {
     try {
-      const saved = await send("/api/apps", "POST", draftOfFound(f));
+      const d = draftOfFound(f);
+      const saved = await send("/api/apps", "POST", d);
       setApps((prev) => [...prev, saved]);
       setPinned(saved.id);
-      toast(`Added ${saved.name}`);
+      placement.added(`Added ${saved.name}`, saved, d.groupName.trim());
     } catch (e) {
       toast(`Couldn't add ${f.name}: ${e instanceof Error ? e.message : "the server turned it down."}`, "error");
       throw e;
@@ -357,7 +363,15 @@ export default function AppsManager({
             id: "details",
             label: "Details",
             summary: appSummaries(draft, statusChecksEnabled, undefined).details,
-            content: <AppDetails d={draft} set={set} groups={groups} tags={allTags(apps)} />,
+            content: (
+              <AppDetails
+                d={draft}
+                set={set}
+                groups={groups}
+                tags={allTags(apps)}
+                groupNote={placement.note({ ...draft, tags: tagsOf(draft), onBoards: draft.onBoards && !isBare(draft) })}
+              />
+            ),
           },
           {
             id: "visibility",
@@ -578,6 +592,7 @@ export default function AppsManager({
           if (app.id === openId) return <div key={app.id}>{editorNode}</div>;
           const status = statuses.get(app.id);
           const group = app.group ? groups.find((g) => g.id === app.group) : undefined;
+          const noCard = placement.chip(app);
           return (
             <div
               key={app.id}
@@ -622,6 +637,7 @@ export default function AppsManager({
                       data-row-open
                       aria-label={selecting ? `Select ${app.name}` : `Edit ${app.name}`}
                       aria-pressed={selecting ? bulk.isSelected(app.id) : undefined}
+                      aria-describedby={noCard ? `no-card-${app.id}` : undefined}
                       onClick={(e) =>
                         selecting ? bulk.toggle(app.id) : open({ kind: "item", id: app.id }, e.currentTarget.closest("[data-row]"))
                       }
@@ -643,6 +659,7 @@ export default function AppsManager({
                       </span>
                     )}
                     {!onABoard(app) && <OffBoardsChip />}
+                    {noCard && <NoCardChip id={`no-card-${app.id}`} title={noCard} />}
                     {editor.flashId === app.id && (
                       <span role="status" className="saved-tag shrink-0 text-xs font-semibold text-status-up">
                         Saved

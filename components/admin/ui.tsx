@@ -844,6 +844,16 @@ export function OffBoardsChip() {
   );
 }
 
+// One that no card shows (#1521), by its group or how the cards are set.
+// `title` says which; `id` ties it to the row's button.
+export function NoCardChip({ id, title }: { id: string; title: string }) {
+  return (
+    <span id={id} className={CHIP_CLASS} title={title}>
+      No card shows it
+    </span>
+  );
+}
+
 // The ⠿ handle that starts a drag-reorder; spread a useReorder `grip(index)`
 // onto it. MoveButtons' mouse-only sibling: hidden below sm, where touch rules
 // and the buttons are the reorder path. One component so the three reorderable

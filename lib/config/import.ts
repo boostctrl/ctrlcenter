@@ -25,6 +25,8 @@ import { newPushToken } from "../push";
 import { mutate } from "./store";
 import { resolveGroupName } from "./groups";
 import { slugId } from "../slug";
+import { findGroupByName } from "../groups";
+import { showsGroup } from "../on-boards";
 import { cardGroups } from "../import/types";
 import { withPushToken, type AppInput, type BookmarkInput } from "./items";
 
@@ -256,12 +258,7 @@ function layOutByGroup(config: Config, groupNames: string[]): LayoutResult {
 export function homeShowsGroup(config: Config, groupName: string): boolean {
   const board = config.boards[0];
   if (!board) return true;
-  const group = config.groups.find((g) => g.name.trim().toLowerCase() === groupName.trim().toLowerCase())?.id;
-  const byId = new Map(config.widgets.map((w) => [w.id, w]));
-  return board.layout.sections.some((row) => {
-    const w = byId.get(row.widget);
-    return !row.hidden && w?.type === "apps" && !w.filter.tag && w.filter.private !== "only" && (!w.filter.group || (!!group && w.filter.group === group));
-  });
+  return showsGroup(findGroupByName(config.groups, groupName)?.id ?? "", { boards: [board], widgets: config.widgets });
 }
 
 // An Applications card for one group at the end of the home board (#756),
