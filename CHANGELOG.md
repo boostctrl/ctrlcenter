@@ -179,6 +179,7 @@ here.
 - **Too many attempts says how long to wait**, wherever a password or a code is asked for, where *Try again later* said nothing of when. The welcome says when the password you were given is wrong.
 - **Security channels hear that two-factor was turned on**, as the Security page says they do. Turned off by an admin for somebody else, it's their name that's given.
 - **A session that ended is asked about on *My account* too**: changing your display name or your notifications said *Unauthorized*, with no way to sign in. The code comes after the password there, with the cursor in its field.
+- **A paused monitor from Uptime Kuma** no longer comes in with a note on how often it's checked, beside the one that it isn't.
 
 ### Security
 

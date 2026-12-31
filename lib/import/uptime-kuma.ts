@@ -183,15 +183,18 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
   const most = push ? PUSH_MAX_MINUTES : CHECK_MAX_MINUTES;
   const checked = push ? "expected" : "checked";
   const held = push && !!minutes && minutes > WEEKLY_MINUTES;
+  // How often it's checked is nothing to say of one that isn't: "every minute"
+  // stood beside "isn't checked here either" (#1402).
+  const runs = m.active !== 0 && m.active !== false;
   if (held) {
     notes.push(`Uptime Kuma expected it every ${Math.round(minutes / DAY_MINUTES)} days; CtrlCenter waits a week at most, so it would read as down between runs.`);
   } else if (push && minutes && minutes > most) {
     notes.push("Uptime Kuma waited a little over a week for it; CtrlCenter waits a week at most, and a minute more.");
-  } else if (minutes && minutes > most) {
+  } else if (runs && minutes && minutes > most) {
     notes.push(`Uptime Kuma checked it every ${minutes} minutes; CtrlCenter checks at least hourly, so it's every ${CHECK_MAX_MINUTES}.`);
   }
   // Rounded to a minute as a long one is cut, and said as that is (#874).
-  if (interval && interval > 0 && interval % 60 !== 0 && (!minutes || minutes <= most)) {
+  if (runs && interval && interval > 0 && interval % 60 !== 0 && (!minutes || minutes <= most)) {
     const every = Math.max(1, Math.min(most, Math.round(interval / 60)));
     notes.push(
       `Uptime Kuma ${checked} it every ${interval < 120 ? `${interval} seconds` : `${Math.floor(interval / 60)} min ${interval % 60} s`}; CtrlCenter counts in minutes, so it's every ${every === 1 ? "minute" : `${every} min`}.`
@@ -203,7 +206,7 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
     notes.push(`Uptime Kuma waited ${retries === 1 ? "once more" : `${retries} more times`} before calling it down; CtrlCenter does after one missed run.`);
   } else if (retries !== null && retries > 5) notes.push(`Uptime Kuma retried it ${retries} times; CtrlCenter retries 5 at most.`);
   const check: ImportCheck = {
-    monitor: m.active !== 0 && m.active !== false,
+    monitor: runs,
     checkType,
     ...extra,
     ...(interval ? { interval: clamp(Math.round(interval / 60), 1, most) } : {}),

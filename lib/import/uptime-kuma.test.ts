@@ -337,6 +337,15 @@ describe("Uptime Kuma's push monitors", () => {
     );
   });
 
+  it("say nothing of how often while paused, and keep it for when they aren't", () => {
+    const [paused, on] = [0, 1].map(
+      (active) =>
+        readImport([{ name: "kuma.json", text: JSON.stringify({ version: "1.23.16", notificationList: [], monitorList: [{ id: 1, name: "Printer", type: "http", url: "http://printer.lan", interval: 20, active }] }) }], { icons }, nothing).apps[0]
+    );
+    expect(paused).toMatchObject({ note: "It was paused in Uptime Kuma, and isn't checked here either.", check: { monitor: false, interval: 1 } });
+    expect(on.note).toMatch(/every 20 seconds.*every minute/);
+  });
+
   it("come in weekly with a little slack in Kuma, and say nothing of an address while paused", () => {
     const weekly = (extra: object) =>
       readImport([{ name: "kuma.json", text: JSON.stringify({ version: "1.23.16", notificationList: [], monitorList: [{ id: 1, name: "Offsite", type: "push", interval: 608_400, active: 1, ...extra }] }) }], { icons }, nothing);
