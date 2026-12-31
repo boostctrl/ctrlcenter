@@ -242,7 +242,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           feeds — news sites, blogs, release notes — merged into a single list,
           newest-first. Add feed URLs in the card&apos;s settings on{" "}
           <strong>Admin → Boards &amp; widgets</strong> (the{" "}
-          <strong>Test feed</strong> button confirms each is readable, and
+          <strong>Test feed</strong> button confirms each is readable and says
+          whether its stories open here, in Reading, or on their own site, and
           if you paste a site&apos;s home page it offers to fill in the
           feed it links to), pick how many entries to show, then show the
           card from the home-page layout editor. Add several cards for

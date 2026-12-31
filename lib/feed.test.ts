@@ -9,6 +9,7 @@ import {
   MAX_TEXT_BYTES,
   mergeFeeds,
   parseFeed,
+  probeFeed,
   parseJsonFeed,
   readJsonFeed,
   readXmlFeed,
@@ -1108,6 +1109,22 @@ describe("a feed with no entries is read, and empty", () => {
 
 // #883: on the ambient view a single feed's headlines said how old they
 // were and not where they were from.
+describe("probeFeed", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says how many of a feed's stories open here (#1501)", async () => {
+    const item = (n: number, body: string) => `<item><title>Story ${n}</title><link>https://probe.test/${n}</link>${body}</item>`;
+    const whole = `<content:encoded><![CDATA[<p>${"Every word of it is here. ".repeat(200)}</p>]]></content:encoded>`;
+    const rss = (...items: string[]) => `<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Probe</title>${items.join("")}</channel></rss>`;
+    const probe = async (xml: string) => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(xml)));
+      return probeFeed("https://probe.test/feed.xml");
+    };
+    expect(await probe(rss(item(1, whole), item(2, whole), item(3, "")))).toEqual({ ok: true, count: 3, title: "Probe", stories: { here: 2, of: 3 } });
+    expect(await probe(rss(item(1, "<description>Two sentences. Read more</description>")))).toMatchObject({ count: 1, stories: { here: 0, of: 1 } });
+  });
+});
+
 describe("fetchFeeds naming each item's feed", () => {
   afterEach(() => vi.unstubAllGlobals());
 

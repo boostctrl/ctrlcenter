@@ -6,10 +6,19 @@ import TestConnectionButton from "./TestConnectionButton";
 type Result = {
   ok?: boolean;
   count?: number;
+  stories?: { here: number; of: number };
   title?: string;
   error?: string;
   discovered?: string[];
 };
+
+// Where a feed's stories open (#1501), as somebody choosing one wants to know.
+function opens({ here, of }: { here: number; of: number }): string {
+  if (of === 0) return "";
+  if (here === 0) return " It carries summaries, or titles alone, so its stories open on their own site.";
+  if (here === of) return of === 1 ? " Its story opens here, in Reading." : " Its stories open here, in Reading.";
+  return ` ${here} of ${of} stories open here, in Reading, and the rest on their own site.`;
+}
 
 // "Test feed" button for the admin RSS section: probes the current URL so the
 // admin can confirm the feed is readable (and see its title / entry count)
@@ -35,7 +44,7 @@ export default function FeedTest({
         data.ok ? (
           <span className="text-xs text-status-up">
             ✓ {data.title ? `“${data.title}”` : "Readable"} — {data.count}{" "}
-            entr{data.count === 1 ? "y" : "ies"}
+            entr{data.count === 1 ? "y" : "ies"}.{data.stories && opens(data.stories)}
           </span>
         ) : (
           <span className="text-xs text-status-down">✗ {data.error}</span>

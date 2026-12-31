@@ -1145,10 +1145,12 @@ export async function fetchFeeds(
 // Fresh (uncached) reachability check for the admin's "Test feed" button.
 // When the URL is a web page rather than a feed, `discovered` carries the
 // feed URL(s) autodiscovered from its <head>, so the UI can offer to fill the
-// row instead of just failing.
+// row instead of just failing. `stories`: how many of those whose text would be
+// kept (`of`) have one, and so open here (#1501).
 export async function probeFeed(url: string): Promise<{
   ok: boolean;
   count: number;
+  stories?: { here: number; of: number };
   title?: string;
   error?: string;
   discovered?: string[];
@@ -1169,5 +1171,6 @@ export async function probeFeed(url: string): Promise<{
       discovered: discovered?.length ? discovered : undefined,
     };
   }
-  return { ok: true, count: feed.items.length, title: feed.title };
+  const looked = feed.items.slice(0, READING_PER_FEED);
+  return { ok: true, count: feed.items.length, title: feed.title, stories: { here: looked.filter((i) => i.full).length, of: looked.length } };
 }
