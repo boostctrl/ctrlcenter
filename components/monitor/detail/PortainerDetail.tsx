@@ -362,9 +362,11 @@ export default function PortainerDetail({
                       type="button"
                       onClick={() => toggle(e.id)}
                       aria-expanded={isOpen}
-                      className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-left transition-colors hover:bg-fg/[0.03]"
+                      className="flex w-full items-center gap-x-3 px-5 py-3 text-left transition-colors hover:bg-fg/[0.03]"
                     >
-                      {head}
+                      {/* The tallies wrap, not the arrow: with four of them it
+                          had a line of its own on a phone. */}
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">{head}</span>
                       <span className={`shrink-0 text-ink-45 transition-transform ${isOpen ? "rotate-90" : ""}`}>
                         <Glyph name="chevron" />
                       </span>
