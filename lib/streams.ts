@@ -22,6 +22,11 @@ export const liteStreams = (d: LiteSnapshot) => ({
   unsaid: d.unsaid ?? 0,
 });
 
+// How many of a server's streams are paused, those past the first few it lists
+// among them (#802's try-out: "2 paused" of ten).
+export const pausedOf = (d: { pausedCount?: number; sessions: { paused?: boolean; state?: string }[] }): number =>
+  d.pausedCount ?? d.sessions.filter((s) => s.paused || s.state === "paused").length;
+
 export type CombinedStream = {
   // The integration it comes from.
   source: { id: string; label: string; type: StreamService };
@@ -96,6 +101,7 @@ export type StreamsView = {
   // Every stream, though each service lists only its first few.
   total: number;
   transcoding: number;
+  paused: number;
   // Those that don't say how they play (Emby's, Jellyfin's), so aren't
   // direct either.
   unsaid: number;
@@ -105,6 +111,9 @@ export type StreamsView = {
   // The sources that couldn't be read, by label, and why: a refused key
   // won't come right by itself, as one out of reach may (#1159).
   unread: { label: string; trouble: UnreadTrouble }[];
+  // Those that stopped answering, by label: what's here of them is from when
+  // they last did (#802's try-out). Absent when all answer.
+  old?: string[];
   // Those listed by title alone (Emby's), each with how many it plays,
   // transcodes and has paused, and the first of what's playing.
   counted: { id: string; label: string; streams: number; transcoding: number; paused: number; playing: NonNullable<LiteSnapshot["playing"]> }[];
@@ -121,9 +130,12 @@ export type StreamsView = {
 
 export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   const sources = streamSources(snapshot);
+  const elsewhere = countedElsewhere(snapshot);
+  const lighter = snapshot.filter((e) => (COUNTED_STREAM_SERVICES as readonly string[]).includes(e.type) && !elsewhere.has(e.id));
   const streams: CombinedStream[] = [];
   let total = 0;
   let transcoding = 0;
+  let paused = 0;
   let unsaid = 0;
   let bandwidth: Bandwidth | undefined;
   const takes = (b: Bandwidth | undefined) => {
@@ -131,12 +143,11 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   };
   const unread: StreamsView["unread"] = [];
   const counted: StreamsView["counted"] = [];
+  const old = [...lighter, ...sources].filter((e) => e.data && e.error).map((e) => e.label);
   const more: StreamsView["more"] = [];
   const listed = ({ id, label }: MonitorEntry, n: number, of: number) => {
     if (of > n) more.push({ id, label, streams: of - n });
   };
-  const elsewhere = countedElsewhere(snapshot);
-  const lighter = snapshot.filter((e) => (COUNTED_STREAM_SERVICES as readonly string[]).includes(e.type) && !elsewhere.has(e.id));
   for (const e of lighter) {
     const n = e.data ? liteStreams(e.data as LiteSnapshot) : null;
     if (n === null || n.streams === null) {
@@ -145,6 +156,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
     }
     total += n.streams;
     transcoding += n.transcoding;
+    paused += n.paused;
     unsaid += n.unsaid;
     takes((e.data as LiteSnapshot).bandwidth);
     const playing = (e.data as LiteSnapshot).playing ?? [];
@@ -159,6 +171,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
     const source = { id: e.id, label: e.label, type: e.type };
     total += e.data.streamCount;
     transcoding += e.data.transcodeCount;
+    paused += pausedOf(e.data);
     takes(e.data.bandwidth);
     listed(e, e.data.sessions.length, e.data.streamCount);
     if (e.type === "tautulli") {
@@ -171,5 +184,5 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   }
   const labels = new Map(snapshot.map((e) => [e.id, e.label]));
   const same = [...elsewhere].map(([id, as]) => ({ label: labels.get(id) ?? id, as: labels.get(as) ?? as }));
-  return { streams, total, transcoding, unsaid, ...(bandwidth ? { bandwidth } : {}), unread, counted, more, same, any: sources.length + lighter.length > 0 };
+  return { streams, total, transcoding, paused, unsaid, ...(bandwidth ? { bandwidth } : {}), unread, ...(old.length > 0 ? { old } : {}), counted, more, same, any: sources.length + lighter.length > 0 };
 }

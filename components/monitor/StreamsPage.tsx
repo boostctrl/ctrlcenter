@@ -42,6 +42,10 @@ export function unreadSaid(unread: StreamsView["unread"]): string {
     .join(" ");
 }
 
+// Those that did answer, and don't now.
+export const oldSaid = (old: string[]): string =>
+  `${and(old)} can’t be read just now, so ${old.length === 1 ? "its" : "their"} streams are as they were when ${old.length === 1 ? "it" : "they"} last answered.`;
+
 export default function StreamsPage({ initial }: { initial: StreamsView }) {
   const [view, setView] = useState(initial);
   const load = useCallback(async (signal: AbortSignal) => {
@@ -56,11 +60,8 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
   }, []);
   usePolling(load, LIVE_MS, { immediate: false });
 
-  const { streams, total, transcoding, unsaid, bandwidth, unread, counted, more, same, any } = view;
-  // Emby's paused among them, as its count says (#1116's try-out: "All
-  // playing" with three of Emby's paused).
+  const { streams, total, transcoding, paused, unsaid, bandwidth, unread, old, counted, more, same, any } = view;
   const playing = counted.filter((c) => c.streams > 0);
-  const paused = streams.filter((s) => s.paused).length + playing.reduce((n, c) => n + c.paused, 0);
   const servers = new Set([...streams.map((s) => s.source.id), ...playing.map((c) => c.id)]).size;
   // A server lists its first few, and then says how many more it plays.
   const lists = (id: string) => playing.some((c) => c.id === id && c.playing.length > 0) || streams.some((s) => s.source.id === id);
@@ -107,7 +108,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
         </section>
       ) : (
         <div className="flex flex-col gap-6">
-          {unread.length > 0 && (
+          {(unread.length > 0 || old) && (
             <p
               role="status"
               className="page-control flex items-start gap-2.5 rounded-xl border border-status-warning/30 bg-status-warning/10 px-4 py-3 text-sm text-ink-85 [--control-color:var(--status-warning)] [--control-ink:10%]"
@@ -115,7 +116,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
               <span className="mt-0.5 shrink-0 text-status-warning">
                 <Glyph name="alert" />
               </span>
-              <span>{unreadSaid(unread)}</span>
+              <span>{[unreadSaid(unread), old && oldSaid(old)].filter(Boolean).join(" ")}</span>
             </p>
           )}
           <StatGrid across={bandwidth ? 5 : 4}>

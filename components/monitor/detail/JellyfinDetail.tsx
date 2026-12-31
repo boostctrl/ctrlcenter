@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { JellyfinDetail as JellyfinDetailData } from "@/lib/services/jellyfin";
 import { useNow } from "@/components/useNow";
+import { pausedOf } from "@/lib/streams";
 import { EmptyRow, GlyphBubble, List, MoreButton, Notices, Poster, Row, Section, Stat, StatGrid, ago, useMounted } from "../kit";
 import type { GlyphName } from "../kit/glyphs";
 import { HistoryCharts } from "../kit/timeline";
@@ -37,7 +38,7 @@ export default function JellyfinDetail({ id, data }: { id: string; data: Jellyfi
   const clockNow = useNow(60_000);
   const now = mounted ? clockNow : null;
   const [allRecent, setAllRecent] = useState(false);
-  const paused = data.sessions.filter((s) => s.paused).length;
+  const paused = pausedOf(data);
   const items = data.libraries.reduce((n, l) => n + (l.count ?? 0), 0);
 
   return (

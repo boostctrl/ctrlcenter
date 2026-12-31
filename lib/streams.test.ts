@@ -117,7 +117,7 @@ describe("combinedStreams", () => {
   it("names a server it couldn't read, and leaves out the other integrations", () => {
     const down: MonitorEntry = { ...(plex("p", "abc", []) as Extract<MonitorEntry, { type: "plex" }>), data: null, error: "Couldn't connect" };
     const qbit = { id: "q", type: "qbittorrent", label: "q", ...status, data: null } as MonitorEntry;
-    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [{ label: "Plex p", trouble: "unreachable" }], counted: [], more: [], same: [], any: true });
+    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, paused: 0, unsaid: 0, unread: [{ label: "Plex p", trouble: "unreachable" }], counted: [], more: [], same: [], any: true });
     expect(combinedStreams([qbit]).any).toBe(false);
     // And why (#1159): a refused key won't come right by itself.
     const why = (error: string) => combinedStreams([{ ...down, error } as MonitorEntry]).unread[0]?.trouble;
@@ -154,5 +154,18 @@ describe("combinedStreams", () => {
     expect(view).toMatchObject({ total: 4, transcoding: 1, unread: [{ label: "Emby b", trouble: "unreachable" }], counted: [{ id: "a", label: "Emby a", streams: 3, transcoding: 1, paused: 1 }], any: true });
     expect(view.streams).toHaveLength(1);
     expect(combinedStreams([emby("a", 0)])).toMatchObject({ total: 0, any: true, counted: [{ id: "a", streams: 0 }] });
+  });
+});
+
+// #802's try-out.
+describe("a server that plays more than it lists, or stopped answering", () => {
+  const busy = plex("p", "m1", [{ ...session("Ana"), paused: true }, session("Ben")], 9);
+  it("counts all that are paused, by the server's own count where it has one", () => {
+    expect(combinedStreams([busy, tautulli("t", "m2", "paused")]).paused).toBe(2);
+    expect(combinedStreams([{ ...busy, data: { ...busy.data, pausedCount: 5 } } as MonitorEntry]).paused).toBe(5);
+  });
+  it("names it, and keeps what it last said", () => {
+    expect(combinedStreams([{ ...busy, error: "HTTP 500" } as MonitorEntry])).toMatchObject({ total: 9, old: ["Plex p"], unread: [] });
+    expect(combinedStreams([busy])).not.toHaveProperty("old");
   });
 });

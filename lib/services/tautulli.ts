@@ -47,6 +47,9 @@ export type TautulliSession = {
 export type TautulliSnapshot = {
   streamCount: number;
   transcodeCount: number;
+  // How many are paused, where it plays more than it lists: those listed say
+  // it otherwise (pausedOf).
+  pausedCount?: number;
   // Total streaming bandwidth in kbps; null when Tautulli doesn't report it.
   totalBandwidthKbps: number | null;
   // The same from the streams themselves, with how many of them say (#802).
@@ -202,6 +205,7 @@ export function mapTautulliActivity(raw: unknown, base?: string): TautulliSnapsh
     transcodeCount: rows.filter((s) => s.transcode_decision === "transcode")
       .length,
     totalBandwidthKbps: num(data.total_bandwidth),
+    ...(rows.length > TAUTULLI_SESSION_CAP ? { pausedCount: rows.filter((s) => s.state === "paused").length } : {}),
     ...(bandwidth ? { bandwidth } : {}),
     sessions,
   };

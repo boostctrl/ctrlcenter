@@ -57,6 +57,9 @@ export type GluetunSnapshot = {
   forwardedPort: number | null;
   // All of them, where it forwards several.
   forwardedPorts?: number[];
+  // Whether it forwards one couldn't be read: refused to the key's role, or
+  // no answer. Not the same as none forwarded (#802's try-out).
+  portUnread?: true;
   // Attached by lib/monitor.ts when a qBittorrent runs behind this tunnel
   // and its own snapshot was read.
   guarding?: GuardedClient;
@@ -90,18 +93,18 @@ async function readStatus(cfg: GluetunConfig): Promise<RawStatus> {
   return status;
 }
 
-// A read the card can do without: null when the route isn't there, isn't
-// allowed to this key, or fails. `paths` are tried in turn while each is
+// A read the card can do without: null when the route isn't there, undefined
+// when it isn't allowed to this key, or fails. `paths` are tried in turn while each is
 // missing (a route an older Gluetun names differently).
-async function readOptional<T>(cfg: GluetunConfig, paths: string[]): Promise<T | null> {
+async function readOptional<T>(cfg: GluetunConfig, paths: string[]): Promise<T | null | undefined> {
   for (const path of paths) {
     try {
       const { res, text } = await gluetunRequest(cfg, path);
       if (res.status === 404) continue;
-      if (!res.ok) return null;
+      if (!res.ok) return undefined;
       return parseJson<T>(text);
     } catch {
-      return null;
+      return undefined;
     }
   }
   return null;
@@ -109,7 +112,8 @@ async function readOptional<T>(cfg: GluetunConfig, paths: string[]): Promise<T |
 
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
-// Exported for the unit tests: fold the three reads into the snapshot.
+// Exported for the unit tests: fold the three reads into the snapshot. A
+// `port` that's undefined couldn't be read (readOptional).
 export function mapGluetun(status: unknown, ip: unknown, port: unknown): GluetunSnapshot {
   const s = text((status as RawStatus | null)?.status).toLowerCase();
   const tunnel: GluetunSnapshot["tunnel"] = s === "running" || s === "stopped" ? s : "unknown";
@@ -127,6 +131,7 @@ export function mapGluetun(status: unknown, ip: unknown, port: unknown): Gluetun
     location: publicIp && place ? place.slice(0, 80) : null,
     forwardedPort: ports[0] ?? null,
     ...(ports.length > 1 ? { forwardedPorts: ports.slice(0, 10) } : {}),
+    ...(port === undefined ? { portUnread: true as const } : {}),
   };
 }
 

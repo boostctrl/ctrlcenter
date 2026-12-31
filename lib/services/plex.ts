@@ -41,6 +41,9 @@ export type PlexSnapshot = {
   server: string;
   streamCount: number;
   transcodeCount: number;
+  // How many are paused, where it plays more than it lists: those listed say
+  // it otherwise (pausedOf).
+  pausedCount?: number;
   // What they take together, listed or not, where Plex says (#802).
   bandwidth?: Bandwidth;
   sessions: PlexSession[];
@@ -143,7 +146,7 @@ const playingIn = (raw: unknown) => items<RawSession>((raw as Container<unknown>
 
 // Exported for the unit tests: the sessions playing something. `sources`: the
 // quality of the file each converted one plays from, by the item's id.
-export function mapPlexSessions(raw: unknown, sources: ReadonlyMap<string, VideoQuality | undefined> = new Map()): Pick<PlexSnapshot, "streamCount" | "transcodeCount" | "bandwidth" | "sessions"> {
+export function mapPlexSessions(raw: unknown, sources: ReadonlyMap<string, VideoQuality | undefined> = new Map()): Pick<PlexSnapshot, "streamCount" | "transcodeCount" | "pausedCount" | "bandwidth" | "sessions"> {
   const playing = playingIn(raw);
   const sessions = playing.map((s): PlexSession => {
     const duration = num(s.duration);
@@ -167,6 +170,7 @@ export function mapPlexSessions(raw: unknown, sources: ReadonlyMap<string, Video
   return {
     streamCount: sessions.length,
     transcodeCount: sessions.filter((s) => s.playback === "transcode").length,
+    ...(sessions.length > PLEX_SESSION_CAP ? { pausedCount: sessions.filter((s) => s.paused).length } : {}),
     ...(bandwidth ? { bandwidth } : {}),
     sessions: sessions.slice(0, PLEX_SESSION_CAP),
   };

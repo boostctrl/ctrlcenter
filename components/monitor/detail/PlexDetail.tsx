@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { PlexDetail as PlexDetailData } from "@/lib/services/plex";
 import { useNow } from "@/components/useNow";
+import { pausedOf } from "@/lib/streams";
 import { EmptyRow, GlyphBubble, List, MoreButton, Poster, Row, Section, Stat, StatGrid, ago, useMounted } from "../kit";
 import type { GlyphName } from "../kit/glyphs";
 import { HistoryCharts } from "../kit/timeline";
@@ -38,7 +39,7 @@ export default function PlexDetail({ id, data }: { id: string; data: PlexDetailD
   const clockNow = useNow(60_000);
   const now = mounted ? clockNow : null;
   const [allRecent, setAllRecent] = useState(false);
-  const paused = data.sessions.filter((s) => s.paused).length;
+  const paused = pausedOf(data);
   const items = data.libraries.reduce((n, l) => n + (l.count ?? 0), 0);
 
   return (

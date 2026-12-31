@@ -46,7 +46,7 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
                     {
                       tone: "warn" as const,
                       label: "Port",
-                      message: `The VPN forwards ${forwards}, and ${client?.label} listens on ${listens === "random" ? "another port each time it starts" : listens}, so others can't connect to it. Set the port in its options, under Connection, to ${forwards}.`,
+                      message: `The VPN forwards ${forwards}, and ${client?.label} listens on ${listens === "random" ? "another port each time it starts" : listens}, so others can't connect to it. In ${client?.label}'s options, under Connection, set the port used for incoming connections to ${forwards}${listens === "random" ? ", and turn off the random one" : ""}.`,
                     },
                   ]
                 : []),
@@ -73,7 +73,9 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
           tone={reaches === false ? "warn" : undefined}
           hint={
             !data.forwardedPort
-              ? "No port is forwarded"
+              ? data.portUnread && up
+                ? "Not read: the key's role needs GET /v1/portforward"
+                : "No port is forwarded"
               : reaches === null
                 ? "Open to the internet through the VPN"
                 : reaches
@@ -148,7 +150,9 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
                     : !up
                       ? "Not compared while the tunnel is down."
                       : reaches === null
-                        ? "The VPN forwards no port, so others can't connect to it."
+                        ? data.portUnread
+                          ? "Not compared: which port the VPN forwards couldn't be read."
+                          : "The VPN forwards no port, so others can't connect to it."
                         : reaches
                           ? "The one the VPN forwards: others can connect to it."
                           : `Not the one the VPN forwards, ${forwards}: others can't connect to it.`

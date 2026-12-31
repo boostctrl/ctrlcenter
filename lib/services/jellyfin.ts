@@ -44,6 +44,9 @@ export type JellyfinSnapshot = {
   server: string;
   streamCount: number;
   transcodeCount: number;
+  // How many are paused, where it plays more than it lists: those listed say
+  // it otherwise (pausedOf).
+  pausedCount?: number;
   // How many of them don't say how they play, when some don't.
   unsaid?: number;
   // What they take together, listed or not, where Jellyfin says (#802).
@@ -151,7 +154,7 @@ function isLocal(ip: string): boolean {
 }
 
 // Exported for the unit tests: the sessions playing something.
-export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "streamCount" | "transcodeCount" | "unsaid" | "bandwidth" | "sessions"> {
+export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "streamCount" | "transcodeCount" | "pausedCount" | "unsaid" | "bandwidth" | "sessions"> {
   const playing = (Array.isArray(raw) ? (raw as RawSession[]) : []).filter((s) => s && s.NowPlayingItem);
   const sessions = playing.map((s): JellyfinSession => {
     const item = s.NowPlayingItem as RawItem;
@@ -176,6 +179,7 @@ export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "strea
     streamCount: sessions.length,
     transcodeCount: sessions.filter((s) => s.playback === "transcode").length,
     ...(unsaid > 0 ? { unsaid } : {}),
+    ...(sessions.length > JELLYFIN_SESSION_CAP ? { pausedCount: sessions.filter((s) => s.paused).length } : {}),
     ...(bandwidth ? { bandwidth } : {}),
     sessions: sessions.slice(0, JELLYFIN_SESSION_CAP),
   };

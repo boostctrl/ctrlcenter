@@ -50,7 +50,12 @@ describe("getGluetunSnapshot", () => {
 
   it("does without the address and the port when the key's role doesn't list them", async () => {
     stub({ "/v1/vpn/status": { status: "running" }, "/v1/publicip/ip": 401, "/v1/portforward": 403 });
-    expect(await getGluetunSnapshot(CFG)).toEqual({ tunnel: "running", publicIp: null, location: null, forwardedPort: null });
+    expect(await getGluetunSnapshot(CFG)).toEqual({ tunnel: "running", publicIp: null, location: null, forwardedPort: null, portUnread: true });
+    // One that forwards none, and one with no such route, were read.
+    stub({ "/v1/vpn/status": { status: "running" }, "/v1/portforward": { port: 0 } });
+    expect(await getGluetunSnapshot(CFG)).not.toHaveProperty("portUnread");
+    stub({ "/v1/vpn/status": { status: "running" } });
+    expect(await getGluetunSnapshot(CFG)).not.toHaveProperty("portUnread");
   });
 
   it("falls back to the routes an older Gluetun has", async () => {

@@ -6,7 +6,9 @@ import type { StreamsView } from "@/lib/streams";
 
 // #1116: Emby, a lighter integration, says what it plays and not to whom,
 // so its streams are listed by title alone, first, and said to be.
-const view = (over: Partial<StreamsView>): StreamsView => ({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [], counted: [], more: [], same: [], any: true, ...over });
+const view = (over: Partial<StreamsView>): StreamsView => ({ streams: [], total: 0, transcoding: 0, unsaid: 0, unread: [], counted: [], more: [], same: [], any: true, ...over,
+  paused: over.paused ?? (over.streams ?? []).filter((s) => s.paused).length + (over.counted ?? []).reduce((n, c) => n + c.paused, 0),
+});
 const emby = (id: string, label: string, streams: number, transcoding = 0, paused = 0) => ({
   id,
   label,
@@ -147,4 +149,12 @@ describe("the Streams page with Emby", () => {
       "Couldn’t reach Plex just now, so its streams aren’t counted here. Den Emby refused the sign-in, so its streams aren’t counted here. Jellyfin and Tautulli didn’t answer as they should, so their streams aren’t counted here. Couldn’t read Den Plex, so its streams aren’t counted here.",
     );
   });
+});
+
+// #802's try-out: four servers answering 500 for a minute, and 30 streams
+// here as if they were live.
+it("says whose streams are from before, where a server stopped answering", () => {
+  render(<StreamsPage initial={view({ total: 2, paused: 1, old: ["Plex", "Emby"] })} />);
+  expect(screen.getByRole("status").textContent).toBe("Plex and Emby can’t be read just now, so their streams are as they were when they last answered.");
+  screen.getByText("1 paused");
 });

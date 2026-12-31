@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { TautulliDetail as TautulliDetailData, TautulliSession } from "@/lib/services/tautulli";
 import { useNow } from "@/components/useNow";
+import { pausedOf } from "@/lib/streams";
 import {
   BarChart,
   Donut,
@@ -65,7 +66,7 @@ export default function TautulliDetail({ data }: { data: TautulliDetailData }) {
   }));
   const mostPlays = Math.max(...stats.topUsers.map((u) => u.plays), 1);
   const bw = bandwidth(data.totalBandwidthKbps);
-  const paused = data.sessions.filter((s) => s.state === "paused").length;
+  const paused = pausedOf(data);
   const viewers = new Set(data.history.map((h) => h.user)).size;
 
   return (
