@@ -172,6 +172,42 @@ describe("status detail's figures", () => {
   });
 });
 
+// #1477: on a new install "since Dec 30" had each range take two lines.
+describe("an app's ranges on a phone", () => {
+  it("say once under them where the short ones count from", async () => {
+    vi.doUnmock("./usePolling");
+    vi.resetModules();
+    const w = (v: number) => ({ h1: v, d1: v, d7: v, d30: v, d90: v });
+    let since = Date.now() - 1_800_000;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.startsWith("/api/status/history")
+          ? Response.json({ generatedAt: Date.now(), app: { id: "nas", uptime: w(100), latency: { h1: null, d1: null, d7: null, d30: null, d90: null }, series: { h1: [], d1: [], d7: [], d30: [], d90: [] }, since, downSince: null, outages: [] } })
+          : Response.json({ checkedAt: Date.now(), results: [] })
+      )
+    );
+    const { default: Detail } = await import("./StatusDetail");
+    const show = async () => {
+      const { unmount } = render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "" }} check={{ type: "http", url: "", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={false} />);
+      const list = screen.getByRole("list", { name: "Uptime" });
+      await waitFor(() => expect(list.textContent).toContain("100.0%"));
+      const said = [within(list).queryByText(/since/), list.nextElementSibling?.textContent ?? null];
+      unmount();
+      return said;
+    };
+    try {
+      expect(await show()).toEqual([null, expect.stringMatching(/^1h: since \d+:\d\d\s[AP]M · 24h to 90d: since [A-Z][a-z]{2} \d+$/)]);
+      since = Date.now() - 20 * 86_400_000;
+      expect(await show()).toEqual([null, expect.stringMatching(/^30d to 90d: since /)]);
+      since = 0;
+      expect(await show()).toEqual([null, null]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // #1359, #1342.
 describe("a push check, and one that was changed", () => {
   it("has a push check's last ping for an admin, and says where an earlier check's outages begin", async () => {

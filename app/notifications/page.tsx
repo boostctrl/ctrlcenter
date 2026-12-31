@@ -20,7 +20,7 @@ export default async function Notifications() {
   if (!viewer || viewer.token) redirect(`/login?next=${encodeURIComponent("/notifications")}`);
   const n = await readMemberNotifications(viewer.account.id);
   return (
-    <SitePage width="text" bar={<SiteBar site={pub} current="notifications" here="/notifications" />}>
+    <SitePage bar={<SiteBar site={pub} current="notifications" here="/notifications" />}>
       <NotificationsFeed feed={feedFor(n.feed, viewer.isAdmin)} readAt={n.readAt} following={n.apps.length} />
     </SitePage>
   );

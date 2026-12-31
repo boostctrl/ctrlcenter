@@ -303,29 +303,43 @@ function HistoryWords({ detail, failing, none, room, live = false }: { detail: A
 }
 
 // The same on a phone, a line a range: as five tiles they had its first
-// screen, over the outages the page was opened for (#1477).
+// screen, over the outages the page was opened for (#1477). Where the figures
+// count from less than the whole range, it's said under them: on a new
+// install "since Dec 30" had each range take a second line.
 function PhoneUptime({ detail, from }: { detail: AppDetail | null; from: (detail: AppDetail, range: StatusRangeKey) => string | null }) {
+  // The ranges that count from the same time, which are next to each other.
+  const shorter: { said: string; labels: string[] }[] = [];
+  for (const r of detail ? STATUS_RANGES : []) {
+    const said = from(detail!, r.key);
+    if (said && said === shorter.at(-1)?.said) shorter.at(-1)!.labels.push(r.label);
+    else if (said) shorter.push({ said, labels: [r.label] });
+  }
   return (
-    <ul aria-label="Uptime" className="glass-card grid grid-cols-[auto_1fr_auto] gap-x-4 px-5 py-2.5 sm:hidden">
-      {STATUS_RANGES.map((r) => {
-        const lat = detail ? detail.latency[r.key as keyof LatencyWindows] : null;
-        const since = detail ? from(detail, r.key) : null;
-        return (
-          <li key={r.key} className="col-span-full grid grid-cols-subgrid items-baseline py-1">
-            <span className="text-sm text-ink-70">{r.label}</span>
-            <span className="text-xs text-ink-60 tabular-nums">
-              {lat && (
-                <>
-                  <span className="whitespace-nowrap">avg {lat.avg}&nbsp;ms</span> · <span className="whitespace-nowrap">max {lat.max}&nbsp;ms</span>
-                </>
-              )}
-              {since && <span className="block">{since}</span>}
-            </span>
-            <span className="text-right text-sm font-semibold tabular-nums">{uptimeWords(detail ? detail.uptime[r.key as keyof UptimeWindows] : null)}</span>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="glass-card px-5 py-2.5 sm:hidden">
+      <ul aria-label="Uptime" className="grid grid-cols-[auto_1fr_auto] gap-x-4">
+        {STATUS_RANGES.map((r) => {
+          const lat = detail ? detail.latency[r.key as keyof LatencyWindows] : null;
+          return (
+            <li key={r.key} className="col-span-full grid grid-cols-subgrid items-baseline py-1">
+              <span className="text-sm text-ink-70">{r.label}</span>
+              <span className="text-xs text-ink-60 tabular-nums">
+                {lat && (
+                  <>
+                    <span className="whitespace-nowrap">avg {lat.avg}&nbsp;ms</span> · <span className="whitespace-nowrap">max {lat.max}&nbsp;ms</span>
+                  </>
+                )}
+              </span>
+              <span className="text-right text-sm font-semibold tabular-nums">{uptimeWords(detail ? detail.uptime[r.key as keyof UptimeWindows] : null)}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {shorter.length > 0 && (
+        <p className="py-1 text-xs text-ink-60 tabular-nums">
+          {shorter.map(({ said, labels }) => `${labels.length > 1 ? `${labels[0]} to ${labels.at(-1)}` : labels[0]}: ${said}`).join(" · ")}
+        </p>
+      )}
+    </div>
   );
 }
 
