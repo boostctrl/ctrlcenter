@@ -16,13 +16,14 @@ export { isPublicAddress, pictureType } from "./outside-fetch";
 // an entry's picture), never from the browser: /api/feed/picture names a
 // feed widget and a picture's id, and the route looks the address up among
 // that widget's stories, or among one story's own. A feed is outside text, so what it names is held
-// to lib/outside-fetch.ts's rules, but for one at one of the widget's own
-// feed addresses (its scheme, host and port), which the admin chose: it may
+// to lib/outside-fetch.ts's rules, but for one at that feed's own
+// address (its scheme, host and port), which the admin chose: it may
 // be on any port there, and at any address when that's held to its name some
 // other way: over https (the certificate is the name's), by an IP address,
 // or by a name only a LAN has (nas.lan, localhost). Not over plain http by
 // any other name, whose owner could point it at your network between the
-// feed and its picture.
+// feed and its picture. Each story is held to its own feed's address, never
+// to another feed's on the same card.
 
 export const MAX_PICTURE_BYTES = 3 * 1024 * 1024;
 const LIMITS = { maxBytes: MAX_PICTURE_BYTES, timeoutMs: 6_000, redirects: 3 };
@@ -59,7 +60,7 @@ export function pictureSrc(card: string, url: string, story?: string): string {
 
 // --- The fetch ---
 
-// What a fetch from `url` may reach, given the widget's own feed origins:
+// What a fetch from `url` may reach, given the origins of the story's feed:
 // any port and any address at the feed's own address where that's held to
 // its name, any port alone where it isn't (plain http by a public-looking
 // name), and elsewhere neither.
@@ -70,7 +71,7 @@ export function pictureReach(url: URL, feedOrigins: readonly string[]): Reach {
   return { anyPort: true, anyAddress: heldToName };
 }
 
-// The origins (scheme, host and port) of a widget's feed addresses, sorted.
+// The origins (scheme, host and port) of feeds' addresses, sorted.
 export function feedOrigins(urls: readonly string[]): string[] {
   const origins = urls.flatMap((u) => {
     try {
@@ -110,9 +111,9 @@ function remember(key: string, picture: Picture): void {
 
 // The picture at `address`, from memory or fetched, or null when it can't
 // be had (and why is logged, by host). Never throws. `feedUrls` are the
-// widget's own feed addresses. What's kept is kept by the address and the
-// feed origins it was fetched as trusting: a picture a widget on the LAN
-// could have isn't one for a widget that can't, and one refused for the
+// addresses of the feeds whose stories name it. What's kept is kept by the
+// address and the feed origins it was fetched as trusting: a picture a feed on
+// the LAN could have isn't one for a feed that can't, and one refused for the
 // second isn't refused for the first. `card` is whose turn it's fetched in.
 export async function feedPicture(address: string, feedUrls: readonly string[], card = ""): Promise<Picture | null> {
   const origins = feedOrigins(feedUrls);

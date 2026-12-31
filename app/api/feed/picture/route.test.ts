@@ -24,6 +24,9 @@ let sam: string;
 let kim: string;
 let server: http.Server;
 let base: string;
+// Another feed's site, at another port of this machine.
+let beside: http.Server;
+let besideBase: string;
 let configPath: string;
 const hits: Record<string, number> = {};
 
@@ -52,6 +55,16 @@ beforeAll(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  // Its one story shows, as its picture and in its text, what's at the first
+  // server's address, and its picture is at an address of its own.
+  beside = http.createServer((req, res) => {
+    if (req.url === "/own.png") return res.writeHead(200).end(PNG);
+    const story = (n: string, image: string, text = "") => `<item><title>${n}</title><link>https://beside.example/${n}</link><pubDate>${new Date().toUTCString()}</pubDate><enclosure url="${image}" type="image/png"/>${text}</item>`;
+    const text = `<content:encoded><![CDATA[<p>${"Words enough for a story. ".repeat(20)}</p><img src="${base}/old-2.png">]]></content:encoded>`;
+    res.writeHead(200, { "content-type": "application/rss+xml" }).end(`<rss><channel><title>Beside</title>${story("other", `${base}/old-1.png`, text)}${story("own", `${besideBase}/own.png`)}${story("shared", `${base}/public.png`)}</channel></rss>`);
+  });
+  await new Promise<void>((resolve) => beside.listen(0, "127.0.0.1", resolve));
+  besideBase = `http://127.0.0.1:${(beside.address() as AddressInfo).port}`;
   configPath = await useScratchConfig();
   vi.stubEnv("ADMIN_PASSWORD", "pw");
   await fs.writeFile(
@@ -76,7 +89,10 @@ beforeAll(async () => {
   sam = await memberSession("sam");
   kim = await memberSession("kim");
 });
-afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+afterAll(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await new Promise<void>((resolve) => beside.close(() => resolve()));
+});
 
 const picture = (feed: string, name: string, session?: string) =>
   GET(request(`/api/feed/picture?feed=${encodeURIComponent(feed)}&p=${pictureId(`${base}/${name}.png`)}`, { session }));
@@ -205,6 +221,29 @@ describe("the reading page and its pictures (#841)", () => {
     } finally {
       await fs.writeFile(configPath, before, "utf8");
       await fs.utimes(configPath, new Date((at += 5_000)), new Date(at));
+    }
+  });
+
+  it("holds each story's pictures to its own feed's address, whatever else is on the card", async () => {
+    const before = await fs.readFile(configPath, "utf8");
+    const { storyId } = await import("@/lib/story");
+    const config = YAML.load(before) as { widgets: Record<string, unknown>[] };
+    config.widgets[0].urls = [`${base}/public.xml`, `${besideBase}/feed.xml`];
+    await fs.writeFile(configPath, YAML.dump(config), "utf8");
+    await fs.utimes(configPath, new Date(Date.now() + 40_000), new Date(Date.now() + 40_000));
+    const asked = { ...hits };
+    try {
+      const at = (address: string, story = "") => GET(request(`/api/feed/picture?feed=town${story}&p=${pictureId(address)}`));
+      expect((await at(`${besideBase}/own.png`)).status).toBe(200);
+      expect((await at(`${base}/old-1.png`)).status).toBe(502);
+      const other = `&story=${storyId({ url: "https://beside.example/other", title: "", publishedAt: null })}`;
+      expect((await at(`${base}/old-2.png`, other)).status).toBe(502);
+      expect([hits["/old-1.png"], hits["/old-2.png"]]).toEqual([asked["/old-1.png"], asked["/old-2.png"]]);
+      // One the feed at that address names too is that feed's own.
+      expect((await at(`${base}/public.png`)).status).toBe(200);
+    } finally {
+      await fs.writeFile(configPath, before, "utf8");
+      await fs.utimes(configPath, new Date(Date.now() + 50_000), new Date(Date.now() + 50_000));
     }
   });
 

@@ -125,15 +125,16 @@ export async function storyTitle(card: FeedCard, id: string): Promise<string | n
   return found.late || "missing" in found.value ? null : found.value.feed.items[found.value.at].title;
 }
 
-// The address of the picture `picture` names in a story's text, for the
-// picture route. Null when the story has none by that name, or its card shows
+// The address of the picture `picture` names in a story's text, and the story,
+// whose feed it's from, for the picture route. Null when the story has none by that name, or its card shows
 // none on the Reading page.
-export async function storyPicture(card: FeedCard, id: string, picture: string): Promise<string | null> {
+export async function storyPicture(card: FeedCard, id: string, picture: string): Promise<{ address: string; story: FeedItem } | null> {
   if (card.reading !== "shown") return null;
   const found = await findStory(card, id);
   if ("missing" in found) return null;
-  const article = articleIn(found.feed.items[found.at]);
-  return picturesIn(article?.nodes ?? []).find((src) => pictureId(src) === picture) ?? null;
+  const story = found.feed.items[found.at];
+  const address = picturesIn(articleIn(story)?.nodes ?? []).find((src) => pictureId(src) === picture);
+  return address ? { address, story } : null;
 }
 
 // The story by this id in the card's feeds, by where it is in their list.

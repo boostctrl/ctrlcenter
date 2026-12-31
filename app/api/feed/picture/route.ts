@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readPublicConfig } from "@/lib/api-auth";
 import { activeFeeds } from "@/lib/nav";
 import { feedUrls } from "@/lib/schema";
-import { fetchFeeds } from "@/lib/feed";
+import { feedOf, fetchFeeds, type FeedItem } from "@/lib/feed";
 import { feedPicture, pictureId } from "@/lib/feed-picture";
 import { READING_PER_FEED } from "@/lib/reading";
 import { storyCard, storyPicture } from "@/lib/story";
@@ -13,7 +13,7 @@ import { storyCard, storyPicture } from "@/lib/story";
 // widget has to be one this viewer can see (on a board they can open, as the
 // page decides), and the picture one of its stories', from the feed the
 // server already reads; lib/feed-picture.ts holds the fetch to public
-// addresses and raster pictures. Anything else answers as missing, so a
+// addresses, or that feed's own, and raster pictures. Anything else answers as missing, so a
 // feed on a private board says nothing of itself to a visitor. A card that
 // doesn't show them, kept off Reading or off its pictures there (#1147), has
 // none to give: its pictures' addresses are never fetched. Nor does Reading
@@ -30,8 +30,8 @@ export async function GET(request: NextRequest) {
   const story = params.get("story");
   if (story !== null) {
     const card = storyCard(pub, params.get("feed") ?? "");
-    const address = card && (await storyPicture(card, story, params.get("p") ?? ""));
-    return address ? answer(address, feedUrls(card), card.id) : missing();
+    const named = card && (await storyPicture(card, story, params.get("p") ?? ""));
+    return named ? answer(named.address, [named.story], card.id) : missing();
   }
   const widget = activeFeeds(config, viewer).find((w) => w.id === params.get("feed") && ((w.reading === "shown" && access.can.has("readingPage")) || w.pictures));
   const id = params.get("p") ?? "";
@@ -39,17 +39,17 @@ export async function GET(request: NextRequest) {
   const urls = feedUrls(widget);
   // The page's list of stories, then the card's own: with several feeds, one
   // of them not newest first, the shorter isn't always the longer's start.
-  let image: string | undefined;
   for (const count of [READING_PER_FEED, widget.count]) {
     const feed = await fetchFeeds(urls, count).catch(() => null);
-    image = feed?.items.find((i) => i.image && pictureId(i.image) === id)?.image;
-    if (image) break;
+    const stories = feed?.items.filter((i) => i.image && pictureId(i.image) === id) ?? [];
+    if (stories[0]?.image) return answer(stories[0].image, stories, widget.id);
   }
-  return image ? answer(image, urls, widget.id) : missing();
+  return missing();
 }
 
-async function answer(address: string, urls: string[], card: string) {
-  const picture = await feedPicture(address, urls, card);
+// `stories`: those that name it, whose own feeds say how far it's trusted.
+async function answer(address: string, stories: FeedItem[], card: string) {
+  const picture = await feedPicture(address, stories.flatMap((story) => feedOf(story) ?? []), card);
   if (!picture) return NextResponse.json({ error: "Couldn't fetch it" }, { status: 502 });
   return new NextResponse(Buffer.from(picture.bytes), {
     headers: {

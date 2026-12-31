@@ -139,7 +139,7 @@ describe("a story's pictures (#1432)", () => {
   });
 
   it("are found by their names in that story, and no other", async () => {
-    expect(await storyPicture(a(), idOf(3), pictureId(b))).toBe(b);
+    expect((await storyPicture(a(), idOf(3), pictureId(b)))?.address).toBe(b);
     expect(await storyPicture(a(), idOf(1), pictureId(b))).toBeNull();
     expect(await storyPicture(a(), idOf(9), pictureId(b))).toBeNull();
     for (const name of ["", b, "undefined"]) expect(await storyPicture(a(), idOf(3), name)).toBeNull();
@@ -164,7 +164,7 @@ describe("a comic, whose feed has its picture and not a word (#1430)", () => {
     expect([got?.picture, got?.others.older[0].page]).toEqual([undefined, storyHref("news", idOf(2))]);
     // Its title, which is over it already, isn't said again.
     expect(story(await readStory(comic(), idOf(2)))?.text).toMatchObject({ article: { nodes: [{ tag: "figure", children: [{ tag: "img", src: at("two", 2), alt: "Story 2" }] }] } });
-    expect(await storyPicture(comic(), idOf(1), pictureId("https://news.example/one.png"))).toBe("https://news.example/one.png");
+    expect((await storyPicture(comic(), idOf(1), pictureId("https://news.example/one.png")))?.address).toBe("https://news.example/one.png");
   });
 
   it("has no page on a card that shows no pictures", async () => {

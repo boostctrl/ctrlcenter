@@ -198,6 +198,7 @@ here.
 - ***Found on your servers* says when you have an app of the same name** at another address, so *Add* doesn't make a second by mistake.
 - **Testing a calendar or a feed says why it couldn't connect**, as an integration's test does: the name isn't found, its certificate isn't trusted, or nothing answers there. It said only that it couldn't.
 - **An announcement for the coming week is always on the calendar's card** (#1535), when it's a list. It was there only among the next five things.
+- **A story's picture is held to its own feed's address** on a card with several feeds, not to any of theirs.
 
 ### Security
 
