@@ -5,6 +5,7 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import { adminPage, integrationSettings } from "@/lib/admin-nav";
 import { SERVICE_META } from "@/lib/services/ids";
+import { namesVariable } from "@/lib/integration-open";
 import { CHANNEL_LABELS } from "@/lib/alert-channels";
 import type { CheckType } from "@/lib/status";
 import type { AlertType } from "@/lib/schema/alerts";
@@ -305,7 +306,28 @@ type AddedCounts = Record<Kind, number> & {
   kept?: boolean;
   raw?: string;
 };
-type Todo = { id?: string; name: string; what: string };
+// `had`: what its sign-in lacked, or had only by a variable's name, as it came:
+// typed since, it has been added.
+type Todo = { id?: string; name: string; what: string; had?: Partial<Record<Credential, string>> };
+type Credential = "username" | "password" | "apiKey";
+type SignIn = { id: string } & Record<Credential, string>;
+
+// The parts of its sign-in still to add. Of a key's, a username only where the
+// key has one of its own (Proxmox VE's token ID).
+function lacking(i: ImportPreview["integrations"][number]): Todo["had"] {
+  const parts: Credential[] = SERVICE_META[i.type].credentials === "apiKey" ? ["apiKey", ...(i.type === "proxmox" ? ["username" as const] : [])] : ["username", "password"];
+  const had = parts.filter((p) => i[p] === "" || namesVariable(i[p])).map((p) => [p, i[p]]);
+  return had.length > 0 ? Object.fromEntries(had) : undefined;
+}
+
+// The list less what's been added since, and what's gone (#1419: Music was on
+// it with its password in and its card working).
+const stillToAdd = (todo: Todo[] = [], now?: readonly SignIn[]): Todo[] =>
+  todo.filter(({ id, had }) => {
+    if (!now || !id) return true;
+    const it = now.find((i) => i.id === id);
+    return it !== undefined && (!had || (Object.entries(had) as [Credential, string][]).some(([part, was]) => it[part] === was));
+  });
 
 function readAdded(): AddedCounts | null {
   try {
@@ -450,7 +472,7 @@ function StillToAdd({ todo, onDone }: { todo: Todo[]; onDone: () => void }) {
         <Button variant="ghost" size="sm" type="button" onClick={onDone}>
           Done with these
         </Button>
-        <span className="text-xs text-ink-55">Until then, they stay here while this tab is open.</span>
+        <span className="text-xs text-ink-55">Each goes once it&apos;s added; the rest stay here while this tab is open.</span>
       </div>
     </section>
   );
@@ -552,9 +574,10 @@ function AddedNote({ counts, checksOn, alertsOn, onDone }: { counts: AddedCounts
   );
 }
 
-export default function ImportFrom({ checksOn = true, alertsOn = true }: { checksOn?: boolean; alertsOn?: boolean }) {
+export default function ImportFrom({ checksOn = true, alertsOn = true, integrations }: { checksOn?: boolean; alertsOn?: boolean; integrations?: readonly SignIn[] }) {
   const toast = useToast();
   const [done, setDone] = useState<AddedCounts | null>(null);
+  const todo = stillToAdd(done?.todo, integrations);
   useEffect(() => {
     // Read once, after hydration: sessionStorage isn't there on the server.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -710,15 +733,15 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
       try {
         const unchecked = preview.apps.flatMap((a) => (a.onto && !picked.has(a.ref) ? [{ name: a.onto.name, checked: Boolean(a.onto.instead) }] : []));
         // And what an import before this one left to add.
-        const todo = [
-          ...(done?.todo ?? []),
-          ...(chosen.integrations as ImportPreview["integrations"]).flatMap((i, at) => (i.todo ? [{ id: integrationIds?.[at], name: labelOf("integrations", i), what: i.todo }] : [])),
+        const all = [
+          ...todo,
+          ...(chosen.integrations as ImportPreview["integrations"]).flatMap((i, at) => (i.todo ? [{ id: integrationIds?.[at], name: labelOf("integrations", i), what: i.todo, had: lacking(i) }] : [])),
         ];
         const left = {
           left: preview.skipped.slice(0, LEFT_KEPT),
           leftMore: Math.max(0, preview.skipped.length - LEFT_KEPT),
           ...(unchecked.length > 0 ? { unchecked } : {}),
-          ...(todo.length > 0 ? { todo } : {}),
+          ...(all.length > 0 ? { todo: all } : {}),
         };
         sessionStorage.setItem(ADDED_KEY, JSON.stringify({ ...c, ...left, at: Date.now() }));
       } catch {
@@ -780,10 +803,10 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
       title="Bring in from another dashboard"
       intro="Homepage, Dashy, Homer, Heimdall or Flame, a browser's exported bookmarks, or an Uptime Kuma backup: their apps, bookmarks, integrations, checks and alert channels. You choose what to add before anything is saved, and nothing here is replaced."
     >
-      {done && !preview && !done.kept && <AddedNote counts={done} checksOn={checksOn} alertsOn={alertsOn} onDone={todoDone} />}
-      {done?.kept && !preview && !!done.todo?.length && (
+      {done && !preview && !done.kept && <AddedNote counts={{ ...done, todo }} checksOn={checksOn} alertsOn={alertsOn} onDone={todoDone} />}
+      {done?.kept && !preview && todo.length > 0 && (
         <div className={`${subCardClasses} p-4 text-sm`}>
-          <StillToAdd todo={done.todo} onDone={todoDone} />
+          <StillToAdd todo={todo} onDone={todoDone} />
         </div>
       )}
       {!preview ? (

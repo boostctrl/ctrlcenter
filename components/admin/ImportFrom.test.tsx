@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "./Toast";
 import type { ImportPreview } from "@/lib/import/types";
@@ -223,7 +223,7 @@ describe("Bring in from another dashboard (#544)", () => {
       await user.click(await screen.findByRole("checkbox", { name: /Not picked/ }));
       await user.click(screen.getByRole("button", { name: "Add 2 items" }));
       await screen.findByText("Added 2 integrations. Reloading…");
-      expect(JSON.parse(sessionStorage.getItem("ctrlcenter:imported")!).todo).toEqual([{ id: "navidrome-1a2b3c", name: "Music", what: TODO }]);
+      expect(JSON.parse(sessionStorage.getItem("ctrlcenter:imported")!).todo).toEqual([{ id: "navidrome-1a2b3c", name: "Music", what: TODO, had: { username: "", password: "" } }]);
     });
 
     it("stays there to come back to, until it's said to be done", async () => {
@@ -252,6 +252,30 @@ describe("Bring in from another dashboard (#544)", () => {
       second.unmount();
       expect(sessionStorage.getItem("ctrlcenter:imported")).toBeNull();
     });
+  });
+
+  // #1419's second try-out: "Music: Add its password" of a Music that had it
+  // and worked.
+  it("leaves out what has been added since, and is gone with the last of it", async () => {
+    const music = { id: "navidrome", name: "Music", what: "Add its password.", had: { password: "" } };
+    const papers = { id: "paperless", name: "Papers", what: "Set PAPERS for CtrlCenter too.", had: { apiKey: "${PAPERS}" } };
+    sessionStorage.setItem("ctrlcenter:imported", JSON.stringify({ todo: [music, papers, { ...music, id: "gone", name: "Gone" }, { name: "Older", what: "Add its key." }], kept: true, at: 1 }));
+    const page = (password: string, apiKey: string) => (
+      <ToastProvider>
+        <ImportFrom integrations={[{ id: "navidrome", username: "sam", password, apiKey: "" }, { id: "paperless", username: "", password: "", apiKey }]} />
+      </ToastProvider>
+    );
+    const { rerender } = render(page("", "${PAPERS}"));
+    const names = () => screen.queryAllByRole("link").map((a) => a.textContent).filter((t) => ["Music", "Papers", "Gone", "Older"].includes(t!));
+    await waitFor(() => expect(names()).toEqual(["Music", "Papers", "Older"]));
+    rerender(page("••••••••", "${PAPERS}"));
+    expect(names()).toEqual(["Papers", "Older"]);
+    expect(screen.getByText("Still to add to 2 integrations")).toBeTruthy();
+    sessionStorage.setItem("ctrlcenter:imported", JSON.stringify({ todo: [music, papers], kept: true, at: 2 }));
+    cleanup();
+    render(page("••••••••", "••••••••"));
+    expect(screen.queryByText(/Still to add/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Done with these" })).toBeNull();
   });
 
   // Admin pages change without a reload: once seen, it's said, and a later
