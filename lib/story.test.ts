@@ -15,6 +15,7 @@ const FEEDS: Record<string, string> = {
   "https://a.example/feed": rss("The Courier", item(1, `<content:encoded><![CDATA[<h1>Up</h1><p>${LONG} <a href="/more">More</a></p><p><img src="/a.png"></p><script>x()</script>]]></content:encoded>`, "<dc:creator>Ada</dc:creator>") + item(2, "<description>Only a summary.</description>") + item(3, `<content:encoded><![CDATA[<figure><img src="/b.png"><figcaption>${LONG}</figcaption></figure>]]></content:encoded>`) + item(4, '<description>A summary.</description><enclosure url="/lead.png" type="image/png"/>')),
   "https://b.example/feed": rss("The Post", Array.from({ length: 40 }, (_, n) => item(100 + n, "")).join("")),
   "https://c.example/feed": rss("The Copy", item(2, `<content:encoded><![CDATA[<p>${LONG} These are another feed's words.</p>]]></content:encoded>`)),
+  "https://comic.example/feed": rss("Strips", item(1, `<description><![CDATA[<img src="/one.png" title="It was never about the bridge." alt="It was never about the bridge.">]]></description>`) + item(2, '<description><![CDATA[<p><img src="/two.png" alt="Story 2"></p>]]></description>')),
   "https://long.example/feed": rss("Long", item(1, `<content:encoded>&lt;p&gt;${"word ".repeat(60_000)}</content:encoded>`)),
 };
 beforeAll(() => {
@@ -134,6 +135,24 @@ describe("a story's pictures (#1432)", () => {
     // A picture and its caption alone are nothing without the picture.
     expect(story(await readStory(plain, idOf(3)))?.text).toEqual({ none: "summaryOnly" });
     expect(await storyPicture(plain, idOf(3), pictureId(b))).toBeNull();
+  });
+});
+
+describe("a comic, whose feed has its picture and not a word (#1430)", () => {
+  const comic = (more: object = {}) => card(["https://comic.example/feed"], more);
+  it("is shown here, with what it says when it's pointed at under it", async () => {
+    const got = story(await readStory(comic(), idOf(1)));
+    const at = (name: string, n: number) => pictureSrc("news", `https://news.example/${name}.png`, idOf(n));
+    expect(got?.text).toMatchObject({ article: { nodes: [{ tag: "figure", children: [{ tag: "img", src: at("one", 1), alt: "" }, { tag: "figcaption", children: ["It was never about the bridge."] }] }] } });
+    expect([got?.picture, got?.others.older[0].page]).toEqual([undefined, storyHref("news", idOf(2))]);
+    // Its title, which is over it already, isn't said again.
+    expect(story(await readStory(comic(), idOf(2)))?.text).toMatchObject({ article: { nodes: [{ tag: "figure", children: [{ tag: "img", src: at("two", 2), alt: "Story 2" }] }] } });
+    expect(await storyPicture(comic(), idOf(1), pictureId("https://news.example/one.png"))).toEqual({ address: "https://news.example/one.png", feeds: ["https://comic.example/feed"] });
+  });
+
+  it("has no page on a card that shows no pictures", async () => {
+    const got = story(await readStory(comic({ reading: "noPictures" }), idOf(1)));
+    expect([got?.text, got?.others.older[0].page]).toEqual([{ none: "summaryOnly" }, undefined]);
   });
 });
 

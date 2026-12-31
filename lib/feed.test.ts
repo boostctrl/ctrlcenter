@@ -400,6 +400,40 @@ describe("a story's full text (#1428)", () => {
     expect(textOf(readXmlFeed(rss(story(`<description><![CDATA[${html}]]></description>`))))).toEqual({ body: html, html: true });
   });
 
+  // As a comic's feed has it (#1430).
+  it("takes a picture with no words for the whole of a story, and says it's that", () => {
+    const strip = '<img src="/strip.png" title="It was never about the bridge." alt="It was never about the bridge."/>';
+    const escaped = strip.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    const kept = { body: strip, html: true, picture: true };
+    const json = (item: object) => readJsonFeed(JSON.stringify({ version: "https://jsonfeed.org/version/1.1", items: [{ title: "Story", url: "https://x.example/a", ...item }] }));
+    for (const read of [
+      readXmlFeed(rss(story(`<description>${escaped}</description>`))),
+      readXmlFeed(rss(story(`<description></description><content:encoded><![CDATA[${strip}]]></content:encoded>`))),
+      readXmlFeed(atom(`<summary type="html">${escaped}</summary>`)),
+      readXmlFeed(atom(`<content type="html">${escaped}</content>`)),
+      json({ content_html: strip }),
+    ]) {
+      expect(textOf(read)).toEqual(kept);
+      expect(read?.feed.items[0]).toMatchObject({ full: "picture", image: "https://x.example/strip.png" });
+      expect(read?.feed.items[0]).not.toHaveProperty("summary");
+    }
+    for (const read of [
+      // It has words somewhere, so there's a story to them.
+      readXmlFeed(rss(story(`<description>A summary.</description><content:encoded><![CDATA[${strip}]]></content:encoded>`))),
+      readXmlFeed(rss(story(`<description><![CDATA[${strip}<p>Out now.</p>]]></description>`))),
+      json({ content_html: strip, summary: "A summary." }),
+      // It leads to the rest, or is a sign for it.
+      readXmlFeed(rss(story(`<description><![CDATA[<a href="https://x.example/a">${strip}</a>]]></description>`))),
+      readXmlFeed(rss(story('<description><![CDATA[<img src="/thumb.jpg" width="150" height="150">]]></description>'))),
+      // None that can be had.
+      readXmlFeed(rss(story('<description><![CDATA[<img src="data:image/png;base64,AAAA">]]></description>'))),
+      readXmlFeed(rss(story(`<description><![CDATA[${strip}${"<br>".repeat(MAX_TEXT_BYTES / 4)}]]></description>`))),
+    ]) {
+      expect(read?.texts.size).toBe(0);
+      expect(read?.feed.items[0]).not.toHaveProperty("full");
+    }
+  });
+
   it("cuts a story at its cap, never inside a character", () => {
     const three = "\u65e5".repeat(MAX_TEXT_BYTES / 2);
     const text = readXmlFeed(rss(story(`<content:encoded>${three}</content:encoded>`))).texts.get("https://x.example/a");

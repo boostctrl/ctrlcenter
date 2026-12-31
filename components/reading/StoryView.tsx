@@ -36,6 +36,8 @@ function View({ card, story, host, now }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const article = useRef<HTMLElement>(null);
   const here = text && "article" in text ? text : null;
+  // A comic has no words to take time over.
+  const minutes = here && here.article.nodes.some((n) => n.tag !== "figure") ? readingMinutes(here.article.nodes) : undefined;
   // With no text here the way to the original is under what there is, and one
   // such button is enough. But for a page that's gone.
   const below = text !== null && "none" in text && text.none !== "gone";
@@ -51,7 +53,7 @@ function View({ card, story, host, now }: Props) {
   useStoryPlace(article, story.key, here !== null && !viewingAs, onBack);
   return (
     <>
-      <StoryHeader story={story} lang={here?.lang ?? story.lang} minutes={here ? readingMinutes(here.article.nodes) : undefined} original={!below} now={now} heading={heading} />
+      <StoryHeader story={story} lang={here?.lang ?? story.lang} minutes={minutes} original={!below} now={now} heading={heading} />
       <StoryText text={text} onAgain={again} article={article} url={story.url} host={host} feed={story.feed} picture={story.picture} summary={story.summary} lang={story.lang} />
     </>
   );

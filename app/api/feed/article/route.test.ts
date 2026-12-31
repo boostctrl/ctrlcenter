@@ -30,6 +30,7 @@ const FEEDS: Record<string, string> = {
   "https://feeds.example/town.xml": feed([item("bridge"), item("shut"), item("whole", `<content:encoded><![CDATA[<p>${WORDS.repeat(4)}</p>]]></content:encoded>`), "<item><title>No page</title><description>A summary.</description></item>", ...Array.from({ length: 26 }, (_, n) => item(`n${n}`))].join("")),
   "https://feeds.example/more.xml": feed(Array.from({ length: 30 }, (_, n) => item(`m${n}`)).join("")),
   "https://feeds.example/lab.xml": feed(item("secret")),
+  "https://feeds.example/strips.xml": feed(["bridge", "strip"].map((path) => item(path, `<description><![CDATA[<img src="/${path}-small.png">]]></description>`)).join("")),
 };
 const idOf = (path: string) => story.storyId({ url: `https://news.example/${path}`, title: path, publishedAt: null });
 
@@ -67,6 +68,7 @@ beforeAll(async () => {
   vi.stubGlobal("fetch", vi.fn(async (address: string) => (FEEDS[address] ? new Response(FEEDS[address]) : new Response(null, { status: 500 }))));
   const answer = (req: http.IncomingMessage, res: http.ServerResponse) => {
     if (req.url === "/bridge.png") return void res.writeHead(200, { "content-type": "image/png" }).end(PNG);
+    if (req.url === "/strip") return void res.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>Strip</title><img src='/strip.png'>");
     if (req.url === "/shut") return void res.writeHead(403, { "content-type": "text/html" }).end("No");
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(PAGE);
   };
@@ -156,6 +158,25 @@ describe("a story's article, for someone who opened it (#1437)", () => {
     const none = story.storyId({ url: "", title: "No page", publishedAt: null });
     expect(await (await ask("", { session: kim, body: { feed: "town", story: none } })).json()).toEqual({ none: "summaryOnly" });
     expect(world.asked).toEqual([]);
+  });
+
+  // A comic (#1430), or an article whose feed has only its picture.
+  it("is asked for when its feed has a picture and no words, which is shown when the page has no article", async () => {
+    await write({ town: { urls: ["https://feeds.example/strips.xml"] } });
+    const card = async () => (await readPublicConfig(request("/", { session: kim }))).config.widgets.find((w) => w.id === "town") as Parameters<typeof story.readStory>[0];
+    const picturesOf = async (path: string) => {
+      const text = JSON.stringify(await (await ask(path, { session: kim })).json());
+      return { said: text.includes("keep the footbridge open"), pictures: ["-small", ""].filter((size) => text.includes(pictureId(`https://news.example/${path}${size}.png`))) };
+    };
+    expect(await story.readStory(await card(), idOf("strip"), true)).toMatchObject({ story: { text: { none: "canFetch" } } });
+    expect(await picturesOf("strip")).toEqual({ said: false, pictures: ["-small"] });
+    expect(await picturesOf("strip")).toEqual({ said: false, pictures: ["-small"] });
+    expect(await picturesOf("bridge")).toEqual({ said: true, pictures: [""] });
+    expect(world.asked.map((a) => a.path)).toEqual(["/strip", "/bridge"]);
+    // Each picture is had by who gave it: its feed's, or its page's.
+    const from = (path: string, size: string) => card().then((c) => story.storyPicture(c, idOf(path), pictureId(`https://news.example/${path}${size}.png`), true));
+    expect(await from("strip", "-small")).toEqual({ address: "https://news.example/strip-small.png", feeds: ["https://feeds.example/strips.xml"] });
+    expect(await from("bridge", "")).toEqual({ address: "https://news.example/bridge.png", feeds: [] });
   });
 
   it("says why there's none, and doesn't ask the site again", async () => {

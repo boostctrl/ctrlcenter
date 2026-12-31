@@ -726,8 +726,9 @@ export function Pages() {
           </li>
           <li>
             A story opens here, on a page of its own, when its feed carries
-            its text, or when the admin has the card fetch whole articles and
-            its site allows that: its text and its pictures, then the stories
+            its text (or a comic&apos;s picture), or when the admin has the
+            card fetch whole articles and its site allows that: its text and
+            its pictures, then the stories
             before and after it. A wide screen has more of that feed&apos;s
             stories beside it.{" "}
             <strong>Open the original</strong> leads to its own site, and

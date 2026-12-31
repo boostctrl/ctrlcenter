@@ -47,7 +47,7 @@ export function storyPage(card: FeedCard, item: FeedItem, access: PublicConfig["
   return pageOf(card, item, mayFetch(card, access));
 }
 const pageOf = (card: FeedCard, item: FeedItem, fetches: boolean): string | undefined =>
-  item.full || (fetches && item.url !== "" && !failedLately(item.url)) ? storyHref(card.id, storyId(item)) : undefined;
+  (item.full === "picture" ? card.reading === "shown" : item.full) || (fetches && item.url !== "" && !failedLately(item.url)) ? storyHref(card.id, storyId(item)) : undefined;
 
 // Why a story has no text here:
 // - summaryOnly: its feed carries only a summary, or nothing that can be
@@ -150,7 +150,9 @@ export async function fetchStory(card: FeedCard, id: string): Promise<StoryText 
   if ("missing" in found) return null;
   const item = found.feed.items[found.at];
   const text = textOf(card, item, id, true);
-  return "none" in text && text.none === "canFetch" ? shown(card, id, await articlePage(item.url)) : text;
+  if (!("none" in text) || text.none !== "canFetch") return text;
+  const page = await articlePage(item.url);
+  return noArticle(page) ? textOf(card, item, id, true) : shown(card, id, page);
 }
 
 // The address of the picture `picture` names in a story's text, for the
@@ -162,11 +164,13 @@ export async function storyPicture(card: FeedCard, id: string, picture: string, 
   const found = await findStory(card, id);
   if ("missing" in found) return null;
   const item = found.feed.items[found.at];
+  const named = (article: Article | null) => article && picturesIn(article.nodes).find((src) => pictureId(src) === picture);
   const carried = articleIn(item);
-  const page = carried || !fetches ? null : keptPage(item.url);
-  const nodes = carried?.nodes ?? (page && "article" in page ? page.article.nodes : []);
-  const address = picturesIn(nodes).find((src) => pictureId(src) === picture);
-  return address ? { address, feeds: carried ? feedUrls(card) : [] } : null;
+  const inFeed = named(carried);
+  if (inFeed) return { address: inFeed, feeds: feedUrls(card) };
+  const page = fetches && (!carried || item.full === "picture") ? keptPage(item.url) : null;
+  const onPage = named(page && "article" in page ? page.article : null);
+  return onPage ? { address: onPage, feeds: [] } : null;
 }
 
 // The story by this id in the card's feeds, by where it is in their list.
@@ -193,17 +197,39 @@ function articleIn(item: FeedItem): Article | null {
   return text && articleOf(text, item.url);
 }
 
+// A comic's pictures (#1430), each with what it says when it's pointed at under
+// it, where a finger can have it too. Not the story's own title again.
+function captioned({ nodes }: Article, title: string): Article {
+  const pictures = (all: readonly ArticleNode[]): ArticleElement[] => all.flatMap((n) => (typeof n === "string" ? [] : n.src ? [n] : pictures(n.children ?? [])));
+  return {
+    nodes: pictures(nodes).map(({ title: said, alt, ...img }): ArticleElement => {
+      const words = [said, alt].find((w) => w && w !== title);
+      const caption: ArticleElement[] = words ? [{ tag: "figcaption", children: [words] }] : [];
+      return { tag: "figure", children: [{ ...img, alt: alt === words ? "" : alt }, ...caption] };
+    }),
+  };
+}
+
+// A page that was had, and has no article in it.
+const noArticle = (page: PageAnswer): boolean => "none" in page && page.none === "unreadable";
+
 // A story's text from what's here already, asking nothing of anyone.
 function textOf(card: FeedCard, item: FeedItem, id: string, fetches: boolean): StoryText {
   const carried = articleIn(item);
+  let own: StoryText | null = null;
   if (carried) {
     const lang = storyText(item)?.lang;
-    return shown(card, id, { article: carried, ...(lang ? { lang, dir: RIGHT_TO_LEFT.test(lang) ? "rtl" : "ltr" } : {}) });
+    const alone = item.full === "picture";
+    own = shown(card, id, { article: alone ? captioned(carried, item.title) : carried, ...(lang ? { lang, dir: RIGHT_TO_LEFT.test(lang) ? "rtl" : "ltr" } : {}) });
+    if (!alone) return own;
   }
   // A story with no address has no page to fetch.
-  if (!fetches || !card.fullArticles || item.url === "") return { none: "summaryOnly" };
+  if (!fetches || !card.fullArticles || item.url === "") return own ?? { none: "summaryOnly" };
+  // A picture alone may be a comic, or all that a feed has of an article: the
+  // page tells, on a card that asks for it.
   const page = keptPage(item.url);
-  return page ? shown(card, id, page) : { none: "canFetch" };
+  if (!page) return { none: "canFetch" };
+  return own && noArticle(page) ? own : shown(card, id, page);
 }
 const RIGHT_TO_LEFT = /^(?:ar|arc|ckb|dv|fa|he|iw|ks|ps|sd|syr|ug|ur|yi)(?:-|$)/i;
 

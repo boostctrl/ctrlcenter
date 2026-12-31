@@ -37,8 +37,9 @@ export type FeedItem = {
   // The language it's in ("en-GB"), when the feed or the story says.
   lang?: string;
   // Its feed carries the whole text, which is kept on the server: storyText
-  // has it. Only this flag is on the story itself.
-  full?: true;
+  // has it. Only this flag is on the story itself. "picture": there's a picture
+  // and not a word, as a comic's feed has it.
+  full?: true | "picture";
   // The source feed's label (its title, else its host), stamped at merge time so
   // an interleaved multi-feed list stays scannable. Absent on freshly parsed
   // items and when only one feed contributed (the label would be redundant).
@@ -55,9 +56,9 @@ export type Feed = {
 // A story's full text as its feed wrote it (#1428): outside text, HTML or
 // plain, never shown but through lib/article.ts. Its bytes, not a string, so
 // it's as large as it says and holds on to nothing of the feed it was cut
-// from. `cut`: there was more of it than MAX_TEXT_BYTES. `lang` is the
-// language the feed says it's in ("en-GB").
-export type FeedText = { body: Buffer; html: boolean; cut?: true; lang?: string };
+// from. `cut`: there was more of it than MAX_TEXT_BYTES. `picture`: it's a
+// picture with no words. `lang` is the language the feed says it's in ("en-GB").
+export type FeedText = { body: Buffer; html: boolean; cut?: true; picture?: true; lang?: string };
 // A feed as read, and its stories' texts by the key each is known by
 // (lib/reading.ts's readingKey).
 export type ParsedFeed = { feed: Feed; texts: Map<string, FeedText> };
@@ -422,14 +423,38 @@ export const MAX_FEED_TEXT_BYTES = 1024 * 1024;
 // One that ends in a way to the rest is a summary however it's carried,
 // unless there's a good deal of it (lib/feed-excerpt.ts).
 type Body = { text: string; html: boolean; only: boolean };
+const wordsOf = (body: Body): string => (body.html ? htmlText(body.text) : body.text.trim());
 function isWhole(body: Body, link: string): boolean {
-  const words = body.html ? htmlText(body.text) : body.text.trim();
+  const words = wordsOf(body);
   return words.length > (body.only ? SUMMARY_MAX_CHARS : 1_000) && !isExcerpt(body, words, link, htmlText);
 }
 
+// A comic's feed often has its picture and not a word, and that's all of it
+// (#1430). None of an entry's bodies may have words then. A picture that's a
+// link leads to the rest, and one said to be small is a sign for it.
+const LEAST_WIDE = 400;
+function pictureAlone(bodies: readonly (Body | null)[], link: string): Body | null {
+  const all = bodies.filter((b) => b !== null);
+  if (all.some((b) => b.text.length > MAX_TEXT_BYTES || wordsOf(b) !== "")) return null;
+  const isOne = ({ text, html }: Body): boolean => {
+    if (!html) return false;
+    const lower = asciiLower(text);
+    let linked = false;
+    eachStartTag(text, lower, "a", () => (linked = true));
+    let large = false;
+    eachStartTag(text, lower, "img", (attrs) => {
+      const width = attrOf(attrs, "width").trim();
+      return (large = pictureUrl(attrOf(attrs, "src"), link) !== "" && !(/^\d+$/.test(width) && Number(width) < LEAST_WIDE));
+    });
+    return large && !linked;
+  };
+  return all.find(isOne) ?? null;
+}
+
 // The first of an entry's bodies that's the whole story, as it's kept, or
-// null when none is or the feed has no room left for it.
-function keepText(bodies: (Body | null)[], link: string, room: number, lang: string): FeedText | null {
+// null when none is or the feed has no room left for it. `summary`: one that's
+// never the whole story, unless it's a picture alone.
+function keepText(bodies: (Body | null)[], summary: Body | null, link: string, room: number, lang: string): FeedText | null {
   for (const body of bodies) {
     if (!body) continue;
     // A character is a byte at least, so no more than this can be kept.
@@ -443,7 +468,9 @@ function keepText(bodies: (Body | null)[], link: string, room: number, lang: str
     const cut = end < bytes.length || clipped.text.length < body.text.length;
     return { body: cut ? Buffer.from(bytes.subarray(0, end)) : bytes, html: body.html, ...(cut ? { cut } : {}), ...(lang ? { lang } : {}) };
   }
-  return null;
+  const alone = pictureAlone([...bodies, summary], link);
+  const body = alone && Buffer.from(alone.text);
+  return body && body.length <= Math.min(room, MAX_TEXT_BYTES) ? { body, html: true, picture: true, ...(lang ? { lang } : {}) } : null;
 }
 
 // Markup a feed carries: in CDATA or as it is, or escaped once more for the
@@ -560,7 +587,7 @@ export function readXmlFeed(xml: string): ParsedFeed {
       ? [atomBody(content)]
       : [encoded, bodyHtml].map((b, n): Body | null => (b === null ? null : { text: carriedHtml(b), html: true, only: n === 0 }));
     const saidIn = langOf(attrOf(content?.attrs ?? "", "xml:lang")) || lang;
-    const text = items.length < READING_PER_FEED ? keepText(bodies, url, room, saidIn) : null;
+    const text = items.length < READING_PER_FEED ? keepText(bodies, isAtom ? atomBody(firstElement(body, bodyLower, "summary")) : null, url, room, saidIn) : null;
     const author = isAtom
       ? atomAuthor(body, bodyLower)
       : authorName(titleText(firstTag(body, bodyLower, "dc:creator") ?? "")) || authorName(titleText(firstTag(body, bodyLower, "author") ?? ""));
@@ -572,7 +599,7 @@ export function readXmlFeed(xml: string): ParsedFeed {
       ...(image ? { image } : {}),
       ...(author ? { author } : {}),
       ...(saidIn ? { lang: saidIn } : {}),
-      ...(text ? { full: true } : {}),
+      ...(text ? { full: text.picture ? "picture" : true } : {}),
     };
     items.push(item);
     const key = readingKey(item);
@@ -678,7 +705,7 @@ export function readJsonFeed(body: string): ParsedFeed | null {
       (typeof it.content_html === "string" ? firstImg(it.content_html, url) : "");
     const bodies = [it.content_html, it.content_text].map((b, n): Body | null => (typeof b === "string" ? { text: b, html: n === 0, only: true } : null));
     const saidIn = langOf(plain(it.language)) || langOf(plain(d.language));
-    const text = items.length < READING_PER_FEED ? keepText(bodies, url, room, saidIn) : null;
+    const text = items.length < READING_PER_FEED ? keepText(bodies, { text: plain(it.summary), html: false, only: false }, url, room, saidIn) : null;
     const author = authorOf(it) || everyones;
     const item: FeedItem = {
       title,
@@ -688,7 +715,7 @@ export function readJsonFeed(body: string): ParsedFeed | null {
       ...(image ? { image } : {}),
       ...(author ? { author } : {}),
       ...(saidIn ? { lang: saidIn } : {}),
-      ...(text ? { full: true } : {}),
+      ...(text ? { full: text.picture ? "picture" : true } : {}),
     };
     items.push(item);
     const key = readingKey(item);
