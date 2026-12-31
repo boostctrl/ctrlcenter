@@ -360,6 +360,36 @@ describe("the kiosk (#548)", () => {
     expect(dim.style.transition).toBe("none");
   });
 
+  // It stopped the panels, or left the wall for the Weather page.
+  it("takes a touch in the dark for the light alone", () => {
+    vi.setSystemTime(new Date(2026, 11, 17, 23, 0));
+    const pressed = vi.fn();
+    render(
+      <Kiosk exit="/">
+        <button type="button" onClick={pressed}>
+          Hold
+        </button>
+      </Kiosk>
+    );
+    const press = (pointerType: string, detail = 1) => {
+      const at = screen.getByRole("button", { name: "Hold" });
+      fireEvent.pointerDown(at, { clientX: 400, clientY: 300, pointerId: 4, pointerType });
+      fireEvent.pointerUp(at, { clientX: 400, clientY: 300, pointerId: 4, pointerType });
+      return fireEvent.click(at, { detail });
+    };
+    expect(press("touch")).toBe(false);
+    expect(pressed).not.toHaveBeenCalled();
+    // Lit, it's pressed as ever.
+    expect(press("touch")).toBe(true);
+    expect(pressed).toHaveBeenCalledTimes(1);
+    // Dim again, one that came of no touch isn't the light's.
+    act(() => void vi.advanceTimersByTime(LIT_MS + 3000));
+    expect(press("mouse")).toBe(true);
+    expect(fireEvent.click(screen.getByRole("button", { name: "Hold" }), { detail: 0 })).toBe(true);
+    expect(pressed).toHaveBeenCalledTimes(3);
+    expect(press("touch")).toBe(false);
+  });
+
   it("lifts the text as the dimming starts at night, and keeps it if night comes back while it fades", () => {
     vi.setSystemTime(new Date(2026, 11, 17, 21, 59, 30));
     render(<Kiosk exit="/">board</Kiosk>);

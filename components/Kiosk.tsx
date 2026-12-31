@@ -253,9 +253,25 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
   // to read it. "settling" while it goes dim again, at its own pace and not
   // the evening's.
   const [lit, setLit] = useState<"lit" | "settling" | null>(null);
+  // Dark enough that a touch is for the light: what's under the finger isn't
+  // pressed too. One on the weather left the wall screen for its page, and one
+  // on Hold stopped the panels.
+  const asleep = useRef(false);
+  useEffect(() => {
+    asleep.current = night && dimmed && lit !== "lit";
+  });
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let woke = false;
+    const press = (e: MouseEvent) => {
+      // A keyboard's has no click count, and wasn't what lit it.
+      if (!woke || e.detail === 0) return;
+      woke = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     const light = (e: PointerEvent) => {
+      woke = e.pointerType !== "mouse" && asleep.current;
       if (e.pointerType === "mouse") return;
       clearTimeout(timer);
       setLit("lit");
@@ -265,8 +281,10 @@ function KioskScreen({ exit, wall, waiting, ambient = false, nonce, children }: 
       }, LIT_MS);
     };
     window.addEventListener("pointerdown", light);
+    window.addEventListener("click", press, true);
     return () => {
       window.removeEventListener("pointerdown", light);
+      window.removeEventListener("click", press, true);
       clearTimeout(timer);
     };
   }, []);

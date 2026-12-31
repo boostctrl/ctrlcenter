@@ -562,7 +562,8 @@ export function Boards() {
           and then, and the screen dims from 10 PM to 7 AM by the clock it
           shows, over ten minutes each way, saying{" "}
           <em>Dimmed for the night</em> at the top, with its paler text
-          made stronger so it still reads. A touch lights it for a minute.
+          made stronger so it still reads. A touch lights it for a minute,
+          and presses nothing until it&apos;s lit.
         </P>
         <P>
           <strong>As laid out</strong> is the board as you arranged it.{" "}
