@@ -25,6 +25,7 @@ import {
   stopUnraidContainer,
 } from "@/lib/services/unraid";
 import { ServiceError } from "@/lib/services/http";
+import { MAYBE_DONE, maybeDone } from "@/lib/service-errors";
 import { log, hostOf, errorReason } from "@/lib/log";
 import { requireRecentAuth } from "@/lib/reauth";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
@@ -167,6 +168,7 @@ export async function POST(request: NextRequest) {
     if (!recent.ok) return recent.response;
   }
 
+  const audit = (how = "") => recordSecurityEvent("action", eventMeta(request, guard.account), `${body.service} ${body.action} (${body.integration})${how}`);
   let went: SeerrWent | void;
   try {
     went = await perform(body, guard.cfg);
@@ -185,6 +187,10 @@ export async function POST(request: NextRequest) {
       });
     }
     const reason = e instanceof ServiceError ? e.message : "Action failed";
+    // A container can take longer to stop than it's waited for, and is stopped
+    // all the same. Seerr's own says which it is: it's asked again before one is.
+    const unsure = !(e instanceof ServiceError) || (body.service === "seerr" ? reason === MAYBE_DONE : maybeDone(reason));
+    if (unsure) await audit(", not confirmed");
     return NextResponse.json({ error: reason }, { status: 502 });
   }
 
@@ -198,6 +204,6 @@ export async function POST(request: NextRequest) {
     action: body.action,
     host: hostOf(guard.cfg.url),
   });
-  await recordSecurityEvent("action", eventMeta(request, guard.account), `${body.service} ${body.action} (${body.integration})`);
+  await audit();
   return NextResponse.json({ ok: true, ...(went ? { went } : {}) });
 }

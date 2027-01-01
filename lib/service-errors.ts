@@ -17,6 +17,11 @@ export const NOT_JSON = "Not a JSON response";
 // been done all the same.
 export const MAYBE_DONE = "No answer in time, and it may have been done";
 
+// Whether that can be said of an error: the answer didn't come, after it was
+// asked. Any other is an answer, or nothing was asked.
+export const maybeDone = (error: string): boolean =>
+  error === MAYBE_DONE || error === CONNECTION_CLOSED || error === "HTTP 504" || error.startsWith(CONNECTION_LOST) || /^(Timed out(?! connecting)|Connection dropped)/.test(error);
+
 const NO_ANSWER = new Set([COULDNT_CONNECT, TIMED_OUT, CONNECTION_CLOSED, SESSION_CLOSED]);
 
 // The services' own words for a sign-in they refused (lib/services/*, and

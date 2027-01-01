@@ -202,7 +202,7 @@ describe("POST /api/monitor/action, a Docker host (#650)", () => {
   beforeAll(async () => {
     await fs.writeFile(
       configPath,
-      YAML.dump({ integrations: [{ id: "compose", type: "docker", url: "http://socket-proxy:2375", allowActions: true }] }),
+      YAML.dump({ integrations: [{ id: "compose", type: "docker", url: "http://10.0.0.5:2375", allowActions: true }] }),
       "utf8"
     );
     const { activateTotp } = await import("@/lib/config");
@@ -215,7 +215,7 @@ describe("POST /api/monitor/action, a Docker host (#650)", () => {
     expect((await act(restart)).status).toBe(200);
     expect((await act({ ...restart, container: "../../containers/create?" })).status).toBe(400);
     expect(fetchMock.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`)).toEqual([
-      `POST http://socket-proxy:2375/containers/${CONTAINER}/restart`,
+      `POST http://10.0.0.5:2375/containers/${CONTAINER}/restart`,
     ]);
   });
 
@@ -224,6 +224,22 @@ describe("POST /api/monitor/action, a Docker host (#650)", () => {
     const res = await act({ ...restart, action: "stop" });
     expect(res.status).toBe(502);
     expect((await res.json()).error).toBe("The socket proxy doesn't allow stopping containers: set ALLOW_STOP=1 on it");
+  });
+
+  // A container can take longer to stop than it's waited for.
+  it("is kept in Recent activity where it wasn't confirmed, as it may have been done", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new DOMException("late", "AbortError"))));
+    expect((await act({ ...restart, action: "stop" })).status).toBe(502);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "action", account: FOUNDING_ACCOUNT_ID, detail: "docker stop (compose), not confirmed" });
+  });
+
+  it("isn't there where the service turned it down, or wasn't reached", async () => {
+    const before = await latestAuditEntry();
+    for (const answer of [async () => new Response("no", { status: 403 }), async () => Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }))]) {
+      vi.stubGlobal("fetch", vi.fn(answer));
+      expect((await act({ ...restart, action: "stop" })).status).toBe(502);
+    }
+    expect(await latestAuditEntry()).toEqual(before);
   });
 
   it("reaches only a Docker integration", async () => {
