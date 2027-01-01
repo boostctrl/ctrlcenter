@@ -27,8 +27,8 @@ describe("EmbedWidget", () => {
   it("says a page won't be framed, with the way to open it", () => {
     render(card({ said: { ...fine, refuses: "always" } }));
     expect(frame()).toBeNull();
-    expect(screen.getByText("graphs.lan:3000 doesn't let itself be shown inside another page.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open graphs.lan:3000" }).getAttribute("href")).toBe("http://graphs.lan:3000/solar");
+    expect(screen.getByText("The page doesn't let itself be shown inside another page.")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Open Solar panels" })[1].getAttribute("href")).toBe("http://graphs.lan:3000/solar");
   });
 
   it("says so when the browser held it back, and tells the admin what to do", () => {
@@ -44,9 +44,9 @@ describe("EmbedWidget", () => {
     expect(frame()).toBeTruthy();
     heard(own);
     expect(frame()).toBeNull();
-    expect(screen.getByText("graphs.lan:3000 sends you on to https://auth.lan, and a card shows only the address it was given.")).toBeTruthy();
+    expect(screen.getByText("The page sends you on to https://auth.lan, and a card shows only the address it was given.")).toBeTruthy();
     rerender(card({ said, admin: true }));
-    expect(screen.getByText(/give the card that address\.$/)).toBeTruthy();
+    expect(screen.getByText(/^graphs\.lan:3000 sends you on to .*give the card that address\.$/)).toBeTruthy();
     // Another address is another try.
     rerender(card({ src: "/api/embed/e?v=2" }));
     expect(frame()).toBeTruthy();
@@ -57,8 +57,8 @@ describe("EmbedWidget", () => {
   it("frames one that only refuses signed out, and says what to do if it's blank", () => {
     render(card({ said: { ...fine, refuses: "signedOut" } }));
     expect(frame()).toBeTruthy();
-    expect(screen.getByText(/^Blank\?/).textContent).toBe("Blank? Sign in to graphs.lan:3000, then reload.");
-    expect(screen.getByRole("link", { name: "Sign in to graphs.lan:3000" }).getAttribute("href")).toBe("http://graphs.lan:3000/solar");
+    expect(screen.getByText(/^Blank\?/).textContent).toBe("Blank? Sign in to Solar panels, then reload.");
+    expect(screen.getByRole("link", { name: "Sign in to Solar panels" }).getAttribute("href")).toBe("http://graphs.lan:3000/solar");
   });
 
   it("says where a link in it led, and goes back", () => {
@@ -67,8 +67,8 @@ describe("EmbedWidget", () => {
     const own = frame()!;
     heard(own.contentWindow, says({ shown: true }));
     heard(own.contentWindow, says({ shown: true, over: "link", to: "https://elsewhere.lan" }));
-    expect(screen.getByText("The page went on to https://elsewhere.lan, and a card shows only graphs.lan:3000.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Back to graphs.lan:3000" }));
+    expect(screen.getByText("The page went on to https://elsewhere.lan, and a card shows only the one it was given.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Solar panels" }));
     expect(frame()).toBeTruthy();
     expect(frame()).not.toBe(own);
     // A browser that names the page itself says nothing of where it led.
@@ -113,7 +113,7 @@ describe("EmbedWidget", () => {
     vi.useFakeTimers();
     const silent = { ...fine, silent: true };
     const { rerender } = render(card({ said: silent }));
-    const words = () => screen.queryByText("graphs.lan:3000 doesn't answer.");
+    const words = () => screen.queryByText("The page doesn't answer.");
     const down = () => heard(frame()!.contentWindow, says({ shown: true, over: "down" }));
     down();
     expect(words()).toBeTruthy();
@@ -225,9 +225,9 @@ describe("EmbedWidget", () => {
 
   it("says when there's nothing to frame: a file, or an error with no page", () => {
     const { rerender } = render(card({ said: { ...fine, blank: { file: true } } }));
-    expect(screen.getByText("graphs.lan:3000 sends a file to save here, not a page to show.")).toBeTruthy();
+    expect(screen.getByText("The page sends a file to save here, not a page to show.")).toBeTruthy();
     rerender(card({ said: { ...fine, blank: { error: 500 } } }));
-    expect(screen.getByText("graphs.lan:3000 answered with an error (500) and nothing to show.")).toBeTruthy();
+    expect(screen.getByText("The page answered with an error (500) and nothing to show.")).toBeTruthy();
     expect(frame()).toBeNull();
   });
 

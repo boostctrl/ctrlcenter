@@ -75,7 +75,11 @@ export default function EmbedWidget({
   const [heard, setHeard] = useState<(Heard & { key: string }) | null>(null);
   const now = heard?.key === key ? heard : null;
   const secure = useSyncExternalStore(never, blocksHttp, () => false);
-  const { host, origin } = new URL(url);
+  const { host: address, origin } = new URL(url);
+  // By its address to the admin who gave it: one and a port say nothing to
+  // anyone else. And in a link's or a button's name.
+  const host = admin ? address : "The page";
+  const named = admin ? address : title;
 
   // What's known of the page through a few tries at it. `open`: the frame was
   // in sight before there was any word. `kept`: the page is there, by the
@@ -173,8 +177,8 @@ export default function EmbedWidget({
   } else if (now?.over === "moved") {
     why = `${host} sends you on to ${sentTo ?? "another address"}, and a card shows only the address it was given.${admin && sentTo ? " If that's the page you want, give the card that address." : ""}`;
   } else if (now?.over === "link") {
-    why = `The page went on to ${led ?? "another address"}, and a card shows only ${host}.`;
-    act = press(`Back to ${host}`, again);
+    why = `The page went on to ${led ?? "another address"}, and a card shows only ${admin ? address : "the one it was given"}.`;
+    act = press(`Back to ${named}`, again);
   } else if (fell) {
     why = `${host} doesn't answer.`;
     behind = now?.over !== "down";
@@ -222,7 +226,7 @@ export default function EmbedWidget({
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
               {act}
               <a href={url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm text-ink-80 underline underline-offset-2 hover:text-fg">
-                Open {host}
+                Open {named}
               </a>
             </div>
           </CardScroll>
@@ -270,7 +274,7 @@ export default function EmbedWidget({
           <p className="shrink-0 truncate border-t border-fg/10 px-4 py-2 text-xs text-ink-60">
             Blank?{" "}
             <a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink-90">
-              Sign in to {host}
+              Sign in to {named}
             </a>
             , then reload.
           </p>
