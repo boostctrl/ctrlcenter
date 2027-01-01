@@ -151,6 +151,7 @@ function formatInstant(ms: number, timeZone: string, format: TimeFormat = "12h")
 //   scheduled + start & end → "Sat, Jul 11, 8:00 – 10:00 AM"
 //   scheduled + start only  → "Starts Sat, Jul 11, 8:00 AM"
 //   active + end            → "Until Sat, Jul 11, 10:00 AM"
+//   active + start only     → "Since Sat, Jul 11, 8:00 AM"
 // Anything else (active windowless, or a scheduled entry with no parsable
 // start) → "" and the caller renders no window line.
 export function announcementWindowLabel(
@@ -174,7 +175,8 @@ export function announcementWindowLabel(
   }
   // active
   if (end !== null) return `Until ${formatInstant(end, timeZone, format)}`;
-  return "";
+  // An incident posted from its outage has when that began, and no end (#976).
+  return start !== null ? `Since ${formatInstant(start, timeZone, format)}` : "";
 }
 
 // The app ids under an active maintenance window right now (#293): their

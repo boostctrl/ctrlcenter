@@ -206,6 +206,11 @@ describe("announcementWindowLabel", () => {
     ).toBe("");
   });
 
+  // #976: an incident on Status had no time.
+  it("says since when, for one that's on with no end", () => {
+    expect(announcementWindowLabel({ startsAt: "2026-07-11T13:00:00.000Z", endsAt: "" }, "active", "America/Chicago")).toBe("Since Sat, Jul 11, 8:00 AM");
+  });
+
   it("falls back to UTC when the time zone is invalid", () => {
     expect(
       announcementWindowLabel(
