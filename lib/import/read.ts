@@ -10,7 +10,7 @@ import { readUptimeKuma } from "./uptime-kuma";
 import { FLAME_APPS, openFlame, readFlame } from "./flame";
 import { MAX_GROUPS, MAX_GROUP_NAME } from "../schema/groups";
 import { MAX_INTEGRATIONS } from "../schema/integrations";
-import { hostOf, integrationName, sameAddress, type ReadContext } from "./common";
+import { addressKey, hostOf, integrationName, sameAddress, type ReadContext } from "./common";
 import { CHECK_TYPES, intervalWords, type CheckType } from "../status";
 import { checkedUrl } from "../urls";
 import {
@@ -366,7 +366,8 @@ export function checkedAddress(a: { url: string; check?: ImportCheck }): string 
 
 // One rule for the same app (#776), within a read and against what's here:
 // the same name, or the same address.
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const nameKey = (name: string) => name.trim().toLowerCase();
+const sameName = (a: string, b: string) => nameKey(a) === nameKey(b);
 function sameApp(a: { name: string; url: string; check?: ImportCheck }, b: { name: string; url: string; check?: ImportCheck }): boolean {
   return sameName(a.name, b.name) || sameAddress(checkedAddress(a), checkedAddress(b));
 }
@@ -431,6 +432,24 @@ function foldApps(apps: ImportedApp[]): ImportedApp[] {
   // The board apps that took a monitor's check already.
   const holds = new Set<number>();
   const at = (a: ImportedApp) => checkedAddress(a);
+  // The boards' apps in `out`: where the first of each name is, and each by its
+  // name and address. Each app was held against all the others, which took
+  // half a second for a file of a few thousand, and far longer where they had
+  // one name.
+  const first = new Map<string, number>();
+  const there = new Set<string>();
+  const keyOf = (a: ImportedApp) => {
+    const address = addressKey(at(a));
+    return address === null ? null : `${nameKey(a.name)}\n${address}`;
+  };
+  const put = (board: ImportedApp, i: number) => {
+    const was = out[i] && out[i].onBoards !== false ? keyOf(out[i]) : null;
+    if (was !== null) there.delete(was);
+    out[i] = board;
+    const key = keyOf(board);
+    if (key !== null) there.add(key);
+    first.set(nameKey(board.name), Math.min(i, first.get(nameKey(board.name)) ?? i));
+  };
   // A DNS check for a name of its own (#780) watches that name, not the
   // server at the address, so it doesn't go onto the server's tile.
   const folds = (a: ImportedApp) => !(a.check.checkType === "dns" && a.check.dnsName);
@@ -445,24 +464,23 @@ function foldApps(apps: ImportedApp[]): ImportedApp[] {
   };
   for (const app of byName(apps)) {
     if (app.onBoards !== false) {
-      if (out.some((k) => k.onBoards !== false && sameName(k.name, app.name) && sameAddress(at(k), at(app)))) continue;
+      const key = keyOf(app);
+      if (key !== null && there.has(key)) continue;
       // After a monitor at its address: the monitor's check comes onto it.
       const m = out.findIndex((k, i) => k.onBoards === false && k.check.monitor && folds(k) && !holds.has(i) && (sameAddress(at(k), at(app)) || checksThere(app.check, k)));
-      if (m >= 0) {
-        out[m] = takeCheck(app, out[m]);
-        holds.add(m);
-      } else out.push(app);
+      put(m >= 0 ? takeCheck(app, out[m]) : app, m >= 0 ? m : out.length);
+      if (m >= 0) holds.add(m);
       continue;
     }
     const b = app.check.monitor && folds(app) ? out.findIndex((k, i) => k.onBoards !== false && !holds.has(i) && (sameAddress(at(k), at(app)) || checksThere(k.check, app))) : -1;
     if (b >= 0) {
-      out[b] = takeCheck(out[b], app);
+      put(takeCheck(out[b], app), b);
       holds.add(b);
       continue;
     }
-    const named = out.find((k) => k.onBoards !== false && sameName(k.name, app.name));
+    const like = out[first.get(nameKey(app.name)) ?? -1];
     const apart = app.url ? "is at another address" : "is an app to open, and this waits for a job to call";
-    out.push(named ? withNote(app, `${named.name} in the other file ${apart}, so this comes in as a check of its own.`) : app);
+    out.push(like ? withNote(app, `${like.name} in the other file ${apart}, so this comes in as a check of its own.`) : app);
   }
   // A check that stays apart from the app at its address says so, as one read
   // by itself does (markApps): the two were side by side without a word.

@@ -177,6 +177,7 @@ describe("readImport (#657)", () => {
     const texts = {
       "services.yaml": `- All: &all\n${many}${again}`,
       "more.yaml": `- Media:\n    - Plex:\n        href: "${braces}"\n`,
+      "one-name.yaml": `- All:\n${Array.from({ length: 4900 }, (_, i) => `    - Same:\n        href: https://x.test/${i}\n`).join("")}`,
       "broken.yaml": `a: 1\nb: !${"x".repeat(50_000)}${".".repeat(50_000)}y {}\n`,
     };
     for (const [name, text] of Object.entries(texts)) {

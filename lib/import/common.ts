@@ -136,18 +136,20 @@ export function checkedAt(check: ImportCheck, at: string, url: string, who: stri
   };
 }
 
-// The same address, compared by host, port and path.
+// What an address is told from another by: its host, port and path. Null for
+// one that can't be read, which is the same as no other.
+export function addressKey(u: string): string | null {
+  try {
+    const x = new URL(u);
+    return `${x.hostname.toLowerCase()}:${x.port || (x.protocol === "https:" ? "443" : "80")}${x.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
 export function sameAddress(a: string, b: string): boolean {
-  const key = (u: string) => {
-    try {
-      const x = new URL(u);
-      return `${x.hostname.toLowerCase()}:${x.port || (x.protocol === "https:" ? "443" : "80")}${x.pathname.replace(/\/+$/, "")}`;
-    } catch {
-      return null;
-    }
-  };
-  const ka = key(a);
-  return ka !== null && ka === key(b);
+  const key = addressKey(a);
+  return key !== null && key === addressKey(b);
 }
 
 export const hostOf = (u: string): string => {
