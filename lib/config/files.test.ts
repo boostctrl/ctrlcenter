@@ -99,6 +99,7 @@ describe("tightenPrivateFiles (#408)", () => {
         "config.v2.bak.yaml": 0o644,
         "config.v2.bak.2026-10-11.2.yaml": 0o664,
         "upgrade-notice.json": 0o644,
+        "config.key": 0o644,
         "sessions.json": 0o600,
         "notes.txt": 0o644,
       };
@@ -114,6 +115,7 @@ describe("tightenPrivateFiles (#408)", () => {
       expect(tightened.sort()).toEqual([
         "config-copies",
         copy,
+        "config.key",
         "config.v2.bak.2026-10-11.2.yaml",
         "config.v2.bak.yaml",
         "config.yaml",

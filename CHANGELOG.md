@@ -223,6 +223,7 @@ here.
 - **Entering a password or key asks you to confirm it's you**, unless you have in the last ten minutes, in the forms of integrations, calendars, API widgets and webhook buttons.
 - **"Confirm it's you" asks for your authenticator's code** (#915) where your sign-in provider doesn't say it asked for a second factor, as signing in does.
 - **A sign-in answers the same, and as soon, whichever name is typed** (#423).
+- **The config's key file is made its owner's alone at every start** (#408), as `config.yaml` is.
 
 ## [3.10.0-rc.1] - 2026-12-30
 

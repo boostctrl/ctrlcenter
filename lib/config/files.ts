@@ -119,6 +119,7 @@ export async function writeFileOnce(dest: string, text: string): Promise<boolean
 const PRIVATE_NAMES = new Set([
   "sessions.json",
   "session-secret",
+  "config.key",
   "security-events.jsonl",
   "upgrade-notice.json",
 ]);
