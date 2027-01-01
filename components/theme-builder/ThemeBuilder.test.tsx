@@ -80,6 +80,24 @@ describe("ThemeBuilder (#639)", () => {
     expect(within(tile()).queryByText(/mode only/)).toBeNull();
   });
 
+  // Chosen by Theme for's other look, a theme was "saved" and nothing else
+  // changed: the page goes back to the look it's in.
+  it.each(["system", "dark"] as const)("says a theme put on the look that's away isn't what the pages are in (mode: %s)", async (mode) => {
+    const user = userEvent.setup();
+    mount("all", { ...DEFAULT_THEME, mode });
+    const tile = () => within(site()).getByRole("button", { name: /^Bloom/ });
+    expect(screen.queryByText(/your pages are still/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "light" }));
+    await user.click(tile());
+    screen.getByText(/You're in dark mode, so your pages are still dark: this shows you light\./);
+    within(tile()).getByText("For light mode. You're in dark.");
+    // On both, or back at the one they're in, there's nothing to say.
+    await user.click(screen.getByRole("button", { name: "Use Bloom in dark mode too" }));
+    expect(within(tile()).queryByText(/You're in dark/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "dark" }));
+    expect(screen.queryByText(/your pages are still/)).toBeNull();
+  });
+
   // #980: picked in the welcome with its switch on Light, a theme was gone
   // once Dark came on.
   it.each(["all", "packs"] as const)("puts a theme on both looks where it's told to, with no switch (visitors may change: %s)", async (policy) => {

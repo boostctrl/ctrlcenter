@@ -214,6 +214,7 @@ here.
 - **An action its service didn't confirm in time is in Recent activity** (#1530), as *not confirmed*: a container slow to stop may be stopped all the same.
 - **Signing back in to save a change says when it's somebody else's account** (#1020), through a sign-in provider too, and saves nothing as theirs.
 - **A large or unusual file is read in a moment** when you import from another dashboard (#544).
+- **A theme put on for the look you're not in says so** (#1546), on its tile and above the themes: *For dark mode. You're in light.* It was saved, and your pages stayed as they were.
 
 ### Security
 

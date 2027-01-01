@@ -16,7 +16,7 @@ import { focusWhereLost } from "./focusWhereLost";
 import ThemeEditor, { ModeSwitch, lookName, type EditTab } from "./theme-builder/ThemeEditor";
 import type { Base } from "./theme-builder/wornTheme";
 import { useLookPrefs } from "./PrefsProvider";
-import type { Mode } from "./prefs/themeApply";
+import { resolveDark, type Mode } from "./prefs/themeApply";
 
 // Your themes (#639), in the admin's Themes pattern (#587): the site's themes
 // and your own as tiles. Pressing one puts it on, and Edit opens its editor
@@ -378,6 +378,12 @@ export default function ThemeBuilder({
   // says which look it goes on is off a phone's screen by then. In the
   // evening the theme was gone.
   const one = d.hydrated && !bothLooks && mode === "system" && wearing?.pack && d.worn(away)?.pack !== wearing.pack ? wearing.pack : null;
+  // While the other look is only being looked at (Theme for, or an editor's
+  // switch), the page goes back to its own: a dark theme pressed by day was
+  // "saved", and Home was as light as before (#1546).
+  const visiting = d.hydrated && !bothLooks && resolveDark(mode) !== (editMode === "dark");
+  const onlyHere = visiting && wearing?.pack && d.chosenFor(editMode) && d.worn(away)?.pack !== wearing.pack ? wearing.pack : null;
+  const alone = one ?? onlyHere;
   const worn: { open: Open; name: string } | null =
     open && openName ? { open, name: openName } : d.hydrated || on.kind !== "own" ? { open: on, name: nameOf(on) ?? lookName(d, editMode) } : null;
 
@@ -481,7 +487,7 @@ export default function ThemeBuilder({
                 {changes && "This site changes its theme by day and night, until you choose one. "}
                 Press a theme to use it, in light and dark alike. My account can give each its own.
               </>
-            ) : <>{line} {changes && `The site's changes by day and night: this is its ${themeSchedule.phase === "day" ? "daytime" : "night"} one. `}{before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look. Making one of your own is off on this site.${kept}` : `Press a theme to use it for your ${editMode} look, Edit to change it, or New theme to start one from blank.`}</>}
+            ) : <>{line} {visiting && inDark !== inLight && `You're in ${away} mode, so your pages are still ${away}: this shows you ${editMode}. `}{changes && `The site's changes by day and night: this is its ${themeSchedule.phase === "day" ? "daytime" : "night"} one. `}{before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look. Making one of your own is off on this site.${kept}` : `Press a theme to use it for your ${editMode} look, Edit to change it, or New theme to start one from blank.`}</>}
           </p>
           {earlier && (
             <button
@@ -497,17 +503,17 @@ export default function ThemeBuilder({
               Use its look from before 3.9
             </button>
           )}
-          {one && !open && (
+          {alone && !open && (
             <button
               type="button"
               onClick={async () => {
-                if (!(await askFirst(one.name, true))) return;
-                d.applyPack(one, away);
-                focusWhereLost(() => toTile(`pack:${packKey(one)}`));
+                if (!(await askFirst(alone.name, true))) return;
+                d.applyPack(alone, away);
+                focusWhereLost(() => toTile(`pack:${packKey(alone)}`));
               }}
               className={`${buttonClasses("ghost", "sm")} mt-1`}
             >
-              Use {one.name} in {away} mode too
+              Use {alone.name} in {away} mode too
             </button>
           )}
         </div>
@@ -578,7 +584,7 @@ export default function ThemeBuilder({
                     }
                     // What's worn is known once the stored look has loaded.
                     selected={d.hydrated && wearing?.pack === p}
-                    madeInto={before === p ? "Yours is from before 3.9" : one === p ? `In ${editMode} mode only` : from?.pack === p ? madeInto : undefined}
+                    madeInto={before === p ? "Yours is from before 3.9" : onlyHere === p ? `For ${editMode} mode. You're in ${away}.` : one === p ? `In ${editMode} mode only` : from?.pack === p ? madeInto : undefined}
                     name={p.name}
                     // Its density too, where it sets one: no preview shows it.
                     title={[p.name, DESIGN_NAMES[packDesign(p, editMode === "dark")], DENSITIES.find((x) => x.id === p.density)?.name].filter(Boolean).join(" · ")}
