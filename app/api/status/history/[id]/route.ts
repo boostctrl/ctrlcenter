@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readConfigInternal } from "@/lib/config";
-import { viewerOf } from "@/lib/api-auth";
+import { refusedToken, viewerOf } from "@/lib/api-auth";
 import { visibleTo } from "@/lib/visibility";
 import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { loadHistory, getAppDetail } from "@/lib/status-history";
@@ -25,6 +25,8 @@ export async function GET(
   const { id } = await params;
   const { settings, apps, auth } = await readConfigInternal();
   const viewer = await viewerOf(request, auth);
+  const refused = refusedToken(request, viewer);
+  if (refused) return refused;
   const visible = settings.statusChecks ? visibleTo(monitoredApps(apps), viewer) : [];
   const app = visible.find((a) => a.id === id);
   if (!app) {

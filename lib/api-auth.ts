@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isHttps, sessionTokenFrom, verifySession, type LiveSession } from "./auth";
@@ -9,6 +9,7 @@ import { clientIp, clientKey, rateLimit, refundRateLimit } from "./rate-limit";
 import { eventMeta, recordSecurityEvent } from "./security-events";
 import { notifySecurityEvent } from "./security-alerts";
 import type { SessionRecord } from "./sessions";
+import { tooMany } from "./too-many";
 import { allowedBeforeTwoFactor } from "./two-factor-gate";
 import { adminsOnly } from "./visibility";
 import { announcementsFor } from "./status-announcements";
@@ -65,6 +66,14 @@ export async function viewerOf(request: NextRequest, auth?: AuthConfig): Promise
 const TOKEN_FAILURES = 30;
 const TOKEN_FAILURE_WINDOW_MS = 10 * 60 * 1000;
 const TOKEN_REQUESTS_PER_MINUTE = 600;
+// The requests turned away for that alone, and for how many seconds: whether
+// the token is good wasn't asked, or it is.
+const slowed = new WeakMap<NextRequest, number>();
+function within(request: NextRequest, key: string, limit: number, windowMs: number): boolean {
+  const { allowed, retryAfterSeconds } = rateLimit(key, limit, windowMs);
+  if (!allowed) slowed.set(request, retryAfterSeconds);
+  return allowed;
+}
 
 // The viewer a personal API token (#538) stands for: its account, on the
 // routes tokens may use (lib/token-routes.ts) with its scope, while the
@@ -72,14 +81,14 @@ const TOKEN_REQUESTS_PER_MINUTE = 600;
 // announced, as a session's is (#382).
 async function tokenViewer(request: NextRequest, token: string, auth: AuthConfig): Promise<Viewer | null> {
   const failKey = clientKey(request, "token");
-  if (!rateLimit(failKey, TOKEN_FAILURES, TOKEN_FAILURE_WINDOW_MS).allowed) return null;
+  if (!within(request, failKey, TOKEN_FAILURES, TOKEN_FAILURE_WINDOW_MS)) return null;
   const record = await verifyToken(token);
   if (!record) return null;
   refundRateLimit(failKey);
   if (!tokenAllowed(request.method, request.nextUrl.pathname, record.scope)) return null;
   const account = findAccount(auth, record.account);
   if (!account?.enabled) return null;
-  if (!rateLimit(`token-use:${record.id}`, TOKEN_REQUESTS_PER_MINUTE, 60 * 1000).allowed) return null;
+  if (!within(request, `token-use:${record.id}`, TOKEN_REQUESTS_PER_MINUTE, 60 * 1000)) return null;
   const ip = clientIp(request);
   if (await touchToken(record.id, ip)) {
     notifySecurityEvent(await recordSecurityEvent("token.used", eventMeta(request, account.id), record.name));
@@ -97,6 +106,16 @@ async function tokenViewer(request: NextRequest, token: string, auth: AuthConfig
     account: account.id,
   };
   return { session, account, isAdmin: isAdminAccount(account), token: { id: record.id, scope: record.scope } };
+}
+
+// For an address a visitor may read too: an API token that isn't good any more
+// gets no answer there, where a script went on with a visitor's as if it were
+// its own. One that isn't ours may be the sign-in proxy's in front.
+export function refusedToken(request: NextRequest, viewer: Viewer | null): NextResponse | null {
+  if (viewer || !bearerOf(request.headers)?.startsWith("cct_")) return null;
+  const wait = slowed.get(request);
+  if (wait !== undefined) return tooMany(wait, { what: "requests with an API token" });
+  return NextResponse.json({ error: "That API token isn't accepted: it may have expired or been revoked." }, { status: 401, headers: { "cache-control": "private, no-store" } });
 }
 
 // The same for server components (no NextRequest there — the cookie comes

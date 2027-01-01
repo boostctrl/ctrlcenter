@@ -396,8 +396,8 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
                   summary: tokens === null ? "" : tokens === 0 ? "None yet" : tokens === 1 ? "1 token" : `${tokens} tokens`,
                   title: "API tokens",
                   blurb: account.isAdmin
-                    ? "For a script, Home Assistant or an assistant to read CtrlCenter as you, with “Authorization: Bearer <token>”. A token sees what you see, on the status and Monitor APIs only, and never changes settings or accounts."
-                    : "Tokens you made for a script, Home Assistant or an assistant. Each still reads CtrlCenter as you, on the status and Monitor APIs. Revoke one you no longer use; only an admin can make one.",
+                    ? "For a script, Home Assistant or an assistant to read CtrlCenter as you, with “Authorization: Bearer <token>”. A token sees what you see of the apps, their status and the integrations, and never changes settings or accounts."
+                    : "Tokens you made for a script, Home Assistant or an assistant. Each still reads the apps' status as you. Revoke one you no longer use; only an admin can make one.",
                   body: <ApiTokens canMake={account.isAdmin} onCount={setTokens} />,
                 },
               ]

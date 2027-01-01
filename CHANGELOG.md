@@ -209,6 +209,7 @@ here.
 - **Customize says what My board does** (#1439): you choose its cards and their order there. It said you could resize them.
 - **A backup that can't be imported says what's wrong with it** (#1413): the app or card it's about, by name, and in plain words. One from a newer version says to upgrade.
 - **TrueNAS's tile counts every pool** (#1484), and adds up what's free in all of them, where it stopped at eight. A full pool says 0 B free, where the free space was left out.
+- **An API token that's expired or revoked gets a 401 from the status addresses too** (#1436), as the API page says, where a script went on with a visitor's answer.
 
 ### Security
 

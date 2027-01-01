@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readConfigInternal } from "@/lib/config";
-import { viewerOf } from "@/lib/api-auth";
+import { refusedToken, viewerOf } from "@/lib/api-auth";
 import { getMonitorSnapshot } from "@/lib/monitor";
 import { visibleTo } from "@/lib/visibility";
 import { currentStatuses } from "@/lib/status-current";
@@ -32,6 +32,8 @@ export async function GET(request: NextRequest) {
   const apps = monitoredApps(config.apps);
   // Visibility is applied per response.
   const viewer = await viewerOf(request, auth);
+  const refused = refusedToken(request, viewer);
+  if (refused) return refused;
   const now = Date.now();
   // The apps in a maintenance window that have no result to say it with (#1527).
   // Told as `planned` is of one that has (forVisitor): not to a visitor.

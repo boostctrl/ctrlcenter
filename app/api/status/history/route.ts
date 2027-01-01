@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readConfigInternal } from "@/lib/config";
-import { viewerOf } from "@/lib/api-auth";
+import { refusedToken, viewerOf } from "@/lib/api-auth";
 import { visibleTo } from "@/lib/visibility";
 import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { loadHistory, getHistory } from "@/lib/status-history";
@@ -21,6 +21,9 @@ const NO_SHARED_CACHE = { "cache-control": "private, no-store" };
 
 export async function GET(request: NextRequest) {
   const { settings, apps, auth } = await readConfigInternal();
+  const viewer = await viewerOf(request, auth);
+  const refused = refusedToken(request, viewer);
+  if (refused) return refused;
   if (!settings.statusChecks) {
     const empty: StatusHistory = { generatedAt: Date.now(), apps: [] };
     return NextResponse.json(empty, { headers: NO_SHARED_CACHE });
@@ -31,7 +34,7 @@ export async function GET(request: NextRequest) {
   // Each app's poll cadence caps how long its 1h reading holds in the
   // timeline (its own interval, else the global one, #292). History
   // is recorded for every app; only the caller's visible ids are read out.
-  const visible = visibleTo(monitoredApps(apps), await viewerOf(request, auth));
+  const visible = visibleTo(monitoredApps(apps), viewer);
   const byId = new Map(visible.map((a) => [a.id, a]));
   return NextResponse.json(
     getHistory(

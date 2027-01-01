@@ -175,6 +175,33 @@ describe("GET /api/status", () => {
     }
   });
 
+  // A script's token ran out, and it went on with a visitor's answer.
+  it("tells a token that's no good so, on each address it may read, and answers anyone without one", async () => {
+    const { GET: history } = await import("./history/route");
+    const { GET: detail } = await import("./history/[id]/route");
+    const id = (await (await GET(request("/api/status"))).json()).results[0].id;
+    const ask = [(h?: Record<string, string>) => GET(request("/api/status", { headers: h })), (h?: Record<string, string>) => history(request("/api/status/history", { headers: h })), (h?: Record<string, string>) => detail(request(`/api/status/history/${id}`, { headers: h }), { params: Promise.resolve({ id }) })];
+    for (const get of ask) {
+      const refused = await get({ authorization: `Bearer cct_0a1b2c3d_${"0".repeat(40)}` });
+      expect(refused.status).toBe(401);
+      expect(refused.headers.get("cache-control")).toContain("no-store");
+      expect((await refused.json()).error).toMatch(/expired or been revoked/);
+      expect((await get()).status).toBe(200);
+      // The one a sign-in proxy in front puts on every request.
+      expect((await get({ authorization: "Bearer eyJhbGciOi.x.y" })).status).toBe(200);
+    }
+  });
+
+  it("tells a token that's asked too often to wait, and not that it's no good", async () => {
+    const ask = () => GET(request("/api/status", { headers: { authorization: `Bearer cct_0a1b2c3d_${"0".repeat(40)}` } }));
+    let res = await ask();
+    for (let i = 0; i < 31 && res.status === 401; i++) res = await ask();
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await res.json()).error).toMatch(/^Too many requests with an API token\. Try again in /);
+    expect((await GET(request("/api/status"))).status).toBe(200);
+  });
+
   it("probes on demand when the poller's round is out of date", async () => {
     // Older than two default (5 min) intervals plus slack: the poller stalled.
     pollerRound(Date.now() - 12 * 60_000);

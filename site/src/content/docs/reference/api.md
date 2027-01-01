@@ -25,7 +25,15 @@ A new token lasts 90 days unless you choose otherwise when you make it. For some
 | `/api/apps`, `/api/bookmarks` | Every app and bookmark, private ones included (an admin's token only) |
 | `/api/monitor` | Every integration's numbers (an admin's token only, like the two below) |
 | `/api/monitor/<integration id>` | One integration's page |
-| `/api/monitor/<integration id>/history` | Its readings over the last day |
+| `/api/monitor/<integration id>/history` | Its readings over the last hour, or the last day with `?range=day` |
+
+A token made as **Read and act** has these too, for an integration with [its actions](/guide/integrations/#actions-from-the-page) allowed:
+
+| Address | What it gives you |
+| --- | --- |
+| `/api/monitor/portainer/containers?integration=<id>&endpoint=<number>` | The containers in one of Portainer's environments |
+| `/api/monitor/portainer/logs?integration=<id>&endpoint=<number>&container=<container id>` | A container's latest log lines |
+| `/api/monitor/<integration id>/logs?container=<container id>` | The same, for a Docker host, whose page has its containers |
 
 `/api/status` answers like this:
 
