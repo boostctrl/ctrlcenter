@@ -50,7 +50,7 @@ export function searchHelp(query: string, isAdmin: boolean): HelpHit[] {
   for (const topic of visibleTopics(isAdmin)) {
     const head = `${topic.title} ${topic.line}`.toLowerCase();
     const parts = partsOf(forReader(TOPIC_BODIES[topic.id](), isAdmin));
-    const matching = parts
+    const found = parts
       .map((p) => {
         const title = p.title.toLowerCase();
         const hay = `${head} ${title} ${p.text.toLowerCase()}`;
@@ -59,11 +59,15 @@ export function searchHelp(query: string, isAdmin: boolean): HelpHit[] {
         const rank = terms.filter((t) => title.includes(t)).length;
         const lower = p.text.toLowerCase();
         const inText = lower.includes(phrase) ? phrase : (terms.find((t) => lower.includes(t)) ?? terms[0]);
-        return { rank, part: { id: p.id, title: p.title, snippet: snippetOf(p.text, inText) } };
+        return { rank, own: rank > 0 || terms.some((t) => lower.includes(t)), part: { id: p.id, title: p.title, snippet: snippetOf(p.text, inText) } };
       })
       .filter((m): m is NonNullable<typeof m> => m !== null)
       .sort((a, b) => b.rank - a.rank);
-    if (matching.length === 0) continue;
+    if (found.length === 0) continue;
+    // A part with none of the words, in a topic whose own line has them, only
+    // where no other part has any: "down" listed Weather above Status.
+    const own = found.filter((m) => m.own);
+    const matching = own.length > 0 ? own : found;
     const titleHits = terms.filter((t) => head.includes(t)).length;
     scored.push({
       hit: { topic, parts: matching.slice(0, MAX_PARTS).map((m) => m.part) },

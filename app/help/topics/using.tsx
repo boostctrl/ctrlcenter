@@ -722,7 +722,8 @@ export function Pages() {
           <li>
             <strong>Month, Week or Agenda.</strong> The arrows page through
             them and <strong>Today</strong> comes back. A phone opens on the
-            agenda, which starts from today, with the days before it under{" "}
+            agenda, which starts from today: the back arrow has the days
+            before. In the week, they&apos;re under{" "}
             <strong>Earlier this week</strong>.
           </li>
           <li>
@@ -766,7 +767,7 @@ export function Pages() {
         <P>
           <A href="/media">Media</A> shows what&apos;s new to watch and
           what&apos;s coming: what was added lately on the media servers,
-          with where to watch it, this week&apos;s episodes, and the films on
+          with where to watch it, this week&apos;s episodes, and the movies on
           the way. On a phone, swipe a row sideways for more. Left open, as
           on a tablet on the wall, it brings itself up to date every couple
           of minutes, and when the day changes. The admin chooses who sees
@@ -776,7 +777,8 @@ export function Pages() {
       <Part title="Reading">
         <P>
           <A href="/reading">Reading</A> puts the stories from every feed
-          card on the boards you can open together, newest first, each with
+          card (news, blogs and anything else with RSS) on the boards you can
+          open together, newest first, each with
           its summary and picture when the feed has them. Up to three of the
           day&apos;s stories lead the page, unread ones and those with
           pictures first, and the rest are under their days. It has each

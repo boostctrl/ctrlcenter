@@ -189,6 +189,16 @@ describe("searching help", () => {
     expect(ids("who")).not.toEqual([]);
   });
 
+  // #1545's try-out: a topic's own line has "status", so Weather was first.
+  it("leaves out a part with none of the words where another has them", () => {
+    const parts = (q: string) => searchHelp(q, false).find((h) => h.topic.id === "pages")?.parts.map((p) => p.title) ?? [];
+    expect(parts("down")).toContain("Status, and what it says");
+    expect(parts("down")).not.toContain("Weather");
+    expect(parts("media")).not.toContain("Weather");
+    for (const q of ["news", "rss"]) expect(parts(q), q).toContain("Reading");
+    expect(parts("movies")).toContain("Media");
+  });
+
   it("shows a few words around the match", () => {
     const [hit] = searchHelp("passkey", false);
     const snippet = hit.parts[0].snippet;

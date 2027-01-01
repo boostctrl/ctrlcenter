@@ -81,6 +81,24 @@ export default async function HelpTopicPage({ params }: Params) {
             }
           />
 
+          {/* Folded here where there's no room for it beside the words. */}
+          {parts.length > 1 && (
+            <details className="page-control group rounded-xl border border-fg/10 xl:hidden">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-sm">
+                <span className="font-semibold">On this page</span>
+                <span className="shrink-0 text-xs text-ink-60 group-open:hidden">{parts.length} sections</span>
+                <span className="hidden shrink-0 text-xs text-ink-60 group-open:inline">Close</span>
+              </summary>
+              <nav aria-label="On this page" className="flex flex-col border-t border-fg/10 px-4 py-2 text-sm">
+                {parts.map((p) => (
+                  <a key={p.id} href={`#${p.id}`} className="flex min-h-11 items-center text-ink-70 hover:text-fg hover:underline">
+                    {p.title}
+                  </a>
+                ))}
+              </nav>
+            </details>
+          )}
+
           {visible ? (
             <div className="page-sheet flex flex-col gap-10">{tree}</div>
           ) : (
