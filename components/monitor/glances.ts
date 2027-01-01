@@ -720,8 +720,8 @@ const withoutHours = ({ day: _day, ...d }: LiteSnapshot): LiteSnapshot => (void 
 // A TrueNAS's pools and what's free in them all, as Unraid's array says its own,
 // for whoever sees the tile (#1484): a number, and no pool's name.
 function poolsLine(d: ServiceSnapshotMap["truenas"]): string {
-  const free = d.pools.reduce((sum, p) => sum + (p.free ?? 0), 0);
-  return `${plural(d.pools.length, "pool")}${free > 0 ? ` · ${formatBytes(free)} free` : ""}`;
+  const free = d.pools.flatMap((p) => p.free ?? []);
+  return `${plural(d.pools.length, "pool")}${free.length > 0 ? ` · ${formatBytes(free.reduce((sum, f) => sum + f, 0))} free` : ""}`;
 }
 
 // An Unraid (#1133): how full the array is, its lines led by what's wrong

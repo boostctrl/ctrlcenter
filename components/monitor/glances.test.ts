@@ -967,6 +967,8 @@ describe("a TrueNAS tile", () => {
     for (const g of [GLANCES, PUBLIC_GLANCES]) {
       expect(g.truenas(data(2 * 1024 ** 4), NOW).lines[0]).toBe("2 pools · 4.0 TiB free");
       expect(g.truenas(data(null), NOW).lines[0]).toBe("2 pools");
+      // Full, it's what there is to say.
+      expect(g.truenas(data(0), NOW).lines[0]).toBe("2 pools · 0 B free");
     }
     expect(JSON.stringify(PUBLIC_GLANCES.truenas(data(5), NOW))).not.toMatch(/tank|backup/);
   });

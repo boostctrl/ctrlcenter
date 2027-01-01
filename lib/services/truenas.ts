@@ -103,7 +103,8 @@ export type TruenasFigures = {
   temperatures: Record<string, number>;
 };
 
-export const TRUENAS_POOL_CAP = 8;
+// Its tile counts them, and adds up what's free.
+export const TRUENAS_POOL_CAP = 48;
 // The detail page lists every app, so the cap is generous — high enough that a
 // typical homelab's full app roster shows, still bounded against a runaway list.
 export const TRUENAS_APP_CAP = 60;
