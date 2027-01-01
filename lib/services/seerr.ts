@@ -356,15 +356,18 @@ const PROFILES_MS = 5 * 60_000;
 const PROFILES_WAIT_MS = 1_500;
 const profileLists = swrCache<Profile[]>("seerr-profiles", PROFILES_MS);
 export const forgetSeerrProfiles = () => profileLists.deleteWhere(() => true);
-async function listsFor(cfg: SeerrConfig, of: { raw: RawRequest; at: RawServer | undefined }[]): Promise<ProfileLists> {
+async function listsFor(cfg: SeerrConfig, of: { raw: RawRequest; at: RawServer | undefined }[], all = false): Promise<ProfileLists> {
   const lists = new Map<string, Profile[]>();
   const wanted = new Map(of.flatMap(({ raw, at }) => (at && ownProfile(raw, at) !== null && !raw.profileName?.trim() ? [[listKey(raw, at), { raw, id: at.id! }] as const] : [])));
   if (wanted.size === 0) return lists;
+  const here = `${serviceBase(cfg.url)}|`;
+  // `all`: these are all there are, so a list none of them is about goes.
+  if (all) profileLists.deleteWhere((k) => k.startsWith(here) && !wanted.has(k.slice(here.length)));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, PROFILES_WAIT_MS)));
   const read = Promise.all(
     [...wanted].map(async ([key, { raw, id }]) => {
-      const list = await profileLists.get(`${serviceBase(cfg.url)}|${key}`, () => readProfiles(cfg, raw, id).catch(() => []));
+      const list = await profileLists.get(here + key, () => readProfiles(cfg, raw, id).catch(() => []));
       if (list) lists.set(key, list);
     })
   );
@@ -431,7 +434,8 @@ export async function getSeerrDetail(cfg: SeerrConfig, { servers = false }: { se
   const serversFor = (raw: RawRequest) => (raw.type === "tv" ? sonarrs : radarrs);
   const lists = await listsFor(
     cfg,
-    [...rows(page), ...rows(pending)].map((raw) => ({ raw, at: requestStatus(raw) === "pending" ? goesTo(raw, ofItsKind(raw, serversFor(raw))) : wentTo(raw, serversFor(raw)) }))
+    [...rows(page), ...rows(pending)].map((raw) => ({ raw, at: requestStatus(raw) === "pending" ? goesTo(raw, ofItsKind(raw, serversFor(raw))) : wentTo(raw, serversFor(raw)) })),
+    true
   );
   // Each row with its poster and its page in Seerr.
   const map = (list: RawRequest[]) =>

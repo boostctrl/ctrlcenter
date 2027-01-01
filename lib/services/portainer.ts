@@ -165,13 +165,14 @@ const RESTARTS_AGAIN_MS = 5 * 60_000;
 const quiet = globalSingleton<Map<string, { counts: string; at: number }>>("__ctrlcenterPortainerQuiet", () => new Map());
 async function withRestarting<T extends PortainerSnapshot>(cfg: PortainerConfig, snapshot: T): Promise<T> {
   const found = new Map<number, number>();
+  for (const [key, { at }] of quiet) if (Date.now() - at >= RESTARTS_AGAIN_MS) quiet.delete(key);
   await Promise.all(
     snapshot.endpoints.map(async (e) => {
       const key = environmentKey(cfg, e.id);
       if (!e.hasSnapshot || e.id <= 0 || (e.total <= e.running + e.stopped && !wereRestarting(key))) return;
       const counts = `${e.running}/${e.stopped}/${e.unhealthy}/${e.total}`;
       const had = quiet.get(key);
-      if (!wereRestarting(key) && had?.counts === counts && Date.now() - had.at < RESTARTS_AGAIN_MS) return;
+      if (!wereRestarting(key) && had?.counts === counts) return;
       const read = await listRaw(cfg, e.id, RESTARTS_TIMEOUT_MS).catch(() => null);
       if (read && (read.restarting.size > 0 || (Array.isArray(read.list) && read.list.some((c: RawContainer | null) => c?.State === "restarting")))) quiet.delete(key);
       else quiet.set(key, { counts, at: Date.now() });

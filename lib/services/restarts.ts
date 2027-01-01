@@ -34,6 +34,9 @@ const APART_MS = 5_000;
 const STEADY_MS = 2 * 60_000;
 // A host that nobody has read for this long is forgotten.
 const FORGOTTEN_MS = 30 * 60_000;
+// What's watched at most, whatever a service says there is.
+const MOST_CONTAINERS = 1000;
+const MOST_HOSTS = 200;
 
 // `startedAt`: when it last started, as far as was read. `starts`: when it was
 // started again while it was watched, the last few. `waiting`: Docker had it
@@ -71,7 +74,7 @@ export function keepRestarting(host: string, list: unknown, now = Date.now()): R
   const before = hosts.get(host)?.containers;
   const containers = new Map<string, Watched>();
   const found = new Set<string>();
-  for (const c of Array.isArray(list) ? (list as Listed[]) : []) {
+  for (const c of Array.isArray(list) ? (list as Listed[]).slice(0, MOST_CONTAINERS) : []) {
     if (typeof c?.Id !== "string" || typeof c.Status !== "string") continue;
     const { Id: id, Status: status } = c;
     const was = before?.get(id);
@@ -88,6 +91,9 @@ export function keepRestarting(host: string, list: unknown, now = Date.now()): R
     containers.set(id, next);
     if (next.waiting || often(next.starts, now)) found.add(id);
   }
+  // The one read longest ago makes room.
+  hosts.delete(host);
+  if (hosts.size >= MOST_HOSTS) hosts.delete(hosts.keys().next().value!);
   hosts.set(host, { at: now, containers, found: found.size });
   return found;
 }

@@ -93,6 +93,13 @@ describe("a container that keeps restarting", () => {
     expect(wereRestarting("one")).toBe(false);
   });
 
+  it("holds no more than a home has, whatever a service says", () => {
+    const list = Array.from({ length: 1_500 }, (_, i) => ({ Id: `c${i}`, State: "restarting", Status: "Restarting (1) 12 seconds ago" }));
+    expect(keepRestarting("one", list, 0).size).toBe(1_000);
+    for (let i = 0; i < 250; i++) keepRestarting(`host${i}`, list.slice(0, 1), 1);
+    expect([wereRestarting("one"), wereRestarting("host49"), wereRestarting("host50"), wereRestarting("host249")]).toEqual([false, false, true, true]);
+  });
+
   it("makes nothing of a list it can't read", () => {
     for (const list of [null, {}, [null], [{ Id: 1, State: "restarting", Status: "Restarting (1) 40 seconds ago" }], [{ Id: "a", State: "restarting" }], [{ Id: "a", State: "restarting", Status: "" }]])
       expect(keepRestarting("box", list, 0).size).toBe(0);
