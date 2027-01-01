@@ -19,6 +19,12 @@ describe("log", () => {
     expect(line).not.toMatch(/\p{Cc}/u);
   });
 
+  it("keeps the message's lines, and no other control character", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    log.warn("left out: a\u001b[31m.png\u009b2J\n  at line 3");
+    expect(warn.mock.calls[0][0]).toMatch(/ctrlcenter: left out: a \[31m\.png 2J\n  at line 3$/);
+  });
+
   it("logs a URL's host only, and names a timeout", () => {
     expect(hostOf("https://cal.example.com/private/abc.ics?token=secret")).toBe("cal.example.com");
     expect(hostOf("not a url")).toBe("(invalid url)");

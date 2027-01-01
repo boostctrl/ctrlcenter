@@ -40,7 +40,8 @@ function render(meta?: Record<string, unknown>): string {
 
 function emit(level: Level, msg: string, meta?: Record<string, unknown>): void {
   if (ORDER[level] < threshold) return;
-  const line = `${new Date().toISOString()} ${level.toUpperCase().padEnd(5)} ctrlcenter: ${msg}${render(meta)}`;
+  // The message too, but for its lines: a parser's words on a file run over several.
+  const line = `${new Date().toISOString()} ${level.toUpperCase().padEnd(5)} ctrlcenter: ${msg.replace(/[^\P{Cc}\n\t]+/gu, " ")}${render(meta)}`;
   if (level === "error") console.error(line);
   else if (level === "warn") console.warn(line);
   else console.log(line);
