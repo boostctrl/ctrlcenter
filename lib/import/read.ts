@@ -101,7 +101,9 @@ const placeOf = (u: string): string => {
 };
 
 const lineAt = (text: string, at: number) => text.slice(0, at).split("\n").length;
-const sentence = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1).replace(/[.\s]+$/, "")}`;
+// A parser's reason can quote the file, at any length.
+const MOST_SAID = 300;
+const sentence = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1, MOST_SAID).replace(/[.\s]+$/, "")}`;
 
 // Whether a file is JSON or YAML that breaks, as far as its name or its
 // look says: a file with another extension, or one that looks like neither

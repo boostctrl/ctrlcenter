@@ -107,7 +107,10 @@ export function secretValue(v: unknown): { value: string; env?: string; file?: s
 }
 
 // An address with a placeholder in it can't be stored as one.
-export const hasPlaceholder = (v: unknown) => typeof v === "string" && /\{\{.*\}\}/.test(v);
+export const hasPlaceholder = (v: unknown) => {
+  const from = typeof v === "string" ? v.indexOf("{{") : -1;
+  return from >= 0 && (v as string).includes("}}", from + 2);
+};
 
 // Accepted codes from a checker that followed redirects (Uptime Kuma,
 // Homer's Ping card) to the page they land on, as CtrlCenter's check

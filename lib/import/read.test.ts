@@ -169,6 +169,23 @@ describe("readImport (#657)", () => {
     expect(p.files[0]).toEqual({ name: "services.yaml", as: "Homepage services" });
     expect(p.apps.map((a) => a.name)).toEqual(["Plex"]);
   });
+
+  it("reads a file within a second whatever's in it", () => {
+    const many = Array.from({ length: 3000 }, (_, i) => `    - Entry ${i}:\n        href: https://x.test/${i}\n`).join("");
+    const again = Array.from({ length: 3000 }, (_, i) => `- Group ${i}: *all\n`).join("");
+    const braces = "{{".repeat(60_000);
+    const texts = {
+      "services.yaml": `- All: &all\n${many}${again}`,
+      "more.yaml": `- Media:\n    - Plex:\n        href: "${braces}"\n`,
+      "broken.yaml": `a: 1\nb: !${"x".repeat(50_000)}${".".repeat(50_000)}y {}\n`,
+    };
+    for (const [name, text] of Object.entries(texts)) {
+      const at = performance.now();
+      const said = readImport([{ name, text }], { icons: null }, nothing).files[0];
+      expect(performance.now() - at, name).toBeLessThan(1000);
+      expect(JSON.stringify(said).length, name).toBeLessThan(600);
+    }
+  });
 });
 
 // #778: the groups a card each would be for, Homepage's layout.

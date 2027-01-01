@@ -153,9 +153,10 @@ export function homepageKind(doc: unknown): "services" | "bookmarks" | "widgets"
   // in, and leaves the rest to come in (#900).
   const lists = values.filter((v) => v !== null);
   if (!lists.every(Array.isArray)) return null;
-  const items = (lists as unknown[][]).flat().map(entryOf);
-  if (items.length === 0 || items.some((e) => e === null)) return null;
-  return (items as Entry[]).every(([, v]) => isBookmark(v)) ? "bookmarks" : "services";
+  // Each list once: one can stand under many names (a YAML alias).
+  const each = [...new Set(lists as unknown[][])];
+  if (each.every((l) => l.length === 0) || each.some((l) => l.some((i) => entryOf(i) === null))) return null;
+  return each.every((l) => l.every((i) => isBookmark(entryOf(i)![1]))) ? "bookmarks" : "services";
 }
 
 export function readHomepage(doc: unknown, ctx: ReadContext): { as: string; items: ImportItems } | null {
