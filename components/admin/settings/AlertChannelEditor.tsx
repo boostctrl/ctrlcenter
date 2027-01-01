@@ -18,7 +18,8 @@ export const EVENTS: { value: ChannelEvent; label: string }[] = [
   { value: "onWarning", label: "Warnings" },
   { value: "onWebhooks", label: "Inbound webhooks" },
   // Sign-ins from a new address, lockouts, the second factor or password
-  // changing, a passkey added, an export with secrets, actions turned on (#368).
+  // changing, a passkey added, an export with secrets, a backup imported
+  // or an earlier version put back, actions turned on (#368).
   { value: "onSecurity", label: "Security" },
 ];
 
@@ -142,7 +143,7 @@ export function ChannelEvents({
         />
         <span className="text-xs text-ink-40">
           Security tells of a sign-in from a new address, repeated wrong passwords, a change to how somebody signs in, an account added or removed, an
-          export with secrets, and actions turned on.
+          export with secrets, a backup imported or an earlier version put back, and actions turned on.
         </span>
       </div>
 

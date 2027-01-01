@@ -80,7 +80,7 @@ export default function SecuritySection({ me, data }: { me: { twoFactor: boolean
   const activity = (
     <Card
       title="Recent activity"
-      intro="Sign-ins and the changes that matter, with where they came from. Channels with Security on are told about a sign-in from a new address, a lockout, the second factor or password changing, a passkey added, an export with secrets, and actions turned on."
+      intro="Sign-ins and the changes that matter, with where they came from. Channels with Security on are told about a sign-in from a new address, a lockout, the second factor or password changing, a passkey added, an export with secrets, a backup imported or an earlier version put back, and actions turned on."
     >
       <SecurityActivity given={{ events: data.events, at: data.at }} version={version} />
     </Card>

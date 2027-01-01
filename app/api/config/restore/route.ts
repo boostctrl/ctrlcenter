@@ -17,6 +17,7 @@ import { parseBundledIgnored, replaceIgnored } from "@/lib/discovery-server";
 import { importTodoLists, keepTodoLists, parseBundledTodoLists, pruneTodoLists } from "@/lib/todo-lists";
 import { andList } from "@/lib/format";
 import { errorReason, log } from "@/lib/log";
+import { notifySecurityEvent } from "@/lib/security-alerts";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { noteUnreadable } from "@/lib/unreadable-config";
 
@@ -164,8 +165,8 @@ export async function POST(request: NextRequest) {
     log.error(`A backup wasn't restored, as the disk is full: ${errorReason(e)}`);
     return NextResponse.json({ error: "There's no room on the server's disk for that backup, so nothing was changed. Free some space, then import it again." }, { status: 507 });
   }
-  await recordSecurityEvent("config.imported", eventMeta(request, viewer.account.id), bringsLine(importBrings(file.config, before, relyingParty(request).rpId)));
-  // The channels as they were are told what the file changed about them.
+  // The channels as they were are told, and what the file changed about them.
+  notifySecurityEvent(await recordSecurityEvent("config.imported", eventMeta(request, viewer.account.id), bringsLine(importBrings(file.config, before, relyingParty(request).rpId))), before.settings.alerts);
   await noteChannelChanges(request, viewer.account.id, config.settings, before.settings);
   const ids = accountsOf(config.auth).map((u) => u.id);
   await importAccountPrefs(prefs, ids);

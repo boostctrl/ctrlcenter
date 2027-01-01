@@ -336,8 +336,8 @@ export function Security() {
           config copy deleted. Each says where it came from. Alert channels
           with <em>Security</em> on are told about a sign-in from a new
           address, a lockout, the second factor or password changing, a
-          passkey added, an export with secrets, actions
-          turned on, and a change to where or when these are sent. A sign-in whose address
+          passkey added, an export with secrets, a backup imported, an
+          earlier version put back, actions turned on, and a change to where or when these are sent. A sign-in whose address
           CtrlCenter can&apos;t tell (run outside the Docker image with{" "}
           <Code>TRUSTED_PROXY_HOPS</Code> at 0, say) is never called new;
           the checklist says instead that it can&apos;t warn of one, and how

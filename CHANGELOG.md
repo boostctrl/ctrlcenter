@@ -225,6 +225,7 @@ here.
 - **"Confirm it's you" asks for your authenticator's code** (#915) where your sign-in provider doesn't say it asked for a second factor, as signing in does.
 - **A sign-in answers the same, and as soon, whichever name is typed** (#423).
 - **The config's key file is made its owner's alone at every start** (#408), as `config.yaml` is.
+- **Security channels are told of an imported backup** (#960), and of going back to an earlier version.
 
 ## [3.10.0-rc.1] - 2026-12-30
 

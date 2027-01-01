@@ -4,6 +4,9 @@ import path from "node:path";
 import * as YAML from "js-yaml";
 import { adminSession, latestAuditEntry, memberSession, params, request, staleSession, useScratchConfig } from "@/lib/testing/routes";
 
+const told = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/security-alerts", async (real) => ({ ...(await real<typeof import("@/lib/security-alerts")>()), notifySecurityEvent: told }));
+
 // Going back to a dated copy of the config (#1413) over the API: who may, what
 // it asks for, and what each answer gives away.
 let list: typeof import("./route").GET;
@@ -103,6 +106,7 @@ describe("/api/config/copies", () => {
     expect([res.status, await res.json()]).toEqual([200, { ok: true, kept: expect.stringMatching(/\.before-restore\.yaml$/) }]);
     expect(await title()).toBe("Then");
     expect(await latestAuditEntry()).toMatchObject({ kind: "copy.restored", detail: "from Dec 28, 2026, 9:00 AM UTC, kept before an import", account: "admin" });
+    expect(told).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "copy.restored" }), expect.objectContaining({ channels: [expect.objectContaining({ id: "chat" })] }));
     n = name(29);
     expect((await back(n, { seen: await seen(n) })).status).toBe(200);
     expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Chat (removed)" });

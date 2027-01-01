@@ -74,8 +74,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     log.error(`An earlier version of config.yaml wasn't restored, as the disk is full: ${errorReason(e)}`);
     return NextResponse.json({ error: "There's no room on the server's disk, so nothing was changed. Free some space, then try again." }, { status: 507 });
   }
-  notifySecurityEvent(await recordSecurityEvent("copy.restored", eventMeta(request, viewer.account.id), words(name, done.config.settings)));
-  // The channels as they were are told what this changed about them.
+  // The channels as they were are told, and what this changed about them.
+  notifySecurityEvent(await recordSecurityEvent("copy.restored", eventMeta(request, viewer.account.id), words(name, done.config.settings)), done.before.settings.alerts);
   await noteChannelChanges(request, viewer.account.id, done.config.settings, done.before.settings);
   return NextResponse.json({ ok: true, kept: done.kept });
 }

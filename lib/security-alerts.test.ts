@@ -44,6 +44,17 @@ describe("securityNotification (#368)", () => {
     expect(key?.body).not.toContain("Phone");
   });
 
+  it("tells of a backup imported, with what came with it, and of an earlier version put back", () => {
+    const file = securityNotification(ev({ kind: "config.imported", account: "ada", detail: "added Rae (admin)" }));
+    expect([file?.title, file?.body]).toEqual(["Backup imported", expect.stringMatching(/^The account "ada" imported a backup from 203\.0\.113\.9, in place of the site's setup: added Rae \(admin\)\. /)]);
+    expect(securityNotification(ev({ kind: "config.imported", detail: "" }))?.body).toContain("the site's setup. If");
+    const back = securityNotification(ev({ kind: "copy.restored", account: "ada", detail: "from Dec 28, kept before an import" }));
+    expect(back?.body).toMatch(/^The account "ada" went back to an earlier version of the site's setup from 203\.0\.113\.9: the one from Dec 28, kept before an import\. /);
+    // Each time, though it's the same again.
+    const again = ev({ kind: "config.imported", account: "ada", detail: "" });
+    expect([notificationDue(again, at), notificationDue(again, at + 1000)]).toEqual([true, true]);
+  });
+
   it("stays quiet for routine entries", () => {
     for (const kind of ["signin.fail", "signout", "session.ended", "reauth.ok", "action"] as const) {
       expect(securityNotification(ev({ kind })), kind).toBeNull();

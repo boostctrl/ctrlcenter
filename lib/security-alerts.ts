@@ -47,12 +47,15 @@ const NOTIFY_COOLDOWN_MS = 10 * 60 * 1000;
 // What only somebody signed in as an account can do, and to that account
 // alone: each account's is its own fact, however soon after another's.
 const OWN_KINDS: SecurityEvent["kind"][] = ["invite.used", "password.changed", "totp.enabled", "totp.disabled", "totp.codes", "passkey.added", "export.secrets"];
+// And what an admin who confirmed it's them does to the whole site, now and
+// then: each counts, like the last or not.
+const WHOLE_SITE: SecurityEvent["kind"][] = ["config.imported", "copy.restored"];
 const lastNotified = globalSingleton(
   "__ctrlcenterSecurityNotified",
   () => new Map<string, number>()
 );
 export function notificationDue(e: SecurityEvent, now = Date.now()): boolean {
-  if (e.kind === "signin.ok") return true;
+  if (e.kind === "signin.ok" || WHOLE_SITE.includes(e.kind)) return true;
   // A used link counts per account (#616), as what's done to one's own does,
   // and a signed-in session's running out of guesses: only a session of that
   // account can cause one. Elsewhere the account can be whatever a stranger
@@ -188,6 +191,18 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       return {
         title: "Alert channel changed",
         body: `${who} changed the alert channels ${where(e)}: ${e.detail ?? "one of them"}. If that wasn't you, check Admin → Alerts, then sign out everywhere else and change the password, under My account.`,
+      };
+    // Either can change most of the site at once. The detail of an import is
+    // what came with it: accounts, permissions, ways to sign in.
+    case "config.imported":
+      return {
+        title: "Backup imported",
+        body: `${who} imported a backup ${where(e)}, in place of the site's setup${e.detail ? `: ${e.detail}` : ""}. If nobody expected that, go back to the version before it under Admin → Backup, and change that account's password.`,
+      };
+    case "copy.restored":
+      return {
+        title: "Went back to an earlier version of the setup",
+        body: `${who} went back to an earlier version of the site's setup ${where(e)}${e.detail ? `: the one ${e.detail}` : ""}. If nobody expected that, go back to the version before it under Admin → Backup, and change that account's password.`,
       };
     default:
       return null;

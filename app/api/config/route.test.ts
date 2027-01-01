@@ -11,6 +11,9 @@ import {
   setOutageNote,
 } from "@/lib/status-history";
 
+const told = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/security-alerts", async (real) => ({ ...(await real<typeof import("@/lib/security-alerts")>()), notifySecurityEvent: told }));
+
 // Config export/import (#289), through the real handlers.
 let route: typeof import("./route");
 let restore: typeof import("./restore/route");
@@ -83,6 +86,7 @@ describe("/api/config", () => {
     expect(await fs.readFile(configPath, "utf8")).toBe(was);
     expect((await importConfig(file)).status).toBe(200);
     expect(await latestAuditEntry()).toMatchObject({ kind: "config.imported", account: "admin", detail: "added Rae; actions turned on for Sonarr" });
+    expect(told).toHaveBeenCalledWith(expect.objectContaining({ kind: "config.imported" }), (await import("@/lib/schema")).configSchema.parse(YAML.load(was)).settings.alerts);
   });
 
   it("leaves secrets out of the export unless asked (#366)", async () => {
