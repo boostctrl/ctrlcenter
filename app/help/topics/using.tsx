@@ -307,72 +307,19 @@ export function YourSettings() {
     <>
       <Part title="Your preferences">
         <P>
-          Your own settings are one page: <A href="/account">My account</A> once
-          you&apos;ve signed in, <strong>Settings</strong> before (in the site
-          bar&apos;s menu, and the bottom bar&apos;s Menu on a phone). Its sections run down the side, each saying
-          where it stands, and open beside them; on a phone they&apos;re a
-          list, and each opens full screen. Signed in, you have Profile,
-          Look, Preferences, Your dashboard, Notifications (while an admin
-          has them on), Sign-in and Sessions, and an admin has API tokens; as
-          a visitor, Look, Preferences and Favorites. Everything
-          saves as you change it. As a visitor, it&apos;s saved in this
-          browser only. Signed in, it&apos;s kept with your account too, so
-          your look, favorites and settings follow you to every device and
-          are there from the first moment a page appears. A page left open
-          picks up what you change on another device when you come back to
-          it, and within a minute while it&apos;s in sight, as on a wall
-          tablet. It shows in place: nothing you have open is closed. A
-          start board or My board changed elsewhere, or a first pin, which
-          moves the cards under your favorites, waits until you
-          haven&apos;t used the page for a minute, and never comes over
-          text you&apos;re typing or an open dialog. The line at the
-          foot of a section says whether your account has a change yet:
-          saving, saved, or not saved yet, kept in this browser and tried
-          again, naming the section it was made in; <em>Save now</em> sends a change at once.
-          While a change is on its way or waiting, or one made here
-          wasn&apos;t kept, the line stays in sight at the foot of the
-          screen as you scroll, and for a few seconds once a change is
-          saved.
-          A section with a change not saved yet has a cloud beside it in
-          the list, and your avatar has a ring, in the site bar and the
-          bottom bar, wherever the change was made: the menu says why
-          beside My account.
-          A change that waited, made offline or on a page closed before it
-          went, is only saved if nothing has changed that setting in your
-          account since it was made. A change another device saved to your
-          account while it waited is kept instead, and the page says so,
-          even when the one here was made later, or the other device set it
-          back to what it was: your account goes by what reached it first,
-          as a device&apos;s clock can&apos;t be trusted. The page shows
-          what your account kept at once, and My account names the setting
-          until you press <em>Got it</em> or change something. Your
-          favorites and what you hide are merged instead: what each device
-          pinned, unpinned, hid or showed is kept, in your account&apos;s
-          order with what was pinned here after it. An app that&apos;s hidden
-          isn&apos;t shown among your favorites: where one device pinned it
-          as another hid it, the pin is kept out of sight, and it&apos;s
-          among your favorites again once you show the app. Where both
-          chose a start board, or changed My board, the one that reached
-          your account first is kept, and the page says so. One waiting
-          when you&apos;re signed out from elsewhere is sent when you sign
-          in there again: the menu says so beside <em>Sign in</em>.
+          Your own settings are one page: <A href="/account">My account</A>{" "}
+          once you&apos;ve signed in, <strong>Settings</strong> before. It&apos;s
+          in the site bar&apos;s menu, and in the bottom bar&apos;s Menu on a
+          phone. Its sections run down the side, each saying where it
+          stands; on a phone they&apos;re a list, and each opens full screen.
         </P>
         <P>
-          Signed in, your account&apos;s choices come first: a browser you
-          sign in on shows them at once, whatever it had of its own, and an
-          account with none kept yet takes that browser&apos;s. Signing out
-          puts the browser back the way it was before. A browser&apos;s
-          greeting name stays with the browser: signed in, the greeting uses
-          your display name, from Profile. To keep a
-          browser&apos;s own look and settings there instead, the ones it
-          shows signed out, set <strong>On this browser</strong> to{" "}
-          <em>Use this browser&apos;s own</em> under My account, Preferences:
-          what you change there then stays in that browser, while your
-          dashboard, favorites included, still follows your account; and{" "}
-          <em>Follow my account</em> brings your account&apos;s back. An
-          account keeps up to 256&nbsp;KB, room for hundreds of saved
-          themes; past that, a change stays in the
-          browser it was made in, and the page says so.
+          Signed in, you have Profile, Look, Preferences, Your dashboard,
+          Notifications (while an admin has them on), Sign-in and Sessions,
+          and an admin has API tokens. As a visitor, you have Look,
+          Preferences and Favorites. Everything saves as you change it: with
+          your account when you&apos;re signed in, and in this browser when
+          you aren&apos;t.
         </P>
         <ul className={LIST_CLASS}>
           <li>
@@ -468,6 +415,57 @@ export function YourSettings() {
           </li>
         </ul>
       </Part>
+      <Part title="Your settings on every device">
+        <P>
+          Signed in, your look, favorites and settings follow you to every
+          device. Your account&apos;s choices come first: a browser you sign
+          in on shows them at once, whatever it had of its own, and an
+          account with none kept yet takes that browser&apos;s. Signing out
+          puts the browser back the way it was before.
+        </P>
+        <P>
+          A page left open picks up what you change on another device when
+          you come back to it, and within a minute while it&apos;s in sight,
+          as on a wall tablet. What would move the page under you, such as
+          another start board or a first pin, waits until you haven&apos;t
+          used it for a minute.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Is it saved?</strong> The line at the foot of a section
+            says so: saving, saved, or not saved yet, kept in this browser
+            and tried again. <em>Save now</em> sends a change at once. While
+            one waits, its section has a cloud beside it in the list, and
+            your avatar has a ring.
+          </li>
+          <li>
+            <strong>Changed on two devices.</strong> Your account keeps the
+            change that reached it first. One that waited, made offline say,
+            is dropped if another device changed the same setting meanwhile,
+            and My account names the setting until you press <em>Got it</em>.
+            Your favorites and what you hide are merged instead: what each
+            device pinned, unpinned, hid or showed is kept.
+          </li>
+          <li>
+            <strong>Signed out with a change waiting.</strong> It&apos;s sent
+            when you sign in there again: the menu says so beside{" "}
+            <em>Sign in</em>.
+          </li>
+          <li>
+            <strong>A browser with a look of its own.</strong> Set{" "}
+            <strong>On this browser</strong>, under Preferences, to{" "}
+            <em>Use this browser&apos;s own</em>. What you change there stays
+            in that browser, while your dashboard, favorites included, still
+            follows your account. <em>Follow my account</em> brings your
+            account&apos;s back.
+          </li>
+          <li>
+            <strong>How much it holds.</strong> Up to 256&nbsp;KB, room for
+            hundreds of saved themes. Past that, a change stays in the
+            browser it was made in, and the page says so.
+          </li>
+        </ul>
+      </Part>
       <Part title="Themes and looks">
         <P>
           The theme builder, under <A href="/account?section=look">Look</A>, makes
@@ -477,7 +475,10 @@ export function YourSettings() {
           the theme as tabs: Colors, Design, Tune, Scene, Font and Icons. Everything
           applies live, and the theme in use is marked. <em>New theme</em>,
           beside <em>Edit</em>, starts one from blank (Mono&apos;s grays, Soft
-          cards and no scene, in dark and light). Until it&apos;s saved it
+          cards and no scene, in dark and light).
+        </P>
+        <P>
+          Until it&apos;s saved it
           stays open, in this browser, wherever you go and come back from.
           Closing it unsaved, or pressing another theme, asks first once
           you&apos;ve changed it, and a look the other theme isn&apos;t for goes back to
@@ -490,10 +491,16 @@ export function YourSettings() {
           goes by its theme&apos;s name, as in &ldquo;Mariana with
           changes&rdquo;. With a theme of yours on dark and another on light,
           or the other way round, they&apos;re for the one that&apos;s yours, and the
-          theme keeps what it has for the other. A theme of yours is kept whole, its fonts included,
+          theme keeps what it has for the other.
+        </P>
+        <P>
+          A theme of yours is kept whole, its fonts included,
           whatever the site&apos;s look becomes later, and so is its name, up
           to 120 characters. Once you have more than a dozen, a search over
-          them finds one by name. An update can give one of the site&apos;s
+          them finds one by name.
+        </P>
+        <P>
+          An update can give one of the site&apos;s
           themes new cards and icons. One you had on by then stays as you
           know it, named as such (&ldquo;Bloom as it was before 3.9&rdquo;),
           and pressing its tile again has the new ones. With those on,{" "}
@@ -636,144 +643,209 @@ export function Pages() {
     <>
       <Part title="The pages">
         <P>
-          Each has a page of its own: weather and status when the admin
-          has them on, the calendar always, Media when the admin shows it
-          to you, and Reading once a board you can open has a feed card.
-          Weather, status and the calendar have cards a board can show
-          too.
+          Besides the boards, the menu has pages of its own.{" "}
+          <A href="/weather">Weather</A> and <A href="/status">Status</A> are
+          there when the admin has them on, and{" "}
+          <A href="/calendar">Calendar</A> unless the admin keeps it from
+          you. <A href="/media">Media</A> is there when the admin shows it
+          to you, and <A href="/reading">Reading</A> once a board you can
+          open has a feed card. Weather, status and the calendar have cards
+          a board can show too.
+        </P>
+      </Part>
+      <Part title="Weather">
+        <P>
+          <A href="/weather">Weather</A> shows current conditions with an
+          hourly and 7-day forecast, sunrise and sunset, and detail tiles
+          for your location and units. Set those in{" "}
+          <A href="/account?section=preferences">Preferences</A>.
+        </P>
+      </Part>
+      <Part title="Status, and what it says">
+        <P>
+          <A href="/status">Status</A> has every app that&apos;s checked, its
+          uptime over a range you pick, and a 90-day timeline. The line at
+          the top says what&apos;s down and for how long. Where several went
+          down together it&apos;s about all of them, and else about the one
+          that&apos;s been down longest.
+        </P>
+        <P>
+          Press a service for its detail: a larger graph, its response
+          times, its uptime over every range, and its past outages with
+          their start, their end and any note the admin left. An admin also
+          sees how the check is set up. On a phone each service is a row,
+          grouped as on the dashboard.
+        </P>
+        <P>In plain words, a service is one of these:</P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Working</strong>, or <strong>Working, at its own sign-in
+            page</strong> (the app&apos;s own, not CtrlCenter&apos;s).
+          </li>
+          <li>
+            <strong>Asks for its own sign-in</strong>: the same page, where
+            its check counts that as down.
+          </li>
+          <li>
+            <strong>Not responding</strong>, <strong>Unreachable</strong> or{" "}
+            <strong>Not working</strong>.
+          </li>
+        </ul>
+        <P>
+          An amber dot is an app that answers, with something wrong all the
+          same. <strong>Needs an admin</strong>, here or on a board, is for
+          an admin to see to, and the app may work for you meanwhile. Where
+          an app&apos;s card on a board tells you what&apos;s wrong inside
+          it, such as &ldquo;1&nbsp;download stuck&rdquo;, it&apos;s beside
+          it here too.
+        </P>
+        <ForAdmins>
+          <P>
+            An admin sees the check&apos;s own answer in place of the plain
+            words, as the clue to fixing it: &ldquo;Up · HTTP 401&rdquo;,
+            &ldquo;Down for 5m · HTTP 503&rdquo;, &ldquo;Down · Timed out
+            after 5s&rdquo;.
+          </P>
+        </ForAdmins>
+      </Part>
+      <Part title="Calendar">
+        <P>
+          <A href="/calendar">Calendar</A> opens on today: the date,
+          what&apos;s on, the weather, sunrise and sunset, and the moon.
+          Under it is everything with a date: the events of the calendars on
+          your boards, announcements and maintenance, countdowns, public
+          holidays where the admin chose a country, and upcoming episodes
+          and films where the admin shows them. It&apos;s there with a
+          calendar or without.
         </P>
         <ul className={LIST_CLASS}>
           <li>
-            <A href="/weather">Weather</A> shows current conditions with an
-            hourly and 7-day forecast, sunrise and sunset, and detail tiles
-            for your location and units.
+            <strong>Month, Week or Agenda.</strong> The arrows page through
+            them and <strong>Today</strong> comes back. A phone opens on the
+            agenda, which starts from today, with the days before it under{" "}
+            <strong>Earlier this week</strong>.
           </li>
           <li>
-            <A href="/status">Status</A> reports per-service uptime over a
-            range you pick, with a 90-day timeline for each monitored
-            service. Its summary at the top says what&apos;s down and since
-            when, for how long: of all of them where several went down
-            together, else of the one down longest, by name, or of the
-            first to go where several went first together. An app with a
-            warning is named there, by an amber dot, as needing a look. One
-            that <em>needs an admin</em>, there or on a board, has something
-            wrong behind it for an admin to see to, and may work for you all
-            the same. Click anywhere on a service&apos;s card to open its
-            detail view: a larger, finer-grained uptime graph,
-            response-time analytics, every range&apos;s uptime at once, the
-            outage log — exact start and end times, with any note the admin
-            has attached to an incident — and, for an admin, how the check
-            is configured. On a phone it lists each service on a row, grouped as
-            the dashboard is, with its last answer and its uptime; a tap
-            opens the detail view. Each service&apos;s answer reads in plain
-            words: &ldquo;Working&rdquo;, &ldquo;Working, at its own
-            sign-in page&rdquo; (the app&apos;s own, not CtrlCenter&apos;s),
-            &ldquo;Asks for its own sign-in&rdquo; (the same page, where
-            its check counts that as down), &ldquo;Not responding&rdquo;,
-            &ldquo;Unreachable&rdquo; or &ldquo;Not working&rdquo;. An admin
-            sees the check&apos;s own answer instead (&ldquo;Up · HTTP
-            401&rdquo;, &ldquo;Down for 5m · HTTP 503&rdquo;, &ldquo;Down ·
-            Timed out after 5s&rdquo;), the clue to fixing it. An app that
-            answers can have something wrong inside it all the same: where
-            its card on a board tells you so, as &ldquo;1&nbsp;download
-            stuck&rdquo;, it&apos;s beside that here too.
+            <strong>A day.</strong> In the month, press one for everything on
+            it, with its sun and moon. On a phone a day has a dot for each of
+            its first three events, and what&apos;s on it is listed under the
+            month.
           </li>
           <li>
-            <A href="/calendar">Calendar</A> opens on today: the date, what&apos;s
-            on, the weather, sunrise and sunset, and the moon. Under it is
-            everything with a date: the events of the calendars on your
-            boards, announcements and maintenance, countdowns, public
-            holidays where the admin chose a country, and upcoming episodes
-            and films where the admin shows them. The next seven days carry
-            their forecast for your own place, with the chance of rain or
-            snow where there&apos;s room, and the moon is marked at its quarters (in a phone&apos;s
-            month, press the day for both). It&apos;s
-            there with a calendar or without, unless the admin keeps it
-            from you. Choose{" "}
-            <strong>Month</strong>, <strong>Week</strong> or{" "}
-            <strong>Agenda</strong>; the arrows page through them and{" "}
-            <strong>Today</strong> comes back. A phone opens on the agenda, and
-            its week starts from today, with the days before it under{" "}
-            <strong>Earlier this week</strong>. In
-            the month, pick a day for everything on it, with that day&apos;s
-            sun and moon, or one of the next month&apos;s to turn to it; on a phone each day shows a dot for each of its
-            first three events, and the day you press is listed under the
-            month. With the keyboard the
-            month is one stop: the arrow keys move between its days, on
-            into the months either side, <Kbd>Home</Kbd> and <Kbd>End</Kbd>{" "}
-            go to the ends of a week, <Kbd>Page Up</Kbd> and{" "}
-            <Kbd>Page Down</Kbd> go a month at a time, and{" "}
-            <Kbd>Enter</Kbd> picks a day. Each calendar and each kind of date
-            has a color and a chip: press a chip to hide it or show it
-            again (on a phone, the chips fold under a <strong>Showing</strong> button).
-            A day, today among them, says what the hidden ones have on it, and shows them again. Press an event for its details: its time in your own time
-            zone, its place, its notes, with any links in them, and which calendar it&apos;s from. The
-            view and what you hid are remembered in this browser, and the day
-            you turned to is in the page&apos;s address, so Back comes back to
-            it. Left open, the page brings itself up to date.
+            <strong>An event.</strong> Press one for its time in your own
+            time zone, its place, its notes with their links, and which
+            calendar it&apos;s from.
           </li>
           <li>
-            <A href="/media">Media</A> shows what&apos;s new to watch and
-            what&apos;s coming: what was added lately on the media servers,
-            with where to watch it, this week&apos;s episodes, and the films
-            on the way. On a phone, swipe a row sideways for more. Left
-            open, as on a tablet on the wall, it brings itself up to date
-            every couple of minutes while it&apos;s on screen, and when the
-            day changes. The admin chooses who sees it.
+            <strong>What&apos;s shown.</strong> Each calendar and each kind
+            of date has a color and a chip: press a chip to hide it or show
+            it again (on a phone, under <strong>Showing</strong>). A day says
+            what the hidden ones have on it.
           </li>
           <li>
-            <A href="/reading">Reading</A> puts the stories from every
-            feed card on the boards you can open together, newest first,
-            each with its summary and picture when the feed has them. Up
-            top it says what&apos;s new since you last looked: a story is
-            new when it wasn&apos;t on the page the last time, and stays
-            marked <strong>New</strong> while you come and go for half an
-            hour. Up to three of the day&apos;s stories lead the page, larger
-            than the rest: unread ones and those with pictures first, one
-            from each feed where it can; the rest are
-            under their days, each with its time. Press anywhere on a story
-            to open it. There&apos;s a chip for each feed, to show only the
-            feeds you pick (on a phone with several feeds, under{" "}
+            <strong>The forecast</strong> for your own place is on the next
+            seven days, with the chance of rain or snow where there&apos;s
+            room, and the moon is marked at its quarters. In a phone&apos;s
+            month, press the day for both.
+          </li>
+          <li>
+            <strong>With the keyboard</strong> the month is one stop: the
+            arrow keys move between its days, <Kbd>Home</Kbd> and{" "}
+            <Kbd>End</Kbd> go to the ends of a week, <Kbd>Page Up</Kbd> and{" "}
+            <Kbd>Page Down</Kbd> go a month at a time, and <Kbd>Enter</Kbd>{" "}
+            picks a day.
+          </li>
+        </ul>
+        <P>
+          The view and what you hid are remembered in this browser, and the
+          day you turned to is in the page&apos;s address, so Back comes back
+          to it. Left open, the page brings itself up to date.
+        </P>
+      </Part>
+      <Part title="Media">
+        <P>
+          <A href="/media">Media</A> shows what&apos;s new to watch and
+          what&apos;s coming: what was added lately on the media servers,
+          with where to watch it, this week&apos;s episodes, and the films on
+          the way. On a phone, swipe a row sideways for more. Left open, as
+          on a tablet on the wall, it brings itself up to date every couple
+          of minutes, and when the day changes. The admin chooses who sees
+          it.
+        </P>
+      </Part>
+      <Part title="Reading">
+        <P>
+          <A href="/reading">Reading</A> puts the stories from every feed
+          card on the boards you can open together, newest first, each with
+          its summary and picture when the feed has them. Up to three of the
+          day&apos;s stories lead the page, unread ones and those with
+          pictures first, and the rest are under their days. It has each
+          card&apos;s newest 30 stories, and says at its foot when a card has
+          more.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>What&apos;s new.</strong> A story is marked{" "}
+            <strong>New</strong> when it wasn&apos;t on the page the last
+            time you looked, and stays so for half an hour.
+          </li>
+          <li>
+            <strong>Read and unread.</strong> A story you open is dimmed from
+            then on, here and on its feed card. The circle beside each marks
+            it read or unread, and <strong>Mark all as read</strong> does the
+            whole list, with <strong>Undo</strong> to put it back.
+          </li>
+          <li>
+            <strong>One feed, or a few.</strong> Press a feed&apos;s chip to
+            show only its stories (on a phone with several feeds, under{" "}
             <strong>All feeds</strong>), and <strong>Show every feed</strong>{" "}
-            to go back. <strong>More in Reading</strong> on a feed card opens
-            the page on that card&apos;s feeds. A story you open is dimmed from
-            then on, here and on its feed card, whichever you open it from; the circle beside each marks it read or unread, and{" "}
-            <strong>Mark all as read</strong> does the whole list, with{" "}
-            <strong>Undo</strong> to put it back. What&apos;s read,
-            what&apos;s new and the chips you picked are remembered in that
-            browser, on that device alone (the chips until CtrlCenter next
-            restarts). The page shows each card&apos;s
-            newest 30 stories, and says at its foot when a card has more.
-            It&apos;s in the menu once a board you can open has a feed
-            card.
+            to go back. <strong>More in Reading</strong>, on a feed card,
+            opens the page on that card&apos;s feeds.
+          </li>
+        </ul>
+        <P>
+          What&apos;s read, what&apos;s new and the chips you picked are
+          remembered in this browser, on this device alone (the chips until
+          CtrlCenter next restarts).
+        </P>
+      </Part>
+      <Part title="Reading a story">
+        <P>
+          A story opens here, on a page of its own, when its feed carries its
+          text (or a comic&apos;s picture). Any other opens on its site, in a
+          new tab, and has a small arrow out of a box beside it. One that its
+          feed says is a video, or has one, is marked too. To open them all
+          on their sites, set <strong>Open stories</strong> under{" "}
+          <A href="/account?section=preferences">Preferences</A>.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>On to the next.</strong> The stories before and after it
+            are at its foot, and <strong>Next</strong> is at its top too;{" "}
+            <Kbd>J</Kbd> goes to the next and <Kbd>K</Kbd> to the one before.
+            Opened from Reading, they&apos;re the ones around it there, from
+            whichever feeds you were looking at. Opened from a board, or once
+            the page is reloaded, they&apos;re its own feed&apos;s.
           </li>
           <li>
-            A story opens here, on a page of its own, when its feed carries
-            its text (or a comic&apos;s picture): its text and its pictures,
-            then the stories before and after it. Opened from Reading, those
-            are the ones around it there, from whichever feeds you were
-            looking at, in the order they stood in; opened from a board, or
-            once the page is reloaded, they&apos;re its own feed&apos;s.{" "}
-            <Kbd>J</Kbd> goes to the next and <Kbd>K</Kbd> to the one before,
-            and <strong>Next</strong> is at the top of a story too. A
-            wide screen has more of that feed&apos;s stories beside it.{" "}
-            Press a picture to see it as large as the screen allows, and turn
-            the phone for a wide one: <strong>Close</strong>,{" "}
-            <Kbd>Esc</Kbd> or the phone&apos;s Back puts it away, with the
-            story where it was. One that&apos;s a link goes where it leads,
-            and one that&apos;s at its full size already stays as it is.{" "}
-            <strong>Open the original</strong> leads to its own site, and
-            the link over the title goes back to where you were, on the board
-            or the page you opened it from. Any other story opens on its site,
-            in a new tab, and has a small arrow out of a box beside it. One
-            that its feed says is a video, or has one, is marked too.{" "}
-            <strong>Open stories</strong>, under{" "}
-            <A href="/account?section=preferences">Preferences</A>, opens them
-            all there. Opening a story marks it read, and <strong>Mark as unread</strong>{" "}
-            under its title takes that back. Under the title is also about how
-            long it takes to read. Leave one partway and it opens where you
-            left off the next time, on that device, with a way back to its
-            top: it&apos;s kept for the last 200 stories.
+            <strong>A picture, larger.</strong> Press one to see it as large
+            as the screen allows, and turn the phone for a wide one.{" "}
+            <strong>Close</strong>, <Kbd>Esc</Kbd> or the phone&apos;s Back
+            puts it away. One that&apos;s a link goes where it leads, and one
+            at its full size already stays as it is.
+          </li>
+          <li>
+            <strong>Where you left off.</strong> Under the title is about how
+            long it takes to read. Leave one partway and it opens there the
+            next time, on that device, with a way back to its top. It&apos;s
+            kept for the last 200 stories.
+          </li>
+          <li>
+            <strong>And back.</strong> The link over the title goes back to
+            the board or the page you opened it from, and{" "}
+            <strong>Open the original</strong> to its own site. Opening a
+            story marks it read; <strong>Mark as unread</strong>, under its
+            title, takes that back.
           </li>
         </ul>
       </Part>

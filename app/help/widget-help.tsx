@@ -238,42 +238,37 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
     body: (
       <>
         <P>
-          Show the latest headlines from one or more RSS, Atom, or JSON
-          feeds — news sites, blogs, release notes — merged into a single list,
-          newest-first. Add feed URLs in the card&apos;s settings on{" "}
-          <strong>Admin → Boards &amp; widgets</strong> (the{" "}
-          <strong>Test feed</strong> button confirms each is readable and says
-          whether its stories open here, in Reading, or on their own site, and
-          if you paste a site&apos;s home page it offers to fill in the
-          feed it links to), pick how many entries to show, then show the
-          card from the home-page layout editor. Add several cards for
-          topical sources — a News card and a Releases card, say — and
-          place each one separately on the dashboard. With several feeds each entry is labeled by its
-          source; entries are fetched server-side and cached for a few
-          minutes, and a slow or unreachable feed drops out rather than
-          emptying the card. A <strong>Show summaries</strong> toggle adds
-          a short snippet from each entry under its headline, and{" "}
-          <strong>Show pictures</strong> a small picture beside each entry
-          that has one, where the card is wide enough: half the board on a
-          large screen.
+          The latest headlines from one or more RSS, Atom or JSON feeds,
+          such as news sites, blogs or release notes, in a single list with
+          the newest first. Add the feeds&apos; addresses in the card&apos;s
+          settings on <strong>Admin → Boards &amp; widgets</strong>, or a
+          site&apos;s home page, and it offers the feed it links to.{" "}
+          <strong>Test feed</strong> says whether each can be read, and
+          whether its stories open here, in Reading, or on their own site.
+        </P>
+        <P>
+          Each story says which feed it&apos;s from where there are several.
+          A feed that&apos;s slow or can&apos;t be reached is left out, and
+          the rest stay. <strong>Show summaries</strong> adds a few words
+          under each headline, and <strong>Show pictures</strong> a small
+          picture where the card is wide enough: half the board on a large
+          screen. Add more cards to keep subjects apart, say one for News and
+          one for Releases.
         </P>
         <P>
           The <A href="/reading">Reading</A> page brings every feed card
-          together, with more of each feed (a card&apos;s newest 30
-          stories), its summaries and its pictures, and a chip for each
+          together, with a card&apos;s newest 30 stories and a chip for each
           feed. <strong>More in Reading</strong>, in a card&apos;s heading,
-          opens it on that card&apos;s feeds. A card&apos;s <strong>On the Reading page</strong>{" "}
-          setting keeps its pictures, or the whole card, off the page; the
-          card on its board stays as it is. What you&apos;ve read on this
-          device is set back on both: opening a story on a card marks it
-          read, and the page is where one is marked unread again. On a card
-          that&apos;s kept off the page, a story you&apos;ve opened stays set
-          back, as a link you&apos;ve followed does. It follows the boards: a feed
-          card is read there only by the people who can open a board
-          it&apos;s on and whom its <strong>Who sees it</strong> lets see
-          it. A feed&apos;s pictures come through CtrlCenter, from the
-          public internet or the feed&apos;s own address (not another port
-          on its machine); one the feed names anywhere else in your network
+          opens it on that card&apos;s feeds, and a card&apos;s{" "}
+          <strong>On the Reading page</strong> setting keeps its pictures, or
+          the whole card, off it. Only people who can see the card on a board
+          read it there. A story you&apos;ve opened is dimmed on both, on
+          this device; Reading is where one is marked unread again.
+        </P>
+        <P>
+          A feed&apos;s pictures come through CtrlCenter, from the public
+          internet or the feed&apos;s own address (not another port on its
+          machine). One the feed names anywhere else in your network
           isn&apos;t fetched.
         </P>
         <P>
@@ -532,8 +527,10 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         <P>
           Disks are per-path either way: the app&apos;s data volume is
           always listed, and any extra path you add has to be mounted into
-          the container to be measurable. If the card is on a public
-          dashboard, remember signed-out visitors see these numbers too.
+          the container to be measurable. On a
+          dashboard that&apos;s open to everyone, signed-out visitors see
+          these numbers too, unless the card&apos;s{" "}
+          <strong>Who sees it</strong> keeps it to members or admins.
         </P>
       </>
     ),

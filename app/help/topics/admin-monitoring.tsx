@@ -204,27 +204,43 @@ export function Checks() {
         <P>
           A check that gets no answer, or an HTTP error, says why to an admin, on the status page,
           in the outage log and under Admin → Monitors, and in its alert.
-          Everyone else reads it in plain words, such as &ldquo;Unreachable&rdquo;.{" "}
-          <strong>Name not found</strong> or{" "}
-          <strong>DNS server didn&apos;t answer</strong> is the case above.{" "}
-          <strong>Connection refused</strong> means nothing listens on that
-          port, and <strong>Timed out</strong> that the app didn&apos;t
-          answer in time. <strong>Certificate not trusted</strong> means a
-          self-signed or private certificate: check it over HTTP, or with a
-          TLS or TCP check, which don&apos;t judge trust.{" "}
-          <strong>Port not allowed for web requests</strong> is one of the ports
-          web requests refuse, such as a camera&apos;s 554: use a TCP check, or
-          an address on another port.
-          A keyword or JSON query check that gets an answer, but not what
-          it looks for, says that over the code: <strong>Keyword not
-          found</strong>, <strong>The JSON query didn&apos;t match</strong>,{" "}
-          <strong>The answer isn&apos;t JSON</strong>, or{" "}
-          <strong>The page is too large to search</strong> (it reads the
-          first 2 MiB). <strong>The JSON query isn&apos;t valid</strong>{" "}
-          means the check has no query it can read: fix its{" "}
-          <strong>JSON query</strong> in the app&apos;s{" "}
-          <strong>Monitoring</strong> section.
+          Everyone else reads it in plain words, such as &ldquo;Unreachable&rdquo;.
         </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Name not found</strong>, or{" "}
+            <strong>DNS server didn&apos;t answer</strong>: the case above.
+          </li>
+          <li>
+            <strong>Connection refused</strong>: nothing listens on that
+            port.
+          </li>
+          <li>
+            <strong>Timed out</strong>: the app didn&apos;t answer in time.
+          </li>
+          <li>
+            <strong>Certificate not trusted</strong>: a self-signed or
+            private certificate. Check it over HTTP, or with a TLS or TCP
+            check, which don&apos;t judge trust.
+          </li>
+          <li>
+            <strong>Port not allowed for web requests</strong>: one of the
+            ports web requests refuse, such as a camera&apos;s 554. Use a TCP
+            check, or an address on another port.
+          </li>
+          <li>
+            <strong>Keyword not found</strong>,{" "}
+            <strong>The JSON query didn&apos;t match</strong>,{" "}
+            <strong>The answer isn&apos;t JSON</strong>, or{" "}
+            <strong>The page is too large to search</strong>: it answered,
+            but not with what the check looks for, in the first 2 MiB.
+          </li>
+          <li>
+            <strong>The JSON query isn&apos;t valid</strong>: fix its{" "}
+            <strong>JSON query</strong> in the app&apos;s{" "}
+            <strong>Monitoring</strong> section.
+          </li>
+        </ul>
       </Part>
     </>
   );
@@ -304,8 +320,11 @@ export function Integrations() {
           address it doesn&apos;t answer at, isn&apos;t saved: the one before
           stays in use, and the form says so, with{" "}
           <strong>Put back the key before</strong> and{" "}
-          <strong>Save it anyway</strong>. <strong>Problems</strong>{" "}
-          narrows the cards to the red and amber ones, the red first, under a
+          <strong>Save it anyway</strong>.
+        </P>
+        <P>
+          <strong>Problems</strong> narrows the cards to the red and amber
+          ones, the red first, under a
           heading that says how many of how many with <strong>Show all</strong>;
           it stays in the page&apos;s address, so a reload keeps it. The cards start
           out by kind (network, then storage and containers, then the smart
@@ -314,6 +333,8 @@ export function Integrations() {
           anywhere, or use <strong>Move earlier</strong> and{" "}
           <strong>Move later</strong> in its settings&apos;{" "}
           <strong>Page and tile</strong> section.
+        </P>
+        <P>
           Services you haven&apos;t connected wait in one row below the cards.
         </P>
         <P>
@@ -331,28 +352,44 @@ export function Integrations() {
           Some services connect more lightly:{" "}
           {listOf(LITE_IDS.map((id) => LITE_CATALOG[id].label))}. Each gets a
           card with up to four of its numbers, the first one&apos;s last 24
-          hours as a line where it moved, the same test-connection
-          button, a red ring and a line on the deck&apos;s list when it
-          reports a problem (a system down, a drive failing its checks,
-          blocking turned off), amber for what&apos;s often chosen or
-          passes by itself (downloads paused, a subtitle provider resting),
-          and an alert for either if you turn it on in its{" "}
-          <strong>Alerts</strong> settings. Where a problem can pass by
-          itself, such as a check that failed once or a server that&apos;s
-          restarting, the alert waits until it has lasted two minutes (ten
-          for Pi-hole, whose own pause is five, and for Prowlarr, which sets
-          an indexer aside for a few minutes at a time), or as long as you
-          set under <strong>Alert after</strong> there; the card says so at
-          once. Lidarr&apos;s warnings that may hold up downloads are shown
-          and not sent, as Sonarr&apos;s and Radarr&apos;s are. When a second check
-          goes down while the alert stands, even as the first comes back,
-          the alert is sent again once that one has lasted as long; when one
-          problem clears beside another, the message says what&apos;s still
-          wrong. Where the service names
-          what&apos;s down (a server behind Traefik, a check, a drive), its
-          card, the deck and the alert name the first three and count the
-          rest, for admins alone: anyone else sees only how many, as a name
-          can be an address in your network.
+          hours as a line where it moved, and the same test-connection
+          button.
+        </P>
+        <P>
+          A problem it reports (a system down, a drive failing its checks,
+          blocking turned off) gives the card a red ring, and a line on the
+          deck&apos;s list. Amber is for what&apos;s often chosen or passes by
+          itself (downloads paused, a subtitle provider resting).
+        </P>
+        <P>
+          Either sends an alert if you turn it on in its{" "}
+          <strong>Alerts</strong> settings:
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            Where a problem can pass by itself, such as a check that failed
+            once or a server that&apos;s restarting, the alert waits until it
+            has lasted two minutes, or as long as you set under{" "}
+            <strong>Alert after</strong> there. It&apos;s ten for Pi-hole,
+            whose own pause is five, and for Prowlarr, which sets an indexer
+            aside for a few minutes at a time. The card says so at once.
+          </li>
+          <li>
+            When a second check goes down while the alert stands, even as the
+            first comes back, the alert is sent again once that one has lasted
+            as long. When one problem clears beside another, the message says
+            what&apos;s still wrong.
+          </li>
+          <li>
+            Lidarr&apos;s warnings that may hold up downloads are shown and
+            not sent, as Sonarr&apos;s and Radarr&apos;s are.
+          </li>
+        </ul>
+        <P>
+          Where the service names what&apos;s down (a server behind Traefik, a
+          check, a drive), its card, the deck and the alert name the first
+          three and count the rest, for admins alone: anyone else sees only
+          how many, as a name can be an address in your network.
         </P>
         <P>
           A lighter integration&apos;s own page has every figure CtrlCenter
@@ -413,36 +450,75 @@ export function Integrations() {
       <Part title="Each service's page">
         <P>
           Open a card for that service&apos;s own page: its headline
-          numbers, then the detail. That&apos;s pools, alerts and apps for
-          TrueNAS; the array and its space, the parity check, each disk with
-          its temperature and errors, the containers, the VMs and the
-          alerts and warnings still unread for Unraid; the cluster, each
-          node, storage, VM and container, and the backups and tasks that
-          failed for Proxmox VE; the repairs, the notifications, the
-          integrations that didn&apos;t set up, the entities by domain and
-          those unavailable or unknown, the automations, updates waiting and
-          low batteries for Home Assistant; clients and devices for UniFi;
-          environments and their
-          containers for Portainer; the containers on a Docker host, any
-          that fail their health check or keep restarting first, for Docker;
-          the query trend and
-          most-blocked domains for AdGuard Home; who&apos;s streaming,
-          the libraries, what was added lately with its artwork, the
-          version and any update waiting for Plex, which connects with the
-          server owner&apos;s Plex token (in Plex Web, an item&apos;s{" "}
-          <strong>Get Info → View XML</strong> shows it at the end of the
-          address); who&apos;s streaming for
-          Tautulli; who&apos;s streaming, the libraries, what was
-          added lately with its artwork, the version (and whether a newer
-          one is out) and any scheduled task that failed for Jellyfin;
-          each proxy host and when each certificate ends for Nginx Proxy
-          Manager, which signs in as one of its users (by email and
-          password, without two-factor); requests waiting for approval for
-          Seerr; what&apos;s coming up, what was recently grabbed or
-          imported, and what&apos;s downloading (for one that&apos;s stuck,
-          what the service says is wrong, such as &ldquo;Import
-          pending&rdquo;) for Sonarr and Radarr; and every torrent for
-          qBittorrent.
+          numbers, then the detail.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>TrueNAS</strong>: pools, alerts and apps.
+          </li>
+          <li>
+            <strong>Unraid</strong>: the array and its space, the parity
+            check, each disk with its temperature and errors, the
+            containers, the VMs, and the alerts and warnings still unread.
+          </li>
+          <li>
+            <strong>Proxmox VE</strong>: the cluster, each node, storage, VM
+            and container, and the backups and tasks that failed.
+          </li>
+          <li>
+            <strong>Home Assistant</strong>: the repairs, the notifications,
+            the integrations that didn&apos;t set up, the entities by domain
+            and those unavailable or unknown, the automations, updates
+            waiting and low batteries.
+          </li>
+          <li>
+            <strong>UniFi</strong>: clients and devices.
+          </li>
+          <li>
+            <strong>Portainer</strong>: environments and their containers.
+          </li>
+          <li>
+            <strong>Docker</strong>: the containers on a host, any that fail
+            their health check or keep restarting first.
+          </li>
+          <li>
+            <strong>AdGuard Home</strong>: the query trend and the
+            most-blocked domains.
+          </li>
+          <li>
+            <strong>Plex</strong>: who&apos;s streaming, the libraries, what
+            was added lately with its artwork, the version and any update
+            waiting. It connects with the server owner&apos;s Plex token: in
+            Plex Web, an item&apos;s <strong>Get Info → View
+            XML</strong> shows it at the end of the address.
+          </li>
+          <li>
+            <strong>Jellyfin</strong>: who&apos;s streaming, the libraries,
+            what was added lately with its artwork, the version and whether a
+            newer one is out, and any scheduled task that failed.
+          </li>
+          <li>
+            <strong>Tautulli</strong>: who&apos;s streaming.
+          </li>
+          <li>
+            <strong>Nginx Proxy Manager</strong>: each proxy host, and when
+            each certificate ends. It signs in as one of its users, by email
+            and password, without two-factor.
+          </li>
+          <li>
+            <strong>Seerr</strong>: the requests waiting for approval.
+          </li>
+          <li>
+            <strong>Sonarr and Radarr</strong>: what&apos;s coming up, what
+            was lately grabbed or imported, and what&apos;s downloading. For
+            one that&apos;s stuck, what the service says is wrong, such as
+            &ldquo;Import pending&rdquo;.
+          </li>
+          <li>
+            <strong>qBittorrent</strong>: every torrent.
+          </li>
+        </ul>
+        <P>
           If a service stops
           answering, its page keeps showing the last data it had, from when
           it was last open, and says how old it is. Its card says why, and
@@ -811,7 +887,10 @@ export function Integrations() {
           look, naming none; you, all of it.
           What visitors and members see of that is yours to change, under{" "}
           <A href="/admin/people?view=permissions">Permissions</A>.
-          For anyone but an admin, it doesn&apos;t lead anywhere. A board
+          For anyone but an admin, it doesn&apos;t lead anywhere.
+        </P>
+        <P>
+          A board
           whose cards are all for someone else isn&apos;t in that
           person&apos;s board menu, and says so if they open it. While a
           board is open, its tiles are brought up to date every 30 seconds,
@@ -1447,7 +1526,10 @@ export function Alerts() {
           when something that was fine stops being fine. One about a
           problem the service reports (a pool, its own alerts, a crashed VM,
           a repair, a notification, an entity unavailable) sends what&apos;s already
-          there when you turn it on. All of it is read from the
+          there when you turn it on.
+        </P>
+        <P>
+          All of it is read from the
           Integrations page&apos;s data once a minute (a UPS&apos;s every
           twenty seconds, so a short power cut is seen), so it adds next to
           nothing to what is asked of the service, and it takes as many
@@ -1484,7 +1566,10 @@ export function InboundWebhooks() {
           relayed straight out through your alert channels (see{" "}
           <A href="/help/alerts">Alerts</A>). An
           Overseerr or Jellyseerr install from before they merged into
-          Seerr sends the same events. An email channel gets the event as
+          Seerr sends the same events.
+        </P>
+        <P>
+          An email channel gets the event as
           a short report — subject <code>[App] Event: Title</code>, with
           the poster, the key facts and a link back into the app. The
           chat and push channels get the same report, each in its

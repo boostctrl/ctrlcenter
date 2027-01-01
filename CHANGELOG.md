@@ -106,6 +106,7 @@ here.
 - **An app that's down leads to its status page from its tile** (#1535): press *Down* there for since when, and its past outages. The rest of the tile still opens the app.
 - **An import says what it brings back before you confirm** (#1413): the accounts, what changes in who sees what, and the services whose actions it turns on. Each import is in *Recent activity* on the Security page.
 - **TrueNAS's tile says how much is free to whoever sees it** (#1484), as Unraid's does. Set to *Everyone*, it gave a visitor only the number of pools.
+- **The Help in shorter passages**: weather, status, calendar, Media and Reading have a section each, as do the site's themes and fonts, so each has its own place in *On this page* and in the Help's search. Long paragraphs are lists.
 
 ### Fixed
 

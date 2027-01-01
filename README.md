@@ -33,18 +33,29 @@ page, and a home dashboard for the whole house, in one container.
   Nextcloud, Emby, Prometheus, Grafana, Healthchecks, Gatus, Kavita, autobrr,
   Mealie, Gotify, What's Up Docker, Paperless-ngx, FreshRSS, Navidrome and
   PeaNUT**<!-- /lite-integrations -->.
+- **Does things, too.** Once you allow it, restart a container, pause a
+  download, approve a request in Seerr or wake a machine, with a press or by
+  typing it into the search. Only an admin with a second factor can.
 - **Gives the household its own pages.** The weather by the hour and for the
   week; a calendar with your events, public holidays, countdowns and the moon;
   Media, with what's new on Plex and Jellyfin and what's coming from Sonarr
   and Radarr; and Reading, with every feed's stories in one list, to read there
   when a feed carries their text.
+- **Holds the rest of your day.** Notes, a shared to-do list, news feeds,
+  countdowns, a figure from any JSON API, or another page in a frame, each on
+  the boards you choose.
 - **Fits your household.** Accounts with two-factor and passkeys, several
-  boards, a kiosk for the tablet on the wall, and your own sign-in provider if
-  you have one.
+  boards, a wall screen for the tablet in the kitchen, and your own sign-in
+  provider if you have one. On a phone it installs like an app.
 - **Looks how you like.** Drag cards where you want them, then pick a theme or
   build your own, with a light and a dark side.
 - **Is a file or a form.** Set it up in the admin or in `config.yaml`,
-  whichever you prefer, and switch whenever you like.
+  whichever you prefer, and switch whenever you like. It keeps the last ten
+  versions, so you can go back to one.
+- **Works with your other tools.** [API
+  tokens](https://boostctrl.github.io/ctrlcenter/reference/api/) for scripts,
+  Home Assistant or an AI assistant, webhooks in and out, and status badges and
+  an outage feed to put elsewhere.
 
 Moving from Homepage, Dashy, Homer, Heimdall, Flame or Uptime Kuma, or from
 your browser's bookmarks? [Bring your setup with
@@ -80,6 +91,11 @@ it from there. The password in `.env` is only a starting point: set your
 own under **My account → Sign-in**, and the one in `.env` stops working. [The full
 guide](https://boostctrl.github.io/ctrlcenter/start/install/) covers Portainer,
 TrueNAS, Unraid, Synology and Proxmox VE, and where your data lives.
+
+A new release comes out most Sundays. To update, run `docker compose pull`, then
+`docker compose up -d`. [Before you
+upgrade](https://boostctrl.github.io/ctrlcenter/start/upgrading/) has the image
+tags, and how to go back.
 
 ## Screenshots
 

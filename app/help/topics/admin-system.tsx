@@ -327,17 +327,24 @@ export function Security() {
           and two-factor changes, confirmations, exports with secrets, a
           new address or credentials for an integration, naming which, a
           change to an alert channel, a backup imported, going back to an
-          earlier version of the configuration, and dashboard actions; accounts and
-          groups added, changed or removed, a password reset, a sign-in provider
+          earlier version of the configuration, and dashboard actions
+          (one its service didn&apos;t answer in time is marked{" "}
+          <em>not confirmed</em>); accounts and groups added, changed or removed, a password reset, a sign-in provider
           changed, connected or disconnected, passkeys added or removed,
           one-time sign-in links made and used, API tokens made, revoked or
           used from a new address, a session used from a new address, a
           stored secret revealed, the encryption key replaced and an old
-          config copy deleted. Each says where it came from. Alert channels
+          config copy deleted. Each says where it came from.
+        </P>
+        <P>
+          Alert channels
           with <em>Security</em> on are told about a sign-in from a new
           address, a lockout, the second factor or password changing, a
           passkey added, an export with secrets, a backup imported, an
-          earlier version put back, actions turned on, and a change to where or when these are sent. A sign-in whose address
+          earlier version put back, actions turned on, and a change to where or when these are sent.
+        </P>
+        <P>
+          A sign-in whose address
           CtrlCenter can&apos;t tell (run outside the Docker image with{" "}
           <Code>TRUSTED_PROXY_HOPS</Code> at 0, say) is never called new;
           the checklist says instead that it can&apos;t warn of one, and how

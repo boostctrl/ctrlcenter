@@ -37,7 +37,11 @@ export function AdminPortal() {
           account that has to set up two-factor and hasn&apos;t, and
           anything red or amber on the
           security checklist are each listed with a link to where it is fixed, and it says{" "}
-          <em>All clear</em> when there is nothing. When one failure takes
+          <em>All clear</em> when there is nothing. So is a mix-up in{" "}
+          <Code>config.yaml</Code>: an entry that can&apos;t be read, a
+          setting this version doesn&apos;t know, with what a misspelled one
+          was probably meant to be, two things with one id, or a board naming
+          a card that isn&apos;t there. When one failure takes
           many apps or integrations down with it, the first three of each
           are listed and the rest fold into one row, &ldquo;5 more apps are
           down&rdquo;, that names them and opens them in place. Under that are the
@@ -52,17 +56,26 @@ export function AdminPortal() {
           (Themes, Site look), <strong>People</strong> (Accounts &amp;
           groups, Sign-in methods, API tokens) and <strong>System</strong>{" "}
           (General, Security, Backup); on a phone the list sits
-          behind the <strong>Admin pages</strong> button. A page with something to look at carries a
+          behind the <strong>Admin pages</strong> button.
+        </P>
+        <P>
+          A page with something to look at carries a
           count beside its name (<em>1 down</em> beside Monitors, say), the
           same ones the Overview lists, so a problem shows from whichever
-          page you are on. Above it all is the <strong>site bar</strong>{" "}
+          page you are on.
+        </P>
+        <P>
+          Above it all is the <strong>site bar</strong>{" "}
           every page has (the bottom bar on a phone): its menu holds your
           boards, the other pages, <em>My account</em> and <em>Sign out</em>, and
           its search finds the admin&apos;s pages and settings by name, first
           in the admin itself: press <Kbd>/</Kbd>, type a few letters
           (<em>time zone</em>, <em>passkey</em>, <em>restore</em>), and Enter
           takes you there. Something to add (<em>add an app</em>,{" "}
-          <em>maintenance windows</em>) opens its form. Your own integrations,
+          <em>maintenance windows</em>) opens its form.
+        </P>
+        <P>
+          Your own integrations,
           alert channels and groups are there by the names you gave them: type{" "}
           <em>sonarr</em> for Sonarr&apos;s page, with its settings next in the
           list, <em>sonarr api key</em> to change that, or{" "}
@@ -665,7 +678,9 @@ export function Boards() {
           takes its turn with the panels, and so does a week too full to
           read in the room it has beside them. Dots show which is on: under
           the panels for their pages, beside a panel&apos;s heading for its
-          list&apos;s, and under the favorites for their rows.{" "}
+          list&apos;s, and under the favorites for their rows.
+        </P>
+        <P>
           <strong>Tap anywhere on them to hold</strong> what&apos;s on show,
           or press <strong>Hold</strong>, the large button at the foot of
           the screen, and tap again to let it move on; a hold lets go by
@@ -701,7 +716,10 @@ export function Boards() {
           once they&apos;ve been laid out for the tablet&apos;s screen, so
           they&apos;re first shown as they&apos;ll stay. Nothing waits for a
           calendar, a feed or a service that&apos;s slow to answer: after a
-          second the screen is drawn without it. A calendar or a feed keeps
+          second the screen is drawn without it.
+        </P>
+        <P>
+          A calendar or a feed keeps
           its place meanwhile, saying{" "}
           <em>Reading the calendar…</em>: the week stands as tall as an
           ordinary week, and stays that tall when its events arrive, its
@@ -709,7 +727,10 @@ export function Boards() {
           it don&apos;t move; only its days make room for what came. One that turns out to have nothing on takes its own room
           when the pages next turn, and <strong>Coming up</strong> leaves
           then if nothing is, as does a feed that answers with nothing to
-          show. A board left with little on it is laid out for that,
+          show.
+        </P>
+        <P>
+          A board left with little on it is laid out for that,
           its clock larger, at that turn too. Where nothing takes turns
           there&apos;s no turn to wait for, and all of this happens as the
           answer arrives. The foot of the screen has its room from the start
@@ -1246,82 +1267,114 @@ export function Themes() {
         <P>
           The <strong>Themes</strong> page is the gallery visitors choose
           from in their theme builder, in the order shown: a tile for each
-          theme, with its dark and light looks side by side, each with a few
-          letters in its fonts. A tag says where the site wears one: as its
-          default, in light mode, by day or by night. Click a tile
-          and its editor opens under that row, with a preview that follows
-          every change: <strong>Look</strong> (name, design, a scene picked
-          from pictures, and colors, for the Dark or the Light look picked in
-          its header, with an accent of one color or two, and
-          a <em>Palette</em> that colors both looks at once; the colors the theme
-          had stay the first of them in this browser, to go back to),{" "}
-          <strong>Fonts</strong>, <strong>Fine-tune</strong> (the
-          design&apos;s sliders, the density and a wallpaper),{" "}
-          <strong>Icons</strong> (how it draws them, in both looks) and{" "}
-          <strong>Gallery</strong> (whether visitors are offered it, and
-          whether it is the site default). Changes save as you make them.
-          Reset a built-in to its original, duplicate a theme as a starting
-          point (from its editor, that opens the copy), add one of your own with <strong>New theme</strong>, which starts blank (Mono&apos;s grays, Soft cards and no scene) and is added once it has a name, numbered
-          where another theme has that one, and
-          drag a tile by its handle, or use its menu, to reorder. The site
-          follows edits to the theme it wears, as its default or as its
-          light mode look. Someone who had put that theme on themselves keeps
-          it as it was until they press it again, unless visitors can choose
-          a theme and nothing more. In your own
-          theme builder, a saved theme
-          can be added to the gallery from its card. <em>Visitors can
-          change</em>, on Admin → Site look&apos;s <em>Theme</em> card,
-          decides how much of this
-          visitors get: the whole builder, the gallery and the light/dark
-          mode only, or nothing at all (for kiosks and shared screens);
-          signed-in admins are never limited. The same card sets what a
-          visitor sees before choosing: the <em>Default theme</em>, a{" "}
-          <em>Light mode look</em> of its own or the same as the default,
-          the <em>Default mode</em> (system, light or dark) and the{" "}
-          <em>Density</em>. Site look&apos;s <em>Fonts</em> card sets the{" "}
-          <em>Default font</em> and a <em>Heading font</em> for titles and
-          section headings, or the body&apos;s, each with one of its own
-          for light mode if you like; press one to see every font in its
-          own face, by kind, and search them. The same card sets how the
-          type is set: a <em>Number font</em> for the clock, stats and
-          counts, the <em>Text size</em> (small, standard or large; the
-          text alone, where the board editor&apos;s UI scale sizes
-          everything), and the headings&apos; weight, letter spacing and
-          the case of section labels. Light mode has the same until{" "}
-          <em>In light mode</em> is set to <em>Its own</em>. A theme can
-          carry all of this too: its editor&apos;s <strong>Fonts</strong>{" "}
-          are those of the Dark or the Light look picked in its header,
-          and the light look follows the dark one until it&apos;s given
-          its own. A theme without a font, or without a heading font, is
-          worn in the site&apos;s own. Its number font, text size and
-          headings go together: as <em>The site&apos;s own</em> the theme
-          is worn in the site&apos;s, and as <em>Its own</em> in what you
-          set there, standard where you set nothing, even on a site whose
-          own text is large. The site&apos;s own are Site look&apos;s, apart from
-          the ones its default theme brought: those are that theme&apos;s
-          until you change them there, and leave with it when another
-          becomes the default. The editor&apos;s <em>Fine-tune</em> has the
-          theme&apos;s <em>Density</em>, for both looks, which works the
-          same way, as do its <em>Icons</em>. How the site draws icons is in
-          Site look&apos;s <em>Icons</em> card, one set for dark and light:
-          their color (their own, two tones of the text&apos;s, or of the
-          accent), a shape behind every one or nothing, and their size. It
-          goes for the icons of apps, bookmarks and integrations on the
-          boards, in search, on the Status page and heading an
-          integration&apos;s own page; the admin&apos;s lists show them as
-          they come. Its <em>App status</em> card is{" "}
-          <A href="/help/checks#how-status-shows">how it shows that an app is up or
-          down</A>. Site look&apos;s <em>Day and
-          night</em> card switches the site between two gallery themes
-          by time of day: at sunrise and sunset, worked out for the weather
-          location with no network, or at fixed times in the site&apos;s
-          time zone, each with its own appearance mode if you like. An open
-          page switches on time without a reload; visitors&apos; own
-          choices still win, and they can turn the schedule off. Under its{" "}
-          <em>Wallpaper</em> card, <em>Uploaded wallpapers</em> lists every wallpaper uploaded to the site, says
-          which theme uses it, and deletes the ones you no longer need; the
-          bundled patterns ship with the app, so they are not listed there.
+          theme, with its dark and light looks side by side. A tag says where
+          the site wears one: as its default, in light mode, by day or by
+          night.
         </P>
+        <P>
+          Press a tile and its editor opens under that row, with a preview
+          that follows every change. Changes save as you make them.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Look</strong>: its name, its design, a scene picked from
+            pictures, and the colors of the Dark or the Light look picked in
+            its header, with an accent of one color or two. A{" "}
+            <em>Palette</em> colors both looks at once; the colors the theme
+            had stay the first of them in this browser, to go back to.
+          </li>
+          <li>
+            <strong>Fonts</strong>, <strong>Fine-tune</strong> (the
+            design&apos;s sliders, the density and a wallpaper) and{" "}
+            <strong>Icons</strong> (how it draws them, in both looks).
+          </li>
+          <li>
+            <strong>Gallery</strong>: whether visitors are offered it, and
+            whether it&apos;s the site&apos;s default.
+          </li>
+        </ul>
+        <P>
+          <strong>New theme</strong> starts a blank one (Mono&apos;s grays,
+          Soft cards and no scene), added once it has a name. Or duplicate a
+          theme as a starting point, and reset a built-in to its original.
+          Drag a tile by its handle, or use its menu, to reorder. From your
+          own theme builder, a saved theme can be added to the gallery from
+          its card.
+        </P>
+        <P>
+          The site follows edits to the theme it wears, as its default or as
+          its light mode look. Someone who had put that theme on themselves
+          keeps it as it was until they press it again, unless visitors can
+          choose a theme and nothing more.
+        </P>
+      </Part>
+      <Part title="The default look, and what visitors can change">
+        <P>
+          Both are on Admin → Site look&apos;s <em>Theme</em> card.{" "}
+          <em>Visitors can change</em> decides how much they get: the whole
+          builder, the gallery and the light or dark mode only, or nothing at
+          all, for kiosks and shared screens. Signed-in admins are never
+          limited.
+        </P>
+        <P>
+          The rest of the card is what a visitor sees before choosing: the{" "}
+          <em>Default theme</em>, a <em>Light mode look</em> of its own or
+          the same as the default, the <em>Default mode</em> (system, light
+          or dark) and the <em>Density</em>. The <em>App status</em> card is{" "}
+          <A href="/help/checks#how-status-shows">how the site shows that an
+          app is up or down</A>.
+        </P>
+      </Part>
+      <Part title="The site's fonts and icons">
+        <P>
+          Site look&apos;s <em>Fonts</em> card sets the <em>Default font</em>{" "}
+          and a <em>Heading font</em> for titles and section headings. Press
+          one to see every font in its own face, by kind, and search them. It
+          also has a <em>Number font</em> for the clock, stats and counts,
+          the <em>Text size</em> (the text alone, where the board
+          editor&apos;s UI scale sizes everything), and the headings&apos;
+          weight, letter spacing and the case of section labels. Light mode
+          has the same until <em>In light mode</em> is set to{" "}
+          <em>Its own</em>.
+        </P>
+        <P>
+          Its <em>Icons</em> card sets how icons are drawn, one set for dark
+          and light: their color (their own, two tones of the text&apos;s, or
+          of the accent), a shape behind every one or nothing, and their
+          size. It goes for apps, bookmarks and integrations on the boards,
+          in search, on the Status page and heading an integration&apos;s own
+          page; the admin&apos;s lists show them as they come.
+        </P>
+        <P>
+          A theme can carry all of this too, in its editor. One without a
+          font, or without a heading font, is worn in the site&apos;s. Its
+          number font, text size and headings go together, as do its density
+          and its icons: as <em>The site&apos;s own</em> the theme is worn in
+          the site&apos;s, and as <em>Its own</em> in what you set there. A
+          theme&apos;s light look follows its dark one until it&apos;s given
+          fonts of its own. What the default theme brought is that
+          theme&apos;s, until you change it on Site look, and leaves with it
+          when another becomes the default.
+        </P>
+      </Part>
+      <Part title="Day and night, and wallpapers">
+        <P>
+          Site look&apos;s <em>Day and night</em> card switches the site
+          between two gallery themes by time of day: at sunrise and sunset,
+          worked out for the weather location with no network, or at fixed
+          times in the site&apos;s time zone, each with its own appearance
+          mode if you like. An open page switches on time without a reload.
+          Visitors&apos; own choices still win, and they can turn the
+          schedule off.
+        </P>
+        <P>
+          Under its <em>Wallpaper</em> card, <em>Uploaded wallpapers</em>{" "}
+          lists every wallpaper uploaded to the site, says which theme uses
+          it, and deletes the ones you no longer need. The bundled patterns
+          ship with the app, so they aren&apos;t listed there.
+        </P>
+      </Part>
+      <Part title="Themes to look at, and when one changes">
         <P>
           For what a theme can do with its cards and icons, look at{" "}
           <em>Halftone</em> (printed posters, icons in two tones of gray),{" "}
