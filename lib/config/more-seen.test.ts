@@ -95,6 +95,13 @@ describe("what more people would see", () => {
     };
     expect(seen(locks("sensor.out", "lock.front"), locks("sensor.out"))).toEqual([{ what: "What was on cards", for: "everyone", names: ["House"] }]);
     expect(seen(locks("sensor.out"), locks("lock.front", "sensor.out"))).toEqual([]);
+
+    const page = (url: string) => (c: Config) => {
+      c.widgets.push({ id: "e", type: "embed", title: "Cameras", visibility: "public", url } as never);
+      board(c, "home").layout.sections.push(row("e") as never);
+    };
+    expect(seen(page("https://cams.test"), page("https://map.test"))).toEqual([{ what: "What was on cards", for: "everyone", names: ["Cameras"] }]);
+    expect(seen(page(""), page("https://map.test"))).toEqual([]);
   });
 
   it("is what a card had on it then, though it's on a board that's new to them too", () => {

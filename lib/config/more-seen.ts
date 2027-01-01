@@ -43,6 +43,8 @@ function heldBy(w: Config["widgets"][number]): string[] {
       return [w.url, ...w.sources];
     case "feed":
       return w.urls;
+    case "embed":
+      return [w.url];
     case "systemStats":
       return [...w.parts, ...w.disks.map((d) => d.path)];
     case "integration":

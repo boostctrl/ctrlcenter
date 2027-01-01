@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { noteChannelChanges } from "@/lib/channel-changes";
 import { readConfigInternal, replaceConfig } from "@/lib/config";
+import { relyingParty } from "@/lib/passkeys";
 import { requireRecentAuth } from "@/lib/reauth";
 import { readBackup } from "@/lib/config/backup-file";
 import { bringsLine, importBrings } from "@/lib/config/import-brings";
@@ -163,7 +164,7 @@ export async function POST(request: NextRequest) {
     log.error(`A backup wasn't restored, as the disk is full: ${errorReason(e)}`);
     return NextResponse.json({ error: "There's no room on the server's disk for that backup, so nothing was changed. Free some space, then import it again." }, { status: 507 });
   }
-  await recordSecurityEvent("config.imported", eventMeta(request, viewer.account.id), bringsLine(importBrings(file.config, before)));
+  await recordSecurityEvent("config.imported", eventMeta(request, viewer.account.id), bringsLine(importBrings(file.config, before, relyingParty(request).rpId)));
   // The channels as they were are told what the file changed about them.
   await noteChannelChanges(request, viewer.account.id, config.settings, before.settings);
   const ids = accountsOf(config.auth).map((u) => u.id);

@@ -6,7 +6,7 @@ import { stripExportSecrets } from "./redact";
 const config = (over: Record<string, unknown> = {}): Config => configSchema.parse(over);
 const person = (id: string, over: Record<string, unknown> = {}) => ({ id, name: id[0].toUpperCase() + id.slice(1), role: "member", passwordHash: "scrypt$hash", enabled: true, ...over });
 const sonarr = (over: Record<string, unknown> = {}) => ({ id: "s", type: "sonarr", url: "http://sonarr:8989", apiKey: "k", allowActions: true, ...over });
-const words = (file: Config, now: Config) => bringsWords(importBrings(file, now));
+const words = (file: Config, now: Config, host = "home.example.com") => bringsWords(importBrings(file, now, host));
 
 describe("what an import brings back", () => {
   it("is nothing for a file like what's there", () => {
@@ -26,6 +26,19 @@ describe("what an import brings back", () => {
     ]);
   });
 
+  it("says an account without a password signs in another way, where it has one that works", () => {
+    const passkey = { id: "k", publicKey: "p", rpId: "home.example.com" };
+    const users = [person("ana", { passwordHash: "", passkeys: [passkey] }), person("bo", { passwordHash: "", provider: { iss: "https://id.example.com", sub: "b", name: "bo" } })];
+    const cloud = { signIn: { oidc: { enabled: true, label: "Cloud", issuer: "https://id.example.com", clientId: "c", clientSecret: "k" } } };
+    expect(words(config({ auth: { users }, settings: cloud }), config({ settings: cloud }))).toEqual(["2 accounts come back: Ana and Bo. None has a password, and each signs in with its passkey or provider."]);
+    expect(words(config({ auth: { users } }), config())).toEqual([
+      "An account comes back: Ana. It has no password, and signs in with its passkey or provider.",
+      "An account comes back: Bo. It has no password until you give it one.",
+    ]);
+    // The passkey is for the address it was made at.
+    expect(words(config({ auth: { users } }), config(), "new.example.com")).toEqual(["2 accounts come back: Ana and Bo. None has a password until you give it one."]);
+  });
+
   it("names the admins first, where a long list is cut short", () => {
     const users = Array.from({ length: 30 }, (_, i) => person(`p${i}`, i > 27 ? { role: "admin" } : {}));
     expect(words(config({ auth: { users } }), config())[0]).toMatch(/^30 accounts come back: P28 \(an admin\), P29 \(an admin\), P0, .* and 20 more\./);
@@ -35,6 +48,15 @@ describe("what an import brings back", () => {
     const now = config({ integrations: [sonarr({ allowActions: false }), sonarr({ id: "t" }), sonarr({ id: "u", name: "Second", url: "http://old:8989" })] });
     const file = config({ integrations: [sonarr({ name: "Shows" }), sonarr({ id: "t" }), sonarr({ id: "u", name: "Second" })] });
     expect(words(file, now)).toEqual(["Actions are turned on for Shows and Second."]);
+  });
+
+  it("says what here isn't checked or asked any more, and nothing of what comes with the file", () => {
+    const site = (kept: boolean, ...ids: string[]) =>
+      config({ integrations: ids.map((id) => sonarr({ id, name: id.toUpperCase(), allowActions: false, allowInsecureTls: !kept })), settings: { webhooks: { buttons: ids.map((id) => ({ id, name: `Run ${id}`, url: "http://ci.test/run", confirm: kept })) } } });
+    expect(words(site(false, "a", "b", "c"), site(true, "a", "b"))).toEqual(["Certificates aren't checked any more for A and B.", "Buttons run without asking first: Run a and Run b."]);
+    expect(words(site(false, "a"), site(true, "a"))[1]).toBe("A button runs without asking first: Run a.");
+    expect(words(site(true, "a"), site(false, "a"))).toEqual([]);
+    expect(bringsLine(importBrings(site(false, "a"), site(true, "a")))).toBe("certificates aren't checked any more for A; a button runs without asking first: Run a");
   });
 
   it("keeps a long list of names short", () => {
