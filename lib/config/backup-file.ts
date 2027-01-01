@@ -3,7 +3,7 @@
 // (./preview beside it). An `error` is for the admin who picked the file.
 import { isBackup, NOT_A_BACKUP } from "../backup-file";
 import { migrateConfig, NewerConfigError } from "../config-migrate";
-import { configSchema, importListError, type Config } from "../schema";
+import { configSchema, importListError, importShapeError, type Config } from "../schema";
 
 export function readBackup(body: unknown): { config: Config } | { error: string } {
   if (!isBackup(body)) return { error: NOT_A_BACKUP };
@@ -16,11 +16,11 @@ export function readBackup(body: unknown): { config: Config } | { error: string 
     migrated = migrateConfig(body).value;
   } catch (error) {
     // A backup from a newer release (#288): say so rather than "invalid".
-    if (error instanceof NewerConfigError) return { error: error.message };
+    if (error instanceof NewerConfigError) return { error: "A newer CtrlCenter than this one made that file. Upgrade CtrlCenter here, then import it again." };
     throw error;
   }
   const parsed = configSchema.safeParse(migrated);
-  if (!parsed.success) return { error: "That doesn't look like a valid ctrlcenter config file." };
+  if (!parsed.success) return { error: importShapeError(migrated, parsed.error.issues[0]) };
   // The lists the schema reads leniently (#403): a row this file would lose,
   // or a list past a cap, is refused with the reason rather than imported
   // without it.

@@ -84,11 +84,25 @@ const IMPORT_LISTS = [
 
 type Issue = z.core.$ZodIssue;
 // An issue as a clause: the field it's on (from `depth` into its path), then
-// zod's message; a custom message says it all on its own.
+// zod's message; a custom message says it all on its own. What zod words for
+// a developer, a field left out and every type there is, is in plain words.
 export const issueClause = (issue: Issue, depth: number): string => {
   const field = issue.path.slice(depth).join(".");
+  if (field && issue.code === "invalid_type" && / received undefined$/.test(issue.message)) return `${field} is missing`;
+  if (/^Invalid (discriminator value|option)\b/.test(issue.message) && issue.message.length > 120) return `its ${field || "value"} isn't one this CtrlCenter knows`;
   return field && issue.code !== "custom" ? `${field}: ${issue.message}` : issue.message;
 };
+
+// Why a (migrated) file isn't a config at all, from the first thing that was
+// wrong with it: the row it's in, by name, or the setting.
+export function importShapeError(raw: unknown, issue: Issue): string {
+  const [key, i] = issue.path;
+  const label = ({ apps: "app", bookmarks: "bookmark", themes: "theme" } as Record<PropertyKey, string>)[key];
+  if (!label || typeof i !== "number") return `That file isn't one CtrlCenter can import: ${issueClause(issue, 0)}.`;
+  const row = (raw as Record<PropertyKey, unknown[]>)[key][i] as { name?: unknown } | null;
+  const name = typeof row?.name === "string" && row.name ? `"${row.name}"` : `at position ${i + 1}`;
+  return `The ${label} ${name} in that file isn't valid: ${issueClause(issue, 2)}.`;
+}
 
 // The first problem with those lists in a (migrated) config file, as a
 // sentence for the admin, or null when it has none.
@@ -111,7 +125,12 @@ export function importListError(raw: unknown): string | null {
     const items: unknown[] = [];
     for (let i = 0; i < rows.length; i++) {
       const parsed = item.safeParse(rows[i]);
-      if (!parsed.success) return `The ${name(i)} in that file isn't valid: ${issueClause(parsed.error.issues[0], 0)}.`;
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        // One with no type at all isn't of a type that's unknown.
+        const typeless = issue.path.join() === "type" && (rows[i] as { type?: unknown }).type == null;
+        return `The ${name(i)} in that file isn't valid: ${typeless ? "type is missing" : issueClause(issue, 0)}.`;
+      }
       items.push(parsed.data);
     }
     const checked = list.safeParse(items);

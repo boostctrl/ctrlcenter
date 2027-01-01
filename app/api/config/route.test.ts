@@ -228,10 +228,21 @@ describe("/api/config", () => {
     expect(body.boards[0].layout.sections).toHaveLength(2);
   });
 
+  it("names what's wrong with one it can't read, in plain words", async () => {
+    const said = async (file: object) => (await (await importConfig(file)).json()).error;
+    expect(await said({ settings: {}, apps: [{ id: "a", name: "Plex", url: "nope" }] })).toBe('The app "Plex" in that file isn\'t valid: Invalid URL.');
+    expect(await said({ settings: {}, bookmarks: [{ url: "https://bank.lan" }] })).toMatch(/^The bookmark at position 1 in that file isn't valid: \w+ is missing\.$/);
+    expect(await said({ settings: { title: 5 } })).toMatch(/^That file isn't one CtrlCenter can import: settings\.title: /);
+    expect(await said({ schemaVersion: 3, settings: {}, widgets: [{ id: "zz", type: "carousel" }] })).toBe('The widget "zz" in that file isn\'t valid: its type isn\'t one this CtrlCenter knows.');
+    expect(await said({ schemaVersion: 3, settings: {}, widgets: [{ id: "zz" }] })).toBe('The widget "zz" in that file isn\'t valid: type is missing.');
+    expect(await said({ schemaVersion: 3, settings: {}, widgets: [null] })).toMatch(/^The widget at position 1 in that file isn't valid: /);
+    expect(await fs.readFile(configPath, "utf8")).toContain("Before");
+  });
+
   it("explains a backup from a newer release (#288)", async () => {
     const res = await importConfig({ schemaVersion: 99, settings: {} });
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toMatch(/newer CtrlCenter/);
+    expect((await res.json()).error).toBe("A newer CtrlCenter than this one made that file. Upgrade CtrlCenter here, then import it again.");
     expect(await fs.readFile(configPath, "utf8")).toContain("Before");
   });
 

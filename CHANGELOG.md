@@ -207,6 +207,7 @@ here.
 - **Importing a backup without secrets** fills a stored password in only where the file has the service at the address it's at now, and names those to enter again.
 - **A new group's name isn't lost when you reload as you type it** (#1532), in an app's or a bookmark's editor.
 - **Customize says what My board does** (#1439): you choose its cards and their order there. It said you could resize them.
+- **A backup that can't be imported says what's wrong with it** (#1413): the app or card it's about, by name, and in plain words. One from a newer version says to upgrade.
 
 ### Security
 

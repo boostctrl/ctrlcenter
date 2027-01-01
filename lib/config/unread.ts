@@ -47,14 +47,7 @@ function peel(schema: z.ZodType): z.ZodType {
   return s;
 }
 
-// zod's message, except for a field left out, which it words for a developer.
-function why(error: z.ZodError | undefined): string {
-  if (!error) return "it couldn't be read";
-  const issue = error.issues[0];
-  if (issue.code === "invalid_type" && / received undefined$/.test(issue.message) && issue.path.length > 0)
-    return `${issue.path.join(".")} is missing`;
-  return issueClause(issue, 0);
-}
+const why = (error: z.ZodError | undefined): string => (error ? issueClause(error.issues[0], 0) : "it couldn't be read");
 
 // `value` with what `schema` won't take removed, as narrowly as it can be:
 // a field inside a section before the whole section. Each removal is noted.
