@@ -109,12 +109,13 @@ tags, and how to go back.
 
 ## AI disclaimer
 
-CtrlCenter is built primarily with AI coding tools. I have some scripting and
-light coding experience, but I'm not a professional developer. I try to follow
-reasonable security practices (see [SECURITY.md](SECURITY.md) for the policy and
-deployment guidance) and changes are tested before release, but the project is
-built this way — please weigh that when deciding whether to deploy it. **Run it
-at your own risk**, and review the code yourself first.
+CtrlCenter is built with AI, from the code to the tests to these docs. Its
+maintainer, who comes from running IT rather than writing software, sets the
+priorities, keeps the AI agents on course and has the final say on what goes in.
+
+Every release is tested and reviewed for security, also with AI's help, but it
+hasn't had an outside audit. It comes as is, under the [MIT license](LICENSE),
+and everything is in the open if you'd like to look before you run it.
 
 ## Contributing
 
