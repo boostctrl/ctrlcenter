@@ -49,6 +49,11 @@ export function byChance(tries, since) {
 export const failedJobs = (jobs) =>
   jobs.filter((j) => ["failure", "timed_out"].includes(j.conclusion) || (j.conclusion === "cancelled" && Date.parse(j.completed_at) - Date.parse(j.started_at) >= HUNG));
 
+// A test's name as it can go in an issue's title and on a command line,
+// quoted either way: an outside pull request's is its author's words.
+const ODD = /[^\p{L}\p{N} .,:;/’()<>_+=#%&?[\]-]+/gu;
+export const plainName = (s) => s.replaceAll("'", "’").replace(ODD, " ").replace(/ {2,}/g, " ").trim().slice(0, 160);
+
 // What failed in a job, a name each: the tests its log names, else the test
 // file that was running at an error outside any test, else its step.
 export function whatFailed(job, log) {
@@ -68,17 +73,18 @@ export function whatFailed(job, log) {
     const file = l.match(/^This error originated in "([^"]+)" test file/);
     if (file) found.add(`${file[1]}: an error outside its tests`);
   }
-  if (found.size) return [...found];
+  if (found.size) return [...new Set([...found].map(plainName))];
+  // A pull request can rename a step or a job too.
   const step = (job.steps ?? []).find((s) => ["failure", "timed_out", "cancelled"].includes(s.conclusion));
   const name = step?.name.replace(/^Run /, "");
-  return [`${name ? `${name}, in ` : ""}${job.name}${job.conclusion === "cancelled" ? ", hung" : step && isSetupStep(step.name) ? " (the machine's setup)" : ""}`];
+  return [`${name ? `${plainName(name)}, in ` : ""}${plainName(job.name)}${job.conclusion === "cancelled" ? ", hung" : step && isSetupStep(step.name) ? " (the machine's setup)" : ""}`];
 }
 
 // The issue that names it, by the test's own name, or by the file or step
 // it's known by when it has none: an open one, or one closed since it failed,
 // as a fix landed.
 export function issueFor(what, at, issues) {
-  const plain = (s) => String(s ?? "").replace(/[`"“”]/g, "").replace(/\s+/g, " ").toLowerCase();
+  const plain = (s) => String(s ?? "").replace(/[`"“”'’]/g, "").replace(ODD, " ").replace(/\s+/g, " ").toLowerCase();
   const name = plain(what.match(/^smoke, (.+)$/)?.[1] ?? what.match(/^\S+\.test\.tsx?: (?!an error outside)(.+)$/)?.[1] ?? what.split(/, in |: | \(|, hung/)[0]);
   const named = issues.filter((i) => plain(`${i.title}\n${i.body}`).includes(name));
   return named.find((i) => i.state === "open") ?? named.find((i) => Date.parse(i.closed_at) >= at) ?? null;

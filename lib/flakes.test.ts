@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byChance, failedJobs, issueFor, report, whatFailed } from "../scripts/flakes.mjs";
+import { byChance, failedJobs, issueFor, plainName, report, whatFailed } from "../scripts/flakes.mjs";
 
 // scripts/flakes.mjs: the daily run names each CI failure on code that also
 // passed (#1464). The runs, jobs and log lines are December 2026's own.
@@ -65,9 +65,19 @@ describe("CI runs that failed by chance (#1464)", () => {
     expect(whatFailed(verify, '##[error]ReferenceError: window is not defined\nThis error originated in "components/admin/ImportFrom.test.tsx" test file. It doesn\'t mean')).toEqual(["components/admin/ImportFrom.test.tsx: an error outside its tests"]);
   });
 
+  // An outside pull request's test says what its author likes.
+  it("have names that are words alone, and short", () => {
+    const [name] = whatFailed(verify, ` FAIL  node  lib/a.test.ts > it's "done" $(id) \`id\` \\ !x @someone ${"y".repeat(5000)}`);
+    expect(name).toMatch(/^lib\/a\.test\.ts: it’s done \(id\) id x someone y+$/);
+    expect(name).toHaveLength(160);
+    expect(issueFor(name, 0, [issue(7, name)])?.number).toBe(7);
+    expect(issueFor(plainName("lib/a.test.ts: what's kept"), 0, [issue(8, "Now and then `what's kept` fails")])?.number).toBe(8);
+  });
+
   it("are named by their step where no test failed, with or without a log", () => {
     expect(whatFailed(webkit, "They didn't install in time.")).toEqual(["scripts/install-browser.sh webkit, in smoke-webkit (the machine's setup)"]);
     expect(whatFailed(hung, "")).toEqual(["npm run smoke -- --shard 3/4, in smoke (3), hung"]);
+    expect(whatFailed({ name: "a `job`", steps: [{ name: 'Run $(curl x|sh)"', conclusion: "failure" }] }, "")).toEqual(["(curl x sh), in a job"]);
   });
 
   const [test, file, install] = ["lib/alerts.test.ts: says when the outage began", "components/admin/ImportFrom.test.tsx: an error outside its tests", "scripts/install-browser.sh webkit, in smoke-webkit (the machine's setup)"];
