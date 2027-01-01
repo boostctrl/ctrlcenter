@@ -15,8 +15,9 @@ const NO_CODES = "Two-factor authentication is off, so there are no recovery cod
 // ones stop working. Returned once, stored only as hashes, as /activate's.
 //
 // The codes get past the second factor, so making them takes having it just
-// now: a confirmation of the last minute, by a code or a passkey, not the ten
-// minutes' grace a sign-in gives other changes. A session alone, stolen, can't
+// now: a confirmation of the last minute, by a code, a passkey or a provider
+// that asked for a second factor, not the ten minutes' grace a sign-in gives
+// other changes. A session alone, stolen, can't
 // make itself a way back in.
 export async function POST(request: NextRequest) {
   const viewer = await viewerOf(request);

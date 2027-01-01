@@ -75,6 +75,9 @@ export async function GET(request: NextRequest) {
       await recordSecurityEvent("reauth.fail", eventMeta(request, viewer?.account.id));
       return fail("mismatch");
     }
+    // As at sign-in: an account with an authenticator takes its code, where the
+    // provider doesn't say it asked for a second factor.
+    if (viewer.account.totp.enabled && !identity.twoFactor) return fail("code");
     await markReauth(viewer.session.id);
     await recordSecurityEvent("reauth.ok", eventMeta(request, viewer.account.id));
     return popup ? popupResult(request, { ok: true }) : NextResponse.redirect(new URL(next, publicOrigin(request)), 303);

@@ -59,9 +59,11 @@ export async function requireRecentAuth(
     // dialog offers it by name. An account with a passkey for this address
     // can confirm with it (#676). With either on offer, the password is
     // offered only when the account has one (an account the provider made
-    // has none).
+    // has none). With an authenticator, the provider is offered only where
+    // it asks for a second factor, as the admin says it does or as it said of
+    // this session: its code is asked for otherwise, as at sign-in.
     const o = session.via === "oidc" ? (await readConfigInternal()).settings.signIn.oidc : null;
-    const provider = o?.enabled ? o.label.trim() || "single sign-on" : null;
+    const provider = o?.enabled && (!viewer.account.totp.enabled || o.enforcesTwoFactor || session.twoFactor) ? o.label.trim() || "single sign-on" : null;
     const passkey = passkeysHere(request, viewer.account).length > 0;
     return {
       ok: false,

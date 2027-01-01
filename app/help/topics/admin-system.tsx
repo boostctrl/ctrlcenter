@@ -232,7 +232,7 @@ export function Accounts() {
           account with its own second factor still enters its code, unless
           the provider says it used one or you tell CtrlCenter the provider
           requires one. &ldquo;Confirm it&apos;s you&rdquo; can go through
-          the provider too. It asks the provider to sign in again each
+          the provider too, with the same exception. It asks the provider to sign in again each
           time, unless you let a sign-in the provider still remembers
           confirm you instead.
         </P>

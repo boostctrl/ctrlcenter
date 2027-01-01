@@ -247,6 +247,24 @@ describe("an account with its own second factor", () => {
     await setOidc({ enforcesTwoFactor: false });
   });
 
+  // It stood for the code, which new recovery codes are made with.
+  it("confirms at the provider only where that asked for a second factor, as at sign-in", async () => {
+    const { requireRecentAuth } = await import("@/lib/reauth");
+    const { staleSession } = await import("@/lib/testing/routes");
+    const token = await memberSession("tfa");
+    const cookie = `homepage_admin_session=${token}`;
+    const asked = async () => {
+      const r = await requireRecentAuth(request("/api/x", { headers: { cookie } }), "This");
+      return r.ok ? "confirmed" : r.response.json();
+    };
+    await staleSession(token);
+    const res = await signInAs({ sub: "u-tfa" }, { purpose: "reauth", popup: true, cookie });
+    expect(await res.text()).toContain('"error":"code"');
+    expect(await asked()).toMatchObject({ reauthRequired: true, totpRequired: true });
+    expect(await (await signInAs({ sub: "u-tfa", idClaims: { amr: ["pwd", "otp"] } }, { purpose: "reauth", popup: true, cookie })).text()).toContain('"ok":true');
+    expect(await asked()).toBe("confirmed");
+  });
+
   it("can't use a code step it wasn't given", async () => {
     const res = await code(request("/api/auth/code", { method: "POST", body: { totp: "123456" } }));
     expect(res.status).toBe(401);
@@ -342,5 +360,21 @@ describe("a confirmation for a provider's session", () => {
     expect(await asked("u-sam")).toMatchObject({ reauthRequired: true, provider: "Nextcloud", password: true });
     // Made by the provider earlier in this file: no password of its own.
     expect(await asked("u-new")).toMatchObject({ provider: "Nextcloud", password: false });
+    // One with an authenticator has its code for it, unless the provider asks
+    // for a second factor itself.
+    const withCode = async (token: string) => {
+      await staleSession(token);
+      const r = await requireRecentAuth(request("/api/x", { headers: { cookie: `homepage_admin_session=${token}` } }), "This");
+      return r.ok ? {} : r.response.json();
+    };
+    // As it said of the session, or as the admin says it does.
+    const vouched = setCookies(await signInAs({ sub: "u-tfa", idClaims: { amr: ["otp"] } })).homepage_admin_session;
+    expect(await withCode(vouched)).toMatchObject({ provider: "Nextcloud", totpRequired: true });
+    const { issueSession } = await import("@/lib/auth");
+    const { token: plain } = await issueSession(request("/api/x"), { id: "tfa", passwordHash: "hash-tfa" }, { via: "oidc" });
+    expect(await withCode(plain)).not.toHaveProperty("provider");
+    await setOidc({ enforcesTwoFactor: true });
+    expect(await withCode(plain)).toMatchObject({ provider: "Nextcloud", totpRequired: true });
+    await setOidc({ enforcesTwoFactor: false });
   });
 });

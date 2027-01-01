@@ -220,6 +220,7 @@ here.
 - **`${CONFIG_KEY}` and `${CONFIG_KEY_PREVIOUS}` read as nothing** in an integration, an API card and a webhook button, as `${ADMIN_PASSWORD}` and `${SESSION_SECRET}` do.
 - **An app or bookmark marked `private: yes` in `config.yaml` is private**, as is one with a value CtrlCenter can't read: a board already was. Only `false`, `no`, `off` or no `private` at all shows it to everyone.
 - **Entering a password or key asks you to confirm it's you**, unless you have in the last ten minutes, in the forms of integrations, calendars, API widgets and webhook buttons.
+- **"Confirm it's you" asks for your authenticator's code** (#915) where your sign-in provider doesn't say it asked for a second factor, as signing in does.
 
 ## [3.10.0-rc.1] - 2026-12-30
 

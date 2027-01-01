@@ -24,6 +24,7 @@ export type OidcFailure =
   | "no-account"
   | "disabled"
   | "mismatch"
+  | "code"
   | "no-header";
 
 export function flowCookieOptions(request: NextRequest, maxAge: number, path = "/api/auth/oidc") {

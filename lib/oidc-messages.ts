@@ -18,6 +18,8 @@ export function oidcFailureMessage(error: string | null | undefined, name?: stri
       return "That account is disabled.";
     case "mismatch":
       return "That was a different account from the one signed in here.";
+    case "code":
+      return "Your account has an authenticator, and the provider didn't say it asked for a second factor. Confirm with a code from your app.";
     case "not-linked":
       return "No account here is connected to that provider account yet. Sign in with your password, then connect it under My account → Sign-in.";
     case "taken":
