@@ -36,6 +36,9 @@ describe("jump to a setting (#591)", () => {
     // The page's old name (#678) finds its main setting first.
     expect(labels("check")[0]).toBe("Status checks");
     expect(labels("check interval")).toEqual(["Uptime check interval", "How an app is checked"]);
+    // The persona audit's (#1547): a search of the web alone.
+    for (const q of ["invite someone", "family member"]) expect(labels(q), q).toContain("Add an account");
+    for (const q of ["mute alerts", "silence"]) expect(labels(q), q).toContain("Quiet hours");
     // #1406's try-out: neither found a thing.
     expect(labels("address to check")[0]).toBe("Address to check");
     expect(labels("address to open")[0]).toBe("Where an Open button leads");

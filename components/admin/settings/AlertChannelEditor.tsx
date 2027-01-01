@@ -97,7 +97,7 @@ export function ChannelDestination({
       <ChannelFields ch={ch} onChange={onChange} smtp={smtp} formatLabel={formatLabel} urlPlaceholder={urlPlaceholder} />
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {stored && <AlertTest channel={ch.id} ready={missing.length === 0} saving={saving} ariaLabel={`Send test from ${name}`} onSent={onTested} />}
+        {stored && <AlertTest channel={ch.id} about={JSON.stringify([ch.type, ch.format, ch.url, ch.token, ch.chatId, ch.userKey, ch.smtp])} ready={missing.length === 0} saving={saving} ariaLabel={`Send test from ${name}`} onSent={onTested} />}
         {missing.length > 0 && <p className="text-xs text-status-warning">Add {andList(missing)} to start sending.</p>}
       </div>
     </>
@@ -234,7 +234,7 @@ export function ChannelQuiet({
             <span className={fieldLabelClasses}>Hold back</span>
             <ChipToggles label={`${name}: held during quiet hours`} options={QUIET_OPTIONS} selected={q.hold} onChange={(hold) => set({ hold })} />
             <p className="text-xs text-ink-45">
-              Everything else is sent as it happens. An outage is held with its recovery, and a warning with its clearing, so neither arrives
+              {QUIET_OPTIONS.every((o) => q.hold.includes(o.value)) ? "" : "Everything else is sent as it happens. "}An outage is held with its recovery, and a warning with its clearing, so neither arrives
               without the other. A power cut that PeaNUT reports counts as an outage here. A test or a sample is always sent.
             </p>
           </div>

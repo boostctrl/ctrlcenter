@@ -30,6 +30,7 @@ export default function AlertTest({
   saving,
   ariaLabel,
   onSent,
+  about,
 }: {
   channel: string;
   sample?: SampleId;
@@ -39,6 +40,9 @@ export default function AlertTest({
   // Once it's been tried: the channel's log has a line more, and what was
   // waiting for it may be on its way (#875).
   onSent?: () => void;
+  // Where it sends: an address that failed had its result still there beside
+  // the next one's "Saved" (#1547).
+  about?: string;
 }) {
   return (
     <TestConnectionButton<Result>
@@ -49,6 +53,7 @@ export default function AlertTest({
       pendingLabel="Sending…"
       disabled={!ready || saving}
       onDone={onSent}
+      about={about}
       renderResult={(data) => {
         const r = data.results[0];
         if (!r) return <span className="text-xs text-status-down">✗ Not sent</span>;

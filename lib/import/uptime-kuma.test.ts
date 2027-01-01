@@ -76,7 +76,7 @@ describe("Uptime Kuma's backup (#544)", () => {
     );
     expect(by.get("No redirects")?.check.expectStatus).toBe("200-299");
     expect(by.get("Wiki")).toMatchObject({ group: "Uptime Kuma", check: { checkType: "keyword", keyword: "Welcome", interval: 5 } });
-    expect(by.get("Wiki")?.note).toMatch(/followed redirects/);
+    expect(by.get("Wiki")?.note).toMatch(/followed redirects.*If it redirects.*it's down until its Address to check is the page it lands on\.$/);
     // An expected true or number is written bare, to match the JSON value
     // (#657).
     expect(by.get("Healthy")?.check.jsonQuery).toBe("$.healthy == true");

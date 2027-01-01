@@ -120,7 +120,7 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
       const redirects = follows && extra.expectStatus !== undefined && extra.expectStatus !== codes.join(", ");
       if (follows && type !== "http") {
         notes.push(
-          `Uptime Kuma followed redirects; CtrlCenter reads the address itself, so${redirects ? " a redirect (300-399) counts as up too, and" : ""} if it redirects, check the address it lands on.`
+          `Uptime Kuma followed redirects; CtrlCenter reads the address itself. If it redirects${redirects ? ", which its codes allow (300-399)" : ""}, it's down until its Address to check is the page it lands on.`
         );
       } else if (redirects) {
         notes.push("Uptime Kuma followed redirects to the page they lead to; CtrlCenter reads the address itself, so a redirect (300-399) counts as up too.");

@@ -216,6 +216,7 @@ here.
 - **A large or unusual file is read in a moment** when you import from another dashboard (#544).
 - **A theme put on for the look you're not in says so** (#1546), on its tile and above the themes: *For dark mode. You're in light.* It was saved, and your pages stayed as they were.
 - **An incident says since when on the Status page** (#976), where it has a start and no end, as one posted from an outage does.
+- **Small things in Admin** (#1547): *invite someone* and *mute alerts* find their settings, an alert channel's failed test goes once its address is changed, and an Uptime Kuma import says what to do about a check whose address redirects.
 
 ### Security
 

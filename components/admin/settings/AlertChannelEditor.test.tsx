@@ -50,6 +50,21 @@ describe("A channel's Send test (#350)", () => {
     expect((button as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("lets go of what a test said once where it sends changes", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ results: [{ id: "chat", label: "Chat", ok: false, detail: "HTTP 404" }] })));
+    const pane = (channel: AlertChannel) => (
+      <ChannelDestination channel={channel} name="Chat" saving={false} formatLabel={formatLabel} urlPlaceholder={urlPlaceholder} onChange={() => {}} />
+    );
+    const { rerender } = render(pane(chat));
+    await userEvent.click(screen.getByRole("button", { name: "Send test from Chat" }));
+    await screen.findByText(/^✗ Failed: HTTP 404/);
+    rerender(pane({ ...chat, name: "Chat room" }));
+    screen.getByText(/^✗ Failed/);
+    rerender(pane({ ...chat, url: "https://other.test" }));
+    expect(screen.queryByText(/^✗ Failed/)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("falls back to the service's name", () => {
     renderChannel(telegram);
     expect(screen.getByRole("button", { name: "Send test from Telegram" })).toBeTruthy();

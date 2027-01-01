@@ -91,6 +91,9 @@
       "name": "Cloud certificate",
       "type": "http",
       "url": "https://cloud.home.lan",
+      "accepted_statuscodes": [
+        "200-299"
+      ],
       "expiryNotification": true,
       "interval": 300,
       "active": 1
