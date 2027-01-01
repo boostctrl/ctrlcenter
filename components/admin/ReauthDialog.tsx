@@ -123,6 +123,17 @@ export default function ReauthDialog() {
     setProviderButton(null);
   }
 
+  // Who signed in again, which only the provider or the browser asked:
+  // somebody else's sign-in would save this page as theirs, now or at the next
+  // save, so it's ended. What to say then.
+  async function notThem(what: string): Promise<string | null> {
+    if (!signedIn) return null;
+    const now = await whoNow();
+    if (now?.id === signedIn.id) return null;
+    await fetch("/api/logout", { method: "POST" }).catch(() => null);
+    return now ? `That ${what} is another account's, so it's signed out again. Sign in as yourself to save this.` : "Couldn't tell whose sign-in that was, so it's signed out again. Try once more.";
+  }
+
   // Through the provider, in a popup: a fresh sign-in there confirms this
   // session, or starts a new one when it ended.
   async function viaProvider() {
@@ -130,11 +141,13 @@ export default function ReauthDialog() {
     setBusy(true);
     setError(null);
     const result = await providerPopup(signin ? "signin" : "reauth");
-    if (result.ok) {
+    const wrong = result.ok && signin ? await notThem("sign-in") : null;
+    if (result.ok && !wrong) {
       settle(true);
       return;
     }
     setBusy(false);
+    if (wrong) return setError(wrong);
     if (result.error === "closed") return;
     setError(
       result.error === "blocked"
@@ -174,12 +187,8 @@ export default function ReauthDialog() {
       body: JSON.stringify({ response }),
     }).catch(() => null);
     if (res?.ok) {
-      // Whose passkey it is, only the browser asked: somebody else's would
-      // save this page as theirs.
-      const now = signin && signedIn ? await whoNow() : null;
-      if (now && now.id !== signedIn?.id) {
-        return fail("That passkey is another account's, which is signed in now. Sign in as yourself to save this.");
-      }
+      const wrong = signin ? await notThem("passkey") : null;
+      if (wrong) return fail(wrong);
       settle(true);
       return;
     }

@@ -211,6 +211,7 @@ here.
 - **TrueNAS's tile counts every pool** (#1484), and adds up what's free in all of them, where it stopped at eight. A full pool says 0 B free, where the free space was left out.
 - **An API token that's expired or revoked gets a 401 from the status addresses too** (#1436), as the API page says, where a script went on with a visitor's answer.
 - **An action its service didn't confirm in time is in Recent activity** (#1530), as *not confirmed*: a container slow to stop may be stopped all the same.
+- **Signing back in to save a change says when it's somebody else's account** (#1020), through a sign-in provider too, and saves nothing as theirs.
 
 ### Security
 

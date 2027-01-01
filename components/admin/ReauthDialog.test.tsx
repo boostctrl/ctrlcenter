@@ -334,6 +334,33 @@ describe("ReauthDialog when a request is refused as signed out", () => {
       if (ok) expect(await settled).toBe(true);
       else {
         await screen.findByText(/^That passkey is another account's/);
+        // Nor is the next save theirs.
+        expect(asked.mock.calls.filter(([url]) => url === "/api/logout")).toHaveLength(1);
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(await settled).toBe(false);
+      }
+      unmount();
+    }
+  });
+
+  it("signs back in through the provider, if it's this account's, and can tell", async () => {
+    for (const [now, says] of [[{ id: "sam", role: "admin" }, null], [{ id: "kim", role: "admin" }, /^That sign-in is another account's/], [null, /^Couldn't tell whose sign-in that was/]] as const) {
+      let done = false;
+      const { asked, settled, unmount } = page(null);
+      const before = asked.getMockImplementation()!;
+      asked.mockImplementation(async (url, init) => {
+        if (url === "/api/auth/providers") return Response.json({ oidc: { label: "Nextcloud" } });
+        return url === "/api/account" && done && now ? Response.json(now) : before(url, init);
+      });
+      vi.stubGlobal("open", vi.fn(() => ({ closed: false })));
+      fireEvent.click(await screen.findByRole("button", { name: /Nextcloud/ }));
+      done = true;
+      act(() => void window.dispatchEvent(new MessageEvent("message", { origin: window.location.origin, data: { type: "ctrlcenter:oidc", ok: true } })));
+      if (!says) expect(await settled).toBe(true);
+      else {
+        await screen.findByText(says);
+        // Nor is the next save theirs.
+        expect(asked.mock.calls.filter(([url]) => url === "/api/logout")).toHaveLength(1);
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
         expect(await settled).toBe(false);
       }
