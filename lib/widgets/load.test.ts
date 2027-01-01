@@ -96,6 +96,20 @@ async function load(isAdmin: boolean) {
 
 const props = (node: unknown) => (isValidElement(node) ? (node as ReactElement<Record<string, unknown>>).props : {});
 
+describe("loadHomeData: an embed card (#1439)", () => {
+  it("names where its page sends the server on to for an admin alone", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://inside.lan/login" } })));
+    const embed = { ...newInstance("embed", "wiki"), url: "http://wiki.lan/" };
+    const said = async (isAdmin: boolean) => {
+      const { settings } = (await (await import("@/lib/config")).readConfigInternal());
+      const data = await loadHomeData({ settings, instances: [embed], apps: [], bookmarks: [], groups: [], widgets: [{ id: "wiki", type: "embed", span: 8, hidden: false }], isAdmin, access: asWho(isAdmin ? "admin" : "visitor"), now: new Date() });
+      return props(data.nodes.wiki).said;
+    };
+    expect(await said(true)).toMatchObject({ sentTo: "https://inside.lan" });
+    expect(await said(false)).toMatchObject({ sentTo: null });
+  });
+});
+
 describe("loadHomeData: API widgets", () => {
   it("gives a visitor the view but not the URL, headers or paths", async () => {
     const { data, fetchMock } = await load(false);

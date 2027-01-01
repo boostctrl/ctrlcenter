@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { embedPolicy } from "./csp";
-import { embedFollows, embedOrigin, embedProblem, embedSandbox, embedVersion, letsFrame } from "./embed";
+import { embedFollows, embedOrigin, embedProblem, embedSandbox, embedVersion, letsFrame, sameHost } from "./embed";
 import { newInstance, widgetInstanceSchema, widgetInstancesUpdateSchema, widgetInstancesUpdateSchemaFor, type InstanceOf } from "./schema";
 
 const embed = (over: Partial<InstanceOf<"embed">> = {}) => ({ ...newInstance("embed", "e"), ...over });
@@ -130,5 +130,13 @@ describe("whether a page lets itself be framed", () => {
     expect(named("home.lan", "http://home.lan")).toBe(false);
     expect(named("home.lan", "http://home.lan", "http://app.home.lan")).toBe(true);
     expect(named("192.168.1.5:3000", "http://192.168.1.5:3000", "http://192.168.1.5:8080")).toBe(true);
+  });
+});
+
+describe("whether an address is this site's own", () => {
+  it("goes by the host and its port, however the proxy writes them", () => {
+    for (const as of ["https://dash.test", "http://dash.test", "http://dash.test:443", "https://DASH.test:443", "http://dash.test:80"]) expect(sameHost("https://dash.test", as), as).toBe(true);
+    for (const as of ["https://wiki.dash.test", "https://dash.test:8443", "https://dash.test.evil.test"]) expect(sameHost("https://dash.test", as), as).toBe(false);
+    expect(sameHost("http://192.168.1.5:3000", "http://192.168.1.5:8123")).toBe(false);
   });
 });

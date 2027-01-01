@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { readPublicConfig } from "@/lib/api-auth";
 import { FILE_POLICY, embedPolicy } from "@/lib/csp";
-import { EMBED_LABEL, embedOrigin, embedSandbox } from "@/lib/embed";
+import { EMBED_LABEL, embedOrigin, embedSandbox, sameHost } from "@/lib/embed";
 import { escapeHtml } from "@/lib/webhook-email";
 import { activeEmbeds } from "@/lib/nav";
 import { publicOrigin } from "@/lib/public-origin";
@@ -71,7 +71,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const origin = w && embedOrigin(w.url);
   if (!w || !origin) return new Response("Not found", { status: 404, headers: { ...headers(FILE_POLICY), "Content-Type": "text/plain; charset=utf-8" } });
   const nonce = crypto.randomUUID();
-  const sandbox = embedSandbox(w.allow, origin === publicOrigin(request));
+  const sandbox = embedSandbox(w.allow, sameHost(origin, publicOrigin(request)));
   const page = `<!DOCTYPE html>
 <html lang="en">
 <head>

@@ -397,12 +397,15 @@ const LOADERS: Loader[] = [
         if (!embedOrigin(w.url)) return;
         const url = w.url.trim();
         const answer = await within(askEmbed(url, ctx.origin ?? ""), BOARD_WAIT_MS);
+        // Where the page sent the server on to may be known inside the home
+        // alone: who isn't an admin has it from their own browser, if at all.
+        const said = answer.late || !answer.value ? null : ctx.isAdmin ? answer.value : { ...answer.value, sentTo: null };
         nodes[w.id] = (
           <EmbedWidget
             src={`/api/embed/${encodeURIComponent(w.id)}?v=${embedVersion(w)}`}
             url={url}
             title={w.title.trim() || new URL(url).host}
-            said={answer.late ? null : answer.value}
+            said={said}
             admin={ctx.isAdmin}
             drawnAt={ctx.now.getTime()}
           />

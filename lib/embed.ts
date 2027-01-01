@@ -54,6 +54,13 @@ export function embedSandbox(allow: readonly EmbedAllow[], own: boolean): string
     .join(" ");
 }
 
+// Whether two addresses are one host's, whatever each says of http, https and
+// their own ports: a proxy can leave that out, or write it as no browser does.
+export function sameHost(a: string, b: string): boolean {
+  const host = (s: string) => s.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/:(80|443)$/, "");
+  return host(a) === host(b);
+}
+
 // Changes with what the frame is made from, for its address: a frame is
 // loaded again when its address changes, and not before.
 export function embedVersion(w: { url: string; allow: readonly EmbedAllow[] }): string {

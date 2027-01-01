@@ -106,6 +106,11 @@ describe("GET /api/embed/[id]", () => {
   it("allows nothing that isn't ticked, and never storage at this site's own address", async () => {
     expect((await frameOf(await get("family", kim))).sandbox).toBe("");
     expect((await frameOf(await get("own"))).sandbox).toBe("allow-scripts");
+    // However the proxy in front writes that address.
+    const { host } = new URL(TEST_ORIGIN);
+    const ways: Record<string, string>[] = [{ "x-forwarded-host": host.toUpperCase() }, { "x-forwarded-host": host, "x-forwarded-proto": "https" }];
+    for (const headers of ways)
+      expect((await frameOf(await route.GET(request("/api/embed/own", { headers }), { params: Promise.resolve({ id: "own" }) }))).sandbox).toBe("allow-scripts");
   });
 
   it("is there for whoever can see the card, and the same nothing for anyone else", async () => {
