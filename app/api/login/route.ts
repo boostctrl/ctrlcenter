@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { NO_PASSWORD_MESSAGE, issueSession, setSessionCookie } from "@/lib/auth";
 import { findAccount, mustSetUpTwoFactor, passwordConfigured } from "@/lib/accounts";
 import { noteSignIn, readConfigInternal } from "@/lib/config";
-import { verifyCredentials, wrongCodeMessage, type CredentialResult } from "@/lib/credentials";
+import { noSuchAccount, verifyCredentials, wrongCodeMessage, type CredentialResult } from "@/lib/credentials";
 import { FOUNDING_ACCOUNT_ID, USER_ID_PATTERN } from "@/lib/schema";
 import { rateLimit, refundRateLimit, pruneRateLimit, clientKey } from "@/lib/rate-limit";
 import {
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
   // correct one included (#392): whoever spent it has the password, and the
   // admin's own sign-in waiting a few minutes is the lesser harm.
   const sentCode = typeof body?.totp === "string" && body.totp.trim() !== "";
-  if (sentCode && account?.totp.enabled) {
+  if (sentCode) {
     const paused = codeChecksPausedFor();
     if (paused > 0) {
       return tooMany(paused, { what: "wrong codes", totpRequired: true });
@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
   // which names exist.
   const result: CredentialResult = account
     ? await verifyCredentials(account, body?.password, body?.totp)
-    : { ok: false, reason: "password" };
+    : await noSuchAccount(body?.password);
   if (!result.ok && result.reason !== "totp-required") {
     // A wrong password or code, in the audit log (#368); a missing code is
     // the form's second step, not a failure.
@@ -95,8 +95,9 @@ export async function POST(request: NextRequest) {
     // The account's own wrong-password budget (#423), then the shared one:
     // neither is charged by a correct password, so neither can be used to
     // keep the account's owner out. Once an account's runs out, say so once.
-    const forAccount = account ? chargeWrongPasswordFor(account.id) : null;
-    if (forAccount && forAccount.allowed && forAccount.remaining === 0) {
+    // A name that isn't there has one too, and nothing to say.
+    const forAccount = USER_ID_PATTERN.test(username) ? chargeWrongPasswordFor(username) : null;
+    if (account && forAccount?.allowed && forAccount.remaining === 0) {
       notifySecurityEvent(await recordSecurityEvent("signin.locked", meta, ACCOUNT_LOCKED));
     }
     if (forAccount && !forAccount.allowed) {

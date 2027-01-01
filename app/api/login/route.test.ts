@@ -188,6 +188,8 @@ describe("POST /api/login throttle gaps (#392)", () => {
       );
       expect(paused.status).toBe(429);
       expect(Number(paused.headers.get("retry-after"))).toBeGreaterThan(0);
+      // And for any other name, there or not.
+      expect((await loginWith({ username: "nobody", password: "x", totp: "000000" }, { "x-forwarded-for": `10.1.${ip}.201` })).status).toBe(429);
       // The audit log says so, once, and names the codes rather than an address.
       const { listSecurityEvents } = await import("@/lib/security-events");
       const locked = (await listSecurityEvents(200)).filter(
@@ -216,6 +218,18 @@ describe("POST /api/login with a username (#423)", () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "Wrong username or password" });
     expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("takes as long over a name that isn't there, and counts its guesses the same", async () => {
+    const derive = vi.spyOn(crypto.subtle, "deriveBits");
+    for (const name of ["admin", "nobody"]) {
+      derive.mockClear();
+      expect((await loginAs(name, "wrong")).status).toBe(401);
+      expect(derive, name).toHaveBeenCalledTimes(1);
+    }
+    derive.mockRestore();
+    const { peekRateLimit } = await import("@/lib/rate-limit");
+    expect(peekRateLimit("login:account:nobody", 40).remaining).toBeLessThan(40);
   });
 
   it("binds the session to the account that signed in", async () => {

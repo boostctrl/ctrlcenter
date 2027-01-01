@@ -26,12 +26,20 @@ export async function verifyCredentials(
   password: unknown,
   totpCode: unknown
 ): Promise<CredentialResult> {
-  if (typeof password !== "string" || !account.enabled) return { ok: false, reason: "password" };
+  if (typeof password !== "string") return { ok: false, reason: "password" };
+  if (!account.enabled) return noSuchAccount(password);
   const ok = account.passwordHash
     ? await verifyPasswordHash(password, account.passwordHash, account.passwordSalt)
     : usesEnvPassword(account) && verifyEnvPassword(password);
-  if (!ok) return { ok: false, reason: "password" };
+  if (!ok) return account.passwordHash ? { ok: false, reason: "password" } : noSuchAccount(password);
   return verifySecondFactor(account, totpCode);
+}
+
+// Where there's no stored password to check, or no account: it takes as long
+// as a wrong one does, so how soon the answer comes tells no names.
+export async function noSuchAccount(password: unknown): Promise<CredentialResult> {
+  if (typeof password === "string") await verifyPasswordHash(password, "0".repeat(64), "0".repeat(32));
+  return { ok: false, reason: "password" };
 }
 
 // The second factor alone, for an account that has proved who it is some
