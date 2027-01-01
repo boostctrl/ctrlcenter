@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { configSchema, type Config } from "../schema";
 import { bringsLine, bringsWords, importBrings } from "./import-brings";
+import { stripExportSecrets } from "./redact";
 
 const config = (over: Record<string, unknown> = {}): Config => configSchema.parse(over);
 const person = (id: string, over: Record<string, unknown> = {}) => ({ id, name: id[0].toUpperCase() + id.slice(1), role: "member", passwordHash: "scrypt$hash", enabled: true, ...over });
@@ -20,8 +21,14 @@ describe("what an import brings back", () => {
     const file = config({ auth: { users: [person("ana", { role: "admin" }), person("bo"), person("cy", { passwordHash: "" }), person("di", { enabled: false })] } });
     expect(words(file, config({ auth: { users: [person("bo")] } }))).toEqual([
       "An account comes back: Ana (an admin). It can sign in with the password it had.",
-      "2 accounts come back: Cy and Di. Each can't sign in until you give it a password.",
+      "An account comes back: Cy. It has no password until you give it one.",
+      "An account comes back: Di. It's disabled until you enable it.",
     ]);
+  });
+
+  it("names the admins first, where a long list is cut short", () => {
+    const users = Array.from({ length: 30 }, (_, i) => person(`p${i}`, i > 27 ? { role: "admin" } : {}));
+    expect(words(config({ auth: { users } }), config())[0]).toMatch(/^30 accounts come back: P28 \(an admin\), P29 \(an admin\), P0, .* and 20 more\./);
   });
 
   it("names the services whose actions it turns on, and one that's moved with them on", () => {
@@ -35,7 +42,7 @@ describe("what an import brings back", () => {
     expect(words(config({ integrations: many }), config())).toEqual(["Actions are turned on for S0, S1, S2, S3, S4, S5, S6, S7, S8, S9 and 4 more."]);
   });
 
-  it("names what's here that more people would see, and nothing that comes with the file", () => {
+  it("names what's here that more people would see or fewer, and what comes with the file", () => {
     const site = (visibility: "public" | "private") =>
       config({
         schemaVersion: 3,
@@ -46,9 +53,50 @@ describe("what an import brings back", () => {
     const said = importBrings(site("public"), site("private"));
     expect(bringsWords(said)).toEqual(["More people would see boards: Attic (everyone).", "More people would see apps: NAS (everyone)."]);
     expect(bringsLine(said)).toBe("more people see boards: Attic (everyone); more people see apps: NAS (everyone)");
-    expect(words(site("private"), site("public"))).toEqual([]);
-    // Nor onto a new site, with none of it.
-    expect(words(site("public"), config())).toEqual([]);
+    const closed = importBrings(site("private"), site("public"));
+    expect(bringsWords(closed)).toEqual(["Fewer people would see boards: Attic (everyone).", "Fewer people would see apps: NAS (everyone)."]);
+    expect(bringsLine(closed)).toBe("fewer people see boards: Attic (everyone); fewer people see apps: NAS (everyone)");
+    // Onto a new site, with none of it.
+    const fresh = importBrings(site("public"), config());
+    expect(bringsWords(fresh)).toEqual(["New boards: Attic (everyone).", "New cards: Clock (everyone).", "New apps: NAS (everyone)."]);
+    expect(bringsLine(fresh)).toBe("new boards: Attic (everyone); new cards: Clock (everyone); new apps: NAS (everyone)");
+    expect(words(site("private"), config())).toEqual(["New cards: Clock (everyone)."]);
+  });
+
+  it("reads a file exported without its secrets as it's stored", () => {
+    const site = (url: string) =>
+      config({ schemaVersion: 3, boards: [{ id: "home", name: "Home", visibility: "public", layout: { sections: [{ widget: "n", span: 12 }] } }], widgets: [{ id: "n", type: "feed", title: "News", urls: [url] }], auth: { permissions: { everyone: ["readingPage"], members: ["readingPage"] } } });
+    const now = site("https://news.example.com/feed");
+    expect(words(config(stripExportSecrets(now)), now)).toEqual([]);
+    expect(now.widgets[0]).toMatchObject({ urls: ["https://news.example.com/feed"] });
+  });
+
+  it("says what changes in how people sign in, and what may read the site", () => {
+    const site = (oidc = {}, forwardAuth = {}, mcp = false) => config({ settings: { mcp: { enabled: mcp }, signIn: { oidc, forwardAuth } } });
+    const cloud = { enabled: true, label: "Cloud", issuer: "https://id.example.com", clientId: "c", clientSecret: "k" };
+    const proxy = { enabled: true, proxies: ["10.0.0.2"] };
+    expect(words(site(cloud, proxy, true), site())).toEqual(["Signing in through Cloud is turned on.", "Signing in through the reverse proxy is turned on.", "The MCP endpoint is turned on."]);
+    expect(words(site(), site(cloud, proxy, true))).toEqual(["Signing in through Cloud is turned off.", "Signing in through the reverse proxy is turned off.", "The MCP endpoint is turned off."]);
+    expect(words(site({ ...cloud, label: "", createAccounts: true }), site())).toEqual(["Signing in through a provider is turned on, and makes an account for anyone new."]);
+    expect(words(site(cloud, { ...proxy, proxies: ["0.0.0.0/0"] }), site(cloud, proxy))).toEqual(["Signing in through the reverse proxy is set up differently."]);
+    // Another provider's people, each given an account.
+    expect(words(site({ ...cloud, issuer: "https://other.example.com", createAccounts: true }), site({ ...cloud, createAccounts: true }))).toEqual(["Signing in through Cloud is set up differently, and makes an account for anyone new."]);
+    // On, and not set up: nobody can.
+    expect(words(site({ ...cloud, clientId: "" }, { enabled: true }), site())).toEqual([]);
+    // Exported without its secret, which stays as it is here; one that's off.
+    expect(words(site({ ...cloud, clientSecret: "" }), site(cloud))).toEqual([]);
+    expect(words(site({ label: "Old" }), site())).toEqual([]);
+    expect(bringsLine(importBrings(site(cloud), site()))).toBe("signing in through Cloud is turned on");
+  });
+
+  it("says what may post to the site, and that search engines may list it", () => {
+    const site = (webhook: boolean, settings: object = {}) => config({ integrations: [sonarr({ allowActions: false, webhook: { enabled: webhook, token: "t" } })], settings });
+    const on = { webhooks: { enabled: true } };
+    expect(words(site(true, on), site(true))).toEqual(["Inbound webhooks are turned on for Sonarr."]);
+    expect(words(site(true, on), site(false, on))).toEqual(["Inbound webhooks are turned on for Sonarr."]);
+    expect(words(site(true, on), site(true, on))).toEqual([]);
+    expect(words(site(true), site(true, on))).toEqual([]);
+    expect(words(site(true), site(true, { hideFromSearchEngines: true }))).toEqual(["Search engines aren't asked to leave the site out any more."]);
   });
 
   it("says what changes in who may see and do what", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { configSchema, type Config } from "../schema";
-import { moreSeen } from "./more-seen";
+import { fewerSeen, moreSeen, newlySeen } from "./more-seen";
 
 // What more people would see after going back to an earlier version (#1413),
 // and who: by what the pages would give each of them.
@@ -231,5 +231,97 @@ describe("what more people would see", () => {
     const notice = (endsAt: string) => (c: Config) => void (c.settings.statusAnnouncements = [{ id: "n", title: "New disk", body: "", kind: "maintenance", startsAt: "", endsAt, apps: [] }]);
     expect(seen(notice(""))).toEqual([{ what: "Announcements", for: "everyone", names: ["New disk"] }]);
     expect(seen(notice("2026-12-30T18:00:00Z"))).toEqual([]);
+  });
+});
+
+describe("what fewer people would see", () => {
+  const lost = (then: (c: Config) => void, now?: (c: Config) => void) => fewerSeen(home(now), home(then), AT);
+
+  it("names who no longer would, of those who do now", () => {
+    expect(lost((c) => void (c.apps[0].private = true))).toEqual([{ what: "Apps", for: "everyone", names: ["Photos"] }]);
+    // Members still have it.
+    const signedIn = (c: Config) => Object.assign(board(c, "home"), { visibility: "private", audience: { members: true } });
+    expect(lost(signedIn).filter((m) => m.what === "Boards")).toEqual([{ what: "Boards", for: "visitors", names: ["Home"] }]);
+    expect(lost((c) => void Object.assign(board(c, "home"), { visibility: "private", audience: undefined }), signedIn).filter((m) => m.what === "Boards")).toEqual([{ what: "Boards", for: "all members", names: ["Home"] }]);
+  });
+
+  it("leaves out what's gone, and what a card says", () => {
+    expect(lost((c) => void (c.apps = []))).toEqual([]);
+    const open = (said: string) => (c: Config) => {
+      board(c, "mine").visibility = "public";
+      (c.widgets[1] as { content: string }).content = said;
+    };
+    expect(lost(open("5678"), open("1234"))).toEqual([]);
+  });
+
+  it("says who keeps what the rest lose", () => {
+    const only = (audience: object) => (c: Config) => void Object.assign(c.apps[0], { private: true, audience });
+    expect(lost(only({ groups: ["family"] }))).toEqual([{ what: "Apps", for: "everyone but the group family", names: ["Photos"] }]);
+    expect(lost(only({ users: ["kim"] }))).toEqual([{ what: "Apps", for: "everyone but Kim", names: ["Photos"] }]);
+    // Sam is in the family.
+    expect(lost(only({ users: ["kim", "sam"], groups: ["family"] }), only({ members: true }))).toEqual([{ what: "Apps", for: "all members but the group family and Kim", names: ["Photos"] }]);
+    // And of a group that does.
+    expect(lost(only({ users: ["sam"] }), only({ groups: ["family"] }))).toEqual([{ what: "Apps", for: "the group family but Sam", names: ["Photos"] }]);
+  });
+
+  it("names a page that closes, and not one that's there with less on it", () => {
+    const media = (...from: string[]) => (c: Config) => {
+      Object.assign(c.settings.media, { enabled: true, integrations: from });
+      c.integrations = [{ ...c.integrations[0] }, { ...c.integrations[0], id: "jelly", type: "jellyfin" } as Config["integrations"][number]].filter((i) => from.includes(i.id));
+      c.auth.permissions = { everyone: ["mediaPage"], members: ["mediaPage"] };
+    };
+    const pages = (list: ReturnType<typeof lost>) => list.filter((m) => m.what === "Pages");
+    expect(pages(lost((c) => void (c.settings.statusChecks = false)))).toEqual([{ what: "Pages", for: "everyone", names: ["Status"] }]);
+    expect(pages(lost(media(), media("plex", "jelly")))).toEqual([{ what: "Pages", for: "everyone", names: ["Media"] }]);
+    expect(pages(lost(media("plex"), media("plex", "jelly")))).toEqual([]);
+    // All of it, whatever else of it is left out.
+    const films = { leaveOut: [{ integration: "plex", library: "3", name: "Films" }] };
+    const without = (edit: (c: Config) => void, over: object) => (c: Config) => (edit(c), void Object.assign(c.settings.media, over));
+    expect(pages(lost(without(media("plex"), films), media("plex")))).toEqual([{ what: "Pages", for: "everyone", names: ["Media (Films)"] }]);
+    expect(pages(lost(without(media("plex"), { ...films, enabled: false }), media("plex")))).toEqual([{ what: "Pages", for: "everyone", names: ["Media"] }]);
+    // And the other way, with an import.
+    expect(pages(moreSeen(home(media()), home(media("plex")), AT, true))).toEqual([{ what: "Pages", for: "everyone", names: ["Media"] }]);
+    expect(pages(moreSeen(home(media("plex")), home(media("plex", "jelly")), AT, true))).toEqual([]);
+  });
+
+  it("is nothing where nothing changes, or more would see it", () => {
+    expect(lost(() => {})).toEqual([]);
+    expect(lost((c) => void (c.bookmarks[0].private = false))).toEqual([]);
+  });
+});
+
+describe("who comes with a file", () => {
+  const joe = (c: Config) => void c.auth.users!.push({ ...c.auth.users![1], id: "joe", name: "Joe", groups: ["crew"] });
+  const to = (audience: object) => (c: Config) => (joe(c), void Object.assign(c.apps[0], { private: true, audience }));
+  const hidden = (c: Config) => void (c.apps[0].private = true);
+
+  it("is told apart in what's here", () => {
+    const more = (edit: (c: Config) => void) => moreSeen(home(hidden), home(edit), AT, true).filter((m) => m.what === "Apps");
+    expect(more(to({ users: ["joe"] }))).toEqual([{ what: "Apps", for: "Joe", names: ["Photos"] }]);
+    expect(more((c) => (to({ groups: ["crew"] })(c), void c.auth.groups!.push("crew")))).toEqual([{ what: "Apps", for: "the group crew", names: ["Photos"] }]);
+    expect(fewerSeen(home(), home(to({ users: ["joe"] })), AT)).toEqual([{ what: "Apps", for: "everyone but Joe", names: ["Photos"] }]);
+  });
+});
+
+describe("what comes with a file, and for whom", () => {
+  it("is what isn't here now, and not for the admins alone", () => {
+    const more = (c: Config) => {
+      const app = (id: string, name: string, over = {}) => ({ ...c.apps[0], id, name, ...over });
+      c.apps.push(app("door", "Front door camera"), app("nas", "NAS", { private: true, audience: { members: true } }), app("files", "Files", { private: true, audience: { groups: ["family"] } }), app("router", "Router", { private: true }));
+      c.widgets.push({ ...c.widgets[1], id: "bins", title: "Bins" } as Config["widgets"][number], { ...c.widgets[1], id: "seeds", title: "Seeds" } as Config["widgets"][number]);
+      board(c, "home").layout.sections.push(row("bins") as never);
+      c.boards.push({ ...board(c, "home"), id: "garden", name: "Garden", layout: { ...board(c, "home").layout, sections: [row("seeds") as never] } });
+    };
+    expect(newlySeen(home(), home(more), AT)).toEqual([
+      { what: "Boards", for: "everyone", names: ["Garden"] },
+      // The other comes with its board.
+      { what: "Cards", for: "everyone", names: ["Bins"] },
+      { what: "Apps", for: "everyone", names: ["Front door camera"] },
+      { what: "Apps", for: "all members", names: ["NAS"] },
+      { what: "Apps", for: "the group family", names: ["Files"] },
+    ]);
+    expect(newlySeen(home(more), home(more), AT)).toEqual([]);
+    // What's here and opens isn't new.
+    expect(newlySeen(home(), home((c) => void (c.bookmarks[0].private = false)), AT)).toEqual([]);
   });
 });

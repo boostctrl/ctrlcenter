@@ -28,7 +28,8 @@ const KINDS = ["Boards", "Cards", "What was on cards", "Apps", "App figures", "S
 
 // One thing someone gets. `id`: what it's said as, which several can share.
 // `on`: the boards, app or page it's on. `part`: which part of that it is.
-type Thing = { what: (typeof KINDS)[number]; id: string; name: string; on: string[]; part?: string };
+// `from`: the integration that gives it.
+type Thing = { what: (typeof KINDS)[number]; id: string; name: string; on: string[]; part?: string; from?: string };
 
 // What a card is about, piece by piece, where that's typed or picked for it:
 // a note put back to what it said shows that to whoever opens its board today.
@@ -114,7 +115,7 @@ function givenTo(config: Config, viewer: Viewing | null, libraries: readonly Lib
   if (pages.reading) add("page reading", page("reading", "Reading"), ...readingFeeds(site, viewer).map((w) => `card ${w.id}`));
   if (pages.media) {
     const feeds = new Set(config.integrations.filter((i) => feedsMedia(settings.media, i)).map((i) => i.id));
-    for (const id of feeds) add(`media ${id}`, page("media", "Media"));
+    for (const id of feeds) add(`media ${id}`, { ...page("media", "Media"), from: id });
     const left = new Set(settings.media.leaveOut.map(libraryKey));
     for (const l of libraries) if (feeds.has(l.integration) && !left.has(libraryKey(l))) add(`library ${libraryKey(l)}`, { ...page("media", "Media"), part: l.name || l.library });
   }
@@ -130,13 +131,15 @@ function givenTo(config: Config, viewer: Viewing | null, libraries: readonly Lib
 // group or none gets what those do, unless something names it.
 type Asked = { viewer: Viewing | null; called: string; wide?: true; groups?: readonly string[] };
 const theGroup = (g: string) => `the group ${g}`;
-function viewers(now: Config, next: Config): Asked[] {
+const MEMBERS = "all members";
+const VISITORS = "visitors";
+function viewers(now: Config, other: Config): Asked[] {
   const as = (id: string, groups: readonly string[]): Viewing => ({ account: { id, groups }, isAdmin: false });
   const names = accountNames(accountsOf(now.auth));
-  const named = new Set([now, next].flatMap((c) => [...c.boards, ...c.apps, ...c.bookmarks].flatMap((i) => i.audience?.users ?? [])));
+  const named = new Set([now, other].flatMap((c) => [...c.boards, ...c.apps, ...c.bookmarks].flatMap((i) => i.audience?.users ?? [])));
   return [
     { viewer: null, called: "everyone", wide: true },
-    { viewer: as("", []), called: "all members", wide: true },
+    { viewer: as("", []), called: MEMBERS, wide: true },
     ...accountGroups(now).map((g) => ({ viewer: as("", [g]), called: theGroup(g) })),
     ...accountsOf(now.auth)
       .filter((u) => u.role !== "admin" && (named.has(u.id) || u.groups.length > 1))
@@ -144,35 +147,77 @@ function viewers(now: Config, next: Config): Asked[] {
   ];
 }
 
-// `hereAlone`: of what's on the site already, as an import can bring a whole one.
+// `hereAlone`: of what's on the site already, as an import can bring a whole
+// one, and the accounts and groups it's for.
 export function moreSeen(now: Config, next: Config, at = Date.now(), hereAlone = false): MoreSeen[] {
+  return gained(now, next, hereAlone ? viewers(next, now) : viewers(now, next), at, hereAlone ? { only: "here" } : {});
+}
+
+// What an import brings that isn't here, and whom it's for.
+export function newlySeen(now: Config, next: Config, at = Date.now()): MoreSeen[] {
+  return gained(now, next, viewers(next, now), at, { only: "new", kinds: ["Boards", "Cards", "Apps", "Bookmarks"] });
+}
+
+// What's on the site before and after, and fewer people would see: what they'd
+// get by going the other way. What a card says, or its figures, can be
+// another's with the same card there. Who keeps it is said too: all members
+// may lose what a group still has, or a group what one of its own does.
+export function fewerSeen(now: Config, next: Config, at = Date.now()): MoreSeen[] {
+  const asked = viewers(next, now).map((a) => (a.viewer ? a : { ...a, called: VISITORS, wide: undefined }));
+  return gained(next, now, asked, at, { only: "here", losing: true, kinds: ["Boards", "Cards", "Apps", "Bookmarks", "Pages"] }).map((m) => ({ ...m, for: m.for.replace(`${VISITORS} and ${MEMBERS}`, "everyone") }));
+}
+
+// What a config lists by id. The pages and the announcements aren't among them.
+const LISTED = /^(board|card|app|bookmark) /;
+const idsOf = (c: Config) => new Set([...c.boards.map((b) => `board ${b.id}`), ...c.widgets.map((w) => `card ${w.id}`), ...c.apps.map((a) => `app ${a.id}`), ...c.bookmarks.map((b) => `bookmark ${b.id}`)]);
+
+// What each of `asked` gets of `next` and doesn't of `now`. `only`: of what
+// `now` lists, or of what it doesn't. `losing`: asked backwards, for what's
+// lost, and who of them isn't losing it.
+type Only = { only?: "here" | "new"; losing?: boolean; kinds?: readonly Thing["what"][] };
+function gained(now: Config, next: Config, asked: readonly Asked[], at: number, { only, losing, kinds = KINDS }: Only): MoreSeen[] {
   const libraries = [...now.settings.media.leaveOut, ...next.settings.media.leaveOut];
   // Today's boards and apps as if each were open to anyone: what is on them.
   const opened: Config = { ...now, boards: now.boards.map((b) => ({ ...b, visibility: "public" })), apps: now.apps.map((a) => ({ ...a, private: false })) };
-  const here = new Set([...now.boards.map((b) => `board ${b.id}`), ...now.widgets.map((w) => `card ${w.id}`), ...now.apps.map((a) => `app ${a.id}`), ...now.bookmarks.map((b) => `bookmark ${b.id}`)]);
-  const found = new Map<string, { what: Thing["what"]; name: string; parts: Set<string>; wide?: boolean; who: string[] }>();
-  for (const { viewer, called, wide, groups = [] } of viewers(now, next)) {
+  const here = idsOf(now);
+  const services = new Set(now.integrations.map((i) => i.id));
+  const apart = (id: string) => only === undefined || (only === "new") === (LISTED.test(id) && !here.has(id));
+  // `lost`: what of it each loses, by what they're called. `but`: who has all
+  // that already, of those who'd be counted among them.
+  const found = new Map<string, { what: Thing["what"]; name: string; parts: Set<string>; whole?: boolean; wide?: boolean; who: string[]; lost: Map<string, string[]>; but: string[] }>();
+  for (const { viewer, called, wide, groups = [] } of asked) {
     const [has, gets, open] = [now, next, opened].map((c) => givenTo(c, viewer, libraries, at));
     const more = new Set([...gets.keys()].filter((k) => !has.has(k)));
+    const pages = new Set([...has.values()].map((t) => t.id));
     for (const key of more) {
-      const { what, id, name, on, part } = gets.get(key)!;
+      const { what, id, name, on, part, from } = gets.get(key)!;
       // Said already, with a board that's said for them: a card that's on it
       // today, or that comes back with it. One that's kept off it today, or
       // from them, is said by itself. So are an app's figures. What was on a
       // card is said with the card alone: it may be on another board as well.
       const within = (o: string) => (what !== "What was on cards" || o === id) && more.has(o) && ((what !== "Cards" && what !== "App figures") || open.get(key)?.on.includes(o) || (!here.has(id) && !here.has(o)));
-      if (on.some(within) || (hereAlone && !here.has(id))) continue;
-      const one = found.get(`${what} ${id}`) ?? { what, name, parts: new Set<string>(), who: [] };
+      // A page that closes is named whatever closes it.
+      if ((on.some(within) && !(losing && what === "Pages")) || !apart(id)) continue;
+      // The Media page is there either way, with one service more or less.
+      if (only && from && pages.has(id) && (losing || !services.has(from))) continue;
+      const one = found.get(`${what} ${id}`) ?? { what, name, parts: new Set<string>(), who: [], lost: new Map<string, string[]>(), but: [] };
       found.set(`${what} ${id}`, one);
       if (part) one.parts.add(part);
+      else one.whole ||= losing;
       if (!one.wide && ![called, ...groups].some((g) => one.who.includes(g))) one.who.push(called);
       one.wide ||= wide;
+      one.lost.set(called, [...(one.lost.get(called) ?? []), key]);
     }
+    if (losing && !wide && viewer)
+      for (const one of found.values()) {
+        const lost = [MEMBERS, ...groups].flatMap((g) => one.lost.get(g) ?? []);
+        if (lost.length > 0 && lost.every((k) => has.has(k)) && !groups.some((g) => one.but.includes(g))) one.but.push(called);
+      }
   }
   const out: MoreSeen[] = [];
-  for (const what of KINDS)
+  for (const what of kinds)
     for (const one of [...found.values()].filter((f) => f.what === what)) {
-      const [who, name] = [andList(one.who), one.parts.size > 0 ? `${one.name} (${andList([...one.parts])})` : one.name];
+      const [who, name] = [`${andList(one.who)}${one.but.length > 0 ? ` but ${andList(one.but)}` : ""}`, one.parts.size > 0 && !one.whole ? `${one.name} (${andList([...one.parts])})` : one.name];
       const row = out.find((r) => r.what === what && r.for === who);
       if (row) row.names.push(name);
       else out.push({ what, for: who, names: [name] });

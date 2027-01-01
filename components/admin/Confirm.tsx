@@ -101,7 +101,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     let ready = false;
     const arm = setTimeout(() => {
       ready = true;
-      (careful ? cancelRef : acceptRef).current?.focus();
+      // A long question is read from its top, not from where its buttons are.
+      (careful ? cancelRef : acceptRef).current?.focus({ preventScroll: true });
     }, 0);
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") settle(false);

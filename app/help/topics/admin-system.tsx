@@ -326,8 +326,8 @@ export function Security() {
           sign-ins and failed attempts, sign-outs, sessions ended, password
           and two-factor changes, confirmations, exports with secrets, a
           new address or credentials for an integration, naming which, a
-          change to an alert channel, going back to an earlier version of the
-          configuration, and dashboard actions; accounts and
+          change to an alert channel, a backup imported, going back to an
+          earlier version of the configuration, and dashboard actions; accounts and
           groups added, changed or removed, a password reset, a sign-in provider
           changed, connected or disconnected, passkeys added or removed,
           one-time sign-in links made and used, API tokens made, revoked or
@@ -427,8 +427,10 @@ export function Backup() {
           clear it. A password changes only on its account&apos;s own page,
           or from a link an admin sends (see{" "}
           <A href="/help/accounts">Accounts and sign-in</A>). Before you
-          confirm, it lists the accounts the file would bring back, what it
-          changes in who sees what, and the services it turns actions on for.
+          confirm, it lists the accounts the file would bring back, changes to
+          how people sign in and what may read the site or post to it, what
+          more people would see or fewer, what&apos;s new in it and for whom,
+          and the services it turns actions on for.
           Each import is in <strong>Recent activity</strong>, in Admin → Security,
           with the same.
         </P>

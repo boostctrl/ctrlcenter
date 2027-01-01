@@ -3,15 +3,16 @@
 // permissions or with who each board, card, app and bookmark is for, and
 // actions on a service turned on. Said before it's done, and
 // in the security log after it. Pure.
+import { isDeepStrictEqual } from "node:util";
 import { accountNames, accountsOf } from "../accounts";
 import { withGroups } from "../account-groups";
 import { andList } from "../format";
 import { changeInWords, keepMediaWho, setMediaWho, setsOf, ownSet } from "../permissions";
-import type { AuthConfig, Config } from "../schema";
+import { WEBHOOK_SERVICES, type AuthConfig, type Config, type Settings } from "../schema";
 import type { Permission } from "../schema/permissions";
-import { integrationLabels } from "../services/ids";
-import { mergeImportedAccounts } from "./redact";
-import { moreSeen, type MoreSeen } from "./more-seen";
+import { integrationLabels, SERVICE_LABELS } from "../services/ids";
+import { mergeImportedAccounts, restoreImportSecrets } from "./redact";
+import { fewerSeen, moreSeen, newlySeen, type MoreSeen } from "./more-seen";
 import { samePlace } from "./same-place";
 
 // The file's `config`, with who gets in as it is after the import: the site's
@@ -31,21 +32,64 @@ export function withImportedAuth(config: Config, now: AuthConfig): void {
   else setMediaWho(config, config.settings.media.who);
 }
 
+// What each account that comes back can do, for one and for several.
+const COMES = {
+  ready: ["It can sign in with the password it had", "Each can sign in with the password it had"],
+  bare: ["It has no password until you give it one", "None has a password until you give it one"],
+  off: ["It's disabled until you enable it", "Each is disabled until you enable it"],
+} as const;
+
 export type Brings = {
-  // Accounts that are added, by name: those that can sign in with the password
-  // they had, and those an admin has to give one.
-  accounts: { name: string; admin: boolean; signsIn: boolean }[];
+  // Accounts that are added, by name, and how each comes: with the password it
+  // had, without one, or disabled.
+  accounts: { name: string; admin: boolean; as: keyof typeof COMES }[];
   // "everyone got Health; members lost Reading page", or "".
   permissions: string;
   // The services whose actions are turned on, by name.
   actions: string[];
   // What's here now and more people would see, by its kind and who they are.
   wider: MoreSeen[];
+  // And what fewer would, as when a slip in the file closes the home board.
+  narrower: MoreSeen[];
+  // What comes with the file, for more than the admins.
+  fresh: MoreSeen[];
+  // The ways in besides a password, and for programs, and what of each changes.
+  ways: string[];
 };
+
+// How people sign in is the file's too, whether other programs may read the
+// site or post to it, and whether search engines are asked to leave it out. A
+// way in that isn't set up lets nobody in, on or off.
+function waysIn(now: Config, then: Config): string[] {
+  const [was, is] = [now.settings, then.settings];
+  const way = <T extends { createAccounts: boolean }>(name: string, a: T, b: T, works: (w: T) => boolean): string[] => {
+    const [did, does] = [works(a), works(b)];
+    if ((!did && !does) || isDeepStrictEqual(a, b)) return [];
+    return [`signing in through ${name} ${does ? (did ? "is set up differently" : "is turned on") : "is turned off"}${does && b.createAccounts ? ", and makes an account for anyone new" : ""}`];
+  };
+  const provider = (o: Settings["signIn"]["oidc"]) => o.enabled && o.issuer.trim() !== "" && o.clientId.trim() !== "";
+  const posts = ({ settings: { webhooks }, integrations }: Config) => {
+    const labels = integrationLabels(integrations);
+    return new Map(webhooks.enabled ? [...WEBHOOK_SERVICES.filter((s) => webhooks[s].enabled && webhooks[s].token).map((s) => [s, SERVICE_LABELS[s]] as const), ...integrations.filter((i) => i.webhook?.enabled).map((i) => [`i ${i.id}`, labels[i.id]] as const)] : []);
+  };
+  const [posted, post] = [posts(now), posts(then)];
+  const more = [...new Set([...post].flatMap(([id, name]) => (posted.has(id) ? [] : [name])))];
+  return [
+    ...way((provider(is.signIn.oidc) ? is : was).signIn.oidc.label || "a provider", was.signIn.oidc, is.signIn.oidc, provider),
+    ...way("the reverse proxy", was.signIn.forwardAuth, is.signIn.forwardAuth, (f) => f.enabled && f.proxies.length > 0),
+    ...(was.mcp.enabled === is.mcp.enabled ? [] : [`the MCP endpoint is turned ${is.mcp.enabled ? "on" : "off"}`]),
+    ...(more.length > 0 ? [`inbound webhooks are turned on for ${few(more)}`] : []),
+    ...(was.hideFromSearchEngines && !is.hideFromSearchEngines ? ["search engines aren't asked to leave the site out any more"] : []),
+  ];
+}
 
 export function importBrings(file: Config, now: Config): Brings {
   const then = structuredClone(file);
   withImportedAuth(then, now.auth);
+  // As it's stored: one exported without its secrets has no feeds' addresses,
+  // and a card without one shows nothing.
+  const { integrations, widgets, settings } = restoreImportSecrets(then, now);
+  Object.assign(then, { integrations, widgets, settings });
   const have = new Set(accountsOf(now.auth).map((u) => u.id));
   const users = accountsOf(then.auth);
   const names = accountNames(users);
@@ -57,7 +101,8 @@ export function importBrings(file: Config, now: Config): Brings {
   const on = (i: Config["integrations"][number]) => now.integrations.some((o) => o.id === i.id && o.allowActions && samePlace(i, o, (v) => v === ""));
   const labels = integrationLabels(then.integrations);
   return {
-    accounts: users.filter((u) => !have.has(u.id)).map((u) => ({ name: names.get(u.id)!, admin: u.role === "admin", signsIn: u.enabled && u.passwordHash !== "" })),
+    // The admins first, as a long list is cut short.
+    accounts: [...users].sort((a, b) => Number(b.role === "admin") - Number(a.role === "admin")).filter((u) => !have.has(u.id)).map((u) => ({ name: names.get(u.id)!, admin: u.role === "admin", as: u.enabled ? (u.passwordHash !== "" ? "ready" : "bare") : "off" })),
     permissions: changeInWords({
       everyone: change(had.everyone, gets.everyone),
       members: change(had.members, gets.members),
@@ -65,6 +110,9 @@ export function importBrings(file: Config, now: Config): Brings {
     }),
     actions: then.integrations.filter((i) => i.allowActions && !on(i)).map((i) => labels[i.id]),
     wider: moreSeen(now, then, Date.now(), true),
+    narrower: fewerSeen(now, then),
+    fresh: newlySeen(now, then),
+    ways: waysIn(now, then),
   };
 }
 
@@ -76,27 +124,32 @@ const seen = (wider: MoreSeen[]): string[] =>
   [...new Set(wider.map((w) => w.what))].map((what) => `${what.toLowerCase()}: ${wider.filter((w) => w.what === what).map((w) => `${few(w.names)} (${w.for})`).join("; ")}`);
 
 // Each as a sentence, for the question before the import.
-export function bringsWords({ accounts, permissions, actions, wider }: Brings): string[] {
+export function bringsWords({ accounts, permissions, actions, wider, narrower, fresh, ways }: Brings): string[] {
   const named = (list: Brings["accounts"]) => few(list.map((a) => (a.admin ? `${a.name} (an admin)` : a.name)));
-  const some = (signsIn: boolean, rest: (one: boolean) => string) => {
-    const list = accounts.filter((a) => a.signsIn === signsIn);
-    return list.length === 0 ? [] : [`${list.length === 1 ? "An account comes" : `${list.length} accounts come`} back: ${named(list)}. ${rest(list.length === 1)}`];
-  };
   return [
-    ...some(true, (one) => `${one ? "It" : "Each"} can sign in with the password it had.`),
-    ...some(false, (one) => `${one ? "It" : "Each"} can't sign in until you give it a password.`),
+    ...(["ready", "bare", "off"] as const).flatMap((as) => {
+      const list = accounts.filter((a) => a.as === as);
+      if (list.length === 0) return [];
+      return [list.length === 1 ? `An account comes back: ${named(list)}. ${COMES[as][0]}.` : `${list.length} accounts come back: ${named(list)}. ${COMES[as][1]}.`];
+    }),
+    ...ways.map((w) => `${w[0].toUpperCase()}${w.slice(1)}.`),
     ...(permissions ? [`Permissions change: ${permissions}.`] : []),
     ...seen(wider).map((s) => `More people would see ${s}.`),
+    ...seen(narrower).map((s) => `Fewer people would see ${s}.`),
+    ...seen(fresh).map((s) => `New ${s}.`),
     ...(actions.length > 0 ? [`Actions are turned on for ${few(actions)}.`] : []),
   ];
 }
 
 // And in a line, for the security log.
-export function bringsLine({ accounts, permissions, actions, wider }: Brings): string {
+export function bringsLine({ accounts, permissions, actions, wider, narrower, fresh, ways }: Brings): string {
   return [
     ...(accounts.length > 0 ? [`added ${few(accounts.map((a) => (a.admin ? `${a.name} (admin)` : a.name)))}`] : []),
+    ...ways,
     ...(permissions ? [permissions] : []),
     ...seen(wider).map((s) => `more people see ${s}`),
+    ...seen(narrower).map((s) => `fewer people see ${s}`),
+    ...seen(fresh).map((s) => `new ${s}`),
     ...(actions.length > 0 ? [`actions turned on for ${few(actions)}`] : []),
   ].join("; ");
 }
